@@ -35,6 +35,7 @@ const DEFAULTS = () => ({
     reduceMotion: false,
   },
   seenTutorial: false,
+  infiniteCoins: false,
 });
 
 function merge(base, over) {
@@ -85,7 +86,14 @@ export class SaveData {
     this.data.totalCoins += Math.max(0, n);
     this.save();
   }
+  get infinite() {
+    return !!this.data.infiniteCoins;
+  }
+  canAfford(n) {
+    return this.infinite || this.data.coins >= n;
+  }
   spend(n) {
+    if (this.infinite) return true;
     if (this.data.coins < n) return false;
     this.data.coins -= n;
     this.save();

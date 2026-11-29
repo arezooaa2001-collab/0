@@ -64,6 +64,7 @@
         <button class="tab" data-tab="ai">چت هوشمند</button>
       </div>
       <div class="set-body" id="setBody"></div>
+      <button class="secret-slot" id="secretSlot" type="button" aria-label="&#8203;"></button>
     </div>
   </section>
 
@@ -146,6 +147,15 @@
       <button type="submit" class="icon-btn send" aria-label="ارسال">➤</button>
     </form>
   </aside>
+
+  <div id="codeBox" class="overlay" hidden>
+    <form class="card small" id="codeForm" autocomplete="off">
+      <h3>وارد کردن کد</h3>
+      <input id="codeIn" class="code-in" inputmode="numeric" maxlength="12" aria-label="کد" placeholder="••••••">
+      <p class="code-msg" id="codeMsg" aria-live="polite"></p>
+      <div class="res-buttons"><button type="submit" class="btn primary">تأیید</button><button type="button" class="btn ghost" id="codeCancel">بستن</button></div>
+    </form>
+  </div>
 
   <div id="modal" class="overlay" hidden>
     <div class="card small">

@@ -555,6 +555,7 @@ export class Game {
   onBack() {
     if (!this.ui) return false;
     if (!document.getElementById('modal').hidden) { document.getElementById('modalCancel').click(); return true; }
+    if (!document.getElementById('codeBox').hidden) { this.ui.closeCodeBox(); return true; }
     if (this.ui.chatOpen) { this.ui.toggleChat(false); return true; }
     if (this.state === 'play' || this.state === 'countdown') { this.pause(); return true; }
     if (this.state === 'paused') {

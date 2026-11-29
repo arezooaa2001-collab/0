@@ -64,6 +64,10 @@ export class UI {
     $('rRetry').onclick = () => this.game.restart();
     $('rMenu').onclick = () => this.game.toMenu();
     $('chatClose').onclick = () => this.toggleChat(false);
+    $('secretSlot').onclick = () => this.openCodeBox();
+    $('codeCancel').onclick = () => this.closeCodeBox();
+    $('codeForm').onsubmit = (e) => { e.preventDefault(); this.submitCode(); };
+    $('codeIn').addEventListener('keydown', (e) => { if (e.key === 'Escape') { this.closeCodeBox(); e.stopPropagation(); } });
     $('suggBtn').onclick = () => this.toggleSugg();
     $('chatForm').onsubmit = (e) => {
       e.preventDefault();
@@ -80,6 +84,45 @@ export class UI {
   }
   click() {
     this.game.audio.click();
+  }
+  coinText() {
+    return this.save.infinite ? '∞' : faNum(this.save.data.coins);
+  }
+
+  // ---------- کد مخفی ----------
+  openCodeBox() {
+    this.click();
+    const box = $('codeBox');
+    $('codeIn').value = '';
+    $('codeMsg').textContent = '';
+    box.hidden = false;
+    setTimeout(() => $('codeIn').focus(), 50);
+  }
+  closeCodeBox() {
+    $('codeBox').hidden = true;
+    $('codeIn').blur();
+  }
+  submitCode() {
+    // ارقام فارسی/عربی را به لاتین تبدیل کن
+    const raw = $('codeIn').value.replace(/[۰-۹]/g, (d) => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/[٠-٩]/g, (d) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/\s+/g, '');
+    let hsh = 2166136261 >>> 0;
+    for (let i = 0; i < raw.length; i++) hsh = Math.imul(hsh ^ raw.charCodeAt(i), 16777619) >>> 0;
+    if (raw.length === 6 && hsh === 0xdc064aba) {
+      const d = this.save.data;
+      d.infiniteCoins = true;
+      for (const it of SHOP_ITEMS) if (it.id === 'speed' || it.id === 'jump') d.upgrades[it.id] = it.max;
+      this.save.flush();
+      this.game.applyUpgrades();
+      this.game.audio.buy();
+      this.closeCodeBox();
+      this.toast('✨ کد فعال شد! سکه‌ها بی‌نهایت شد و سرعت و پرش تا آخر ارتقا پیدا کرد.', 'gold');
+      this.refreshMenu();
+      if (this.screen === 'settings') this.buildSettings();
+    } else {
+      this.game.audio.error();
+      $('codeMsg').textContent = 'کد اشتباه است.';
+      $('codeIn').select();
+    }
   }
 
   show(id) {
@@ -105,13 +148,13 @@ export class UI {
   // ---------- منو ----------
   refreshMenu() {
     const d = this.save.data;
-    $('menuCoins').textContent = faNum(d.coins);
+    $('menuCoins').textContent = this.coinText();
     $('menuMax').textContent = fa(d.maxLevel);
     $('playLabel').textContent = `شروع مرحله ${fa(d.level)}`;
     const mode = MODES.find((m) => m.id === this.save.s.mode);
     $('playSub').textContent = `حالت ${mode.name}`;
     this.buildModeStrip($('modeStrip'));
-    document.querySelectorAll('.coinsNow').forEach((e) => (e.textContent = faNum(d.coins)));
+    document.querySelectorAll('.coinsNow').forEach((e) => (e.textContent = this.coinText()));
   }
   buildModeStrip(el) {
     el.innerHTML = '';
@@ -168,7 +211,7 @@ export class UI {
     document.querySelectorAll('#shopTabs .tab').forEach((t) => t.classList.toggle('active', t.dataset.tab === this.shopTab));
     const body = $('shopBody');
     body.innerHTML = '';
-    document.querySelectorAll('.coinsNow').forEach((e) => (e.textContent = faNum(this.save.data.coins)));
+    document.querySelectorAll('.coinsNow').forEach((e) => (e.textContent = this.coinText()));
     const row = h('div', { class: 'card-row' });
     body.appendChild(row);
     if (this.shopTab === 'up') {
@@ -182,7 +225,7 @@ export class UI {
         const btn = h('button', { class: `btn ${maxed ? '' : 'primary'}` }, maxed ? 'کامل شد' : `<span class="price"><i class="coin-ic"></i>${faNum(price)}</span>`);
         btn.disabled = maxed;
         btn.onclick = async () => {
-          if (this.save.data.coins < price) return this.noMoney(price);
+          if (!this.save.canAfford(price)) return this.noMoney(price);
           if (!(await this.confirm(`خرید ${it.name}`, `${it.name} ${it.max > 1 ? `سطح ${fa(lv + 1)}` : ''} با ${faNum(price)} سکه؟`))) return;
           if (this.save.spend(price)) {
             this.save.data.upgrades[it.id] = lv + 1;
@@ -207,7 +250,7 @@ export class UI {
         btn.disabled = sel;
         btn.onclick = async () => {
           if (!owned) {
-            if (this.save.data.coins < o.price) return this.noMoney(o.price);
+            if (!this.save.canAfford(o.price)) return this.noMoney(o.price);
             if (!(await this.confirm('خرید لباس', `لباس «${o.name}» با ${faNum(o.price)} سکه؟`))) return;
             if (!this.save.spend(o.price)) return;
             this.save.data.owned.outfits.push(o.id);
@@ -237,7 +280,7 @@ export class UI {
   }
   buildSettings() {
     document.querySelectorAll('#setTabs .tab').forEach((t) => t.classList.toggle('active', t.dataset.tab === this.setTab));
-    document.querySelectorAll('.coinsNow').forEach((e) => (e.textContent = faNum(this.save.data.coins)));
+    document.querySelectorAll('.coinsNow').forEach((e) => (e.textContent = this.coinText()));
     const body = $('setBody');
     body.innerHTML = '';
     const s = this.save.s, own = this.save.data.owned;
@@ -397,7 +440,7 @@ export class UI {
     return btn;
   }
   async purchase(name, price) {
-    if (this.save.data.coins < price) { this.noMoney(price); return false; }
+    if (!this.save.canAfford(price)) { this.noMoney(price); return false; }
     if (!(await this.confirm(`خرید «${name}»`, `با ${faNum(price)} سکه بخری؟ بعد از خرید همیشه مال توست.`))) return false;
     if (!this.save.spend(price)) return false;
     this.game.audio.buy();
