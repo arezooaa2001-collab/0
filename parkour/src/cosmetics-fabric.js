@@ -65,7 +65,8 @@ const PATTERN = {
   metal: (x, y) => 0.9 + 0.1 * vnoise(x * 0.05, y * 1.2),
 };
 PATTERN.sleeve = PATTERN.knit;
-PATTERN.logo = PATTERN.knit;
+// آرم روی تکهٔ کوچکی است؛ بافت زمینه‌اش درشت‌تر کشیده می‌شود تا با سینه یکی باشد
+PATTERN.logo = (x, y) => PATTERN.knit(x / 5, y / 5);
 const ROUGH = { plain: 0.6, skin: 0.55, knit: 0.92, sleeve: 0.92, denim: 0.86, shoe: 0.5, hair: 0.66, logo: 0.9, rib: 0.94, sole: 0.78, eye: 0.08, canvas: 0.82, metal: 0.32 };
 
 // خط دوخت نقطه‌چین
@@ -117,8 +118,8 @@ export function fabricMaps() {
   g.putImageData(img, 0, 0);
   const at = (idx, u, v) => [((idx % N) + PAD + u * (1 - 2 * PAD)) * T, (Math.floor(idx / N) + 1 - PAD - v * (1 - 2 * PAD)) * T];
   // درزها: تنه در لبهٔ هر وجه، آستین و شلوار در دو پهلو (u=۰ و ۰٫۵ در کپسول)
-  for (const idx of [TILE.knit, TILE.logo]) {
-    const [x0, y0] = at(idx, 0.04, 1), [x1, y1] = at(idx, 0.96, 0.06);
+  {
+    const [x0, y0] = at(TILE.knit, 0.04, 1), [x1, y1] = at(TILE.knit, 0.96, 0.06);
     stitch(g, x0, y0, x0, y1); stitch(g, x1, y0, x1, y1);
     stitch(g, x0, y1, x1, y1);
   }

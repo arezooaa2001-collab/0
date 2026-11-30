@@ -9,7 +9,10 @@ export const A11Y_CSS = `
 .a11y-lay-band-l{font-size:11px;color:var(--ink-3);text-align:center}
 .a11y-lay-tip{position:absolute;top:42%;left:50%;transform:translate(-50%,-50%);width:min(440px,84vw);margin:0;text-align:center;color:var(--ink-2);font-size:13px;line-height:1.8;pointer-events:none}
 .a11y-lay-btn{cursor:grab;outline:2px dashed rgba(255,255,255,.55);outline-offset:3px;transition:none}
+.a11y-lay-emote{position:absolute;font-size:21px}
 .a11y-lay-btn.pressed{cursor:grabbing;transform:none;outline-color:var(--sky)}
+html body #hud .social-emo-btn{right:calc(max(28px, env(safe-area-inset-right)) + 54px * var(--tb, 1));bottom:calc(max(28px, env(safe-area-inset-bottom)) + 208px * var(--tb, 1))}
+html body.lefty #hud .social-emo-btn{right:auto;left:calc(max(28px, env(safe-area-inset-left)) + 54px * var(--tb, 1))}
 body.a11y-cb .race-dot:not(.me){width:16px;height:16px;top:5px;display:grid;place-items:center}
 body.a11y-cb .race-dot:not(.me)::after{content:attr(data-l);font-family:var(--font);font-weight:900;font-size:9px;line-height:1;color:#fff;text-shadow:0 0 2px #000,0 0 3px #000}
 body.a11y-cb .race-dot[data-s="1"]{border-radius:3px}

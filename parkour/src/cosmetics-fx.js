@@ -339,10 +339,14 @@ class Trail {
     this.acc += dt;
     const shift = this.acc >= this.space;
     if (shift) this.acc %= this.space;
+    const ry = this.char.root.position.y;
     for (let s = 0; s < 2; s++) {
       const a = this.char.boneWorld(FEET[s], TS.a);
-      a.y -= 0.03;
-      const o = s * n * 4;
+      // سر نوار کمی دنبال پا می‌آید تا رفت‌وبرگشت گام، نوار را زیگزاگ نکند
+      const o = s * n * 4, sm = this.init && !st.jump ? 1 - Math.exp(-dt * 22) : 1;
+      a.x = P[o] + (a.x - P[o]) * sm;
+      a.y = P[o + 1] + (Math.max(ry + 0.06, a.y - 0.03) - P[o + 1]) * sm;
+      a.z = P[o + 2] + (a.z - P[o + 2]) * sm;
       if (!this.init || st.jump) for (let i = 0; i < n; i++) { P[o + i * 4] = a.x; P[o + i * 4 + 1] = a.y; P[o + i * 4 + 2] = a.z; P[o + i * 4 + 3] = 0; }
       else if (shift) P.copyWithin(o + 4, o, o + (n - 1) * 4);
       P[o] = a.x; P[o + 1] = a.y; P[o + 2] = a.z; P[o + 3] = act;
@@ -397,7 +401,7 @@ class Trail {
         pos[vi * 3 + 3] = P[j] + sd.x; pos[vi * 3 + 4] = P[j + 1] + sd.y; pos[vi * 3 + 5] = P[j + 2] + sd.z;
         for (let e = 0; e < 2; e++) {
           const ci = (vi + e) * 4;
-          col[ci] = c.r * 1.6; col[ci + 1] = c.g * 1.6; col[ci + 2] = c.b * 1.6; col[ci + 3] = a;
+          col[ci] = c.r; col[ci + 1] = c.g; col[ci + 2] = c.b; col[ci + 3] = a * 0.85;
         }
       }
     }

@@ -114,8 +114,8 @@ function buildGeometry(look, world) {
   add('chest', rbox(0.37, 0.27, 0.21, 0.08), shirt, T(0, 0.1, 0.005), TILE.knit);
   add('chest', rbox(0.2, 0.08, 0.06, 0.02, 1), shirt.clone().multiplyScalar(0.8), T(0, 0.2, -0.1), TILE.rib); // یقه پشت (کلاه هودی)
   add('chest', new THREE.PlaneGeometry(0.075, 0.075), shirt, T(0, 0.115, 0.1115), TILE.logo); // آرم سینه
-  G('chest', rbox(0.022, 0.24, 0.205, 0.01, 1), accent, T(0.1, 0.08, 0.002)); // نوار نورانی
-  G('chest', rbox(0.022, 0.24, 0.205, 0.01, 1), accent, T(-0.1, 0.08, 0.002));
+  G('chest', rbox(0.012, 0.24, 0.222, 0.005, 1), accent, T(0.1, 0.08, 0.005)); // نوار نورانی باریک (کمی بیرون‌تر از سطح سینه)
+  G('chest', rbox(0.012, 0.24, 0.222, 0.005, 1), accent, T(-0.1, 0.08, 0.005));
   // بند هودی
   for (const s of [1, -1]) add('chest', capsule(0.006, 0.07, 5), C('#f2f2f2'), T(0.056 * s, 0.205, 0.108, -0.12, 0, 0), TILE.plain);
   if (look.backpack !== false) add('pack', rbox(0.22, 0.24, 0.09, 0.04), dark.clone().lerp(shirt, 0.3), T(0, 0, 0), TILE.canvas);
@@ -167,10 +167,10 @@ function buildGeometry(look, world) {
   // دست‌ها
   for (const s of ['L', 'R']) {
     const sg = s === 'L' ? 1 : -1;
-    add('arm' + s, new THREE.SphereGeometry(0.062, 12, 8), shirt, T(0, -0.01, 0), TILE.sleeve); // شانه
+    add('arm' + s, new THREE.SphereGeometry(0.062, 12, 8), shirt, T(0, -0.01, 0), TILE.knit); // شانه
     add('arm' + s, capsule(0.056, 0.21), shirt, T(0, -0.015, 0), TILE.sleeve);
     add('elbow' + s, capsule(0.047, 0.19), skin, T(0, -0.01, 0), TILE.skin);
-    G('elbow' + s, new THREE.CylinderGeometry(0.047, 0.047, 0.045, 10), accent, T(0, -0.2, 0)); // مچ‌بند
+    G('elbow' + s, new THREE.CylinderGeometry(0.052, 0.052, 0.045, 12), accent, T(0, -0.2, 0)); // مچ‌بند
     add('hand' + s, rbox(0.07, 0.085, 0.04, 0.018), skin, T(0, -0.045, 0.006), TILE.skin);
     add('hand' + s, capsule(0.014, 0.035, 6), skin, T(-0.03 * sg, -0.02, 0.025, 0.4, 0, -0.6 * sg), TILE.skin);
     // پاها

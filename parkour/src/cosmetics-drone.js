@@ -123,7 +123,7 @@ export class Drone {
     this.glowMat = new THREE.MeshBasicMaterial({ vertexColors: true, color: new THREE.Color(2.4, 2.4, 2.4) });
     // نور: هالهٔ درخشان همیشه؛ نور واقعی فقط در کیفیت زیاد و فوق‌العاده
     this.halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex(), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
-    this.halo.scale.setScalar(0.9);
+    this.halo.scale.setScalar(0.6);
     this.group.add(this.halo);
     this.blob = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 1.4).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: glowTex(), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.35 }));
     this.blob.renderOrder = 1;
@@ -151,7 +151,7 @@ export class Drone {
       return m;
     });
     this.flaps = P.flap ? [1, -1].map((s) => { const m = new THREE.Mesh(P.flap, this.bodyMat); m.scale.x = s; m.position.set(0.05 * s, 0.02, 0); this.model.add(m); return m; }) : [];
-    this.halo.material.color.copy(L).multiplyScalar(item.style === 'orb' || item.style === 'lantern' ? 0.9 : 0.55);
+    this.halo.material.color.copy(L).multiplyScalar(item.style === 'orb' || item.style === 'lantern' ? 0.8 : 0.4);
     this.blob.material.color.copy(L);
     if (this.light) this.light.color.copy(L);
     this.model.traverse((o) => { o.frustumCulled = false; });

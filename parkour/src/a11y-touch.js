@@ -2,9 +2,11 @@
 // جای هر دکمه به شکل کسری از عرض/ارتفاع صفحه (مرکز دکمه، در چیدمان راست‌دست) در save.s.touchLayout ذخیره می‌شود:
 //   { portrait: { jump: [fx, fy], … }, landscape: { … } }
 // حالت چپ‌دست همان چیدمان را آینه می‌کند. دکمه‌ها همیشه داخل صفحه، زیر نوار بالای HUD و با فاصلهٔ کمینه از هم می‌مانند.
+// دکمهٔ شکلک ماژول social (#socialEmote، اندازهٔ ثابت) هم اگر باشد جزو چیدمان است تا زیر دکمهٔ دیگری نرود.
 
 export const TOUCH_KEYS = ['jump', 'slide', 'trick', 'grapple', 'focus'];
-const IDS = { jump: 'tJump', slide: 'tSlide', trick: 'tTrick', grapple: 'tGrapple', focus: 'tFocus' };
+const IDS = { jump: 'tJump', slide: 'tSlide', trick: 'tTrick', grapple: 'tGrapple', focus: 'tFocus', emote: 'socialEmote' };
+const EMOTE = 44; // دکمهٔ شکلک: right = R + 54×tb، bottom = B + 208×tb (a11y-style.js)
 const BASE = { jump: 96, slide: 70, trick: 60, grapple: 60, focus: 60 }; // قطر در اندازهٔ ۱ (هم‌خوان با styles.css)
 const GAP = 10; // فاصلهٔ کمینهٔ لبه تا لبه
 const MARGIN = 8; // فاصله از لبهٔ صفحه
@@ -64,10 +66,18 @@ export function installTouch(game, ui) {
   const s = game.save.s;
   const scale = () => Math.min(1.5, Math.max(0.7, +s.btnScale || 1));
   const layouts = () => (s.touchLayout && typeof s.touchLayout === 'object' ? s.touchLayout : {});
-  const valid = (lay) => lay && TOUCH_KEYS.every((k) => Array.isArray(lay[k]) && lay[k].length === 2 && lay[k].every((v) => Number.isFinite(v)));
-
+  const pos = (v) => Array.isArray(v) && v.length === 2 && v.every((x) => Number.isFinite(x));
+  const valid = (lay) => lay && TOUCH_KEYS.every((k) => pos(lay[k]));
+  const keys = () => ($(IDS.emote) ? [...TOUCH_KEYS, 'emote'] : TOUCH_KEYS);
+  const radius = (k) => (k === 'emote' ? EMOTE : BASE[k] * scale()) / 2;
+  // جای پیش‌فرض دکمهٔ شکلک (هم‌خوان با CSS)
+  const emoteDefault = () => {
+    const sa = safeArea(), tb = scale();
+    const x = innerWidth - (Math.max(28, sa.r) + 54 * tb) - EMOTE / 2, y = innerHeight - (Math.max(28, sa.b) + 208 * tb) - EMOTE / 2;
+    return { k: 'emote', x: s.leftHanded ? innerWidth - x : x, y, r: EMOTE / 2 };
+  };
   // چیدمان ذخیره‌شده → مختصات صفحه (با آینهٔ چپ‌دست)
-  const fromLayout = (lay) => TOUCH_KEYS.map((k) => ({ k, x: (s.leftHanded ? 1 - lay[k][0] : lay[k][0]) * innerWidth, y: lay[k][1] * innerHeight, r: (BASE[k] * scale()) / 2 }));
+  const fromLayout = (lay) => keys().map((k) => (pos(lay[k]) ? { k, x: (s.leftHanded ? 1 - lay[k][0] : lay[k][0]) * innerWidth, y: lay[k][1] * innerHeight, r: radius(k) } : emoteDefault()));
 
   const applyScale = () => document.documentElement.style.setProperty('--tb', String(scale()));
   const apply = () => {
@@ -79,7 +89,7 @@ export function installTouch(game, ui) {
       list = fromLayout(lay);
       if (!resolveLayout(list, bounds())) list = null; // جا نیست (مثلاً دکمه‌های خیلی بزرگ): چیدمان پیش‌فرض
     }
-    for (const k of TOUCH_KEYS) {
+    for (const k of keys()) {
       const el = $(IDS[k]);
       if (!el) continue;
       const it = list && list.find((x) => x.k === k);
@@ -110,10 +120,10 @@ export function installTouch(game, ui) {
       </div><span class="a11y-lay-band-l">نوار بالای بازی — دکمه‌ها این‌جا نمی‌روند</span></div>
       <p class="a11y-lay-tip"><b class="a11y-lay-or"></b><br>هر دکمه را با انگشت بکش و رها کن؛ دکمه‌ها روی هم نمی‌افتند و از صفحه بیرون نمی‌روند. سمت دیگر صفحه برای جوی‌استیک حرکت است.</p>`;
     const btns = {};
-    for (const k of TOUCH_KEYS) {
+    for (const k of keys()) {
       const real = $(IDS[k]);
       const b = document.createElement('div');
-      b.className = `tbtn ${k} a11y-lay-btn`;
+      b.className = k === 'emote' ? 'icon-btn a11y-lay-btn a11y-lay-emote' : `tbtn ${k} a11y-lay-btn`;
       b.dataset.k = k;
       b.innerHTML = real ? real.innerHTML : k;
       if (real && real.getAttribute('aria-label')) b.setAttribute('aria-label', real.getAttribute('aria-label'));
@@ -124,7 +134,7 @@ export function installTouch(game, ui) {
     ed = { ov, btns, list: [], or: '', dirty: false };
     load();
     // کشیدن با انگشت یا موس (رویدادهای pointer)
-    for (const k of TOUCH_KEYS) {
+    for (const k of Object.keys(btns)) {
       const b = btns[k];
       b.addEventListener('pointerdown', (e) => {
         e.preventDefault();
@@ -189,11 +199,12 @@ export function installTouch(game, ui) {
     const lay = layouts()[ed.or];
     if (!forceDefault && valid(lay)) ed.list = fromLayout(lay);
     else {
-      ed.list = TOUCH_KEYS.map((k) => {
+      ed.list = Object.keys(ed.btns).map((k) => {
+        if (k === 'emote') return emoteDefault();
         const b = ed.btns[k];
         b.style.left = b.style.top = b.style.right = b.style.bottom = '';
         const r = b.getBoundingClientRect();
-        return { k, x: r.left + r.width / 2, y: r.top + r.height / 2, r: (BASE[k] * scale()) / 2 };
+        return { k, x: r.left + r.width / 2, y: r.top + r.height / 2, r: radius(k) };
       });
     }
     resolveLayout(ed.list, bounds());
