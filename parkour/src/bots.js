@@ -57,7 +57,9 @@ export class BotManager {
       this.planAdapter = { pw: this.planWorld, hazards: course.hazards, nearby: (p, r, o) => this.planWorld.nearby(p, r, o) };
       this.planInput = { x: 0, z: 0, mag: 0, jumpHeld: false, slide: false, slideHeld: false, focusHeld: false };
       this.planTw = { x: 0, y: 0, z: 0 };
-      this.planBudget = 3;
+      // بودجهٔ زمانی پیش‌بینی پرش‌ها در هر فریم (میلی‌ثانیه)
+      this.planMs = opts.planMs || 1.2;
+      this.planSpent = 0;
       // سکو -> اندیس ورودی‌ای که روی آن فرود می‌آید
       this.landIndex = new Map();
       L.route.forEach((e, i) => { if (e.b && !this.landIndex.has(e.b.p)) this.landIndex.set(e.b.p, e.type === 'run' || e.type === 'slide' ? i - 1 : i); });
@@ -65,6 +67,9 @@ export class BotManager {
       this.sweeperOn = new Set(L.hazards.filter((h) => h.type === 'sweeper').map((h) => h.p));
       for (const b of this.bots) b.pilot = new PhysPilot(this, b);
     }
+  }
+  planLeft() {
+    return this.planMs - this.planSpent;
   }
   raceTimeOf(t) {
     return Math.max(0, t - this.raceStartT);
@@ -168,7 +173,7 @@ export class BotManager {
     this.updateRubber(dt);
     if (this.physics) {
       // گام‌های ثابت فیزیک برای رقبا
-      this.planBudget = 3;
+      this.planSpent = 0;
       let n = 0;
       if (t - this.botT > 0.25) this.botT = t - 0.25;
       while (this.botT + BOT_H <= t + 1e-9 && n < 15) {

@@ -48,11 +48,13 @@ export class PhysicsWorld {
     this.grabs = (L.grabs || []).map((g) => ({ ...g }));
     this.powerups = (L.powerups || []).map((b) => ({ ...b, taken: false, respawn: 0 }));
     this.update(0);
+    // بعد از مقداردهی اول، فقط برخورددهنده‌های متحرک هر بار به‌روز می‌شوند
+    this.movers = this.colliders.filter((c) => c.p && (c.dynamic || c.local));
   }
 
   update(t) {
     const tr = this._tr || (this._tr = { x: 0, y: 0, z: 0, yaw: 0 });
-    for (const c of this.colliders) {
+    for (const c of this.movers || this.colliders) {
       if (!c.p) continue;
       const p = c.p;
       const moving = c.dynamic || c.local;

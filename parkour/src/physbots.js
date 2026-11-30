@@ -295,9 +295,10 @@ export class PhysPilot {
     // پریدن از روی بازوی چرخان: زمان پرش را با شبیه‌سازی پیدا کن
     if (e.hop) {
       const hp = this.hopPlan;
-      if ((!hp || hp.e !== e || t > hp.until) && (mgr.planBudget > 0 || !hp)) {
-        mgr.planBudget--;
+      if ((!hp || hp.e !== e || t > hp.until) && (mgr.planLeft() > 0 || !hp)) {
+        const t0 = performance.now();
         this.hopPlan = this.planHop(e, a, t);
+        mgr.planSpent += performance.now() - t0;
       }
       const P = this.hopPlan;
       if (P) {
@@ -406,12 +407,9 @@ export class PhysPilot {
     if (!this.detour && this.tryShortcut(t)) return this.routeStep(t, input);
     this.wait += BOT_H;
     if (this.wait > 7 || (this.deathsAt.get(this.i) || 0) >= 2) { this.startAssist(e, t); return; }
-    // برنامه‌ریزی (نه در هر گام؛ هر ۰٫۱ ثانیه و با سقف در هر فریم)
+    // برنامه‌ریزی تدریجی: در هر گام چند گزینه تا جایی که بودجهٔ زمانی فریم اجازه دهد
     this.planT = (this.planT || 0) - BOT_H;
-    if (this.planT <= 0 && (mgr.planBudget > 0 || this.firstPlan)) {
-      if (!this.firstPlan) mgr.planBudget--;
-      this.firstPlan = false;
-      this.planT = 0.1;
+    if (this.planT <= 0 && mgr.planLeft() > 0) {
       const v = this.choose(e, t);
       if (v) {
         this.ps = v;
@@ -420,6 +418,7 @@ export class PhysPilot {
         b.mode = 'arc';
         return;
       }
+      if (this.vi === 0) this.planT = 0.12; // همهٔ گزینه‌ها رد شدند: کمی صبر و دوباره
     }
     // برنامه‌ای پیدا نشد: برو عقب برای دورخیز و صبر کن
     this.goRunup(e, t, input);
@@ -429,9 +428,11 @@ export class PhysPilot {
   sweeperGuard(e, t, input) {
     const pl = this.pl, col = this.mgr.world.colliders[this.cur];
     const hp = this.guardPlan;
-    if (!hp || t > hp.until) {
+    if (!hp || (t > hp.until && this.mgr.planLeft() > 0)) {
       const [lx, lz] = pl.localOf(col, pl.pos.x, pl.pos.z);
+      const t0 = performance.now();
       this.guardPlan = this.planHop(e, { p: this.cur, lx, lz }, t, true);
+      this.mgr.planSpent += performance.now() - t0;
     }
     const P = this.guardPlan;
     if (P.stand) { input.x = 0; input.z = 0; input.mag = 0; }
@@ -450,31 +451,39 @@ export class PhysPilot {
   newJump(e, mag, look, hold = 0.5) {
     return { e, cur: this.cur, look, mag, hold, jumpHold: 0, released: false, graT: 0, k: 0, left: false, going: false, trick: false, synthetic: !!e.synthetic };
   }
-  // گزینه‌های پرش را پیش‌بینی کن و اولین موفق را برگردان
+  // گزینه‌های پرش را یکی‌یکی پیش‌بینی کن (تا بودجهٔ فریم) و اولین موفق را برگردان
   choose(e, t) {
     const b = this.b, mgr = this.mgr;
     const rng = mgr.rng;
-    // اشتباه عمدی (کم‌مهارت‌ها بیشتر؛ بعد از چند سقوط کمتر)
-    const hard = e.hard ?? 0.3;
-    const pf = clamp(hard * (1.05 - b.skill) * (0.2 + mgr.d * 0.6), 0.002, 0.1) * Math.pow(0.45, b.recentFalls || 0) * mgr.mistakeMul;
-    if (e.type === 'jump' && rng() < pf) {
-      const sloppy = this.newJump(e, 1, 1.1 + rng() * 0.9);
-      sloppy.trick = false;
-      return sloppy;
+    if (this.chooseFor !== e) {
+      this.chooseFor = e;
+      this.vi = 0;
+      // اشتباه عمدی (کم‌مهارت‌ها بیشتر؛ بعد از چند سقوط کمتر) — یک بار برای هر پرش
+      const hard = e.hard ?? 0.3;
+      const pf = clamp(hard * (1.05 - b.skill) * (0.2 + mgr.d * 0.6), 0.002, 0.1) * Math.pow(0.45, b.recentFalls || 0) * mgr.mistakeMul;
+      if (e.type === 'jump' && rng() < pf) return this.newJump(e, 1, 1.1 + rng() * 0.9);
     }
     // گزینه‌ها: [شدت دویدن، فاصلهٔ پرش از لبه، مدت نگه داشتن پرش]
     const base = clamp(PHYS.baseSpeed / this.pl.maxSpeed, 0.5, 1);
-    for (const [mag, look, hold] of e.type === 'jump' ? VARIANTS_JUMP(base) : VARIANTS_OTHER(base)) {
+    const list = e.type === 'jump' ? VARIANTS_JUMP(base) : VARIANTS_OTHER(base);
+    for (; this.vi < list.length; this.vi++) {
+      if (mgr.planLeft() <= 0) return null;
+      const [mag, look, hold] = list[(this.vi + (this.lastVi || 0)) % list.length];
       const v = this.newJump(e, mag, look, hold);
+      const t0 = performance.now();
       const res = this.simulate(v, t);
+      mgr.planSpent += performance.now() - t0;
       // روی سکوی چشمک‌زن فقط وقتی فرود بیا که بعدش هنوز مدتی روشن بماند
       const tp = this.L.platforms[e.b.p];
       if (res.ok && tp.kind === 'blink' && !(blinkOn(tp, t + res.time + 0.25) && blinkOn(tp, t + res.time + Math.min(0.9, tp.period * 0.22)))) continue;
       if (res.ok) {
         v.trick = res.air > 0.85 && b.skill > 0.45 && rng() < 0.25 + b.skill * 0.5 && this.pl.flags.tricks;
+        this.lastVi = (this.vi + (this.lastVi || 0)) % list.length; // گزینهٔ موفق را اول امتحان کن
+        this.vi = 0;
         return v;
       }
     }
+    this.vi = 0;
     // زیر پا امن نیست (چشمک‌زن در حال خاموش شدن یا فروریختنی): بهترین تلاش، بدون صبر
     const cp = this.L.platforms[this.cur];
     if (cp && ((cp.kind === 'blink' && !blinkOn(cp, t + 0.3)) || (cp.kind === 'crumble' && this.wait > 0.35))) return this.newJump(e, 1, 0.6, 0.5);

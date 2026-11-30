@@ -452,7 +452,7 @@ export class Game {
     }
     this.course = new Course(L, this.courseCtx());
     const st2 = this.save.data.stats2 || (this.save.data.stats2 = {});
-    this.bots = new BotManager(L, this.course, BOT_PERSONAS, BOT_LOOKS, { scarf: false, events: this.botEvents(), physics: this.save.lab('physicsBots'), adapt: st2.adapt || 0 });
+    this.bots = new BotManager(L, this.course, BOT_PERSONAS, BOT_LOOKS, { scarf: false, events: this.botEvents(), physics: this.save.lab('physicsBots') && this.qualityKey !== 'low', adapt: st2.adapt || 0, planMs: this.isTouch ? 1.6 : 1.2 });
     this.bots.addTo(this.scene);
     this.bots.reset();
     for (const b of this.bots.bots) this.ui.ensureTag(b.persona.id, b.persona.name, b.color);
