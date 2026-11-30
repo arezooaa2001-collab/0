@@ -19,6 +19,10 @@ async function start() {
   }
   const game = new Game(canvas);
   window.__game = game;
+  // گزارش خطای محلی: خطاهای اجرای بازی در «تنظیمات ← آزمایشگاه ← گزارش خطا» دیده و کپی می‌شوند
+  const log = (msg) => { try { game.save.logError(msg); } catch (e) { /* ignore */ } };
+  addEventListener('error', (e) => log(`${e.message || 'error'} @ ${(e.filename || '').split('/').pop()}:${e.lineno || 0}`));
+  addEventListener('unhandledrejection', (e) => log(`promise: ${(e.reason && (e.reason.message || e.reason.code)) || e.reason}`));
   try {
     await game.boot();
   } catch (e) {

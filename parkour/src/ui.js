@@ -531,7 +531,8 @@ export class UI {
     }
   }
   showErrors() {
-    let txt = (this.save.data.errors || []).join('\n');
+    const ver = (() => { try { return window.AndroidBridge && window.AndroidBridge.getVersion ? window.AndroidBridge.getVersion() : ''; } catch (e) { return ''; } })();
+    let txt = `Ouj Parkour ${ver || 'web'} · ${navigator.userAgent}\nquality=${this.game.qualityKey} fps=${Math.round(this.game.fps || 0)}\n` + (this.save.data.errors || []).join('\n');
     try { if (window.AndroidBridge && window.AndroidBridge.readCrashLog) txt += '\n' + window.AndroidBridge.readCrashLog(); } catch (e) { /* ignore */ }
     const box = h('textarea', { readonly: 'readonly', style: 'width:100%;min-height:160px;direction:ltr;background:rgba(255,255,255,.06);color:inherit;border-radius:10px;border:1px solid rgba(255,255,255,.1);padding:8px' });
     box.value = txt.trim() || 'خطایی ثبت نشده است. 🎉';
@@ -542,6 +543,14 @@ export class UI {
       try { if (window.AndroidBridge && window.AndroidBridge.copyText) window.AndroidBridge.copyText(box.value); else await navigator.clipboard.writeText(box.value); this.toast('کپی شد'); } catch (e) { box.select(); }
     };
     body.appendChild(copy);
+    const clr = h('button', { class: 'btn small ghost' }, 'پاک کردن');
+    clr.onclick = () => {
+      this.save.data.errors = [];
+      this.save.save();
+      try { if (window.AndroidBridge && window.AndroidBridge.clearCrashLog) window.AndroidBridge.clearCrashLog(); } catch (e) { /* ignore */ }
+      box.value = 'خطایی ثبت نشده است. 🎉';
+    };
+    body.appendChild(clr);
   }
   buyButton(owned, sel, price, onClick) {
     const btn = h('button', { class: `btn ${owned || price === 0 ? '' : 'primary'}` }, sel ? 'فعال ✔' : owned || price === 0 ? 'استفاده' : `<span class="price"><i class="coin-ic"></i>${faNum(price)}</span>`);
