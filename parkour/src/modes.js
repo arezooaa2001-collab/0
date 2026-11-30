@@ -231,9 +231,10 @@ class Modes {
   }
   winStat(id) {
     const st2 = this.g.save.data.stats2 || (this.g.save.data.stats2 = {});
-    st2[`${id}Wins`] = (st2[`${id}Wins`] || 0) + 1;
     const key = { chase: 'chaseWins', hunter: 'hunterWins', elimination: 'eliminationWins', duel: 'duelWins', tower: 'towerWins' }[id];
+    // save.stat همان stats2[key] را زیاد می‌کند؛ دو بار نشمار
     if (key) this.g.save.stat(key, 1);
+    else st2[`${id}Wins`] = (st2[`${id}Wins`] || 0) + 1;
   }
 
   makeMode(id, opts) {

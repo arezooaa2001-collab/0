@@ -43,6 +43,7 @@ import { install as installProgression } from './progression.js';
 import { install as installSocial } from './social.js';
 import { install as installModes } from './modes.js';
 import { install as installRecords } from './records.js';
+import { install as installPrestige } from './prestige.js';
 import { makeSurfaceSet, makeFacade, makeRock, makeStripes, makeConveyor, makeSprite } from './textures.js';
 import { clamp, damp, lerp, fa, faNum, isTouchDevice } from './util.js';
 
@@ -261,7 +262,7 @@ export class Game {
     window.__onAndroidBack = () => this.onBack();
 
     // ماژول‌های افزونه (هر کدام فقط از رویدادها و ابزار UI استفاده می‌کند)
-    for (const [name, inst] of [['modes', installModes], ['progression', installProgression], ['replay', installReplay], ['social', installSocial], ['editor', installEditor], ['records', installRecords]]) {
+    for (const [name, inst] of [['modes', installModes], ['progression', installProgression], ['replay', installReplay], ['social', installSocial], ['editor', installEditor], ['records', installRecords], ['prestige', installPrestige]]) {
       try { inst(this); } catch (e) { console.error(e); this.save.logError(`install ${name}: ${e && e.message}`); }
     }
     this.ui.setLoading(0.6, 'تولید اولین پارکور…');
@@ -587,6 +588,8 @@ export class Game {
     this.ui.show('none');
     this.ui.hideResults();
     this.ui.showPause(false);
+    // قبل از ساخت مرحله از حالت منو خارج شو تا اصلاح‌گرها واقعاً اعمال شوند
+    this.state = 'intro';
     this.loadLevel(level, (extra && extra.mode) || this.save.s.mode);
     this.emit('prepare', this.L, extra);
     this.ui.setPlaying(true);
@@ -890,7 +893,7 @@ export class Game {
       this.rig.yaw = pl.yaw;
       this.rig.startOrbit(pl.pos, 5.5, 1.6, 0.25);
       // رتبه‌بندی نهایی با تخمین زمان رقبای در راه
-      const standings = [{ name: this.save.s.playerName || 'تو', color: '#ff7a3d', time: ctx.lose ? 0 : this.raceTime, me: true, sort: ctx.lose ? 1e9 : this.raceTime }];
+      const standings = [{ name: this.displayName ? this.displayName() : this.save.s.playerName || 'تو', color: this.displayColor ? this.displayColor() : '#ff7a3d', time: ctx.lose ? 0 : this.raceTime, me: true, sort: ctx.lose ? 1e9 : this.raceTime }];
       if (ctx.extraStandings) standings.push(...ctx.extraStandings);
       for (const b of this.bots.bots) {
         if (b.out) continue;

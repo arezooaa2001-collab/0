@@ -17,7 +17,7 @@ export const STAT_KEYS = [
   'noFallLevels', 'stars', 'diamonds', 'devMedals', 'powerups', 'chaseWins', 'hunterWins', 'eliminationWins',
   'duelWins', 'towerWins', 'dailyDone', 'loginStreak', 'photos', 'levelsCreated', 'prestige', 'maxLevelForward',
   'maxLevelDown', 'maxLevelUp', 'chatMessages', 'emotesUsed', 'storyChapters', 'overdrives', 'ghostWins',
-  'focusUses', 'mutatorRaces',
+  'focusUses', 'mutatorRaces', 'missionsDone', 'wheelSpins',
 ];
 
 // ───────────────────────────── ۱. دستاوردها ─────────────────────────────
@@ -86,9 +86,9 @@ export const ACHIEVEMENTS = [
   { id: 'short_1', name: 'راه میان‌بر', desc: 'اولین میان‌بر مخفی را پیدا کن.', icon: '🗺️', stat: 'shortcutsFound', gte: 1, reward: { coins: 100 } },
   { id: 'short_10', name: 'کاشف', desc: '۱۰ میان‌بر مخفی پیدا کن.', icon: '🧭', stat: 'shortcutsFound', gte: 10, reward: { coins: 500, insight: 1 } },
   { id: 'short_50', name: 'نقشه در ذهن', desc: '۵۰ میان‌بر مخفی پیدا کن.', icon: '🔭', stat: 'shortcutsFound', gte: 50, reward: { coins: 1500, insight: 2 } },
-  { id: 'dia_1', name: 'الماس پنهان', desc: 'اولین الماس مخفی را پیدا کن.', icon: '💎', stat: 'diamonds', gte: 1, reward: { coins: 150 } },
-  { id: 'dia_10', name: 'جواهرشناس', desc: '۱۰ الماس مخفی پیدا کن.', icon: '💍', stat: 'diamonds', gte: 10, reward: { coins: 600, insight: 1 } },
-  { id: 'dia_50', name: 'گنجینهٔ اوج', desc: '۵۰ الماس مخفی پیدا کن.', icon: '🏺', stat: 'diamonds', gte: 50, reward: { coins: 2000, insight: 2, cosmetic: 'drone_orb', dupCoins: 600 } },
+  { id: 'dia_1', name: 'درخشش الماس', desc: 'اولین مدال الماس را بگیر.', icon: '💎', stat: 'diamonds', gte: 1, reward: { coins: 150 } },
+  { id: 'dia_10', name: 'جواهرشناس', desc: '۱۰ مدال الماس بگیر.', icon: '💍', stat: 'diamonds', gte: 10, reward: { coins: 600, insight: 1 } },
+  { id: 'dia_50', name: 'گنجینهٔ اوج', desc: '۵۰ مدال الماس بگیر.', icon: '🏺', stat: 'diamonds', gte: 50, reward: { coins: 2000, insight: 2, cosmetic: 'drone_orb', dupCoins: 600 } },
 
   // غول‌ها
   { id: 'boss_1', name: 'غول‌کش', desc: 'اولین غول را شکست بده.', icon: '👹', stat: 'bossWins', gte: 1, reward: { coins: 300, cosmetic: 'emote_flex' } },
@@ -149,12 +149,18 @@ export const ACHIEVEMENTS = [
   { id: 'story_10', name: 'اوج داستان', desc: '۱۰ فصل از داستان را تمام کن.', icon: '🏁', stat: 'storyChapters', gte: 10, reward: { coins: 3000, insight: 3, cosmetic: 'emote_spin' } },
 
   // وفاداری و عادت
-  { id: 'daily_7', name: 'وظیفه‌شناس', desc: '۷ مأموریت روزانه انجام بده.', icon: '📋', stat: 'dailyDone', gte: 7, reward: { coins: 150 } },
-  { id: 'daily_30', name: 'برنامه‌ریز', desc: '۳۰ مأموریت روزانه انجام بده.', icon: '🗓️', stat: 'dailyDone', gte: 30, reward: { coins: 600, insight: 1 } },
-  { id: 'daily_100', name: 'عادت قهرمان‌ها', desc: '۱۰۰ مأموریت روزانه انجام بده.', icon: '📈', stat: 'dailyDone', gte: 100, reward: { coins: 2000, insight: 2 } },
+  { id: 'daily_1', name: 'چالش‌پذیر', desc: 'اولین چالش روزانه را تمام کن.', icon: '🎯', stat: 'dailyDone', gte: 1, reward: { coins: 60 } },
+  { id: 'daily_7', name: 'وظیفه‌شناس', desc: 'چالش روزانه را در ۷ روز تمام کن.', icon: '📋', stat: 'dailyDone', gte: 7, reward: { coins: 150 } },
+  { id: 'daily_30', name: 'برنامه‌ریز', desc: 'چالش روزانه را در ۳۰ روز تمام کن.', icon: '🗓️', stat: 'dailyDone', gte: 30, reward: { coins: 600, insight: 1 } },
+  { id: 'daily_100', name: 'عادت قهرمان‌ها', desc: 'چالش روزانه را در ۱۰۰ روز تمام کن.', icon: '📈', stat: 'dailyDone', gte: 100, reward: { coins: 2000, insight: 2 } },
   { id: 'streak_3', name: 'برمی‌گردم!', desc: '۳ روز پشت سر هم وارد بازی شو.', icon: '📅', stat: 'loginStreak', gte: 3, reward: { coins: 100 } },
   { id: 'streak_7', name: 'یک هفتهٔ کامل', desc: '۷ روز پشت سر هم وارد بازی شو.', icon: '🌙', stat: 'loginStreak', gte: 7, reward: { coins: 300, insight: 1 } },
   { id: 'streak_30', name: 'وفادار', desc: '۳۰ روز پشت سر هم وارد بازی شو.', icon: '❤️', stat: 'loginStreak', gte: 30, reward: { coins: 2000, insight: 3, cosmetic: 'drone_bird', dupCoins: 800 } },
+  { id: 'mis_10', name: 'مأمور ویژه', desc: '۱۰ مأموریت روزانه انجام بده.', icon: '📌', stat: 'missionsDone', gte: 10, reward: { coins: 150 } },
+  { id: 'mis_50', name: 'همیشه آماده', desc: '۵۰ مأموریت روزانه انجام بده.', icon: '🗂️', stat: 'missionsDone', gte: 50, reward: { coins: 600, insight: 1 } },
+  { id: 'mis_200', name: 'فرماندهٔ مأموریت', desc: '۲۰۰ مأموریت روزانه انجام بده.', icon: '🪖', stat: 'missionsDone', gte: 200, reward: { coins: 2000, insight: 2, cosmetic: 'back_guitar', dupCoins: 500 } },
+  { id: 'wheel_7', name: 'چرخ‌وفلک', desc: '۷ بار گردونهٔ شانس را بچرخان.', icon: '🎡', stat: 'wheelSpins', gte: 7, reward: { coins: 100 } },
+  { id: 'wheel_30', name: 'خوش‌شانس', desc: '۳۰ بار گردونهٔ شانس را بچرخان.', icon: '🍀', stat: 'wheelSpins', gte: 30, reward: { coins: 500, powerup: 'random' } },
 
   // اجتماعی و خلاقیت
   { id: 'photo_1', name: 'عکاس', desc: 'اولین عکس را در حالت عکاسی بگیر.', icon: '📸', stat: 'photos', gte: 1, reward: { coins: 50 } },
@@ -169,33 +175,35 @@ export const ACHIEVEMENTS = [
 
 // ───────────────────────────── ۲. مأموریت‌های روزانه ─────────────────────────────
 // هر روز چند الگو (پیشنهاد: ۳ تا) انتخاب می‌شود؛ n بین [min,max] به‌صورت تصادفی و stat به‌صورت تغییرِ همان روز شمرده می‌شود.
-// requires (اختیاری): حالت یا قابلیتی که باید باز باشد تا این مأموریت انتخاب شود.
+// requires (اختیاری): حالت یا قابلیتی که باید باز باشد تا این مأموریت انتخاب شود:
+//   boss · grapple · focus (خریده شده) · tricks · flow (آزمایشگاه) · mutator (چالش امروز قانون ویژه دارد) · editor · photo · شناسهٔ حالت‌ها
+// minLevel (اختیاری): کمترین «بالاترین مرحلهٔ باز» تا آن حرکت در مسیرها پیدا شود.
 export const DAILY_MISSIONS = [
   { id: 'm_levels', text: '{n} مرحله را تمام کن', stat: 'levelsCompleted', n: [3, 6], reward: { coins: 60, pass: 50 } },
   { id: 'm_marathon', text: 'ماراتن امروز: {n} مرحله را تمام کن', stat: 'levelsCompleted', n: [8, 12], reward: { coins: 140, pass: 80 } },
   { id: 'm_wins', text: 'در {n} مسابقه اول شو', stat: 'wins', n: [1, 3], reward: { coins: 90, pass: 60 } },
-  { id: 'm_tricks', text: '{n} حرکت نمایشی انجام بده', stat: 'tricks', n: [10, 30], reward: { coins: 60, pass: 45 } },
-  { id: 'm_perfect', text: '{n} حرکت نمایشی را بی‌نقص فرود بیا', stat: 'tricksPerfect', n: [3, 10], reward: { coins: 80, pass: 55 } },
+  { id: 'm_tricks', text: '{n} حرکت نمایشی انجام بده', stat: 'tricks', n: [10, 30], reward: { coins: 60, pass: 45 }, requires: 'tricks' },
+  { id: 'm_perfect', text: '{n} حرکت نمایشی را بی‌نقص فرود بیا', stat: 'tricksPerfect', n: [3, 10], reward: { coins: 80, pass: 55 }, requires: 'tricks' },
   { id: 'm_pick', text: '{n} سکه از روی مسیر جمع کن', stat: 'coinsPicked', n: [40, 120], reward: { coins: 50, pass: 40 } },
   { id: 'm_earn', text: 'امروز {n} سکه به دست بیاور', stat: 'coinsEarned', n: [200, 600], reward: { coins: 70, pass: 45 } },
-  { id: 'm_wallrun', text: '{n} بار روی دیوار بدو', stat: 'wallruns', n: [5, 15], reward: { coins: 60, pass: 45 } },
-  { id: 'm_grapple', text: '{n} بار از قلاب استفاده کن', stat: 'grapples', n: [3, 8], reward: { coins: 70, pass: 50 } },
-  { id: 'm_zipline', text: '{n} بار با زیپ‌لاین برو', stat: 'ziplines', n: [2, 6], reward: { coins: 60, pass: 45 } },
-  { id: 'm_swing', text: '{n} بار از میلهٔ تاب بپر', stat: 'swings', n: [3, 8], reward: { coins: 60, pass: 45 } },
-  { id: 'm_hang', text: '{n} بار از لبه آویزان شو', stat: 'hangs', n: [3, 8], reward: { coins: 50, pass: 40 } },
+  { id: 'm_wallrun', text: '{n} بار روی دیوار بدو', stat: 'wallruns', n: [5, 15], reward: { coins: 60, pass: 45 }, minLevel: 14 },
+  { id: 'm_grapple', text: '{n} بار از قلاب استفاده کن', stat: 'grapples', n: [3, 8], reward: { coins: 70, pass: 50 }, requires: 'grapple' },
+  { id: 'm_zipline', text: '{n} بار با زیپ‌لاین برو', stat: 'ziplines', n: [2, 6], reward: { coins: 60, pass: 45 }, minLevel: 18 },
+  { id: 'm_swing', text: '{n} بار از میلهٔ تاب بپر', stat: 'swings', n: [3, 8], reward: { coins: 60, pass: 45 }, minLevel: 16 },
+  { id: 'm_hang', text: '{n} بار از لبه آویزان شو', stat: 'hangs', n: [3, 8], reward: { coins: 50, pass: 40 }, minLevel: 13 },
   { id: 'm_roll', text: 'موقع فرود {n} بار غلت بزن', stat: 'rolls', n: [5, 12], reward: { coins: 50, pass: 40 } },
-  { id: 'm_vault', text: '{n} بار از روی مانع بپر', stat: 'vaults', n: [5, 12], reward: { coins: 50, pass: 40 } },
-  { id: 'm_shortcut', text: '{n} میان‌بر مخفی پیدا کن', stat: 'shortcutsFound', n: [1, 3], reward: { coins: 100, pass: 60 } },
-  { id: 'm_boss', text: '{n} غول را شکست بده', stat: 'bossWins', n: [1, 1], reward: { coins: 150, pass: 80 }, requires: 'boss' },
+  { id: 'm_vault', text: '{n} بار از روی مانع بپر', stat: 'vaults', n: [5, 12], reward: { coins: 50, pass: 40 }, minLevel: 8 },
+  { id: 'm_shortcut', text: '{n} میان‌بر مخفی پیدا کن', stat: 'shortcutsFound', n: [1, 3], reward: { coins: 100, pass: 60 }, minLevel: 6 },
+  { id: 'm_boss', text: '{n} غول را شکست بده', stat: 'bossWins', n: [1, 1], reward: { coins: 150, pass: 80 }, requires: 'boss', minLevel: 50 },
   { id: 'm_nofall', text: '{n} مرحله را بدون افتادن تمام کن', stat: 'noFallLevels', n: [1, 3], reward: { coins: 90, pass: 60 } },
   { id: 'm_stars', text: '{n} ستاره جمع کن', stat: 'stars', n: [3, 9], reward: { coins: 70, pass: 50 } },
-  { id: 'm_diamond', text: '{n} الماس مخفی پیدا کن', stat: 'diamonds', n: [1, 2], reward: { coins: 120, pass: 70 } },
-  { id: 'm_devmedal', text: '{n} مدال سازنده بگیر', stat: 'devMedals', n: [1, 1], reward: { coins: 150, pass: 80 } },
-  { id: 'm_powerups', text: '{n} بار از قدرتی‌ها استفاده کن', stat: 'powerups', n: [2, 5], reward: { coins: 50, pass: 40 } },
-  { id: 'm_overdrive', text: '{n} بار اوردرایو را فعال کن', stat: 'overdrives', n: [2, 5], reward: { coins: 60, pass: 45 } },
+  { id: 'm_diamond', text: '{n} مدال الماس بگیر', stat: 'diamonds', n: [1, 2], reward: { coins: 120, pass: 70 } },
+  { id: 'm_devmedal', text: '{n} مدال سازنده بگیر', stat: 'devMedals', n: [1, 1], reward: { coins: 150, pass: 80 }, minLevel: 5 },
+  { id: 'm_powerups', text: '{n} بار از قدرتی‌ها استفاده کن', stat: 'powerups', n: [2, 5], reward: { coins: 50, pass: 40 }, minLevel: 4 },
+  { id: 'm_overdrive', text: '{n} بار اوردرایو را فعال کن', stat: 'overdrives', n: [2, 5], reward: { coins: 60, pass: 45 }, requires: 'flow' },
   { id: 'm_ghost', text: 'روح رکورد را {n} بار شکست بده', stat: 'ghostWins', n: [1, 3], reward: { coins: 80, pass: 55 } },
-  { id: 'm_focus', text: '{n} بار از حالت تمرکز استفاده کن', stat: 'focusUses', n: [2, 6], reward: { coins: 50, pass: 40 } },
-  { id: 'm_mutator', text: 'در {n} مسابقه با قانون ویژه شرکت کن', stat: 'mutatorRaces', n: [1, 3], reward: { coins: 80, pass: 55 } },
+  { id: 'm_focus', text: '{n} بار از حالت تمرکز استفاده کن', stat: 'focusUses', n: [2, 6], reward: { coins: 50, pass: 40 }, requires: 'focus' },
+  { id: 'm_mutator', text: 'در {n} مسابقه با قانون ویژه شرکت کن', stat: 'mutatorRaces', n: [1, 3], reward: { coins: 80, pass: 55 }, requires: 'mutator' },
   { id: 'm_chase', text: 'در حالت تعقیب {n} بار برنده شو', stat: 'chaseWins', n: [1, 2], reward: { coins: 100, pass: 60 }, requires: 'chase' },
   { id: 'm_hunter', text: 'در حالت شکارچی {n} بار برنده شو', stat: 'hunterWins', n: [1, 2], reward: { coins: 100, pass: 60 }, requires: 'hunter' },
   { id: 'm_elim', text: 'در حالت حذفی {n} بار برنده شو', stat: 'eliminationWins', n: [1, 2], reward: { coins: 110, pass: 65 }, requires: 'elimination' },
@@ -230,6 +238,31 @@ export const WHEEL_SLICES = [
   { id: 'w_rare', label: 'آیتم کمیاب', weight: 4, color: '#ff3dd9', reward: { random: true, rarity: 'کمیاب', dupCoins: 300 } },
   { id: 'w_coins_xl', label: '۳۰۰ سکه', weight: 6, color: '#f5c242', reward: { coins: 300 } },
   { id: 'w_jackpot', label: '۱٬۰۰۰ سکه!', weight: 2, color: '#fff07a', reward: { coins: 1000 } },
+];
+
+// ───────────────────────────── ۴٫۵. چالش روزانه ─────────────────────────────
+// مسیر فقط از تاریخ ساخته می‌شود تا برای همه یکسان باشد. سختی از شنبه (آسان) تا جمعه (سخت) بالا می‌رود.
+// modes: [حالت، وزن]. جایزه فقط برای اولین پایان هر روز است؛ پایان‌های بعدی به اندازهٔ مرحلهٔ خود بازیکن سکه می‌دهند.
+export const DAILY_CHALLENGE = {
+  levels: [15, 300],
+  modes: [['forward', 2], ['down', 1], ['up', 1]],
+  mutatorChance: 0.6,
+  mutators: ['lowGravity', 'giant', 'night', 'fog', 'speed'],
+  reward: { coins: 120, insight: 1 },
+};
+
+// سکهٔ مأموریت‌ها و چالش روزانه با «بالاترین مرحلهٔ باز» بازیکن تغییر می‌کند (مثل پاداش مسابقه: ۱۰ + ۱٫۲۵×مرحله)
+// تا برای تازه‌کار سیل سکه نشود و برای حرفه‌ای ناچیز نباشد: ضریب = پاداش مرحلهٔ بازیکن ÷ پاداش مرحلهٔ refLevel
+export const REWARD_SCALE = { refLevel: 30, min: 0.5, max: 2.5 };
+
+// دسته‌بندی دستاوردها بر اساس آمارشان (برای فیلتر صفحهٔ دستاوردها)
+export const ACH_CATEGORIES = [
+  { id: 'race', name: 'مسابقه', icon: '🏁', stats: ['levelsCompleted', 'wins', 'noFallLevels', 'stars', 'diamonds', 'devMedals', 'ghostWins', 'maxLevelForward', 'maxLevelDown', 'maxLevelUp', 'prestige'] },
+  { id: 'moves', name: 'حرکت‌ها', icon: '🤸', stats: ['tricks', 'tricksPerfect', 'maxCombo', 'wallruns', 'grapples', 'ziplines', 'swings', 'hangs', 'rolls', 'vaults', 'overdrives', 'focusUses', 'powerups'] },
+  { id: 'explore', name: 'سکه و کشف', icon: '🧭', stats: ['coinsEarned', 'coinsPicked', 'shortcutsFound', 'falls', 'mutatorRaces'] },
+  { id: 'modes', name: 'حالت‌ها و داستان', icon: '⚔️', stats: ['bossWins', 'chaseWins', 'hunterWins', 'eliminationWins', 'duelWins', 'towerWins', 'storyChapters'] },
+  { id: 'daily', name: 'روزانه', icon: '📅', stats: ['dailyDone', 'loginStreak', 'missionsDone', 'wheelSpins'] },
+  { id: 'social', name: 'اجتماعی و خلاقیت', icon: '🎨', stats: ['photos', 'levelsCreated', 'chatMessages', 'emotesUsed'] },
 ];
 
 // ───────────────────────────── ۵. فصل (Season Pass) ─────────────────────────────

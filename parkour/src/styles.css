@@ -360,3 +360,5 @@ body.touch .hint { bottom: auto; top: 86px; }
   .menu-buttons > #modChips { grid-column: 1 / -1; }
   #menuExtra .btn { min-height: 34px; padding: 5px 11px; font-size: 12.5px; }
 }
+
+.panel > .tabs { flex: none; }

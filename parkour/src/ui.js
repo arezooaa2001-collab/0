@@ -501,6 +501,9 @@ export class UI {
         }
       };
       body.appendChild(reset);
+    } else if (tab === 'save') {
+      body.appendChild(this.row('نام تو', 'در نتایج، چت و جدول امتیاز دیده می‌شود.', (() => { const n = h('input', { type: 'text', maxlength: '18', value: s.playerName }); n.onchange = () => { s.playerName = n.value.trim() || 'تو'; this.save.save(); }; return n; })()));
+      if (this.game.prestige) this.game.prestige.buildSaveTab(body, h);
     } else if (tab === 'lab') {
       body.appendChild(h('p', { class: 'note' }, 'هر قابلیت تازه را اینجا روشن یا خاموش کن. اگر جایی مشکل داشت، خاموشش کن تا بقیهٔ بازی سالم بماند.'));
       const names = { tricks: 'حرکت‌های نمایشی', flow: 'نوار جریان و فوق‌سرعت', moves: 'حرکت‌های تازه (آویزان، تاب، طناب، قلاب، مانع، غلت)', powerups: 'جعبه‌های قدرت', shortcuts: 'میانبرهای مخفی', cinematic: 'صحنه‌های آهسته', ghost: 'روح بهترین اجرا', coach: 'مربی پارکور', boss: 'مرحلهٔ باس', physicsBots: 'رقبای فیزیکی', rivals: 'رقیب همیشگی', announcer: 'گزارشگر', weather: 'تغییر آب‌وهوا', drone: 'پهپاد همراه', emotes: 'شکلک‌ها', godrays: 'پرتوهای نور' };
@@ -711,6 +714,9 @@ export class UI {
       un.textContent = `🔓 حالت جدید باز شد: ${r.unlocks.map((m) => m.name).join('، ')} — از تنظیمات یا منو انتخابش کن!`;
     } else un.hidden = true;
     $('rNext').hidden = r.noNext || r.level >= MAX_LEVEL;
+    // مسیرهای ثابت (کد مسیر، چالش روزانه، مرحلهٔ ساخته‌شده) همان مسیر را دوباره می‌دوند
+    const ex = this.game.levelExtra;
+    $('rRetry').textContent = ex && (ex.salt !== undefined || ex.fixedL || ex.makeL) ? 'دوباره (همین مسیر)' : 'دوباره (مسیر جدید)';
   }
   hideResults() {
     $('results').hidden = true;
