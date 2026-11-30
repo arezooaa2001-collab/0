@@ -8,9 +8,11 @@ export class PhysicsWorld {
     this.colliders = [];
     this.hazards = [];
     this.groundY = opts.groundY ?? (L.bounds ? L.bounds.minY - 48 : -50);
+    // bind=false: دنیای جداگانه (مثلاً برای رقبا) که پیوندهای p.col و h._col دنیای اصلی را عوض نمی‌کند
+    const bind = opts.bind !== false;
     for (let i = 0; i < L.platforms.length; i++) {
       const p = L.platforms[i];
-      p._fallen = false;
+      if (bind) p._fallen = false;
       const isDyn = ['mover', 'elevator', 'crumble', 'blink', 'spinner'].includes(p.kind);
       const col = {
         id: i, p, shape: p.shape, hx: (p.sx || 0) / 2, hy: p.sy / 2, hz: (p.sz || 0) / 2, r: p.r || 0,
@@ -20,7 +22,7 @@ export class PhysicsWorld {
         bound: p.shape === 'cyl' ? p.r : Math.hypot(p.sx, p.sz) / 2,
       };
       this.colliders.push(col);
-      p.col = col;
+      if (bind) p.col = col;
     }
     // میله‌های سُر و موانع کوتاه (پرش از روی مانع)
     for (const h of L.hazards) {
@@ -35,7 +37,7 @@ export class PhysicsWorld {
         dx: 0, dy: 0, dz: 0, dyaw: 0, kind: h.type, bound: h.w / 2 + 0.3,
       };
       this.colliders.push(col);
-      h._col = col;
+      if (bind) h._col = col;
     }
     if (L.tower) {
       const T = L.tower;

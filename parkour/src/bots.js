@@ -4,6 +4,8 @@ import { Character } from './character.js';
 import { PHYS } from './config.js';
 import { anchorWorld, platTransform, blinkOn, laserOn } from './level.js';
 import { clamp, lerp, damp, dampAngle, wrapAngle, mulberry32 } from './util.js';
+import { PhysPilot, BOT_H, makeBotWorlds } from './physbots.js';
+import { Player } from './player.js';
 
 const V3 = THREE.Vector3;
 
@@ -38,6 +40,49 @@ export class BotManager {
       if (pid !== undefined && !this.platRoute.has(pid)) this.platRoute.set(pid, i);
     });
     this.d = L.d;
+    // سختی تطبیقی بین مسابقه‌ها (−۱ آسان‌تر … +۱ سخت‌تر)
+    this.adapt = clamp(opts.adapt || 0, -1, 1);
+    this.mistakeMul = 1 - 0.45 * this.adapt;
+    this.lastT = 0;
+    this.raceStartT = 0;
+    this.rubber = 0;
+    // رقبای فیزیکی
+    this.physics = !!opts.physics;
+    if (this.physics) {
+      const w = makeBotWorlds(L, course.groundY);
+      this.world = w.world;
+      this.planWorld = w.planWorld;
+      this.planner = new Player(null, {}, { headless: true });
+      this.adapter = { pw: this.world, hazards: course.hazards, nearby: (p, r, o) => this.world.nearby(p, r, o) };
+      this.planAdapter = { pw: this.planWorld, hazards: course.hazards, nearby: (p, r, o) => this.planWorld.nearby(p, r, o) };
+      this.planInput = { x: 0, z: 0, mag: 0, jumpHeld: false, slide: false, slideHeld: false, focusHeld: false };
+      this.planTw = { x: 0, y: 0, z: 0 };
+      this.planBudget = 3;
+      // سکو -> اندیس ورودی‌ای که روی آن فرود می‌آید
+      this.landIndex = new Map();
+      L.route.forEach((e, i) => { if (e.b && !this.landIndex.has(e.b.p)) this.landIndex.set(e.b.p, e.type === 'run' || e.type === 'slide' ? i - 1 : i); });
+      this.botT = 0;
+      this.sweeperOn = new Set(L.hazards.filter((h) => h.type === 'sweeper').map((h) => h.p));
+      for (const b of this.bots) b.pilot = new PhysPilot(this, b);
+    }
+  }
+  raceTimeOf(t) {
+    return Math.max(0, t - this.raceStartT);
+  }
+  // فاصلهٔ بازیکن برای تنظیم نامحسوس سرعت (فقط وقتی بازیکن در مسابقه است)
+  setPlayerProgress(prog, active) {
+    this.playerProg = prog;
+    this.rubberOn = active;
+  }
+  speedMulFor(b) {
+    const base = (0.8 + 0.3 * b.skill) * (1 + 0.24 * this.d) * (0.96 + this.rng() * 0.08) * (1 + 0.05 * this.adapt);
+    return base;
+  }
+  // جعبهٔ قدرت که رقیب برداشته
+  givePowerup(b, type) {
+    if (b.pilot && type === 'shield') b.pilot.shield = true;
+    else if (b.pilot && type === 'spring') b.pilot.pl.pu.spring = 4;
+    else b.boostT = 3;
   }
 
   addTo(scene) {
@@ -76,7 +121,9 @@ export class BotManager {
       b.respawnLocal = { ...b.local };
       b.falls = 0;
       b.recentFalls = 0;
-      b.speed = PHYS.baseSpeed * (0.8 + 0.3 * b.skill) * (1 + 0.24 * this.d) * (0.96 + this.rng() * 0.08);
+      const mul = this.speedMulFor(b);
+      b.speed = PHYS.baseSpeed * mul;
+      b.baseSpeed = b.speed;
       b.ghost = 1;
       b.char.setGhost(1);
       b.char.root.visible = true;
@@ -87,10 +134,21 @@ export class BotManager {
       b.char.root.rotation.set(0, b.yaw, 0);
       b.grounded = true;
       b.char.scarfInit = false;
+      b.out = false;
+      b.rubber = 1;
+      if (b.pilot) {
+        b.pilot.setup(mul);
+        b.pilot.reset(b.local, S.yaw, this.lastT);
+      }
     }
+    this.botT = this.lastT;
   }
   start() {
-    for (const b of this.bots) b.mode = 'next';
+    this.raceStartT = this.lastT;
+    for (const b of this.bots) {
+      if (b.pilot) b.pilot.start(this.lastT);
+      else b.mode = 'next';
+    }
   }
 
   placeAttached(b, t) {
@@ -106,7 +164,45 @@ export class BotManager {
   }
 
   update(dt, t) {
+    this.lastT = t;
+    this.updateRubber(dt);
+    if (this.physics) {
+      // گام‌های ثابت فیزیک برای رقبا
+      this.planBudget = 3;
+      let n = 0;
+      if (t - this.botT > 0.25) this.botT = t - 0.25;
+      while (this.botT + BOT_H <= t + 1e-9 && n < 15) {
+        this.botT += BOT_H;
+        n++;
+        this.world.update(this.botT);
+        for (const b of this.bots) if (b.pilot) b.pilot.step(this.botT);
+      }
+      const alpha = clamp((t - this.botT) / BOT_H, 0, 1);
+      for (const b of this.bots) {
+        b.chatCooldown -= dt;
+        b.boostT = (b.boostT || 0) - dt;
+        if (b.pilot) b.pilot.visual(dt, alpha);
+      }
+      return;
+    }
     for (const b of this.bots) this.updateBot(b, dt, t);
+  }
+  // کش‌سانی نامحسوس: رقیبی که خیلی جلوست کمی کند و رقیبی که خیلی عقب است کمی تند می‌شود
+  updateRubber(dt) {
+    const k = 1 - Math.exp(-dt * 0.6);
+    for (const b of this.bots) {
+      let target = 1;
+      if (this.rubberOn && !b.finished) {
+        const gap = (b.entry || 0) - (this.playerProg || 0);
+        target = 1 - 0.09 * clamp(gap / 10, -1, 1);
+      }
+      b.rubber = (b.rubber ?? 1) + (target - (b.rubber ?? 1)) * k;
+      if (b.pilot) {
+        const pl = b.pilot.pl;
+        // فقط روی زمین و بیرون از پرش عوض شود تا پیش‌بینی پرش‌ها دقیق بماند
+        if (pl.grounded && !(b.pilot.ps && b.pilot.ps.going)) pl.mods.speed = b.rubber;
+      } else if (b.baseSpeed) b.speed = b.baseSpeed * b.rubber;
+    }
   }
 
   updateBot(b, dt, t) {
@@ -139,7 +235,7 @@ export class BotManager {
           b.entry++;
         } else if (e.type === 'finish') {
           b.finished = true;
-          b.finishTime = t;
+          b.finishTime = this.raceTimeOf(t);
           b.mode = 'done';
           const p = L.platforms[e.p];
           b.local = { p: e.p, lx: clamp((b.idx - 2.5) * 2, -p.sx / 2 + 1, p.sx / 2 - 1), lz: 1.5 + (b.idx % 2) * 1.5 };
@@ -498,8 +594,28 @@ export class BotManager {
     this.events.botKnocked && this.events.botKnocked(b);
   }
 
+  // حذف یک رقیب از مسابقه (حالت حذفی، دوئل، شکارچی)
+  setOut(b, out = true) {
+    b.out = out;
+    b.char.root.visible = !out;
+    if (out) { b.mode = 'out'; b.progress = -1; }
+  }
+  get active() {
+    return this.bots.filter((b) => !b.out);
+  }
+  // رقیب را جلوتر روی مسیر بگذار (فاصلهٔ شروع)
+  placeAt(b, routeIndex, t) {
+    if (!b.pilot) return;
+    const L = this.L;
+    let k = Math.min(L.route.length - 2, Math.max(0, routeIndex));
+    while (k > 0 && !(L.route[k].type === 'run' && L.route[k].b)) k--;
+    const P = b.pilot;
+    P.respawnPlat = L.route[k].b.p;
+    P.respawnEntry = k + 1;
+    P.respawn(t ?? this.lastT);
+  }
   ranking(playerProg, playerFinished, playerTime) {
-    const list = this.bots.map((b) => ({ bot: b, prog: b.progress, fin: b.finished, time: b.finishTime }));
+    const list = this.bots.filter((b) => !b.out).map((b) => ({ bot: b, prog: b.progress, fin: b.finished, time: b.finishTime }));
     list.push({ bot: null, prog: playerFinished ? 1e6 - playerTime : playerProg, fin: playerFinished, time: playerTime });
     list.sort((a, b) => b.prog - a.prog);
     return list;

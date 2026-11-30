@@ -203,6 +203,8 @@ export function generateValidLevel(level, mode, salt, opts = {}) {
     const res = new Solver(L, opts.abilities).run();
     L.validation = { ...res, attempts: attempt + 1, salt: s, reachMul };
     L.devTime = res.devTime;
+    // L.salt همیشه بذر ورودی است تا «کد مسیر» دقیقاً همین مرحله را دوباره بسازد
+    L.salt = salt >>> 0;
     if (res.ok) return L;
     last = L;
     s = (s * 1664525 + 1013904223) >>> 0;
@@ -213,6 +215,7 @@ export function generateValidLevel(level, mode, salt, opts = {}) {
   const res = new Solver(last, opts.abilities).run();
   last.validation = { ...res, attempts: 10, bridged: true };
   last.devTime = res.devTime;
+  last.salt = salt >>> 0;
   return last;
 }
 

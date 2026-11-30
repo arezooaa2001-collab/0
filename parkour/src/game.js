@@ -41,6 +41,7 @@ import { install as installReplay } from './replay.js';
 import { install as installProgression } from './progression.js';
 import { install as installSocial } from './social.js';
 import { install as installModes } from './modes.js';
+import { install as installRecords } from './records.js';
 import { makeSurfaceSet, makeFacade, makeRock, makeStripes, makeConveyor, makeSprite } from './textures.js';
 import { clamp, damp, lerp, fa, faNum, isTouchDevice } from './util.js';
 
@@ -111,6 +112,7 @@ export class Game {
     this.lastHud = 0;
     this.timers = [];
     this.handlers = {};
+    this.split = null; // دونفره: { player, rig, camera, inp }
     this.overlay = null; // حالت‌های ویژه (بازپخش، عکاسی، ویرایشگر) حلقه را در دست می‌گیرند
   }
   // ---------- رویدادها برای ماژول‌های افزونه ----------
@@ -234,7 +236,7 @@ export class Game {
     window.__onAndroidBack = () => this.onBack();
 
     // ماژول‌های افزونه (هر کدام فقط از رویدادها و ابزار UI استفاده می‌کند)
-    for (const [name, inst] of [['modes', installModes], ['progression', installProgression], ['replay', installReplay], ['social', installSocial], ['editor', installEditor]]) {
+    for (const [name, inst] of [['modes', installModes], ['progression', installProgression], ['replay', installReplay], ['social', installSocial], ['editor', installEditor], ['records', installRecords]]) {
       try { inst(this); } catch (e) { console.error(e); this.save.logError(`install ${name}: ${e && e.message}`); }
     }
     this.ui.setLoading(0.6, 'تولید اولین پارکور…');
@@ -353,6 +355,7 @@ export class Game {
   }
   onResize() {
     const w = innerWidth, hgt = innerHeight;
+    if (this.split) { this.camera.aspect = 0; this.split.camera.aspect = 0; }
     const pr = this.basePixelRatio() * this.renderScale;
     this.renderer.setPixelRatio(pr);
     this.renderer.setSize(w, hgt, false);
@@ -448,7 +451,8 @@ export class Game {
       this.bloom.threshold = this.world.bloom[2];
     }
     this.course = new Course(L, this.courseCtx());
-    this.bots = new BotManager(L, this.course, BOT_PERSONAS, BOT_LOOKS, { scarf: false, events: this.botEvents() });
+    const st2 = this.save.data.stats2 || (this.save.data.stats2 = {});
+    this.bots = new BotManager(L, this.course, BOT_PERSONAS, BOT_LOOKS, { scarf: false, events: this.botEvents(), physics: this.save.lab('physicsBots'), adapt: st2.adapt || 0 });
     this.bots.addTo(this.scene);
     this.bots.reset();
     for (const b of this.bots.bots) this.ui.ensureTag(b.persona.id, b.persona.name, b.color);
@@ -490,6 +494,7 @@ export class Game {
     if (document.pointerLockElement) document.exitPointerLock();
     this.player.cele = false;
     this.player.frozen = true;
+    this.bots.setPlayerProgress(0, false);
     this.bots.reset();
     this.bots.start();
     for (const b of this.bots.bots) this.ui.ensureTag(b.persona.id, b.persona.name, b.color);
@@ -556,7 +561,7 @@ export class Game {
     this.loadLevel(level, (extra && extra.mode) || this.save.s.mode);
     this.emit('prepare', this.L, extra);
     this.ui.setPlaying(true);
-    this.ui.hudStatic(level, this.modeName(), this.bots.bots.length + 1, this.cpFracs);
+    this.ui.hudStatic(level, (extra && extra.modeLabel) || this.modeName(), this.bots.active.length + 1 + (this.split ? 1 : 0), this.cpFracs);
     this.player.frozen = true;
     this.input.allowLock = !this.isTouch;
     // پرواز سینمایی از پایان به شروع
@@ -785,22 +790,25 @@ export class Game {
     });
   }
 
-  finishRace() {
+  // opts.lose: پایان با باخت (گرفتار شدن، حذف، تمام شدن وقت) بدون رسیدن به خط پایان
+  finishRace(opts = {}) {
     if (this.finished) return;
     this.finished = true;
     const pl = this.player;
-    const rank = 1 + this.bots.bots.filter((b) => b.finished && !b.out).length;
+    const rank = opts.lose ? this.bots.active.length + 1 : 1 + this.bots.bots.filter((b) => b.finished && !b.out).length;
     this.finalRank = rank;
     // ctx را حالت‌ها و ماژول‌ها می‌توانند تغییر دهند (عنوان، ضریب جایزه، برد/باخت)
-    const ctx = { rank, level: this.level, mode: this.mode, kind: this.kind, time: this.raceTime, falls: this.falls, noProgress: this.noProgress, rewardMul: 1, flatReward: null, title: null, win: rank === 1, lines: [], L: this.L };
+    const ctx = { rank, level: this.level, mode: this.mode, kind: this.kind, time: this.raceTime, falls: this.falls, noProgress: this.noProgress, rewardMul: 1, flatReward: null, title: opts.title || null, win: !opts.lose && rank === 1, lose: !!opts.lose, lines: [], L: this.L };
     this.emit('finishing', ctx);
     this.audio.finish(ctx.win);
-    this.particles.confetti(pl.pos, 160, 8);
-    for (let i = 0; i < 3; i++) this.after(0.3 + i * 0.45, () => this.particles.firework({ x: pl.pos.x + (Math.random() - 0.5) * 12, y: pl.pos.y + 8 + Math.random() * 5, z: pl.pos.z + (Math.random() - 0.5) * 12 }));
+    if (!ctx.lose) {
+      this.particles.confetti(pl.pos, 160, 8);
+      for (let i = 0; i < 3; i++) this.after(0.3 + i * 0.45, () => this.particles.firework({ x: pl.pos.x + (Math.random() - 0.5) * 12, y: pl.pos.y + 8 + Math.random() * 5, z: pl.pos.z + (Math.random() - 0.5) * 12 }));
+    }
     pl.vel.set(0, 0, 0);
     pl.frozen = true;
     this.chat.event(ctx.win ? 'playerFinishedFirst' : 'playerFinished', null, 0.9);
-    pl.cele = true;
+    pl.cele = !ctx.lose;
     this.haptic([30, 40, 60]);
     // پاداش
     const lv = this.level;
@@ -808,19 +816,23 @@ export class Game {
     const mult = rank === 1 ? 2 : rank === 2 ? 1.6 : rank === 3 ? 1.3 : 1;
     const coinValue = 1 + Math.floor(lv / 40);
     const pickedCoins = this.picked * coinValue;
-    const summary = this.extras.finish(this.raceTime, this.pickedCount || 0, this.L.coins.length, this.falls, !this.noProgress);
+    const summary = this.extras.finish(this.raceTime, this.pickedCount || 0, this.L.coins.length, this.falls, !this.noProgress && !ctx.lose);
     const coinMult = this.extras.coinMult() * (1 + 0.2 * (this.save.data.prestige || 0));
     const trickBonus = Math.round(summary.trickScore / 100);
     let total = ctx.flatReward !== null ? ctx.flatReward : Math.round((base * mult + pickedCoins + trickBonus) * coinMult * ctx.rewardMul);
     total = Math.max(0, Math.round(total));
     this.lastSummary = summary;
+    // سختی تطبیقی نامحسوس برای مسابقه‌های بعد
+    const st2 = this.save.data.stats2 || (this.save.data.stats2 = {});
+    const lead = this.bots.bots.filter((b) => b.finished).length;
+    st2.adapt = clamp((st2.adapt || 0) + (rank === 1 && lead === 0 ? 0.08 : rank === 1 ? 0.03 : rank >= 5 ? -0.1 : rank >= 3 ? -0.04 : 0) - (this.falls > 6 ? 0.05 : 0), -1, 1);
     this.extras.cinemaHit(0.3, 1.1);
-    this.save.stat('levelsCompleted', 1);
+    if (!ctx.lose) this.save.stat('levelsCompleted', 1);
     if (this.tutorial && !this.save.data.tutorialDone) { this.save.data.tutorialDone = true; this.ui.toast('🎓 آموزش تمام شد! حالا آماده‌ای.', 'gold'); }
     if (ctx.win) this.save.stat('wins', 1);
     this.save.addCoins(total);
     let unlocks = [];
-    if (!this.noProgress) {
+    if (!this.noProgress && !ctx.lose) {
       unlocks = this.save.completeLevel(lv, rank, this.raceTime, this.mode);
       if (lv >= this.save.data.level && lv < MAX_LEVEL) this.save.data.level = lv + 1;
     }
@@ -835,7 +847,8 @@ export class Game {
       this.rig.yaw = pl.yaw;
       this.rig.startOrbit(pl.pos, 5.5, 1.6, 0.25);
       // رتبه‌بندی نهایی با تخمین زمان رقبای در راه
-      const standings = [{ name: this.save.s.playerName || 'تو', color: '#ff7a3d', time: this.raceTime, me: true, sort: this.raceTime }];
+      const standings = [{ name: this.save.s.playerName || 'تو', color: '#ff7a3d', time: ctx.lose ? 0 : this.raceTime, me: true, sort: ctx.lose ? 1e9 : this.raceTime }];
+      if (ctx.extraStandings) standings.push(...ctx.extraStandings);
       for (const b of this.bots.bots) {
         if (b.out) continue;
         const est = b.finished ? b.finishTime : this.raceTime + (this.L.route.length - b.entry) * (0.9 + (1 - b.skill)) + 2;
@@ -870,6 +883,8 @@ export class Game {
       return;
     }
     const inp = this.input.read(this.rig.yaw);
+    const sp2 = this.split;
+    const inp2 = sp2 ? (sp2.inp = this.input.readP2(sp2.rig.yaw)) : null;
     const simulate = st !== 'boot';
     const ts = this.extras.timeScale();
     if (this.audio.setTimeScale) this.audio.setTimeScale(ts);
@@ -879,17 +894,24 @@ export class Game {
       if (inp.jump) this.player.jumpBuf = PHYS.jumpBuffer;
       if (inp.trick) this.player.trickBuf = 0.25;
       if (inp.grapple) this.player.grappleBuf = 0.2;
+      if (sp2) {
+        if (inp2.jump) sp2.player.jumpBuf = PHYS.jumpBuffer;
+        if (inp2.trick) sp2.player.trickBuf = 0.25;
+        if (inp2.grapple) sp2.player.grappleBuf = 0.2;
+      }
       const n = Math.max(1, Math.ceil(dt / (1 / 120)));
       const h = dt / n;
-      let slide = inp.slide;
+      let slide = inp.slide, slide2 = inp2 ? inp2.slide : false;
       for (let i = 0; i < n; i++) {
         const tt = this.t + h * (i + 1);
         this.course.updateColliders(tt);
         if (st === 'play') {
           this.player.step(h, { ...inp, slide }, this.course, tt);
           slide = false;
+          if (sp2 && !sp2.done) { sp2.player.step(h, { ...inp2, slide: slide2 }, this.course, tt); slide2 = false; }
         }
       }
+      if (sp2) sp2.player.updateVisual(dt);
       this.t += dt;
       this.runTimers(dt);
       if (st === 'play') this.raceTime += dt;
@@ -917,8 +939,11 @@ export class Game {
     this.emit('frame', dt, realDt, st, inp);
 
     // دوربین
-    this.rig.update(realDt, this.player, st === 'play' || st === 'countdown' ? inp : null, { sens: this.save.s.sens, invertY: this.save.s.invertY, camDist: this.save.s.camDist * (this.camDistMul || 1), mode: this.mode, reduceMotion: this.save.s.reduceMotion });
-    const focus = st === 'menu' && this.showFocus ? this.showFocus : this.player.pos;
+    const camOpts = { sens: this.save.s.sens, invertY: this.save.s.invertY, camDist: this.save.s.camDist * (this.camDistMul || 1), mode: this.mode, reduceMotion: this.save.s.reduceMotion };
+    this.rig.update(realDt, this.player, st === 'play' || st === 'countdown' ? inp : null, camOpts);
+    if (sp2) sp2.rig.update(realDt, sp2.player, st === 'play' || st === 'countdown' ? inp2 : null, camOpts);
+    const focus = st === 'menu' && this.showFocus ? this.showFocus : sp2 ? this._focus2 || (this._focus2 = new V3()).copy(this.player.pos).lerp(sp2.player.pos, 0.5) : this.player.pos;
+    if (sp2) this._focus2.copy(this.player.pos).lerp(sp2.player.pos, 0.5);
     this.world.update(dt, this.camera, focus);
     this.particles.update(Math.max(dt, realDt * 0.4));
     this.updateTags();
@@ -990,9 +1015,11 @@ export class Game {
       this.hudT = 0;
       const total = L.route.length;
       const prog = this.bots.playerProgress(pl.lastGround ? pl.lastGround.p : null);
+      this.bots.setPlayerProgress(prog, !this.finished && this.kind !== 'duel-fair');
       const list = this.bots.ranking(prog, this.finished, this.raceTime);
       const rank = list.findIndex((x) => x.bot === null) + 1;
-      const racers = this.bots.bots.map((b) => ({ color: b.color, prog: b.finished ? 1 : b.progress / total, me: false }));
+      const racers = this.bots.active.map((b) => ({ color: b.color, prog: b.finished ? 1 : b.progress / total, me: false }));
+      if (this.split) racers.push({ color: '#3de1ff', prog: this.split.done ? 1 : this.bots.playerProgress(this.split.player.lastGround ? this.split.player.lastGround.p : null) / total, me: false });
       racers.push({ prog: this.finished ? 1 : prog / total, me: true });
       this.ui.hud({ time: this.raceTime, coins: this.picked, rank, racers, fps: this.fps });
       // تشخیص سبقت
@@ -1085,8 +1112,27 @@ export class Game {
     }
   }
 
+  // دونفره: دو نمای کنار هم (افقی) یا زیر هم (عمودی)، بدون پس‌پردازش برای روانی
+  renderSplit() {
+    const r = this.renderer, w = innerWidth, hh = innerHeight;
+    const side = w >= hh;
+    const views = side ? [[0, 0, w / 2, hh], [w / 2, 0, w / 2, hh]] : [[0, hh / 2, w, hh / 2], [0, 0, w, hh / 2]];
+    const cams = [this.camera, this.split.camera];
+    r.setScissorTest(true);
+    views.forEach((v, i) => {
+      const c = cams[i];
+      const asp = v[2] / v[3];
+      if (Math.abs(c.aspect - asp) > 1e-3) { c.aspect = asp; c.updateProjectionMatrix(); }
+      r.setViewport(v[0], v[1], v[2], v[3]);
+      r.setScissor(v[0], v[1], v[2], v[3]);
+      r.render(this.scene, c);
+    });
+    r.setScissorTest(false);
+    r.setViewport(0, 0, w, hh);
+  }
   render(dt) {
     const pl = this.player;
+    if (this.split) return this.renderSplit();
     if (this.grade && this.composer) {
       const u = this.grade.uniforms;
       u.uTime.value = this.t;

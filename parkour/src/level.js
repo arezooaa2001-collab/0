@@ -255,12 +255,15 @@ export function generateLevel(level, mode, salt = 0, opts = {}) {
         cand.push({ x, top, z });
       }
       if (!ok) continue;
+      const steps = [];
       for (const c of cand) {
         const p = addPlat({ x: c.x, y: c.top - 0.35, z: c.z, sx: 1.7, sy: 0.7, sz: 1.7, top: c.top, yaw, hidden: true, kind: 'static' });
         p.order = A.order + 0.5;
         p.seg = A.seg;
         L.shortcuts.push(p.id);
+        steps.push(p.id);
       }
+      (L.shortcutChains = L.shortcutChains || []).push({ a: A.id, b: B.id, steps });
       L.coins.push({ x: lerp(A.x, B.x, 0.5), y: lerp(A.top, B.top, 0.5) + 0.8, z: lerp(A.z, B.z, 0.5), bonus: true });
       made++;
     }

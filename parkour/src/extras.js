@@ -259,7 +259,7 @@ export class Extras {
       // ربات‌ها هم برمی‌دارند
       for (const bot of g.bots.bots) {
         const ex = b.x - bot.pos.x, ez = b.z - bot.pos.z, ey = b.y - (bot.pos.y + 1);
-        if (ex * ex + ey * ey + ez * ez < 1.4) { b.taken = true; b.respawn = 12; bot.boostT = 3; g.particles.sparkle({ x: b.x, y: b.y, z: b.z }, [1, 0.8, 0.3], 12); break; }
+        if (ex * ex + ey * ey + ez * ez < 1.4) { b.taken = true; b.respawn = 12; g.bots.givePowerup ? g.bots.givePowerup(bot, b.type) : (bot.boostT = 3); g.particles.sparkle({ x: b.x, y: b.y, z: b.z }, [1, 0.8, 0.3], 12); break; }
       }
     }
   }

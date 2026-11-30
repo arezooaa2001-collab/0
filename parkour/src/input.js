@@ -19,6 +19,9 @@ export class Input {
     this.pointerLocked = false;
     this.dragMouse = false;
     this.touchUI = touchUI;
+    // دونفره: بازیکن ۱ با WASD، بازیکن ۲ با دستهٔ بازی یا کلیدهای جهت
+    this.split = false;
+    this.p2 = { jumpQueued: false, slideQueued: false, trickQueued: false, grappleQueued: false, padA: false, padB: false, padX: false, padY: false, camDX: 0 };
     this.onPause = null;
     this.onChat = null;
     this.bind();
@@ -30,6 +33,13 @@ export class Input {
       const k = e.code;
       if (k === 'Space' || k.startsWith('Arrow')) e.preventDefault();
       if (!this.keys.has(k)) {
+        if (this.split) {
+          const P = this.p2;
+          if (k === 'Enter' || k === 'NumpadEnter' || k === 'Numpad0' || k === 'ControlRight') { P.jumpQueued = true; e.preventDefault(); this.keys.add(k); return; }
+          if (k === 'ShiftRight' || k === 'Slash' || k === 'NumpadDecimal') { P.slideQueued = true; this.keys.add(k); return; }
+          if (k === 'Period' || k === 'Numpad1') { P.trickQueued = true; this.keys.add(k); return; }
+          if (k === 'Comma' || k === 'Numpad2') { P.grappleQueued = true; this.keys.add(k); return; }
+        }
         if (k === 'Space') this.jumpQueued = true;
         if (k === 'ShiftLeft' || k === 'ShiftRight' || k === 'KeyC' || k === 'ControlLeft') this.slideQueued = true;
         if (k === 'KeyF') this.trickQueued = true;
@@ -136,14 +146,52 @@ export class Input {
     if (T.focus) btn(T.focus, () => { this.focusTouch = true; }, () => (this.focusTouch = false));
   }
 
+  // ورودی بازیکن دوم (دونفره): اولین دستهٔ بازی، وگرنه کلیدهای جهت + Enter/Shift راست
+  readP2(camYaw) {
+    const k = this.keys, P = this.p2;
+    let mx = 0, my = 0, jumpHeld = k.has('Enter') || k.has('NumpadEnter') || k.has('Numpad0') || k.has('ControlRight'), slideHeld = k.has('ShiftRight') || k.has('Slash'), focusHeld = k.has('Numpad3');
+    if (k.has('ArrowUp')) my += 1;
+    if (k.has('ArrowDown')) my -= 1;
+    if (k.has('ArrowLeft')) mx -= 1;
+    if (k.has('ArrowRight')) mx += 1;
+    const pads = navigator.getGamepads ? navigator.getGamepads() : [];
+    const gp = Array.from(pads || []).find((g) => g && g.connected !== false);
+    if (gp) {
+      const dz = (v) => (Math.abs(v) < 0.15 ? 0 : v);
+      mx += dz(gp.axes[0] || 0);
+      my -= dz(gp.axes[1] || 0);
+      P.camDX += dz(gp.axes[2] || 0) * 14;
+      const btn = (i) => !!(gp.buttons[i] && gp.buttons[i].pressed);
+      const a = btn(0), b = btn(1) || btn(7), x = btn(2), y = btn(3);
+      if (a && !P.padA) P.jumpQueued = true;
+      if (b && !P.padB) P.slideQueued = true;
+      if (y && !P.padY) P.trickQueued = true;
+      if (x && !P.padX) P.grappleQueued = true;
+      P.padA = a; P.padB = b; P.padX = x; P.padY = y;
+      jumpHeld = jumpHeld || a;
+      slideHeld = slideHeld || b;
+      focusHeld = focusHeld || btn(4) || btn(5);
+      if (btn(9) && !P.padStart) this.onPause && this.onPause();
+      P.padStart = btn(9);
+    }
+    let mag = Math.hypot(mx, my);
+    if (mag > 1) { mx /= mag; my /= mag; mag = 1; }
+    const fx = Math.sin(camYaw), fz = Math.cos(camYaw);
+    const out = { x: fx * my - fz * mx, z: fz * my + fx * mx, mag, jump: P.jumpQueued, jumpHeld, slide: P.slideQueued, slideHeld, trick: P.trickQueued, grapple: P.grappleQueued, focusHeld, camDX: P.camDX, camDY: 0 };
+    P.jumpQueued = P.slideQueued = P.trickQueued = P.grappleQueued = false;
+    P.camDX = 0;
+    if (!this.enabled) { out.x = out.z = out.mag = 0; out.jump = out.slide = false; }
+    return out;
+  }
   // خواندن ورودی نسبت به جهت دوربین
   read(camYaw) {
     const k = this.keys;
     let mx = 0, my = 0;
-    if (k.has('KeyW') || k.has('ArrowUp')) my += 1;
-    if (k.has('KeyS') || k.has('ArrowDown')) my -= 1;
-    if (k.has('KeyA') || k.has('ArrowLeft')) mx -= 1;
-    if (k.has('KeyD') || k.has('ArrowRight')) mx += 1;
+    const arrows = !this.split;
+    if (k.has('KeyW') || (arrows && k.has('ArrowUp'))) my += 1;
+    if (k.has('KeyS') || (arrows && k.has('ArrowDown'))) my -= 1;
+    if (k.has('KeyA') || (arrows && k.has('ArrowLeft'))) mx -= 1;
+    if (k.has('KeyD') || (arrows && k.has('ArrowRight'))) mx += 1;
     if (this.joy.active) {
       let jx = this.joy.x, jy = -this.joy.y;
       const jm = Math.hypot(jx, jy);
@@ -164,7 +212,7 @@ export class Input {
     let focusHeld = k.has('KeyE') || this.focusTouch;
     let slideHeld = this.slideTouch || k.has('ShiftLeft') || k.has('KeyC');
     // دسته بازی
-    const pads = navigator.getGamepads ? navigator.getGamepads() : [];
+    const pads = this.split ? [] : navigator.getGamepads ? navigator.getGamepads() : [];
     for (const gp of pads) {
       if (!gp) continue;
       const dz = (v) => (Math.abs(v) < 0.15 ? 0 : v);

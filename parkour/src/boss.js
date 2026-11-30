@@ -139,6 +139,7 @@ export class Boss {
     this.stepT -= dt;
     if (this.stepT <= 0 && dist < 40) { this.stepT = 0.55; g.audio.bossStep && g.audio.bossStep(); }
     if (g.state === 'play' && !g.respawning && !g.finished && gap < 1.5 && dist < 9) {
+      if (this.onCatch) { this.onCatch(); return; }
       g.ui.toast('🤖 ربات گرفتت! از آخرین پرچم دوباره…');
       g.audio.bossRoar && g.audio.bossRoar();
       g.respawnPlayer(true);

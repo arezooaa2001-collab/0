@@ -335,3 +335,28 @@ body.touch .hint { bottom: auto; top: 86px; }
 .res-extra:empty,.pause-extra:empty,.res-lines:empty{display:none}
 .pause-extra{display:flex;flex-direction:column;gap:8px}
 #menuExtra:empty{display:none}
+/* ردیف ابزارهای اضافهٔ منو: یک نوار افقی جمع‌وجور و قابل اسکرول */
+.menu-grid.sub#menuExtra{display:flex;flex-wrap:nowrap;overflow-x:auto;overflow-y:hidden;gap:6px;scrollbar-width:none;-webkit-overflow-scrolling:touch;padding:2px 0 4px;overscroll-behavior-x:contain}
+#menuExtra::-webkit-scrollbar{display:none}
+#menuExtra .btn{flex:none;white-space:nowrap;border-radius:999px;min-height:36px;padding:6px 13px;position:relative}
+.menu-main{overflow-y:auto;justify-content:safe center;scrollbar-width:thin}
+@media (max-height: 700px) {
+  .menu-main { gap: 14px; }
+  .tagline { display: none; }
+  .game-title { font-size: clamp(40px, 7vw, 72px); }
+  .menu-buttons { gap: 8px; }
+  .menu-grid { gap: 8px; }
+}
+/* منوی گوشی افقی: دو ستون تا همه‌چیز بدون اسکرول دیده شود */
+@media (max-height: 520px) and (orientation: landscape) {
+  .menu-main { max-width: min(920px, 76vw); gap: 8px; }
+  .game-title { font-size: 38px; line-height: 1.2; }
+  .eyebrow { display: none; }
+  .menu-buttons { grid-template-columns: 1fr 1fr; align-items: start; gap: 8px; }
+  .menu-buttons > #btnPlay { grid-column: 1; grid-row: 1; }
+  .menu-buttons > .menu-grid:not(.sub) { grid-column: 1; grid-row: 2; }
+  .menu-buttons > .menu-grid.sub:not(#menuExtra) { grid-column: 2; grid-row: 1; align-self: center; }
+  .menu-buttons > .menu-grid.sub#menuExtra { grid-column: 2; grid-row: 2; flex-wrap: wrap; overflow: visible; }
+  .menu-buttons > #modChips { grid-column: 1 / -1; }
+  #menuExtra .btn { min-height: 34px; padding: 5px 11px; font-size: 12.5px; }
+}
