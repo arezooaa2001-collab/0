@@ -159,8 +159,8 @@ export function durationFa(ms) {
 
 // ---------- توضیح جایزه برای کارت‌ها ----------
 const COS = Object.fromEntries(Object.values(COSMETICS).flat().map((c) => [c.id, c]));
-const COS_ICON = { emote: '😀', trail: '✨', aura: '💫', landFx: '💥', backItem: '🎒', drone: '🛸' };
-const COS_TYPE = { emote: 'ژست', trail: 'دنباله', aura: 'هاله', landFx: 'افکت فرود', backItem: 'آیتم پشتی', drone: 'پهپاد' };
+const COS_ICON = { emote: '😀', trail: '✨', aura: '💫', landFx: '💥', jumpFx: '⚡', backItem: '🎒', drone: '🛸' };
+const COS_TYPE = { emote: 'شکلک', trail: 'دنباله', aura: 'هاله', landFx: 'افکت فرود', jumpFx: 'افکت پرش', backItem: 'آیتم پشتی', drone: 'پهپاد' };
 export const lightingOf = (id) => LIGHTINGS.find((l) => l.id === id);
 export const outfitOf = (id) => OUTFITS.find((o) => o.id === id);
 // مهم‌ترین بخش جایزه برای آیکون و عنوان کارت

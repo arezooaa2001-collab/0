@@ -13,11 +13,17 @@ const { chromium, devices } = require('playwright');
     await page.goto('file://' + path.resolve(__dirname, '../dist/index.html'));
     await page.waitForFunction(() => window.__game && window.__game.state === 'menu', null, { timeout: 90000 });
     await page.evaluate(() => { const g = window.__game; g.save.data.owned.grapple = true; g.save.data.owned.focus = true; g.applyUpgrades(); });
+    // پنجرهٔ جایزهٔ ورود روزانه (طبیعی است) را ببند
+    await page.waitForTimeout(600);
+    await page.evaluate(() => { const o = document.getElementById('progLogin'); if (o) o.remove(); });
     await page.tap('#btnPlay');
     await page.waitForTimeout(400);
     await page.evaluate(() => { const g = window.__game; if (g.rig.fly) g.rig.fly.t = g.rig.fly.T; document.getElementById('hint').hidden = true; });
     await page.waitForFunction(() => window.__game.state === 'play', null, { timeout: 60000 });
-    const ids = ['btnPause', 'btnChat', 'tJump', 'tSlide', 'tTrick', 'tGrapple', 'tFocus'];
+    const base = ['btnPause', 'btnChat', 'tJump', 'tSlide', 'tTrick', 'tGrapple', 'tFocus'];
+    // دکمه‌های تازهٔ HUD (شکلک، ژتون قدرتی و …) که الان دیده می‌شوند
+    const extra = await page.evaluate((base) => [...document.querySelectorAll('#hud button, #ui > button, #touch button')].filter((b) => b.id && !base.includes(b.id) && b.offsetParent !== null && b.getBoundingClientRect().width > 0).map((b) => b.id), base);
+    const ids = [...base, ...extra];
     const res = await page.evaluate((ids) => {
       const out = { hit: {}, overlap: [] };
       const boxes = ids.map((id) => [id, document.getElementById(id).getBoundingClientRect()]);

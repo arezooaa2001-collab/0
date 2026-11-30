@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { MEDAL_COLORS } from './solver.js';
 
 export const CB_MODES = ['none', 'protan', 'deutan', 'tritan'];
+const CP_ON = '#4dff8a'; // رنگ پرچم گرفته‌شده در course.js
 // رنگ‌ها از پالت Okabe–Ito و هم‌خانواده‌هایش؛ k = ضریب درخشش (HDR برای bloom)
 const RED_GREEN = {
   laser: '#ffb000', sweeper: '#ffb000', cpIdle: '#3d8bff', cpOn: '#ffd23d', bounce: '#3de1ff', crumble: '#ff9d00', vision: '#4dc3ff',
@@ -99,7 +100,7 @@ export function installColor(game) {
       setMaps(o.map, o.emissiveMap);
       return;
     }
-    if (m.color && !m.uniforms) m.color.set(hex).multiplyScalar(k);
+    if (m.color && !m.uniforms && opts.color !== false) m.color.set(hex).multiplyScalar(k);
     if (m.emissive && opts.emissive !== false) m.emissive.set(hex);
     if (m.uniforms && m.uniforms.uColor) m.uniforms.uColor.value.set(hex);
     if (opts.map !== undefined) setMaps(opts.map, opts.emissiveMap !== undefined ? opts.emissiveMap : o.emissiveMap);
@@ -130,7 +131,8 @@ export function installColor(game) {
       const glow = a.pad && a.pad.parent && a.pad.parent.children.find((x) => x.isSprite);
       if (glow) paint(glow.material, P && P.bounce, 1.5);
     }
-    if (M.crumble) paint(M.crumble, P && P.crumble, 1, { emissive: true });
+    // سکوی فروریز: فقط درخشش ترک‌ها (رنگ خود سکو از پالت مسیر است)
+    if (M.crumble) paint(M.crumble, P && P.crumble, 1, { color: false });
     for (const d of C.dynamic || []) {
       if (!d.p || d.p.kind !== 'crumble') continue;
       for (const tm of d.mesh.children) if (tm.material && tm.material.isMeshBasicMaterial) paint(tm.material, P && P.crumble, 2);
@@ -149,16 +151,13 @@ export function installColor(game) {
     const v = game.course && game.course.checkpointVis && game.course.checkpointVis[id];
     if (!v) return;
     const P = PALETTES[mode()];
-    if (!P) { // بدون حالت کوررنگی فقط تیک برداشته می‌شود؛ رنگ فعال/غیرفعال را خود course.js می‌گذارد
-      for (const m of [v.flagMat]) { const o = orig.get(m); if (o) { m.map = o.map; m.emissiveMap = o.emissiveMap; m.needsUpdate = true; orig.delete(m); } }
-      if (!v.active) for (const m of [v.ringMat, v.beamMat, v.flagMat]) paint(m, null);
-      return;
-    }
-    const hex = v.active ? P.cpOn : P.cpIdle;
+    if (!P && !orig.has(v.flagMat)) return; // هرگز رنگ نشده
+    // بدون حالت کوررنگی: رنگ‌های خود course.js (فیروزه‌ای، و سبز بعد از گرفتن) بدون تیک
+    const hex = P ? (v.active ? P.cpOn : P.cpIdle) : v.active ? CP_ON : null;
+    const T = P && v.active ? textures() : null;
     paint(v.ringMat, hex, 3);
     paint(v.beamMat, hex);
-    const T = textures();
-    paint(v.flagMat, hex, 1, { map: v.active ? T.check : null, emissiveMap: v.active ? T.check : null });
+    paint(v.flagMat, hex, 1, { map: T ? T.check : null, emissiveMap: T ? T.check : null });
   };
 
   // نوار مسابقه: حرف اول نام و شکل جدا برای هر رقیب
