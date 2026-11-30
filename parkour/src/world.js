@@ -562,9 +562,14 @@ export class World {
       this.weather.material.dispose();
       this.weather = null;
     }
+    this.stopDynamic();
     const kind = theme.weather;
     if (kind === 'none') return;
-    const count = Math.floor((kind === 'stars' ? 900 : kind === 'snow' ? 1800 : 700) * this.quality.particles);
+    this.weather = this.makeWeatherPoints(kind);
+    this.scene.add(this.weather);
+  }
+  makeWeatherPoints(kind) {
+    const count = Math.floor((kind === 'stars' ? 900 : kind === 'snow' ? 1800 : kind === 'rain' ? 1400 : 700) * this.quality.particles);
     const rng = mulberry32(99);
     const pos = new Float32Array(count * 3), rnd = new Float32Array(count);
     for (let i = 0; i < count; i++) {
@@ -582,6 +587,7 @@ export class World {
       fireflies: { color: '#c6ff6a', size: 0.2, vel: [0.1, 0.15, 0.05], add: true, alpha: 1.0 },
       dust: { color: '#ffe2b8', size: 0.07, vel: [0.5, 0.05, 0.3], add: true, alpha: 0.5 },
       stars: { color: '#cfe0ff', size: 0.08, vel: [0, 0, -0.6], add: true, alpha: 0.8 },
+      rain: { color: '#c9dcff', size: 0.22, vel: [1.2, -16, 0.5], add: false, alpha: 0.55 },
     }[kind];
     const mat = new THREE.ShaderMaterial({
       transparent: true,
@@ -596,7 +602,7 @@ export class World {
         uAlpha: { value: cfg.alpha },
         uMap: { value: this.sprites.soft },
         uPR: { value: this.renderer.getPixelRatio() },
-        uKind: { value: ['snow', 'embers', 'fireflies', 'dust', 'stars'].indexOf(kind) },
+        uKind: { value: ['snow', 'embers', 'fireflies', 'dust', 'stars', 'rain'].indexOf(kind) },
       },
       vertexShader: /* glsl */ `
         attribute float aRnd;
@@ -616,16 +622,112 @@ export class World {
           gl_PointSize = uSize * (0.6 + aRnd * 0.8) * uPR * 600.0 / max(1.0, -mv.z);
         }`,
       fragmentShader: /* glsl */ `
-        uniform sampler2D uMap; uniform vec3 uColor; uniform float uAlpha;
+        uniform sampler2D uMap; uniform vec3 uColor; uniform float uAlpha, uKind;
         varying float vA;
         void main(){
-          vec4 t = texture2D(uMap, gl_PointCoord);
-          gl_FragColor = vec4(uColor, t.a * vA * uAlpha);
+          float a = texture2D(uMap, gl_PointCoord).a;
+          // باران: خط باریک عمودی
+          if (uKind == 5.0) a = smoothstep(0.09, 0.0, abs(gl_PointCoord.x - 0.5)) * smoothstep(0.0, 0.3, gl_PointCoord.y) * smoothstep(1.0, 0.7, gl_PointCoord.y);
+          gl_FragColor = vec4(uColor, a * vA * uAlpha);
         }`,
     });
-    this.weather = new THREE.Points(geo, mat);
-    this.weather.frustumCulled = false;
-    this.scene.add(this.weather);
+    const pts = new THREE.Points(geo, mat);
+    pts.frustumCulled = false;
+    return pts;
+  }
+
+  // ---------- تغییر هوا و ساعت روز وسط مسابقه ----------
+  startDynamic(seed) {
+    this.stopDynamic();
+    const th = this.theme;
+    if (!th) return;
+    const rng = mulberry32(seed >>> 0);
+    const kinds = ['fog'];
+    if (!this.night) kinds.push('dusk', 'dusk');
+    if (['sunset', 'morning', 'tropic', 'forest'].includes(th.id) && !this.night) kinds.push('rain', 'rain');
+    if (th.id === 'frozen') kinds.push('blizzard', 'blizzard');
+    const kind = kinds[Math.floor(rng() * kinds.length)];
+    const u = this.sky.material.uniforms;
+    this.dyn = {
+      kind, t: 0, k: -1, start: 10 + rng() * 22, dur: 22 + rng() * 10,
+      base: { sunDir: this.sunDir.clone(), sunI: this.sun.intensity, sunCol: this.sun.color.clone(), fog: this.scene.fog.density, fogCol: this.scene.fog.color.clone(), top: u.uTop.value.clone(), hor: u.uHorizon.value.clone(), hemi: this.hemi.intensity, skySun: u.uSunColor.value.clone(), clouds: u.uClouds.value },
+    };
+    if (kind === 'rain' || kind === 'blizzard') {
+      this.dynFx = this.makeWeatherPoints(kind === 'rain' ? 'rain' : 'snow');
+      this.dynFx.material.uniforms.uAlpha.value = 0;
+      this.dynFx.userData.alpha = kind === 'rain' ? 0.55 : 0.95;
+      this.scene.add(this.dynFx);
+    }
+    this.exposureMul = 1;
+  }
+  stopDynamic() {
+    if (this.dynFx) {
+      this.scene.remove(this.dynFx);
+      this.dynFx.geometry.dispose();
+      this.dynFx.material.dispose();
+      this.dynFx = null;
+    }
+    // برگشت به حالت اصلی
+    const d = this.dyn;
+    this.dyn = null;
+    this.exposureMul = 1;
+    if (d && d.k > 0) this.applyDynamic(d, 0);
+  }
+  updateDynamic(dt) {
+    const d = this.dyn;
+    if (!d) return;
+    d.t += dt;
+    const x = clamp((d.t - d.start) / d.dur, 0, 1);
+    const k = x * x * (3 - 2 * x);
+    if (Math.abs(k - d.k) < 0.004) return;
+    d.k = k;
+    this.applyDynamic(d, k);
+    if (this.dynFx) this.dynFx.material.uniforms.uAlpha.value = this.dynFx.userData.alpha * k;
+  }
+  applyDynamic(d, k) {
+    const B = d.base, u = this.sky.material.uniforms, sh = this.shared;
+    const c = this._dc || (this._dc = { a: new THREE.Color(), b: new THREE.Color() });
+    let sunI = B.sunI, fog = B.fog, hemi = B.hemi, expo = 1;
+    this.sunDir.copy(B.sunDir);
+    this.sun.color.copy(B.sunCol);
+    u.uTop.value.copy(B.top);
+    u.uHorizon.value.copy(B.hor);
+    u.uSunColor.value.copy(B.skySun);
+    this.scene.fog.color.copy(B.fogCol);
+    u.uClouds.value = B.clouds;
+    if (d.kind === 'dusk') {
+      // غروب: خورشید پایین می‌آید و نارنجی می‌شود
+      const el = Math.asin(clamp(B.sunDir.y, -1, 1));
+      const ne = el + (THREE.MathUtils.degToRad(5) - el) * k;
+      const hz = Math.hypot(B.sunDir.x, B.sunDir.z) || 1;
+      this.sunDir.set((B.sunDir.x / hz) * Math.cos(ne), Math.sin(ne), (B.sunDir.z / hz) * Math.cos(ne)).normalize();
+      this.sun.color.lerp(c.a.set('#ff7a3a'), k * 0.75);
+      u.uHorizon.value.lerp(c.b.set('#ff8a4a'), k * 0.6);
+      u.uTop.value.lerp(c.b.set('#3a2a66'), k * 0.45);
+      u.uSunColor.value.lerp(c.a.set('#ff6a2a'), k * 0.6);
+      this.scene.fog.color.lerp(c.b.set('#c46a4a'), k * 0.45);
+      sunI *= 1 - 0.35 * k;
+      hemi *= 1 - 0.3 * k;
+      expo = 1 - 0.08 * k;
+    } else if (d.kind === 'rain' || d.kind === 'blizzard' || d.kind === 'fog') {
+      const gray = d.kind === 'blizzard' ? '#dfe9f5' : d.kind === 'fog' ? '#c9cfd8' : '#7d8794';
+      u.uTop.value.lerp(c.b.set(gray), k * (d.kind === 'fog' ? 0.35 : 0.65));
+      u.uHorizon.value.lerp(c.b.set(gray), k * 0.75);
+      this.scene.fog.color.lerp(c.b.set(gray), k * 0.6);
+      u.uClouds.value = B.clouds + (1 - B.clouds) * k * (d.kind === 'fog' ? 0.3 : 0.8);
+      fog *= 1 + k * (d.kind === 'fog' ? 1.8 : d.kind === 'blizzard' ? 1.8 : 0.8);
+      sunI *= 1 - (d.kind === 'fog' ? 0.25 : 0.55) * k;
+      expo = 1 - (d.kind === 'rain' ? 0.12 : 0.04) * k;
+    }
+    this.sun.intensity = sunI;
+    this.hemi.intensity = hemi;
+    this.scene.fog.density = fog;
+    u.uSunDir.value.copy(this.sunDir);
+    sh.uFogColor.value.copy(this.scene.fog.color);
+    sh.uFogDensity.value = fog;
+    sh.uSunDir.value.copy(this.sunDir);
+    sh.uSunColor.value.copy(this.sun.color).multiplyScalar(sunI * 0.32);
+    this.exposureMul = expo;
   }
 
   update(dt, camera, focus) {
@@ -638,6 +740,8 @@ export class World {
       this.ground.position.z = camera.position.z;
     }
     if (this.weather) this.weather.material.uniforms.uCam.value.copy(camera.position);
+    if (this.dynFx) this.dynFx.material.uniforms.uCam.value.copy(camera.position);
+    this.updateDynamic(dt);
     if (this.beacons) this.beacons.material.opacity = Math.sin(this.time * 3) > 0.2 ? 1 : 0.15;
     // سایه‌ها دنبال بازیکن، با گرد کردن به اندازهٔ تکسل برای جلوگیری از لرزش
     if (focus) {

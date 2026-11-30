@@ -168,8 +168,17 @@ export class BotManager {
     return i === undefined ? 0 : i + 0.5;
   }
 
-  update(dt, t) {
+  // دوری از دوربین: سایه و انیمیشن کامل فقط برای رقبای نزدیک
+  lodFar(b) {
+    const c = this.camPos;
+    if (!c) return false;
+    const far = b.pos.distanceToSquared(c) > 55 * 55;
+    if (far !== b.lodFarState) { b.lodFarState = far; b.char.body.castShadow = !far && b.char.ghost !== true; }
+    return far;
+  }
+  update(dt, t, camPos) {
     this.lastT = t;
+    this.camPos = camPos;
     this.updateRubber(dt);
     if (this.physics) {
       // گام‌های ثابت فیزیک برای رقبا
@@ -490,6 +499,14 @@ export class BotManager {
   }
 
   finishFrame(b, dt, t, prevPos, grounded, vy, slide, wall, knock, cele) {
+    b.lodAcc = (b.lodAcc || 0) + dt;
+    if (this.lodFar(b) && b.lodAcc < 0.1) {
+      b.char.root.position.copy(b.pos);
+      b.progress = b.finished ? 1e6 - b.finishTime : b.entry + (b.mode === 'arc' ? Math.min(1, b.arc.s) * 0.9 : 0.1);
+      return;
+    }
+    const adt = b.lodAcc; // زمان انباشته برای انیمیشن
+    b.lodAcc = 0;
     const mv = b.pos.clone().sub(prevPos);
     // سرعت نسبی (منهای حرکت سکو)
     let hs = Math.hypot(mv.x, mv.z) / Math.max(dt, 1e-4);
@@ -502,7 +519,7 @@ export class BotManager {
     b.char.root.rotation.set(0, b.yaw, 0);
     b.vel.copy(mv).divideScalar(Math.max(dt, 1e-4));
     if (b.mode !== 'arc') b.grabbing = null;
-    b.char.update(dt, {
+    b.char.update(adt, {
       ...this.extraPose(b),
       speed: clamp(hs, 0, b.speed * 1.3),
       maxSpeed: b.speed,

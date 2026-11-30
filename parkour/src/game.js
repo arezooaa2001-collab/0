@@ -36,6 +36,7 @@ import { AudioFX } from './audio.js';
 import { AIChat } from './ai.js';
 import { ChatSystem, BOT_PERSONAS } from './chat.js';
 import { UI } from './ui.js';
+import { ContactShadows } from './fx.js';
 import { install as installEditor } from './editor.js';
 import { install as installReplay } from './replay.js';
 import { install as installProgression } from './progression.js';
@@ -60,10 +61,13 @@ const GradeShader = {
     uFlash: { value: 0 },
     uFlashColor: { value: new THREE.Color(1, 0.2, 0.3) },
     uGrain: { value: 0.025 },
+    uSunUV: { value: new THREE.Vector2(0.5, 0.8) },
+    uRays: { value: 0 },
+    uRayColor: { value: new THREE.Color(1, 0.9, 0.7) },
   },
   vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
   fragmentShader: /* glsl */ `
-    uniform sampler2D tDiffuse; uniform float uVig, uSat, uContrast, uSpeed, uAberr, uTime, uFlash, uGrain; uniform vec3 uFlashColor;
+    uniform sampler2D tDiffuse; uniform float uVig, uSat, uContrast, uSpeed, uAberr, uTime, uFlash, uGrain, uRays; uniform vec3 uFlashColor, uRayColor; uniform vec2 uSunUV;
     varying vec2 vUv;
     float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898,78.233))) * 43758.5453); }
     void main(){
@@ -83,6 +87,20 @@ const GradeShader = {
         float id = floor(ang * 38.0);
         float ln = step(0.82, h(vec2(id, floor(uTime * 9.0)))) * smoothstep(0.08, 0.3, r2) * fract(r2 * 8.0 - uTime * 6.0 + h(vec2(id, 1.0)));
         col += vec3(1.0) * ln * 0.14 * uSpeed;
+      }
+      // پرتوهای خورشید: نمونه‌برداری شعاعی به سمت خورشید از نقاط روشن (آسمان)
+      if (uRays > 0.001) {
+        vec2 d = (uSunUV - vUv) / 18.0;
+        vec2 uv = vUv;
+        float acc = 0.0, w = 1.0;
+        for (int i = 0; i < 18; i++) {
+          uv += d;
+          vec3 s = texture2D(tDiffuse, clamp(uv, 0.0, 1.0)).rgb;
+          acc += smoothstep(0.75, 1.6, dot(s, vec3(0.3, 0.55, 0.15))) * w;
+          w *= 0.93;
+        }
+        float fall = 1.0 - smoothstep(0.0, 0.85, length(vUv - uSunUV));
+        col += uRayColor * acc * 0.045 * uRays * fall;
       }
       float l = dot(col, vec3(0.2126, 0.7152, 0.0722));
       col = mix(vec3(l), col, uSat);
@@ -186,6 +204,8 @@ export class Game {
     this.world = new World(r, this.scene, this.quality);
     this.world.onThunder = () => this.audio.thunder();
     this.particles = new Particles(this.scene, { soft: this.assets.soft }, this.quality, r.getPixelRatio());
+    this.contact = new ContactShadows(this.scene, this.assets.soft);
+    this._shadowList = [];
     this.setupComposer();
     this.onResize();
     addEventListener('resize', () => this.onResize());
@@ -613,6 +633,8 @@ export class Game {
     this.ui.countdown(0);
     this.audio.count(0);
     this.after(0.9, () => this.state !== 'countdown' && this.ui.countdown(-1));
+    // هوا و ساعت روز وسط مسابقه عوض می‌شود (نه در کیفیت کم و نه در مسیرهای کوتاه آموزشی)
+    if (this.save.lab('weather') && this.qualityKey !== 'low' && !this.tutorial && this.L.route.length > 40) this.world.startDynamic(this.L.seed ^ 0x5eed);
     this.emit('raceStart');
   }
   restart() {
@@ -938,8 +960,7 @@ export class Game {
       if (st === 'play') this.raceTime += dt;
       this.course.update(this.t, dt);
       this.player.updateVisual(dt);
-      if (st === 'play' || st === 'menu' || st === 'results') this.bots.update(dt, this.t);
-      else this.bots.update(dt, this.t);
+      this.bots.update(dt, this.t, this.camera.position);
     }
 
     if (st === 'countdown') {
@@ -965,18 +986,28 @@ export class Game {
     const camOpts = { sens: this.save.s.sens, invertY: this.save.s.invertY, camDist: this.save.s.camDist * (this.camDistMul || 1), mode: this.mode, reduceMotion: this.save.s.reduceMotion, colliders: this.course.colliders, firstPerson: !!this.save.s.firstPerson && !sp2 };
     this.rig.update(realDt, this.player, st === 'play' || st === 'countdown' ? inp : null, camOpts);
     if (sp2) sp2.rig.update(realDt, sp2.player, st === 'play' || st === 'countdown' ? inp2 : null, { ...camOpts, firstPerson: false });
+    this.renderer.toneMappingExposure = this.world.exposure * (this.world.exposureMul || 1);
     const focus = st === 'menu' && this.showFocus ? this.showFocus : sp2 ? this._focus2 || (this._focus2 = new V3()).copy(this.player.pos).lerp(sp2.player.pos, 0.5) : this.player.pos;
     if (sp2) this._focus2.copy(this.player.pos).lerp(sp2.player.pos, 0.5);
     this.world.update(dt, this.camera, focus);
     this.particles.update(Math.max(dt, realDt * 0.4));
     this.updateTags();
     this.updateMusic(realDt, st);
+    this.updateContactShadows();
     // باد بر اساس سرعت سقوط
     const fallSpeed = Math.max(0, -this.player.vel.y);
     this.audio.setWind(st === 'play' ? clamp((fallSpeed - 6) / 25 + Math.hypot(this.player.vel.x, this.player.vel.z) / 40, 0, 1) : 0);
     this.render(dt);
   }
 
+  updateContactShadows() {
+    const L = this._shadowList;
+    L.length = 0;
+    L.push({ pos: this.player.pos, visible: this.player.char.root.visible });
+    if (this.split) L.push({ pos: this.split.player.pos, visible: true });
+    for (const b of this.bots.bots) if (!b.out) L.push({ pos: b.pos, visible: b.char.root.visible });
+    this.contact.update(this.course.pw, L);
+  }
   // شدت موسیقی: آرام در منو و توقف، اوج نزدیک خط پایان و در فوق‌سرعت؛ و صداهای پیوسته
   updateMusic(dt, st) {
     const A = this.audio, pl = this.player;
@@ -1172,6 +1203,20 @@ export class Game {
     r.setScissorTest(false);
     r.setViewport(0, 0, w, hh);
   }
+  // موقعیت خورشید روی صفحه برای پرتوها (فقط کیفیت زیاد و فوق‌العاده)
+  updateRays(u) {
+    const on = (this.qualityKey === 'high' || this.qualityKey === 'ultra') && this.save.lab('godrays') && (this.world.night || 0) < 0.5;
+    if (!on) { u.uRays.value = 0; return; }
+    const v = this._sunV || (this._sunV = new V3());
+    const f = this._camF || (this._camF = new V3());
+    v.copy(this.camera.position).addScaledVector(this.world.sunDir, 500).project(this.camera);
+    this.camera.getWorldDirection(f);
+    const facing = f.dot(this.world.sunDir);
+    const vis = v.z < 1 && facing > 0.1 ? clamp((facing - 0.1) / 0.5, 0, 1) * clamp(1.6 - Math.max(Math.abs(v.x), Math.abs(v.y)), 0, 1) : 0;
+    u.uSunUV.value.set(v.x * 0.5 + 0.5, v.y * 0.5 + 0.5);
+    u.uRays.value = damp(u.uRays.value, vis, 4, 0.016);
+    u.uRayColor.value.copy(this.world.sun.color);
+  }
   render(dt) {
     const pl = this.player;
     if (this.split) return this.renderSplit();
@@ -1189,6 +1234,7 @@ export class Game {
       u.uContrast.value = 1.05 * (this.world.contrast || 1);
       u.uVig.value = 0.3 + u.uSpeed.value * 0.25 + (pl.focusOn ? 0.35 : 0);
       u.uFlash.value = this.world.flash * 0.25;
+      this.updateRays(u);
       u.uFlashColor.value.setRGB(0.8, 0.85, 1);
       this.composer.render(dt);
     } else {

@@ -731,7 +731,9 @@ export class PhysPilot {
   visual(dt, alpha) {
     const b = this.b, pl = this.pl;
     if (this.phase === 'respawn') return;
-    pl.updateVisual(dt);
+    // رقبای دور: انیمیشن با نرخ کمتر (جزئیات کمتر برای روانی)
+    this.lodAcc = (this.lodAcc || 0) + dt;
+    if (!this.mgr.lodFar(b) || this.lodAcc > 0.1) { pl.updateVisual(this.lodAcc); this.lodAcc = 0; }
     const r = b.char.root;
     r.position.set(lerp(this.prev.x, pl.pos.x, alpha), lerp(this.prev.y, pl.pos.y, alpha) + pl.visOffY, lerp(this.prev.z, pl.pos.z, alpha));
     b.pos.copy(r.position);
