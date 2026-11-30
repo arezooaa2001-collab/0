@@ -1,4 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">پارکور اوج</string>
+    <string name="image_saved">عکس ذخیره شد</string>
+    <string name="image_not_saved">ذخیره نشد</string>
+    <string name="share_title">اشتراک‌گذاری</string>
+    <string name="clip_label">پارکور اوج</string>
 </resources>

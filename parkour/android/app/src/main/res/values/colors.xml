@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <!-- Splash, window and WebView background: no white or black flash between them. -->
     <color name="ouj_navy">#FF0A1033</color>
-    <color name="ouj_orange">#FFFF9A1F</color>
-    <color name="ouj_black">#FF000000</color>
+    <color name="ouj_orange">#FFFF7A3D</color>
 </resources>

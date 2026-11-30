@@ -2,6 +2,10 @@
 import { MODES, SHOP_ITEMS, OUTFITS, PALETTES, LIGHTINGS, QUALITY, THEMES, CUSTOM_COLOR_PRICE, CUSTOM_LIGHT_PRICE, MAX_LEVEL } from './config.js';
 import { CATEGORIES, SUGGESTED, BOT_PERSONAS } from './chat.js';
 import { AI_MODELS } from './ai.js';
+import { MODIFIERS } from './progression-data.js';
+import { CHANGELOG } from './changelog.js';
+import { MEDAL_NAMES, MEDAL_COLORS } from './solver.js';
+import { LAB_DEFAULTS } from './save.js';
 import { fa, faNum, formatTime, escapeHtml } from './util.js';
 
 const $ = (id) => document.getElementById(id);
@@ -38,6 +42,14 @@ export class UI {
     $('btnShop').onclick = () => { this.click(); this.show('shop'); this.buildShop(); };
     $('btnSettings').onclick = () => { this.click(); this.openSettings('menu'); };
     $('btnMenuChat').onclick = () => this.toggleChat(true);
+    $('btnMods').onclick = () => { this.click(); this.show('mods'); this.buildMods(); };
+    $('btnTutorial').onclick = () => { this.click(); this.game.startTutorial(); };
+    $('btnNews').onclick = () => { this.click(); this.show('news'); this.buildNews(); };
+    $('pShortcut').onclick = () => {
+      if (this.game.extras.revealShortcuts()) { this.toast('🗝️ میانبرها روشن شدند!', 'gold'); this.game.resume(); }
+      else this.toast(this.game.L.shortcuts.length ? 'بینش کافی نداری (۳ لازم است). با گرفتن مدال بینش جمع کن.' : 'این مسیر میانبر مخفی ندارد.');
+    };
+    $('skipSec').onclick = () => this.game.extras.skipSection();
     document.querySelectorAll('[data-back]').forEach((b) => (b.onclick = () => { this.click(); this.back(); }));
     $('lvPrev').onclick = () => { this.levelPage = Math.max(0, this.levelPage - 1); this.buildLevels(); };
     $('lvNext').onclick = () => { this.levelPage = Math.min(19, this.levelPage + 1); this.buildLevels(); };
@@ -154,6 +166,9 @@ export class UI {
     const mode = MODES.find((m) => m.id === this.save.s.mode);
     $('playSub').textContent = `حالت ${mode.name}`;
     this.buildModeStrip($('modeStrip'));
+    const pend = this.game.extras ? this.game.extras.pendingMods : [];
+    $('modChips').innerHTML = pend.map((id) => { const m = MODIFIERS.find((x) => x.id === id); return m ? `<span>${m.icon} ${m.name}</span>` : ''; }).join('');
+    $('btnNews').classList.toggle('primary', this.save.data.seenChangelog !== CHANGELOG[0].v);
     document.querySelectorAll('.coinsNow').forEach((e) => (e.textContent = this.coinText()));
   }
   buildModeStrip(el) {
@@ -186,10 +201,15 @@ export class UI {
     const start = this.levelPage * 50 + 1;
     $('lvPage').textContent = `${fa(start)}–${fa(Math.min(MAX_LEVEL, start + 49))}`;
     const d = this.save.data;
+    const mode = this.save.s.mode;
+    const maxL = this.save.modeMaxLevel(mode);
     for (let i = start; i < start + 50 && i <= MAX_LEVEL; i++) {
-      const st = d.stats[i];
-      const b = h('button', { class: `lv${i === d.level ? ' cur' : ''}` }, `${fa(i)}${st ? `<i class="medal r${Math.min(3, st.rank) <= 3 ? st.rank : 0}"></i>` : ''}`);
-      if (i > d.maxLevel) {
+      const st = d.stats[`${mode}:${i}`] || (mode === 'forward' ? d.stats[i] : null);
+      const md = d.medals[`${mode}:${i}`];
+      const nst = md ? md.stars.filter(Boolean).length : 0;
+      const b = h('button', { class: `lv${i === d.level ? ' cur' : ''}` }, `${md ? `<i class="stars-mini">${'★'.repeat(nst)}${'☆'.repeat(3 - nst)}</i>` : ''}${fa(i)}${st ? `<i class="medal r${Math.min(3, st.rank) <= 3 ? st.rank : 0}"></i>` : ''}`);
+      if (md && md.medal >= 0) b.style.boxShadow = `inset 0 -3px 0 ${MEDAL_COLORS[md.medal]}`;
+      if (i > maxL) {
         b.disabled = true;
         b.innerHTML = '🔒';
         b.title = `مرحلهٔ ${fa(i)} قفل است`;
@@ -235,6 +255,30 @@ export class UI {
             this.game.applyUpgrades();
             this.buildShop();
           }
+        };
+        card.appendChild(btn);
+        row.appendChild(card);
+      }
+    } else if (this.shopTab === 'moves') {
+      const own = this.save.data.owned;
+      const items = [
+        { id: 'trick_back', icon: '🔄', name: 'پشتک وارو', desc: 'وسط هوا جهت را به عقب بکش و «نمایش» را بزن.', price: 250, has: () => own.tricks.includes('back'), buy: () => own.tricks.push('back') },
+        { id: 'trick_spin', icon: '🌀', name: 'چرخش ۳۶۰', desc: 'وسط هوا جهت را به چپ بکش و «نمایش» را بزن.', price: 320, has: () => own.tricks.includes('spin'), buy: () => own.tricks.push('spin') },
+        { id: 'trick_side', icon: '🤸', name: 'پیچ پهلو', desc: 'وسط هوا جهت را به راست بکش و «نمایش» را بزن.', price: 380, has: () => own.tricks.includes('side'), buy: () => own.tricks.push('side') },
+        { id: 'grapple', icon: '⚓', name: 'قلاب', desc: 'به نقطه‌های نورانی قلاب بینداز، تاب بخور یا کشیده شو. مراحل بخش‌های مخصوص قلاب هم می‌سازند.', price: 800, has: () => own.grapple, buy: () => (own.grapple = true) },
+        { id: 'focus', icon: '◎', name: 'تمرکز و دش', desc: 'در هوا نگه دار تا زمان آهسته شود، رها کن تا سریع به جلو بپری.', price: 700, has: () => own.focus, buy: () => (own.focus = true) },
+      ];
+      for (const it of items) {
+        const has = it.has();
+        const card = h('div', { class: `item${has ? ' sel' : ''}` }, `<h4><span class="ico">${it.icon}</span>${it.name}</h4><p>${it.desc}</p>`);
+        const btn = h('button', { class: `btn ${has ? '' : 'primary'}` }, has ? 'داری ✔' : `<span class="price"><i class="coin-ic"></i>${faNum(it.price)}</span>`);
+        btn.disabled = has;
+        btn.onclick = async () => {
+          if (!(await this.purchase(it.name, it.price))) return;
+          it.buy();
+          this.save.save();
+          this.game.applyUpgrades();
+          this.buildShop();
         };
         card.appendChild(btn);
         row.appendChild(card);
@@ -402,6 +446,12 @@ export class UI {
       body.appendChild(this.row('اسم تو در چت', '', name));
       body.appendChild(this.rangeRow('حساسیت دوربین', s.sens, 0.3, 2.5, 0.05, (v) => { s.sens = v; this.save.save(); }));
       body.appendChild(this.switchRow('برعکس کردن محور عمودی', s.invertY, (v) => { s.invertY = v; this.save.save(); }));
+      const rv = h('select', { id: 'rvSel' });
+      rv.innerHTML = '<option value="off">خاموش</option><option value="classic">کلاسیک (فقط هدف بعدی)</option><option value="full">کامل (مسیر پیشنهادی)</option>';
+      rv.value = s.runnerVision || 'classic';
+      rv.onchange = () => { s.runnerVision = rv.value; this.save.save(); };
+      body.appendChild(this.row('دید دونده', 'سکو و دستگیرهٔ بعدی قرمز می‌درخشند؛ میانبرهای مخفی را نشان نمی‌دهد.', rv));
+      body.appendChild(this.switchRow('حالت چپ‌دست (دکمه‌ها سمت چپ)', s.leftHanded, (v) => { s.leftHanded = v; this.save.save(); this.updateTouchButtons(); }));
       body.appendChild(this.switchRow('لرزش گوشی', s.haptics, (v) => { s.haptics = v; this.save.save(); }));
       body.appendChild(this.rangeRow('صدای افکت‌ها', s.sfx, 0, 1, 0.05, (v) => { s.sfx = v; this.save.save(); this.game.audio.setVolumes(s.sfx, s.music); }));
       body.appendChild(this.rangeRow('صدای موسیقی', s.music, 0, 1, 0.05, (v) => { s.music = v; this.save.save(); this.game.audio.setVolumes(s.sfx, s.music); }));
@@ -415,6 +465,14 @@ export class UI {
         }
       };
       body.appendChild(reset);
+    } else if (tab === 'lab') {
+      body.appendChild(h('p', { class: 'note' }, 'هر قابلیت تازه را اینجا روشن یا خاموش کن. اگر جایی مشکل داشت، خاموشش کن تا بقیهٔ بازی سالم بماند.'));
+      const names = { tricks: 'حرکت‌های نمایشی', flow: 'نوار جریان و فوق‌سرعت', moves: 'حرکت‌های تازه (آویزان، تاب، طناب، قلاب، مانع، غلت)', powerups: 'جعبه‌های قدرت', shortcuts: 'میانبرهای مخفی', cinematic: 'صحنه‌های آهسته', ghost: 'روح بهترین اجرا', coach: 'مربی پارکور', boss: 'مرحلهٔ باس', physicsBots: 'رقبای فیزیکی', rivals: 'رقیب همیشگی', announcer: 'گزارشگر', weather: 'تغییر آب‌وهوا', drone: 'پهپاد همراه', emotes: 'شکلک‌ها', godrays: 'پرتوهای نور' };
+      const lab = s.lab;
+      for (const k of Object.keys(LAB_DEFAULTS)) body.appendChild(this.switchRow(names[k] || k, lab[k] !== false, (v) => { lab[k] = v; this.save.save(); this.game.applyUpgrades(); }));
+      const err = h('button', { class: 'btn ghost small' }, '🪲 گزارش خطا');
+      err.onclick = () => this.showErrors();
+      body.appendChild(err);
     } else if (tab === 'ai') {
       const src = this.game.ai.source();
       body.appendChild(h('p', { class: 'note' }, `<span class="status-dot ${src ? 'on' : ''}"></span>${src === 'claude' ? '<b>داخل محیط Claude اجرا می‌شود.</b> بچه‌ها به هر پیام آزادی که بنویسی با هوش مصنوعی و کاملاً طبیعی جواب می‌دهند؛ کلید لازم نیست (بار اول Claude اجازه می‌خواهد).' : src === 'key' ? '<b>کلید API فعال است.</b> پیام‌های آزاد تو با هوش مصنوعی جواب داده می‌شوند.' : '<b>هوش مصنوعی وصل نیست.</b> ۲۰۰ پیام پیشنهادی همیشه کار می‌کنند. برای گفت‌وگوی آزاد کاملاً طبیعی، یا بازی را داخل Claude باز کن یا کلید API را اینجا وارد کن.'}`));
@@ -432,6 +490,19 @@ export class UI {
         body.appendChild(clr);
       }
     }
+  }
+  showErrors() {
+    let txt = (this.save.data.errors || []).join('\n');
+    try { if (window.AndroidBridge && window.AndroidBridge.readCrashLog) txt += '\n' + window.AndroidBridge.readCrashLog(); } catch (e) { /* ignore */ }
+    const box = h('textarea', { readonly: 'readonly', style: 'width:100%;min-height:160px;direction:ltr;background:rgba(255,255,255,.06);color:inherit;border-radius:10px;border:1px solid rgba(255,255,255,.1);padding:8px' });
+    box.value = txt.trim() || 'خطایی ثبت نشده است. 🎉';
+    const body = $('setBody');
+    body.appendChild(box);
+    const copy = h('button', { class: 'btn small' }, 'کپی گزارش');
+    copy.onclick = async () => {
+      try { if (window.AndroidBridge && window.AndroidBridge.copyText) window.AndroidBridge.copyText(box.value); else await navigator.clipboard.writeText(box.value); this.toast('کپی شد'); } catch (e) { box.select(); }
+    };
+    body.appendChild(copy);
   }
   buyButton(owned, sel, price, onClick) {
     const btn = h('button', { class: `btn ${owned || price === 0 ? '' : 'primary'}` }, sel ? 'فعال ✔' : owned || price === 0 ? 'استفاده' : `<span class="price"><i class="coin-ic"></i>${faNum(price)}</span>`);
@@ -489,6 +560,7 @@ export class UI {
   setPlaying(on) {
     $('hud').hidden = !on;
     $('touch').hidden = !on || !this.game.isTouch;
+    if (on) this.updateTouchButtons();
     $('hudFps').hidden = !this.save.s.showFps;
     if (!on) this.clearTags();
   }
@@ -570,6 +642,14 @@ export class UI {
     $('resTime').textContent = formatTime(r.time);
     $('resRank').textContent = `${fa(r.rank)} از ${fa(r.total)}`;
     $('resFalls').textContent = fa(r.falls);
+    const sm = r.summary;
+    const mr = $('resMedal');
+    mr.innerHTML = '';
+    if (sm) {
+      mr.innerHTML = `<div class="medal-badge" style="--mc:${MEDAL_COLORS[sm.medal]}">${MEDAL_NAMES[sm.medal]}</div>
+        <div class="stars">${sm.stars.map((x) => `<i class="${x ? 'on' : ''}">⭐</i>`).join('')}</div>
+        <div class="medal-info">⏱️ طلا: ${formatTime(sm.times.gold)} · الماس: ${formatTime(sm.times.diamond)}<br>🏅 سازنده: ${sm.devShown ? formatTime(sm.times.dev) : '؟؟؟'}${sm.insight ? ` · +${fa(sm.insight)} بینش` : ''}${sm.trickScore ? `<br>✦ امتیاز حرکت نمایشی: ${faNum(sm.trickScore)}` : ''}${sm.newRecord ? '<br>🎉 رکورد تازه!' : ''}</div>`;
+    }
     const pod = $('resPodium');
     pod.innerHTML = '';
     r.standings.slice(0, 7).forEach((s, i) => {
@@ -585,7 +665,7 @@ export class UI {
       el.textContent = `+${faNum(shown)}`;
       if (shown >= r.coins) clearInterval(this._ci);
     }, 30);
-    $('resCoinsDetail').textContent = `پاداش مرحله ${faNum(r.base)} · رتبه ×${fa(r.mult)} · سکه‌های مسیر ${faNum(r.picked)}`;
+    $('resCoinsDetail').textContent = `پاداش مرحله ${faNum(r.base)} · رتبه ×${fa(r.mult)} · سکه‌های مسیر ${faNum(r.picked)}${r.trickBonus ? ` · حرکت نمایشی ${faNum(r.trickBonus)}` : ''}${r.coinMult && r.coinMult !== 1 ? ` · ضریب ×${fa(Math.round(r.coinMult * 100) / 100)}` : ''}`;
     const un = $('resUnlock');
     if (r.unlocks && r.unlocks.length) {
       un.hidden = false;
@@ -720,6 +800,53 @@ export class UI {
     this.tags.clear();
   }
 
+  updateTouchButtons() {
+    const own = this.save.data.owned, lab = this.save.s.lab;
+    $('tTrick').hidden = lab.tricks === false;
+    $('tGrapple').hidden = !own.grapple || lab.moves === false;
+    $('tFocus').hidden = !own.focus || lab.moves === false;
+    document.body.classList.toggle('lefty', !!this.save.s.leftHanded);
+  }
+
+  // ---------- اصلاح‌گرها و تازه‌ها ----------
+  buildMods() {
+    const body = $('modsBody');
+    body.innerHTML = '';
+    document.querySelectorAll('.coinsNow').forEach((e) => (e.textContent = this.coinText()));
+    const row = h('div', { class: 'card-row' });
+    const pend = this.game.extras.pendingMods;
+    for (const m of MODIFIERS) {
+      if (m.id === 'extraTime') continue;
+      const on = pend.includes(m.id);
+      const card = h('div', { class: `item${on ? ' sel' : ''}` }, `<h4><span class="ico">${m.icon}</span>${m.name}</h4><p>${m.desc}</p><p>ضریب سکه: <b>×${fa(m.coinMult)}</b></p>`);
+      const btn = h('button', { class: `btn ${on ? '' : 'primary'}` }, on ? 'حذف از مسابقهٔ بعد' : `<span class="price"><i class="coin-ic"></i>${faNum(m.price)}</span>`);
+      btn.onclick = () => {
+        const i = pend.indexOf(m.id);
+        if (i >= 0) pend.splice(i, 1);
+        else pend.push(m.id);
+        this.click();
+        this.buildMods();
+        this.refreshMenu();
+      };
+      card.appendChild(btn);
+      row.appendChild(card);
+    }
+    body.appendChild(row);
+  }
+  buildNews() {
+    const body = $('newsBody');
+    body.innerHTML = '';
+    for (const c of CHANGELOG) {
+      const el = h('div', { class: 'news-item' }, `<h4>نسخهٔ ${fa(c.v)} — ${escapeHtml(c.title)}</h4>`);
+      const ul = h('ul');
+      for (const it of c.items) { const li = h('li'); li.textContent = it; ul.appendChild(li); }
+      el.appendChild(ul);
+      body.appendChild(el);
+    }
+    this.save.data.seenChangelog = CHANGELOG[0].v;
+    this.save.save();
+  }
+
   // ---------- کنترل لمسی ----------
   touchUI() {
     const joy = $('joy'), knob = $('joyKnob');
@@ -727,6 +854,9 @@ export class UI {
       zone: $('touchZone'),
       jump: $('tJump'),
       slide: $('tSlide'),
+      trick: $('tTrick'),
+      grapple: $('tGrapple'),
+      focus: $('tFocus'),
       showJoy: (x, y) => { joy.hidden = false; joy.style.left = `${x}px`; joy.style.top = `${y}px`; knob.style.transform = ''; },
       moveJoyBase: (x, y) => { joy.style.left = `${x}px`; joy.style.top = `${y}px`; },
       moveKnob: (dx, dy) => { knob.style.transform = `translate(${dx}px, ${dy}px)`; },

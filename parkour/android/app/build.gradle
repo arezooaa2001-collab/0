@@ -43,8 +43,12 @@ android {
 
     buildTypes {
         release {
-            // Thin WebView shell: nothing worth shrinking or obfuscating.
-            minifyEnabled = false
+            // R8 tree-shaking only (no obfuscation, no optimisation: see proguard-rules.pro).
+            // core-splashscreen is Kotlin, so kotlin-stdlib is on the runtime classpath; R8
+            // keeps just the few classes it uses instead of ~1.7 MB of dex, and crash-log
+            // stack traces keep their real class/method names and line numbers.
+            minifyEnabled = true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
             shrinkResources = false
             debuggable = false
             vcsInfo.include = false
@@ -75,15 +79,9 @@ android {
     }
 }
 
-// androidx.annotation(-experimental) drag in kotlin-stdlib, but nothing in this
-// Java-only app (or in androidx.webkit/core) uses it at runtime. With minify off it
-// would add ~2 MB of dex, so keep it out of the APK (it stays on the compile classpath).
-configurations.matching { it.name.endsWith('RuntimeClasspath') }.configureEach {
-    exclude group: 'org.jetbrains.kotlin'
-    exclude group: 'org.jetbrains', module: 'annotations'
-}
-
 dependencies {
     // WebViewAssetLoader: serves APK assets at https://appassets.androidplatform.net/assets/
     implementation 'androidx.webkit:webkit:1.12.1'
+    // Android 12+ SplashScreen API, backported to API 23+ (launch theme Theme.OujParkour.Starting).
+    implementation 'androidx.core:core-splashscreen:1.0.1'
 }

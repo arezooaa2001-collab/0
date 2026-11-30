@@ -111,6 +111,13 @@ export class BotManager {
 
   updateBot(b, dt, t) {
     const L = this.L;
+    b.boostT = (b.boostT || 0) - dt;
+    const spd0 = b.speed;
+    if (b.boostT > 0) b.speed = spd0 * 1.25;
+    try { this.updateBotInner(b, dt, t); } finally { b.speed = spd0; }
+  }
+  updateBotInner(b, dt, t) {
+    const L = this.L;
     const route = L.route;
     const prevPos = b.pos.clone();
     let grounded = true, vy = 0, slide = false, wall = 0, knock = false, cele = false;
@@ -144,8 +151,10 @@ export class BotManager {
           if (b.local.p !== e.b.p) b.local = { p: e.b.p, lx: b.target.lx, lz: e.a ? e.a.lz : b.target.lz };
         } else if (e.type === 'ride') {
           b.mode = 'ride';
-        } else if (e.type === 'jump' || e.type === 'bounce') {
+        } else if (e.type === 'jump' || e.type === 'bounce' || e.type === 'swing' || e.type === 'grapple') {
           b.mode = 'prejump';
+        } else if (e.type === 'zip') {
+          b.mode = 'prezip';
         } else if (e.type === 'wallrun') {
           b.mode = 'prewall';
         } else {
@@ -239,6 +248,24 @@ export class BotManager {
       b.wait += dt;
       if (ok || b.wait > 6) this.beginJump(b, e, t);
       else this.placeAttached(b, t);
+    } else if (b.mode === 'prezip') {
+      const g = L.grabs[b.e.grab];
+      const start = { x: g.a.x + (g.b.x - g.a.x) * 0.05, y: g.a.y + (g.b.y - g.a.y) * 0.05 - 2.02, z: g.a.z + (g.b.z - g.a.z) * 0.05 };
+      this.beginArc(b, start, 0.45, 0.8, t, { next: 'zip' });
+    } else if (b.mode === 'zip') {
+      const g = L.grabs[b.e.grab];
+      const len = Math.hypot(g.b.x - g.a.x, g.b.y - g.a.y, g.b.z - g.a.z);
+      b.zipS = Math.min(len, (b.zipS || len * 0.05) + dt * Math.min(16, 8 + (b.zipS || 0) * 0.4));
+      const k = b.zipS / len;
+      b.pos.set(g.a.x + (g.b.x - g.a.x) * k, g.a.y + (g.b.y - g.a.y) * k - 2.02, g.a.z + (g.b.z - g.a.z) * k);
+      b.yaw = Math.atan2(g.b.x - g.a.x, g.b.z - g.a.z);
+      grounded = false;
+      b.zipping = true;
+      if (k >= 0.97) {
+        b.zipS = 0;
+        b.zipping = false;
+        this.beginArc(b, null, 0.7, 1.2, t, { targetAnchor: b.e.b, fail: false });
+      }
     } else if (b.mode === 'prewall') {
       const e = b.e;
       const wp = L.platforms[e.wall];
@@ -287,6 +314,9 @@ export class BotManager {
         } else if (a.next === 'wall') {
           b.mode = 'wall';
           b.wallS = 0;
+        } else if (a.next === 'zip') {
+          b.mode = 'zip';
+          b.zipS = 0;
         } else if (a.anchor) {
           b.local = { p: a.anchor.p, lx: a.anchor.lx + this.laneFor(b, a.anchor.p) * 0.5, lz: a.anchor.lz };
           this.placeAttached(b, t);
@@ -351,6 +381,13 @@ export class BotManager {
     this.finishFrame(b, dt, t, prevPos, grounded, vy, slide, wall, knock, cele);
   }
 
+  // وضعیت ویژهٔ انیمیشن برای ربات‌ها
+  extraPose(b) {
+    if (b.mode === 'zip') return { zip: true };
+    if (b.mode === 'arc' && b.grabbing && b.arc && b.arc.s < 0.75) return b.grabbing.type === 'bar' ? { swing: Math.sin(b.arc.s * Math.PI * 1.2 - 0.6) * 1.1 } : { grapple: true };
+    return {};
+  }
+
   finishFrame(b, dt, t, prevPos, grounded, vy, slide, wall, knock, cele) {
     const mv = b.pos.clone().sub(prevPos);
     // سرعت نسبی (منهای حرکت سکو)
@@ -363,7 +400,9 @@ export class BotManager {
     b.char.root.position.copy(b.pos);
     b.char.root.rotation.set(0, b.yaw, 0);
     b.vel.copy(mv).divideScalar(Math.max(dt, 1e-4));
+    if (b.mode !== 'arc') b.grabbing = null;
     b.char.update(dt, {
+      ...this.extraPose(b),
       speed: clamp(hs, 0, b.speed * 1.3),
       maxSpeed: b.speed,
       grounded,
@@ -415,6 +454,11 @@ export class BotManager {
     if (e.type === 'bounce') {
       T = 1.25;
       h = 4.5;
+    } else if (e.type === 'swing' || e.type === 'grapple') {
+      T = Math.max(T, 1.1);
+      const g = L.grabs[e.grab];
+      h = g ? Math.max(1.5, g.y - 2 - Math.max(from.y, anchorWorld(L, anchor, t + T).y)) : 2.5;
+      b.grabbing = g;
     } else {
       const hard = e.hard ?? 0.3;
       const pf = clamp(hard * (1.05 - b.skill) * (0.2 + this.d * 0.6), 0.002, 0.12) * Math.pow(0.45, b.recentFalls || 0);

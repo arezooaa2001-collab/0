@@ -1,7 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <!-- Draw under the notch / punch hole on the short edges (landscape sides). -->
     <style name="Theme.OujParkour" parent="Base.Theme.OujParkour">
-        <!-- Draw under the notch / punch hole on the short edges (landscape sides). -->
+        <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
+    </style>
+
+    <style name="Theme.OujParkour.Starting" parent="Base.Theme.OujParkour.Starting">
         <item name="android:windowLayoutInDisplayCutoutMode">shortEdges</item>
     </style>
 </resources>

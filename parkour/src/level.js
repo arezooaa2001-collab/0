@@ -28,30 +28,40 @@ const SEGMENTS = [
   { id: 'spinner', min: 28, w: 3 },
   { id: 'ice', min: 35, w: 3 },
   { id: 'gauntlet', min: 45, w: 3 },
+  { id: 'vaults', min: 6, w: 4, flag: 'moves' },
+  { id: 'ledges', min: 11, w: 4, flag: 'moves', notMode: 'down' },
+  { id: 'swingbar', min: 14, w: 4, flag: 'moves' },
+  { id: 'zipline', min: 16, w: 3, flag: 'moves', notMode: 'up' },
+  { id: 'grapple', min: 1, w: 5, need: 'grapple', flag: 'moves' },
 ];
 
-export function generateLevel(level, mode, salt = 0) {
-  const seed = hashInts(level, mode.length * 131 + mode.charCodeAt(0), salt);
+export function generateLevel(level, mode, salt = 0, opts = {}) {
+  const ab = opts.abilities || {};
+  const seed = hashInts(level, mode.length * 131 + mode.charCodeAt(0), salt, ab.grapple ? 7 : 3, Math.round((opts.reachMul || 1) * 100));
   const rng = mulberry32(seed);
-  const d = difficulty(level);
-  const theme = themeForLevel(level, mode);
+  const d = opts.difficultyOverride ?? difficulty(level);
+  const theme = opts.theme || themeForLevel(level, mode);
+  const flags = { moves: true, shortcuts: true, powerups: true, boss: true, ...(opts.flags || {}) };
   const L = {
-    level, mode, seed, d, theme,
+    level, mode, seed, salt, d, theme, opts,
     platforms: [], hazards: [], coins: [], route: [], checkpoints: [], segments: [],
-    start: null, finish: null, tower: null,
+    grabs: [], powerups: [], shortcuts: [],
+    start: null, finish: null, tower: null, boss: null,
   };
+  const isBoss = flags.boss && !opts.noBoss && level % 50 === 0 && !opts.custom;
+  if (isBoss) L.boss = { type: opts.bossType || 'robot' };
 
   const speed = PHYS.baseSpeed;
-  const reachK = lerp(0.42, 0.8, Math.pow(d, 0.85)); // چقدر به حد توانایی نزدیک شویم
+  const reachK = lerp(0.42, 0.8, Math.pow(d, 0.85)) * (opts.reachMul || 1); // چقدر به حد توانایی نزدیک شویم
   const sizeK = lerp(1, 0.38, Math.pow(d, 0.8)); // کوچک‌شدن سکوها
   const moveK = lerp(0.7, 1.9, d);
-  const segCount = Math.min(36, 7 + Math.floor(level * 0.22) + (level > 200 ? 3 : 0));
+  const segCount = opts.sequence ? opts.sequence.length : Math.max(4, Math.round(Math.min(36, 7 + Math.floor(level * 0.22) + (level > 200 ? 3 : 0)) * (opts.lengthMul || 1))) + (isBoss ? 4 : 0);
 
   // مکان‌نما: خروجی آخرین سکو
   const cur = { x: 0, y: 0, z: 0, yaw: 0, plat: -1, seg: 0 };
   if (mode === 'down') cur.y = 30 + segCount * 3.8;
   if (mode === 'up') {
-    cur.x = 0; cur.z = -26; cur.yaw = Math.PI / 2;
+    cur.x = 0; cur.z = -26; cur.yaw = -Math.PI / 2;
     L.tower = { x: 0, z: 0, r: 10 };
   }
 
@@ -150,8 +160,10 @@ export function generateLevel(level, mode, salt = 0) {
   routeRun(start, { az: -3, bz: exitZ(start) });
 
   // ---------- سگمنت‌ها ----------
+  let BUILD_REF = null;
   const BUILD = makeBuilders();
-  const pool = SEGMENTS.filter((s) => level >= s.min && !(mode === 'up' && s.id === 'stairs' && false));
+  const bias = new Set(opts.bias || []);
+  const pool = SEGMENTS.filter((s) => (level >= s.min || bias.has(s.id)) && (!s.need || ab[s.need]) && (!s.flag || flags[s.flag]) && s.notMode !== mode && (!opts.only || opts.only.includes(s.id)));
   let sinceCheckpoint = 0;
   const cpEvery = level < 10 ? 4 : level < 60 ? 5 : level < 300 ? 6 : 7;
   let lastSeg = '';
@@ -168,6 +180,7 @@ export function generateLevel(level, mode, salt = 0) {
       if (mode === 'up' && (p.id === 'moverZ' || p.id === 'conveyor')) w *= 0.5;
       // سگمنت‌های تازه‌باز کمی بیشتر
       if (level - p.min < 6) w *= 1.6;
+      if (bias.has(p.id)) w *= 3.5;
       tot += w;
       return [p, w];
     });
@@ -176,6 +189,7 @@ export function generateLevel(level, mode, salt = 0) {
       r -= w;
       if (r <= 0) { seg = p; break; }
     }
+    if (opts.sequence && opts.sequence[s]) seg = SEGMENTS.find((x) => x.id === opts.sequence[s]) || seg;
     lastSeg = seg.id;
     L.segments.push(seg.id);
     BUILD[seg.id]();
@@ -206,6 +220,64 @@ export function generateLevel(level, mode, salt = 0) {
     routeJump(fin, { lz: -fin.sz / 2 + 2 });
     L.route.push({ type: 'finish', p: fin.id });
     L.finish = { x: fin.x, y: fin.top, z: fin.z, yaw: fin.yaw, plat: fin.id };
+  }
+
+  // ---------- میانبرهای مخفی ----------
+  if (flags.shortcuts && level >= 4 && !opts.noShortcuts) {
+    const reach0 = jumpReach(0, speed);
+    const main = L.platforms.filter((p) => p.kind === 'static' && p.shape === 'box' && !p.beam);
+    let made = 0;
+    for (let tries = 0; tries < 14 && made < (level > 40 ? 2 : 1); tries++) {
+      const i = rng.int(1, Math.max(1, main.length - 5));
+      const A = main[i], B = main[Math.min(main.length - 1, i + rng.int(3, 5))];
+      if (!A || !B || B.order - A.order < 3) continue;
+      const dy = B.top - A.top;
+      if (dy > 1.0 || dy < -6) continue;
+      const D = Math.hypot(B.x - A.x, B.z - A.z);
+      // طول مسیر اصلی بین A و B
+      let mainLen = 0;
+      const seq = L.platforms.filter((p) => p.order >= A.order && p.order <= B.order);
+      for (let k = 1; k < seq.length; k++) mainLen += Math.hypot(seq[k].x - seq[k - 1].x, seq[k].z - seq[k - 1].z);
+      if (mainLen < D * 1.3 || D < 8) continue;
+      const stepLen = reach0 * 0.55 + 1.6;
+      const n = Math.max(1, Math.ceil(D / stepLen) - 1);
+      const yaw = Math.atan2(B.x - A.x, B.z - A.z);
+      const cand = [];
+      let ok = true;
+      for (let k = 1; k <= n; k++) {
+        const tt = k / (n + 1);
+        const x = lerp(A.x, B.x, tt), z = lerp(A.z, B.z, tt), top = lerp(A.top, B.top, tt) - 0.4;
+        for (const q of L.platforms) {
+          const qr = q.shape === 'cyl' ? q.r : Math.max(q.sx || 0, q.sz || 0) / 2;
+          if (Math.hypot(q.x - x, q.z - z) < qr + 2.4 && Math.abs(q.top - top) < 5) { ok = false; break; }
+        }
+        if (!ok) break;
+        cand.push({ x, top, z });
+      }
+      if (!ok) continue;
+      for (const c of cand) {
+        const p = addPlat({ x: c.x, y: c.top - 0.35, z: c.z, sx: 1.7, sy: 0.7, sz: 1.7, top: c.top, yaw, hidden: true, kind: 'static' });
+        p.order = A.order + 0.5;
+        p.seg = A.seg;
+        L.shortcuts.push(p.id);
+      }
+      L.coins.push({ x: lerp(A.x, B.x, 0.5), y: lerp(A.top, B.top, 0.5) + 0.8, z: lerp(A.z, B.z, 0.5), bonus: true });
+      made++;
+    }
+  }
+  // ---------- جعبه‌های قدرت ----------
+  if (flags.powerups && level >= 3 && !opts.noPowerups) {
+    const types = ['shield', 'coin2', 'magnet', 'spring', 'jetpack'];
+    const weights = [3, 3, 3, 2, 1];
+    const cand = L.platforms.filter((p) => p.kind === 'static' && !p.hidden && p.order > 2 && p.order < order - 3);
+    const n = Math.min(4, 1 + Math.floor(level / 15), cand.length);
+    for (let i = 0; i < n; i++) {
+      const p = cand[Math.floor(rng() * cand.length)];
+      if (!p || L.powerups.some((b) => b.p === p.id)) continue;
+      let r = rng() * 12, type = 'shield';
+      for (let k = 0; k < types.length; k++) { r -= weights[k]; if (r <= 0) { type = types[k]; break; } }
+      L.powerups.push({ type, p: p.id, x: p.x, y: p.top + 1.15, z: p.z });
+    }
   }
 
   // ستون/ساختمان زیر سکوهای ثابت بزرگ (جز حالت بالا رونده)
@@ -462,8 +534,8 @@ export function generateLevel(level, mode, salt = 0) {
       const span = jumpReach(0, speed) * 1.15 + rng.range(2, 5);
       const f = dir(cur.yaw), rt = right(cur.yaw);
       const side = rng.sign();
-      // دیوار در کنار شکاف
-      const wl = span + 2;
+      // دیوار در کنار شکاف (از لبهٔ سکو به بعد، بدون هم‌پوشانی)
+      const wl = span - 1.4;
       const wx = cur.x + f.x * (span / 2) + rt.x * side * 2.3;
       const wz = cur.z + f.z * (span / 2) + rt.z * side * 2.3;
       const wall = addPlat({ kind: 'wall', x: wx, y: cur.y + 1.6, z: wz, sx: 0.6, sy: 4.4, sz: wl, top: cur.y + 3.8, yaw: cur.yaw, wallSide: side });
@@ -566,6 +638,83 @@ export function generateLevel(level, mode, salt = 0) {
         exitOf(p);
       }
     },
+    vaults: () => {
+      const dh = rndDh() * 0.3;
+      const gap = gapFor(dh, 0.55);
+      const len = rng.range(10, 15);
+      const wid = Math.max(2.2, 3.2 * sizeK + 1);
+      const p = placeAhead(gap, dh, len, wid, 0, {});
+      routeJump(p, { lz: -len / 2 + 1 });
+      const nb = rng.int(2, 3 + Math.floor(d * 2));
+      for (let i = 0; i < nb; i++) {
+        const lz = -len / 2 + 3 + (i + 0.5) * ((len - 4.5) / nb);
+        L.hazards.push({ type: 'vault', p: p.id, lz, w: wid * 0.86, y0: 0, y1: rng.range(0.8, 1.05), depth: 0.5 });
+      }
+      routeRun(p, { az: -len / 2 + 1, hop: true, hard: 0.05 });
+      coinsOn(p, 3);
+      exitOf(p);
+    },
+    ledges: () => {
+      const n = rng.int(2, 3);
+      for (let i = 0; i < n; i++) {
+        const rise = rng.range(3.55, 3.95);
+        const s = Math.max(2.4, 3.2 * sizeK + 1);
+        const p = placeAhead(rng.range(0.35, 0.9), rise, s, s, 0, { th: rise + 0.6, ledge: true });
+        routeJump(p, { h: 1.6, hard: 0.2 });
+        routeRun(p);
+        if (i === n - 1) coinsOn(p, 1);
+        exitOf(p);
+      }
+      // پایین آمدن نرم در حالت رو به جلو
+      if (mode === 'forward') BUILD_REF.stairsDown && BUILD_REF.stairsDown();
+    },
+    swingbar: () => {
+      const dh = rndDh() * 0.3;
+      const span = jumpReach(0, speed) * 1.25 + rng.range(1, 2.5);
+      const f = dir(cur.yaw);
+      const from = pos();
+      L.grabs.push({ type: 'bar', x: cur.x + f.x * span * 0.5, y: cur.y + 3.2, z: cur.z + f.z * span * 0.5, yaw: cur.yaw, len: 3.4 });
+      const land = placeAhead(span, dh, 4.5, 3.8, 0, {});
+      L.route.push({ type: 'swing', grab: L.grabs.length - 1, b: anchor(land, 0, entryZ(land)), hard: 0.2 });
+      routeRun(land);
+      coinArc({ x: from.x, y: from.y + 1.5, z: from.z }, { x: land.x, y: land.top + 1, z: land.z }, 4);
+      exitOf(land);
+    },
+    zipline: () => {
+      const drop = mode === 'down' ? rng.range(5, 9) : rng.range(2.5, 4.5);
+      const len = rng.range(16, 25);
+      const f = dir(cur.yaw);
+      const a = { x: cur.x - f.x * 1.2, y: cur.y + 3.0, z: cur.z - f.z * 1.2 };
+      const b = { x: a.x + f.x * len, y: a.y - drop, z: a.z + f.z * len };
+      L.grabs.push({ type: 'zip', a, b });
+      const land = placeAhead(len - 2.2, -drop, 10, 4.2, 0, {});
+      L.route.push({ type: 'zip', grab: L.grabs.length - 1, b: anchor(land, 0, -land.sz / 2 + 3), hard: 0.08 });
+      routeRun(land, { az: -land.sz / 2 + 3 });
+      coinArc({ x: a.x, y: a.y - 2, z: a.z }, { x: b.x, y: b.y - 2, z: b.z }, 5);
+      exitOf(land);
+    },
+    grapple: () => {
+      const dh = rndDh() * 0.3;
+      const span = jumpReach(0, speed) * 1.55 + rng.range(1, 3);
+      const f = dir(cur.yaw);
+      const pull = rng.chance(0.35);
+      L.grabs.push({ type: 'hook', x: cur.x + f.x * span * 0.5, y: cur.y + rng.range(5.5, 7), z: cur.z + f.z * span * 0.5, pull });
+      const land = placeAhead(span, dh, 5, 4, 0, {});
+      L.route.push({ type: 'grapple', grab: L.grabs.length - 1, b: anchor(land, 0, entryZ(land)), hard: 0.2 });
+      routeRun(land);
+      exitOf(land);
+    },
+    stairsDown: () => {
+      const n = 2;
+      for (let i = 0; i < n; i++) {
+        const step = -rng.range(1.4, 2.0);
+        const s = Math.max(1.8, 2.8 * sizeK + 0.8);
+        const p = placeAhead(gapFor(step, 0.55) * 0.8, step, s, s, 0, {});
+        routeJump(p);
+        routeRun(p);
+        exitOf(p);
+      }
+    },
     gauntlet: () => {
       // ترکیب: سکوی متحرک + فروریزنده + پرش بلند
       B.moverX();
@@ -573,6 +722,7 @@ export function generateLevel(level, mode, salt = 0) {
       buildHop(1, Math.min(0.92, reachK + 0.08));
     },
   };
+  BUILD_REF = B;
   return B;
   }
 }

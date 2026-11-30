@@ -6,11 +6,27 @@ import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPa
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { FXAAPass } from 'three/examples/jsm/postprocessing/FXAAPass.js';
-import { PHYS, MODES, QUALITY, PALETTES, LIGHTINGS, OUTFITS, BOT_LOOKS, themeForLevel, MAX_LEVEL } from './config.js';
+import { PHYS, MODES, QUALITY, PALETTES, LIGHTINGS, OUTFITS, BOT_LOOKS, THEMES, themeForLevel, MAX_LEVEL } from './config.js';
+const THEMES_BY_ID = Object.fromEntries(THEMES.map((t) => [t.id, t]));
+const TUT_HINTS = {
+  hop: 'برای پرش <kbd>Space</kbd> یا دکمهٔ «پرش» — هرچه بیشتر نگه داری، بلندتر می‌پری.',
+  stairs: 'وسط هوا <kbd>F</kbd> یا دکمهٔ «نمایش» را بزن تا پشتک بزنی؛ فرود درست = سرعت بیشتر و پر شدن نوار جریان!',
+  slidebar: 'زیر میله‌ها با <kbd>Shift</kbd> یا دکمهٔ «سُر» رد شو.',
+  vaults: 'با سرعت به مانع کوتاه برس؛ خودکار از رویش می‌پری.',
+  wallrun: 'به سمت دیوار نورانی بپر تا روی دیوار بدوی؛ دوباره بپر تا از دیوار جدا شوی.',
+  ledges: 'به لبه‌های بلند می‌چسبی: با پرش بالا برو، با جهت‌ها کنار برو، با «سُر» ول کن.',
+  swingbar: 'به میله بپر، تاب بخور و وقتی جلو رفتی پرش را بزن.',
+  zipline: 'زیر طناب بپر تا آن را بگیری و سُر بخوری؛ آخرش خودکار رها می‌شوی.',
+  bounce: 'روی پد سبز فرود بیا تا خیلی بلند پرتاب شوی!',
+  grapple: 'در هوا <kbd>Q</kbd> یا دکمهٔ «قلاب» را بزن تا به نقطهٔ نورانی وصل شوی؛ با پرش رها کن.',
+};
 import { SaveData } from './save.js';
 import { World } from './world.js';
 import { Course } from './course.js';
 import { generateLevel, anchorWorld } from './level.js';
+import { generateValidLevel } from './solver.js';
+import { Extras, totalStars } from './extras.js';
+import { MODIFIERS } from './progression-data.js';
 import { Player } from './player.js';
 import { BotManager } from './bots.js';
 import { CameraRig } from './camera.js';
@@ -167,7 +183,10 @@ export class Game {
       // روی لمسی ورودی متن کیبورد مجازی را باز می‌کند؛ باید بتوانیم بنویسیم
     }
 
-    this.player = new Player(this.outfitLook(), this.playerEvents());
+    this.extras = new Extras(this);
+    this.player = new Player(this.outfitLook(), this.extras.extendEvents(this.playerEvents()));
+    // روی صفحهٔ لمسی، لمس کوتاه هم پرش کامل است
+    this.player.noJumpCut = this.isTouch;
     this.scene.add(this.player.char.root);
     this.applyUpgrades();
 
@@ -348,7 +367,15 @@ export class Game {
     this.player.char.stepCb = (sn) => this.onStep(sn);
   }
   applyUpgrades() {
-    this.player.setAbilities(this.save.data.upgrades);
+    const own = this.save.data.owned;
+    this.player.setAbilities(this.save.data.upgrades, own);
+    const lab = this.save.data.settings.lab;
+    this.player.flags = { tricks: lab.tricks !== false, flow: lab.flow !== false, moves: lab.moves !== false, powerups: lab.powerups !== false };
+    if (this.ui) this.ui.updateTouchButtons && this.ui.updateTouchButtons();
+  }
+  levelOpts(extra = {}) {
+    const lab = this.save.data.settings.lab;
+    return { abilities: { grapple: !!this.save.data.owned.grapple }, flags: { moves: lab.moves !== false, shortcuts: lab.shortcuts !== false, powerups: lab.powerups !== false, boss: lab.boss !== false }, ...extra };
   }
 
   // ---------- مراحل ----------
@@ -385,7 +412,8 @@ export class Game {
     this.level = level;
     this.mode = mode;
     const salt = (Date.now() ^ (Math.random() * 0xffffffff)) >>> 0;
-    const L = (this.L = generateLevel(level, mode, salt));
+    const L = (this.L = generateValidLevel(level, mode, this.forceSalt ?? salt, this.levelOpts(this.levelExtra || {})));
+    this.forceSalt = undefined;
     this.theme = L.theme;
     const s = this.save.s;
     this.world.apply(L.theme, this.lightingPreset(), this.save.data.owned.customLight ? s.customLight : null, L.bounds);
@@ -403,6 +431,7 @@ export class Game {
     this.t = 0;
     this.raceTime = 0;
     this.picked = 0;
+    this.pickedCount = 0;
     this.falls = 0;
     this.finished = false;
     this.checkpoint = { plat: L.start.plat, order: -1 };
@@ -411,6 +440,8 @@ export class Game {
     this.course.updateColliders(0);
     this.lastRankOrder = null;
     this.cpFracs = L.checkpoints.map((id) => this.bots.platRoute.get(id) / L.route.length);
+    this.extras.levelLoaded();
+    if (this.audio.setTheme) this.audio.setTheme(L.boss ? 'boss' : L.theme.id);
   }
   spawnAtStart() {
     const L = this.L;
@@ -475,8 +506,17 @@ export class Game {
     }
   }
 
-  startLevel(level) {
-    level = clamp(level, 1, Math.min(MAX_LEVEL, this.save.data.maxLevel));
+  startLevel(level, extra = null) {
+    level = clamp(level, 1, Math.min(MAX_LEVEL, this.save.modeMaxLevel(this.save.s.mode)));
+    this.levelExtra = extra;
+    this.tutorial = !!(extra && extra.tutorial);
+    // اصلاح‌گرهای انتخاب‌شده (فقط همین مسابقه)
+    const pend = this.extras.pendingMods || [];
+    let cost = 0;
+    for (const id of pend) { const d = MODIFIERS.find((x) => x.id === id); if (d) cost += d.price; }
+    if (pend.length && this.save.spend(cost)) this.extras.activeMods = pend.slice();
+    else this.extras.activeMods = [];
+    this.extras.pendingMods = [];
     this.audio.init();
     this.save.data.level = level;
     this.save.save();
@@ -519,6 +559,7 @@ export class Game {
     }
   }
   go() {
+    if (this.extras.boss) { this.extras.boss.start(); this.ui.toast('🤖 ربات غول‌پیکر دنبالته! فرار کن!', 'gold'); }
     this.state = 'play';
     this.player.frozen = false;
     this.bots.start();
@@ -529,12 +570,21 @@ export class Game {
     this.after(0.9, () => this.state !== 'countdown' && this.ui.countdown(-1));
   }
   restart() {
-    this.startLevel(this.level);
+    this.startLevel(this.level, this.levelExtra);
+  }
+  startTutorial() {
+    const seq = ['hop', 'stairs', 'slidebar', 'vaults', 'wallrun', 'ledges', 'swingbar', 'zipline', 'bounce'];
+    if (this.save.data.owned.grapple) seq.push('grapple');
+    this.save.s.mode = 'forward';
+    this.startLevel(1, { tutorial: true, sequence: seq, difficultyOverride: 0.03, noBoss: true, noShortcuts: true, noPowerups: true, custom: 'tutorial', theme: THEMES_BY_ID.morning });
   }
   nextLevel() {
     this.startLevel(Math.min(MAX_LEVEL, this.level + 1));
   }
   toMenu() {
+    this.extras.activeMods = [];
+    this.levelExtra = null;
+    this.tutorial = false;
     this.loadLevel(this.save.data.level, this.save.s.mode, true);
     this.enterMenu();
   }
@@ -588,7 +638,12 @@ export class Game {
   haptic(ms) {
     if (!this.save.s.haptics) return;
     try {
-      if (window.AndroidBridge && window.AndroidBridge.vibrate) window.AndroidBridge.vibrate(ms);
+      const AB = window.AndroidBridge;
+      if (Array.isArray(ms)) {
+        if (AB && AB.vibratePattern) AB.vibratePattern(ms.join(','));
+        else if (AB && AB.vibrate) AB.vibrate(ms.reduce((a, b, i) => (i % 2 ? a + b : a), 0));
+        else if (navigator.vibrate) navigator.vibrate(ms);
+      } else if (AB && AB.vibrate) AB.vibrate(ms);
       else if (navigator.vibrate) navigator.vibrate(ms);
     } catch (e) { /* ignore */ }
   }
@@ -666,7 +721,9 @@ export class Game {
     this.respawning = true;
     const pl = this.player;
     if (death) {
+      this.extras.onFall();
       this.falls++;
+      this.save.stat('falls', 1);
       this.save.data.totalFalls++;
       this.audio.fall();
       this.ui.flash();
@@ -711,9 +768,17 @@ export class Game {
     const mult = rank === 1 ? 2 : rank === 2 ? 1.6 : rank === 3 ? 1.3 : 1;
     const coinValue = 1 + Math.floor(lv / 40);
     const pickedCoins = this.picked * coinValue;
-    const total = Math.round(base * mult + pickedCoins);
+    const summary = this.extras.finish(this.raceTime, this.pickedCount || 0, this.L.coins.length, this.falls);
+    const coinMult = this.extras.coinMult() * (1 + 0.2 * (this.save.data.prestige || 0));
+    const trickBonus = Math.round(summary.trickScore / 100);
+    const total = Math.round((base * mult + pickedCoins + trickBonus) * coinMult);
+    this.lastSummary = summary;
+    this.extras.cinemaHit(0.3, 1.1);
+    this.save.stat('levelsCompleted', 1);
+    if (this.tutorial && !this.save.data.tutorialDone) { this.save.data.tutorialDone = true; this.ui.toast('🎓 آموزش تمام شد! حالا آماده‌ای.', 'gold'); }
+    if (rank === 1) this.save.stat('wins', 1);
     this.save.addCoins(total);
-    const unlocks = this.save.completeLevel(lv, rank, this.raceTime);
+    const unlocks = this.save.completeLevel(lv, rank, this.raceTime, this.mode);
     if (lv >= this.save.data.level && lv < MAX_LEVEL) this.save.data.level = lv + 1;
     this.save.save();
     this.after(1.4, () => {
@@ -729,7 +794,7 @@ export class Game {
         standings.push({ name: b.name, color: b.color, time: b.finished ? b.finishTime : 0, sort: est });
       }
       standings.sort((a, b) => a.sort - b.sort);
-      this.ui.results({ level: lv, modeName: this.modeName(), rank, total: standings.length, time: this.raceTime, falls: this.falls, standings, coins: total, base, mult, picked: pickedCoins, unlocks });
+      this.ui.results({ level: lv, modeName: this.modeName(), rank, total: standings.length, time: this.raceTime, falls: this.falls, standings, coins: total, base, mult, picked: pickedCoins, unlocks, summary, coinMult, trickBonus });
       unlocks.forEach((m) => this.ui.toast(`🔓 حالت «${m.name}» باز شد!`, 'gold'));
     });
   }
@@ -747,8 +812,14 @@ export class Game {
     }
     const inp = this.input.read(this.rig.yaw);
     const simulate = st !== 'boot';
+    const ts = this.extras.timeScale();
+    if (this.audio.setTimeScale) this.audio.setTimeScale(ts);
+    if (this.audio.focus && this._focusSnd !== this.player.focusOn) { this._focusSnd = this.player.focusOn; this.audio.focus(this.player.focusOn); }
+    dt *= ts;
     if (simulate) {
       if (inp.jump) this.player.jumpBuf = PHYS.jumpBuffer;
+      if (inp.trick) this.player.trickBuf = 0.25;
+      if (inp.grapple) this.player.grappleBuf = 0.2;
       const n = Math.max(1, Math.ceil(dt / (1 / 120)));
       const h = dt / n;
       let slide = inp.slide;
@@ -783,12 +854,13 @@ export class Game {
     }
     if (st === 'play') this.gameplayChecks(dt);
     if (st === 'menu') this.updateShowcase(dt);
+    this.extras.update(dt, realDt);
 
     // دوربین
-    this.rig.update(dt, this.player, st === 'play' || st === 'countdown' ? inp : null, { sens: this.save.s.sens, invertY: this.save.s.invertY, camDist: this.save.s.camDist, mode: this.mode, reduceMotion: this.save.s.reduceMotion });
+    this.rig.update(realDt, this.player, st === 'play' || st === 'countdown' ? inp : null, { sens: this.save.s.sens, invertY: this.save.s.invertY, camDist: this.save.s.camDist * (this.camDistMul || 1), mode: this.mode, reduceMotion: this.save.s.reduceMotion });
     const focus = st === 'menu' && this.showFocus ? this.showFocus : this.player.pos;
     this.world.update(dt, this.camera, focus);
-    this.particles.update(dt);
+    this.particles.update(Math.max(dt, realDt * 0.4));
     this.updateTags();
     // باد بر اساس سرعت سقوط
     const fallSpeed = Math.max(0, -this.player.vel.y);
@@ -799,8 +871,10 @@ export class Game {
   gameplayChecks(dt) {
     const pl = this.player, L = this.L;
     // سکه‌ها
-    this.course.collectCoins(pl.pos, pl.magnet, dt, (c) => {
-      this.picked++;
+    this.course.collectCoins(pl.pos, pl.magnet + (pl.pu.magnet > 0 ? 6 : 0), dt, (c) => {
+      this.picked += pl.pu.coin2 > 0 ? 2 : 1;
+      this.pickedCount = (this.pickedCount || 0) + 1;
+      this.save.stat('coinsPicked', 1);
       this.audio.coin(this.coinCombo = (performance.now() - (this.lastCoinT || 0) < 600 ? (this.coinCombo || 0) + 1 : 0));
       this.lastCoinT = performance.now();
       this.particles.sparkle(c, [1, 0.82, 0.25], 10);
@@ -810,6 +884,7 @@ export class Game {
       const p = pl.groundCol.p;
       if (p.kind === 'checkpoint' && p.order > this.checkpoint.order) {
         this.checkpoint = { plat: p.id, order: p.order };
+        this.extras.onCheckpoint();
         this.course.activateCheckpoint(p.id);
         this.audio.checkpoint();
         this.particles.burst({ x: p.x, y: p.top + 1, z: p.z }, [0.3, 1, 0.55], 50, 8);
@@ -820,11 +895,33 @@ export class Game {
       }
       if (p.kind === 'finish' && !this.finished) this.finishRace();
     }
+    // راهنمای مرحلهٔ آموزشی
+    if (this.tutorial && pl.lastGround && pl.lastGround.p) {
+      const sg = pl.lastGround.p.seg;
+      if (sg !== this.tutSeg) {
+        this.tutSeg = sg;
+        const id = this.L.segments[sg] || this.L.segments[sg - 1];
+        const next = this.L.segments[sg];
+        if (next && TUT_HINTS[next]) this.ui.hint(TUT_HINTS[next], 9);
+        else if (id && TUT_HINTS[id] && sg === 0) this.ui.hint(TUT_HINTS[id], 9);
+      }
+    }
     // سقوط
     if (!this.respawning && !this.finished) {
       const seg = pl.lastGround && pl.lastGround.p ? pl.lastGround.p.seg : 0;
       const killY = L.killY[Math.min(L.killY.length - 1, seg)] ?? -40;
-      if (pl.pos.y < killY || pl.pos.y < this.world.groundY + 3) this.respawnPlayer(true);
+      if (pl.pos.y < killY || pl.pos.y < this.world.groundY + 3) {
+        if (pl.pu.shield && pl.lastSafe) {
+          pl.pu.shield = false;
+          const ls = pl.lastSafe;
+          pl.spawn({ x: ls.x, y: ls.y, z: ls.z }, pl.yaw);
+          pl.groundCol = ls.col; pl.lastGround = ls.col; pl.grounded = true;
+          this.rig.snap(pl.pos, pl.yaw);
+          this.particles.burst(pl.pos, [0.4, 0.9, 1], 50, 6);
+          this.ui.toast('🛡️ سپر نجاتت داد!', 'good');
+          this.audio.shieldBreak && this.audio.shieldBreak();
+        } else this.respawnPlayer(true);
+      }
     }
     // پیشرفت و رتبه
     this.hudT = (this.hudT || 0) + dt;
@@ -938,9 +1035,10 @@ export class Game {
       const sp = this.state === 'play' && this.quality.fx && !this.save.s.reduceMotion ? Math.max(fall, fast * 0.8, pl.slideT > 0 ? 0.35 : 0) : 0;
       u.uSpeed.value = damp(u.uSpeed.value, sp, 6, dt || 0.016);
       u.uAberr.value = u.uSpeed.value * 1.5 + 0.15;
-      u.uSat.value = 1.08 * (this.world.saturation || 1);
+      if (pl.overT > 0) u.uSpeed.value = Math.max(u.uSpeed.value, 0.55);
+      u.uSat.value = 1.08 * (this.world.saturation || 1) * (pl.overT > 0 ? 1.3 : 1) * (pl.focusOn ? 0.45 : 1);
       u.uContrast.value = 1.05 * (this.world.contrast || 1);
-      u.uVig.value = 0.3 + u.uSpeed.value * 0.25;
+      u.uVig.value = 0.3 + u.uSpeed.value * 0.25 + (pl.focusOn ? 0.35 : 0);
       u.uFlash.value = this.world.flash * 0.25;
       u.uFlashColor.value.setRGB(0.8, 0.85, 1);
       this.composer.render(dt);

@@ -1,10 +1,12 @@
 package com.oujparkour.game;
 
+import android.Manifest;
 import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
 import android.content.pm.ApplicationInfo;
+import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.graphics.Insets;
 import android.graphics.drawable.ColorDrawable;
@@ -24,6 +26,7 @@ import android.view.WindowManager;
 import android.webkit.ConsoleMessage;
 import android.webkit.RenderProcessGoneDetail;
 import android.webkit.WebChromeClient;
+import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
@@ -36,7 +39,11 @@ import android.window.OnBackInvokedDispatcher;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.annotation.RequiresApi;
+import androidx.core.splashscreen.SplashScreen;
 import androidx.webkit.WebViewAssetLoader;
+
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 
 /**
  * Single full-screen WebView that runs the game from APK assets.
@@ -45,6 +52,10 @@ import androidx.webkit.WebViewAssetLoader;
  * https://appassets.androidplatform.net/assets/index.html, so it has a real
  * https origin: localStorage persists and fetch() to HTTPS APIs is subject to
  * normal CORS rules instead of the "null" file:// origin.
+ *
+ * Launch: the androidx SplashScreen (navy + icon; Android 12+ system splash, a
+ * windowBackground layer-list on 7-11) stays up until the first page has finished
+ * loading. Window, root view and WebView are the same navy, so nothing flashes.
  */
 public class MainActivity extends Activity {
 
@@ -63,6 +74,13 @@ public class MainActivity extends Activity {
     /** Render into a hardware layer as well as using the hardware-accelerated window. */
     private static final boolean USE_HARDWARE_LAYER = true;
 
+    /** Safety net: never keep the splash longer than this, even if the page never finishes loading. */
+    private static final long SPLASH_MAX_MS = 10_000;
+
+    /** How long saveImage() waits for the user to answer the storage permission dialog (Android 7-9). */
+    private static final long PERMISSION_TIMEOUT_S = 120;
+    private static final int REQUEST_STORAGE = 41;
+
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
 
     private FrameLayout root;
@@ -77,9 +95,25 @@ public class MainActivity extends Activity {
     private long backRequestedAt;
     private Object backInvokedCallback; // OnBackInvokedCallback on API 33+
 
+    private int navy;
+    private boolean holdSplash;
+
+    private final Object permissionLock = new Object();
+    private CountDownLatch permissionLatch;
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
+        // Must run before super.onCreate(): switches from the launch theme to Theme.OujParkour.
+        SplashScreen splash = SplashScreen.installSplashScreen(this);
         super.onCreate(savedInstanceState);
+        navy = getColor(R.color.ouj_navy);
+        if (savedInstanceState == null) {
+            // Fresh launch: hold the splash until the game page has loaded. (A recreate after a
+            // renderer crash comes with a saved state and goes straight to the navy WebView.)
+            holdSplash = true;
+            splash.setKeepOnScreenCondition(() -> holdSplash);
+            mainHandler.postDelayed(this::releaseSplash, SPLASH_MAX_MS);
+        }
         configureWindow();
 
         if ((getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0) {
@@ -92,7 +126,7 @@ public class MainActivity extends Activity {
                 .build();
 
         root = new FrameLayout(this);
-        root.setBackgroundColor(Color.BLACK);
+        root.setBackgroundColor(navy);
         setContentView(root);
 
         createWebView();
@@ -109,7 +143,7 @@ public class MainActivity extends Activity {
         Window window = getWindow();
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
                 | WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED);
-        window.setBackgroundDrawable(new ColorDrawable(Color.BLACK));
+        window.setBackgroundDrawable(new ColorDrawable(navy));
         if (Build.VERSION.SDK_INT >= 28) {
             WindowManager.LayoutParams lp = window.getAttributes();
             lp.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
@@ -128,7 +162,7 @@ public class MainActivity extends Activity {
     @SuppressLint({"SetJavaScriptEnabled", "JavascriptInterface"})
     private void createWebView() {
         webView = new WebView(this);
-        webView.setBackgroundColor(Color.BLACK);
+        webView.setBackgroundColor(navy); // shown until the page paints its own background
         if (USE_HARDWARE_LAYER) {
             webView.setLayerType(View.LAYER_TYPE_HARDWARE, null);
         }
@@ -166,6 +200,11 @@ public class MainActivity extends Activity {
         root.addView(webView, 0, new FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         webView.requestFocus();
+    }
+
+    /** First page finished (or failed, or the safety timeout fired): let the splash go. */
+    private void releaseSplash() {
+        holdSplash = false;
     }
 
     // ---------------------------------------------------------------- fullscreen
@@ -315,6 +354,59 @@ public class MainActivity extends Activity {
         runOnUiThread(this::finishAndRemoveTask);
     }
 
+    /** UI thread: Android share sheet for AndroidBridge.shareText(). */
+    void shareText(String text) {
+        if (isFinishing()) return;
+        Intent send = new Intent(Intent.ACTION_SEND)
+                .setType("text/plain")
+                .putExtra(Intent.EXTRA_TEXT, text);
+        try {
+            startActivity(Intent.createChooser(send, getString(R.string.share_title)));
+        } catch (ActivityNotFoundException e) {
+            Log.w(TAG, "No app can share text");
+        }
+    }
+
+    /**
+     * JS bridge thread only (never the UI thread). Android 7-9 need WRITE_EXTERNAL_STORAGE to
+     * put a picture in Pictures/: asks once and blocks until the user answers. Android 10+
+     * writes through MediaStore without a permission.
+     */
+    boolean ensureLegacyStoragePermission() {
+        if (Build.VERSION.SDK_INT >= 29) return true;
+        final String perm = Manifest.permission.WRITE_EXTERNAL_STORAGE;
+        if (checkSelfPermission(perm) == PackageManager.PERMISSION_GRANTED) return true;
+        if (Looper.myLooper() == Looper.getMainLooper()) return false;
+        CountDownLatch latch;
+        synchronized (permissionLock) {
+            if (permissionLatch == null) {
+                permissionLatch = new CountDownLatch(1);
+                runOnUiThread(() -> requestPermissions(new String[]{perm}, REQUEST_STORAGE));
+            }
+            latch = permissionLatch;
+        }
+        try {
+            latch.await(PERMISSION_TIMEOUT_S, TimeUnit.SECONDS);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+        return checkSelfPermission(perm) == PackageManager.PERMISSION_GRANTED;
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, @NonNull String[] permissions,
+                                           @NonNull int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode != REQUEST_STORAGE) return;
+        synchronized (permissionLock) {
+            if (permissionLatch != null) {
+                permissionLatch.countDown();
+                permissionLatch = null;
+            }
+        }
+        hideSystemUi();
+    }
+
     // ---------------------------------------------------------------- WebView clients
 
     private final class GameWebViewClient extends WebViewClient {
@@ -344,11 +436,33 @@ public class MainActivity extends Activity {
         }
 
         @Override
+        public void onPageFinished(WebView view, String url) {
+            super.onPageFinished(view, url);
+            releaseSplash();
+        }
+
+        @Override
+        public void onReceivedError(WebView view, WebResourceRequest request, WebResourceError error) {
+            super.onReceivedError(view, request, error);
+            if (request.isForMainFrame()) {
+                Log.e(TAG, "Main page failed to load: " + error.getErrorCode() + " " + error.getDescription());
+                releaseSplash();
+            }
+        }
+
+        @Override
         @RequiresApi(26) // only ever called on Android 8.0+
         public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
             // The renderer crashed or was killed for memory. Without this the whole app
             // would crash; instead start over with a fresh WebView (localStorage survives).
             Log.e(TAG, "WebView renderer gone (crashed=" + detail.didCrash() + "); recreating");
+            try {
+                CrashLog.recordRendererGone(MainActivity.this, detail.didCrash(),
+                        detail.rendererPriorityAtExit(), view.getUrl());
+            } catch (RuntimeException e) {
+                Log.w(TAG, "could not record renderer crash", e);
+            }
+            releaseSplash();
             if (view == webView) {
                 destroyWebView();
                 recreate();

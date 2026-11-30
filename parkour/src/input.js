@@ -7,6 +7,10 @@ export class Input {
     this.camDY = 0;
     this.jumpQueued = false;
     this.slideQueued = false;
+    this.trickQueued = false;
+    this.grappleQueued = false;
+    this.focusTouch = false;
+    this.mirror = false;
     this.jumpTouch = false;
     this.slideTouch = false;
     this.joy = { active: false, id: -1, x: 0, y: 0, ox: 0, oy: 0 };
@@ -28,6 +32,8 @@ export class Input {
       if (!this.keys.has(k)) {
         if (k === 'Space') this.jumpQueued = true;
         if (k === 'ShiftLeft' || k === 'ShiftRight' || k === 'KeyC' || k === 'ControlLeft') this.slideQueued = true;
+        if (k === 'KeyF') this.trickQueued = true;
+        if (k === 'KeyQ' || k === 'KeyG') this.grappleQueued = true;
         if (k === 'Escape' || k === 'KeyP') this.onPause && this.onPause();
         if (k === 'Enter' || k === 'KeyT') {
           e.preventDefault();
@@ -125,6 +131,9 @@ export class Input {
     };
     btn(T.jump, () => { this.jumpQueued = true; this.jumpTouch = true; }, () => (this.jumpTouch = false));
     btn(T.slide, () => { this.slideQueued = true; this.slideTouch = true; }, () => (this.slideTouch = false));
+    if (T.trick) btn(T.trick, () => { this.trickQueued = true; }, () => {});
+    if (T.grapple) btn(T.grapple, () => { this.grappleQueued = true; }, () => {});
+    if (T.focus) btn(T.focus, () => { this.focusTouch = true; }, () => (this.focusTouch = false));
   }
 
   // خواندن ورودی نسبت به جهت دوربین
@@ -152,6 +161,7 @@ export class Input {
       my += jy;
     }
     let jumpHeld = k.has('Space') || this.jumpTouch;
+    let focusHeld = k.has('KeyE') || this.focusTouch;
     let slideHeld = this.slideTouch || k.has('ShiftLeft') || k.has('KeyC');
     // دسته بازی
     const pads = navigator.getGamepads ? navigator.getGamepads() : [];
@@ -165,11 +175,17 @@ export class Input {
       const a = gp.buttons[0] && gp.buttons[0].pressed;
       const b = (gp.buttons[1] && gp.buttons[1].pressed) || (gp.buttons[7] && gp.buttons[7].pressed);
       if (a && !this._padA) this.jumpQueued = true;
+      const y = gp.buttons[3] && gp.buttons[3].pressed, x = gp.buttons[2] && gp.buttons[2].pressed;
+      if (y && !this._padY) this.trickQueued = true;
+      if (x && !this._padX) this.grappleQueued = true;
+      this._padY = y; this._padX = x;
+      if ((gp.buttons[4] && gp.buttons[4].pressed) || (gp.buttons[5] && gp.buttons[5].pressed)) focusHeld = true;
       if (b && !this._padB) this.slideQueued = true;
       if (gp.buttons[9] && gp.buttons[9].pressed && !this._padStart) this.onPause && this.onPause();
       this._padA = a; this._padB = b; this._padStart = gp.buttons[9] && gp.buttons[9].pressed;
       jumpHeld = jumpHeld || a;
     }
+    if (this.mirror) mx = -mx;
     let mag = Math.hypot(mx, my);
     if (mag > 1) { mx /= mag; my /= mag; mag = 1; }
     // تبدیل به جهان: جلو = جهت دوربین
@@ -183,14 +199,19 @@ export class Input {
       jumpHeld,
       slide: this.slideQueued || false,
       slideHeld,
-      camDX: this.camDX,
+      trick: this.trickQueued,
+      grapple: this.grappleQueued,
+      focusHeld,
+      camDX: this.mirror ? -this.camDX : this.camDX,
       camDY: this.camDY,
     };
     this.jumpQueued = false;
     this.slideQueued = false;
+    this.trickQueued = false;
+    this.grappleQueued = false;
     this.camDX = 0;
     this.camDY = 0;
-    if (!this.enabled) { out.x = out.z = out.mag = 0; out.jump = out.slide = false; }
+    if (!this.enabled) { out.x = out.z = out.mag = 0; out.jump = out.slide = out.trick = out.grapple = out.focusHeld = false; }
     return out;
   }
 }

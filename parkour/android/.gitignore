@@ -16,3 +16,6 @@ keystore/
 
 # The game is copied in by build-apk.sh from ../dist (or the placeholder).
 app/src/main/assets/
+
+# art/make_art.py
+__pycache__/

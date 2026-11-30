@@ -80,6 +80,22 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
 .mode-chip.locked { opacity: 0.55; }
 .mode-chip small { display: block; font-weight: 500; color: var(--ink-3); font-size: 11px; }
 
+.menu-grid.sub { grid-template-columns: repeat(3, 1fr); }
+.mod-chips { display: flex; gap: 6px; flex-wrap: wrap; }
+.mod-chips:empty { display: none; }
+.mod-chips span { padding: 4px 10px; border-radius: 99px; background: rgba(255, 201, 61, 0.15); border: 1px solid rgba(255, 201, 61, 0.5); font-size: 12.5px; font-weight: 700; }
+.note.pad { padding: 10px 16px 0; }
+.medal-row { display: flex; justify-content: center; align-items: center; gap: 14px; flex-wrap: wrap; }
+.medal-badge { width: 64px; height: 64px; border-radius: 50%; display: grid; place-items: center; font-weight: 900; font-size: 13px; color: #1a1300; box-shadow: 0 0 24px var(--mc), inset 0 -4px 0 rgba(0, 0, 0, 0.25); background: radial-gradient(circle at 35% 30%, #fff 0 10%, var(--mc) 45%, color-mix(in srgb, var(--mc) 60%, #000) 100%); animation: pop 0.6s; }
+.stars { display: flex; gap: 4px; font-size: 26px; }
+.stars i { font-style: normal; filter: grayscale(1) opacity(0.3); }
+.stars i.on { filter: none; text-shadow: 0 0 12px #ffc93d; }
+.medal-info { font-size: 12.5px; color: var(--ink-2); text-align: right; line-height: 1.8; }
+.lv .stars-mini { position: absolute; top: 3px; font-size: 9px; letter-spacing: -1px; color: var(--gold); }
+.news-item { border-right: 3px solid var(--peak-a); padding: 6px 12px; }
+.news-item h4 { margin: 0 0 4px; }
+.news-item ul { margin: 0; padding-inline-start: 18px; color: var(--ink-2); line-height: 1.9; font-size: 14px; }
+
 /* پنل‌ها */
 .panel-screen { align-items: center; justify-content: center; background: rgba(5, 4, 14, 0.55); }
 .panel { width: min(760px, 100%); max-height: 100%; display: flex; flex-direction: column; background: var(--glass); border: 1px solid var(--line); border-radius: 22px; backdrop-filter: blur(18px) saturate(1.2); -webkit-backdrop-filter: blur(18px) saturate(1.2); box-shadow: 0 30px 80px rgba(0, 0, 0, 0.5); overflow: hidden; }
@@ -175,6 +191,32 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
 .tbtn.pressed { transform: scale(0.92); background: rgba(255, 61, 139, 0.45); border-color: #fff; }
 .tbtn.jump { width: 96px; height: 96px; right: max(28px, env(safe-area-inset-right)); bottom: max(28px, env(safe-area-inset-bottom)); }
 .tbtn.slide { width: 70px; height: 70px; right: calc(max(28px, env(safe-area-inset-right)) + 108px); bottom: max(34px, env(safe-area-inset-bottom)); font-size: 24px; }
+
+.tbtn.trick { width: 60px; height: 60px; right: calc(max(28px, env(safe-area-inset-right)) + 18px); bottom: calc(max(28px, env(safe-area-inset-bottom)) + 108px); font-size: 22px; }
+.tbtn.grapple { width: 60px; height: 60px; right: calc(max(28px, env(safe-area-inset-right)) + 96px); bottom: calc(max(28px, env(safe-area-inset-bottom)) + 92px); font-size: 22px; }
+.tbtn.focus { width: 60px; height: 60px; right: calc(max(28px, env(safe-area-inset-right)) + 190px); bottom: max(34px, env(safe-area-inset-bottom)); font-size: 22px; }
+body.lefty .tbtn.jump, body.lefty .tbtn.slide, body.lefty .tbtn.trick, body.lefty .tbtn.grapple, body.lefty .tbtn.focus { right: auto; }
+body.lefty .tbtn.jump { left: max(28px, env(safe-area-inset-left)); }
+body.lefty .tbtn.slide { left: calc(max(28px, env(safe-area-inset-left)) + 108px); }
+body.lefty .tbtn.trick { left: calc(max(28px, env(safe-area-inset-left)) + 18px); }
+body.lefty .tbtn.grapple { left: calc(max(28px, env(safe-area-inset-left)) + 96px); }
+body.lefty .tbtn.focus { left: calc(max(28px, env(safe-area-inset-left)) + 190px); }
+.hud-bars { position: absolute; top: calc(max(12px, env(safe-area-inset-top)) + 58px); right: max(16px, env(safe-area-inset-right)); display: grid; gap: 6px; justify-items: end; pointer-events: none; }
+.flowbar { position: relative; width: 150px; height: 14px; border-radius: 8px; background: rgba(10, 8, 24, 0.6); border: 1px solid var(--line); overflow: hidden; }
+.flowbar i { position: absolute; inset: 0 auto 0 0; width: 0; background: linear-gradient(90deg, #3de1ff, #ff3dd9, #ffd23d); transition: width 0.15s; }
+.flowbar span { position: absolute; inset: 0; display: grid; place-items: center; font-size: 10px; font-weight: 800; letter-spacing: 0.5px; text-shadow: 0 1px 2px #000; }
+.flowbar.over { box-shadow: 0 0 18px #ff3dd9, 0 0 4px #fff inset; animation: pop 0.4s infinite; }
+.energybar { width: 110px; height: 8px; border-radius: 6px; background: rgba(10, 8, 24, 0.6); overflow: hidden; border: 1px solid var(--line); }
+.energybar i { display: block; height: 100%; width: 100%; background: linear-gradient(90deg, #7af2ff, #3d7bff); }
+.pu-list { display: flex; gap: 6px; }
+.pu-chip { display: flex; align-items: center; gap: 4px; padding: 3px 8px; border-radius: 10px; background: var(--glass); border: 1px solid var(--line); font-size: 13px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.medal-target { font-size: 12px; color: var(--ink-2); background: var(--glass); padding: 2px 10px; border-radius: 10px; border: 1px solid var(--line); }
+.medal-target:empty { display: none; }
+.trick-pop { position: absolute; top: 34%; left: 50%; transform: translateX(-50%); font-size: clamp(24px, 5vw, 44px); font-weight: 900; color: #fff; text-shadow: 0 4px 24px rgba(255, 61, 139, 0.8); pointer-events: none; white-space: nowrap; }
+.trick-pop .tp { display: inline-block; animation: tpop 1s ease-out forwards; }
+.trick-pop .tp.bad { color: #ff9aa5; text-shadow: 0 4px 20px rgba(255, 60, 80, 0.7); }
+@keyframes tpop { 0% { transform: scale(0.4); opacity: 0; } 15% { transform: scale(1.15); opacity: 1; } 70% { transform: scale(1); opacity: 1; } 100% { transform: translateY(-30px) scale(0.95); opacity: 0; } }
+.skipsec { position: absolute; bottom: calc(max(26px, env(safe-area-inset-bottom)) + 120px); left: 50%; transform: translateX(-50%); pointer-events: auto; background: linear-gradient(100deg, #3d7bff, #3de1ff); color: #04121a; border: 0; }
 
 /* برچسب نام بالای سر */
 .tag { position: absolute; left: 0; top: 0; transform-origin: 50% 100%; display: grid; justify-items: center; gap: 4px; will-change: transform; }

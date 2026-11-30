@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Starting window on Android 7-11: the same navy + icon the Android 12+ system splash
+     draws (splash_icon sits in a 288 dp box, art inside the central 192 dp circle). -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android"
+    android:opacity="opaque">
+    <item android:drawable="@color/ouj_navy" />
+    <item
+        android:width="@dimen/splash_icon_size"
+        android:height="@dimen/splash_icon_size"
+        android:drawable="@drawable/splash_icon"
+        android:gravity="center" />
+</layer-list>

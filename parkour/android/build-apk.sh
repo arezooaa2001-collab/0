@@ -1,11 +1,13 @@
 #!/usr/bin/env bash
-# Build the signed release APK of "پارکور اوج" (OUJ Parkour).
+# Build the signed release APK and AAB of "پارکور اوج" (OUJ Parkour).
 #
 #   bash parkour/android/build-apk.sh
 #
 # Idempotent. On a fresh Linux box it installs the Android SDK (cmdline-tools,
 # platform, build-tools, platform-tools), creates a signing keystore, copies the
 # game into the APK assets and runs Gradle. Output: parkour/release/OujParkour.apk
+# (install / Cafe Bazaar) and parkour/release/OujParkour.aab (Google Play), both
+# signed with the same key.
 #
 # Environment (all optional):
 #   ANDROID_HOME / ANDROID_SDK_ROOT  SDK to use (default: $HOME/android-sdk, installed if missing)
@@ -14,6 +16,8 @@
 #   PARKOUR_VERSION_CODE / PARKOUR_VERSION_NAME   override versionCode (1) / versionName (1.0.0)
 #   ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD
 #                                    use this keystore (CI secrets) instead of keystore/release.jks
+#   PARKOUR_BUILD_AAB=0              skip the AAB (default 1: built in the same Gradle run, ~5 s extra)
+#   BUNDLETOOL                       path to bundletool-all.jar: also run 'bundletool validate' on the AAB
 #   GRADLE                           Gradle command to run (default: local Gradle 8.13+/8.x, else ./gradlew)
 set -euo pipefail
 
@@ -26,6 +30,8 @@ KEYSTORE_DIR="$SCRIPT_DIR/keystore"
 KEYSTORE_PROPS="$KEYSTORE_DIR/keystore.properties"
 RELEASE_DIR="$PARKOUR_DIR/release"
 OUT_APK="$RELEASE_DIR/OujParkour.apk"
+OUT_AAB="$RELEASE_DIR/OujParkour.aab"
+BUILD_AAB="${PARKOUR_BUILD_AAB:-1}"
 LOG_DIR="$SCRIPT_DIR/build/logs"
 
 COMPILE_SDK=35
@@ -191,9 +197,15 @@ GRADLE_ARGS=(-p "$SCRIPT_DIR" --console=plain --warning-mode=summary)
 [ -n "${PARKOUR_VERSION_CODE:-}" ] && GRADLE_ARGS+=("-PversionCode=$PARKOUR_VERSION_CODE")
 [ -n "${PARKOUR_VERSION_NAME:-}" ] && GRADLE_ARGS+=("-PversionName=$PARKOUR_VERSION_NAME")
 
-log "Building release APK..."
+GRADLE_TASKS=(assembleRelease)
+if [ "$BUILD_AAB" = "1" ]; then
+  GRADLE_TASKS+=(bundleRelease)
+  log "Building release APK + AAB..."
+else
+  log "Building release APK (PARKOUR_BUILD_AAB=0: no AAB)..."
+fi
 set +e
-"$GRADLE_CMD" "${GRADLE_ARGS[@]}" assembleRelease 2>&1 | grep --line-buffered -v '^Picked up ' | tee "$LOG_DIR/gradle.log"
+"$GRADLE_CMD" "${GRADLE_ARGS[@]}" "${GRADLE_TASKS[@]}" 2>&1 | grep --line-buffered -v '^Picked up ' | tee "$LOG_DIR/gradle.log"
 GRADLE_RC=${PIPESTATUS[0]}
 set -e
 [ "$GRADLE_RC" -eq 0 ] || die "Gradle build failed (log: $LOG_DIR/gradle.log)."
@@ -224,6 +236,40 @@ log "Badging:"
   | grep -E 'A: http://schemas.android.com/apk/res/android:screenOrientation' | head -n1 \
   | sed 's/.*=\([0-9]*\).*/    screenOrientation=\1 (6 = sensorLandscape)/' || true
 
+APK_CERT="$("$BT/apksigner" verify --print-certs "$OUT_APK" 2>/dev/null \
+  | sed -n 's/^Signer #1 certificate SHA-256 digest: //p' | head -n1)"
+[ -n "$APK_CERT" ] || die "Could not read the APK signing certificate."
+
+# --------------------------------------------------------------------------- AAB
+if [ "$BUILD_AAB" = "1" ]; then
+  BUILT_AAB="$SCRIPT_DIR/app/build/outputs/bundle/release/app-release.aab"
+  [ -f "$BUILT_AAB" ] || die "AAB not found at $BUILT_AAB."
+  log "Verifying AAB signature..."
+  # AGP signs the bundle (JAR signature) with the same release signingConfig as the APK.
+  if command -v jarsigner >/dev/null 2>&1; then
+    jarsigner -verify "$BUILT_AAB" 2>&1 | grep -q '^jar verified' \
+      || die "jarsigner could not verify $BUILT_AAB (unsigned bundle? check keystore/keystore.properties)."
+  fi
+  AAB_CERT="$(keytool -printcert -jarfile "$BUILT_AAB" 2>/dev/null \
+    | sed -n 's/^[[:space:]]*SHA256: //p' | head -n1 | tr -d ':' | tr 'A-F' 'a-f')"
+  [ -n "$AAB_CERT" ] || die "The AAB is not signed."
+  [ "$AAB_CERT" = "$APK_CERT" ] || die "AAB and APK are signed with different keys ($AAB_CERT vs $APK_CERT)."
+  echo "    AAB signed with the APK's key"
+  if [ -n "${BUNDLETOOL:-}" ]; then
+    java -jar "$BUNDLETOOL" validate --bundle="$BUILT_AAB" >"$LOG_DIR/bundletool.log" 2>&1 \
+      || { tail -n 30 "$LOG_DIR/bundletool.log"; die "bundletool validate failed."; }
+    echo "    bundletool validate: OK"
+  fi
+  cp "$BUILT_AAB" "$OUT_AAB"
+fi
+
 SIZE_BYTES=$(stat -c %s "$OUT_APK")
 log "Packaged: $(basename "$GAME_SOURCE")"
-log "APK: $OUT_APK ($(du -h "$OUT_APK" | cut -f1), $SIZE_BYTES bytes) in $(( $(date +%s) - START_TS ))s"
+log "Signing certificate SHA-256: $(echo "$APK_CERT" | tr 'a-f' 'A-F' | sed 's/../&:/g; s/:$//')"
+log "APK: $OUT_APK ($(du -h "$OUT_APK" | cut -f1), $SIZE_BYTES bytes)"
+if [ "$BUILD_AAB" = "1" ]; then
+  log "AAB: $OUT_AAB ($(du -h "$OUT_AAB" | cut -f1), $(stat -c %s "$OUT_AAB") bytes)"
+elif [ -f "$OUT_AAB" ]; then
+  warn "$OUT_AAB was not rebuilt (PARKOUR_BUILD_AAB=0); it is from an earlier build."
+fi
+log "Done in $(( $(date +%s) - START_TS ))s"

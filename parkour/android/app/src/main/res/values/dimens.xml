@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Size of the splash icon box (Android 12 spec for an icon without icon background). -->
+    <dimen name="splash_icon_size">288dp</dimen>
+</resources>

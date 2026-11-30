@@ -1,0 +1,180 @@
+// داستان «سرزمین اوج»: یک دوندهٔ جوان نور را به پنج شهر خیالی برمی‌گرداند
+// هر فصل = یک محیط ایرانی (persia1…persia5)، شش مرحله، یک رویارویی پایانی و یک جایزه
+// گوینده‌ها: «راوی»، «تو» (بازیکن) و رقیب‌ها: آرشام، نیکا، بردیا، کیان، ترانه، ملیکا
+
+export const STORY_CHAPTERS = [
+  {
+    id: 'ch1',
+    title: 'فصل یکم: کاشی‌های خاموش',
+    cityName: 'فیروزه‌شهر',
+    themeId: 'persia1',
+    intro: [
+      { speaker: 'راوی', text: 'روزگاری پنج شهر سرزمین اوج با نوری گرم می‌درخشیدند؛ تا شبی که چراغ بزرگ اوج به پنج اخگر شکست و همه‌جا خاموش شد.' },
+      { speaker: 'راوی', text: 'در فیروزه‌شهر، گنبدهای کاشی دیگر برق نمی‌زنند و کبوترها راه خانه را گم کرده‌اند.' },
+      { speaker: 'تو', text: 'اخگر اول بالای بلندترین گنبد شهر است. اگر از روی بام‌ها بدوم، پیش از غروب به آن می‌رسم!' },
+      { speaker: 'آرشام', text: 'تو؟ با این کفش‌های کهنه؟ من زودتر از تو به آن گنبد می‌رسم و همه اسمم را یاد می‌گیرند.' },
+      { speaker: 'تو', text: 'مسابقه قبول! ولی یادت باشد، مهم این است که نور به شهر برگردد.' },
+      { speaker: 'راوی', text: 'باد غروب بوی گلاب می‌آورد. نفس عمیقی بکش و بپر!' },
+    ],
+    levels: [
+      { mode: 'forward', level: 5, segmentsBias: ['hop', 'stairs', 'pillars'] },
+      { mode: 'forward', level: 8, segmentsBias: ['pillars', 'moverX', 'beam'] },
+      { mode: 'forward', level: 11, segmentsBias: ['turn', 'moverX', 'crumble', 'slidebar'] },
+      { mode: 'down', level: 15, segmentsBias: ['stairs', 'bounce', 'elevator', 'sweeper'] },
+      { mode: 'forward', level: 19, segmentsBias: ['wallrun', 'moverZ', 'beam', 'crumble'] },
+      { mode: 'up', level: 24, segmentsBias: ['elevator', 'wallrun', 'lasers', 'blink'] },
+    ],
+    boss: {
+      type: 'robot',
+      name: 'نگهبان کاشی‌کار',
+      intro: { speaker: 'راوی', text: 'نگهبانی کوکی که سال‌ها کاشی‌های گنبد را مراقبت کرده، حالا در تاریکی سرگردان است. از کنارش بگذر و اخگر را بیدار کن!' },
+    },
+    outro: [
+      { speaker: 'راوی', text: 'اخگر اول روشن شد و گنبدها یکی‌یکی رنگ فیروزه‌ای‌شان را پس گرفتند.' },
+      { speaker: 'آرشام', text: 'باید اعتراف کنم سریع بودی… ولی دفعهٔ بعد من برنده‌ام!' },
+      { speaker: 'تو', text: 'پس در شهر بادگیرها می‌بینمت!' },
+    ],
+    reward: { coins: 300, outfitId: 'story1', title: 'نگهبان فیروزه' },
+  },
+  {
+    id: 'ch2',
+    title: 'فصل دوم: آواز باد',
+    cityName: 'بادخوان',
+    themeId: 'persia2',
+    intro: [
+      { speaker: 'راوی', text: 'در بادخوان، بادگیرهای بلند همیشه نسیم خنک را به خانه‌ها می‌رساندند؛ اما حالا هوا ساکت و داغ است.' },
+      { speaker: 'نیکا', text: 'سلام، دوندهٔ فیروزه‌شهر! من نیکا هستم و نقشهٔ همهٔ کوچه‌های این شهر را کشیده‌ام.' },
+      { speaker: 'تو', text: 'پس می‌دانی اخگر دوم کجاست؟' },
+      { speaker: 'نیکا', text: 'بالای قدیمی‌ترین بادگیر شهر. ولی من هم دنبالش هستم… بیا ببینیم کدام‌مان سریع‌تریم!' },
+      { speaker: 'راوی', text: 'آفتاب نیمروز بر دیوارهای کاه‌گلی می‌تابد. مراقب باد باش؛ گاهی هلت می‌دهد و گاهی نجاتت.' },
+    ],
+    levels: [
+      { mode: 'forward', level: 30, segmentsBias: ['conveyor', 'beam', 'pillars', 'sweeper'] },
+      { mode: 'down', level: 38, segmentsBias: ['bounce', 'crumble', 'stairs', 'hammers'] },
+      { mode: 'forward', level: 46, segmentsBias: ['conveyor', 'wallrun', 'moverX', 'spinner'] },
+      { mode: 'up', level: 55, segmentsBias: ['elevator', 'bounce', 'blink', 'wallrun'] },
+      { mode: 'forward', level: 64, segmentsBias: ['sweeper', 'hammers', 'conveyor', 'ice'] },
+      { mode: 'down', level: 72, segmentsBias: ['crumble', 'spinner', 'lasers', 'bounce'] },
+    ],
+    boss: {
+      type: 'storm',
+      name: 'طوفان شن سرگردان',
+      intro: { speaker: 'راوی', text: 'طوفانی از شن، بی‌قرار و سرگردان، دور شهر می‌چرخد. با ریتم باد بدو تا راه را به تو نشان دهد!' },
+    },
+    outro: [
+      { speaker: 'راوی', text: 'با روشن شدن اخگر دوم، بادگیرها دوباره آواز خواندند و نسیم خنک در کوچه‌ها پیچید.' },
+      { speaker: 'نیکا', text: 'عالی بود! بیا، این تکه از نقشه را بگیر؛ راه شهر بعدی را نشان می‌دهد.' },
+      { speaker: 'تو', text: 'ممنون نیکا! با هم زودتر به مقصد می‌رسیم.' },
+    ],
+    reward: { coins: 450, outfitId: 'story2', title: 'همراه باد' },
+  },
+  {
+    id: 'ch3',
+    title: 'فصل سوم: فانوس‌های بازار',
+    cityName: 'چهارسو',
+    themeId: 'persia3',
+    intro: [
+      { speaker: 'راوی', text: 'غروب شده و بازار سرپوشیدهٔ چهارسو باید پر از نور فانوس‌ها باشد؛ اما امشب فقط سایه‌ها در راسته‌ها قدم می‌زنند.' },
+      { speaker: 'کیان', text: 'هی! تو هم دنبال اخگر سوم آمده‌ای؟ ما بچه‌های همین بازاریم و هر گنبدش را می‌شناسیم.' },
+      { speaker: 'ترانه', text: 'کیان، این‌قدر پز نده! فانوس‌فروش پیر گفت اگر کسی اخگر را برگرداند، فانوس‌ها دوباره روشن می‌شوند.' },
+      { speaker: 'تو', text: 'پس بیایید سه‌تایی مسابقه بدهیم. هر کس زودتر رسید، اولین فانوس را روشن کند!' },
+      { speaker: 'راوی', text: 'ریسه‌های فانوس میان مناره‌ها آویزان است. هر پرش تو، یک قدم تو را به روشنایی نزدیک‌تر می‌کند.' },
+    ],
+    levels: [
+      { mode: 'forward', level: 80, segmentsBias: ['slidebar', 'blink', 'turn', 'moverZ'] },
+      { mode: 'forward', level: 92, segmentsBias: ['lasers', 'slidebar', 'hammers', 'beam'] },
+      { mode: 'down', level: 104, segmentsBias: ['blink', 'crumble', 'sweeper', 'stairs'] },
+      { mode: 'up', level: 116, segmentsBias: ['elevator', 'lasers', 'wallrun', 'spinner'] },
+      { mode: 'forward', level: 128, segmentsBias: ['hammers', 'conveyor', 'blink', 'slidebar'] },
+      { mode: 'down', level: 140, segmentsBias: ['spinner', 'lasers', 'crumble', 'bounce'] },
+    ],
+    boss: {
+      type: 'robot',
+      name: 'غول کوکی مسی',
+      intro: { speaker: 'راوی', text: 'آدمک کوکی بزرگی همهٔ فانوس‌ها را جمع کرده، چون از تاریکی می‌ترسد! نشانش بده که نور مال همه است.' },
+    },
+    outro: [
+      { speaker: 'راوی', text: 'آدمک مسی آرام گرفت و فانوس‌ها را یکی‌یکی پس داد. بازار دوباره پر از رنگ و بوی زعفران شد.' },
+      { speaker: 'ترانه', text: 'حالا حتی غول کوکی هم یک فانوس کوچک برای خودش دارد!' },
+      { speaker: 'کیان', text: 'قبول دارم، امشب تو بهترین دونده بودی.' },
+    ],
+    reward: { coins: 600, outfitId: 'story3', title: 'فانوس‌افروز' },
+  },
+  {
+    id: 'ch4',
+    title: 'فصل چهارم: پل‌های هزارطاق',
+    cityName: 'آب‌روشن',
+    themeId: 'persia4',
+    intro: [
+      { speaker: 'راوی', text: 'رود بزرگ آب‌روشن زیر پل‌های آجری آرام جریان دارد؛ اما از وقتی نور رفته، پل‌ها ترک برداشته‌اند.' },
+      { speaker: 'بردیا', text: 'من شاگرد پل‌بان شهرم. استادم می‌گوید اخگر چهارم وسط پل هزارطاق است و پل فقط با نور آن سرپا می‌ماند.' },
+      { speaker: 'تو', text: 'پس باید عجله کنیم! خورشید دارد غروب می‌کند.' },
+      { speaker: 'بردیا', text: 'فقط حواست باشد؛ بعضی طاق‌ها زیر پایت فرو می‌ریزند. سبک بدو و هیچ‌وقت نایست!' },
+      { speaker: 'راوی', text: 'نور سرخ غروب روی آب می‌لغزد و شرشر رود با تپش قلبت هماهنگ می‌شود.' },
+    ],
+    levels: [
+      { mode: 'forward', level: 150, segmentsBias: ['beam', 'crumble', 'pillars', 'moverX'] },
+      { mode: 'forward', level: 165, segmentsBias: ['moverZ', 'beam', 'sweeper', 'ice'] },
+      { mode: 'down', level: 180, segmentsBias: ['crumble', 'bounce', 'hammers', 'stairs'] },
+      { mode: 'up', level: 195, segmentsBias: ['elevator', 'wallrun', 'crumble', 'blink'] },
+      { mode: 'forward', level: 210, segmentsBias: ['spinner', 'beam', 'conveyor', 'lasers'] },
+      { mode: 'down', level: 225, segmentsBias: ['crumble', 'ice', 'sweeper', 'moverX'] },
+    ],
+    boss: {
+      type: 'collapse',
+      name: 'لرزهٔ پل هزارطاق',
+      intro: { speaker: 'بردیا', text: 'پل دارد می‌لرزد! طاق‌ها پشت سرت فرو می‌ریزند؛ فقط رو به جلو بدو!' },
+    },
+    outro: [
+      { speaker: 'راوی', text: 'اخگر چهارم درخشید و ترک‌های پل مثل جادو به هم آمدند. طاق‌ها دوباره محکم ایستادند.' },
+      { speaker: 'بردیا', text: 'استادم همیشه می‌گفت پل یعنی رسیدن دو ساحل به هم. امروز تو هم پل ما شدی!' },
+      { speaker: 'تو', text: 'فقط یک اخگر مانده. راه باغ را بلدی؟' },
+      { speaker: 'بردیا', text: 'ملیکا، باغبان باغ سپیده، چشم‌به‌راهت است.' },
+    ],
+    reward: { coins: 800, outfitId: 'story4', title: 'پل‌ساز' },
+  },
+  {
+    id: 'ch5',
+    title: 'فصل پنجم: سپیده در باغ',
+    cityName: 'باغ سپیده',
+    themeId: 'persia5',
+    intro: [
+      { speaker: 'راوی', text: 'در باغ سپیده، جوی‌های آب هنوز زمزمه می‌کنند؛ اما مهی خاکستری روی سروها نشسته و گل‌ها به خواب رفته‌اند.' },
+      { speaker: 'ملیکا', text: 'خوش آمدی! من ملیکا هستم. آخرین اخگر بالای کوشک باغ است، همان‌جا که چهار جوی به هم می‌رسند.' },
+      { speaker: 'آرشام', text: 'صبر کن! من هم آمده‌ام… این بار نه برای مسابقه؛ می‌خواهم کمکت کنم.' },
+      { speaker: 'تو', text: 'آرشام! خوشحالم که این‌جایی. با هم این مه را کنار می‌زنیم.' },
+      { speaker: 'ملیکا', text: 'این مه از خاموشی پنج شهر جان گرفته. هرچه نور بیشتری برگردانی، مه ضعیف‌تر می‌شود.' },
+      { speaker: 'راوی', text: 'نخستین پرتو سپیده از پشت کوه‌ها سرک می‌کشد. آخرین دوی بزرگ آغاز شده است!' },
+    ],
+    levels: [
+      { mode: 'forward', level: 235, segmentsBias: ['bounce', 'wallrun', 'pillars', 'ice'] },
+      { mode: 'up', level: 248, segmentsBias: ['elevator', 'blink', 'spinner', 'wallrun'] },
+      { mode: 'forward', level: 260, segmentsBias: ['hammers', 'lasers', 'slidebar', 'moverZ'] },
+      { mode: 'down', level: 272, segmentsBias: ['crumble', 'bounce', 'spinner', 'ice'] },
+      { mode: 'forward', level: 286, segmentsBias: ['sweeper', 'conveyor', 'blink', 'beam'] },
+      { mode: 'up', level: 300, segmentsBias: ['elevator', 'lasers', 'hammers', 'wallrun'] },
+    ],
+    boss: {
+      type: 'storm',
+      name: 'مه خاموشی',
+      intro: { speaker: 'ملیکا', text: 'مه خاموشی دور کوشک می‌چرخد! از میان سروها بدو و نور را به دلش برسان.' },
+    },
+    outro: [
+      { speaker: 'راوی', text: 'آخرین اخگر روشن شد و پنج پرتو از پنج شهر به آسمان رفت. چراغ بزرگ اوج دوباره کامل شد.' },
+      { speaker: 'ملیکا', text: 'ببین! گل‌ها بیدار شدند و آب جوی‌ها رنگ آسمان را گرفته است.' },
+      { speaker: 'آرشام', text: 'تو نشان دادی قهرمان واقعی کسی است که نور را با همه قسمت کند.' },
+      { speaker: 'تو', text: 'این نور مال همهٔ ماست. حالا بیایید فقط برای شادی بدویم!' },
+      { speaker: 'راوی', text: 'از آن روز، هر سپیده‌دم دونده‌های سرزمین اوج روی بام‌ها مسابقه می‌دهند؛ فقط برای خنده و دوستی.' },
+    ],
+    reward: { coins: 1200, outfitId: 'story5', title: 'قهرمان اوج' },
+  },
+];
+
+// لباس‌های جایزهٔ داستان (هم‌شکل OUTFITS در config.js؛ رایگان و با پایان هر فصل باز می‌شوند)
+export const STORY_OUTFITS = [
+  { id: 'story1', name: 'دوندهٔ فیروزه‌ای', price: 0, colors: { shirt: '#2fb3ad', pants: '#1d3557', shoes: '#f1e6cf', accent: '#ffc94a', skin: '#e0ac86', hair: '#2a1a12' } },
+  { id: 'story2', name: 'بادپا', price: 0, colors: { shirt: '#e6c08a', pants: '#7a5230', shoes: '#f3e2c4', accent: '#33c3d0', skin: '#d9a27c', hair: '#3b2414' } },
+  { id: 'story3', name: 'فانوس‌افروز', price: 0, colors: { shirt: '#b8432f', pants: '#2a1630', shoes: '#e9c07a', accent: '#ffb347', skin: '#e2b08b', hair: '#1c0f0b' } },
+  { id: 'story4', name: 'پل‌ساز', price: 0, colors: { shirt: '#c4704a', pants: '#24536a', shoes: '#e8d2a8', accent: '#2f9ca0', skin: '#dba787', hair: '#2b1b10' } },
+  { id: 'story5', name: 'سپیده‌دم', price: 0, colors: { shirt: '#7fc6a4', pants: '#2f5a3c', shoes: '#f2ecd9', accent: '#e9aaa2', skin: '#f0c7a6', hair: '#4a3020' } },
+];

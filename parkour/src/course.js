@@ -5,6 +5,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { platTransform, blinkOn, laserOn } from './level.js';
 import { mulberry32, clamp, lerp, fa } from './util.js';
 import { makeBanner } from './textures.js';
+import { PhysicsWorld } from './physics-world.js';
 
 const V3 = THREE.Vector3;
 const tmpColor = new THREE.Color();
@@ -100,6 +101,9 @@ export class Course {
 
   build() {
     const L = this.L, A = this.ctx.assets, pal = this.ctx.palette;
+    this.pw = new PhysicsWorld(L, { groundY: this.groundY });
+    this.colliders = this.pw.colliders;
+    this.pw.hazards = this.hazards;
     const rng = mulberry32(L.seed ^ 0x5bd1);
     const trimCol = this.trimColor();
     const trimBoost = (pal.trimBoost || 1.4) * (0.8 + L.theme.night * 0.9);
@@ -161,10 +165,15 @@ export class Course {
       if (p.kind === 'blink') {
         mat = new THREE.MeshStandardMaterial({ color, emissive: trimCol, emissiveIntensity: 0.9, transparent: true, opacity: 1, roughness: 0.3, metalness: 0.2 });
       }
+      if (p.hidden) {
+        if (!this.mats.hidden) this.mats.hidden = new THREE.MeshStandardMaterial({ vertexColors: true, map: A.concrete.map, roughness: 0.9, transparent: true, opacity: 0.62, emissive: new THREE.Color('#ffd23d'), emissiveIntensity: 0 });
+        colorize(geo, color.clone().multiplyScalar(0.45));
+        mat = this.mats.hidden;
+      }
 
       // لبهٔ نورانی بالای سکو
       const trims = [];
-      if (p.kind !== 'wall') {
+      if (p.kind !== 'wall' && !p.hidden) {
         if (p.shape === 'cyl') {
           const t = new THREE.TorusGeometry(p.r + 0.005, 0.035, 6, 48);
           t.rotateX(Math.PI / 2);
@@ -196,7 +205,9 @@ export class Course {
         }
         for (const t of trims) staticTrim.push(prep(t).applyMatrix4(m));
         // ستون/ساختمان زیر سکو
-        if (p.column && colMat && this.groundY !== undefined) {
+        if (p.hidden) {
+          // میانبر مخفی: بدون ستون و زیرسازی
+        } else if (p.column && colMat && this.groundY !== undefined) {
           const bottom = p.y - p.sy / 2;
           const h = bottom - this.groundY;
           if (h > 2) {
@@ -283,16 +294,6 @@ export class Course {
       if (p.kind === 'start') this.buildGate(p, 'start');
       if (p.kind === 'finish') this.buildGate(p, 'finish');
 
-      // برخورددهنده
-      const col = {
-        id: i, p, shape: p.shape, hx: (p.sx || 0) / 2, hy: p.sy / 2, hz: (p.sz || 0) / 2, r: p.r || 0,
-        cx: p.x, cy: p.y, cz: p.z, yaw: p.yaw, cos: Math.cos(p.yaw), sin: Math.sin(p.yaw),
-        top: p.top, bottom: p.y - p.sy / 2, solid: true, dynamic: isDyn,
-        dx: 0, dy: 0, dz: 0, dyaw: 0, kind: p.kind, wall: p.kind === 'wall',
-        bound: p.shape === 'cyl' ? p.r : Math.hypot(p.sx, p.sz) / 2,
-      };
-      this.colliders.push(col);
-      p.col = col;
     }
 
     const addMerged = (list, mat, shadow = true) => {
@@ -317,6 +318,8 @@ export class Course {
 
     // موانع
     for (const h of L.hazards) this.buildHazard(h);
+    this.buildGrabs();
+    this.buildPowerups();
     this.buildCoins();
     if (L.tower) this.buildTower();
   }
@@ -497,7 +500,16 @@ export class Course {
     this.group.add(holder);
     const topOff = p.top - p.y;
     const H = { ...h, plat: p, holder, topOff };
-    if (h.type === 'bar') {
+    if (h.type === 'vault') {
+      const hgt = h.y1 - h.y0;
+      const box = new THREE.Mesh(new THREE.BoxGeometry(h.w, hgt, h.depth || 0.5), this.mats.darkMetal);
+      box.position.set(0, topOff + h.y0 + hgt / 2, h.lz);
+      box.castShadow = box.receiveShadow = true;
+      const cap = new THREE.Mesh(new THREE.BoxGeometry(h.w + 0.04, 0.08, (h.depth || 0.5) + 0.04), this.mats.stripes);
+      cap.position.set(0, topOff + h.y1, h.lz);
+      holder.add(box, cap);
+      H.col = h._col;
+    } else if (h.type === 'bar') {
       const hgt = h.y1 - h.y0;
       const bar = new THREE.Mesh(new THREE.BoxGeometry(h.w, hgt, 0.35), this.mats.stripes);
       bar.position.set(0, topOff + h.y0 + hgt / 2, h.lz);
@@ -505,13 +517,7 @@ export class Course {
       const edge = new THREE.Mesh(new THREE.BoxGeometry(h.w + 0.02, 0.06, 0.37), new THREE.MeshBasicMaterial({ color: new THREE.Color('#ffd23d').multiplyScalar(3) }));
       edge.position.set(0, topOff + h.y0 + 0.03, h.lz);
       holder.add(bar, edge);
-      // برخورددهندهٔ جامد
-      const col = {
-        id: -1, p, shape: 'box', hx: h.w / 2, hy: hgt / 2, hz: 0.175, r: 0, local: { lx: 0, ly: topOff + h.y0 + hgt / 2, lz: h.lz },
-        cx: 0, cy: 0, cz: 0, yaw: p.yaw, cos: 1, sin: 0, top: 0, bottom: 0, solid: true, dynamic: false, dx: 0, dy: 0, dz: 0, dyaw: 0, kind: 'bar', bound: h.w / 2 + 0.3,
-      };
-      this.colliders.push(col);
-      H.col = col;
+      H.col = h._col;
     } else if (h.type === 'sweeper') {
       const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.55, h.h + 0.6, 16), this.mats.darkMetal);
       hub.position.y = topOff + (h.h + 0.6) / 2;
@@ -582,6 +588,98 @@ export class Course {
     this.hazards.push(H);
   }
 
+  // میلهٔ تاب، طناب سُرسُره و نقطهٔ قلاب
+  buildGrabs() {
+    const A = this.ctx.assets;
+    this.grabVis = [];
+    const chrome = new THREE.MeshStandardMaterial({ color: '#dfe6f2', metalness: 1, roughness: 0.18, envMapIntensity: 1.5 });
+    const glowMat = (c, k = 3) => new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(k) });
+    for (const g of this.pw.grabs) {
+      const grp = new THREE.Group();
+      if (g.type === 'bar') {
+        const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, g.len, 12), chrome);
+        bar.rotation.z = Math.PI / 2;
+        grp.add(bar);
+        for (const s of [-1, 1]) {
+          const post = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 7, 8), this.mats.darkMetal);
+          post.position.set(s * (g.len / 2 + 0.05), -3.5, 0);
+          const ring = new THREE.Mesh(new THREE.TorusGeometry(0.14, 0.03, 6, 16), glowMat('#ffd23d'));
+          ring.rotation.y = Math.PI / 2;
+          ring.position.set(s * (g.len / 2 - 0.05), 0, 0);
+          grp.add(post, ring);
+        }
+        grp.position.set(g.x, g.y, g.z);
+        grp.rotation.y = g.yaw;
+      } else if (g.type === 'zip') {
+        const a = new V3(g.a.x, g.a.y, g.a.z), b = new V3(g.b.x, g.b.y, g.b.z);
+        const curve = new THREE.LineCurve3(a, b);
+        const cable = new THREE.Mesh(new THREE.TubeGeometry(curve, 1, 0.035, 6, false), chrome);
+        const glow = new THREE.Mesh(new THREE.TubeGeometry(curve, 1, 0.012, 4, false), glowMat(this.trimColor(), 2.5));
+        grp.add(cable, glow);
+        for (const [pt, hgt] of [[a, 3.6], [b, 3.6]]) {
+          const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.12, hgt, 8), this.mats.darkMetal);
+          pole.position.set(pt.x, pt.y - hgt / 2 + 0.3, pt.z);
+          pole.castShadow = true;
+          grp.add(pole);
+        }
+        const handle = new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.035, 6, 16), glowMat('#ffd23d'));
+        handle.position.copy(a).lerp(b, 0.04);
+        handle.position.y -= 0.15;
+        grp.add(handle);
+      } else if (g.type === 'hook') {
+        const col = g.pull ? '#ff3dd9' : '#3de1ff';
+        const orb = new THREE.Mesh(new THREE.IcosahedronGeometry(0.38, 1), glowMat(col, 2.6));
+        const ring = new THREE.Mesh(new THREE.TorusGeometry(0.62, 0.04, 6, 32), glowMat(col, 2));
+        const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: A.soft, color: new THREE.Color(col).multiplyScalar(1.6), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }));
+        halo.scale.set(3, 3, 1);
+        grp.add(orb, ring, halo);
+        grp.position.set(g.x, g.y, g.z);
+        this.animated.push({ type: 'hook', ring, orb, seed: Math.random() * 6 });
+      }
+      this.group.add(grp);
+      this.grabVis.push(grp);
+    }
+  }
+  buildPowerups() {
+    this.puMeshes = [];
+    const icons = { jetpack: '🚀', shield: '🛡️', coin2: '✖️2', magnet: '🧲', spring: '👟' };
+    const colors = { jetpack: '#ff7a3d', shield: '#3de1ff', coin2: '#ffc93d', magnet: '#ff3d8b', spring: '#7dff3d' };
+    for (const b of this.pw.powerups) {
+      const c = document.createElement('canvas');
+      c.width = c.height = 128;
+      const g = c.getContext('2d');
+      const grad = g.createLinearGradient(0, 0, 128, 128);
+      grad.addColorStop(0, colors[b.type]);
+      grad.addColorStop(1, '#1b1533');
+      g.fillStyle = grad;
+      g.fillRect(0, 0, 128, 128);
+      g.strokeStyle = '#ffffff';
+      g.lineWidth = 6;
+      g.strokeRect(5, 5, 118, 118);
+      g.font = '64px sans-serif';
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      g.fillText(icons[b.type], 64, 70);
+      const tex = new THREE.CanvasTexture(c);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      const mat = new THREE.MeshStandardMaterial({ map: tex, emissive: '#ffffff', emissiveMap: tex, emissiveIntensity: 0.9, roughness: 0.4 });
+      const m = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.7, 0.7), mat);
+      m.position.set(b.x, b.y, b.z);
+      m.castShadow = true;
+      const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.ctx.assets.soft, color: new THREE.Color(colors[b.type]).multiplyScalar(1.4), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.7 }));
+      halo.scale.set(2.2, 2.2, 1);
+      m.add(halo);
+      this.group.add(m);
+      this.puMeshes.push(m);
+    }
+  }
+  revealShortcuts(on = true) {
+    if (this.mats.hidden) {
+      this.mats.hidden.emissiveIntensity = on ? 0.9 : 0;
+      this.mats.hidden.opacity = on ? 0.9 : 0.62;
+    }
+  }
+
   buildCoins() {
     const coins = this.L.coins;
     this.coinState = coins.map((c) => ({ ...c, taken: false, fly: 0, t: Math.random() * 6 }));
@@ -620,48 +718,17 @@ export class Course {
     beacon.position.y = this.groundY + h + 2;
     this.group.add(beacon);
     this.animated.push({ type: 'beacon', sprite: beacon });
-    // برخورددهندهٔ برج (دیوار)
-    this.colliders.push({ id: -2, p: null, shape: 'cyl', r: T.r, hy: h / 2, cx: 0, cy: this.groundY + h / 2, cz: 0, yaw: 0, cos: 1, sin: 0, top: this.groundY + h, bottom: this.groundY, solid: true, dynamic: false, dx: 0, dy: 0, dz: 0, dyaw: 0, kind: 'tower', bound: T.r });
+    // برخورددهندهٔ برج در PhysicsWorld ساخته شده
+    if (false) this.colliders.push({ id: -2, p: null, shape: 'cyl', r: T.r, hy: h / 2, cx: 0, cy: this.groundY + h / 2, cz: 0, yaw: 0, cos: 1, sin: 0, top: this.groundY + h, bottom: this.groundY, solid: true, dynamic: false, dx: 0, dy: 0, dz: 0, dyaw: 0, kind: 'tower', bound: T.r });
   }
 
   // به‌روزرسانی برخورددهنده‌ها برای زمان t (در هر زیرگام فیزیک)
   updateColliders(t) {
-    const tr = this._tr2 || (this._tr2 = { x: 0, y: 0, z: 0, yaw: 0 });
-    for (const c of this.colliders) {
-      if (!c.p) continue;
-      const p = c.p;
-      const moving = c.dynamic || c.local;
-      if (!moving && c._init) continue;
-      platTransform(p, t, tr);
-      let { x, y, z, yaw } = tr;
-      if (c.local) {
-        const cs = Math.cos(yaw), sn = Math.sin(yaw);
-        x += cs * c.local.lx + sn * c.local.lz;
-        z += -sn * c.local.lx + cs * c.local.lz;
-        y += c.local.ly;
-      }
-      if (c._init) {
-        c.dx = x - c.cx; c.dy = y - c.cy; c.dz = z - c.cz; c.dyaw = yaw - c.yaw;
-      }
-      c.cx = x; c.cy = y; c.cz = z; c.yaw = yaw;
-      c.cos = Math.cos(yaw); c.sin = Math.sin(yaw);
-      c.top = y + c.hy; c.bottom = y - c.hy;
-      if (c.shape === 'box' && !c.local) { c.top = y + p.sy / 2; c.bottom = y - p.sy / 2; }
-      c._init = true;
-      // وضعیت جامد بودن
-      if (p.kind === 'blink') c.solid = blinkOn(p, t);
-      else if (p.kind === 'crumble') c.solid = !p._fallen;
-    }
+    this.pw.update(t);
   }
 
   nearby(pos, radius, out = []) {
-    out.length = 0;
-    for (const c of this.colliders) {
-      const dx = c.cx - pos.x, dz = c.cz - pos.z;
-      const r = radius + c.bound;
-      if (dx * dx + dz * dz < r * r) out.push(c);
-    }
-    return out;
+    return this.pw.nearby(pos, radius, out);
   }
 
   // فعال‌سازی سکوی فروریزنده وقتی بازیکن رویش ایستاد
@@ -758,12 +825,24 @@ export class Course {
         const sq = Math.sin(a.t * Math.PI) * 0.6;
         a.pad.scale.set(1 + sq * 0.2, 1 - sq, 1 + sq * 0.2);
         a.ring.scale.setScalar(1 + (1 - a.t) * 0.0 + Math.sin(t * 4) * 0.04);
+      } else if (a.type === 'hook') {
+        a.ring.rotation.x = t * 1.3 + a.seed;
+        a.ring.rotation.y = t * 0.9;
+        a.orb.scale.setScalar(1 + Math.sin(t * 4 + a.seed) * 0.08);
       } else if (a.type === 'beacon') {
         a.sprite.material.opacity = Math.sin(t * 2.5) > 0 ? 1 : 0.2;
       }
     }
     this.mats.crumble.emissiveIntensity = 0.5 + Math.sin(t * 4) * 0.2;
     this.updateCoins(dt);
+    if (this.puMeshes) this.pw.powerups.forEach((b, i) => {
+      const m = this.puMeshes[i];
+      if (b.taken) { b.respawn -= dt; if (b.respawn <= 0) b.taken = false; }
+      m.visible = !b.taken;
+      m.rotation.y = t * 1.6 + i;
+      m.rotation.x = Math.sin(t * 1.2 + i) * 0.3;
+      m.position.y = b.y + Math.sin(t * 2 + i) * 0.15;
+    });
   }
 
   bouncePlat(p) {

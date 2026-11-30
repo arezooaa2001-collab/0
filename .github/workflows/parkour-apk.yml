@@ -44,12 +44,13 @@ jobs:
             parkour/android/gradle/wrapper/gradle-wrapper.properties
 
       # The runner already ships an Android SDK at $ANDROID_HOME; the script only
-      # installs whatever platform/build-tools are missing. Optional secrets make CI
+      # installs whatever platform/build-tools are missing. It builds the APK and the
+      # AAB in one Gradle run, both signed with the same key. Optional secrets make CI
       # sign with your permanent key (otherwise every run uses a throwaway key and the
-      # APK cannot update an install signed with a different key):
+      # outputs cannot update an install signed with a different key):
       #   PARKOUR_KEYSTORE_BASE64  (base64 -w0 release.jks), PARKOUR_KEYSTORE_PASSWORD,
       #   PARKOUR_KEY_ALIAS (default oujparkour), PARKOUR_KEY_PASSWORD (default = store password)
-      - name: Build APK
+      - name: Build APK + AAB
         env:
           PARKOUR_REQUIRE_DIST: '1'
           ANDROID_KEYSTORE_BASE64: ${{ secrets.PARKOUR_KEYSTORE_BASE64 }}
@@ -58,9 +59,18 @@ jobs:
           ANDROID_KEY_PASSWORD: ${{ secrets.PARKOUR_KEY_PASSWORD }}
         run: bash parkour/android/build-apk.sh
 
-      - uses: actions/upload-artifact@v4
+      - name: Upload APK
+        uses: actions/upload-artifact@v4
         with:
           name: OujParkour-apk
           path: parkour/release/OujParkour.apk
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Upload AAB (Google Play)
+        uses: actions/upload-artifact@v4
+        with:
+          name: OujParkour-aab
+          path: parkour/release/OujParkour.aab
           if-no-files-found: error
           retention-days: 30

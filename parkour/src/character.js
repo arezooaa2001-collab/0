@@ -53,7 +53,9 @@ export class Character {
     this.build(look);
     this.phase = Math.random() * TAU;
     this.t = Math.random() * 10;
-    this.w = { idle: 1, run: 0, air: 0, slide: 0, wall: 0, mantle: 0, knock: 0, cele: 0 };
+    this.w = { idle: 1, run: 0, air: 0, slide: 0, wall: 0, mantle: 0, knock: 0, cele: 0, hang: 0, swing: 0, zip: 0, grap: 0, vault: 0, roll: 0, jet: 0, emote: 0 };
+    this.trickT = -1;
+    this.emoteT = -1;
     this.flipT = -1;
     this.landT = 0;
     this.landAmt = 0;
@@ -243,6 +245,17 @@ export class Character {
   triggerFlip() {
     this.flipT = 0;
   }
+  // حرکت نمایشی: front | back | spin | side
+  trick(kind, dur = 0.5) {
+    this.trickKind = kind;
+    this.trickT = 0;
+    this.trickDur = dur;
+  }
+  emote(anim, dur = 2.4) {
+    this.emoteAnim = anim;
+    this.emoteT = 0;
+    this.emoteDur = dur;
+  }
   triggerLand(impact) {
     this.landT = 1;
     this.landAmt = clamp(impact, 0.15, 1);
@@ -396,8 +409,135 @@ export class Character {
     P[PY] = hop * 0.22 - 0.06;
   }
 
+  poseHang(P, shimmy) {
+    const t = this.t;
+    const sw = Math.sin(t * 6) * shimmy;
+    this.setJ(P, J.armL, -2.95 + sw * 0.15, 0, 0.32 - sw * 0.1);
+    this.setJ(P, J.armR, -2.95 - sw * 0.15, 0, -0.32 - sw * 0.1);
+    this.setJ(P, J.elbowL, -0.25);
+    this.setJ(P, J.elbowR, -0.25);
+    this.setJ(P, J.spine, 0.12);
+    this.setJ(P, J.head, -0.35);
+    const dang = Math.sin(t * 1.7) * 0.08;
+    this.setJ(P, J.legL, 0.1 + dang + sw * 0.2, 0, 0.06);
+    this.setJ(P, J.legR, -0.05 - dang - sw * 0.2, 0, -0.06);
+    this.setJ(P, J.kneeL, 0.35);
+    this.setJ(P, J.kneeR, 0.5);
+    this.setJ(P, J.footL, 0.4);
+    this.setJ(P, J.footR, 0.4);
+    P[PY] = 0;
+  }
+  poseSwing(P, theta) {
+    this.setJ(P, J.pivot, -theta * 0.9, 0, 0);
+    this.setJ(P, J.armL, -3.0, 0, 0.18);
+    this.setJ(P, J.armR, -3.0, 0, -0.18);
+    this.setJ(P, J.elbowL, -0.1);
+    this.setJ(P, J.elbowR, -0.1);
+    const k = Math.max(0, theta);
+    this.setJ(P, J.legL, -0.4 - k * 0.8, 0, 0.05);
+    this.setJ(P, J.legR, -0.3 - k * 0.8, 0, -0.05);
+    this.setJ(P, J.kneeL, 0.3 + Math.max(0, -theta) * 1.2);
+    this.setJ(P, J.kneeR, 0.4 + Math.max(0, -theta) * 1.2);
+    this.setJ(P, J.spine, -0.1 + k * 0.3);
+    this.setJ(P, J.head, -0.2);
+  }
+  poseZip(P) {
+    const t = this.t;
+    this.setJ(P, J.armR, -2.9, 0, -0.08);
+    this.setJ(P, J.elbowR, -0.2);
+    this.setJ(P, J.armL, -2.6, 0, 0.35);
+    this.setJ(P, J.elbowL, -0.6);
+    this.setJ(P, J.legL, -0.7 + Math.sin(t * 3) * 0.1, 0, 0.1);
+    this.setJ(P, J.legR, -0.5, 0, -0.1);
+    this.setJ(P, J.kneeL, 1.0);
+    this.setJ(P, J.kneeR, 0.7);
+    this.setJ(P, J.spine, 0.15);
+    this.setJ(P, J.chest, 0, 0.25);
+    this.setJ(P, J.head, -0.15, -0.2);
+  }
+  poseGrapple(P) {
+    const t = this.t;
+    this.setJ(P, J.armR, -2.8, 0, -0.1);
+    this.setJ(P, J.elbowR, -0.15);
+    this.setJ(P, J.armL, -0.6 + Math.sin(t * 5) * 0.2, 0, 0.9);
+    this.setJ(P, J.elbowL, -0.7);
+    this.setJ(P, J.legL, -0.9, 0, 0.1);
+    this.setJ(P, J.kneeL, 1.4);
+    this.setJ(P, J.legR, 0.2, 0, -0.1);
+    this.setJ(P, J.kneeR, 0.6);
+    this.setJ(P, J.spine, 0.1);
+    this.setJ(P, J.head, -0.3);
+  }
+  poseVault(P, k) {
+    const a = Math.sin(k * Math.PI);
+    this.setJ(P, J.armL, -1.2, 0, 0.3 + a * 0.4);
+    this.setJ(P, J.elbowL, -0.1);
+    this.setJ(P, J.armR, -0.6 - a * 0.6, 0, -0.5);
+    this.setJ(P, J.elbowR, -0.6);
+    this.setJ(P, J.legL, -1.4 * a - 0.2, 0, -0.6 * a);
+    this.setJ(P, J.legR, -1.1 * a - 0.1, 0, -0.5 * a);
+    this.setJ(P, J.kneeL, 0.5 + a * 1.2);
+    this.setJ(P, J.kneeR, 0.6 + a * 1.4);
+    this.setJ(P, J.pivot, 0, 0, 0.45 * a);
+    this.setJ(P, J.spine, 0.35);
+    P[PY] = -0.05;
+  }
+  poseRoll(P, k) {
+    // پاها در شکم جمع، دست‌ها دور زانو
+    this.setJ(P, J.legL, -1.9, 0, 0.1);
+    this.setJ(P, J.legR, -1.8, 0, -0.1);
+    this.setJ(P, J.kneeL, 2.3);
+    this.setJ(P, J.kneeR, 2.3);
+    this.setJ(P, J.armL, -1.1, 0, 0.2);
+    this.setJ(P, J.armR, -1.1, 0, -0.2);
+    this.setJ(P, J.elbowL, -1.6);
+    this.setJ(P, J.elbowR, -1.6);
+    this.setJ(P, J.spine, 0.8);
+    this.setJ(P, J.head, 0.6);
+    P[PY] = -0.5;
+  }
+  poseJet(P) {
+    const t = this.t;
+    this.setJ(P, J.armL, 0.3, 0, 0.5 + Math.sin(t * 8) * 0.05);
+    this.setJ(P, J.armR, 0.3, 0, -0.5 - Math.sin(t * 8) * 0.05);
+    this.setJ(P, J.elbowL, -0.3);
+    this.setJ(P, J.elbowR, -0.3);
+    this.setJ(P, J.legL, 0.15 + Math.sin(t * 4) * 0.1, 0, 0.05);
+    this.setJ(P, J.legR, 0.05 - Math.sin(t * 4) * 0.1, 0, -0.05);
+    this.setJ(P, J.kneeL, 0.5);
+    this.setJ(P, J.kneeR, 0.4);
+    this.setJ(P, J.footL, 0.5);
+    this.setJ(P, J.footR, 0.5);
+    this.setJ(P, J.spine, 0.25);
+    this.setJ(P, J.head, -0.2);
+  }
+  poseEmote(P, anim, k) {
+    const t = this.t;
+    const s1 = Math.sin(t * 7), c1 = Math.cos(t * 7);
+    this.poseIdle(P);
+    const A = (j, x, y, z) => this.setJ(P, j, x, y, z);
+    switch (anim) {
+      case 'wave': A(J.armR, -0.3, 0, -2.6); A(J.elbowR, -0.3, 0, s1 * 0.6); break;
+      case 'dance1': A(J.pivot, 0, s1 * 0.25, 0); A(J.armL, -1.5 + s1, 0, 0.6); A(J.armR, -1.5 - s1, 0, -0.6); A(J.legL, -0.3 * Math.max(0, s1), 0, 0.1); A(J.legR, -0.3 * Math.max(0, -s1), 0, -0.1); P[PY] = Math.abs(s1) * 0.08 - 0.04; break;
+      case 'dance2': A(J.pelvis, 0, 0, s1 * 0.2); A(J.chest, 0, c1 * 0.4, 0); A(J.armL, -2.8, 0, 0.2 + s1 * 0.3); A(J.armR, -0.2, 0, -0.4); A(J.elbowR, -1.6); A(J.kneeL, 0.3 + s1 * 0.3); A(J.kneeR, 0.3 - s1 * 0.3); P[PY] = -0.06; break;
+      case 'clap': A(J.armL, -1.3, 0.5 + Math.abs(s1) * 0.3, 0); A(J.armR, -1.3, -0.5 - Math.abs(s1) * 0.3, 0); A(J.elbowL, -1.0); A(J.elbowR, -1.0); break;
+      case 'laugh': A(J.spine, 0.35 + Math.abs(s1) * 0.15); A(J.head, 0.3); A(J.armL, -0.4, 0, 0.2); A(J.armR, -0.9, 0, -0.1); A(J.elbowR, -1.6); break;
+      case 'taunt': A(J.armR, -1.5, 0, 0); A(J.elbowR, -0.2 - Math.abs(s1) * 1.2); A(J.chest, -0.15, 0.3); A(J.head, -0.15, 0.3); break;
+      case 'salute': A(J.armR, -1.2, 0, -1.4); A(J.elbowR, -2.2); A(J.head, -0.05); break;
+      case 'flex': A(J.armL, -0.1, 0, 1.5); A(J.armR, -0.1, 0, -1.5); A(J.elbowL, -2.0 - s1 * 0.2); A(J.elbowR, -2.0 + s1 * 0.2); A(J.chest, -0.1); break;
+      case 'heart': A(J.armL, -2.6, 0, 0.5); A(J.armR, -2.6, 0, -0.5); A(J.elbowL, -1.4); A(J.elbowR, -1.4); A(J.head, -0.2, 0, s1 * 0.1); break;
+      case 'cry': A(J.spine, 0.3); A(J.head, 0.5, 0, s1 * 0.1); A(J.armL, -1.8, 0.3, 0); A(J.armR, -1.8, -0.3, 0); A(J.elbowL, -2.0); A(J.elbowR, -2.0); break;
+      case 'spin': A(J.pivot, 0, k * TAU * 2, 0); A(J.armL, -0.2, 0, 1.4); A(J.armR, -0.2, 0, -1.4); break;
+      case 'sit': A(J.legL, -1.6, 0, 0.15); A(J.legR, -1.6, 0, -0.15); A(J.kneeL, 1.6); A(J.kneeR, 1.6); A(J.armL, 0.4, 0, 0.3); A(J.armR, 0.4, 0, -0.3); P[PY] = -0.48; break;
+      case 'bow': A(J.spine, 0.9 * Math.sin(Math.min(1, k * 1.5) * Math.PI)); A(J.armR, -0.9, 0, 0); A(J.elbowR, -1.4); break;
+      case 'cheer': A(J.armL, -2.8 + s1 * 0.3, 0, 0.3); A(J.armR, -2.8 - s1 * 0.3, 0, -0.3); P[PY] = Math.abs(Math.sin(t * 5)) * 0.2 - 0.05; break;
+      default: break;
+    }
+  }
+
   /**
-   * S: { speed, maxSpeed, grounded, vy, slide, wall (±1|0), mantle (-1|0..1), knock, cele, lean }
+   * S: { speed, maxSpeed, grounded, vy, slide, wall (±1|0), mantle (-1|0..1), knock, cele, lean,
+   *      hang, swing (theta|null), zip, grapple, vault (-1|0..1), roll (-1|0..1), jet }
    */
   update(dt, S) {
     this.t += dt;
@@ -417,8 +557,20 @@ export class Character {
     this.prevGrounded = grounded;
 
     // وزن حالت‌ها
-    const tgt = { idle: 0, run: 0, air: 0, slide: 0, wall: 0, mantle: 0, knock: 0, cele: 0 };
+    const tgt = { idle: 0, run: 0, air: 0, slide: 0, wall: 0, mantle: 0, knock: 0, cele: 0, hang: 0, swing: 0, zip: 0, grap: 0, vault: 0, roll: 0, jet: 0, emote: 0 };
+    if (this.emoteT >= 0 && (grounded || S.cele) && speed < 0.5 && !S.knock) {
+      this.emoteT += dt / this.emoteDur;
+      if (this.emoteT >= 1) this.emoteT = -1;
+    } else if (this.emoteT >= 0 && speed >= 0.5) this.emoteT = -1;
     if (S.knock) tgt.knock = 1;
+    else if (this.emoteT >= 0) tgt.emote = 1;
+    else if (S.hang) tgt.hang = 1;
+    else if (S.swing != null && S.swing !== false) tgt.swing = 1;
+    else if (S.zip) tgt.zip = 1;
+    else if (S.grapple) tgt.grap = 1;
+    else if (S.vault >= 0 && S.vault !== undefined) tgt.vault = 1;
+    else if (S.roll >= 0 && S.roll !== undefined) tgt.roll = 1;
+    else if (S.jet) tgt.jet = 1;
     else if (S.cele) tgt.cele = 1;
     else if (S.mantle >= 0) tgt.mantle = 1;
     else if (S.wall) tgt.wall = 1;
@@ -426,7 +578,7 @@ export class Character {
     else if (!grounded) tgt.air = 1;
     else if (speed > 0.35) tgt.run = 1;
     else tgt.idle = 1;
-    const fast = { mantle: 30, slide: 20, wall: 18, knock: 25 };
+    const fast = { mantle: 30, slide: 20, wall: 18, knock: 25, hang: 22, swing: 25, zip: 20, grap: 20, vault: 35, roll: 35, jet: 14, emote: 10 };
     let sum = 0;
     for (const k in this.w) {
       this.w[k] = damp(this.w[k], tgt[k], fast[k] || (k === 'air' ? 14 : 12), dt);
@@ -450,6 +602,14 @@ export class Character {
     add(this.w.mantle, (T) => this.poseMantle(T, Math.max(0, S.mantle)));
     add(this.w.knock, (T) => this.poseKnock(T));
     add(this.w.cele, (T) => this.poseCele(T));
+    add(this.w.hang, (T) => this.poseHang(T, S.shimmy || 0));
+    add(this.w.swing, (T) => this.poseSwing(T, typeof S.swing === 'number' ? S.swing : 0));
+    add(this.w.zip, (T) => this.poseZip(T));
+    add(this.w.grap, (T) => this.poseGrapple(T));
+    add(this.w.vault, (T) => this.poseVault(T, Math.max(0, S.vault || 0)));
+    add(this.w.roll, (T) => this.poseRoll(T, Math.max(0, S.roll || 0)));
+    add(this.w.jet, (T) => this.poseJet(T));
+    add(this.w.emote, (T) => this.poseEmote(T, this.emoteAnim, Math.max(0, this.emoteT)));
 
     // فرود: خم شدن زانو
     if (this.landT > 0) {
@@ -481,6 +641,27 @@ export class Character {
         P[J.head * 3] = lerp(P[J.head * 3], 0.5, tuck);
       }
     }
+    // حرکت نمایشی
+    let trickX = 0, trickY = 0, trickZ = 0;
+    if (this.trickT >= 0) {
+      this.trickT += dt / this.trickDur;
+      if (this.trickT >= 1 || grounded) this.trickT = -1;
+      else {
+        const f = this.trickT;
+        const e = f < 0.5 ? 2 * f * f : 1 - Math.pow(-2 * f + 2, 2) / 2;
+        const tuck = Math.sin(f * Math.PI);
+        if (this.trickKind === 'front') trickX = e * TAU;
+        else if (this.trickKind === 'back') trickX = -e * TAU;
+        else if (this.trickKind === 'spin') trickY = e * TAU;
+        else trickZ = e * TAU * (this.lead > 0 ? 1 : -1);
+        const tk = this.trickKind === 'spin' ? 0.4 : 1;
+        P[J.legL * 3] = lerp(P[J.legL * 3], -1.8, tuck * tk); P[J.legR * 3] = lerp(P[J.legR * 3], -1.7, tuck * tk);
+        P[J.kneeL * 3] = lerp(P[J.kneeL * 3], 2.2, tuck * tk); P[J.kneeR * 3] = lerp(P[J.kneeR * 3], 2.2, tuck * tk);
+        if (this.trickKind === 'spin') { P[J.armL * 3 + 2] = lerp(P[J.armL * 3 + 2], 1.5, tuck); P[J.armR * 3 + 2] = lerp(P[J.armR * 3 + 2], -1.5, tuck); }
+        else { P[J.armL * 3] = lerp(P[J.armL * 3], -1.3, tuck); P[J.armR * 3] = lerp(P[J.armR * 3], -1.3, tuck); P[J.spine * 3] = lerp(P[J.spine * 3], 0.55, tuck); }
+      }
+    }
+    if (S.roll >= 0 && S.roll !== undefined) trickX += Math.min(1, S.roll) * TAU;
     // دست تکان دادن (چت)
     if (this.waveT >= 0) {
       this.waveT += dt / 1.6;
@@ -508,11 +689,14 @@ export class Character {
     const jb = this.jointBones;
     for (let j = 0; j < NJ; j++) jb[j].rotation.set(C[j * 3], C[j * 3 + 1], C[j * 3 + 2]);
     const pv = jb[J.pivot];
-    pv.rotation.x += flipAngle + this.knockRot.x;
-    pv.rotation.z += this.knockRot.z + (S.bank || 0);
+    pv.rotation.x += flipAngle + this.knockRot.x + trickX;
+    pv.rotation.y += trickY;
+    pv.rotation.z += this.knockRot.z + (S.bank || 0) + trickZ;
     pv.position.y = 0.95 + C[PY];
     pv.position.z = C[PZ];
     if (flipAngle) pv.position.y += Math.sin((flipAngle / TAU) * Math.PI) * 0.15;
+    if (trickX || trickZ) pv.position.y += 0.1;
+    if (S.hang) pv.position.y = 0.95 + C[PY];
   }
 
   updateScarf(dt, vel) {

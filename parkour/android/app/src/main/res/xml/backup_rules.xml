@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android 6-11 backup (cloud and device-to-device). WebView storage holds the player's
+     Anthropic API key next to the save game, so it never leaves the device this way. -->
+<full-backup-content>
+    <exclude domain="root" path="app_webview/" />
+</full-backup-content>
