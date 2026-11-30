@@ -124,7 +124,10 @@ export class Course {
         vertexColors: true, map: A.concrete.map, normalMap: A.concrete.normalMap, roughness: 0.9,
         emissive: new THREE.Color('#ff4a1a'), emissiveMap: A.crack, emissiveIntensity: 0.6,
       }),
-      ice: new THREE.MeshStandardMaterial({ color: '#cdf3ff', roughness: 0.05, metalness: 0.2, envMapIntensity: 2.0, normalMap: A.concrete.normalMap, normalScale: new THREE.Vector2(0.2, 0.2) }),
+      // یخ: روی کیفیت بالا لایهٔ براق (clearcoat) برای انعکاس واضح آسمان
+      ice: ctx.quality && ctx.quality.fx
+        ? new THREE.MeshPhysicalMaterial({ color: '#cdf3ff', roughness: 0.12, metalness: 0.1, envMapIntensity: 2.2, clearcoat: 1, clearcoatRoughness: 0.03, normalMap: A.concrete.normalMap, normalScale: new THREE.Vector2(0.2, 0.2) })
+        : new THREE.MeshStandardMaterial({ color: '#cdf3ff', roughness: 0.05, metalness: 0.2, envMapIntensity: 2.0, normalMap: A.concrete.normalMap, normalScale: new THREE.Vector2(0.2, 0.2) }),
       stripes: new THREE.MeshStandardMaterial({ map: A.stripes, roughness: 0.45, metalness: 0.3, emissive: '#ffd23d', emissiveMap: A.stripes, emissiveIntensity: 0.25 }),
       darkMetal: new THREE.MeshStandardMaterial({ color: '#2a2f3a', roughness: 0.35, metalness: 0.85 }),
       bounce: new THREE.MeshStandardMaterial({ color: '#b6ff3d', emissive: '#7dff2a', emissiveIntensity: 1.4, roughness: 0.3 }),
