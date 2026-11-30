@@ -1,8 +1,9 @@
 // شخصیت انسانی رویه‌ای با اسکلت (SkinnedMesh) و انیمیشن رویه‌ای: دویدن، پرش، پشتک، سُر، دیواردوی، بالا رفتن، سقوط، جشن
+// + لباس بافت‌دار (اطلس مشترک)، حالت چهره (لبخند، تعجب، ناراحتی، پلک زدن)، نگاه به مسیر و جای درست پا روی لبهٔ سکو
 import * as THREE from 'three';
-import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { clamp, lerp, damp, TAU, smoothstep } from './util.js';
+import { TILE, tileUV, fabricMaps } from './cosmetics-fabric.js';
 
 const V3 = THREE.Vector3;
 // شاخص مفاصل ژست
@@ -33,16 +34,185 @@ const BONE_DEFS = [
   ['legR', 2, [-0.1, -0.05, 0]],
   ['kneeR', 16, [0, -0.43, 0]],
   ['footR', 17, [0, -0.42, 0]],
+  // چهره: چشم، ابرو و چهار شکل دهان (با مقیاس استخوان جابه‌جا می‌شوند)
+  ['eyeL', 6, [0.042, 0.115, 0.102]],
+  ['eyeR', 6, [-0.042, 0.115, 0.102]],
+  ['browL', 6, [0.043, 0.146, 0.106]],
+  ['browR', 6, [-0.043, 0.146, 0.106]],
+  ['mouth', 6, [0, 0.052, 0.11]],
+  ['mFlat', 23, [0, 0, 0]],
+  ['mSmile', 23, [0, 0, 0]],
+  ['mSad', 23, [0, 0, 0]],
+  ['mOpen', 23, [0, -0.003, 0]],
+  // کولهٔ پیش‌فرض (وقتی وسیلهٔ پشتی دیگری هست جمع می‌شود)
+  ['pack', 4, [0, 0.07, -0.135]],
 ];
 const BI = Object.fromEntries(BONE_DEFS.map((b, i) => [b[0], i]));
+const STATES = ['idle', 'run', 'air', 'slide', 'wall', 'mantle', 'knock', 'cele', 'hang', 'swing', 'zip', 'grap', 'vault', 'roll', 'jet', 'emote'];
+const FAST = { mantle: 30, slide: 20, wall: 18, knock: 25, hang: 22, swing: 25, zip: 20, grap: 20, vault: 35, roll: 35, jet: 14, emote: 10, air: 14 };
+// حالت‌های چهره: [لبخند، اخم، صاف، دهان باز، بالا رفتن ابرو، بالا رفتن سر داخلی ابرو، اندازهٔ چشم، باز بودن پلک]
+const EXPR = {
+  neutral: [0, 0, 1, 0, 0, 0, 1, 1],
+  smile: [1, 0, 0, 0, 0.004, -0.12, 1, 0.62],
+  surprise: [0, 0, 0, 1, 0.013, -0.2, 1.25, 1.12],
+  sad: [0, 1, 0, 0, 0.003, 0.45, 0.95, 0.74],
+};
+const TINY = 1e-3;
+// چهرهٔ هر ژست
+const EMOTE_FACE = { cry: 'sad', salute: 'neutral', taunt: 'smile' };
 
 function capsule(r, len, radial = 10) {
   const g = new THREE.CapsuleGeometry(r, Math.max(0.001, len), 4, radial);
   g.translate(0, -len / 2, 0);
   return g;
 }
-function rbox(w, h, d, r) {
-  return new RoundedBoxGeometry(w, h, d, 2, Math.min(r, w / 2 - 0.001, h / 2 - 0.001, d / 2 - 0.001));
+// جعبهٔ گوشه‌گرد اندیس‌دار (همان روش RoundedBoxGeometry ولی بدون تکثیر رأس‌ها)؛ قطعه‌های ریز با تقسیم کمتر
+function rbox(w, h, d, r, seg = 2) {
+  const ts = seg * 2 + 1, hs = 0.5 / ts;
+  r = Math.max(0, Math.min(r, w / 2 - 0.001, h / 2 - 0.001, d / 2 - 0.001));
+  const g = new THREE.BoxGeometry(1, 1, 1, ts, ts, ts);
+  const p = g.attributes.position.array, n = g.attributes.normal.array;
+  const bx = w / 2 - r, by = h / 2 - r, bz = d / 2 - r;
+  for (let i = 0; i < p.length; i += 3) {
+    const sx = Math.sign(p[i]), sy = Math.sign(p[i + 1]), sz = Math.sign(p[i + 2]);
+    let nx = p[i] - sx * hs, ny = p[i + 1] - sy * hs, nz = p[i + 2] - sz * hs;
+    const l = Math.hypot(nx, ny, nz) || 1;
+    nx /= l; ny /= l; nz /= l;
+    p[i] = bx * sx + nx * r; p[i + 1] = by * sy + ny * r; p[i + 2] = bz * sz + nz * r;
+    n[i] = nx; n[i + 1] = ny; n[i + 2] = nz;
+  }
+  return g;
+}
+// قوس دهان: پایین (لبخند) یا بالا (اخم)
+function arcMouth(up, r, arc) {
+  const g = new THREE.TorusGeometry(r, 0.0042, 4, 10, arc);
+  g.rotateZ((up ? Math.PI / 2 : -Math.PI / 2) - arc / 2);
+  g.translate(0, (up ? -1 : 1) * r * Math.cos(arc / 2), 0);
+  return g;
+}
+
+// هندسهٔ ساخته‌شده برای هر ظاهر (رقبا در هر مرحله دوباره ساخته می‌شوند؛ هندسه فقط یک بار)
+const GEO_CACHE = new Map();
+const lookKey = (l) => [l.skin, l.shirt, l.pants, l.shoes, l.hair, l.accent, l.hairStyle || 'short', l.hat || 'none', l.backpack !== false].join('|');
+
+function buildGeometry(look, world) {
+  const C = (h) => new THREE.Color(h);
+  const skin = C(look.skin), shirt = C(look.shirt), pants = C(look.pants), shoes = C(look.shoes), hair = C(look.hair), accent = C(look.accent);
+  const dark = C('#15161c');
+  const lips = skin.clone().lerp(C('#a0404a'), 0.3).multiplyScalar(0.7);
+  const parts = [], glow = [];
+  const add = (bone, geo, color, mtx, tile = TILE.plain, list = parts) => list.push({ bone: BI[bone], geo, color, mtx, tile });
+  const G = (bone, geo, color, mtx) => add(bone, geo, color, mtx, 0, glow);
+  const T = (x, y, z, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1) =>
+    new THREE.Matrix4().compose(new V3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz)), new V3(sx, sy, sz));
+
+  // لگن و شورت
+  add('pelvis', rbox(0.31, 0.18, 0.2, 0.06), pants, T(0, -0.03, 0), TILE.denim);
+  add('pelvis', rbox(0.3, 0.035, 0.2, 0.015, 1), dark, T(0, 0.05, 0), TILE.canvas); // کمربند
+  // تنه
+  add('spine', rbox(0.29, 0.23, 0.18, 0.07), shirt, T(0, 0.1, 0), TILE.knit);
+  add('chest', rbox(0.37, 0.27, 0.21, 0.08), shirt, T(0, 0.1, 0.005), TILE.knit);
+  add('chest', rbox(0.2, 0.08, 0.06, 0.02, 1), shirt.clone().multiplyScalar(0.8), T(0, 0.2, -0.1), TILE.rib); // یقه پشت (کلاه هودی)
+  add('chest', new THREE.PlaneGeometry(0.075, 0.075), shirt, T(0, 0.115, 0.1115), TILE.logo); // آرم سینه
+  G('chest', rbox(0.022, 0.24, 0.205, 0.01, 1), accent, T(0.1, 0.08, 0.002)); // نوار نورانی
+  G('chest', rbox(0.022, 0.24, 0.205, 0.01, 1), accent, T(-0.1, 0.08, 0.002));
+  // بند هودی
+  for (const s of [1, -1]) add('chest', capsule(0.006, 0.07, 5), C('#f2f2f2'), T(0.056 * s, 0.205, 0.108, -0.12, 0, 0), TILE.plain);
+  if (look.backpack !== false) add('pack', rbox(0.22, 0.24, 0.09, 0.04), dark.clone().lerp(shirt, 0.3), T(0, 0, 0), TILE.canvas);
+  // گردن و سر
+  add('neck', new THREE.CylinderGeometry(0.048, 0.055, 0.12, 10), skin, T(0, 0.04, 0), TILE.skin);
+  add('head', new THREE.SphereGeometry(0.118, 20, 16), skin, T(0, 0.105, 0.005, 0, 0, 0, 0.94, 1.08, 1), TILE.skin);
+  add('head', new THREE.SphereGeometry(0.03, 8, 6), skin, T(0.112, 0.1, -0.005, 0, 0, 0, 0.5, 1, 0.8), TILE.skin); // گوش
+  add('head', new THREE.SphereGeometry(0.03, 8, 6), skin, T(-0.112, 0.1, -0.005, 0, 0, 0, 0.5, 1, 0.8), TILE.skin);
+  add('head', new THREE.SphereGeometry(0.018, 8, 6), skin.clone().multiplyScalar(0.95), T(0, 0.085, 0.118), TILE.skin); // بینی
+  for (const s of ['L', 'R']) {
+    add('eye' + s, new THREE.SphereGeometry(0.019, 10, 8), dark, T(0, 0, 0, 0, 0, 0, 1, 1.25, 0.6), TILE.eye); // چشم
+    G('eye' + s, new THREE.SphereGeometry(0.0065, 6, 4), C('#ffffff'), T(0.005, 0.007, 0.01));
+    add('brow' + s, rbox(0.035, 0.008, 0.01, 0.003, 1), hair, T(0, 0, 0, 0, 0, s === 'L' ? -0.12 : 0.12), TILE.hair); // ابرو
+  }
+  add('mFlat', rbox(0.04, 0.007, 0.01, 0.003, 1), lips, T(0, 0, 0)); // دهان
+  add('mSmile', arcMouth(false, 0.024, 2.2), lips, T(0, 0, 0));
+  add('mSad', arcMouth(true, 0.03, 1.5), lips, T(0, 0, 0));
+  add('mOpen', new THREE.SphereGeometry(0.016, 10, 8), C('#3b1014'), T(0, 0, 0, 0, 0, 0, 0.78, 1, 0.45));
+  // مو
+  const hs = look.hairStyle || 'short';
+  add('head', new THREE.SphereGeometry(0.126, 18, 12, 0, TAU, 0, Math.PI * 0.55), hair, T(0, 0.118, -0.006, -0.25, 0, 0, 0.98, 1.1, 1.05), TILE.hair);
+  if (hs === 'spiky') {
+    for (let i = 0; i < 7; i++) {
+      const a = (i / 7) * TAU;
+      add('head', new THREE.ConeGeometry(0.035, 0.09, 6), hair, T(Math.sin(a) * 0.06, 0.225, Math.cos(a) * 0.05 - 0.02, Math.cos(a) * 0.6 - 0.3, 0, -Math.sin(a) * 0.6), TILE.hair);
+    }
+  } else if (hs === 'ponytail') {
+    add('head', capsule(0.035, 0.16), hair, T(0, 0.16, -0.12, 0.5, 0, 0), TILE.hair);
+    G('head', new THREE.TorusGeometry(0.03, 0.01, 6, 12), accent, T(0, 0.17, -0.12, 1.2, 0, 0));
+  } else if (hs === 'bun') {
+    add('head', new THREE.SphereGeometry(0.06, 12, 10), hair, T(0, 0.24, -0.05), TILE.hair);
+  } else if (hs === 'messy') {
+    for (let i = 0; i < 6; i++) add('head', new THREE.SphereGeometry(0.045, 8, 6), hair, T((i % 3 - 1) * 0.06, 0.2 + (i % 2) * 0.02, -0.02 - Math.floor(i / 3) * 0.05), TILE.hair);
+  }
+  if (look.hat === 'cap') {
+    add('head', new THREE.SphereGeometry(0.13, 16, 10, 0, TAU, 0, Math.PI * 0.5), accent.clone().lerp(shirt, 0.5), T(0, 0.13, 0, -0.1), TILE.canvas);
+    add('head', rbox(0.2, 0.015, 0.11, 0.006, 1), accent.clone().lerp(shirt, 0.5), T(0, 0.15, 0.13, -0.15), TILE.canvas);
+  } else if (look.hat === 'beanie') {
+    add('head', new THREE.SphereGeometry(0.132, 16, 10, 0, TAU, 0, Math.PI * 0.52), accent.clone().multiplyScalar(0.6), T(0, 0.13, -0.005, -0.15, 0, 0, 1, 1.12, 1), TILE.rib);
+    add('head', new THREE.TorusGeometry(0.12, 0.022, 8, 24), accent.clone().multiplyScalar(0.5), T(0, 0.135, -0.01, Math.PI / 2 - 0.15), TILE.rib);
+    add('head', new THREE.SphereGeometry(0.035, 8, 6), accent, T(0, 0.275, -0.04), TILE.rib);
+  } else if (look.hat === 'headphones') {
+    add('head', new THREE.TorusGeometry(0.13, 0.014, 6, 24, Math.PI), dark, T(0, 0.12, 0), TILE.metal);
+    add('head', new THREE.CylinderGeometry(0.045, 0.045, 0.035, 14), dark, T(0.122, 0.1, 0, 0, 0, Math.PI / 2), TILE.metal);
+    add('head', new THREE.CylinderGeometry(0.045, 0.045, 0.035, 14), dark, T(-0.122, 0.1, 0, 0, 0, Math.PI / 2), TILE.metal);
+    G('head', new THREE.TorusGeometry(0.035, 0.006, 6, 16), accent, T(0.142, 0.1, 0, 0, Math.PI / 2, 0));
+    G('head', new THREE.TorusGeometry(0.035, 0.006, 6, 16), accent, T(-0.142, 0.1, 0, 0, Math.PI / 2, 0));
+  }
+  // دست‌ها
+  for (const s of ['L', 'R']) {
+    const sg = s === 'L' ? 1 : -1;
+    add('arm' + s, new THREE.SphereGeometry(0.062, 12, 8), shirt, T(0, -0.01, 0), TILE.sleeve); // شانه
+    add('arm' + s, capsule(0.056, 0.21), shirt, T(0, -0.015, 0), TILE.sleeve);
+    add('elbow' + s, capsule(0.047, 0.19), skin, T(0, -0.01, 0), TILE.skin);
+    G('elbow' + s, new THREE.CylinderGeometry(0.047, 0.047, 0.045, 10), accent, T(0, -0.2, 0)); // مچ‌بند
+    add('hand' + s, rbox(0.07, 0.085, 0.04, 0.018), skin, T(0, -0.045, 0.006), TILE.skin);
+    add('hand' + s, capsule(0.014, 0.035, 6), skin, T(-0.03 * sg, -0.02, 0.025, 0.4, 0, -0.6 * sg), TILE.skin);
+    // پاها
+    add('leg' + s, capsule(0.079, 0.35), pants, T(0, -0.02, 0), TILE.denim);
+    add('knee' + s, capsule(0.063, 0.33), pants, T(0, -0.01, 0), TILE.denim);
+    add('knee' + s, new THREE.SphereGeometry(0.06, 10, 8), pants.clone().multiplyScalar(0.8), T(0, 0, 0.02), TILE.canvas); // زانوبند
+    add('foot' + s, rbox(0.1, 0.085, 0.25, 0.035), shoes, T(0, -0.012, 0.05), TILE.shoe);
+    G('foot' + s, rbox(0.105, 0.022, 0.255, 0.01, 1), accent, T(0, -0.055, 0.05)); // کفی نورانی
+    add('foot' + s, rbox(0.102, 0.03, 0.08, 0.012, 1), dark, T(0, 0.012, -0.045), TILE.sole);
+  }
+
+  const uvt = [0, 0];
+  const assemble = (list, withUV) => {
+    const geos = [];
+    for (const pt of list) {
+      const g = pt.geo;
+      for (const k of Object.keys(g.attributes)) if (k !== 'position' && k !== 'normal' && !(withUV && k === 'uv')) g.deleteAttribute(k);
+      const n = g.attributes.position.count;
+      if (withUV) {
+        const uv = g.attributes.uv;
+        for (let i = 0; i < n; i++) {
+          tileUV(pt.tile, uv.getX(i), uv.getY(i), uvt);
+          uv.setXY(i, uvt[0], uvt[1]);
+        }
+      }
+      g.applyMatrix4(world[pt.bone].clone().multiply(pt.mtx));
+      const col = new Float32Array(n * 3), si = new Uint16Array(n * 4), sw = new Float32Array(n * 4);
+      for (let i = 0; i < n; i++) {
+        col[i * 3] = pt.color.r; col[i * 3 + 1] = pt.color.g; col[i * 3 + 2] = pt.color.b;
+        si[i * 4] = pt.bone;
+        sw[i * 4] = 1;
+      }
+      g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+      g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(si, 4));
+      g.setAttribute('skinWeight', new THREE.BufferAttribute(sw, 4));
+      geos.push(g);
+    }
+    const m = mergeGeometries(geos, false);
+    geos.forEach((g) => g.dispose());
+    return m;
+  };
+  return { body: assemble(parts, true), glow: assemble(glow, false), refs: 0 };
 }
 
 export class Character {
@@ -53,7 +223,10 @@ export class Character {
     this.build(look);
     this.phase = Math.random() * TAU;
     this.t = Math.random() * 10;
-    this.w = { idle: 1, run: 0, air: 0, slide: 0, wall: 0, mantle: 0, knock: 0, cele: 0, hang: 0, swing: 0, zip: 0, grap: 0, vault: 0, roll: 0, jet: 0, emote: 0 };
+    this.w = {};
+    this.tgt = {};
+    for (const k of STATES) { this.w[k] = 0; this.tgt[k] = 0; }
+    this.w.idle = 1;
     this.trickT = -1;
     this.emoteT = -1;
     this.flipT = -1;
@@ -66,9 +239,22 @@ export class Character {
     this.pose = new Float32Array(PLEN);
     this.cur = new Float32Array(PLEN);
     this.tmp = new Float32Array(PLEN);
-    this.lookYaw = 0;
     this.stepCb = null;
+    // رویدادهای حرکتی برای افکت‌های ظاهری: (نوع، مقدار) با نوع 'jump' | 'land' | 'flip' | 'trick'
+    this.actionCb = null;
     this.lastStepPhase = 0;
+    this.S = null; // آخرین وضعیت داده‌شده به update
+    // چهره
+    this.expr = 'neutral';
+    this.exprT = 0;
+    this.face = EXPR.neutral.slice();
+    this.blinkT = 1 + Math.random() * 3;
+    // نگاه (نسبت به بدن) و جای پا روی لبه
+    this.gaze = { yaw: 0, pitch: 0, ty: 0, tp: 0 };
+    this.ground = null;
+    this.foot = new Float32Array(6); // تصحیح هموار‌شده: جابجایی بدن (x,z)، پای چپ (x,z)، پای راست (x,z) در فضای محلی
+    this.footT = new Float32Array(6);
+    this.applyFace(1);
     if (opts.scarf) this.buildScarf(look.accent);
   }
 
@@ -83,121 +269,31 @@ export class Character {
       if (parent >= 0) bones[parent].add(bones[i]);
     });
     this.bones = bones;
-    // ماتریس جهانی هر استخوان در حالت ایستاده
-    const world = [];
-    BONE_DEFS.forEach(([, parent, p], i) => {
-      const m = new THREE.Matrix4().makeTranslation(...p);
-      world[i] = parent >= 0 ? world[parent].clone().multiply(m) : m;
-    });
-
-    const C = (h) => new THREE.Color(h);
-    const skin = C(look.skin), shirt = C(look.shirt), pants = C(look.pants), shoes = C(look.shoes), hair = C(look.hair), accent = C(look.accent);
-    const dark = C('#15161c');
-    const parts = [], glow = [];
-    const add = (bone, geo, color, mtx, list = parts) => list.push({ bone: BI[bone], geo, color, mtx });
-    const T = (x, y, z, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1) =>
-      new THREE.Matrix4().compose(new V3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz)), new V3(sx, sy, sz));
-
-    // لگن و شورت
-    add('pelvis', rbox(0.31, 0.18, 0.2, 0.06), pants, T(0, -0.03, 0));
-    add('pelvis', rbox(0.3, 0.035, 0.2, 0.015), dark, T(0, 0.05, 0)); // کمربند
-    // تنه
-    add('spine', rbox(0.29, 0.23, 0.18, 0.07), shirt, T(0, 0.1, 0));
-    add('chest', rbox(0.37, 0.27, 0.21, 0.08), shirt, T(0, 0.1, 0.005));
-    add('chest', rbox(0.2, 0.08, 0.06, 0.02), shirt.clone().multiplyScalar(0.8), T(0, 0.2, -0.1)); // یقه پشت (کلاه هودی)
-    add('chest', rbox(0.022, 0.24, 0.205, 0.01), accent, T(0.1, 0.08, 0.002), glow); // نوار نورانی
-    add('chest', rbox(0.022, 0.24, 0.205, 0.01), accent, T(-0.1, 0.08, 0.002), glow);
-    if (look.backpack !== false) add('chest', rbox(0.22, 0.24, 0.09, 0.04), dark.clone().lerp(shirt, 0.3), T(0, 0.07, -0.135));
-    // گردن و سر
-    add('neck', new THREE.CylinderGeometry(0.048, 0.055, 0.12, 10), skin, T(0, 0.04, 0));
-    add('head', new THREE.SphereGeometry(0.118, 20, 16), skin, T(0, 0.105, 0.005, 0, 0, 0, 0.94, 1.08, 1));
-    add('head', new THREE.SphereGeometry(0.03, 8, 6), skin, T(0.112, 0.1, -0.005, 0, 0, 0, 0.5, 1, 0.8)); // گوش
-    add('head', new THREE.SphereGeometry(0.03, 8, 6), skin, T(-0.112, 0.1, -0.005, 0, 0, 0, 0.5, 1, 0.8));
-    add('head', new THREE.SphereGeometry(0.018, 8, 6), skin.clone().multiplyScalar(0.95), T(0, 0.085, 0.118)); // بینی
-    add('head', new THREE.SphereGeometry(0.019, 10, 8), dark, T(0.042, 0.115, 0.102, 0, 0, 0, 1, 1.25, 0.6)); // چشم
-    add('head', new THREE.SphereGeometry(0.019, 10, 8), dark, T(-0.042, 0.115, 0.102, 0, 0, 0, 1, 1.25, 0.6));
-    add('head', new THREE.SphereGeometry(0.0065, 6, 4), C('#ffffff'), T(0.047, 0.122, 0.112), glow);
-    add('head', new THREE.SphereGeometry(0.0065, 6, 4), C('#ffffff'), T(-0.037, 0.122, 0.112), glow);
-    add('head', rbox(0.035, 0.008, 0.01, 0.003), hair, T(0.043, 0.146, 0.106, 0, 0, -0.12)); // ابرو
-    add('head', rbox(0.035, 0.008, 0.01, 0.003), hair, T(-0.043, 0.146, 0.106, 0, 0, 0.12));
-    add('head', rbox(0.04, 0.007, 0.01, 0.003), skin.clone().multiplyScalar(0.7), T(0, 0.052, 0.108)); // دهان
-    // مو
-    const hs = look.hairStyle || 'short';
-    add('head', new THREE.SphereGeometry(0.126, 18, 12, 0, TAU, 0, Math.PI * 0.55), hair, T(0, 0.118, -0.006, -0.25, 0, 0, 0.98, 1.1, 1.05));
-    if (hs === 'spiky') {
-      for (let i = 0; i < 7; i++) {
-        const a = (i / 7) * TAU;
-        add('head', new THREE.ConeGeometry(0.035, 0.09, 6), hair, T(Math.sin(a) * 0.06, 0.225, Math.cos(a) * 0.05 - 0.02, Math.cos(a) * 0.6 - 0.3, 0, -Math.sin(a) * 0.6));
-      }
-    } else if (hs === 'ponytail') {
-      add('head', capsule(0.035, 0.16), hair, T(0, 0.16, -0.12, 0.5, 0, 0));
-      add('head', new THREE.TorusGeometry(0.03, 0.01, 6, 12), accent, T(0, 0.17, -0.12, 1.2, 0, 0), glow);
-    } else if (hs === 'bun') {
-      add('head', new THREE.SphereGeometry(0.06, 12, 10), hair, T(0, 0.24, -0.05));
-    } else if (hs === 'messy') {
-      for (let i = 0; i < 6; i++) add('head', new THREE.SphereGeometry(0.045, 8, 6), hair, T((i % 3 - 1) * 0.06, 0.2 + (i % 2) * 0.02, -0.02 - Math.floor(i / 3) * 0.05));
+    this.key = lookKey(look);
+    let geo = GEO_CACHE.get(this.key);
+    if (!geo) {
+      // ماتریس جهانی هر استخوان در حالت ایستاده
+      const world = [];
+      BONE_DEFS.forEach(([, parent, p], i) => {
+        const m = new THREE.Matrix4().makeTranslation(...p);
+        world[i] = parent >= 0 ? world[parent].clone().multiply(m) : m;
+      });
+      geo = buildGeometry(look, world);
+      GEO_CACHE.set(this.key, geo);
     }
-    if (look.hat === 'cap') {
-      add('head', new THREE.SphereGeometry(0.13, 16, 10, 0, TAU, 0, Math.PI * 0.5), accent.clone().lerp(shirt, 0.5), T(0, 0.13, 0, -0.1));
-      add('head', rbox(0.2, 0.015, 0.11, 0.006), accent.clone().lerp(shirt, 0.5), T(0, 0.15, 0.13, -0.15));
-    } else if (look.hat === 'beanie') {
-      add('head', new THREE.SphereGeometry(0.132, 16, 10, 0, TAU, 0, Math.PI * 0.52), accent.clone().multiplyScalar(0.6), T(0, 0.13, -0.005, -0.15, 0, 0, 1, 1.12, 1));
-      add('head', new THREE.TorusGeometry(0.12, 0.022, 8, 24), accent.clone().multiplyScalar(0.5), T(0, 0.135, -0.01, Math.PI / 2 - 0.15));
-      add('head', new THREE.SphereGeometry(0.035, 8, 6), accent, T(0, 0.275, -0.04));
-    } else if (look.hat === 'headphones') {
-      add('head', new THREE.TorusGeometry(0.13, 0.014, 6, 24, Math.PI), dark, T(0, 0.12, 0));
-      add('head', new THREE.CylinderGeometry(0.045, 0.045, 0.035, 14), dark, T(0.122, 0.1, 0, 0, 0, Math.PI / 2));
-      add('head', new THREE.CylinderGeometry(0.045, 0.045, 0.035, 14), dark, T(-0.122, 0.1, 0, 0, 0, Math.PI / 2));
-      add('head', new THREE.TorusGeometry(0.035, 0.006, 6, 16), accent, T(0.142, 0.1, 0, 0, Math.PI / 2, 0), glow);
-      add('head', new THREE.TorusGeometry(0.035, 0.006, 6, 16), accent, T(-0.142, 0.1, 0, 0, Math.PI / 2, 0), glow);
-    }
-    // دست‌ها
-    for (const s of ['L', 'R']) {
-      const sg = s === 'L' ? 1 : -1;
-      add('arm' + s, new THREE.SphereGeometry(0.062, 12, 8), shirt, T(0, -0.01, 0)); // شانه
-      add('arm' + s, capsule(0.056, 0.21), shirt, T(0, -0.015, 0));
-      add('elbow' + s, capsule(0.047, 0.19), skin, T(0, -0.01, 0));
-      add('elbow' + s, new THREE.CylinderGeometry(0.047, 0.047, 0.045, 10), accent, T(0, -0.2, 0), glow); // مچ‌بند
-      add('hand' + s, rbox(0.07, 0.085, 0.04, 0.018), skin, T(0, -0.045, 0.006));
-      add('hand' + s, capsule(0.014, 0.035), skin, T(-0.03 * sg, -0.02, 0.025, 0.4, 0, -0.6 * sg));
-      // پاها
-      add('leg' + s, capsule(0.079, 0.35), pants, T(0, -0.02, 0));
-      add('knee' + s, capsule(0.063, 0.33), pants, T(0, -0.01, 0));
-      add('knee' + s, new THREE.SphereGeometry(0.06, 10, 8), pants.clone().multiplyScalar(0.8), T(0, 0, 0.02)); // زانوبند
-      add('foot' + s, rbox(0.1, 0.085, 0.25, 0.035), shoes, T(0, -0.012, 0.05));
-      add('foot' + s, rbox(0.105, 0.022, 0.255, 0.01), accent, T(0, -0.055, 0.05), glow); // کفی نورانی
-      add('foot' + s, rbox(0.102, 0.03, 0.08, 0.012), dark, T(0, 0.012, -0.045));
-    }
-
-    const assemble = (list) => {
-      const geos = [];
-      for (const pt of list) {
-        let g = pt.geo.index ? pt.geo.toNonIndexed() : pt.geo;
-        for (const k of Object.keys(g.attributes)) if (!['position', 'normal'].includes(k)) g.deleteAttribute(k);
-        g.applyMatrix4(world[pt.bone].clone().multiply(pt.mtx));
-        const n = g.attributes.position.count;
-        const col = new Float32Array(n * 3), si = new Uint16Array(n * 4), sw = new Float32Array(n * 4);
-        for (let i = 0; i < n; i++) {
-          col[i * 3] = pt.color.r; col[i * 3 + 1] = pt.color.g; col[i * 3 + 2] = pt.color.b;
-          si[i * 4] = pt.bone;
-          sw[i * 4] = 1;
-        }
-        g.setAttribute('color', new THREE.BufferAttribute(col, 3));
-        g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(si, 4));
-        g.setAttribute('skinWeight', new THREE.BufferAttribute(sw, 4));
-        geos.push(g);
-      }
-      return mergeGeometries(geos, false);
-    };
-    const bodyGeo = assemble(parts);
-    const glowGeo = assemble(glow);
-    this.mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.62, metalness: 0.04 });
+    geo.refs++;
+    this.geo = geo;
+    const maps = (this.maps = fabricMaps());
+    this.accentGlow = new THREE.Color(look.accent).multiplyScalar(1.3);
+    this.mat = maps
+      ? new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 1, metalness: 0.02, map: maps.map, roughnessMap: maps.roughnessMap, emissiveMap: maps.emissiveMap, emissive: this.accentGlow })
+      : new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.62, metalness: 0.04 });
     this.glowMat = new THREE.MeshBasicMaterial({ vertexColors: true, color: new THREE.Color(2.2, 2.2, 2.2) });
-    this.body = new THREE.SkinnedMesh(bodyGeo, this.mat);
+    this.body = new THREE.SkinnedMesh(geo.body, this.mat);
     this.body.add(bones[0]);
     this.skeleton = new THREE.Skeleton(bones);
     this.body.bind(this.skeleton);
-    this.glow = new THREE.SkinnedMesh(glowGeo, this.glowMat);
+    this.glow = new THREE.SkinnedMesh(geo.glow, this.glowMat);
     this.glow.bind(this.skeleton, this.body.matrixWorld);
     this.body.castShadow = true;
     this.body.receiveShadow = true;
@@ -209,6 +305,8 @@ export class Character {
       bones[BI.armL], bones[BI.elbowL], bones[BI.handL], bones[BI.armR], bones[BI.elbowR], bones[BI.handR],
       bones[BI.legL], bones[BI.kneeL], bones[BI.footL], bones[BI.legR], bones[BI.kneeR], bones[BI.footR],
     ];
+    this.faceBones = ['eyeL', 'eyeR', 'browL', 'browR', 'mFlat', 'mSmile', 'mSad', 'mOpen'].map((n) => bones[BI[n]]);
+    this.browY = BONE_DEFS[BI.browL][2][1];
   }
 
   buildScarf(color) {
@@ -242,26 +340,54 @@ export class Character {
   boneWorld(name, out) {
     return this.bones[BI[name]].getWorldPosition(out);
   }
+  bone(name) {
+    return this.bones[BI[name]];
+  }
   triggerFlip() {
     this.flipT = 0;
+    if (this.actionCb) this.actionCb('flip', 0);
   }
   // حرکت نمایشی: front | back | spin | side
   trick(kind, dur = 0.5) {
     this.trickKind = kind;
     this.trickT = 0;
     this.trickDur = dur;
+    if (this.actionCb) this.actionCb('trick', kind);
   }
   emote(anim, dur = 2.4) {
     this.emoteAnim = anim;
     this.emoteT = 0;
     this.emoteDur = dur;
+    this.setExpression(EMOTE_FACE[anim] || 'smile', dur);
   }
   triggerLand(impact) {
     this.landT = 1;
     this.landAmt = clamp(impact, 0.15, 1);
+    if (this.actionCb) this.actionCb('land', this.landAmt);
   }
   wave() {
     this.waveT = 0;
+  }
+  // حالت چهره برای چند ثانیه: neutral | smile | surprise | sad (ثانیه ≤ ۰ یعنی تا دستور بعدی)
+  setExpression(name, seconds = 2.5) {
+    this.expr = EXPR[name] ? name : 'neutral';
+    this.exprT = seconds > 0 ? seconds : Infinity;
+  }
+  get expression() {
+    return this.expr;
+  }
+  // جهت نگاه نسبت به بدن (رادیان): چرخش افقی و بالا/پایین؛ نرم و محدود اعمال می‌شود
+  lookAt(yaw, pitch = 0) {
+    this.gaze.ty = clamp(yaw || 0, -0.75, 0.75);
+    this.gaze.tp = clamp(pitch || 0, -0.5, 0.35);
+  }
+  // سکوی زیر پا (برخورددهندهٔ بازی: جعبه با cx,cz,hx,hz,cos,sin یا استوانه با r) تا پا روی هوا نماند؛ null = خاموش
+  setGround(col) {
+    this.ground = col && col.solid ? col : null;
+  }
+  // کولهٔ پیش‌فرض پشت شخصیت
+  setPack(visible) {
+    this.bones[BI.pack].scale.setScalar(visible ? 1 : TINY);
   }
 
   // ---------- ژست‌ها ----------
@@ -274,7 +400,7 @@ export class Character {
     this.setJ(P, J.spine, 0.03 + br * 0.012);
     this.setJ(P, J.chest, 0.02 + br * 0.02, Math.sin(t * 0.5) * 0.05);
     this.setJ(P, J.pelvis, 0, 0, Math.sin(t * 0.6) * 0.035);
-    this.setJ(P, J.head, -0.02 + Math.sin(t * 0.7) * 0.04, this.lookYaw + Math.sin(t * 0.33) * 0.35 * smoothstep(0.3, 1, Math.sin(t * 0.21)), 0);
+    this.setJ(P, J.head, -0.02 + Math.sin(t * 0.7) * 0.04, Math.sin(t * 0.33) * 0.35 * smoothstep(0.3, 1, Math.sin(t * 0.21)), 0);
     this.setJ(P, J.armL, 0.06 + br * 0.02, 0.1, 0.12 + br * 0.015);
     this.setJ(P, J.armR, 0.06 + br * 0.02, -0.1, -0.12 - br * 0.015);
     this.setJ(P, J.elbowL, -0.25);
@@ -310,7 +436,7 @@ export class Character {
     this.setJ(P, J.spine, spineLean, s * 0.08 * k);
     this.setJ(P, J.chest, 0.04 * sn, s * 0.22 * k);
     this.setJ(P, J.neck, -spineLean * 0.35);
-    this.setJ(P, J.head, -spineLean * 0.3 + Math.abs(c) * 0.03 * k, -s * 0.12 * k + this.lookYaw * 0.4);
+    this.setJ(P, J.head, -spineLean * 0.3 + Math.abs(c) * 0.03 * k, -s * 0.12 * k);
     P[PY] = -0.035 * k - 0.065 * k * Math.abs(c) + 0.02 * k;
     P[PZ] = 0;
   }
@@ -535,11 +661,37 @@ export class Character {
     }
   }
 
+  // یک ژست وزن‌دار را به P اضافه می‌کند (بدون ساختن تابع یا شیء در هر فریم)
+  addPose(P, kind, wt, S, k, sn) {
+    const T = this.tmp;
+    T.fill(0);
+    switch (kind) {
+      case 'idle': this.poseIdle(T); break;
+      case 'run': this.poseRun(T, k, sn, this.phase, S.lean || 0); break;
+      case 'air': this.poseAir(T, S.vy || 0); break;
+      case 'slide': this.poseSlide(T); break;
+      case 'wall': this.poseWall(T, this.phase, S.wall || 1); break;
+      case 'mantle': this.poseMantle(T, Math.max(0, S.mantle)); break;
+      case 'knock': this.poseKnock(T); break;
+      case 'cele': this.poseCele(T); break;
+      case 'hang': this.poseHang(T, S.shimmy || 0); break;
+      case 'swing': this.poseSwing(T, typeof S.swing === 'number' ? S.swing : 0); break;
+      case 'zip': this.poseZip(T); break;
+      case 'grap': this.poseGrapple(T); break;
+      case 'vault': this.poseVault(T, Math.max(0, S.vault || 0)); break;
+      case 'roll': this.poseRoll(T, Math.max(0, S.roll || 0)); break;
+      case 'jet': this.poseJet(T); break;
+      default: this.poseEmote(T, this.emoteAnim, Math.max(0, this.emoteT)); break;
+    }
+    for (let i = 0; i < PLEN; i++) P[i] += T[i] * wt;
+  }
+
   /**
    * S: { speed, maxSpeed, grounded, vy, slide, wall (±1|0), mantle (-1|0..1), knock, cele, lean,
    *      hang, swing (theta|null), zip, grapple, vault (-1|0..1), roll (-1|0..1), jet }
    */
   update(dt, S) {
+    this.S = S;
     this.t += dt;
     const speed = S.speed || 0;
     const sn = clamp(speed / Math.max(1, S.maxSpeed || 7.4), 0, 1.3);
@@ -553,11 +705,17 @@ export class Character {
       const stepA = Math.floor((before - Math.PI / 2) / Math.PI), stepB = Math.floor((this.phase - Math.PI / 2) / Math.PI);
       if (stepB !== stepA && this.stepCb && grounded) this.stepCb(sn);
     }
-    if (!grounded && this.prevGrounded && S.vy > 0) this.lead = -this.lead;
+    if (!grounded && this.prevGrounded && S.vy > 0) {
+      this.lead = -this.lead;
+      if (this.actionCb) this.actionCb('jump', S.vy);
+    }
     this.prevGrounded = grounded;
+    // چهرهٔ خودکار: ضربه یا سقوط آزاد → تعجب
+    if (this.expr === 'neutral' && (S.knock || (!grounded && S.vy < -13))) this.setExpression('surprise', 1);
 
     // وزن حالت‌ها
-    const tgt = { idle: 0, run: 0, air: 0, slide: 0, wall: 0, mantle: 0, knock: 0, cele: 0, hang: 0, swing: 0, zip: 0, grap: 0, vault: 0, roll: 0, jet: 0, emote: 0 };
+    const tgt = this.tgt, w = this.w;
+    for (const k of STATES) tgt[k] = 0;
     if (this.emoteT >= 0 && (grounded || S.cele) && speed < 0.5 && !S.knock) {
       this.emoteT += dt / this.emoteDur;
       if (this.emoteT >= 1) this.emoteT = -1;
@@ -578,43 +736,20 @@ export class Character {
     else if (!grounded) tgt.air = 1;
     else if (speed > 0.35) tgt.run = 1;
     else tgt.idle = 1;
-    const fast = { mantle: 30, slide: 20, wall: 18, knock: 25, hang: 22, swing: 25, zip: 20, grap: 20, vault: 35, roll: 35, jet: 14, emote: 10 };
     let sum = 0;
-    for (const k in this.w) {
-      this.w[k] = damp(this.w[k], tgt[k], fast[k] || (k === 'air' ? 14 : 12), dt);
-      sum += this.w[k];
+    for (const k of STATES) {
+      w[k] = damp(w[k], tgt[k], FAST[k] || 12, dt);
+      sum += w[k];
     }
     const P = this.pose;
     P.fill(0);
-    const add = (w, fn) => {
-      if (w < 0.002) return;
-      const T = this.tmp;
-      T.fill(0);
-      fn(T);
-      for (let i = 0; i < PLEN; i++) P[i] += T[i] * (w / sum);
-    };
     const k = clamp(speed / 6.5, 0.22, 1.18);
-    add(this.w.idle, (T) => this.poseIdle(T));
-    add(this.w.run, (T) => this.poseRun(T, k, sn, this.phase, S.lean || 0));
-    add(this.w.air, (T) => this.poseAir(T, S.vy || 0));
-    add(this.w.slide, (T) => this.poseSlide(T));
-    add(this.w.wall, (T) => this.poseWall(T, this.phase, S.wall || 1));
-    add(this.w.mantle, (T) => this.poseMantle(T, Math.max(0, S.mantle)));
-    add(this.w.knock, (T) => this.poseKnock(T));
-    add(this.w.cele, (T) => this.poseCele(T));
-    add(this.w.hang, (T) => this.poseHang(T, S.shimmy || 0));
-    add(this.w.swing, (T) => this.poseSwing(T, typeof S.swing === 'number' ? S.swing : 0));
-    add(this.w.zip, (T) => this.poseZip(T));
-    add(this.w.grap, (T) => this.poseGrapple(T));
-    add(this.w.vault, (T) => this.poseVault(T, Math.max(0, S.vault || 0)));
-    add(this.w.roll, (T) => this.poseRoll(T, Math.max(0, S.roll || 0)));
-    add(this.w.jet, (T) => this.poseJet(T));
-    add(this.w.emote, (T) => this.poseEmote(T, this.emoteAnim, Math.max(0, this.emoteT)));
+    for (const st of STATES) if (w[st] >= 0.002) this.addPose(P, st, w[st] / sum, S, k, sn);
 
     // فرود: خم شدن زانو
     if (this.landT > 0) {
       this.landT = Math.max(0, this.landT - dt / 0.26);
-      const a = Math.sin(this.landT * Math.PI * 0.5) * this.landAmt * (1 - this.w.slide);
+      const a = Math.sin(this.landT * Math.PI * 0.5) * this.landAmt * (1 - w.slide);
       P[PY] -= 0.3 * a;
       P[J.legL * 3] -= 0.75 * a; P[J.legR * 3] -= 0.65 * a;
       P[J.kneeL * 3] += 1.45 * a; P[J.kneeR * 3] += 1.35 * a;
@@ -667,7 +802,7 @@ export class Character {
       this.waveT += dt / 1.6;
       if (this.waveT >= 1) this.waveT = -1;
       else {
-        const wv = Math.sin(this.waveT * Math.PI) * (this.w.idle + this.w.run * 0.6);
+        const wv = Math.sin(this.waveT * Math.PI) * (w.idle + w.run * 0.6);
         P[J.armR * 3] = lerp(P[J.armR * 3], -0.4, wv);
         P[J.armR * 3 + 2] = lerp(P[J.armR * 3 + 2], -2.5, wv);
         P[J.elbowR * 3] = lerp(P[J.elbowR * 3], -0.4, wv);
@@ -681,6 +816,17 @@ export class Character {
     } else {
       this.knockRot.multiplyScalar(Math.exp(-dt * 12));
     }
+    // نگاه به مسیر / سکوی بعدی (فقط در ایستادن، دویدن و هوا)
+    const gz = this.gaze;
+    gz.yaw = damp(gz.yaw, gz.ty, 5, dt);
+    gz.pitch = damp(gz.pitch, gz.tp, 5, dt);
+    const gw = (w.idle + w.run + w.air * 0.7 + w.cele * 0.4) / sum;
+    if (gw > 0.01) {
+      P[J.neck * 3 + 1] += gz.yaw * 0.4 * gw;
+      P[J.head * 3 + 1] += gz.yaw * 0.6 * gw;
+      P[J.head * 3] -= gz.pitch * gw;
+    }
+    const stand = this.footing(dt, P, w.idle / sum);
 
     // اعمال به استخوان‌ها با هموارسازی سبک
     const C = this.cur;
@@ -693,10 +839,95 @@ export class Character {
     pv.rotation.y += trickY;
     pv.rotation.z += this.knockRot.z + (S.bank || 0) + trickZ;
     pv.position.y = 0.95 + C[PY];
-    pv.position.z = C[PZ];
+    pv.position.z = C[PZ] + this.foot[1] * stand;
+    pv.position.x = this.foot[0] * stand;
     if (flipAngle) pv.position.y += Math.sin((flipAngle / TAU) * Math.PI) * 0.15;
     if (trickX || trickZ) pv.position.y += 0.1;
     if (S.hang) pv.position.y = 0.95 + C[PY];
+    this.updateFace(dt);
+  }
+
+  // ---------- پا روی لبه ----------
+  // اگر پا بیرون از سکو افتاده، بدن کمی به داخل می‌رود و پای بیرونی جمع می‌شود (فقط در حالت ایستاده)
+  footing(dt, P, stand) {
+    const F = this.foot, Tg = this.footT;
+    Tg.fill(0);
+    const c = this.ground;
+    if (c && stand > 0.05 && this.prevGrounded) this.supportTargets(c, Tg);
+    let act = 0;
+    for (let i = 0; i < 6; i++) { F[i] = damp(F[i], Tg[i], 8, dt); act += Math.abs(F[i]); }
+    if (act < 1e-4) return stand;
+    // چرخش ران برای جابجایی کف پا (طول پا ≈ ۰٫۸۶)، و چرخش مخالف مچ تا کف پا صاف بماند
+    for (let f = 0; f < 2; f++) {
+      const ax = (-F[3 + f * 2] / 0.86) * stand, az = (F[2 + f * 2] / 0.86) * stand;
+      const leg = f ? J.legR : J.legL, ft = f ? J.footR : J.footL;
+      P[leg * 3] += ax; P[leg * 3 + 2] += az;
+      P[ft * 3] -= ax; P[ft * 3 + 2] -= az;
+    }
+    return stand;
+  }
+  supportTargets(c, out) {
+    const r = this.root, sc = r.scale.x || 1;
+    const cs = Math.cos(r.rotation.y), sn = Math.sin(r.rotation.y);
+    const px = r.position.x, pz = r.position.z, m = 0.05;
+    for (let f = 0; f < 2; f++) {
+      const lx = (f ? -0.1 : 0.1) * sc, lz = 0.05 * sc;
+      const x = px + cs * lx + sn * lz, z = pz - sn * lx + cs * lz;
+      const dx = x - c.cx, dz = z - c.cz;
+      let wx = 0, wz = 0;
+      if (c.shape === 'cyl') {
+        const d = Math.hypot(dx, dz), R = Math.max(0.05, c.r - m);
+        if (d > R) { wx = (dx * (R - d)) / d; wz = (dz * (R - d)) / d; }
+      } else {
+        const llx = c.cos * dx - c.sin * dz, llz = c.sin * dx + c.cos * dz;
+        const hx = Math.max(0.02, c.hx - m), hz = Math.max(0.02, c.hz - m);
+        const ex = clamp(llx, -hx, hx) - llx, ez = clamp(llz, -hz, hz) - llz;
+        wx = c.cos * ex + c.sin * ez;
+        wz = -c.sin * ex + c.cos * ez;
+      }
+      if (wx * wx + wz * wz > 0.2) return; // خیلی دور: سکوی دیگری است؛ دست نزن
+      out[2 + f * 2] = (cs * wx - sn * wz) / sc;
+      out[3 + f * 2] = (sn * wx + cs * wz) / sc;
+    }
+    // بخش مشترک دو پا = جابجایی بدن، باقی‌مانده = جمع کردن هر پا
+    for (let a = 0; a < 2; a++) {
+      const s = clamp((out[2 + a] + out[4 + a]) / 2, -0.2, 0.2);
+      out[a] = s;
+      out[2 + a] = clamp(out[2 + a] - s, -0.12, 0.12);
+      out[4 + a] = clamp(out[4 + a] - s, -0.12, 0.12);
+    }
+  }
+
+  // ---------- چهره ----------
+  updateFace(dt) {
+    if (this.exprT > 0) {
+      this.exprT -= dt;
+      if (this.exprT <= 0) this.expr = 'neutral';
+    }
+    const E = EXPR[this.expr], F = this.face;
+    for (let i = 0; i < 8; i++) F[i] = damp(F[i], E[i], 10, dt);
+    this.blinkT -= dt;
+    let blink = 1;
+    if (this.blinkT < 0) {
+      const b = -this.blinkT / 0.15;
+      if (b >= 1) this.blinkT = 2 + Math.random() * 3.5;
+      else blink = 1 - Math.sin(b * Math.PI) * 0.9;
+    }
+    // ابروی مصمم موقع دویدن
+    this.applyFace(blink, this.expr === 'neutral' ? this.w.run : 0);
+  }
+  applyFace(blink, focus = 0) {
+    const F = this.face, fb = this.faceBones;
+    const e = F[6], ey = Math.max(0.05, e * F[7] * blink * (1 - 0.08 * focus));
+    fb[0].scale.set(e, ey, e);
+    fb[1].scale.set(e, ey, e);
+    const by = this.browY + F[4] - 0.003 * focus, bi = F[5] - 0.2 * focus;
+    fb[2].position.y = by; fb[3].position.y = by;
+    fb[2].rotation.z = -bi; fb[3].rotation.z = bi;
+    fb[4].scale.setScalar(Math.max(TINY, F[2]));
+    fb[5].scale.setScalar(Math.max(TINY, F[0]));
+    fb[6].scale.setScalar(Math.max(TINY, F[1]));
+    fb[7].scale.setScalar(Math.max(TINY, F[3]));
   }
 
   updateScarf(dt, vel) {
@@ -758,14 +989,30 @@ export class Character {
       m.opacity = alpha;
       m.depthWrite = !tr;
     }
+    // روح: رنگ درخشش کل بدن را سازندهٔ روح می‌دهد، پس آرم درخشان کنار می‌رود
+    if (this.maps) {
+      const em = tr ? null : this.maps.emissiveMap;
+      if (this.mat.emissiveMap !== em) {
+        this.mat.emissiveMap = em;
+        if (tr) this.mat.emissive.setRGB(0, 0, 0);
+        else this.mat.emissive.copy(this.accentGlow);
+        this.mat.needsUpdate = true;
+      }
+    }
     this.body.castShadow = alpha > 0.5;
   }
 
   dispose() {
-    this.body.geometry.dispose();
-    this.glow.geometry.dispose();
+    if (this.disposed) return;
+    this.disposed = true;
+    // هندسه در حافظهٔ مشترک می‌ماند؛ فقط وقتی هیچ شخصیتی از آن استفاده نمی‌کند بافر گرافیکی آزاد می‌شود
+    if (--this.geo.refs <= 0) {
+      this.geo.body.dispose();
+      this.geo.glow.dispose();
+    }
     this.mat.dispose();
     this.glowMat.dispose();
+    this.skeleton.dispose();
     if (this.scarf) {
       this.scarf.geometry.dispose();
       this.scarfMat.dispose();

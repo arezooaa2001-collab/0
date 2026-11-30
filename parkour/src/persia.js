@@ -15,31 +15,31 @@ const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 // ظاهر و ترکیب مناظر هر شهر
 const CFG = {
   persia1: {
-    look: { adobe: '#fff0dc', brick: '#fff1e4', stone: '#eee3cf', leaf: '#2c5a38', win: '#ffb257', recess: '#122a4c', gold: '#ffc552', tile: '#ffffff', water: '#1b6672', baz: '#f6e2c6', column: '#ffe4cf', lit: 0.2, lanterns: ['#ffb357', '#ffd36a', '#4fd6c8'] },
+    look: { adobe: '#fff0dc', brick: '#fff1e4', stone: '#eee3cf', leaf: '#2c5a38', win: '#ffb257', recess: '#122a4c', gold: '#ffc552', tile: '#ffffff', water: '#1b6672', baz: '#f6e2c6', column: '#ead6c6', lit: 0.2, lanterns: ['#ffb357', '#ffd36a', '#4fd6c8'] },
     complexes: 12, landmarks: 3, houses: 230, houseDome: 0.22, houseDomeStyle: 3, houseWind: 0.03, houseBrick: 0.4,
     bazaars: 2, bazaarBrick: 0, gardens: 1, abanbar: 0, minarets: 6, cypress: 44, river: 0, bridges: 0, garlands: 0,
     lanternRate: 0.35, domeStyles: [0, 0, 0, 0, 0, 1, 5, 4], onion: 0.25, complexStyle: 0, minaretStyle: 0,
   },
   persia2: {
-    look: { adobe: '#fff2de', brick: '#ffeedd', stone: '#efe2c8', leaf: '#3c5e30', win: '#ffbe6a', recess: '#3a2a20', gold: '#ffcf63', tile: '#ffffff', water: '#2a7f86', baz: '#ffeed6', column: '#ffe0c6', lit: 0.12, lanterns: ['#ffb357', '#4fd6c8'] },
+    look: { adobe: '#fff2de', brick: '#ffeedd', stone: '#efe2c8', leaf: '#3c5e30', win: '#ffbe6a', recess: '#3a2a20', gold: '#ffcf63', tile: '#ffffff', water: '#2a7f86', baz: '#ffeed6', column: '#eed8c0', lit: 0.12, lanterns: ['#ffb357', '#4fd6c8'] },
     complexes: 4, landmarks: 1, houses: 330, houseDome: 0.3, houseDomeStyle: 3, houseWind: 0.62, houseBrick: 0,
     bazaars: 2, bazaarBrick: 0, gardens: 1, abanbar: 5, minarets: 3, cypress: 16, river: 0, bridges: 0, garlands: 0,
     lanternRate: 0.15, domeStyles: [0, 0, 3, 5, 1], onion: 0, complexStyle: 5, minaretStyle: 3,
   },
   persia3: {
-    look: { adobe: '#f4dcc2', brick: '#ffe6d6', stone: '#e3d3bb', leaf: '#294e34', win: '#ffa040', recess: '#1a1a3a', gold: '#ffbb4a', tile: '#f2f6ff', water: '#183a4e', baz: '#f2d2b0', column: '#f7cfb6', lit: 0.55, lanterns: ['#ffb040', '#ff7a3d', '#ffd36a', '#ff5a6a', '#4fd6c8'] },
+    look: { adobe: '#f4dcc2', brick: '#ffe6d6', stone: '#e3d3bb', leaf: '#294e34', win: '#ffa040', recess: '#1a1a3a', gold: '#ffbb4a', tile: '#f2f6ff', water: '#183a4e', baz: '#f2d2b0', column: '#e6c6b2', lit: 0.55, lanterns: ['#ffb040', '#ff7a3d', '#ffd36a', '#ff5a6a', '#4fd6c8'] },
     complexes: 6, landmarks: 2, houses: 160, houseDome: 0.2, houseDomeStyle: 2, houseWind: 0.08, houseBrick: 0.6,
     bazaars: 9, bazaarBrick: 0.5, gardens: 0, abanbar: 0, minarets: 4, cypress: 18, river: 46, bridges: 3, garlands: 7,
     lanternRate: 1, domeStyles: [0, 0, 1, 2, 5, 4], onion: 0.35, complexStyle: 0, minaretStyle: 0,
   },
   persia4: {
-    look: { adobe: '#f8e6d0', brick: '#ffe8da', stone: '#eadcc4', leaf: '#2a5034', win: '#ffaa4e', recess: '#18244a', gold: '#ffc152', tile: '#ffffff', water: '#24536a', baz: '#f6dcc0', column: '#ffd9c2', lit: 0.3, lanterns: ['#ffb357', '#ffd36a', '#ff7a3d'] },
+    look: { adobe: '#f8e6d0', brick: '#ffe8da', stone: '#eadcc4', leaf: '#2a5034', win: '#ffaa4e', recess: '#18244a', gold: '#ffc152', tile: '#ffffff', water: '#24536a', baz: '#f6dcc0', column: '#e8cdb8', lit: 0.3, lanterns: ['#ffb357', '#ffd36a', '#ff7a3d'] },
     complexes: 7, landmarks: 2, houses: 220, houseDome: 0.18, houseDomeStyle: 2, houseWind: 0.04, houseBrick: 0.7,
     bazaars: 2, bazaarBrick: 1, gardens: 0, abanbar: 0, minarets: 5, cypress: 26, river: 84, bridges: 6, garlands: 2,
     lanternRate: 0.6, domeStyles: [0, 0, 1, 2, 2, 5], onion: 0.2, complexStyle: 0, minaretStyle: 0,
   },
   persia5: {
-    look: { adobe: '#fff6ea', brick: '#fff0e6', stone: '#f2ebdc', leaf: '#2f6a3c', win: '#ffc46a', recess: '#163052', gold: '#ffd060', tile: '#ffffff', water: '#2a7d84', baz: '#fff0de', column: '#ffe6d6', lit: 0.15, lanterns: ['#ffd36a', '#ffb357', '#ff8fa0'] },
+    look: { adobe: '#fff6ea', brick: '#fff0e6', stone: '#f2ebdc', leaf: '#2f6a3c', win: '#ffc46a', recess: '#163052', gold: '#ffd060', tile: '#ffffff', water: '#2a7d84', baz: '#fff0de', column: '#ecd9cc', lit: 0.15, lanterns: ['#ffd36a', '#ffb357', '#ff8fa0'] },
     complexes: 3, landmarks: 1, houses: 80, houseDome: 0.25, houseDomeStyle: 3, houseWind: 0.05, houseBrick: 0.3,
     bazaars: 1, bazaarBrick: 0, gardens: 5, abanbar: 0, minarets: 3, cypress: 30, river: 0, bridges: 0, garlands: 0,
     lanternRate: 0.3, domeStyles: [0, 0, 5, 1, 0], onion: 0.3, complexStyle: 0, minaretStyle: 0,

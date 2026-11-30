@@ -1,6 +1,6 @@
 // استخراج رشته‌های فارسی از کد (src/*.js و src/template.html) برای لایهٔ ترجمهٔ انگلیسی
 // اجرا: node scripts/i18n-extract.mjs [--out strings.json]
-// خروجی: فهرست تکه‌متن‌هایی که در صفحه دیده می‌شوند؛ «{}» جای هر ${…} قالب است
+// خروجی: فهرست تکه‌متن‌هایی که در صفحه دیده می‌شوند؛ «{}» جای هر ${…} متنی و «{#}» جای ${…} عددی است
 // و برچسب‌های HTML تکه‌ها را از هم جدا می‌کنند (درست مثل گره‌های متنی DOM).
 import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
@@ -15,9 +15,9 @@ export const HAS_FA = /[ء-يٱ-ۓ]/; // حروف فارسی/عربی (نه رق
 export const SKIP_FILES = new Set(['i18n-en.js', 'i18n.js', 'a11y.js']);
 // برچسب‌های بلوک داده که متنشان فارسی می‌ماند: «// i18n-skip-start» تا «// i18n-skip-end»
 // و شناسه‌هایی که آرایه/شیء دادهٔ غیرنمایشی دارند (از روی نام متغیر شناخته می‌شوند)
-export const SKIP_DECLS = [
-  'REPLIES', 'BOT_LINES', 'TRIGGERS', 'KEYWORDS', 'BAD_WORDS', 'PROFANITY', 'TEXT_LEVEL_WORDS', 'RIVAL_LINES', 'ANNOUNCER',
-];
+export const SKIP_DECLS = ['REPLIES', 'SPECIFIC_REPLIES', 'EVENT_LINES', 'KEYWORDS', 'FALLBACK_REPLIES', 'LEVEL_FROM_TEXT', 'PROFANITY', 'PF_EQ', 'RIVAL_LINES'];
+// عبارت‌هایی که داخل ${…} عدد می‌سازند: جایشان «{#}» می‌نشیند (در ترجمه همان عدد با رقم لاتین)
+const NUMERIC_EXPR = /^\s*(?:fa|faNum|formatTime)\(|^\s*[\d.]+\s*$|^\s*Math\.\w+\(/;
 
 // ---------- توکن‌ساز سادهٔ جاوااسکریپت ----------
 const REGEX_PREV = new Set(['', '(', ',', '=', ':', '[', '!', '&', '|', '?', '{', '}', ';', '+', '-', '*', '%', '<', '>', '~', '^']);
@@ -58,8 +58,9 @@ export function scanJs(src) {
       if (src[i] === '\\') { s += src.slice(i, i + 2); i += 2; continue; }
       if (src[i] === '$' && src[i + 1] === '{') {
         i += 2;
-        s += '{}';
+        const e0 = i;
         scan('}');
+        s += NUMERIC_EXPR.test(src.slice(e0, i)) ? '{#}' : '{}';
         i++;
         continue;
       }
