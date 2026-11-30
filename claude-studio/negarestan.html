@@ -1,0 +1,1352 @@
+<title>استودیو نگارستان</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lalezar&family=Vazirmatn:wght@400;500;700;800&display=swap">
+<style>
+/* Layout: one column shell; each studio is a controls rail beside a large output stage, stacked on phones. */
+:root {
+  --bg: #edf2f1;
+  --surface: #ffffff;
+  --surface-2: #e2eae9;
+  --ink: #13232b;
+  --muted: #56676e;
+  --line: #cbd8d7;
+  --accent: #0a7b82;
+  --accent-ink: #ffffff;
+  --accent-soft: #d3ecec;
+  --gold: #a86d12;
+  --danger: #b42318;
+  --stage: #0d1820;
+  --font-display: "Lalezar", "Vazirmatn", Tahoma, sans-serif;
+  --font-body: "Vazirmatn", Tahoma, "Segoe UI", sans-serif;
+  --radius: 16px;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0b151d; --surface: #11202a; --surface-2: #172a36; --ink: #e5eef0; --muted: #93a7ae;
+    --line: #22394a; --accent: #33bdb5; --accent-ink: #03191b; --accent-soft: #123a3e; --gold: #e2b45f;
+    --danger: #f97066; --stage: #060d12; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0b151d; --surface: #11202a; --surface-2: #172a36; --ink: #e5eef0; --muted: #93a7ae;
+  --line: #22394a; --accent: #33bdb5; --accent-ink: #03191b; --accent-soft: #123a3e; --gold: #e2b45f;
+  --danger: #f97066; --stage: #060d12; color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--ink); font-family: var(--font-body); font-size: 15px; line-height: 1.75; }
+button, input, textarea, select { font: inherit; color: inherit; }
+.shell { max-width: 1140px; margin: 0 auto; padding-block: 18px 48px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: grid; gap: 16px; }
+
+.top { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.brand { display: flex; align-items: center; gap: 12px; }
+.mark { width: 44px; height: 44px; flex: none; }
+.brand h1 { font-family: var(--font-display); font-weight: 400; font-size: 30px; line-height: 1.1; margin: 0; letter-spacing: 0; }
+.brand p { margin: 0; color: var(--muted); font-size: 13px; }
+.pill { display: inline-flex; align-items: center; gap: 8px; padding: 5px 12px; border-radius: 999px; border: 1px solid var(--line); background: var(--surface); font-size: 13px; color: var(--muted); }
+.pill i { width: 8px; height: 8px; border-radius: 50%; background: var(--gold); }
+.pill[data-state="on"] i { background: var(--accent); }
+.pill[data-state="off"] i { background: var(--danger); }
+.banner { border: 1px solid var(--line); border-inline-start: 4px solid var(--gold); background: var(--surface); border-radius: 12px; padding: 10px 14px; font-size: 14px; }
+
+.tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; background: var(--surface-2); padding: 5px; border-radius: 14px; }
+.tabs button { border: 0; background: transparent; border-radius: 10px; padding: 9px 6px; cursor: pointer; font-weight: 700; display: flex; align-items: center; justify-content: center; gap: 8px; color: var(--muted); }
+.tabs button svg { width: 20px; height: 20px; flex: none; }
+.tabs button[aria-selected="true"] { background: var(--surface); color: var(--ink); box-shadow: 0 1px 2px rgb(0 0 0 / .12); }
+.tabs button:focus-visible, .btn:focus-visible, .chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); }
+.studio { display: grid; grid-template-columns: minmax(0, 340px) minmax(0, 1fr); gap: 16px; align-items: start; }
+.controls { padding: 16px; display: grid; gap: 14px; }
+.output { padding: 14px; display: grid; gap: 12px; min-width: 0; }
+.studio-title { font-family: var(--font-display); font-weight: 400; font-size: 22px; margin: 0; line-height: 1.3; }
+label, legend { font-weight: 700; font-size: 14px; }
+fieldset { border: 0; margin: 0; padding: 0; display: grid; gap: 6px; }
+textarea, input[type="text"] { width: 100%; background: var(--bg); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; resize: vertical; }
+textarea:focus, input:focus { outline: 2px solid var(--accent); outline-offset: 0; border-color: transparent; }
+.field { display: grid; gap: 6px; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { border: 1px solid var(--line); background: var(--bg); border-radius: 999px; padding: 3px 12px; cursor: pointer; font-size: 13px; }
+.chip[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--ink); font-weight: 700; }
+.range { display: flex; align-items: center; gap: 10px; }
+.range input { flex: 1; accent-color: var(--accent); min-width: 0; }
+.range output { min-width: 64px; text-align: center; font-size: 13px; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; font-variant-numeric: tabular-nums; }
+.check { display: flex; gap: 8px; align-items: center; font-weight: 500; }
+.check input { accent-color: var(--accent); width: 18px; height: 18px; }
+.note { margin: 0; font-size: 13px; color: var(--muted); }
+
+.btn { border: 1px solid var(--line); background: var(--surface); border-radius: 12px; padding: 8px 16px; cursor: pointer; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+.btn svg { width: 18px; height: 18px; }
+.btn.primary { background: var(--accent); color: var(--accent-ink); border-color: transparent; }
+.btn.wide { width: 100%; padding: 11px 16px; font-size: 16px; }
+.btn.small { padding: 4px 12px; font-size: 13px; font-weight: 500; }
+.btn:disabled { opacity: .5; cursor: not-allowed; }
+.actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+
+/* chat */
+.chat { display: grid; grid-template-rows: minmax(0, 1fr) auto auto; height: min(70vh, 680px); min-height: 420px; overflow: hidden; }
+.log { overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+.msg { max-width: min(84%, 680px); padding: 9px 14px; border-radius: 16px; overflow-wrap: anywhere; }
+.msg.user { align-self: flex-start; background: var(--accent); color: var(--accent-ink); border-start-start-radius: 4px; white-space: pre-wrap; }
+.msg.bot { align-self: flex-end; background: var(--surface-2); border-start-end-radius: 4px; }
+.msg.bot p { margin: 0 0 6px; } .msg.bot p:last-child { margin-bottom: 0; }
+.msg.bot p.h { font-weight: 800; }
+.msg.bot ul { margin: 4px 0 8px; padding-inline-start: 20px; }
+.msg.bot code { background: var(--bg); border-radius: 6px; padding: 0 5px; font-size: 13px; }
+.msg.bot pre { background: var(--bg); border-radius: 10px; padding: 10px; overflow-x: auto; font-size: 13px; text-align: left; }
+.msg.bot pre code { padding: 0; background: none; }
+.msg.err { background: transparent; border: 1px solid var(--danger); color: var(--danger); }
+.msg .thinking { color: var(--muted); }
+.msg .tools { display: flex; gap: 6px; margin-top: 6px; }
+.msg .tools button { border: 0; background: transparent; color: var(--muted); cursor: pointer; padding: 2px; border-radius: 6px; display: inline-flex; }
+.msg .tools svg { width: 18px; height: 18px; }
+.suggest { display: flex; gap: 6px; flex-wrap: wrap; padding: 0 16px 10px; }
+.composer { display: flex; gap: 8px; padding: 10px; border-top: 1px solid var(--line); background: var(--surface); align-items: flex-end; }
+.composer textarea { min-height: 44px; max-height: 160px; resize: none; }
+.row-end { display: flex; justify-content: flex-end; }
+
+/* stages */
+.frame { margin: 0; background: var(--stage); border-radius: 12px; overflow: hidden; display: grid; place-items: center; position: relative; min-height: 240px; }
+.frame img { display: block; width: 100%; height: auto; max-height: 70vh; object-fit: contain; }
+.frame canvas { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; max-width: 100%; }
+.caption { font-size: 13px; color: var(--muted); }
+.caption b { color: var(--ink); }
+.busy { position: absolute; inset: 0; background: rgb(6 13 18 / .78); color: #eef6f6; display: grid; place-items: center; text-align: center; padding: 20px; }
+.busy .bar { width: min(280px, 80%); height: 6px; border-radius: 6px; background: rgb(255 255 255 / .15); overflow: hidden; margin: 10px auto; }
+.busy .bar span { display: block; height: 100%; width: 0; background: #33bdb5; transition: width .4s; }
+.busy .btn { background: transparent; color: #eef6f6; border-color: rgb(255 255 255 / .35); }
+.gallery { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 4px; }
+.gallery button { flex: none; width: 84px; height: 64px; padding: 0; border: 2px solid transparent; border-radius: 10px; overflow: hidden; cursor: pointer; background: var(--stage); }
+.gallery button[aria-current="true"] { border-color: var(--accent); }
+.gallery img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.transport { display: flex; gap: 10px; align-items: center; }
+.transport input[type="range"] { flex: 1; accent-color: var(--accent); min-width: 0; }
+.time { font-variant-numeric: tabular-nums; font-size: 13px; color: var(--muted); direction: ltr; min-width: 92px; text-align: center; }
+.play { width: 44px; height: 44px; border-radius: 50%; padding: 0; flex: none; }
+.steps { display: grid; gap: 4px; font-size: 13px; color: var(--muted); margin: 0; padding: 0; list-style: none; }
+.steps li[data-s="run"] { color: var(--ink); font-weight: 700; }
+.steps li[data-s="ok"] { color: var(--accent); }
+.steps li[data-s="err"] { color: var(--danger); }
+.roll { width: 100%; height: 220px; display: block; background: var(--stage); border-radius: 12px; }
+.legend { display: flex; flex-wrap: wrap; gap: 10px; font-size: 13px; color: var(--muted); }
+.legend span::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 3px; background: var(--c); margin-inline-end: 6px; vertical-align: middle; }
+.song-title { font-family: var(--font-display); font-weight: 400; font-size: 22px; margin: 0; }
+.status-line { font-size: 13px; color: var(--muted); min-height: 1.5em; margin: 0; }
+.status-line.err { color: var(--danger); }
+
+@media (max-width: 820px) {
+  .studio { grid-template-columns: minmax(0, 1fr); }
+  .tabs button span { font-size: 13px; }
+  .msg { max-width: 92%; }
+  .chat { height: 72vh; }
+}
+@media (prefers-reduced-motion: reduce) { .busy .bar span { transition: none; } }
+</style>
+
+<div class="shell" dir="rtl" lang="fa">
+  <header class="top">
+    <div class="brand">
+      <svg class="mark" viewBox="0 0 40 40" aria-hidden="true">
+        <rect x="8" y="8" width="24" height="24" rx="2" fill="var(--accent)"/>
+        <rect x="8" y="8" width="24" height="24" rx="2" fill="var(--gold)" transform="rotate(45 20 20)" opacity=".85"/>
+        <circle cx="20" cy="20" r="6" fill="var(--surface)"/>
+      </svg>
+      <div>
+        <h1>نگارستان</h1>
+        <p>چت، تصویر، ویدیو و آهنگ با Claude، بدون کلید API</p>
+      </div>
+    </div>
+    <span class="pill" id="status" data-state="wait"><i></i><span id="statusText">در حال اتصال به Claude…</span></span>
+  </header>
+
+  <div class="banner" id="banner" hidden></div>
+
+  <nav class="tabs" role="tablist" aria-label="بخش‌ها">
+    <button role="tab" id="tab-chat" data-tab="chat" aria-selected="true" aria-controls="view-chat">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/></svg><span>چت</span></button>
+    <button role="tab" id="tab-image" data-tab="image" aria-selected="false" aria-controls="view-image">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m3 18 6-5 4 3 3-2 5 4"/></svg><span>تصویر</span></button>
+    <button role="tab" id="tab-video" data-tab="video" aria-selected="false" aria-controls="view-video">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="5" width="13" height="14" rx="2"/><path d="m16 10 5-3v10l-5-3z"/></svg><span>ویدیو</span></button>
+    <button role="tab" id="tab-music" data-tab="music" aria-selected="false" aria-controls="view-music">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg><span>آهنگ</span></button>
+  </nav>
+
+  <!-- چت -->
+  <section class="view" id="view-chat" role="tabpanel" aria-labelledby="tab-chat">
+    <div class="card chat">
+      <div class="log" id="log" aria-live="polite">
+        <div class="msg bot"><p>سلام! من Claude هستم. هر سؤالی داری بپرس، متن بنویسم، ترجمه کنم یا ایده بدهم. برای ساختن تصویر، ویدیو و آهنگ هم از تب‌های بالا استفاده کن.</p></div>
+      </div>
+      <div class="suggest" id="suggest">
+        <button class="chip" type="button">یک شعر کوتاه دربارهٔ باران بگو</button>
+        <button class="chip" type="button">برای سه روز سفر به اصفهان برنامه بریز</button>
+        <button class="chip" type="button">ایده برای یک ویدیوی اینستاگرامی بده</button>
+      </div>
+      <form class="composer" id="chatForm">
+        <textarea id="chatIn" rows="1" placeholder="پیامت را بنویس… (Enter برای ارسال، Shift+Enter برای خط جدید)" aria-label="پیام"></textarea>
+        <button class="btn primary" id="chatSend" type="submit">بفرست</button>
+        <button class="btn" id="chatStop" type="button" hidden>توقف</button>
+      </form>
+    </div>
+    <div class="row-end" style="margin-top:8px"><button class="btn small" id="chatNew" type="button">گفتگوی تازه</button></div>
+  </section>
+
+  <!-- تصویر -->
+  <section class="view" id="view-image" role="tabpanel" aria-labelledby="tab-image" hidden>
+    <div class="studio">
+      <form class="card controls" id="imgForm">
+        <h2 class="studio-title">کارگاه تصویر</h2>
+        <div class="field">
+          <label for="imgPrompt">چه چیزی بکشم؟</label>
+          <textarea id="imgPrompt" rows="4" placeholder="مثلاً: باغ ایرانی در بهار، حوض فیروزه‌ای، درختان سرو و شکوفه‌های صورتی، نور نرم صبح"></textarea>
+        </div>
+        <fieldset>
+          <legend>سبک</legend>
+          <div class="chips" id="imgStyle" data-value="natural">
+            <button class="chip" type="button" data-v="natural" aria-pressed="true">طبیعی و پرجزئیات</button>
+            <button class="chip" type="button" data-v="miniature" aria-pressed="false">مینیاتور ایرانی</button>
+            <button class="chip" type="button" data-v="poster" aria-pressed="false">پوستر</button>
+            <button class="chip" type="button" data-v="cartoon" aria-pressed="false">کارتونی</button>
+            <button class="chip" type="button" data-v="minimal" aria-pressed="false">مینیمال</button>
+          </div>
+        </fieldset>
+        <fieldset>
+          <legend>قاب</legend>
+          <div class="chips" id="imgRatio" data-value="16:9">
+            <button class="chip" type="button" data-v="1:1" aria-pressed="false">مربع</button>
+            <button class="chip" type="button" data-v="4:3" aria-pressed="false">۴:۳</button>
+            <button class="chip" type="button" data-v="16:9" aria-pressed="true">عریض ۱۶:۹</button>
+            <button class="chip" type="button" data-v="9:16" aria-pressed="false">استوری ۹:۱۶</button>
+          </div>
+        </fieldset>
+        <label class="check"><input type="checkbox" id="imgHQ"> دقت بیشتر (کندتر)</label>
+        <button class="btn primary wide" id="imgGo" type="submit">بکش</button>
+        <p class="note">Claude تصویر را مثل یک نقاش دیجیتال، به‌صورت برداری (SVG) می‌کشد. عکس دوربینی نمی‌سازد.</p>
+      </form>
+      <div class="card output">
+        <figure class="frame" id="imgFrame">
+          <img id="imgOut" alt="تصویر ساخته‌شده">
+          <div class="busy" id="imgBusy" hidden>
+            <div><div id="imgBusyText">Claude در حال فکر کردن است…</div><div class="bar"><span id="imgBar"></span></div><button class="btn small" type="button" id="imgStop">توقف</button></div>
+          </div>
+        </figure>
+        <p class="caption" id="imgCap"><b>نمونه:</b> غروب در کوهستان، کنار دریاچه</p>
+        <div class="actions">
+          <button class="btn" type="button" id="imgPng">دانلود PNG</button>
+          <button class="btn" type="button" id="imgSvg">دانلود SVG</button>
+          <p class="status-line" id="imgMsg"></p>
+        </div>
+        <div class="gallery" id="gallery" aria-label="تصویرهای این جلسه"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ویدیو -->
+  <section class="view" id="view-video" role="tabpanel" aria-labelledby="tab-video" hidden>
+    <div class="studio">
+      <form class="card controls" id="vidForm">
+        <h2 class="studio-title">کارگاه ویدیو</h2>
+        <div class="field">
+          <label for="vidPrompt">داستان یا موضوع ویدیو</label>
+          <textarea id="vidPrompt" rows="4" placeholder="مثلاً: سفر یک قایق کوچک از غروب تا طلوع روی دریای خزر"></textarea>
+        </div>
+        <div class="field">
+          <label for="vidScenes">تعداد صحنه‌ها</label>
+          <div class="range"><input type="range" id="vidScenes" min="3" max="6" value="4"><output id="vidScenesOut">۴ صحنه</output></div>
+        </div>
+        <fieldset>
+          <legend>سبک</legend>
+          <div class="chips" id="vidStyle" data-value="natural">
+            <button class="chip" type="button" data-v="natural" aria-pressed="true">طبیعی و سینمایی</button>
+            <button class="chip" type="button" data-v="miniature" aria-pressed="false">مینیاتور ایرانی</button>
+            <button class="chip" type="button" data-v="cartoon" aria-pressed="false">کارتونی</button>
+            <button class="chip" type="button" data-v="poster" aria-pressed="false">پوستر</button>
+          </div>
+        </fieldset>
+        <label class="check"><input type="checkbox" id="vidMusic" checked> موسیقی متن هم بساز</label>
+        <button class="btn primary wide" id="vidGo" type="submit">ویدیو را بساز</button>
+        <ol class="steps" id="vidSteps" hidden></ol>
+        <p class="note">Claude داستان را می‌نویسد، هر صحنه را نقاشی می‌کند و موسیقی متن را می‌سازد. صفحه حرکت دوربین، جلوه‌ها (باران، ستاره، مه…)، زیرنویس و صدا را کنار هم می‌گذارد و فایل ویدیو می‌سازد.</p>
+      </form>
+      <div class="card output">
+        <figure class="frame">
+          <canvas id="film" width="1280" height="720" aria-label="پیش‌نمایش ویدیو"></canvas>
+          <div class="busy" id="vidBusy" hidden>
+            <div><div id="vidBusyText">در حال ساختن…</div><div class="bar"><span id="vidBar"></span></div><button class="btn small" type="button" id="vidStop">توقف</button></div>
+          </div>
+        </figure>
+        <div class="transport" dir="ltr">
+          <button class="btn play" type="button" id="filmPlay" aria-label="پخش"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg></button>
+          <input type="range" id="filmSeek" min="0" max="1000" value="0" aria-label="جلو و عقب">
+          <span class="time" id="filmTime">0:00 / 0:00</span>
+        </div>
+        <p class="caption" id="vidCap"><b>نمونه:</b> «از غروب تا سپیده»، سه صحنه با موسیقی سنتور</p>
+        <div class="actions">
+          <button class="btn" type="button" id="filmExport">دانلود ویدیو</button>
+          <p class="status-line" id="vidMsg"></p>
+        </div>
+        <div class="gallery" id="sceneStrip" aria-label="صحنه‌ها"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- آهنگ -->
+  <section class="view" id="view-music" role="tabpanel" aria-labelledby="tab-music" hidden>
+    <div class="studio">
+      <form class="card controls" id="musForm">
+        <h2 class="studio-title">کارگاه آهنگ</h2>
+        <div class="field">
+          <label for="musPrompt">چه آهنگی بسازم؟</label>
+          <textarea id="musPrompt" rows="4" placeholder="مثلاً: قطعهٔ آرام برای شب‌های پاییزی با سنتور و نی"></textarea>
+        </div>
+        <fieldset>
+          <legend>حال‌وهوا</legend>
+          <div class="chips" id="musGenre" data-value="persian">
+            <button class="chip" type="button" data-v="persian" aria-pressed="true">سنتی ایرانی</button>
+            <button class="chip" type="button" data-v="pop" aria-pressed="false">پاپ</button>
+            <button class="chip" type="button" data-v="cinematic" aria-pressed="false">سینمایی</button>
+            <button class="chip" type="button" data-v="lofi" aria-pressed="false">لو-فای</button>
+            <button class="chip" type="button" data-v="piano" aria-pressed="false">پیانوی آرام</button>
+            <button class="chip" type="button" data-v="electronic" aria-pressed="false">الکترونیک</button>
+          </div>
+        </fieldset>
+        <div class="field">
+          <label for="musLen">طول آهنگ</label>
+          <div class="range"><input type="range" id="musLen" min="20" max="90" step="5" value="40"><output id="musLenOut">۴۰ ثانیه</output></div>
+        </div>
+        <button class="btn primary wide" id="musGo" type="submit">آهنگ را بساز</button>
+        <p class="note">Claude نت‌ها را مثل یک آهنگساز می‌نویسد (ملودی، هارمونی، بیس، ضرب) و صفحه آن‌ها را با سازهای مجازی می‌نوازد. آهنگ‌ها بی‌کلام‌اند.</p>
+      </form>
+      <div class="card output">
+        <h3 class="song-title" id="songTitle">نمونه: «نسیم شور»</h3>
+        <canvas class="roll" id="roll" aria-label="نت‌های آهنگ"></canvas>
+        <div class="transport" dir="ltr">
+          <button class="btn play" type="button" id="songPlay" aria-label="پخش"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg></button>
+          <input type="range" id="songSeek" min="0" max="1000" value="0" aria-label="جلو و عقب">
+          <span class="time" id="songTime">0:00 / 0:00</span>
+        </div>
+        <div class="legend" id="legend"></div>
+        <div class="actions">
+          <button class="btn" type="button" id="songExport">دانلود آهنگ</button>
+          <p class="status-line" id="musMsg"></p>
+        </div>
+        <div class="busy" id="musBusy" hidden style="position:relative;border-radius:12px">
+          <div><div id="musBusyText">Claude در حال آهنگسازی است…</div><div class="bar"><span id="musBar"></span></div><button class="btn small" type="button" id="musStop">توقف</button></div>
+        </div>
+      </div>
+    </div>
+  </section>
+</div>
+
+<script>
+"use strict";
+document.documentElement.lang = "fa";
+document.documentElement.dir = "rtl";
+const $ = (s) => document.querySelector(s);
+const fa = (n) => String(n).replace(/\d/g, (d) => "۰۱۲۳۴۵۶۷۸۹"[d]);
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const fmt = (s) => { s = Math.max(0, Math.floor(s)); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); };
+function rng(seed) { let a = seed >>> 0 || 1; return () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+function esc(s) { return String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]); }
+
+// ---------------------------------------------------------------- Claude connection
+let sample = null, downloads = null, tts = null, blocked = false;
+function setStatus(state, text) { $("#status").dataset.state = state; $("#statusText").textContent = text; }
+function showBanner(text) { const b = $("#banner"); b.textContent = text; b.hidden = !text; }
+function errText(e) {
+  switch (e && e.code) {
+    case "not_granted": blocked = true; setStatus("off", "اجازه داده نشد"); return "اجازهٔ استفاده از Claude داده نشد. برای استفاده، صفحه را دوباره باز کن و اجازه بده.";
+    case "sampling_disabled": blocked = true; return "Claude برای این حساب در دسترس نیست.";
+    case "rate_limited": return e.reason === "usage_limit" ? "سقف استفادهٔ حساب Claude تو پر شده. کمی بعد دوباره امتحان کن." : "درخواست‌ها زیاد شد. چند ثانیه صبر کن و دوباره بزن.";
+    case "session_expired": return "باید دوباره وارد حساب Claude شوی.";
+    case "refused": return "Claude این درخواست را انجام نداد. متن را کمی تغییر بده.";
+    case "invalid_json": case "bad_output": return "جواب Claude کامل نبود. یک بار دیگر بزن.";
+    case "empty_completion": return "Claude جوابی نداد. درخواست را ساده‌تر کن.";
+    case "prompt_too_large": return "متن خیلی طولانی است. کوتاه‌ترش کن.";
+    default: return "ارتباط با Claude قطع شد. دوباره امتحان کن.";
+  }
+}
+function needClaude() {
+  if (sample && !blocked) return true;
+  showBanner(blocked ? "اجازهٔ استفاده از Claude داده نشده است." : "این صفحه فقط داخل claude.ai به Claude وصل می‌شود. آن را از لینک Claude باز کن.");
+  return false;
+}
+(async () => {
+  if (!window.claude || !window.claude.use) { setStatus("off", "فقط داخل Claude کار می‌کند"); return; }
+  const [s, d, t] = await Promise.all([claude.use("sample"), claude.use("downloads"), claude.use("tts")]);
+  sample = s; downloads = d; tts = t;
+  if (sample) setStatus("on", "Claude آماده است");
+  else setStatus("off", "Claude در این نما در دسترس نیست");
+})();
+
+async function save(filename, data, msgEl) {
+  if (!downloads) { msgEl.textContent = "دانلود در این نما ممکن نیست. صفحه را در claude.ai باز کن."; return; }
+  try { await downloads.save({ filename, data }); msgEl.textContent = "ذخیره شد."; }
+  catch (e) { msgEl.textContent = e && e.code === "declined" ? "" : "ذخیره نشد. دوباره امتحان کن."; }
+}
+
+// ---------------------------------------------------------------- tabs
+const TABS = ["chat", "image", "video", "music"];
+function showTab(name) {
+  if (!TABS.includes(name)) name = "chat";
+  for (const t of TABS) {
+    $("#tab-" + t).setAttribute("aria-selected", String(t === name));
+    $("#view-" + t).hidden = t !== name;
+  }
+  if (name === "music") drawRoll();
+  if (name === "video") film.draw(film.t);
+}
+document.querySelectorAll(".tabs button").forEach((b) => b.addEventListener("click", () => { history.replaceState(null, "", "#" + b.dataset.tab); showTab(b.dataset.tab); }));
+window.addEventListener("hashchange", () => showTab(location.hash.slice(1)));
+
+document.querySelectorAll(".chips[data-value]").forEach((box) => box.addEventListener("click", (e) => {
+  const b = e.target.closest(".chip"); if (!b) return;
+  box.dataset.value = b.dataset.v;
+  box.querySelectorAll(".chip").forEach((c) => c.setAttribute("aria-pressed", String(c === b)));
+}));
+
+// ---------------------------------------------------------------- chat
+const RULES = "You are Claude, chatting inside a Persian creative studio app. Be warm, natural and genuinely helpful, like a thoughtful friend who knows a lot. Always reply in the language the user writes in; for Persian write fluent, natural, modern Persian. Use short paragraphs and simple Markdown (bold, lists) only when it helps.";
+const turns = [];
+let chatCtl = null;
+function md(src) {
+  return src.split("```").map((part, i) => {
+    if (i % 2) return '<pre dir="ltr"><code>' + esc(part.replace(/^[^\n]*\n/, "")) + "</code></pre>";
+    let out = "", list = false;
+    for (let line of esc(part).split("\n")) {
+      line = line.replace(/`([^`]+)`/g, "<code>$1</code>").replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
+      const li = line.match(/^\s*(?:[-*•]|\d+[.)])\s+(.*)/);
+      if (li) { if (!list) { out += "<ul>"; list = true; } out += "<li>" + li[1] + "</li>"; continue; }
+      if (list) { out += "</ul>"; list = false; }
+      const h = line.match(/^#{1,4}\s+(.*)/);
+      if (h) out += '<p class="h">' + h[1] + "</p>";
+      else if (line.trim()) out += "<p>" + line + "</p>";
+    }
+    return out + (list ? "</ul>" : "");
+  }).join("");
+}
+function bubble(cls, text) {
+  const el = document.createElement("div");
+  el.className = "msg " + cls;
+  if (cls === "user") el.textContent = text; else el.innerHTML = text;
+  $("#log").appendChild(el);
+  $("#log").scrollTop = $("#log").scrollHeight;
+  return el;
+}
+function addTools(el, text) {
+  if (!tts) return;
+  const bar = document.createElement("div"); bar.className = "tools";
+  const b = document.createElement("button"); b.type = "button"; b.title = "بلند خواندن"; b.setAttribute("aria-label", "بلند خواندن");
+  b.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16 9a4 4 0 0 1 0 6"/></svg>';
+  b.onclick = () => tts.speak(text.replace(/[*#`]/g, "").slice(0, 2000)).catch(() => {});
+  bar.appendChild(b); el.appendChild(bar);
+}
+async function sendChat(text) {
+  text = text.trim();
+  if (!text || chatCtl) return;
+  if (!needClaude()) return;
+  $("#suggest").hidden = true;
+  $("#chatIn").value = "";
+  bubble("user", text);
+  turns.push({ role: "user", content: text });
+  const el = bubble("bot", '<span class="thinking">در حال فکر کردن…</span>');
+  chatCtl = new AbortController();
+  $("#chatSend").hidden = true; $("#chatStop").hidden = false;
+  try {
+    const recent = turns.slice(-24);
+    const { text: reply } = await sample([{ role: "user", content: RULES }, ...recent], {
+      cache: false, signal: chatCtl.signal,
+      onText: ({ text }) => { el.innerHTML = md(text); $("#log").scrollTop = $("#log").scrollHeight; },
+    });
+    el.innerHTML = md(reply);
+    addTools(el, reply);
+    turns.push({ role: "assistant", content: reply });
+  } catch (e) {
+    if (e && e.code === "cancelled") {
+      if (e.text) { el.innerHTML = md(e.text); turns.push({ role: "assistant", content: e.text }); }
+      else { el.remove(); turns.pop(); }
+    } else {
+      if (e && e.text) { el.innerHTML = md(e.text); turns.push({ role: "assistant", content: e.text }); bubble("bot err", esc(errText(e))); }
+      else { el.className = "msg bot err"; el.textContent = errText(e); turns.pop(); }
+    }
+  } finally {
+    chatCtl = null;
+    $("#chatSend").hidden = false; $("#chatStop").hidden = true;
+    $("#log").scrollTop = $("#log").scrollHeight;
+  }
+}
+$("#chatForm").addEventListener("submit", (e) => { e.preventDefault(); sendChat($("#chatIn").value); });
+$("#chatIn").addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.shiftKey && !e.isComposing) { e.preventDefault(); sendChat($("#chatIn").value); } });
+$("#chatStop").onclick = () => chatCtl && chatCtl.abort();
+$("#suggest").addEventListener("click", (e) => { const b = e.target.closest(".chip"); if (b) sendChat(b.textContent); });
+$("#chatNew").onclick = () => {
+  if (chatCtl) chatCtl.abort();
+  turns.length = 0;
+  $("#log").innerHTML = '<div class="msg bot"><p>گفتگوی تازه شروع شد. بپرس!</p></div>';
+  $("#suggest").hidden = false;
+};
+
+// ---------------------------------------------------------------- SVG drawing by Claude
+const STYLE_EN = {
+  natural: "naturalistic and richly detailed, cinematic lighting, realistic proportions, soft atmospheric depth, like a high-end digital matte painting",
+  miniature: "classical Persian miniature painting: flat perspective, ornate borders and patterns, jewel-like colours, gold accents, delicate figures",
+  poster: "bold modern illustrated poster, strong composition, limited harmonious palette, crisp shapes",
+  cartoon: "friendly animated-film style, rounded shapes, expressive characters, vivid but harmonious colours",
+  minimal: "minimal flat illustration, few shapes, generous negative space, refined palette",
+};
+const RATIOS = { "1:1": [1024, 1024], "4:3": [1152, 864], "16:9": [1280, 720], "9:16": [720, 1280] };
+
+function svgPrompt(subject, style, W, H) {
+  return [
+    "Draw an original illustration as a single SVG image.",
+    "Subject (it may be written in Persian; follow it faithfully): " + subject,
+    "Style: " + style + ".",
+    `Canvas: <svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">.`,
+    "Make it as beautiful and natural-looking as SVG allows: a full-bleed background, then midground and foreground layers; linear and radial gradients for light and shading; soft shadows and glows with feGaussianBlur; atmospheric perspective; believable shapes and proportions; small details that make the scene feel alive. Use many elements (roughly 60 to 200) but keep the whole SVG under 20000 characters.",
+    "Rules: no <script>, no <foreignObject>, no <image>, no external URLs or fonts. Do not write any text in the image unless the subject asks for words.",
+    "Reply with only the SVG markup, starting with <svg and ending with </svg>.",
+  ].join("\n");
+}
+function cleanSvg(src, W, H) {
+  const m = String(src).match(/<svg[\s\S]*<\/svg>/i);
+  if (!m) throw { code: "bad_output" };
+  const doc = new DOMParser().parseFromString(m[0], "image/svg+xml");
+  if (doc.querySelector("parsererror")) throw { code: "bad_output" };
+  const svg = doc.documentElement;
+  svg.querySelectorAll("script, foreignObject, iframe, image, audio, video, a").forEach((n) => n.remove());
+  svg.querySelectorAll("style").forEach((s) => { s.textContent = s.textContent.replace(/@import[^;]*;?/g, "").replace(/url\(\s*['"]?(?:https?:|\/\/)[^)]*\)/gi, "none"); });
+  for (const el of [svg, ...svg.querySelectorAll("*")]) {
+    for (const a of [...el.attributes]) {
+      const n = a.name.toLowerCase(), v = a.value.trim();
+      if (n.startsWith("on")) el.removeAttribute(a.name);
+      else if ((n === "href" || n === "xlink:href") && !v.startsWith("#")) el.removeAttribute(a.name);
+      else if (/url\(\s*['"]?(?:https?:|\/\/)/i.test(v)) el.removeAttribute(a.name);
+    }
+  }
+  svg.setAttribute("xmlns", "http://www.w3.org/2000/svg");
+  if (!svg.getAttribute("viewBox")) svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  svg.setAttribute("width", W); svg.setAttribute("height", H);
+  svg.setAttribute("preserveAspectRatio", "xMidYMid slice");
+  return new XMLSerializer().serializeToString(svg);
+}
+async function drawSvg(subject, styleKey, W, H, signal, onProgress, tier) {
+  const opts = { cache: false, signal, onText: ({ text }) => onProgress && onProgress(text.length) };
+  if (tier) opts.modelTier = tier;
+  const { text } = await sample(svgPrompt(subject, STYLE_EN[styleKey] || STYLE_EN.natural, W, H), opts);
+  return cleanSvg(text, W, H);
+}
+function svgUrl(svg) { return URL.createObjectURL(new Blob([svg], { type: "image/svg+xml" })); }
+async function loadImg(svg) { const img = new Image(); img.src = svgUrl(svg); await img.decode(); return img; }
+
+// ---------------------------------------------------------------- example art (drawn by hand for the first view)
+function svgSunset() {
+  const r = rng(7); let birds = "";
+  for (let i = 0; i < 7; i++) { const x = 300 + r() * 360, y = 120 + r() * 120, s = 6 + r() * 8; birds += `<path d="M${x} ${y} q${s} -${s} ${s * 2} 0 q${s} -${s} ${s * 2} 0" stroke="#2b2140" stroke-width="2.4" fill="none" stroke-linecap="round"/>`; }
+  let shimmer = "";
+  for (let i = 0; i < 14; i++) { const y = 452 + i * 16, w = 150 - i * 9 + r() * 30; shimmer += `<rect x="${820 - w / 2 + (r() - .5) * 30}" y="${y}" width="${w}" height="3" rx="1.5" fill="#ffe2a6" opacity="${.75 - i * .045}"/>`; }
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720" viewBox="0 0 1280 720">
+<defs>
+<linearGradient id="sk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1f2b57"/><stop offset=".42" stop-color="#a9537a"/><stop offset=".74" stop-color="#f2925e"/><stop offset="1" stop-color="#ffd48a"/></linearGradient>
+<radialGradient id="sn"><stop offset="0" stop-color="#fff7da"/><stop offset=".35" stop-color="#ffd884" stop-opacity=".9"/><stop offset="1" stop-color="#ffb35c" stop-opacity="0"/></radialGradient>
+<linearGradient id="m1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9a6390"/><stop offset="1" stop-color="#d3958b"/></linearGradient>
+<linearGradient id="m2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5d3f6e"/><stop offset="1" stop-color="#93607b"/></linearGradient>
+<linearGradient id="m3" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2c2343"/><stop offset="1" stop-color="#3f2f52"/></linearGradient>
+<linearGradient id="lk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f0ad7c"/><stop offset=".35" stop-color="#9a5f7d"/><stop offset="1" stop-color="#241c38"/></linearGradient>
+<filter id="bl"><feGaussianBlur stdDeviation="10"/></filter>
+</defs>
+<rect width="1280" height="452" fill="url(#sk)"/>
+<circle cx="820" cy="372" r="260" fill="url(#sn)"/>
+<circle cx="820" cy="372" r="58" fill="#fff3cf"/>
+<g filter="url(#bl)" opacity=".55"><ellipse cx="300" cy="170" rx="210" ry="22" fill="#f6b59a"/><ellipse cx="1020" cy="130" rx="240" ry="20" fill="#e98f8d"/><ellipse cx="640" cy="240" rx="300" ry="16" fill="#ffc98f"/></g>
+<path d="M0 372 L110 300 L210 342 L350 236 L470 326 L570 282 L700 356 L830 296 L950 346 L1070 270 L1190 330 L1280 300 L1280 452 L0 452Z" fill="url(#m1)" opacity=".8"/>
+<path d="M350 236 L380 262 L360 258 L340 276 L330 252Z" fill="#f3d6d0" opacity=".7"/>
+<path d="M1070 270 L1100 296 L1078 292 L1062 306 L1052 286Z" fill="#f3d6d0" opacity=".7"/>
+<path d="M0 410 L90 362 L200 398 L330 330 L450 400 L600 352 L720 410 L860 364 L1000 406 L1130 352 L1280 392 L1280 452 L0 452Z" fill="url(#m2)"/>
+<rect y="452" width="1280" height="268" fill="url(#lk)"/>
+<path d="M0 452 L90 482 L200 466 L330 500 L450 470 L600 494 L720 466 L860 488 L1000 468 L1130 492 L1280 470 L1280 452Z" fill="#5d3f6e" opacity=".35"/>
+${shimmer}
+<path d="M0 600 Q140 560 300 590 T600 610 L600 720 L0 720Z" fill="url(#m3)"/>
+<path d="M880 640 Q1040 590 1280 610 L1280 720 L860 720Z" fill="url(#m3)"/>
+<g fill="#1d1730"><ellipse cx="120" cy="520" rx="16" ry="78"/><ellipse cx="160" cy="540" rx="13" ry="62"/><ellipse cx="205" cy="556" rx="11" ry="50"/><rect x="117" y="580" width="6" height="30"/><ellipse cx="1180" cy="560" rx="15" ry="66"/><ellipse cx="1220" cy="578" rx="11" ry="48"/></g>
+${birds}
+</svg>`;
+}
+function svgNight() {
+  const r = rng(11); let stars = "";
+  for (let i = 0; i < 110; i++) stars += `<circle cx="${(r() * 1280).toFixed(1)}" cy="${(r() * 380).toFixed(1)}" r="${(0.6 + r() * 1.6).toFixed(2)}" fill="#fffbe9" opacity="${(.35 + r() * .65).toFixed(2)}"/>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720" viewBox="0 0 1280 720">
+<defs>
+<linearGradient id="ns" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#070c24"/><stop offset=".6" stop-color="#18245a"/><stop offset="1" stop-color="#3c3f7d"/></linearGradient>
+<radialGradient id="mg"><stop offset="0" stop-color="#fffbe6" stop-opacity=".9"/><stop offset=".25" stop-color="#e9e6ff" stop-opacity=".35"/><stop offset="1" stop-color="#9aa2ff" stop-opacity="0"/></radialGradient>
+<linearGradient id="d1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6d6390"/><stop offset="1" stop-color="#3d3560"/></linearGradient>
+<linearGradient id="d2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4b4170"/><stop offset="1" stop-color="#241d3d"/></linearGradient>
+<radialGradient id="wl"><stop offset="0" stop-color="#ffd27a" stop-opacity=".9"/><stop offset="1" stop-color="#ffb347" stop-opacity="0"/></radialGradient>
+<filter id="gb"><feGaussianBlur stdDeviation="14"/></filter>
+</defs>
+<rect width="1280" height="720" fill="url(#ns)"/>
+${stars}
+<path d="M-40 300 Q300 200 640 260 T1320 220" stroke="#c9c6ff" stroke-width="70" fill="none" opacity=".06" filter="url(#gb)"/>
+<circle cx="980" cy="150" r="170" fill="url(#mg)"/>
+<circle cx="980" cy="150" r="46" fill="#fbf6dd"/>
+<circle cx="966" cy="140" r="8" fill="#e8e1c2"/><circle cx="992" cy="166" r="5" fill="#e8e1c2"/>
+<path d="M0 470 Q260 400 520 450 T1040 430 T1280 450 L1280 720 L0 720Z" fill="url(#d1)"/>
+<path d="M0 560 Q200 500 460 540 T900 520 T1280 560 L1280 720 L0 720Z" fill="url(#d2)"/>
+<g transform="translate(300 418)">
+<rect x="0" y="40" width="150" height="70" fill="#2a2240"/>
+<path d="M30 40 A45 45 0 0 1 120 40Z" fill="#2a2240"/>
+<rect x="72" y="-12" width="6" height="14" fill="#2a2240"/>
+<circle cx="102" cy="78" r="60" fill="url(#wl)"/>
+<path d="M92 66 h20 v26 h-20z M92 66 a10 10 0 0 1 20 0" fill="#ffd27a"/>
+<rect x="20" y="70" width="14" height="22" fill="#ffd27a" opacity=".8"/>
+</g>
+<g fill="#1a1530"><path d="M760 520 q20 -60 28 -110 q4 30 -2 110z"/><path d="M786 412 q-40 0 -70 22 q40 -8 70 -16z M786 412 q40 -4 70 18 q-40 -6 -70 -12z M786 412 q-26 -24 -60 -26 q32 14 56 30z M786 412 q22 -26 56 -30 q-30 16 -52 32z"/></g>
+</svg>`;
+}
+function svgDawn() {
+  const r = rng(5); let waves = "";
+  for (let i = 0; i < 16; i++) { const y = 450 + i * 17 + r() * 6, x = r() * 1100, w = 60 + r() * 180; waves += `<path d="M${x} ${y} q${w / 4} -5 ${w / 2} 0 t${w / 2} 0" stroke="#ffffff" stroke-width="2" fill="none" opacity="${(.12 + r() * .22).toFixed(2)}"/>`; }
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720" viewBox="0 0 1280 720">
+<defs>
+<linearGradient id="ds" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7fa9d8"/><stop offset=".55" stop-color="#f3b9b6"/><stop offset="1" stop-color="#ffe0a8"/></linearGradient>
+<linearGradient id="sea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e9b9a2"/><stop offset=".25" stop-color="#6f8fb5"/><stop offset="1" stop-color="#1d3a5e"/></linearGradient>
+<radialGradient id="dsun"><stop offset="0" stop-color="#fff5d6"/><stop offset=".3" stop-color="#ffd08a" stop-opacity=".8"/><stop offset="1" stop-color="#ffb36b" stop-opacity="0"/></radialGradient>
+<filter id="cb"><feGaussianBlur stdDeviation="8"/></filter>
+</defs>
+<rect width="1280" height="440" fill="url(#ds)"/>
+<g filter="url(#cb)" opacity=".7"><ellipse cx="240" cy="140" rx="200" ry="28" fill="#fbe3e0"/><ellipse cx="900" cy="110" rx="260" ry="24" fill="#f7d3d8"/><ellipse cx="620" cy="220" rx="180" ry="14" fill="#fff0da"/></g>
+<circle cx="520" cy="440" r="240" fill="url(#dsun)"/>
+<path d="M455 440 A65 65 0 0 1 585 440Z" fill="#fff2cc"/>
+<rect y="440" width="1280" height="280" fill="url(#sea)"/>
+<rect x="470" y="446" width="100" height="4" rx="2" fill="#fff0c8" opacity=".8"/><rect x="490" y="462" width="60" height="3" rx="1.5" fill="#fff0c8" opacity=".6"/><rect x="500" y="478" width="40" height="3" rx="1.5" fill="#fff0c8" opacity=".45"/>
+${waves}
+<g transform="translate(860 470)">
+<path d="M-70 40 L80 40 L55 62 L-50 62Z" fill="#2a2a3c"/>
+<path d="M0 36 L0 -110 L70 30Z" fill="#f6efe6"/>
+<path d="M-6 36 L-6 -90 L-62 30Z" fill="#e9ddd0"/>
+<rect x="-3" y="-112" width="4" height="150" fill="#2a2a3c"/>
+<path d="M-70 64 q75 10 150 0" stroke="#ffffff" stroke-width="2" opacity=".35" fill="none"/>
+</g>
+<g stroke="#3b3550" stroke-width="2.4" fill="none" stroke-linecap="round"><path d="M200 220 q10 -10 20 0 q10 -10 20 0"/><path d="M260 190 q8 -8 16 0 q8 -8 16 0"/><path d="M1040 260 q9 -9 18 0 q9 -9 18 0"/></g>
+</svg>`;
+}
+
+// ---------------------------------------------------------------- image studio
+const imgState = { svg: "", W: 1280, H: 720, items: [], current: -1 };
+let imgCtl = null;
+function addToGallery(svg, W, H, title) {
+  imgState.items.push({ svg, W, H, title });
+  const i = imgState.items.length - 1;
+  const b = document.createElement("button"); b.type = "button"; b.title = title;
+  const im = document.createElement("img"); im.alt = title; im.src = svgUrl(svg);
+  b.appendChild(im); b.onclick = () => showImage(i);
+  $("#gallery").appendChild(b);
+  showImage(i);
+}
+function showImage(i) {
+  const it = imgState.items[i]; if (!it) return;
+  imgState.current = i; Object.assign(imgState, { svg: it.svg, W: it.W, H: it.H });
+  $("#imgOut").src = svgUrl(it.svg);
+  const cap = $("#imgCap"); cap.textContent = "";
+  if (i === 0) { const b = document.createElement("b"); b.textContent = "نمونه: "; cap.append(b); }
+  cap.append(it.title);
+  [...$("#gallery").children].forEach((c, k) => c.setAttribute("aria-current", String(k === i)));
+}
+$("#imgForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const subject = $("#imgPrompt").value.trim();
+  if (!subject) { $("#imgPrompt").focus(); return; }
+  if (!needClaude() || imgCtl) return;
+  const [W, H] = RATIOS[$("#imgRatio").dataset.value] || RATIOS["16:9"];
+  imgCtl = new AbortController();
+  $("#imgGo").disabled = true; $("#imgBusy").hidden = false; $("#imgMsg").textContent = ""; $("#imgMsg").className = "status-line";
+  $("#imgBusyText").textContent = "Claude در حال فکر کردن است…"; $("#imgBar").style.width = "4%";
+  try {
+    const svg = await drawSvg(subject, $("#imgStyle").dataset.value, W, H, imgCtl.signal, (n) => {
+      $("#imgBusyText").textContent = "Claude در حال کشیدن است…";
+      $("#imgBar").style.width = Math.min(96, 6 + n / 160) + "%";
+    }, $("#imgHQ").checked ? "complex" : undefined);
+    addToGallery(svg, W, H, subject);
+  } catch (err) {
+    if (!(err && err.code === "cancelled")) { $("#imgMsg").textContent = errText(err); $("#imgMsg").className = "status-line err"; }
+  } finally {
+    imgCtl = null; $("#imgGo").disabled = false; $("#imgBusy").hidden = true;
+  }
+});
+$("#imgStop").onclick = () => imgCtl && imgCtl.abort();
+$("#imgSvg").onclick = () => save("negarestan.svg", imgState.svg, $("#imgMsg"));
+$("#imgPng").onclick = async () => {
+  const scale = Math.min(2, 2560 / Math.max(imgState.W, imgState.H));
+  const cv = document.createElement("canvas"); cv.width = Math.round(imgState.W * scale); cv.height = Math.round(imgState.H * scale);
+  try {
+    const img = await loadImg(imgState.svg);
+    cv.getContext("2d").drawImage(img, 0, 0, cv.width, cv.height);
+    const blob = await new Promise((r) => cv.toBlob(r, "image/png"));
+    if (!blob) throw 0;
+    save("negarestan.png", blob, $("#imgMsg"));
+  } catch (err) { $("#imgMsg").textContent = "ساخت PNG ممکن نشد. SVG را دانلود کن."; }
+};
+
+// ---------------------------------------------------------------- music engine (Web Audio)
+const INSTRUMENTS = ["piano", "epiano", "strings", "pad", "choir", "bass", "guitar", "santur", "tar", "harp", "ney", "flute", "bell", "marimba", "drums"];
+const INST_FA = { piano: "پیانو", epiano: "پیانوی الکتریک", strings: "زهی‌ها", pad: "پد", choir: "کر", bass: "باس", guitar: "گیتار", santur: "سنتور", tar: "تار", harp: "چنگ", ney: "نی", flute: "فلوت", bell: "زنگ", marimba: "ماریمبا", drums: "ضرب" };
+const REVERB = { piano: .3, epiano: .28, strings: .45, pad: .5, choir: .5, bass: .04, guitar: .3, santur: .38, tar: .3, harp: .42, ney: .48, flute: .42, bell: .5, marimba: .3, drums: .12 };
+const COLORS = ["#33bdb5", "#e2b45f", "#e66a86", "#8492f7", "#66c06c", "#c784de", "#f0904f", "#55a8e3", "#d8d35a", "#9fb3bd"];
+const hz = (m) => 440 * Math.pow(2, (m - 69) / 12);
+function toMidi(p) {
+  if (typeof p === "number" && isFinite(p)) return Math.round(p);
+  const m = String(p).trim().match(/^([A-Ga-g])([#b]?)(-?\d)$/);
+  if (!m) return null;
+  return 12 * (+m[3] + 1) + { c: 0, d: 2, e: 4, f: 5, g: 7, a: 9, b: 11 }[m[1].toLowerCase()] + (m[2] === "#" ? 1 : m[2] === "b" ? -1 : 0);
+}
+function expand(song) {
+  const bpm = clamp(+song.bpm || 90, 40, 200), spb = 60 / bpm;
+  const tracks = [], notes = []; let total = 0;
+  (Array.isArray(song.tracks) ? song.tracks : []).slice(0, 10).forEach((tr, ti) => {
+    const inst = INSTRUMENTS.includes(tr && tr.instrument) ? tr.instrument : "piano";
+    tracks.push({ instrument: inst, volume: clamp(tr.volume == null ? .7 : +tr.volume || 0, 0, 1), pan: clamp(+tr.pan || 0, -1, 1) });
+    for (const part of Array.isArray(tr.parts) ? tr.parts : []) {
+      const ns = Array.isArray(part && part.notes) ? part.notes.filter(Array.isArray) : [];
+      const start = Math.max(0, +part.start || 0);
+      const rep = clamp(Math.round(+part.repeat || 1), 1, 64);
+      const len = +part.length > 0 ? +part.length : Math.max(1, ...ns.map((n) => (+n[1] || 0) + (+n[2] || 0)));
+      for (let r = 0; r < rep && notes.length < 6000; r++) {
+        for (const n of ns) {
+          const pitch = inst === "drums" ? String(n[0]).toLowerCase() : toMidi(n[0]);
+          if (pitch == null || (inst !== "drums" && (pitch < 12 || pitch > 120))) continue;
+          const time = (start + r * len + (+n[1] || 0)) * spb;
+          if (time > 150) continue;
+          const dur = clamp((+n[2] || .5) * spb, .05, 20);
+          notes.push({ track: ti, inst, pitch, time, dur, vel: clamp(+n[3] || .7, .05, 1) });
+          total = Math.max(total, time + dur);
+        }
+      }
+    }
+  });
+  notes.sort((a, b) => a.time - b.time);
+  return { bpm, tracks, notes, total, title: String(song.title || "") };
+}
+let NOISE = null;
+function noiseBuf(sr) {
+  if (!NOISE || NOISE.sampleRate !== sr) { NOISE = new AudioBuffer({ length: sr, sampleRate: sr, numberOfChannels: 1 }); const d = NOISE.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
+  return NOISE;
+}
+function noise(c, t, dur) { const s = c.createBufferSource(); s.buffer = noiseBuf(c.sampleRate); s.loop = true; s.start(t); s.stop(t + dur); return s; }
+function envGain(c, t, peak, a, hold, rel) {
+  const g = c.createGain(); const h = t + Math.max(a, hold);
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(peak, t + a); g.gain.setValueAtTime(peak, h); g.gain.linearRampToValueAtTime(0, h + rel);
+  return g;
+}
+function vibrato(c, t, rate, cents, delay) {
+  const l = c.createOscillator(); l.frequency.value = rate;
+  const g = c.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(cents, t + delay + .01);
+  l.connect(g); l.start(t); return { lfo: l, out: g };
+}
+// Karplus-Strong plucked strings: santur, tar, guitar, harp
+const KS_SET = { santur: { t60: 3.4, soft: 0, course: 2, len: 4 }, harp: { t60: 2.6, soft: 2, course: 1, len: 3.5 }, guitar: { t60: 2.3, soft: 1, course: 1, len: 3 }, tar: { t60: 1.8, soft: 0, course: 2, len: 2.6 } };
+const KS = new Map();
+function ksBuffer(sr, inst, midi) {
+  const key = inst + midi + ":" + sr; if (KS.has(key)) return KS.get(key);
+  const o = KS_SET[inst], len = Math.floor(sr * o.len);
+  const b = new AudioBuffer({ length: len, sampleRate: sr, numberOfChannels: 1 }); const out = b.getChannelData(0);
+  for (let k = 0; k < o.course; k++) {
+    const f = hz(midi) * (1 + k * .0024), N = Math.max(2, Math.round(sr / f)), y = new Float32Array(len);
+    for (let i = 0; i < N; i++) y[i] = Math.random() * 2 - 1;
+    for (let s = 0; s < o.soft; s++) for (let i = 1; i < N; i++) y[i] = (y[i] + y[i - 1]) * .5;
+    const d = Math.pow(.001, 1 / (o.t60 * f));
+    y[N] = d * y[0];
+    for (let i = N + 1; i < len; i++) y[i] = d * .5 * (y[i - N] + y[i - N - 1]);
+    for (let i = 0; i < len; i++) out[i] += y[i] * .55 / o.course;
+  }
+  KS.set(key, b); return b;
+}
+function playPluck(c, out, n) {
+  const s = c.createBufferSource(); s.buffer = ksBuffer(c.sampleRate, n.inst, n.pitch);
+  const full = s.buffer.duration, ring = n.inst === "tar" || n.inst === "guitar" ? Math.min(full - .2, n.dur + .45) : full - .2;
+  const g = c.createGain(); g.gain.setValueAtTime(n.vel, n.time); g.gain.setValueAtTime(n.vel, n.time + ring); g.gain.linearRampToValueAtTime(0, n.time + ring + .18);
+  let node = s;
+  if (n.inst === "tar") { const pk = c.createBiquadFilter(); pk.type = "peaking"; pk.frequency.value = 1900; pk.Q.value = 1.1; pk.gain.value = 7; s.connect(pk); node = pk; }
+  node.connect(g); g.connect(out); s.start(n.time); s.stop(n.time + full);
+}
+function playPiano(c, out, n) {
+  const f = hz(n.pitch), t = n.time, T = Math.max(.7, 3.4 - (n.pitch - 48) * .045);
+  const g = c.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(n.vel * .55, t + .005); g.gain.setTargetAtTime(0, t + .005, T / 4); g.gain.setTargetAtTime(0, t + n.dur, .09);
+  const lp = c.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.setValueAtTime(Math.min(14000, f * 9 * (.5 + n.vel)), t); lp.frequency.setTargetAtTime(f * 2.6, t, T / 3);
+  lp.connect(g); g.connect(out);
+  [[1, 1, "triangle"], [2, .5, "sine"], [3, .22, "sine"], [4, .1, "sine"]].forEach(([k, a, type]) => {
+    const o = c.createOscillator(); o.type = type; o.frequency.value = f * k * (1 + .0003 * k * k);
+    const og = c.createGain(); og.gain.value = a; o.connect(og); og.connect(lp); o.start(t); o.stop(t + n.dur + .7);
+  });
+}
+function playFM(c, out, n, ratio, index, idxDecay, ampDecay, peak) {
+  const f = hz(n.pitch), t = n.time, end = t + n.dur + ampDecay * 3;
+  const car = c.createOscillator(); car.frequency.value = f;
+  const mod = c.createOscillator(); mod.frequency.value = f * ratio;
+  const mg = c.createGain(); mg.gain.setValueAtTime(f * index * n.vel, t); mg.gain.setTargetAtTime(f * index * .08, t, idxDecay);
+  mod.connect(mg); mg.connect(car.frequency);
+  const g = c.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(n.vel * peak, t + .004); g.gain.setTargetAtTime(0, t + .004, ampDecay); g.gain.setTargetAtTime(0, t + n.dur, Math.min(ampDecay, .15));
+  car.connect(g); g.connect(out); car.start(t); mod.start(t); car.stop(end); mod.stop(end);
+}
+function playMarimba(c, out, n) {
+  const f = hz(n.pitch), t = n.time;
+  [[1, 1, .45], [4, .22, .08]].forEach(([k, a, d]) => {
+    const o = c.createOscillator(); o.frequency.value = f * k;
+    const g = c.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(n.vel * .55 * a, t + .003); g.gain.setTargetAtTime(0, t + .003, d / 3);
+    o.connect(g); g.connect(out); o.start(t); o.stop(t + d * 4 + .1);
+  });
+}
+const SUSTAIN = {
+  strings: { det: [-7, 7], cut: 2400, a: .22, r: .5, vib: [5, 7, .3] },
+  pad: { det: [-12, 0, 12], cut: 1100, a: .7, r: 1.2, vib: [.3, 4, 0] },
+  choir: { det: [-6, 6], cut: 0, a: .35, r: .6, vib: [5.5, 12, .25] },
+};
+function playSustain(c, out, n) {
+  const cfg = SUSTAIN[n.inst], f = hz(n.pitch), t = n.time, end = t + Math.max(cfg.a, n.dur) + cfg.r + .05;
+  const g = envGain(c, t, n.vel * .5 / cfg.det.length, cfg.a, n.dur, cfg.r); g.connect(out);
+  let head;
+  if (n.inst === "choir") {
+    head = c.createGain();
+    [[730, 7, 1], [1090, 9, .6], [2440, 11, .25]].forEach(([fr, q, a]) => { const b = c.createBiquadFilter(); b.type = "bandpass"; b.frequency.value = fr; b.Q.value = q; const bg = c.createGain(); bg.gain.value = a * 3.2; head.connect(b); b.connect(bg); bg.connect(g); });
+  } else { head = c.createBiquadFilter(); head.type = "lowpass"; head.frequency.value = cfg.cut; head.Q.value = .6; head.connect(g); }
+  const v = vibrato(c, t, cfg.vib[0], cfg.vib[1], cfg.vib[2]);
+  cfg.det.forEach((d) => { const o = c.createOscillator(); o.type = "sawtooth"; o.frequency.value = f; o.detune.value = d; v.out.connect(o.detune); o.connect(head); o.start(t); o.stop(end); });
+  v.lfo.stop(end);
+}
+function playWind(c, out, n) {
+  const ney = n.inst === "ney", f = hz(n.pitch), t = n.time, a = ney ? .12 : .06, end = t + Math.max(a, n.dur) + .45;
+  const g = envGain(c, t, n.vel * .42, a, n.dur, ney ? .26 : .15); g.connect(out);
+  const v = vibrato(c, t, ney ? 4.6 : 5.2, ney ? 14 : 9, .25);
+  const o = c.createOscillator(); o.frequency.value = f; v.out.connect(o.detune);
+  if (ney) { o.detune.setValueAtTime(-55, t); o.detune.linearRampToValueAtTime(0, t + .12); }
+  o.connect(g);
+  const o2 = c.createOscillator(); o2.type = "triangle"; o2.frequency.value = f * 2; v.out.connect(o2.detune);
+  const g2 = c.createGain(); g2.gain.value = ney ? .12 : .06; o2.connect(g2); g2.connect(g);
+  const nz = noise(c, t, end - t), bp = c.createBiquadFilter(); bp.type = "bandpass"; bp.frequency.value = f * (ney ? 1.5 : 2); bp.Q.value = ney ? 3 : 6;
+  const ng = c.createGain(); ng.gain.value = ney ? .5 : .18; nz.connect(bp); bp.connect(ng); ng.connect(g);
+  o.start(t); o2.start(t); o.stop(end); o2.stop(end); v.lfo.stop(end);
+}
+function playBass(c, out, n) {
+  const f = hz(n.pitch), t = n.time, end = t + n.dur + .2;
+  const g = envGain(c, t, n.vel * .75, .008, n.dur, .12);
+  const lp = c.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.setValueAtTime(950, t); lp.frequency.setTargetAtTime(330, t, .15);
+  lp.connect(g); g.connect(out);
+  const o = c.createOscillator(); o.frequency.value = f; o.connect(lp);
+  const o2 = c.createOscillator(); o2.type = "sawtooth"; o2.frequency.value = f;
+  const g2 = c.createGain(); g2.gain.value = .25; o2.connect(g2); g2.connect(lp);
+  o.start(t); o2.start(t); o.stop(end); o2.stop(end);
+}
+function playDrum(c, out, n) {
+  const t = n.time, vel = n.vel;
+  const perc = (fa, fb, drop, decay, type, amp) => {
+    const o = c.createOscillator(); o.type = type; o.frequency.setValueAtTime(fa, t); o.frequency.exponentialRampToValueAtTime(fb, t + drop);
+    const g = c.createGain(); g.gain.setValueAtTime(vel * amp, t); g.gain.exponentialRampToValueAtTime(.001, t + decay);
+    o.connect(g); g.connect(out); o.start(t); o.stop(t + decay + .02);
+  };
+  const hiss = (type, freq, q, decay, amp, delay = 0) => {
+    const s = noise(c, t + delay, decay + .05), f = c.createBiquadFilter(); f.type = type; f.frequency.value = freq; f.Q.value = q;
+    const g = c.createGain(); g.gain.setValueAtTime(vel * amp, t + delay); g.gain.exponentialRampToValueAtTime(.001, t + delay + decay);
+    s.connect(f); f.connect(g); g.connect(out);
+  };
+  switch (n.pitch) {
+    case "kick": perc(150, 45, .12, .45, "sine", 1.2); break;
+    case "snare": perc(200, 140, .05, .12, "triangle", .5); hiss("highpass", 1200, .7, .2, .6); break;
+    case "openhat": hiss("highpass", 7000, .8, .3, .3); break;
+    case "clap": [0, .012, .024].forEach((d) => hiss("bandpass", 1400, 1.5, .09, .7, d)); break;
+    case "tom": perc(180, 90, .2, .35, "sine", .9); break;
+    case "rim": perc(900, 800, .01, .04, "square", .25); break;
+    case "dum": perc(110, 62, .15, .5, "sine", 1.1); hiss("lowpass", 400, 1, .12, .4); break;
+    case "tak": perc(420, 380, .02, .09, "sine", .45); hiss("bandpass", 2600, 2, .07, .5); break;
+    case "daf": perc(90, 70, .1, .3, "sine", .6); hiss("bandpass", 3500, 1, .25, .35); break;
+    case "shaker": hiss("highpass", 6000, 1, .08, .25); break;
+    default: hiss("highpass", 7500, .8, .05, .35);
+  }
+}
+function playNote(c, out, n) {
+  switch (n.inst) {
+    case "drums": return playDrum(c, out, n);
+    case "santur": case "tar": case "guitar": case "harp": return playPluck(c, out, n);
+    case "epiano": return playFM(c, out, n, 1, 1.6, .25, .9, .5);
+    case "bell": return playFM(c, out, n, 3.5, 3, .8, 1.4, .35);
+    case "marimba": return playMarimba(c, out, n);
+    case "strings": case "pad": case "choir": return playSustain(c, out, n);
+    case "ney": case "flute": return playWind(c, out, n);
+    case "bass": return playBass(c, out, n);
+    default: return playPiano(c, out, n);
+  }
+}
+function impulse(c, sec) {
+  const len = Math.floor(c.sampleRate * sec), b = c.createBuffer(2, len, c.sampleRate);
+  for (let ch = 0; ch < 2; ch++) { const d = b.getChannelData(ch); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 3.2) * .5; }
+  return b;
+}
+async function renderSong(song) {
+  const ev = expand(song);
+  if (!ev.notes.length) throw { code: "bad_output" };
+  const sr = 44100, total = Math.min(ev.total + 2.5, 152);
+  const c = new OfflineAudioContext(2, Math.ceil(total * sr), sr);
+  const comp = c.createDynamicsCompressor(); comp.threshold.value = -14; comp.ratio.value = 3; comp.attack.value = .01; comp.release.value = .2;
+  comp.connect(c.destination);
+  const conv = c.createConvolver(); conv.buffer = impulse(c, 2.6); conv.connect(comp);
+  const outs = ev.tracks.map((tr) => {
+    const g = c.createGain(); g.gain.value = tr.volume;
+    const p = c.createStereoPanner(); p.pan.value = tr.pan; g.connect(p); p.connect(comp);
+    const s = c.createGain(); s.gain.value = REVERB[tr.instrument]; p.connect(s); s.connect(conv);
+    return g;
+  });
+  for (const n of ev.notes) if (n.time < total - .3) playNote(c, outs[n.track], n);
+  const buffer = await c.startRendering();
+  let peak = 0;
+  for (let ch = 0; ch < buffer.numberOfChannels; ch++) { const d = buffer.getChannelData(ch); for (let i = 0; i < d.length; i++) { const v = Math.abs(d[i]); if (v > peak) peak = v; } }
+  if (peak > 0) { const k = .9 / peak; for (let ch = 0; ch < buffer.numberOfChannels; ch++) { const d = buffer.getChannelData(ch); for (let i = 0; i < d.length; i++) d[i] *= k; } }
+  return { buffer, ev };
+}
+
+const GENRE_EN = {
+  persian: "Persian traditional music: use a dastgah such as Shur, Homayoun, Segah or Chahargah approximated in 12-tone equal temperament; santur or tar for the melody, ney for long phrases, tombak rhythm (drums with dum/tak), gentle strings or pad drone",
+  pop: "modern pop: catchy melody, I-V-vi-IV style progression or similar, epiano or piano, bass, kick/snare/hat groove",
+  cinematic: "cinematic score: strings, choir, piano, swelling dynamics, emotional melody, toms for drama",
+  lofi: "lo-fi hip hop: jazzy epiano chords (7ths, 9ths), mellow bass, laid-back swung drums, soft melody",
+  piano: "calm solo piano with a little strings pad: expressive melody, rich left-hand harmony",
+  electronic: "melodic electronic: pad, bell or marimba arpeggios, bass, four-on-the-floor kick, claps, hats",
+};
+function songPrompt(desc, genre, secs) {
+  return [
+    "You are a gifted composer. Compose an original instrumental piece.",
+    "Request (may be in Persian): " + (desc || "a beautiful piece"),
+    "Genre and colour: " + genre + ".",
+    `Target length: about ${secs} seconds. Choose a bpm, then make the total length in beats about ${secs} * bpm / 60.`,
+    'Reply with only JSON in exactly this shape: {"title": "a short title in the language of the request", "bpm": 60-140, "tracks": [{"instrument": "...", "volume": 0.1-1, "pan": -1..1, "parts": [{"start": beat where this part begins, "repeat": times it plays back to back, "length": beats per repetition, "notes": [[pitch, beat, duration, velocity], ...]}]}]}',
+    "instrument is one of: " + INSTRUMENTS.join(", ") + ". Use 3 to 6 tracks.",
+    "pitch is a MIDI number (60 = middle C) for melodic instruments. For drums use names: kick, snare, hat, openhat, clap, tom, rim, shaker, dum, tak, daf (dum and tak are tombak strokes). beat and duration are in beats, relative to the part. velocity is 0.1 to 1.",
+    "Write real music: a memorable melody with phrases, answers and variation; harmony that supports it; a bass line; a rhythm that fits. Shape it with an intro, a main section, a varied return and a clear ending. Vary velocities so it breathes like a human performance.",
+    "Use parts with repeat to keep the JSON compact (under 12000 characters).",
+  ].join("\n");
+}
+async function composeSong(desc, genreKey, secs, signal, onProgress) {
+  const song = await sample.json(songPrompt(desc, GENRE_EN[genreKey] || GENRE_EN.persian, secs), {
+    cache: false, signal, onText: ({ text }) => onProgress && onProgress(text.length),
+  });
+  if (!song || !Array.isArray(song.tracks)) throw { code: "bad_output" };
+  return song;
+}
+
+const EXAMPLE_SONG = {
+  title: "نسیم شور", bpm: 84,
+  tracks: [
+    { instrument: "santur", volume: .85, pan: -.15, parts: [
+      { start: 8, repeat: 2, length: 16, notes: [[69, 0, .5, .8], [70, .5, .5, .55], [69, 1, .5, .7], [67, 1.5, .5, .55], [65, 2, 1, .8], [63, 3, .5, .6], [62, 3.5, .5, .55], [63, 4, 1.5, .8], [65, 5.5, .5, .6], [67, 6, 2, .85],
+        [74, 8, .5, .8], [72, 8.5, .5, .6], [70, 9, .5, .7], [69, 9.5, .5, .55], [70, 10, 1, .8], [69, 11, .5, .6], [67, 11.5, .5, .55], [65, 12, 1, .7], [63, 13, 1, .7], [62, 14, 2, .9]] },
+      { start: 40, repeat: 1, length: 4, notes: [[62, 0, 4, .9], [57, 0, 4, .6]] }] },
+    { instrument: "ney", volume: .55, pan: .2, parts: [
+      { start: 0, repeat: 1, length: 8, notes: [[62, 0, 3, .6], [65, 3, 1, .5], [63, 4, 4, .6]] },
+      { start: 24, repeat: 1, length: 16, notes: [[69, 0, 4, .5], [67, 4, 4, .45], [65, 8, 4, .45], [62, 12, 4, .5]] },
+      { start: 40, repeat: 1, length: 4, notes: [[62, 0, 4, .55]] }] },
+    { instrument: "pad", volume: .35, pan: 0, parts: [{ start: 0, repeat: 5, length: 8, notes: [[50, 0, 8, .5], [57, 0, 8, .4], [62, 0, 4, .35], [60, 4, 4, .35]] }] },
+    { instrument: "bass", volume: .55, pan: 0, parts: [{ start: 8, repeat: 4, length: 8, notes: [[38, 0, 1.5, .8], [38, 2, .5, .6], [45, 3, 1, .6], [39, 4, 1.5, .7], [38, 6, 2, .7]] }] },
+    { instrument: "drums", volume: .7, pan: .1, parts: [{ start: 8, repeat: 8, length: 4, notes: [["dum", 0, .5, .9], ["tak", 1, .25, .55], ["tak", 1.5, .25, .45], ["dum", 2, .5, .75], ["tak", 3, .25, .6], ["tak", 3.5, .25, .7]] }] },
+  ],
+};
+
+// ---------------------------------------------------------------- audio playback
+let AC = null;
+function audio() { if (!AC) AC = new (window.AudioContext || window.webkitAudioContext)(); if (AC.state === "suspended") AC.resume(); return AC; }
+const PLAY_ICON = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>';
+const PAUSE_ICON = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7 5h4v14H7zM13 5h4v14h-4z"/></svg>';
+function pickType(list) { return window.MediaRecorder ? list.find((t) => MediaRecorder.isTypeSupported(t)) || "" : null; }
+
+const song = { ev: expand(EXAMPLE_SONG), buffer: null, src: null, t0: 0, offset: 0, playing: false, rendering: null };
+function songTime() { return song.playing ? AC.currentTime - song.t0 : song.offset; }
+function songLength() { return song.buffer ? song.buffer.duration : song.ev.total + 2.5; }
+async function ensureSongBuffer() {
+  if (song.buffer) return song.buffer;
+  if (!song.rendering) song.rendering = renderSong(song.source || EXAMPLE_SONG).then((r) => { song.buffer = r.buffer; song.rendering = null; return r.buffer; });
+  return song.rendering;
+}
+function stopSong() {
+  if (song.src) { song.src.onended = null; try { song.src.stop(); } catch (e) {} song.src = null; }
+  if (song.playing) song.offset = songTime();
+  song.playing = false; $("#songPlay").innerHTML = PLAY_ICON; $("#songPlay").setAttribute("aria-label", "پخش");
+}
+async function playSong(from) {
+  film.pause();
+  const c = audio();
+  $("#musMsg").textContent = song.buffer ? "" : "در حال آماده کردن سازها…";
+  const buf = await ensureSongBuffer();
+  $("#musMsg").textContent = "";
+  stopSong();
+  const s = c.createBufferSource(); s.buffer = buf; s.connect(c.destination);
+  song.offset = clamp(from == null ? song.offset : from, 0, buf.duration - .05);
+  if (song.offset >= buf.duration - .1) song.offset = 0;
+  s.start(0, song.offset); song.t0 = c.currentTime - song.offset; song.src = s; song.playing = true;
+  s.onended = () => { song.playing = false; song.offset = 0; song.src = null; $("#songPlay").innerHTML = PLAY_ICON; };
+  $("#songPlay").innerHTML = PAUSE_ICON; $("#songPlay").setAttribute("aria-label", "توقف");
+  tickSong();
+}
+function tickSong() {
+  const t = songTime(), L = songLength();
+  $("#songTime").textContent = fmt(t) + " / " + fmt(L);
+  if (!seeking.song) $("#songSeek").value = Math.round(t / L * 1000);
+  drawRoll(t);
+  if (song.playing) requestAnimationFrame(tickSong);
+}
+const seeking = { song: false, film: false };
+$("#songPlay").onclick = () => song.playing ? stopSong() : playSong();
+$("#songSeek").addEventListener("input", () => { seeking.song = true; const t = $("#songSeek").value / 1000 * songLength(); $("#songTime").textContent = fmt(t) + " / " + fmt(songLength()); drawRoll(t); });
+$("#songSeek").addEventListener("change", () => { seeking.song = false; const t = $("#songSeek").value / 1000 * songLength(); if (song.playing) playSong(t); else { song.offset = t; tickSong(); } });
+
+function drawRoll(t = songTime()) {
+  const cv = $("#roll"); if (!cv.clientWidth) return;
+  const dpr = window.devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight;
+  if (cv.width !== Math.round(W * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
+  const x = cv.getContext("2d"); x.setTransform(dpr, 0, 0, dpr, 0, 0); x.clearRect(0, 0, W, H);
+  const ev = song.ev, L = Math.max(1, songLength());
+  const mel = ev.notes.filter((n) => n.inst !== "drums");
+  const lo = Math.min(...mel.map((n) => n.pitch), 48) - 1, hi = Math.max(...mel.map((n) => n.pitch), 72) + 1;
+  const drumH = ev.notes.some((n) => n.inst === "drums") ? 26 : 0, top = 8, bottom = H - 8 - drumH;
+  x.strokeStyle = "rgba(255,255,255,.06)"; x.lineWidth = 1;
+  const barSec = 4 * 60 / ev.bpm;
+  for (let s = 0; s < L; s += barSec) { const gx = s / L * W; x.beginPath(); x.moveTo(gx, 0); x.lineTo(gx, H); x.stroke(); }
+  for (const n of ev.notes) {
+    const nx = n.time / L * W, nw = Math.max(2, n.dur / L * W);
+    const y = n.inst === "drums" ? H - 6 - drumH + 4 + (n.pitch.length % 3) * 6 : bottom - (n.pitch - lo) / (hi - lo) * (bottom - top);
+    x.globalAlpha = n.time <= t ? 1 : .45;
+    x.fillStyle = COLORS[n.track % COLORS.length];
+    x.fillRect(nx, y - 2, n.inst === "drums" ? 3 : nw, n.inst === "drums" ? 4 : 5);
+  }
+  x.globalAlpha = 1;
+  const px = t / L * W; x.fillStyle = "#ffffff"; x.fillRect(px - 1, 0, 2, H);
+}
+function setLegend() {
+  const lg = $("#legend"); lg.textContent = "";
+  song.ev.tracks.forEach((tr, i) => { const s = document.createElement("span"); s.style.setProperty("--c", COLORS[i % COLORS.length]); s.textContent = INST_FA[tr.instrument]; lg.appendChild(s); });
+}
+
+let musCtl = null;
+$("#musForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  if (!needClaude() || musCtl) return;
+  const desc = $("#musPrompt").value.trim(), secs = +$("#musLen").value;
+  musCtl = new AbortController();
+  $("#musGo").disabled = true; $("#musBusy").hidden = false; $("#musMsg").textContent = ""; $("#musMsg").className = "status-line";
+  $("#musBusyText").textContent = "Claude در حال فکر کردن است…"; $("#musBar").style.width = "4%";
+  try {
+    const src = await composeSong(desc, $("#musGenre").dataset.value, secs, musCtl.signal, (n) => {
+      $("#musBusyText").textContent = "Claude در حال نوشتن نت‌هاست…"; $("#musBar").style.width = Math.min(85, 5 + n / 100) + "%";
+    });
+    $("#musBusyText").textContent = "سازها در حال نواختن…"; $("#musBar").style.width = "92%";
+    const r = await renderSong(src);
+    stopSong();
+    Object.assign(song, { source: src, ev: r.ev, buffer: r.buffer, offset: 0 });
+    $("#songTitle").textContent = r.ev.title || "آهنگ تازه";
+    setLegend(); tickSong();
+    playSong(0);
+  } catch (err) {
+    if (!(err && err.code === "cancelled")) { $("#musMsg").textContent = errText(err); $("#musMsg").className = "status-line err"; }
+  } finally { musCtl = null; $("#musGo").disabled = false; $("#musBusy").hidden = true; }
+});
+$("#musStop").onclick = () => musCtl && musCtl.abort();
+$("#musLen").addEventListener("input", () => { $("#musLenOut").textContent = fa($("#musLen").value) + " ثانیه"; });
+
+let exporting = false;
+$("#songExport").onclick = async () => {
+  if (exporting) return;
+  const type = pickType(["audio/mp4;codecs=mp4a.40.2", "audio/webm;codecs=opus", "audio/webm", "audio/mp4"]);
+  if (type === null) { $("#musMsg").textContent = "این مرورگر نمی‌تواند فایل صوتی بسازد."; return; }
+  exporting = true; stopSong(); film.pause();
+  const c = audio(), buf = await ensureSongBuffer();
+  const dest = c.createMediaStreamDestination(), s = c.createBufferSource(); s.buffer = buf; s.connect(dest); s.connect(c.destination);
+  const rec = new MediaRecorder(dest.stream, type ? { mimeType: type, audioBitsPerSecond: 192000 } : {});
+  const chunks = []; rec.ondataavailable = (e) => e.data.size && chunks.push(e.data);
+  const stopped = new Promise((r) => (rec.onstop = r));
+  rec.start(500); s.start();
+  const t0 = c.currentTime;
+  const iv = setInterval(() => { $("#musMsg").textContent = "در حال ضبط فایل: " + fa(Math.round((c.currentTime - t0) / buf.duration * 100)) + "٪"; }, 300);
+  await new Promise((r) => (s.onended = r));
+  clearInterval(iv); rec.stop(); await stopped;
+  const mime = rec.mimeType || type || "audio/webm";
+  await save((song.ev.title || "negarestan") + (mime.includes("mp4") ? ".mp4" : ".webm"), new Blob(chunks, { type: mime }), $("#musMsg"));
+  exporting = false;
+};
+
+// ---------------------------------------------------------------- film (canvas player)
+const CAMERAS = ["zoom-in", "zoom-out", "pan-left", "pan-right", "pan-up", "pan-down"];
+const EFFECTS = ["none", "rain", "snow", "stars", "fireflies", "fog", "sunrays", "leaves", "bubbles", "sparks"];
+const XF = .9;
+const film = {
+  scenes: [], title: "", total: 0, t: 0, playing: false, t0: 0, src: null, buffer: null, raf: 0,
+  cv: $("#film"), ctx: $("#film").getContext("2d"),
+  load(story, imgs, buffer) {
+    this.pause();
+    let at = 0;
+    this.scenes = story.scenes.map((s, i) => { const sc = { ...s, img: imgs[i], start: at, parts: particles(s.effect, i + 3) }; at += s.seconds; return sc; });
+    this.total = at; this.title = story.title || ""; this.buffer = buffer || null; this.t = 0;
+    const strip = $("#sceneStrip"); strip.textContent = "";
+    this.scenes.forEach((s, i) => { const b = document.createElement("button"); b.type = "button"; b.title = s.caption || "صحنهٔ " + fa(i + 1); const im = document.createElement("img"); im.src = s.img.src; im.alt = b.title; b.appendChild(im); b.onclick = () => this.seek(s.start + .05); strip.appendChild(b); });
+    this.draw(0); this.ui();
+  },
+  time() { return this.playing ? (this.src ? AC.currentTime - this.t0 : (performance.now() - this.t0) / 1000) : this.t; },
+  play(dest) {
+    stopSong();
+    if (this.t >= this.total - .05) this.t = 0;
+    const c = audio();
+    if (this.buffer) {
+      const s = c.createBufferSource(); s.buffer = this.buffer; s.connect(c.destination); if (dest) s.connect(dest);
+      s.start(0, Math.min(this.t, this.buffer.duration - .01)); this.src = s; this.t0 = c.currentTime - this.t;
+    } else { this.src = null; this.t0 = performance.now() - this.t * 1000; }
+    this.playing = true; $("#filmPlay").innerHTML = PAUSE_ICON; $("#filmPlay").setAttribute("aria-label", "توقف");
+    const loop = () => {
+      const t = this.time();
+      if (t >= this.total) { this.pause(); this.t = this.total; this.draw(this.total - .001); this.ui(); if (this.onEnd) this.onEnd(); return; }
+      this.draw(t); this.ui(t); this.raf = requestAnimationFrame(loop);
+    };
+    this.raf = requestAnimationFrame(loop);
+  },
+  pause() {
+    if (!this.playing) return;
+    this.t = this.time(); this.playing = false; cancelAnimationFrame(this.raf);
+    if (this.src) { try { this.src.stop(); } catch (e) {} this.src = null; }
+    $("#filmPlay").innerHTML = PLAY_ICON; $("#filmPlay").setAttribute("aria-label", "پخش");
+  },
+  seek(t) { const was = this.playing; this.pause(); this.t = clamp(t, 0, this.total); this.draw(this.t); this.ui(); if (was) this.play(); },
+  ui(t = this.t) { $("#filmTime").textContent = fmt(t) + " / " + fmt(this.total); if (!seeking.film) $("#filmSeek").value = Math.round(t / Math.max(.01, this.total) * 1000); },
+  draw(t) {
+    const x = this.ctx, W = 1280, H = 720, sc = this.scenes;
+    x.globalAlpha = 1; x.fillStyle = "#000"; x.fillRect(0, 0, W, H);
+    if (!sc.length) return;
+    let i = sc.findIndex((s) => t < s.start + s.seconds); if (i < 0) i = sc.length - 1;
+    const cur = sc[i], next = sc[i + 1];
+    drawShot(x, cur, (t - cur.start) / cur.seconds, 1, t);
+    const xs = cur.start + cur.seconds - XF;
+    if (next && t > xs) drawShot(x, next, (t - next.start) / next.seconds, (t - xs) / XF, t);
+    const v = x.createRadialGradient(W / 2, H / 2, H * .35, W / 2, H / 2, H * .95);
+    v.addColorStop(0, "rgba(0,0,0,0)"); v.addColorStop(1, "rgba(0,0,0,.45)"); x.globalAlpha = 1; x.fillStyle = v; x.fillRect(0, 0, W, H);
+    const local = t - cur.start, capA = clamp(Math.min((local - .35) / .4, (cur.seconds - XF * .6 - local) / .35), 0, 1);
+    if (cur.caption && capA > 0) drawCaption(x, cur.caption, capA);
+    if (this.title && t < 3.2) {
+      const a = clamp(Math.min((t - .3) / .6, (3.2 - t) / .6), 0, 1);
+      x.globalAlpha = a; x.fillStyle = "#fff"; x.direction = "rtl"; x.textAlign = "center"; x.textBaseline = "middle";
+      x.font = '400 76px Lalezar, Vazirmatn, Tahoma, sans-serif'; x.shadowColor = "rgba(0,0,0,.6)"; x.shadowBlur = 24;
+      x.fillText(this.title, W / 2, H * .42); x.shadowBlur = 0; x.globalAlpha = 1;
+    }
+    const f = clamp(Math.min(t / .6, (this.total - t) / .8), 0, 1);
+    if (f < 1) { x.globalAlpha = 1 - f; x.fillStyle = "#000"; x.fillRect(0, 0, W, H); x.globalAlpha = 1; }
+  },
+};
+function drawShot(x, s, p, alpha, t) {
+  const W = 1280, H = 720, e = clamp(p, 0, 1);
+  let k = 1.12, dx = 0, dy = 0; const ax = (k - 1) * W / 2, ay = (k - 1) * H / 2;
+  switch (s.camera) {
+    case "zoom-in": k = 1.02 + .14 * e; break;
+    case "zoom-out": k = 1.16 - .14 * e; break;
+    case "pan-left": dx = ax * (1 - 2 * e); break;
+    case "pan-right": dx = -ax * (1 - 2 * e); break;
+    case "pan-up": dy = ay * (1 - 2 * e); break;
+    case "pan-down": dy = -ay * (1 - 2 * e); break;
+  }
+  x.globalAlpha = clamp(alpha, 0, 1);
+  const w = W * k, h = H * k; x.drawImage(s.img, (W - w) / 2 + dx, (H - h) / 2 + dy, w, h);
+  drawEffect(x, s.effect, s.parts, t, x.globalAlpha);
+  x.globalAlpha = 1;
+}
+function particles(effect, seed) {
+  const r = rng(seed * 97), n = { rain: 170, snow: 130, stars: 90, fireflies: 38, leaves: 26, bubbles: 40, sparks: 60, fog: 7, sunrays: 6 }[effect] || 0;
+  return Array.from({ length: n }, () => ({ x: r(), y: r(), s: r(), p: r() }));
+}
+function drawEffect(x, effect, parts, t, alpha) {
+  if (!parts.length) return;
+  const W = 1280, H = 720; x.save();
+  switch (effect) {
+    case "rain":
+      x.globalAlpha = alpha * .55; x.strokeStyle = "#d6e4ff"; x.lineWidth = 1.4; x.beginPath();
+      for (const q of parts) { const y = ((q.y + t * (1.1 + q.s * .7)) % 1) * (H + 60) - 30, X = (q.x * W + y * .12) % W; x.moveTo(X, y); x.lineTo(X + 3, y + 16 + q.s * 16); }
+      x.stroke(); break;
+    case "snow":
+      x.fillStyle = "#ffffff";
+      for (const q of parts) { const y = ((q.y + t * (.04 + q.s * .07)) % 1) * H, X = q.x * W + Math.sin(t * 1.1 + q.p * 6.3) * 22; x.globalAlpha = alpha * (.5 + q.s * .5); x.beginPath(); x.arc(X, y, 1.4 + q.s * 3, 0, 7); x.fill(); }
+      break;
+    case "stars":
+      x.fillStyle = "#fffbe8";
+      for (const q of parts) { x.globalAlpha = alpha * (.25 + .75 * Math.abs(Math.sin(t * (1 + q.s * 2) + q.p * 9))); x.beginPath(); x.arc(q.x * W, q.y * H * .55, .7 + q.s * 1.7, 0, 7); x.fill(); }
+      break;
+    case "fireflies":
+      for (const q of parts) {
+        const X = q.x * W + Math.sin(t * .6 + q.p * 6) * 46, Y = H * (.45 + q.y * .5) + Math.cos(t * .8 + q.p * 5) * 30;
+        const a = alpha * (.3 + .7 * Math.max(0, Math.sin(t * 1.6 + q.p * 12)));
+        const g = x.createRadialGradient(X, Y, 0, X, Y, 14); g.addColorStop(0, `rgba(255,236,140,${a})`); g.addColorStop(1, "rgba(255,220,90,0)");
+        x.globalAlpha = 1; x.fillStyle = g; x.fillRect(X - 14, Y - 14, 28, 28);
+      }
+      break;
+    case "fog":
+      for (const q of parts) {
+        const X = ((q.x + t * (.01 + q.s * .015)) % 1.4 - .2) * W, Y = H * (.5 + q.y * .45), R = 260 + q.s * 220;
+        const g = x.createRadialGradient(X, Y, 0, X, Y, R); g.addColorStop(0, "rgba(235,240,245,.22)"); g.addColorStop(1, "rgba(235,240,245,0)");
+        x.globalAlpha = alpha; x.fillStyle = g; x.fillRect(X - R, Y - R, R * 2, R * 2);
+      }
+      break;
+    case "sunrays":
+      x.globalCompositeOperation = "lighter";
+      for (const q of parts) {
+        const ang = 1.75 + (q.x - .5) * .9 + Math.sin(t * .25 + q.p * 6) * .05;
+        x.globalAlpha = alpha * (.05 + q.s * .07); x.fillStyle = "#fff1c4";
+        x.beginPath(); x.moveTo(W * .82, -40); x.lineTo(W * .82 + Math.cos(ang - .05) * 1500, -40 + Math.sin(ang - .05) * 1500); x.lineTo(W * .82 + Math.cos(ang + .05) * 1500, -40 + Math.sin(ang + .05) * 1500); x.closePath(); x.fill();
+      }
+      break;
+    case "leaves":
+      for (const q of parts) {
+        const y = ((q.y + t * (.06 + q.s * .06)) % 1) * (H + 40) - 20, X = (q.x * W + t * 35 + Math.sin(t + q.p * 6) * 30) % W;
+        x.globalAlpha = alpha * .9; x.fillStyle = q.s > .5 ? "#d9822b" : "#b8452a";
+        x.save(); x.translate(X, y); x.rotate(t * (1 + q.s) + q.p * 6); x.beginPath(); x.ellipse(0, 0, 9, 4, 0, 0, 7); x.fill(); x.restore();
+      }
+      break;
+    case "bubbles":
+      x.strokeStyle = "#e8f6ff"; x.lineWidth = 1.5;
+      for (const q of parts) { const y = H - ((q.y + t * (.05 + q.s * .08)) % 1) * (H + 40), X = q.x * W + Math.sin(t * 1.5 + q.p * 6) * 12; x.globalAlpha = alpha * .5; x.beginPath(); x.arc(X, y, 3 + q.s * 9, 0, 7); x.stroke(); }
+      break;
+    case "sparks":
+      for (const q of parts) { const life = (q.y + t * (.15 + q.s * .2)) % 1, y = H * (1 - life * .8), X = q.x * W + Math.sin(t * 2 + q.p * 6) * 20; x.globalAlpha = alpha * (1 - life); x.fillStyle = q.s > .5 ? "#ffb347" : "#ffd27a"; x.beginPath(); x.arc(X, y, 1.5 + q.s * 2, 0, 7); x.fill(); }
+      break;
+  }
+  x.restore();
+}
+function drawCaption(x, text, a) {
+  const W = 1280, H = 720; x.save();
+  x.font = '700 34px Vazirmatn, Tahoma, sans-serif'; x.direction = "rtl"; x.textAlign = "center"; x.textBaseline = "middle";
+  const words = String(text).split(/\s+/), lines = []; let line = "";
+  for (const w of words) { const test = line ? line + " " + w : w; if (x.measureText(test).width > W * .74 && line) { lines.push(line); line = w; } else line = test; }
+  if (line) lines.push(line);
+  const shown = lines.slice(0, 2), lh = 50, boxW = Math.max(...shown.map((l) => x.measureText(l).width)) + 48, boxH = shown.length * lh + 18, y0 = H - 46 - boxH;
+  x.globalAlpha = a * .62; x.fillStyle = "#000"; x.beginPath(); x.roundRect ? x.roundRect(W / 2 - boxW / 2, y0, boxW, boxH, 14) : x.rect(W / 2 - boxW / 2, y0, boxW, boxH); x.fill();
+  x.globalAlpha = a; x.fillStyle = "#fff";
+  shown.forEach((l, k) => x.fillText(l, W / 2, y0 + 9 + lh / 2 + k * lh));
+  x.restore();
+}
+$("#filmPlay").onclick = () => film.playing ? film.pause() : film.play();
+$("#filmSeek").addEventListener("input", () => { seeking.film = true; const t = $("#filmSeek").value / 1000 * film.total; if (!film.playing) { film.t = t; film.draw(t); } $("#filmTime").textContent = fmt(t) + " / " + fmt(film.total); });
+$("#filmSeek").addEventListener("change", () => { seeking.film = false; film.seek($("#filmSeek").value / 1000 * film.total); });
+
+$("#filmExport").onclick = async () => {
+  if (exporting || !film.scenes.length) return;
+  const type = pickType(["video/mp4;codecs=avc1.42E01E,mp4a.40.2", "video/mp4;codecs=avc1.42E01E,opus", "video/mp4;codecs=avc1", "video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus", "video/webm", "video/mp4"]);
+  if (type === null || !film.cv.captureStream) { $("#vidMsg").textContent = "این مرورگر نمی‌تواند فایل ویدیو بسازد. Chrome یا Edge را امتحان کن."; return; }
+  exporting = true; film.pause(); film.t = 0;
+  const c = audio(), stream = film.cv.captureStream(30);
+  let dest = null;
+  if (film.buffer) { dest = c.createMediaStreamDestination(); dest.stream.getAudioTracks().forEach((tr) => stream.addTrack(tr)); }
+  const rec = new MediaRecorder(stream, type ? { mimeType: type, videoBitsPerSecond: 8e6, audioBitsPerSecond: 192000 } : {});
+  const chunks = []; rec.ondataavailable = (e) => e.data.size && chunks.push(e.data);
+  const stopped = new Promise((r) => (rec.onstop = r));
+  $("#vidMsg").textContent = "در حال ضبط ویدیو… تا پایان پخش، این صفحه را باز نگه دار.";
+  rec.start(500);
+  await new Promise((r) => { film.onEnd = r; film.play(dest); });
+  film.onEnd = null;
+  await new Promise((r) => setTimeout(r, 300));
+  rec.stop(); await stopped;
+  stream.getTracks().forEach((tr) => tr.stop());
+  const mime = rec.mimeType || type || "video/webm";
+  await save((film.title || "negarestan") + (mime.includes("mp4") ? ".mp4" : ".webm"), new Blob(chunks, { type: mime }), $("#vidMsg"));
+  exporting = false;
+};
+
+// ---------------------------------------------------------------- video generation
+function storyPrompt(desc, n, styleKey) {
+  return [
+    "You are a film director planning a short illustrated film.",
+    "Idea (may be in Persian): " + desc,
+    `Plan exactly ${n} scenes that tell a small story with a beginning, middle and end.`,
+    "Visual style for every scene: " + (STYLE_EN[styleKey] || STYLE_EN.natural) + ".",
+    'Reply with only JSON: {"title": "short film title in the language of the idea", "look": "one English sentence fixing palette, characters and setting so every scene matches", "music": "one English sentence describing the soundtrack mood and instruments", "scenes": [{"visual": "detailed English description of the still frame (composition, light, subjects, foreground/background)", "caption": "one short subtitle line in the language of the idea, or empty", "seconds": 4-7, "camera": "zoom-in|zoom-out|pan-left|pan-right|pan-up|pan-down", "effect": "none|rain|snow|stars|fireflies|fog|sunrays|leaves|bubbles|sparks"}]}',
+    "Pick camera moves and effects that suit each moment (night sky: stars; storm: rain; morning: sunrays...).",
+  ].join("\n");
+}
+function fallbackSvg(i) {
+  const pal = [["#24345e", "#c9707e"], ["#1d4b4f", "#e0b25a"], ["#3c2a55", "#e28b6b"], ["#20374d", "#8fc3c6"]][i % 4];
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="720" viewBox="0 0 1280 720"><defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${pal[0]}"/><stop offset="1" stop-color="${pal[1]}"/></linearGradient></defs><rect width="1280" height="720" fill="url(#g)"/><path d="M0 520 Q320 440 640 500 T1280 480 L1280 720 L0 720Z" fill="#000" opacity=".25"/></svg>`;
+}
+let vidCtls = [];
+// At most n Claude calls in flight; the rest wait in order.
+function pool(n) {
+  let active = 0; const q = [];
+  const next = () => {
+    if (active >= n || !q.length) return;
+    active++; const { fn, res, rej } = q.shift();
+    Promise.resolve().then(fn).then(res, rej).finally(() => { active--; next(); });
+  };
+  return (fn) => new Promise((res, rej) => { q.push({ fn, res, rej }); next(); });
+}
+function stepList(items) { const ol = $("#vidSteps"); ol.textContent = ""; ol.hidden = false; return items.map((t) => { const li = document.createElement("li"); li.textContent = t; li.dataset.s = "wait"; ol.appendChild(li); return li; }); }
+$("#vidForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const desc = $("#vidPrompt").value.trim();
+  if (!desc) { $("#vidPrompt").focus(); return; }
+  if (!needClaude() || vidCtls.length) return;
+  const n = +$("#vidScenes").value, styleKey = $("#vidStyle").dataset.value, withMusic = $("#vidMusic").checked;
+  const ctl = () => { const c = new AbortController(); vidCtls.push(c); return c.signal; };
+  film.pause(); stopSong();
+  $("#vidGo").disabled = true; $("#vidBusy").hidden = false; $("#vidMsg").textContent = ""; $("#vidMsg").className = "status-line";
+  const steps = stepList(["نوشتن داستان و فیلم‌نامه", "نقاشی صحنه‌ها", withMusic ? "ساختن موسیقی متن" : "بدون موسیقی", "سرهم کردن ویدیو"]);
+  const setStep = (i, s) => { steps[i].dataset.s = s; };
+  const bar = (p, text) => { $("#vidBar").style.width = p + "%"; if (text) $("#vidBusyText").textContent = text; };
+  try {
+    setStep(0, "run"); bar(4, "Claude در حال نوشتن داستان است…");
+    const story = await sample.json(storyPrompt(desc, n, styleKey), { cache: false, signal: ctl() });
+    if (!story || !Array.isArray(story.scenes) || !story.scenes.length) throw { code: "bad_output" };
+    story.scenes = story.scenes.slice(0, n).map((s) => ({
+      visual: String(s.visual || desc), caption: String(s.caption || "").slice(0, 140),
+      seconds: clamp(+s.seconds || 5, 3, 8), camera: CAMERAS.includes(s.camera) ? s.camera : "zoom-in", effect: EFFECTS.includes(s.effect) ? s.effect : "none",
+    }));
+    story.title = String(story.title || "").slice(0, 60);
+    setStep(0, "ok"); setStep(1, "run");
+    const total = story.scenes.reduce((a, s) => a + s.seconds, 0);
+    let done = 0;
+    const strip = $("#sceneStrip"); strip.textContent = "";
+    bar(12, "Claude در حال نقاشی صحنه‌هاست… (۰ از " + fa(story.scenes.length) + ")");
+    const run = pool(2);
+    if (withMusic) setStep(2, "run");
+    const musicJob = withMusic
+      ? run(() => composeSong((story.music || "") + " Soundtrack for the short film: " + desc, "cinematic", Math.round(total), ctl())).then(renderSong).then((r) => { setStep(2, "ok"); return r.buffer; })
+        .catch((err) => { if (err && err.code === "cancelled") throw err; setStep(2, "err"); return null; })
+      : Promise.resolve(null);
+    const imgJobs = story.scenes.map((s, i) =>
+      run(() => drawSvg(s.visual + "\nContinuity for the whole film: " + (story.look || ""), styleKey, 1280, 720, ctl()))
+        .catch((err) => { if (err && (err.code === "cancelled" || err.code === "not_granted")) throw err; return fallbackSvg(i); })
+        .then(loadImg)
+        .then((img) => { done++; bar(12 + done / story.scenes.length * 60, "Claude در حال نقاشی صحنه‌هاست… (" + fa(done) + " از " + fa(story.scenes.length) + ")"); const b = document.createElement("button"); b.type = "button"; const im = document.createElement("img"); im.src = img.src; im.alt = s.caption; b.appendChild(im); strip.appendChild(b); return img; }));
+    const imgs = await Promise.all(imgJobs);
+    setStep(1, "ok");
+    bar(80, withMusic ? "در انتظار موسیقی متن…" : "");
+    const buffer = await musicJob;
+    setStep(3, "run"); bar(96, "سرهم کردن ویدیو…");
+    await document.fonts.load("700 34px Vazirmatn").catch(() => {});
+    film.load(story, imgs, buffer);
+    setStep(3, "ok");
+    const cap = $("#vidCap"); cap.textContent = ""; const b = document.createElement("b"); b.textContent = (story.title || "ویدیوی تازه") + " "; cap.append(b, "· " + fa(story.scenes.length) + " صحنه، " + fa(Math.round(total)) + " ثانیه" + (buffer ? "، با موسیقی" : ""));
+    if (withMusic && !buffer) $("#vidMsg").textContent = "موسیقی ساخته نشد؛ ویدیو بی‌صداست.";
+    film.play();
+  } catch (err) {
+    steps.forEach((li) => { if (li.dataset.s === "run") li.dataset.s = "err"; });
+    if (!(err && err.code === "cancelled")) { $("#vidMsg").textContent = errText(err); $("#vidMsg").className = "status-line err"; }
+  } finally {
+    vidCtls.forEach((c) => c.abort()); vidCtls = [];
+    $("#vidGo").disabled = false; $("#vidBusy").hidden = true;
+  }
+});
+$("#vidStop").onclick = () => vidCtls.forEach((c) => c.abort());
+$("#vidScenes").addEventListener("input", () => { $("#vidScenesOut").textContent = fa($("#vidScenes").value) + " صحنه"; });
+
+// ---------------------------------------------------------------- first view: examples
+(async () => {
+  addToGallery(svgSunset(), 1280, 720, "غروب در کوهستان، کنار دریاچه");
+  setLegend(); drawRoll(0); $("#songTime").textContent = "0:00 / " + fmt(songLength());
+  const [a, b, c] = await Promise.all([loadImg(svgSunset()), loadImg(svgNight()), loadImg(svgDawn())]);
+  await document.fonts.load("700 34px Vazirmatn").catch(() => {});
+  film.load({ title: "از غروب تا سپیده", scenes: [
+    { caption: "خورشید آرام پشت کوه‌ها پنهان می‌شود", seconds: 6, camera: "zoom-in", effect: "sunrays" },
+    { caption: "شب، آسمان کویر پر از ستاره است", seconds: 6, camera: "pan-left", effect: "stars" },
+    { caption: "و سپیده، قایق را به خانه برمی‌گرداند", seconds: 6, camera: "zoom-out", effect: "none" },
+  ] }, [a, b, c], null);
+  ensureSongBuffer().then((buf) => { if (!film.buffer && film.scenes.length === 3) film.buffer = buf; }).catch(() => {});
+  showTab(location.hash.slice(1));
+})();
+window.addEventListener("resize", () => drawRoll());
+</script>
