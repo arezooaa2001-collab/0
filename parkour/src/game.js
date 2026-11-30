@@ -604,6 +604,7 @@ export class Game {
     this.emit('prepare', this.L, extra);
     this.ui.setPlaying(true);
     this.ui.hudStatic(level, (extra && extra.modeLabel) || this.modeName(), this.bots.active.length + 1 + (this.split ? 1 : 0), this.cpFracs);
+    if (extra && extra.hudLabel) document.getElementById('hudLevel').textContent = extra.hudLabel;
     this.player.frozen = true;
     this.input.allowLock = !this.isTouch;
     // پرواز سینمایی از پایان به شروع

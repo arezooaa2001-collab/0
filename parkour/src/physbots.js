@@ -34,6 +34,7 @@ function jumpInput(pl, ps, W, L, t, input, tw) {
     const w = pl.worldOf(wallP, e.side * (wallP.hx + 0.65), -wallP.hz + 2.6, ps._w || (ps._w = { x: 0, z: 0 }));
     gx = w.x; gz = w.z;
   }
+  if (pl.zip) ps.released = true; // بعد از سوار شدن روی طناب، دیگر به ابتدای آن برنگرد
   if (e.type === 'zip' && !pl.zip && !ps.released && grab) { gx = grab.a.x + (grab.b.x - grab.a.x) * 0.06; gz = grab.a.z + (grab.b.z - grab.a.z) * 0.06; }
   const ix = gx - pl.pos.x, iz = gz - pl.pos.z;
   const il = Math.hypot(ix, iz) || 1;
