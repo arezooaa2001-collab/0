@@ -39,21 +39,30 @@ export function jalaliLabel(d, withYear = false) {
 
 // ---------- فصل ----------
 const ENV_ORDER = ['nowruz', 'summer', 'yalda', 'winter'];
-const ENV_FALLBACK = [0, 'nowruz', 'nowruz', 'nowruz', 'summer', 'summer', 'summer', 'yalda', 'yalda', 'yalda', 'winter', 'winter', 'winter'];
+// محیط هر ماه شمسی: بهار نوروزی، تابستان کویر، پاییزِ یلدا، زمستان برفی
+const ENV_OF_MONTH = [0, 'nowruz', 'nowruz', 'nowruz', 'summer', 'summer', 'summer', 'yalda', 'yalda', 'yalda', 'winter', 'winter', 'winter'];
 const ENV_NAMES = { nowruz: 'بهار نوروزی', summer: 'تابستان کویر', yalda: 'شب‌های یلدا', winter: 'زمستان برفی' };
 const ENV_ICONS = { nowruz: '🌸', summer: '☀️', yalda: '🍉', winter: '❄️' };
 export const ENV_LIGHT = { nowruz: 'shokufe', summer: 'firuze', yalda: 'anar', winter: 'barf' };
 export const ENV_OUTFIT = { nowruz: 'season_nowruz', summer: 'season_summer', yalda: 'season_yalda', winter: 'season_winter' };
 const THEME_BY_ID = Object.fromEntries(EVENT_THEMES.map((t) => [t.id, t]));
 
-// محیط فصل از ماه شمسیِ میانهٔ فصل: اول SEASON_THEMES (به ترتیب اولویت)، بعد فصل سال
+// محیط فصل از ماه شمسیِ میانهٔ فصل
 export function envForSeason(index) {
   const mid = dateOfDay(EPOCH + index * SEASON.days + Math.floor(SEASON.days / 2));
-  const m = jalaliOf(mid)[1];
-  const st = SEASON_THEMES.find((t) => t.months.includes(m) && THEME_BY_ID[t.envHint]);
-  return st ? st.envHint : ENV_FALLBACK[m];
+  return ENV_OF_MONTH[jalaliOf(mid)[1]];
 }
 export const envTheme = (env) => THEME_BY_ID[env] || null;
+// جشن‌های تقویمی (بازه‌های from/to در SEASON_THEMES، مثل نوروز و یلدا): در این روزها محیط جشن بیشتر دیده می‌شود
+const jkey = (m, d) => m * 100 + d;
+export function festivalAt(now) {
+  const [, m, d] = jalaliOf(now), k = jkey(m, d);
+  return SEASON_THEMES.find((t) => {
+    if (!t.from || !t.to || !THEME_BY_ID[t.envHint]) return false;
+    const a = jkey(...t.from), b = jkey(...t.to);
+    return a <= b ? k >= a && k <= b : k >= a || k <= b;
+  }) || null;
+}
 
 // اطلاعات فصلِ یک تاریخ؛ هر فصل ۳۰ روز از نیمه‌شب محلی
 export function seasonAt(now) {
@@ -137,8 +146,8 @@ export function eventCourse(week) {
   return { level: 20 + (h % 5) * 6, mode: 'forward', salt: hashInts(week, 0xe7e7) };
 }
 
-// محیط فصل روی حدود یک‌چهارم مراحل عادی
-export const isSeasonLevel = (level, index) => hashInts(level, index, 0x5e) % 4 === 0;
+// محیط فصل روی حدود یک‌چهارم مراحل عادی (در روزهای جشن نیمی از مراحل)
+export const isSeasonLevel = (level, index, festival = false) => hashInts(level, index, 0x5e) % (festival ? 2 : 4) === 0;
 
 // مدت باقی‌مانده به فارسی: «۳ روز و ۴ ساعت» / «۵ ساعت و ۱۲ دقیقه»
 export function durationFa(ms) {
