@@ -468,13 +468,17 @@ export class Game {
     this.falls = 0;
     this.finished = false;
     this.checkpoint = { plat: L.start.plat, order: -1 };
-    this.audio.setMood(THEMES_INDEX(L.theme));
     this.spawnAtStart();
     this.course.updateColliders(0);
     this.lastRankOrder = null;
     this.cpFracs = L.checkpoints.map((id) => this.bots.platRoute.get(id) / L.route.length);
     this.extras.levelLoaded();
-    if (this.audio.setTheme) this.audio.setTheme(L.boss ? 'boss' : L.theme.id);
+    if (this.audio.setTheme) this.audio.setTheme(showcase && !L.boss ? 'menu' : L.boss ? 'boss' : L.theme.id);
+    // صداهای پیوسته را با مرحلهٔ جدید خاموش کن
+    if (this.audio.jetpack) this.audio.jetpack(false);
+    if (this.audio.zipline) this.audio.zipline(false);
+    if (this.audio.focus) { this.audio.focus(false); this._focusSnd = false; }
+    this._jetOn = false;
     this.emit('levelLoaded', L, showcase);
   }
   spawnAtStart() {
@@ -693,8 +697,18 @@ export class Game {
       else if (navigator.vibrate) navigator.vibrate(ms);
     } catch (e) { /* ignore */ }
   }
+  // جنس سطح زیر پا برای صدای قدم
+  surface() {
+    const c = this.player.groundCol, th = this.theme ? this.theme.id : '';
+    if (c && c.kind === 'ice') return 'ice';
+    if (c && (c.kind === 'mover' || c.kind === 'elevator' || c.kind === 'spinner' || c.kind === 'conveyor')) return 'metal';
+    if (th === 'forest' || th === 'tropic') return c && c.kind === 'static' ? 'wood' : 'grass';
+    if (th === 'neon' || th === 'space' || th === 'synth') return 'metal';
+    if (th === 'frozen') return 'ice';
+    return 'stone';
+  }
   onStep(sn) {
-    this.audio.step(sn);
+    this.audio.step(sn, this.surface());
     if (Math.random() < 0.5) this.particles.step(this.player.pos);
   }
   playerEvents() {
@@ -777,6 +791,7 @@ export class Game {
       this.chat.event('playerFell', null, 0.45);
     }
     pl.frozen = true;
+    if (this.audio.zipline) this.audio.zipline(false);
     this.after(delay, () => {
       const L = this.L;
       const cpPlat = L.platforms[this.checkpoint.plat];
@@ -807,6 +822,7 @@ export class Game {
     this.emit('finishing', ctx);
     this.audio.finish(ctx.win);
     if (!ctx.lose) {
+      this.audio.crowd && this.audio.crowd();
       this.particles.confetti(pl.pos, 160, 8);
       for (let i = 0; i < 3; i++) this.after(0.3 + i * 0.45, () => this.particles.firework({ x: pl.pos.x + (Math.random() - 0.5) * 12, y: pl.pos.y + 8 + Math.random() * 5, z: pl.pos.z + (Math.random() - 0.5) * 12 }));
     }
@@ -954,12 +970,31 @@ export class Game {
     this.world.update(dt, this.camera, focus);
     this.particles.update(Math.max(dt, realDt * 0.4));
     this.updateTags();
+    this.updateMusic(realDt, st);
     // باد بر اساس سرعت سقوط
     const fallSpeed = Math.max(0, -this.player.vel.y);
     this.audio.setWind(st === 'play' ? clamp((fallSpeed - 6) / 25 + Math.hypot(this.player.vel.x, this.player.vel.z) / 40, 0, 1) : 0);
     this.render(dt);
   }
 
+  // شدت موسیقی: آرام در منو و توقف، اوج نزدیک خط پایان و در فوق‌سرعت؛ و صداهای پیوسته
+  updateMusic(dt, st) {
+    const A = this.audio, pl = this.player;
+    if (!A.setIntensity) return;
+    this._musT = (this._musT || 0) - dt;
+    if (this._musT > 0) return;
+    this._musT = 0.25;
+    let k = 0.5;
+    if (st === 'menu') k = 0.3;
+    else if (st === 'paused' || st === 'results') k = 0.05;
+    else if (st === 'play') {
+      const prog = this.bots.playerProgress(pl.lastGround ? pl.lastGround.p : null) / Math.max(1, this.L.route.length);
+      k = pl.overT > 0 ? 1 : prog > 0.86 ? 0.9 : this.extras.boss ? 0.85 : 0.5 + prog * 0.2;
+    }
+    if (k !== this._musK) { this._musK = k; A.setIntensity(k); }
+    const jet = st === 'play' && pl.pu.jet > 0 && !pl.grounded;
+    if (A.jetpack && jet !== this._jetOn) { this._jetOn = jet; A.jetpack(jet); }
+  }
   gameplayChecks(dt) {
     const pl = this.player, L = this.L;
     // سکه‌ها
@@ -1160,8 +1195,4 @@ export class Game {
       this.renderer.render(this.scene, this.camera);
     }
   }
-}
-
-function THEMES_INDEX(theme) {
-  return theme.id.length % 4;
 }
