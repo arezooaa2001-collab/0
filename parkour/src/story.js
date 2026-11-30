@@ -1,6 +1,6 @@
 // حالت داستانی «سرزمین اوج»: پنج فصل در پنج شهر خیالی ایرانی، هر فصل پنج مرحله و یک رویارویی پایانی،
 // میان‌پردهٔ سینمایی پیش از هر فصل و پیش و پس از رویارویی، و جایزهٔ پایان فصل (سکه، لباس، آیتم).
-// API: game.story = { open(), play(ci, li), progress(), chapters, cutscene }
+// API: game.story = { open(), play(ci, li, withCine), progress(), chapters, cutscene }
 // پیشرفت: save.data.story = { chapter, level, done: ['ch1:0', …], stars: { 'ch1:0': 2 }, rewarded: ['ch1'] }
 // موسیقی: محیط‌هایی که music دارند (شهرهای ایرانی و محیط‌های فصل) تم «persia» را می‌گیرند (روکش audio.setTheme).
 import { THEMES, EVENT_THEMES, OUTFITS } from './config.js';
@@ -21,7 +21,7 @@ export function install(game) {
   const st = new Story(game);
   game.story = {
     open: () => st.open(),
-    play: (ci, li) => st.play(ci, li),
+    play: (ci, li, withCine = true) => st.play(ci, li, withCine),
     progress: () => st.prog,
     chapters: STORY_CHAPTERS,
     get cutscene() { return st.cine && st.cine.active ? st.cine : null; },

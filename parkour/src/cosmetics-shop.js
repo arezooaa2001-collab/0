@@ -49,6 +49,7 @@ body.cosmetics-on #tags { visibility: hidden; }
 #looks .cosmetics-stage:active { cursor: grabbing; }
 #looks .panel { position: relative; z-index: 1; }
 #looks .shop-body { flex: 1; }
+#looks .tab { padding: 8px 11px; }
 .cosmetics-hint { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); pointer-events: none; font-size: 12.5px; color: var(--ink-2); background: var(--glass); border: 1px solid var(--line); padding: 5px 12px; border-radius: 999px; white-space: nowrap; transition: opacity 0.6s; }
 .cosmetics-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); gap: 10px; }
 .cosmetics-card { position: relative; display: grid; justify-items: center; gap: 4px; padding: 12px 8px 10px; border-radius: 14px; border: 1px solid var(--line); background: rgba(255, 255, 255, 0.035); text-align: center; min-height: 112px; font-size: 13.5px; }
@@ -318,6 +319,8 @@ export function installShop(game, looks) {
   stage.addEventListener('pointercancel', end);
 
   tabsEl.innerHTML = looks.types.map((t) => `<button class="tab" data-tab="${t.key}">${t.icon} ${t.label}</button>`).join('');
+  // چرخ موس زبانه‌ها را افقی جابه‌جا می‌کند (دسکتاپ)
+  tabsEl.addEventListener('wheel', (e) => { if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) { tabsEl.scrollLeft -= e.deltaY; e.preventDefault(); } }, { passive: false });
   tabsEl.onclick = (e) => {
     const b = e.target.closest('.tab');
     if (!b || b.dataset.tab === tab) return;
@@ -391,7 +394,10 @@ export function installShop(game, looks) {
   }
 
   function render() {
-    tabsEl.querySelectorAll('.tab').forEach((b) => b.classList.toggle('active', b.dataset.tab === tab));
+    tabsEl.querySelectorAll('.tab').forEach((b) => {
+      b.classList.toggle('active', b.dataset.tab === tab);
+      if (b.dataset.tab === tab) b.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    });
     ui.refreshCoins();
     const t = looks.types.find((x) => x.key === tab);
     body.innerHTML = '';
