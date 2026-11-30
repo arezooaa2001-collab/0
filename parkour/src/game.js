@@ -197,6 +197,11 @@ export class Game {
       if (this.state === 'play' || this.state === 'countdown') this.pause();
       else if (this.state === 'paused') this.resume();
     };
+    this.input.onView = () => {
+      this.save.s.firstPerson = !this.save.s.firstPerson;
+      this.save.save();
+      this.ui.toast(this.save.s.firstPerson ? '👁️ دوربین اول‌شخص' : '🎥 دوربین سوم‌شخص');
+    };
     this.input.onChat = () => {
       if (this.state === 'play' || this.state === 'menu' || this.state === 'countdown') this.ui.toggleChat(true);
     };
@@ -939,9 +944,11 @@ export class Game {
     this.emit('frame', dt, realDt, st, inp);
 
     // دوربین
-    const camOpts = { sens: this.save.s.sens, invertY: this.save.s.invertY, camDist: this.save.s.camDist * (this.camDistMul || 1), mode: this.mode, reduceMotion: this.save.s.reduceMotion };
+    // زوم با چرخ موس یا دو انگشت
+    if (inp.zoom && (st === 'play' || st === 'countdown' || st === 'paused')) this.save.s.camDist = clamp((this.save.s.camDist || 1) + inp.zoom, 0.55, 1.9);
+    const camOpts = { sens: this.save.s.sens, invertY: this.save.s.invertY, camDist: this.save.s.camDist * (this.camDistMul || 1), mode: this.mode, reduceMotion: this.save.s.reduceMotion, colliders: this.course.colliders, firstPerson: !!this.save.s.firstPerson && !sp2 };
     this.rig.update(realDt, this.player, st === 'play' || st === 'countdown' ? inp : null, camOpts);
-    if (sp2) sp2.rig.update(realDt, sp2.player, st === 'play' || st === 'countdown' ? inp2 : null, camOpts);
+    if (sp2) sp2.rig.update(realDt, sp2.player, st === 'play' || st === 'countdown' ? inp2 : null, { ...camOpts, firstPerson: false });
     const focus = st === 'menu' && this.showFocus ? this.showFocus : sp2 ? this._focus2 || (this._focus2 = new V3()).copy(this.player.pos).lerp(sp2.player.pos, 0.5) : this.player.pos;
     if (sp2) this._focus2.copy(this.player.pos).lerp(sp2.player.pos, 0.5);
     this.world.update(dt, this.camera, focus);

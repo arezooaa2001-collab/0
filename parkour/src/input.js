@@ -1,3 +1,4 @@
+const clampZ = (v) => Math.max(-0.4, Math.min(0.4, v));
 // ورودی: صفحه‌کلید، موس (قفل نشانگر)، لمس (جوی‌استیک پویا + دکمه‌ها)، دسته بازی
 export class Input {
   constructor(canvas, touchUI) {
@@ -15,6 +16,9 @@ export class Input {
     this.slideTouch = false;
     this.joy = { active: false, id: -1, x: 0, y: 0, ox: 0, oy: 0 };
     this.lookTouch = { id: -1, x: 0, y: 0 };
+    this.pinch = null; // زوم با دو انگشت
+    this.zoom = 0;
+    this.onView = null;
     this.enabled = true;
     this.pointerLocked = false;
     this.dragMouse = false;
@@ -45,6 +49,7 @@ export class Input {
         if (k === 'KeyF') this.trickQueued = true;
         if (k === 'KeyQ' || k === 'KeyG') this.grappleQueued = true;
         if (k === 'Escape' || k === 'KeyP') this.onPause && this.onPause();
+        if (k === 'KeyV') this.onView && this.onView();
         if (k === 'Enter' || k === 'KeyT') {
           e.preventDefault();
           this.onChat && this.onChat();
@@ -56,6 +61,7 @@ export class Input {
     window.addEventListener('blur', () => this.keys.clear());
 
     const c = this.canvas;
+    c.addEventListener('wheel', (e) => { this.zoom += clampZ(e.deltaY * 0.0012); }, { passive: true });
     c.addEventListener('mousedown', (e) => {
       if (!this.enabled || e.pointerType === 'touch') return;
       if (e.button === 0 && !this.pointerLocked && this.allowLock) {
@@ -91,6 +97,9 @@ export class Input {
           T.showJoy(t.clientX, t.clientY);
         } else if (this.lookTouch.id === -1) {
           this.lookTouch = { id: t.identifier, x: t.clientX, y: t.clientY };
+        } else if (!this.pinch) {
+          // انگشت دوم سمت راست: زوم
+          this.pinch = { id: t.identifier, x: t.clientX, y: t.clientY, d: Math.hypot(t.clientX - this.lookTouch.x, t.clientY - this.lookTouch.y) };
         }
       }
       e.preventDefault();
@@ -112,11 +121,21 @@ export class Input {
           this.joy.y = dy / R;
           T.moveKnob(dx, dy);
         } else if (t.identifier === this.lookTouch.id) {
-          this.camDX += (t.clientX - this.lookTouch.x) * 1.6;
-          this.camDY += (t.clientY - this.lookTouch.y) * 1.6;
+          if (!this.pinch) {
+            this.camDX += (t.clientX - this.lookTouch.x) * 1.6;
+            this.camDY += (t.clientY - this.lookTouch.y) * 1.6;
+          }
           this.lookTouch.x = t.clientX;
           this.lookTouch.y = t.clientY;
+        } else if (this.pinch && t.identifier === this.pinch.id) {
+          this.pinch.x = t.clientX;
+          this.pinch.y = t.clientY;
         }
+      }
+      if (this.pinch && this.lookTouch.id !== -1) {
+        const d = Math.hypot(this.pinch.x - this.lookTouch.x, this.pinch.y - this.lookTouch.y);
+        this.zoom += clampZ((this.pinch.d - d) * 0.006);
+        this.pinch.d = d;
       }
       e.preventDefault();
     }, { passive: false });
@@ -127,6 +146,7 @@ export class Input {
           T.hideJoy();
         }
         if (t.identifier === this.lookTouch.id) this.lookTouch = { id: -1, x: 0, y: 0 };
+        if (this.pinch && (t.identifier === this.pinch.id || this.lookTouch.id === -1)) this.pinch = null;
       }
     };
     zone.addEventListener('touchend', end);
@@ -252,7 +272,9 @@ export class Input {
       focusHeld,
       camDX: this.mirror ? -this.camDX : this.camDX,
       camDY: this.camDY,
+      zoom: this.zoom,
     };
+    this.zoom = 0;
     this.jumpQueued = false;
     this.slideQueued = false;
     this.trickQueued = false;
