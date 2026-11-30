@@ -6,6 +6,7 @@ import { platTransform, blinkOn, laserOn } from './level.js';
 import { mulberry32, clamp, lerp, fa } from './util.js';
 import { makeBanner } from './textures.js';
 import { PhysicsWorld } from './physics-world.js';
+import { persiaAssets, persiaColumnMaterial, persiaPlatformLook } from './persia.js';
 
 const V3 = THREE.Vector3;
 const tmpColor = new THREE.Color();
@@ -78,11 +79,14 @@ export class Course {
     this.checkpointVis = {};
     this.time = 0;
     this.groundY = ctx.groundY;
+    // پالت «پیش‌فرض محیط» در شهرهای ایرانی = ظاهر کاشی‌رنگ خود آن شهر
+    const look = ctx.palette && ctx.palette.id === 'theme' ? persiaPlatformLook(L.theme) : null;
+    this.palette = look ? { ...ctx.palette, ...look } : ctx.palette;
     this.build();
   }
 
   paletteColor(p, i) {
-    const pal = this.ctx.palette, theme = this.L.theme;
+    const pal = this.palette, theme = this.L.theme;
     const custom = this.ctx.customColor;
     if (custom && custom.enabled) {
       tmpColor.set(custom.base);
@@ -96,11 +100,11 @@ export class Course {
   trimColor() {
     const custom = this.ctx.customColor;
     if (custom && custom.enabled) return new THREE.Color(custom.trim);
-    return new THREE.Color(this.ctx.palette.trim || this.L.theme.trim);
+    return new THREE.Color(this.palette.trim || this.L.theme.trim);
   }
 
   build() {
-    const L = this.L, A = this.ctx.assets, pal = this.ctx.palette;
+    const L = this.L, A = this.ctx.assets, pal = this.palette;
     this.pw = new PhysicsWorld(L, { groundY: this.groundY });
     this.colliders = this.pw.colliders;
     this.pw.hazards = this.hazards;
@@ -337,6 +341,7 @@ export class Course {
     if (style === 'basalt') return new THREE.MeshStandardMaterial({ map: A.rock.map, normalMap: A.rock.normalMap, color: '#3a3330', roughness: 0.9, emissive: '#ff3a0a', emissiveMap: A.crack, emissiveIntensity: 1.2 });
     if (style === 'ice') return new THREE.MeshStandardMaterial({ color: '#a8e4ff', roughness: 0.08, metalness: 0.15, envMapIntensity: 1.8, transparent: true, opacity: 0.88 });
     if (style === 'tree') return new THREE.MeshStandardMaterial({ map: A.rock.map, normalMap: A.rock.normalMap, color: '#6b4a32', roughness: 1 });
+    if (style === 'brick') return persiaColumnMaterial(th, persiaAssets(this.ctx.quality));
     return null;
   }
   columnUV(g, style) {

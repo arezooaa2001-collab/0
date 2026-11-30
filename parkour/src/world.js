@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { createSky, NOISE_GLSL } from './sky.js';
 import { mulberry32, clamp, lerp } from './util.js';
 import { makeSprite } from './textures.js';
+import { buildPersiaScenery, persiaAssets } from './persia.js';
 
 const V3 = THREE.Vector3;
 
@@ -359,7 +360,10 @@ export class World {
     const span = Math.max(120, bounds.radius);
     const g = this.groundY ?? bounds.minY - 48;
 
-    if (theme.scenery === 'city') {
+    if (theme.scenery === 'persia') {
+      // شهرهای ایرانی: گنبد، مناره، بادگیر، بازار، پل و باغ (persia.js)
+      this.sceneryGroup.add(buildPersiaScenery(this, theme, bounds, rng, this.quality, persiaAssets(this.quality)));
+    } else if (theme.scenery === 'city') {
       const count = Math.floor(420 * q);
       const geo = new THREE.BoxGeometry(1, 1, 1);
       geo.translate(0, 0.5, 0);
@@ -569,7 +573,7 @@ export class World {
     this.scene.add(this.weather);
   }
   makeWeatherPoints(kind) {
-    const count = Math.floor((kind === 'stars' ? 900 : kind === 'snow' ? 1800 : kind === 'rain' ? 1400 : 700) * this.quality.particles);
+    const count = Math.floor((kind === 'stars' ? 900 : kind === 'snow' ? 1800 : kind === 'rain' ? 1400 : kind === 'petals' ? 500 : 700) * this.quality.particles);
     const rng = mulberry32(99);
     const pos = new Float32Array(count * 3), rnd = new Float32Array(count);
     for (let i = 0; i < count; i++) {
@@ -588,6 +592,7 @@ export class World {
       dust: { color: '#ffe2b8', size: 0.07, vel: [0.5, 0.05, 0.3], add: true, alpha: 0.5 },
       stars: { color: '#cfe0ff', size: 0.08, vel: [0, 0, -0.6], add: true, alpha: 0.8 },
       rain: { color: '#c9dcff', size: 0.22, vel: [1.2, -16, 0.5], add: false, alpha: 0.55 },
+      petals: { color: '#ffc4d8', size: 0.2, vel: [0.9, -0.8, 0.4], add: false, alpha: 0.95 },
     }[kind];
     const mat = new THREE.ShaderMaterial({
       transparent: true,
@@ -602,7 +607,7 @@ export class World {
         uAlpha: { value: cfg.alpha },
         uMap: { value: this.sprites.soft },
         uPR: { value: this.renderer.getPixelRatio() },
-        uKind: { value: ['snow', 'embers', 'fireflies', 'dust', 'stars', 'rain'].indexOf(kind) },
+        uKind: { value: ['snow', 'embers', 'fireflies', 'dust', 'stars', 'rain', 'petals'].indexOf(kind) },
       },
       vertexShader: /* glsl */ `
         attribute float aRnd;
@@ -612,8 +617,9 @@ export class World {
         void main(){
           vec3 box = vec3(80.0, 50.0, 80.0);
           vec3 p = position + uVel * uTime * (0.6 + aRnd * 0.8);
-          p.x += sin(uTime * (0.5 + aRnd) + aRnd * 30.0) * (uKind == 2.0 ? 1.5 : 0.6);
-          p.z += cos(uTime * (0.4 + aRnd) + aRnd * 17.0) * (uKind == 2.0 ? 1.5 : 0.6);
+          float sway = uKind == 2.0 || uKind == 6.0 ? 1.5 : 0.6;
+          p.x += sin(uTime * (0.5 + aRnd) + aRnd * 30.0) * sway;
+          p.z += cos(uTime * (0.4 + aRnd) + aRnd * 17.0) * sway;
           p = mod(p - uCam + box * 0.5, box) - box * 0.5 + uCam;
           vec4 mv = modelViewMatrix * vec4(p, 1.0);
           gl_Position = projectionMatrix * mv;
@@ -628,6 +634,8 @@ export class World {
           float a = texture2D(uMap, gl_PointCoord).a;
           // باران: خط باریک عمودی
           if (uKind == 5.0) a = smoothstep(0.09, 0.0, abs(gl_PointCoord.x - 0.5)) * smoothstep(0.0, 0.3, gl_PointCoord.y) * smoothstep(1.0, 0.7, gl_PointCoord.y);
+          // گلبرگ: بیضی کج
+          if (uKind == 6.0) { vec2 q = gl_PointCoord - 0.5; q = mat2(0.8, -0.6, 0.6, 0.8) * q; a = smoothstep(0.5, 0.38, length(q * vec2(1.0, 2.2))); }
           gl_FragColor = vec4(uColor, a * vA * uAlpha);
         }`,
     });

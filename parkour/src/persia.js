@@ -1,6 +1,7 @@
 // محیط «ایرانی»: شهرهای خیالی با الهام از معماری ایرانی (هیچ بنای واقعی کپی نشده)
 // گنبد کاشی، مناره، ایوان، بادگیر، پل آجری چندطاقه، سرو، بازار سرپوشیده و فانوس — همه رویه‌ای و بدون فایل خارجی.
 // همهٔ شیدرها از یونیفرم‌های مشترک world.shared استفاده می‌کنند تا مه و نور با بقیهٔ صحنه یکی باشد.
+// داده‌های محیط (آسمان، نور، پالت) در config.js هستند: THEMES (persia1…persia5) و EVENT_THEMES (محیط‌های فصل با city = شهر پایه).
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { NOISE_GLSL } from './sky.js';
@@ -10,55 +11,6 @@ const V2 = (x, y) => new THREE.Vector2(x, y);
 const V3 = THREE.Vector3;
 const TAU = Math.PI * 2;
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
-
-// ================= محیط‌ها (همان شکل THEMES در config.js) =================
-export const PERSIA_THEMES = [
-  {
-    id: 'persia1', name: 'شهر فیروزه‌ای',
-    sky: { top: '#2c4f9e', horizon: '#ffb36a', bottom: '#6e4a46' },
-    sun: { color: '#ffcf96', intensity: 3.3, elev: 11, azim: 215, size: 1.15 },
-    hemi: { sky: '#a8c2ff', ground: '#8f5e40', intensity: 0.85 },
-    fog: 0.0025, exposure: 1.0, bloom: [0.55, 0.5, 0.88],
-    ground: 'sand', groundColor: ['#b4835a', '#d6a97a'], scenery: 'persia', column: 'brick', weather: 'dust',
-    clouds: 0.42, stars: 0, night: 0.2, palette: ['#2fb3ad', '#f1e6cf', '#2b86b0'], trim: '#ffc94a',
-  },
-  {
-    id: 'persia2', name: 'شهر بادگیرها',
-    sky: { top: '#5d93d2', horizon: '#f3dfbc', bottom: '#d9b98e' },
-    sun: { color: '#fff3dc', intensity: 3.9, elev: 64, azim: 150, size: 0.9 },
-    hemi: { sky: '#d2e2ff', ground: '#d6a56a', intensity: 1.0 },
-    fog: 0.0029, exposure: 0.92, bloom: [0.3, 0.45, 0.92],
-    ground: 'sand', groundColor: ['#d2a067', '#efce9a'], scenery: 'persia', column: 'brick', weather: 'dust',
-    clouds: 0.12, stars: 0, night: 0, palette: ['#e6c89c', '#d7b07f', '#2fa9b8'], trim: '#33c3d0',
-  },
-  {
-    id: 'persia3', name: 'بازار سرپوشیده',
-    sky: { top: '#15153c', horizon: '#ff8a52', bottom: '#2b1626' },
-    sun: { color: '#ff9e62', intensity: 1.6, elev: 4, azim: 255, size: 1.6 },
-    hemi: { sky: '#7a6cd8', ground: '#6a3424', intensity: 0.62 },
-    fog: 0.0031, exposure: 1.1, bloom: [0.85, 0.55, 0.85],
-    ground: 'sand', groundColor: ['#4a2e24', '#76492f'], scenery: 'persia', column: 'brick', weather: 'dust',
-    clouds: 0.32, stars: 0.55, night: 0.75, palette: ['#c0503a', '#e9c07a', '#2f7f8f'], trim: '#ffb347',
-  },
-  {
-    id: 'persia4', name: 'پل‌های آجری',
-    sky: { top: '#3a3f8f', horizon: '#ff7f5a', bottom: '#5a3346' },
-    sun: { color: '#ffb27a', intensity: 2.9, elev: 6, azim: 240, size: 1.5 },
-    hemi: { sky: '#a7a2ff', ground: '#7a4a3a', intensity: 0.75 },
-    fog: 0.0029, exposure: 1.02, bloom: [0.62, 0.55, 0.87],
-    ground: 'sand', groundColor: ['#6a5640', '#8c7354'], scenery: 'persia', column: 'brick', weather: 'dust',
-    clouds: 0.5, stars: 0.1, night: 0.35, palette: ['#c4704a', '#e8d2a8', '#2f9ca0'], trim: '#ffbf5a',
-  },
-  {
-    id: 'persia5', name: 'باغ ایرانی',
-    sky: { top: '#5b80c8', horizon: '#ffd3b6', bottom: '#c6d6bc' },
-    sun: { color: '#ffe0c0', intensity: 2.7, elev: 8, azim: 95, size: 1.0 },
-    hemi: { sky: '#cfe2ff', ground: '#5f8a4a', intensity: 0.95 },
-    fog: 0.0025, exposure: 1.0, bloom: [0.45, 0.5, 0.9],
-    ground: 'sand', groundColor: ['#4b7638', '#679245'], scenery: 'persia', column: 'brick', weather: 'fireflies',
-    clouds: 0.38, stars: 0.12, night: 0.15, palette: ['#f2ecd9', '#7fc6a4', '#e7a6a0'], trim: '#ffd36a',
-  },
-];
 
 // ظاهر و ترکیب مناظر هر شهر
 const CFG = {
@@ -93,6 +45,12 @@ const CFG = {
     lanternRate: 0.3, domeStyles: [0, 0, 5, 1, 0], onion: 0.3, complexStyle: 0, minaretStyle: 0,
   },
 };
+// محیط‌های فصل: همان شهر پایه با کمی تغییر (blossom = سهم درختان گرد شکوفه‌دار)
+CFG.nowruz = { ...CFG.persia5, look: { ...CFG.persia5.look, leaf: '#3f8a3e' }, gardens: 4, houses: 120, blossom: 0.65, lanternRate: 0.2 };
+CFG.summer = { ...CFG.persia2, look: { ...CFG.persia2.look, water: '#1f9aa0' }, gardens: 2, abanbar: 6 };
+CFG.yalda = { ...CFG.persia3, look: { ...CFG.persia3.look, lit: 0.8, win: '#ff9a4a', lanterns: ['#ff4a3a', '#ffb040', '#ff7a3d', '#ffd36a'] }, garlands: 9 };
+CFG.winter = { ...CFG.persia1, look: { ...CFG.persia1.look, leaf: '#3a5a48' }, cypress: 30 };
+const cfgOf = (theme) => (theme && (CFG[theme.id] || CFG[theme.city])) || CFG.persia1;
 
 // کدهای جنس (aMat روی رأس‌ها) و سبک‌ها (aStyle روی نمونه‌ها) — با شیدر یکی باشد
 const M = { ROOF: 0, BRICK: 1, TILE: 2, DOME: 3, GOLD: 4, RECESS: 5, GLASS: 6, LEAF: 7, WOOD: 8, FACADE: 9, VENT: 10, STONE: 11, MINARET: 12, IWAN: 13, IWANBACK: 14, BAZDOME: 15, SOFFIT: 16, DRUM: 17, ADOBE: 18, SHOP: 19, BRASS: 20 };
@@ -390,17 +348,21 @@ function makeAdobe(size = 512) {
   return { map: toTexture(c), normalMap: toTexture(heightToNormal(h, size, 2.2), { srgb: false }) };
 }
 
-export function makePersiaAssets() {
-  return { tile: makeGirih(512), brick: makeBrick(512), adobe: makeAdobe(512) };
+export function makePersiaAssets(size = 512) {
+  return { tile: makeGirih(size), brick: makeBrick(size), adobe: makeAdobe(size) };
 }
-let defaultAssetsCache = null;
-const defaultAssets = () => defaultAssetsCache || (defaultAssetsCache = makePersiaAssets());
+// بافت‌ها یک بار برای هر اندازه ساخته و بین مراحل نگه داشته می‌شوند (کیفیت کم = ۲۵۶ پیکسل)
+const assetCache = {};
+export function persiaAssets(quality) {
+  const size = quality && quality.scenery < 0.5 ? 256 : 512;
+  return assetCache[size] || (assetCache[size] = makePersiaAssets(size));
+}
 
 // ================= متریال ستون و سکو =================
 // ستون آجری برای زیر سکوها؛ UV جهانی: هر ۸ متر یک تکرار (همان columnUV در course.js برای سبک‌های غیر building)
 export function persiaColumnMaterial(theme, assets) {
-  const A = assets && assets.brick ? assets : defaultAssets();
-  const look = (CFG[theme && theme.id] || CFG.persia1).look;
+  const A = assets && assets.brick ? assets : persiaAssets();
+  const look = cfgOf(theme).look;
   return new THREE.MeshStandardMaterial({
     map: A.brick.map, normalMap: A.brick.normalMap, roughnessMap: A.brick.roughnessMap,
     color: look.column, roughness: 1, metalness: 0, normalScale: new THREE.Vector2(1.1, 1.1), envMapIntensity: 0.6,
@@ -421,10 +383,16 @@ const PLATFORM_LOOKS = {
   persia3: { colors: ['#b8563c', '#e8c27c', '#2f8a96', '#7a3a52'], trim: '#ffb347', rough: 0.45, metal: 0.1, trimBoost: 2.2 },
   persia4: { colors: ['#c87850', '#e9d5ad', '#2f9ea2', '#b0603e'], trim: '#ffc35a', rough: 0.55, metal: 0.05, trimBoost: 1.8 },
   persia5: { colors: ['#f3eedb', '#86c9a6', '#e9aaa2', '#d9e7b8'], trim: '#ffd76a', rough: 0.4, metal: 0.05, trimBoost: 1.6 },
+  // هفت‌سین: سبزه، سیب سرخ، سکهٔ طلایی، سماق و سیر سفید
+  nowruz: { colors: ['#5fc46a', '#f7f2e6', '#e2463c', '#f2c14e', '#8e3b6e'], trim: '#ffd76a', rough: 0.42, metal: 0.06, trimBoost: 1.6 },
+  summer: { colors: ['#f0d3a4', '#2fb3c0', '#e8b878', '#fff1d6'], trim: '#ff9a3d', rough: 0.55, metal: 0.03, trimBoost: 1.5 },
+  // انار، هندوانه و شیرینی شب یلدا
+  yalda: { colors: ['#b3202f', '#f2e2c4', '#2f7a3a', '#7a1022'], trim: '#ffb347', rough: 0.38, metal: 0.1, trimBoost: 2.2 },
+  winter: { colors: ['#eef4fb', '#d7e6f4', '#2fb3ad', '#c4704a'], trim: '#7af2ff', rough: 0.3, metal: 0.05, trimBoost: 1.8 },
 };
 // ظاهر پیشنهادی سکوها: کاشی‌رنگ با لبهٔ طلایی (هم‌شکل PALETTES)
 export function persiaPlatformLook(theme) {
-  const p = PLATFORM_LOOKS[theme && theme.id];
+  const p = theme && theme.scenery === 'persia' ? PLATFORM_LOOKS[theme.id] || PLATFORM_LOOKS[theme.city] : null;
   return p ? { ...p, colors: [...p.colors] } : null;
 }
 
@@ -741,7 +709,7 @@ const ARCH_FRAG = /* glsl */ `
   uniform float uFogDensity, uTime, uNight;
   uniform sampler2D uTile, uTileE, uBrick, uBrickN, uAdobe;
   uniform vec3 uAdobeC, uBrickC, uStoneC, uLeafC, uWinC, uRecessC, uGoldC, uSkyTop, uSkyHor, uTileC, uBazC;
-  uniform float uLit, uGround;
+  uniform float uLit, uGround, uSnow;
   varying vec3 vWorld; varying vec3 vN; varying vec3 vObjN; varying vec3 vLocal; varying vec3 vScale; varying vec3 vTint;
   varying vec2 vUv; varying float vMat; varying float vStyle; varying float vRnd;
   ${NOISE_GLSL}
@@ -1167,6 +1135,12 @@ const ARCH_FRAG = /* glsl */ `
       emis += alb * night * 0.25;
     }
 
+    // برف روی سطح‌های رو به بالا (محیط زمستان)؛ شیشهٔ فانوس‌ها و درون ایوان‌ها بی‌برف
+    if (uSnow > 0.0 && mi != 6 && mi != 5 && mi != 14) {
+      float up = smoothstep(0.35, 0.75, N.y) * (0.75 + 0.25 * vnoise(vWorld.xz * 0.7));
+      alb = mix(alb, vec3(0.9, 0.94, 1.0), up * uSnow);
+      metal *= 1.0 - up * uSnow;
+    }
     // نورپردازی
     float ndl = dot(N, uSunDir);
     float diff = mi == 7 ? pow(clamp(ndl * 0.5 + 0.5, 0.0, 1.0), 2.0) * 0.85 : max(ndl, 0.0);
@@ -1309,9 +1283,9 @@ export function buildPersiaScenery(world, theme, bounds, rng, quality, assets) {
   const group = new THREE.Group();
   group.name = 'persia-scenery';
   if (!bounds || !bounds.points || !bounds.points.length) return group;
-  const cfg = CFG[theme && theme.id] || CFG.persia1;
+  const cfg = cfgOf(theme);
   const look = cfg.look;
-  const A = assets && assets.tile && assets.brick && assets.adobe ? assets : defaultAssets();
+  const A = assets && assets.tile && assets.brick && assets.adobe ? assets : persiaAssets(quality);
   const R = typeof rng === 'function' ? rng : mulberry32(((bounds.center.x * 131) ^ (bounds.points.length * 977)) >>> 0);
   const rnd = (a = 0, b = 1) => a + (b - a) * R();
   const pick = (arr) => arr[Math.min(arr.length - 1, Math.floor(R() * arr.length))];
@@ -1407,7 +1381,7 @@ export function buildPersiaScenery(world, theme, bounds, rng, quality, assets) {
   function cypress(x, y, z, h, round = false) {
     // سرو باریک؛ درخت گرد = همان هندسه با پهنای بیشتر
     const w = round ? h * rnd(2.4, 3.2) : h * rnd(0.85, 1.15);
-    const tint = round ? tone(R() < 0.15 ? '#ffd0d8' : '#b8e0a0', 0.15) : tone('#ffffff', 0.18);
+    const tint = round ? tone(R() < (cfg.blossom ?? 0.15) ? pick(['#ffd0d8', '#ffc0d4', '#fff0f4']) : '#b8e0a0', 0.15) : tone('#ffffff', 0.18);
     put(B.cypress, x, y, z, R() * TAU, w, h, w, tint, 0);
   }
 
@@ -1477,7 +1451,7 @@ export function buildPersiaScenery(world, theme, bounds, rng, quality, assets) {
       const sx = R() < 0.5 ? -1 : 1, sz = k ? -1 : 1;
       const ws = rnd(2.6, 3.6) * s;
       const [wx, wz] = at(sx * (w / 2 - ws * 0.6), sz * (d / 2 - ws * 0.6));
-      put(B.wind, wx, g + h - 0.6, wz, yaw, ws, rnd(7, 14) * s * (theme.id === 'persia2' ? 1.2 : 1), ws, tone('#ffffff', 0.1), 0);
+      put(B.wind, wx, g + h - 0.6, wz, yaw, ws, rnd(7, 14) * s * (cfg.houseWind > 0.5 ? 1.2 : 1), ws, tone('#ffffff', 0.1), 0);
     }
     occ.add(x, z, Math.hypot(w, d) * 0.36);
   }
@@ -1788,7 +1762,7 @@ export function buildPersiaScenery(world, theme, bounds, rng, quality, assets) {
       uWinC: { value: new THREE.Color(look.win) }, uRecessC: { value: new THREE.Color(look.recess) },
       uGoldC: { value: new THREE.Color(look.gold) }, uTileC: { value: new THREE.Color(look.tile) }, uBazC: { value: new THREE.Color(look.baz) },
       uSkyTop: { value: skyTop }, uSkyHor: { value: skyHor },
-      uLit: { value: look.lit }, uGround: { value: g },
+      uLit: { value: look.lit }, uGround: { value: g }, uSnow: { value: theme.snow || 0 },
     },
     vertexShader: ARCH_VERT,
     fragmentShader: ARCH_FRAG,
