@@ -270,6 +270,7 @@ export class PhotoMode {
       u.uFlash.value = f.amt || 0;
       if (f.tint) u.uFlashColor.value.setRGB(f.tint[0], f.tint[1], f.tint[2]);
       u.uGrain.value = f.grain ?? this.snap.grain;
+      if (g.updateRays) g.updateRays(u); // پرتوهای خورشید با دوربین تازه
       g.composer.render(dt);
     } else g.renderer.render(g.scene, g.camera);
   }
@@ -291,7 +292,7 @@ export class PhotoMode {
     this.pose = id;
     const ch = this.subject;
     if (id === 'none') restoreChar(ch, this.snap.char);
-    else { ch.emote(id, 3.2); this.game.save.stat('emotesUsed', 1); }
+    else ch.emote(id, 3.2);
     this.refresh();
   }
   cycle(kind) {

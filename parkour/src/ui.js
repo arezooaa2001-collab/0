@@ -492,7 +492,7 @@ export class UI {
       body.appendChild(this.rangeRow('صدای افکت‌ها', s.sfx, 0, 1, 0.05, (v) => { s.sfx = v; this.save.save(); this.game.audio.setVolumes(s.sfx, s.music); }));
       body.appendChild(this.rangeRow('صدای موسیقی', s.music, 0, 1, 0.05, (v) => { s.music = v; this.save.save(); this.game.audio.setVolumes(s.sfx, s.music); }));
       body.appendChild(this.switchRow('حرف زدن خودجوش رقبا وسط مسابقه', s.botChat, (v) => { s.botChat = v; this.save.save(); }));
-      body.appendChild(h('p', { class: 'note' }, '<b>کیبورد:</b> W A S D یا جهت‌ها برای حرکت · Space پرش (در هوا: پرش دوبل) · Shift یا C سُر خوردن · موس برای چرخاندن دوربین (کلیک برای قفل) · Enter یا T چت · Esc توقف. <b>دسته بازی</b> هم پشتیبانی می‌شود.'));
+      body.appendChild(h('p', { class: 'note' }, '<b>کیبورد:</b> W A S D یا جهت‌ها برای حرکت · Space پرش (در هوا: پرش دوبل) · Shift یا C سُر خوردن · موس برای چرخاندن دوربین (کلیک برای قفل) · Enter چت · T شکلک (وسط مسابقه) · V دوربین اول‌شخص · چرخ موس زوم · Esc توقف. <b>دسته بازی</b> هم پشتیبانی می‌شود.'));
       const reset = h('button', { class: 'btn ghost' }, 'پاک کردن کامل پیشرفت');
       reset.onclick = async () => {
         if (await this.confirm('پاک کردن پیشرفت', 'همهٔ مراحل، سکه‌ها و خریدها پاک می‌شوند. مطمئنی؟')) {

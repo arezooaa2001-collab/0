@@ -362,3 +362,7 @@ body.touch .hint { bottom: auto; top: 86px; }
 }
 
 .panel > .tabs { flex: none; }
+/* روی کامپیوتر (موس) ردیف ابزارهای منو به چند خط می‌شکند تا دکمه‌ای بیرون نماند */
+@media (hover: hover) and (pointer: fine) {
+  .menu-grid.sub#menuExtra { flex-wrap: wrap; overflow: visible; }
+}

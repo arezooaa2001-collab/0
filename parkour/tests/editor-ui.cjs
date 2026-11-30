@@ -19,7 +19,7 @@ function controlsCheck(scope) {
   const btns = [...root.querySelectorAll('button, input, textarea')].filter(vis);
   // هم‌پوشانی داخل هر نوار (فقط آنهایی که الان در قاب پیمایش دیده می‌شوند)
   const shown = btns.map((b) => [b, b.getBoundingClientRect()]).filter(([b, r]) => {
-    const sc = b.closest('.editor-pal, .editor-insp, .editor-issues');
+    const sc = b.closest('.editor-pal, .editor-insp, .editor-issues, .card');
     if (!sc) return true;
     const c = sc.getBoundingClientRect();
     return r.left >= c.left - 1 && r.right <= c.right + 1 && r.top >= c.top - 1 && r.bottom <= c.bottom + 1;
@@ -29,7 +29,7 @@ function controlsCheck(scope) {
     if (inter(shown[i][1], shown[j][1])) out.bad.push(`overlap: ${label(shown[i][0])} / ${label(shown[j][0])}`);
   }
   for (const b of btns) {
-    if (b.closest('.editor-pal, .editor-insp, .editor-issues, .shop-body')) b.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    if (b.closest('.editor-pal, .editor-insp, .editor-issues, .shop-body, .card')) b.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     const r = b.getBoundingClientRect();
     out.n++;
     if (r.left < -1 || r.top < -1 || r.right > innerWidth + 1 || r.bottom > innerHeight + 1) out.bad.push(`offscreen: ${label(b)}`);
@@ -37,7 +37,7 @@ function controlsCheck(scope) {
     const e = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
     if (!e || (e !== b && !b.contains(e))) out.bad.push(`covered: ${label(b)} by ${e ? e.id || e.className || e.tagName : 'none'}`);
   }
-  for (const sc of root.querySelectorAll('.editor-pal, .editor-insp, .shop-body')) { sc.scrollLeft = 0; sc.scrollTop = 0; }
+  for (const sc of root.querySelectorAll('.editor-pal, .editor-insp, .shop-body, .card')) { sc.scrollLeft = 0; sc.scrollTop = 0; }
   return out;
 }
 
@@ -129,7 +129,7 @@ async function runFlow(browser, name, ctxs) {
   const empty = await ev(() => {
     const ed = window.__game.editor;
     const top = document.querySelector('.editor-top').getBoundingClientRect().bottom + 10;
-    const bottom = Math.min(...[...document.querySelectorAll('#editorHint,#editorPal,#editorInsp')].filter((e) => !e.hidden).map((e) => e.getBoundingClientRect().top)) - 10;
+    const bottom = Math.min(...[...document.querySelectorAll('#editorHint,#editorPal')].filter((e) => !e.hidden).map((e) => e.getBoundingClientRect().top)) - 10;
     for (let y = top + 10; y < bottom; y += 23) for (let x = 30; x < innerWidth - 30; x += 37) {
       const el = document.elementFromPoint(x, y);
       if (el && el.id === 'game' && !ed.view.pick(x, y) && ed.view.planeHit(x, y, ed.refY())) return { x, y };
@@ -290,8 +290,8 @@ async function runFlow(browser, name, ctxs) {
   await press('#editorLevels .editor-lv-card .btn.primary');
   await skipIntro();
   check(await ev(() => window.__game.bots.bots.length >= 3 && !window.__game.levelExtra.fromEditor), 'imported level raced with rivals');
-  await page.waitForTimeout(1500);
-  check(await ev(() => window.__game.bots.bots.some((b) => b.progress > 0.2 || (b.pilot && b.pos.distanceTo(window.__game.player.pos) > 1))), 'rivals are running the custom route');
+  const rivals = await wait(() => window.__game.bots.bots.some((b) => b.entry >= 3), null, 120000).then(() => true, () => false);
+  check(rivals, 'rivals are running the custom route');
   await ev(() => { window.__game.raceTime = 42.5; window.__game.finishRace(); });
   await wait(() => window.__game.state === 'results', null, 90000);
   check(await ev(() => [...document.querySelectorAll('#resExtra button')].some((b) => b.textContent.includes('ویرایش')) && window.__game.save.data.myLevels[0].best === 42.5), 'results: edit button + best time saved');

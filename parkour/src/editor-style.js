@@ -41,8 +41,7 @@ const CSS = `
 .editor-insp-head{flex:1 1 140px}
 .editor-chip{flex:1 1 130px}
 }
-@media (max-height:420px){.editor-pbtn{height:46px;width:56px;font-size:18px}.editor-pbtn small{font-size:10.5px}.editor-top{margin-bottom:4px}}
-.editor-dlg{width:min(460px,100%)}
+.card.editor-dlg{width:min(460px,100%)}
 .editor-dlg-body{display:grid;gap:10px}
 .editor-dlg textarea,.editor-dlg input[type=text]{width:100%;background:rgba(255,255,255,.06);border:1px solid var(--line);color:var(--ink);border-radius:12px;padding:10px 12px;font-size:14px;font-family:var(--font)}
 .editor-dlg textarea{min-height:110px;direction:ltr;text-align:left;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px;resize:vertical;touch-action:pan-y;word-break:break-all}
@@ -60,6 +59,8 @@ const CSS = `
 .editor-lv-btns{display:flex;flex-wrap:wrap;gap:6px}
 .editor-lv-btns .btn{flex:1 1 auto}
 .editor-empty{text-align:center;padding:22px 10px;color:var(--ink-2);line-height:1.9}
+@media (max-height:420px){.editor-pbtn{height:46px;width:56px;font-size:18px}.editor-pbtn small{font-size:10.5px}.editor-top{margin-bottom:4px}
+.card.editor-dlg{width:min(720px,100%)}.editor-dlg-body{gap:6px}.editor-dlg textarea{min-height:70px}.editor-themes button{min-height:34px;padding:4px 9px}}
 `;
 export function injectEditorStyle() {
   if (document.getElementById('editorStyle')) return;

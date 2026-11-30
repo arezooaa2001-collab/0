@@ -1066,6 +1066,7 @@ class Editor {
     name.maxLength = NAME_MAX;
     name.value = doc.name;
     name.setAttribute('aria-label', 'نام مرحله');
+    name.placeholder = 'نام مرحله';
     let theme = doc.theme, d = doc.d;
     const themes = el('div', 'editor-themes');
     const drawThemes = () => {
@@ -1080,7 +1081,7 @@ class Editor {
     const showD = () => { lbl.textContent = `سرعت و مهارت رقبا: ${fa(Math.round(d * 100))}٪`; };
     rng.oninput = () => { d = +rng.value; showD(); };
     showD();
-    this.dialog('تنظیمات مرحله', [el('label', '', 'نام مرحله'), name, el('label', '', 'محیط'), themes, lbl, rng], [
+    this.dialog('نام، محیط و سختی', [name, el('label', '', 'محیط'), themes, lbl, rng], [
       { label: 'تأیید', cls: 'primary', onClick: () => {
         const nm = cleanName(name.value) || doc.name;
         if (nm === doc.name && theme === doc.theme && d === doc.d) return;

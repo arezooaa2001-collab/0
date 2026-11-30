@@ -238,7 +238,9 @@ export class ReplayView {
       const air = !(tr.flags[i] & (F.GROUND | SPECIAL));
       if (air && start < 0) start = i;
       if (!air && start >= 0) {
-        if ((i - start) * dt >= 0.55 && start * dt <= a + (b - a) * 0.6) return { ta: start * dt, tb: i * dt };
+        // سقوط به پایین یا برگشت به پرچم نه؛ فقط پرش واقعی
+        const jump = tr.y[start] - tr.y[i] < 6 && !(tr.flags[i] & F.CUT);
+        if (jump && (i - start) * dt >= 0.55 && start * dt <= a + (b - a) * 0.6) return { ta: start * dt, tb: i * dt };
         start = -1;
       }
     }

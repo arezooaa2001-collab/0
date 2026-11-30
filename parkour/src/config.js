@@ -67,6 +67,16 @@ export const OUTFITS = [
   { id: 'ice', name: 'یخی', price: 900, colors: { shirt: '#bfeeff', pants: '#2b5d8a', shoes: '#ffffff', accent: '#7af2ff', skin: '#f0c7a6', hair: '#d8f6ff' } },
   { id: 'toxic', name: 'سمی', price: 1200, colors: { shirt: '#4dff6a', pants: '#132a17', shoes: '#0c0c0c', accent: '#c6ff3d', skin: '#c99b78', hair: '#183d1e' } },
   { id: 'royal', name: 'سلطنتی', price: 2500, colors: { shirt: '#7a3dff', pants: '#24124f', shoes: '#f5c242', accent: '#ff3dd9', skin: '#e2b08b', hair: '#1c0f2b' } },
+  // انحصاری (خریدنی نیست): exclusive = 'story' جایزهٔ فصل‌های داستان، 'season' جایزهٔ پاس فصل
+  { id: 'story1', name: 'دوندهٔ فیروزه‌ای', price: 0, exclusive: 'story', colors: { shirt: '#2fb3ad', pants: '#1d3557', shoes: '#f1e6cf', accent: '#ffc94a', skin: '#e0ac86', hair: '#2a1a12' } },
+  { id: 'story2', name: 'بادپا', price: 0, exclusive: 'story', colors: { shirt: '#e6c08a', pants: '#7a5230', shoes: '#f3e2c4', accent: '#33c3d0', skin: '#d9a27c', hair: '#3b2414' } },
+  { id: 'story3', name: 'فانوس‌افروز', price: 0, exclusive: 'story', colors: { shirt: '#b8432f', pants: '#2a1630', shoes: '#e9c07a', accent: '#ffb347', skin: '#e2b08b', hair: '#1c0f0b' } },
+  { id: 'story4', name: 'پل‌ساز', price: 0, exclusive: 'story', colors: { shirt: '#c4704a', pants: '#24536a', shoes: '#e8d2a8', accent: '#2f9ca0', skin: '#dba787', hair: '#2b1b10' } },
+  { id: 'story5', name: 'سپیده‌دم', price: 0, exclusive: 'story', colors: { shirt: '#7fc6a4', pants: '#2f5a3c', shoes: '#f2ecd9', accent: '#e9aaa2', skin: '#f0c7a6', hair: '#4a3020' } },
+  { id: 'season_nowruz', name: 'سبزپوش نوروزی', price: 0, exclusive: 'season', colors: { shirt: '#5fc46a', pants: '#f7f2e6', shoes: '#e2463c', accent: '#f2c14e', skin: '#e0ac86', hair: '#2a1a12' } },
+  { id: 'season_summer', name: 'آفتاب‌گیر', price: 0, exclusive: 'season', colors: { shirt: '#ffd36a', pants: '#1f8a8f', shoes: '#ffffff', accent: '#ff7a3d', skin: '#d9a27c', hair: '#3b2414' } },
+  { id: 'season_yalda', name: 'انارپوش یلدا', price: 0, exclusive: 'season', colors: { shirt: '#b3202f', pants: '#2b0f1e', shoes: '#f2e2c4', accent: '#5fd16a', skin: '#e2b08b', hair: '#1c0f0b' } },
+  { id: 'season_winter', name: 'پوستین برفی', price: 0, exclusive: 'season', colors: { shirt: '#eef4fb', pants: '#30486a', shoes: '#c4704a', accent: '#7af2ff', skin: '#f0c7a6', hair: '#4a3020' } },
 ];
 
 // ظاهر محیط‌ها؛ هر ۸ مرحله محیط عوض می‌شود
@@ -161,12 +171,107 @@ export const THEMES = [
     ground: 'grid', groundColor: ['#0d0221', '#00f0ff'], scenery: 'mountainsWire', column: 'none', weather: 'none',
     clouds: 0.1, stars: 1, night: 0.9, palette: ['#1a0b33', '#2a0f4a', '#140829'], trim: '#00f0ff',
   },
+  // شهرهای خیالی ایرانی (مناظر در persia.js؛ هیچ بنای واقعی کپی نشده)
+  {
+    id: 'persia1', name: 'شهر فیروزه‌ای', music: 'persia',
+    sky: { top: '#2c4f9e', horizon: '#ffb36a', bottom: '#6e4a46' },
+    sun: { color: '#ffcf96', intensity: 3.3, elev: 11, azim: 215, size: 1.15 },
+    hemi: { sky: '#a8c2ff', ground: '#8f5e40', intensity: 0.85 },
+    fog: 0.0025, exposure: 1.0, bloom: [0.55, 0.5, 0.88],
+    ground: 'sand', groundColor: ['#b4835a', '#d6a97a'], scenery: 'persia', column: 'brick', weather: 'dust',
+    clouds: 0.42, stars: 0, night: 0.2, palette: ['#2fb3ad', '#f1e6cf', '#2b86b0'], trim: '#ffc94a',
+  },
+  {
+    id: 'persia2', name: 'شهر بادگیرها', music: 'persia',
+    sky: { top: '#5d93d2', horizon: '#f3dfbc', bottom: '#d9b98e' },
+    sun: { color: '#fff3dc', intensity: 3.9, elev: 64, azim: 150, size: 0.9 },
+    hemi: { sky: '#d2e2ff', ground: '#d6a56a', intensity: 1.0 },
+    fog: 0.0029, exposure: 0.92, bloom: [0.3, 0.45, 0.92],
+    ground: 'sand', groundColor: ['#d2a067', '#efce9a'], scenery: 'persia', column: 'brick', weather: 'dust',
+    clouds: 0.12, stars: 0, night: 0, palette: ['#e6c89c', '#d7b07f', '#2fa9b8'], trim: '#33c3d0',
+  },
+  {
+    id: 'persia3', name: 'بازار سرپوشیده', music: 'persia',
+    sky: { top: '#15153c', horizon: '#ff8a52', bottom: '#2b1626' },
+    sun: { color: '#ff9e62', intensity: 1.6, elev: 4, azim: 255, size: 1.6 },
+    hemi: { sky: '#7a6cd8', ground: '#6a3424', intensity: 0.62 },
+    fog: 0.0031, exposure: 1.1, bloom: [0.85, 0.55, 0.85],
+    ground: 'sand', groundColor: ['#4a2e24', '#76492f'], scenery: 'persia', column: 'brick', weather: 'dust',
+    clouds: 0.32, stars: 0.55, night: 0.75, palette: ['#c0503a', '#e9c07a', '#2f7f8f'], trim: '#ffb347',
+  },
+  {
+    id: 'persia4', name: 'پل‌های آجری', music: 'persia',
+    sky: { top: '#3a3f8f', horizon: '#ff7f5a', bottom: '#5a3346' },
+    sun: { color: '#ffb27a', intensity: 2.9, elev: 6, azim: 240, size: 1.5 },
+    hemi: { sky: '#a7a2ff', ground: '#7a4a3a', intensity: 0.75 },
+    fog: 0.0029, exposure: 1.02, bloom: [0.62, 0.55, 0.87],
+    ground: 'sand', groundColor: ['#6a5640', '#8c7354'], scenery: 'persia', column: 'brick', weather: 'dust',
+    clouds: 0.5, stars: 0.1, night: 0.35, palette: ['#c4704a', '#e8d2a8', '#2f9ca0'], trim: '#ffbf5a',
+  },
+  {
+    id: 'persia5', name: 'باغ ایرانی', music: 'persia',
+    sky: { top: '#5b80c8', horizon: '#ffd3b6', bottom: '#c6d6bc' },
+    sun: { color: '#ffe0c0', intensity: 2.7, elev: 8, azim: 95, size: 1.0 },
+    hemi: { sky: '#cfe2ff', ground: '#5f8a4a', intensity: 0.95 },
+    fog: 0.0025, exposure: 1.0, bloom: [0.45, 0.5, 0.9],
+    ground: 'sand', groundColor: ['#4b7638', '#679245'], scenery: 'persia', column: 'brick', weather: 'fireflies',
+    clouds: 0.38, stars: 0.12, night: 0.15, palette: ['#f2ecd9', '#7fc6a4', '#e7a6a0'], trim: '#ffd36a',
+  },
 ];
+export const PERSIA_THEMES = THEMES.filter((t) => t.scenery === 'persia');
 
+// چرخش محیط‌ها در مراحل عادی: هر ۸ مرحله یک محیط؛ شهرهای ایرانی لابه‌لای بقیه
+const ROTATION = ['sunset', 'neon', 'persia1', 'morning', 'desert', 'persia2', 'frozen', 'volcano', 'persia3', 'space', 'forest', 'persia4', 'tropic', 'synth', 'persia5'];
+const BY_ID = Object.fromEntries(THEMES.map((t) => [t.id, t]));
+// ماژول فصل می‌تواند محیط ویژهٔ فصل را روی بعضی مراحل بگذارد: fn(level, mode) → محیط یا null
+export const themeOverride = { fn: null };
 export function themeForLevel(level, mode) {
+  const o = themeOverride.fn && themeOverride.fn(level, mode);
+  if (o) return o;
   const off = mode === 'down' ? 3 : mode === 'up' ? 6 : 0;
-  return THEMES[(Math.floor((level - 1) / 8) + off) % THEMES.length];
+  return BY_ID[ROTATION[(Math.floor((level - 1) / 8) + off) % ROTATION.length]];
 }
+
+// محیط‌های ویژهٔ فصل (در چرخش عادی نیستند؛ ماژول فصل روی بعضی مراحل و مسابقهٔ آخر هفته می‌گذاردشان)
+// city = شهر پایه در persia.js؛ snow = برف روی بام‌ها (۰ تا ۱)
+export const EVENT_THEMES = [
+  {
+    id: 'nowruz', name: 'بهار نوروزی', city: 'persia5', music: 'persia',
+    sky: { top: '#4a8be0', horizon: '#ffe2ea', bottom: '#d6ecc8' },
+    sun: { color: '#fff1dc', intensity: 3.3, elev: 34, azim: 120, size: 0.9 },
+    hemi: { sky: '#d8e8ff', ground: '#86c06a', intensity: 1.0 },
+    fog: 0.0024, exposure: 0.98, bloom: [0.4, 0.45, 0.9],
+    ground: 'sand', groundColor: ['#5a9a46', '#8cc867'], scenery: 'persia', column: 'brick', weather: 'petals',
+    clouds: 0.35, stars: 0, night: 0, palette: ['#5fc46a', '#f7f2e6', '#e2463c', '#f2c14e'], trim: '#ffd76a',
+  },
+  {
+    id: 'summer', name: 'تابستان کویر', city: 'persia2', music: 'persia',
+    sky: { top: '#3f86d6', horizon: '#ffe8c0', bottom: '#e8c48e' },
+    sun: { color: '#fff5e0', intensity: 4.0, elev: 70, azim: 160, size: 0.85 },
+    hemi: { sky: '#cfe2ff', ground: '#e0ac70', intensity: 1.05 },
+    fog: 0.0026, exposure: 0.9, bloom: [0.28, 0.4, 0.93],
+    ground: 'sand', groundColor: ['#d9a668', '#f4d29e'], scenery: 'persia', column: 'brick', weather: 'dust',
+    clouds: 0.08, stars: 0, night: 0, palette: ['#f0d3a4', '#2fb3c0', '#e8b878'], trim: '#ff9a3d',
+  },
+  {
+    id: 'yalda', name: 'شب یلدا', city: 'persia3', music: 'persia',
+    sky: { top: '#0a0820', horizon: '#6a1a32', bottom: '#150a16' },
+    sun: { color: '#ffd2b4', intensity: 1.1, elev: 32, azim: 210, size: 0.7 },
+    hemi: { sky: '#6a5ad8', ground: '#8a1e30', intensity: 0.58 },
+    fog: 0.003, exposure: 1.12, bloom: [0.9, 0.55, 0.84],
+    ground: 'sand', groundColor: ['#2e1a1e', '#4e2a2a'], scenery: 'persia', column: 'brick', weather: 'embers',
+    clouds: 0.2, stars: 1, night: 0.95, palette: ['#b3202f', '#f2e2c4', '#2f7a3a', '#7a1022'], trim: '#ffb347',
+  },
+  {
+    id: 'winter', name: 'زمستان برفی', city: 'persia1', music: 'persia', snow: 1,
+    sky: { top: '#4b6c9c', horizon: '#dde9f5', bottom: '#eef5ff' },
+    sun: { color: '#fff3e4', intensity: 2.7, elev: 16, azim: 200, size: 1.0 },
+    hemi: { sky: '#dbe9ff', ground: '#ffffff', intensity: 1.0 },
+    fog: 0.0032, exposure: 0.98, bloom: [0.45, 0.5, 0.9],
+    ground: 'snow', groundColor: ['#eef6ff', '#b4cbe4'], scenery: 'persia', column: 'brick', weather: 'snow',
+    clouds: 0.55, stars: 0.1, night: 0.12, palette: ['#e8f2fb', '#2fb3ad', '#c4704a'], trim: '#7af2ff',
+  },
+];
 
 // پالت‌های رنگ پارکور (پولی)
 export const PALETTES = [
@@ -193,6 +298,11 @@ export const LIGHTINGS = [
   { id: 'crystal', name: 'روز کریستالی', price: 400, o: { sunColor: '#ffffff', sunMul: 1.35, elev: 65, exposure: 0.92, bloomMul: 0.8, tint: '#cfeaff', tintAmt: 0.2, warmth: -0.05, contrast: 1.08 } },
   { id: 'storm', name: 'طوفانی', price: 600, o: { sunColor: '#aab4c8', sunMul: 0.55, elev: 30, exposure: 0.95, bloomMul: 0.9, tint: '#3a4254', tintAmt: 0.6, fogMul: 1.7, clouds: 0.95, saturation: 0.75, lightning: true } },
   { id: 'dream', name: 'رؤیایی', price: 1100, o: { sunColor: '#ffc2f0', sunMul: 1.0, elev: 20, exposure: 1.08, bloomMul: 2.0, tint: '#ff9ae0', tintAmt: 0.45, saturation: 1.2, warmth: 0.05 } },
+  // انحصاری پاس فصل (خریدنی نیست)
+  { id: 'shokufe', name: 'سپیدهٔ شکوفه', price: 0, exclusive: 'season', o: { sunColor: '#ffe6ee', sunMul: 1.05, elev: 22, exposure: 1.04, bloomMul: 1.4, tint: '#ffc6da', tintAmt: 0.32, saturation: 1.1, warmth: 0.08 } },
+  { id: 'firuze', name: 'غروب فیروزه', price: 0, exclusive: 'season', o: { sunColor: '#ffc48a', sunMul: 1.0, elev: 9, exposure: 1.04, bloomMul: 1.35, tint: '#1f9fa6', tintAmt: 0.42, saturation: 1.12, warmth: 0.12 } },
+  { id: 'anar', name: 'شب انار', price: 0, exclusive: 'season', o: { sunColor: '#ff9a8a', sunMul: 0.55, elev: 26, exposure: 1.08, bloomMul: 1.7, tint: '#5a0d22', tintAmt: 0.6, night: 0.85, stars: 1, saturation: 1.1, warmth: 0.2 } },
+  { id: 'barf', name: 'صبح برفی', price: 0, exclusive: 'season', o: { sunColor: '#f4f8ff', sunMul: 1.15, elev: 18, exposure: 1.0, bloomMul: 1.1, tint: '#dbe8f8', tintAmt: 0.35, saturation: 0.9, warmth: -0.15, contrast: 1.05 } },
 ];
 export const CUSTOM_LIGHT_PRICE = 1200;
 

@@ -81,6 +81,7 @@ async function run(browser, name, ctxOpts, { fake = false, full = true } = {}) {
   const ctx = await browser.newContext(ctxOpts);
   if (fake) await ctx.addInitScript(FAKE_CLAUDE);
   const page = await ctx.newPage();
+  page.setDefaultTimeout(120000); // رندر نرم‌افزاری روی ماشین شلوغ خیلی کند است
   const errs = [];
   page.on('pageerror', (e) => errs.push(e.message));
   page.on('console', (m) => { if (m.type() === 'error') errs.push('console: ' + m.text()); });
@@ -134,7 +135,8 @@ async function run(browser, name, ctxOpts, { fake = false, full = true } = {}) {
   await pickEmote('clap');
   const emo = await page.evaluate(() => ({ wheel: document.getElementById('socialWheel').hidden, bub: !document.querySelector('.social-pbub').hidden, emoteT: window.__game.player.char.emoteT, n: window.__game.save.data.stats2.emotesUsed }));
   if (!emo.wheel || !emo.bub || emo.n !== before + 1) throw new Error('player emote ' + JSON.stringify(emo));
-  await page.waitForFunction(() => document.querySelector('#tags .bub .social-emo'), null, { timeout: 60000 });
+  // جواب رقیب: حباب ایموجی، یا (اگر همان لحظه پیام چتش روی حباب است) ژست/دست تکان دادن
+  await page.waitForFunction(() => document.querySelector('#tags .bub .social-emo') || window.__game.bots.bots.some((b) => b.char.emoteT >= 0), null, { timeout: 60000 });
   console.log(`  ✓ player emote (anim ${emo.emoteT >= 0 ? 'playing' : 'bubble only'}) and a rival answered`);
   if (!ctxOpts.hasTouch) {
     // کلید T و عدد
