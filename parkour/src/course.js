@@ -125,7 +125,7 @@ export class Course {
         emissive: new THREE.Color('#ff4a1a'), emissiveMap: A.crack, emissiveIntensity: 0.6,
       }),
       // یخ: روی کیفیت بالا لایهٔ براق (clearcoat) برای انعکاس واضح آسمان
-      ice: ctx.quality && ctx.quality.fx
+      ice: this.ctx.quality && this.ctx.quality.fx
         ? new THREE.MeshPhysicalMaterial({ color: '#cdf3ff', roughness: 0.12, metalness: 0.1, envMapIntensity: 2.2, clearcoat: 1, clearcoatRoughness: 0.03, normalMap: A.concrete.normalMap, normalScale: new THREE.Vector2(0.2, 0.2) })
         : new THREE.MeshStandardMaterial({ color: '#cdf3ff', roughness: 0.05, metalness: 0.2, envMapIntensity: 2.0, normalMap: A.concrete.normalMap, normalScale: new THREE.Vector2(0.2, 0.2) }),
       stripes: new THREE.MeshStandardMaterial({ map: A.stripes, roughness: 0.45, metalness: 0.3, emissive: '#ffd23d', emissiveMap: A.stripes, emissiveIntensity: 0.25 }),
