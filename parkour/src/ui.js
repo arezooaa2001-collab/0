@@ -475,6 +475,8 @@ export class UI {
       body.appendChild(this.switchRow('کاهش حرکت (بدون لرزش دوربین)', s.reduceMotion, (v) => { s.reduceMotion = v; this.save.save(); }));
       body.appendChild(h('p', { class: 'note' }, `کیفیت فعلی: <b>${QUALITY[this.game.qualityKey].label}</b> · وضوح رندر: <b>${fa(Math.round(this.game.renderScale * 100))}٪</b>`));
     } else if (tab === 'ctrl') {
+      const A = this.game.a11y; // ماژول دسترسی‌پذیری و زبان (src/a11y.js)
+      if (A) body.appendChild(A.langRow());
       const name = h('input', { type: 'text', maxlength: '18', id: 'nameIn', value: s.playerName });
       name.style.direction = 'rtl';
       name.style.textAlign = 'right';
@@ -487,8 +489,11 @@ export class UI {
       rv.value = s.runnerVision || 'classic';
       rv.onchange = () => { s.runnerVision = rv.value; this.save.save(); };
       body.appendChild(this.row('دید دونده', 'سکو و دستگیرهٔ بعدی قرمز می‌درخشند؛ میانبرهای مخفی را نشان نمی‌دهد.', rv));
-      body.appendChild(this.switchRow('حالت چپ‌دست (دکمه‌ها سمت چپ)', s.leftHanded, (v) => { s.leftHanded = v; this.save.save(); this.updateTouchButtons(); }));
-      body.appendChild(this.switchRow('لرزش گوشی', s.haptics, (v) => { s.haptics = v; this.save.save(); }));
+      if (A) A.settingsRows(body);
+      else {
+        body.appendChild(this.switchRow('حالت چپ‌دست (دکمه‌ها سمت چپ)', s.leftHanded, (v) => { s.leftHanded = v; this.save.save(); this.updateTouchButtons(); }));
+        body.appendChild(this.switchRow('لرزش گوشی', s.haptics, (v) => { s.haptics = v; this.save.save(); }));
+      }
       body.appendChild(this.rangeRow('صدای افکت‌ها', s.sfx, 0, 1, 0.05, (v) => { s.sfx = v; this.save.save(); this.game.audio.setVolumes(s.sfx, s.music); }));
       body.appendChild(this.rangeRow('صدای موسیقی', s.music, 0, 1, 0.05, (v) => { s.music = v; this.save.save(); this.game.audio.setVolumes(s.sfx, s.music); }));
       body.appendChild(this.switchRow('حرف زدن خودجوش رقبا وسط مسابقه', s.botChat, (v) => { s.botChat = v; this.save.save(); }));
@@ -860,6 +865,8 @@ export class UI {
     $('tGrapple').hidden = !own.grapple || lab.moves === false;
     $('tFocus').hidden = !own.focus || lab.moves === false;
     document.body.classList.toggle('lefty', !!this.save.s.leftHanded);
+    // اندازه و چیدمان دلخواه دکمه‌ها (با آینهٔ چپ‌دست) و سمت جوی‌استیک
+    if (this.game.a11y) this.game.a11y.touch.apply();
   }
 
   // ---------- اصلاح‌گرها و تازه‌ها ----------

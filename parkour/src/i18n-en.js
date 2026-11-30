@@ -1657,6 +1657,33 @@ export const EN = {
   "1yhlvwvvmm3": "A one-piece molded cape that sits steady on your back; it only sways back softly when you run and jump, and never tangles.", // شنلی یک‌تکه و فرم‌گرفته که پشتت ثابت می‌ماند؛ فقط موقع دویدن و پریدن نرم عقب می‌رود و هیچ‌وقت نمی‌پیچد.
   "hr9k5u7o6i": "The season's patterned cape; it's one piece, stays calm on your back and never tangles.", // شنل طرح‌دار فصل؛ یک‌تکه است، پشتت آرام می‌ماند و نمی‌پیچد.
   "neygg2xr34": "Mini drone", // پهپاد کوچولو
+  "oxb1m5nl1x": "Controls & accessibility", // کنترل و دسترسی‌پذیری
+  "29gw75pdvsp": "♿ Accessibility", // ♿ دسترسی‌پذیری
+  "1w6lpdlocrf": "Touch button size", // اندازهٔ دکمه‌های لمسی
+  "1vk1gpnigj0": "✋ Move buttons", // ✋ جابه‌جا کردن دکمه‌ها
+  "vld2cr6wjm": "Move buttons", // جابه‌جا کردن دکمه‌ها
+  "192b9z7g3qb": "Touch button layout", // جای دکمه‌های لمسی
+  "1cbkuon8d0v": "A custom layout is saved for this screen orientation.", // چیدمان دلخواه برای همین جهت صفحه ذخیره شده است.
+  "29pzb4olfux": "Default layout", // چیدمان پیش‌فرض
+  "r3ywlz195n": "Used on phones and tablets.", // روی گوشی و تبلت به کار می‌آید.
+  "1due0rdn5fs": "Light", // ملایم
+  "11deu43jlui": "Strong", // قوی
+  "24jui595hss": "Vibration strength", // شدت لرزش
+  "13til3efby9": "📳 Test", // 📳 امتحان
+  "165kevyceel": "Each event has its own pattern: jump, double jump, hard landing, hit, checkpoint and finish.", // هر رویداد الگوی خودش را دارد: پرش، پرش دوبل، فرود سخت، ضربه، پرچم و پایان.
+  "pk6radxf9f": "Red-blind (protanopia)", // قرمز‌کور (پروتانوپیا)
+  "20knir3vfis": "Green-blind (deuteranopia)", // سبز‌کور (دوترانوپیا)
+  "2ctqimlhqg5": "Blue-blind (tritanopia)", // آبی‌کور (تریتانوپیا)
+  "qsvrdlijwf": "Color-blind mode", // حالت کوررنگی
+  "1enpgq0dbvt": "Lasers, checkpoints, bounce pads, medals and rivals switch to safe colors and get shape cues.", // رنگ لیزرها، پرچم‌ها، سکوی پرشی، مدال‌ها و رقبا عوض می‌شود و نشانهٔ شکلی می‌گیرند.
+  "7matqu1g8w": "Full-screen color correction filter (a bit heavier)", // فیلتر اصلاح رنگ کل صفحه (کمی سنگین‌تر)
+  "2596u1tkz04": "Text size", // اندازهٔ متن
+  "kmgrj865em": "↺ Default", // ↺ پیش‌فرض
+  "26tk2gmtbqo": "Top game bar — buttons can't go here", // نوار بالای بازی — دکمه‌ها این‌جا نمی‌روند
+  "3kqz1bl4i4": "📱 Portrait layout", // 📱 چیدمان گوشی عمودی
+  "q0uq7j4cit": "📱 Landscape layout", // 📱 چیدمان گوشی افقی
+  "c6gjrdvf93": "Drag each button with your finger and let go; buttons never overlap or leave the screen. The other side of the screen is for the movement joystick.", // هر دکمه را با انگشت بکش و رها کن؛ دکمه‌ها روی هم نمی‌افتند و از صفحه بیرون نمی‌روند. سمت دیگر صفحه برای جوی‌استیک حرکت است.
+  "1huq8eahw2q": "✔ Button layout saved", // ✔ جای دکمه‌ها ذخیره شد
 };
 // الگوهای دارای متن متغیر: {} یا {name} = هر متن (خودش هم ترجمه می‌شود)، {#} یا {n} = عدد
 export const EN_PATTERNS = [

@@ -13,6 +13,7 @@ const DIGIT_RUN = new RegExp(`${DIGIT}+(?:[.,:/٬٫]${DIGIT}+)*`, 'g');
 // علامت‌های فارسی که در خروجی انگلیسی به معادل لاتین تبدیل می‌شوند
 const LATIN = { '٬': ',', '٫': '.', '،': ',', '؛': ';', '؟': '?', '٪': '%', '«': '“', '»': '”' };
 const LATIN_RE = /[۰-۹٠-٩٬٫،؛؟٪«»]/g;
+const HAS_LATIN_CH = new RegExp(LATIN_RE.source); // بدون g تا test حالت نگه ندارد
 const toLatinCh = (c) => {
   const k = c.charCodeAt(0);
   if (k >= 0x06f0 && k <= 0x06f9) return String(k - 0x06f0);
@@ -41,7 +42,7 @@ export const skeleton = (s) => normalize(s).replace(DIGIT_RUN, '#');
 const CORE = /^([^\p{L}\d۰-۹]*)([\s\S]*?)([^\p{L}\d۰-۹]*)$/u;
 // جداکننده‌های فهرست‌ها و خلاصه‌ها؛ اگر کل متن پیدا نشد، تکه‌ها جدا ترجمه می‌شوند
 const NAME_PH = new Set(['name', 'player', 'me', 'other']);
-const SPLITS = [[' · ', ' · '], ['، ', ', '], [' — ', ' — '], [' | ', ' | ']];
+const SPLITS = [[' · ', ' · '], ['، ', ', '], [' — ', ' — '], [' | ', ' | '], [' + ', ' + ']];
 
 function compilePattern([fa, en]) {
   const names = [];
@@ -66,7 +67,7 @@ export class Translator {
   }
   // ترجمهٔ یک رشتهٔ کامل؛ فاصله‌های دو طرف حفظ می‌شود. بدون حرف فارسی فقط رقم‌ها لاتین می‌شوند.
   translate(raw) {
-    if (!FA_LETTER.test(raw)) return LATIN_RE.test(raw) ? toLatin(raw) : raw;
+    if (!FA_LETTER.test(raw)) return HAS_LATIN_CH.test(raw) ? toLatin(raw) : raw;
     let out = this.cache.get(raw);
     if (out !== undefined) return out;
     const lead = raw.match(/^\s*/)[0], trail = raw.slice(lead.length).match(/\s*$/)[0];

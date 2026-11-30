@@ -186,21 +186,23 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
 .touch-zone { position: absolute; inset: 70px 0 0 0; touch-action: none; }
 .joy { position: absolute; width: 124px; height: 124px; border-radius: 50%; margin: -62px 0 0 -62px; background: radial-gradient(circle, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.02)); border: 2px solid rgba(255, 255, 255, 0.22); pointer-events: none; }
 .joy-knob { position: absolute; left: 50%; top: 50%; width: 54px; height: 54px; margin: -27px 0 0 -27px; border-radius: 50%; background: radial-gradient(circle at 40% 35%, rgba(255, 255, 255, 0.9), rgba(255, 255, 255, 0.45)); box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4); }
-.tbtn { position: absolute; border-radius: 50%; border: 2px solid rgba(255, 255, 255, 0.3); background: rgba(16, 14, 36, 0.45); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); color: #fff; font-size: 30px; display: grid; place-items: center; align-content: center; touch-action: none; line-height: 1; }
-.tbtn small { font-size: 11px; font-weight: 700; margin-top: 2px; }
+.tbtn { position: absolute; border-radius: 50%; border: 2px solid rgba(255, 255, 255, 0.3); background: rgba(16, 14, 36, 0.45); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); color: #fff; font-size: calc(30px * var(--tb, 1)); display: grid; place-items: center; align-content: center; touch-action: none; line-height: 1; }
+.tbtn small { font-size: calc(11px * max(0.85, var(--tb, 1))); font-weight: 700; margin-top: 2px; }
 .tbtn.pressed { transform: scale(0.92); background: rgba(255, 61, 139, 0.45); border-color: #fff; }
-.tbtn.jump { width: 96px; height: 96px; right: max(28px, env(safe-area-inset-right)); bottom: max(28px, env(safe-area-inset-bottom)); }
-.tbtn.slide { width: 70px; height: 70px; right: calc(max(28px, env(safe-area-inset-right)) + 108px); bottom: max(34px, env(safe-area-inset-bottom)); font-size: 24px; }
-
-.tbtn.trick { width: 60px; height: 60px; right: calc(max(28px, env(safe-area-inset-right)) + 18px); bottom: calc(max(28px, env(safe-area-inset-bottom)) + 108px); font-size: 22px; }
-.tbtn.grapple { width: 60px; height: 60px; right: calc(max(28px, env(safe-area-inset-right)) + 96px); bottom: calc(max(28px, env(safe-area-inset-bottom)) + 92px); font-size: 22px; }
-.tbtn.focus { width: 60px; height: 60px; right: calc(max(28px, env(safe-area-inset-right)) + 190px); bottom: max(34px, env(safe-area-inset-bottom)); font-size: 22px; }
+/* --tb = اندازهٔ دکمه‌ها (تنظیمات ← کنترل و دسترسی‌پذیری)؛ فاصله‌ها هم با آن بزرگ می‌شوند تا روی هم نیفتند.
+   چیدمان دلخواه با left/top درون‌خطی از src/a11y-touch.js می‌آید. */
+.tbtn.jump { width: calc(96px * var(--tb, 1)); height: calc(96px * var(--tb, 1)); right: max(28px, env(safe-area-inset-right)); bottom: max(28px, env(safe-area-inset-bottom)); }
+.tbtn.slide { width: calc(70px * var(--tb, 1)); height: calc(70px * var(--tb, 1)); right: calc(max(28px, env(safe-area-inset-right)) + 108px * var(--tb, 1)); bottom: max(34px, env(safe-area-inset-bottom)); font-size: calc(24px * var(--tb, 1)); }
+.tbtn.trick, .tbtn.grapple, .tbtn.focus { width: calc(60px * var(--tb, 1)); height: calc(60px * var(--tb, 1)); font-size: calc(22px * var(--tb, 1)); }
+.tbtn.trick { right: calc(max(28px, env(safe-area-inset-right)) + 18px * var(--tb, 1)); bottom: calc(max(28px, env(safe-area-inset-bottom)) + 108px * var(--tb, 1)); }
+.tbtn.grapple { right: calc(max(28px, env(safe-area-inset-right)) + 96px * var(--tb, 1)); bottom: calc(max(28px, env(safe-area-inset-bottom)) + 92px * var(--tb, 1)); }
+.tbtn.focus { right: calc(max(28px, env(safe-area-inset-right)) + 190px * var(--tb, 1)); bottom: max(34px, env(safe-area-inset-bottom)); }
 body.lefty .tbtn.jump, body.lefty .tbtn.slide, body.lefty .tbtn.trick, body.lefty .tbtn.grapple, body.lefty .tbtn.focus { right: auto; }
 body.lefty .tbtn.jump { left: max(28px, env(safe-area-inset-left)); }
-body.lefty .tbtn.slide { left: calc(max(28px, env(safe-area-inset-left)) + 108px); }
-body.lefty .tbtn.trick { left: calc(max(28px, env(safe-area-inset-left)) + 18px); }
-body.lefty .tbtn.grapple { left: calc(max(28px, env(safe-area-inset-left)) + 96px); }
-body.lefty .tbtn.focus { left: calc(max(28px, env(safe-area-inset-left)) + 190px); }
+body.lefty .tbtn.slide { left: calc(max(28px, env(safe-area-inset-left)) + 108px * var(--tb, 1)); }
+body.lefty .tbtn.trick { left: calc(max(28px, env(safe-area-inset-left)) + 18px * var(--tb, 1)); }
+body.lefty .tbtn.grapple { left: calc(max(28px, env(safe-area-inset-left)) + 96px * var(--tb, 1)); }
+body.lefty .tbtn.focus { left: calc(max(28px, env(safe-area-inset-left)) + 190px * var(--tb, 1)); }
 .hud-bars { position: absolute; top: calc(max(12px, env(safe-area-inset-top)) + 58px); right: max(16px, env(safe-area-inset-right)); display: grid; gap: 6px; justify-items: end; pointer-events: none; }
 .flowbar { position: relative; width: 150px; height: 14px; border-radius: 8px; background: rgba(10, 8, 24, 0.6); border: 1px solid var(--line); overflow: hidden; }
 .flowbar i { position: absolute; inset: 0 auto 0 0; width: 0; background: linear-gradient(90deg, #3de1ff, #ff3dd9, #ffd23d); transition: width 0.15s; }

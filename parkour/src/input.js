@@ -12,6 +12,7 @@ export class Input {
     this.grappleQueued = false;
     this.focusTouch = false;
     this.mirror = false;
+    this.lefty = false; // حالت چپ‌دست: دکمه‌ها سمت چپ، جوی‌استیک حرکت سمت راست
     this.jumpTouch = false;
     this.slideTouch = false;
     this.joy = { active: false, id: -1, x: 0, y: 0, ox: 0, oy: 0 };
@@ -91,8 +92,8 @@ export class Input {
     zone.addEventListener('touchstart', (e) => {
       if (!this.enabled) return;
       for (const t of e.changedTouches) {
-        const left = t.clientX < window.innerWidth * 0.45;
-        if (left && !this.joy.active) {
+        const moveSide = this.lefty ? t.clientX > window.innerWidth * 0.55 : t.clientX < window.innerWidth * 0.45;
+        if (moveSide && !this.joy.active) {
           this.joy = { active: true, id: t.identifier, x: 0, y: 0, ox: t.clientX, oy: t.clientY };
           T.showJoy(t.clientX, t.clientY);
         } else if (this.lookTouch.id === -1) {
