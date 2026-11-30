@@ -231,7 +231,13 @@ export class Game {
     }
 
     this.extras = new Extras(this);
-    this.player = new Player(this.outfitLook(), this.extras.extendEvents(this.playerEvents()));
+    // همهٔ رویدادهای بازیکن (پرش، فرود، حرکت نمایشی، …) برای ماژول‌ها هم پخش می‌شوند: game.on('player', (name, ...args) => …)
+    const pev = this.extras.extendEvents(this.playerEvents());
+    for (const k of Object.keys(pev)) {
+      const f = pev[k];
+      if (typeof f === 'function') pev[k] = (...a) => { const r = f(...a); this.emit('player', k, ...a); return r; };
+    }
+    this.player = new Player(this.outfitLook(), pev);
     // روی صفحهٔ لمسی، لمس کوتاه هم پرش کامل است
     this.player.noJumpCut = this.isTouch;
     this.scene.add(this.player.char.root);
