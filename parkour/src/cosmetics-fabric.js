@@ -66,7 +66,7 @@ const PATTERN = {
 };
 PATTERN.sleeve = PATTERN.knit;
 PATTERN.logo = PATTERN.knit;
-const ROUGH = { plain: 0.6, skin: 0.55, knit: 0.92, sleeve: 0.92, denim: 0.86, shoe: 0.5, hair: 0.42, logo: 0.9, rib: 0.94, sole: 0.78, eye: 0.08, canvas: 0.82, metal: 0.32 };
+const ROUGH = { plain: 0.6, skin: 0.55, knit: 0.92, sleeve: 0.92, denim: 0.86, shoe: 0.5, hair: 0.66, logo: 0.9, rib: 0.94, sole: 0.78, eye: 0.08, canvas: 0.82, metal: 0.32 };
 
 // خط دوخت نقطه‌چین
 function stitch(g, x0, y0, x1, y1) {

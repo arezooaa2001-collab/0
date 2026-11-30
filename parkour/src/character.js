@@ -39,7 +39,7 @@ const BONE_DEFS = [
   ['eyeR', 6, [-0.042, 0.115, 0.102]],
   ['browL', 6, [0.043, 0.146, 0.106]],
   ['browR', 6, [-0.043, 0.146, 0.106]],
-  ['mouth', 6, [0, 0.052, 0.11]],
+  ['mouth', 6, [0, 0.052, 0.116]],
   ['mFlat', 23, [0, 0, 0]],
   ['mSmile', 23, [0, 0, 0]],
   ['mSad', 23, [0, 0, 0]],
@@ -136,7 +136,7 @@ function buildGeometry(look, world) {
   add('mOpen', new THREE.SphereGeometry(0.016, 10, 8), C('#3b1014'), T(0, 0, 0, 0, 0, 0, 0.78, 1, 0.45));
   // مو
   const hs = look.hairStyle || 'short';
-  add('head', new THREE.SphereGeometry(0.126, 18, 12, 0, TAU, 0, Math.PI * 0.55), hair, T(0, 0.118, -0.006, -0.25, 0, 0, 0.98, 1.1, 1.05), TILE.hair);
+  add('head', new THREE.SphereGeometry(0.126, 18, 12, 0, TAU, 0, Math.PI * 0.48), hair, T(0, 0.118, -0.006, -0.45, 0, 0, 0.98, 1.1, 1.05), TILE.hair);
   if (hs === 'spiky') {
     for (let i = 0; i < 7; i++) {
       const a = (i / 7) * TAU;
@@ -151,8 +151,8 @@ function buildGeometry(look, world) {
     for (let i = 0; i < 6; i++) add('head', new THREE.SphereGeometry(0.045, 8, 6), hair, T((i % 3 - 1) * 0.06, 0.2 + (i % 2) * 0.02, -0.02 - Math.floor(i / 3) * 0.05), TILE.hair);
   }
   if (look.hat === 'cap') {
-    add('head', new THREE.SphereGeometry(0.13, 16, 10, 0, TAU, 0, Math.PI * 0.5), accent.clone().lerp(shirt, 0.5), T(0, 0.13, 0, -0.1), TILE.canvas);
-    add('head', rbox(0.2, 0.015, 0.11, 0.006, 1), accent.clone().lerp(shirt, 0.5), T(0, 0.15, 0.13, -0.15), TILE.canvas);
+    add('head', new THREE.SphereGeometry(0.13, 16, 10, 0, TAU, 0, Math.PI * 0.5), accent.clone().lerp(shirt, 0.5), T(0, 0.13, 0, -0.22), TILE.canvas);
+    add('head', rbox(0.2, 0.015, 0.11, 0.006, 1), accent.clone().lerp(shirt, 0.5), T(0, 0.163, 0.13, -0.2), TILE.canvas);
   } else if (look.hat === 'beanie') {
     add('head', new THREE.SphereGeometry(0.132, 16, 10, 0, TAU, 0, Math.PI * 0.52), accent.clone().multiplyScalar(0.6), T(0, 0.13, -0.005, -0.15, 0, 0, 1, 1.12, 1), TILE.rib);
     add('head', new THREE.TorusGeometry(0.12, 0.022, 8, 24), accent.clone().multiplyScalar(0.5), T(0, 0.135, -0.01, Math.PI / 2 - 0.15), TILE.rib);

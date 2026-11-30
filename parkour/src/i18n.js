@@ -83,22 +83,35 @@ export class Translator {
   // متن نرمال → ترجمه یا null
   lookup(s, depth) {
     if (!FA_LETTER.test(s)) return toLatin(s);
-    const hit = this.whole(s);
+    const hit = this.whole(s) ?? this.pattern(s, depth);
     if (hit != null) return hit;
-    // هسته بدون ایموجی و علامت‌های دو طرف
+    // بدون ایموجی/علامت اول، آخر یا هر دو (مثلاً «🎙️ …!» یا «… ✔»)
     const m = s.match(CORE);
     if (m && (m[1] || m[3]) && m[2]) {
-      const c = this.whole(m[2]) ?? this.pattern(m[2], depth);
-      if (c != null) return toLatin(m[1]) + c + toLatin(m[3]);
-    }
-    const p = this.pattern(s, depth);
-    if (p != null) return p;
-    if (depth < 3) {
-      for (const [sep, enSep] of SPLITS) {
-        if (!s.includes(sep)) continue;
-        const parts = s.split(sep).map((x) => this.lookup(x, depth + 1));
-        if (parts.every((x) => x != null)) return parts.join(enSep);
+      for (const [pre, core, post] of [[m[1], m[2] + m[3], ''], ['', m[1] + m[2], m[3]], [m[1], m[2], m[3]]]) {
+        if (!pre && !post) continue;
+        const c = this.whole(core) ?? this.pattern(core, depth);
+        if (c != null) return toLatin(pre) + c + toLatin(post);
       }
+    }
+    if (depth >= 3) return null;
+    for (const [sep, enSep] of SPLITS) {
+      if (!s.includes(sep)) continue;
+      const parts = s.split(sep).map((x) => this.lookup(x, depth + 1));
+      if (parts.every((x) => x != null)) return parts.join(enSep);
+    }
+    // چند جملهٔ پشت هم (مثل چند نکتهٔ مربی): کوتاه‌ترین تقسیم به جمله‌های شناخته‌شده
+    const sent = s.split(/(?<=[.!?؟…])\s+/);
+    if (sent.length > 1 && sent.length < 12) {
+      const best = [''];
+      for (let i = 1; i <= sent.length; i++) {
+        for (let k = 0; k < i && best[i] == null; k++) {
+          if (best[k] == null) continue;
+          const t = this.lookup(sent.slice(k, i).join(' '), depth + 1);
+          if (t != null) best[i] = best[k] ? `${best[k]} ${t}` : t;
+        }
+      }
+      if (best[sent.length] != null) return best[sent.length];
     }
     return null;
   }
@@ -110,7 +123,7 @@ export class Translator {
     return v === undefined ? null : fill(v, nums.map(toLatin));
   }
   pattern(s, depth) {
-    if (depth > 3) return null;
+    if (depth > 5) return null;
     for (const P of this.patterns) {
       if (P.lit && !s.includes(P.lit)) continue;
       const m = s.match(P.re);

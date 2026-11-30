@@ -19,6 +19,7 @@ body.a11y-cb .race-dot[data-s="4"]{border-radius:50% 50% 0 50%}
 body.a11y-cb .race-dot[data-s="5"]{border-radius:50% 0 50% 50%}
 body.a11y-cb .race-cp{width:3px;background:#fff;opacity:.85}
 html.i18n-en body{direction:ltr}
+html.i18n-en #ui{font-feature-settings:normal}
 html.i18n-en .btn.big,html.i18n-en .medal-info,html.i18n-en .tag .bub,html.i18n-en .sugg-list button{text-align:left}
 html.i18n-en .race-bar{transform:scaleX(-1)}
 html.i18n-en .race-flag,html.i18n-en .race-dot::after{transform:scaleX(-1)}
