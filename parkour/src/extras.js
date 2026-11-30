@@ -364,7 +364,7 @@ export class Extras {
   }
 
   // ---------- پایان مسابقه ----------
-  finish(time, picked, totalCoins, falls) {
+  finish(time, picked, totalCoins, falls, record = true) {
     const g = this.g, L = g.L, save = g.save;
     const medal = medalFor(time, L.devTime || 60);
     const m = medalTimes(L.devTime || 60);
@@ -377,6 +377,7 @@ export class Extras {
     for (let k = Math.max(0, prev.medal + 1); k <= medal; k++) gain += insightFor[k];
     const newStars = stars.filter((s, i) => s && !prev.stars[i]).length;
     const rec = { medal: Math.max(prev.medal, medal), stars: prev.stars.map((s, i) => s || stars[i]), best: prev.best ? Math.min(prev.best, time) : time };
+    if (!record) return { medal, medalName: MEDAL_NAMES[medal], stars, insight: 0, times: m, trickScore: this.trickScore, newRecord: false, devShown: medal >= 4 };
     save.data.medals[key] = rec;
     save.data.insight += gain;
     if (newStars) save.stat('stars', newStars);

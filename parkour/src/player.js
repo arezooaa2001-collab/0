@@ -273,6 +273,7 @@ export class Player {
       if (kind) {
         this.trick = { kind, t: 0 };
         this.char.trick(kind, TRICK_TIME);
+        this.trickEvent = kind;
         this.events.onTrick && this.events.onTrick(kind);
       }
     }
@@ -964,7 +965,7 @@ export class Player {
       const left = this._t.a.set(Math.cos(this.yaw), 0, -Math.sin(this.yaw));
       wallSide = -(this.wall.n.x * left.x + this.wall.n.z * left.z) > 0 ? 1 : -1;
     }
-    ch.update(dt, {
+    ch.update(dt, (this.pose = {
       speed: this.grounded ? hs : hs * 0.5,
       maxSpeed: this.maxSpeed,
       grounded: this.grounded && !this.vault,
@@ -984,6 +985,6 @@ export class Player {
       vault: this.vault ? this.vault.t : -1,
       roll: this.roll ? this.roll.t : -1,
       jet: this.pu.jet > 0 && !this.grounded,
-    });
+    }));
   }
 }

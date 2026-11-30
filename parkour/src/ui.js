@@ -137,6 +137,42 @@ export class UI {
     }
   }
 
+  // ---------- ابزار ماژول‌ها ----------
+  // صفحهٔ پنلی تازه با سربرگ و دکمهٔ بستن؛ بدنهٔ آن برگردانده می‌شود
+  addScreen(id, title, opts = {}) {
+    if (document.getElementById(id)) return document.getElementById(id + 'Body');
+    const sec = h('section', { id, class: 'screen panel-screen' });
+    sec.innerHTML = `<div class="panel${opts.wide ? ' wide' : ''}"><header class="panel-head"><h2>${title}</h2>${opts.coins ? '<span class="pill coin"><i class="coin-ic"></i><b class="coinsNow">۰</b></span>' : ''}<button class="icon-btn close" aria-label="بازگشت">✕</button></header>${opts.tabs ? `<div class="tabs scroll" id="${id}Tabs"></div>` : ''}<div class="shop-body" id="${id}Body"></div></div>`;
+    sec.querySelector('.close').onclick = () => { this.click(); opts.onClose ? opts.onClose() : this.back(); };
+    $('screens').appendChild(sec);
+    return sec.querySelector(`#${id}Body`);
+  }
+  // دکمه در ردیف اضافهٔ منو
+  menuButton(id, label, onClick) {
+    let b = document.getElementById(id);
+    if (!b) { b = h('button', { id, class: 'btn small' }); $('menuExtra').appendChild(b); }
+    b.innerHTML = label;
+    b.onclick = () => { this.click(); onClick(); };
+    return b;
+  }
+  // دکمه در کارت نتایج (هر مسابقه پاک می‌شود)
+  resultButton(label, onClick, cls = '') {
+    const b = h('button', { class: `btn small ${cls}` }, label);
+    b.onclick = () => { this.click(); onClick(b); };
+    $('resExtra').appendChild(b);
+    return b;
+  }
+  pauseButton(id, label, onClick) {
+    let b = document.getElementById(id);
+    if (!b) { b = h('button', { id, class: 'btn' }); $('pauseExtra').appendChild(b); }
+    b.innerHTML = label;
+    b.onclick = () => { this.click(); onClick(); };
+    return b;
+  }
+  refreshCoins() {
+    document.querySelectorAll('.coinsNow').forEach((e) => (e.textContent = this.coinText()));
+    if ($('menuCoins')) $('menuCoins').textContent = this.coinText();
+  }
   show(id) {
     for (const s of document.querySelectorAll('.screen')) s.classList.toggle('show', s.id === id);
     this.prevScreen = this.screen;
@@ -638,7 +674,10 @@ export class UI {
   results(r) {
     $('results').hidden = false;
     $('resLevel').textContent = `مرحله ${fa(r.level)} · ${r.modeName}`;
-    $('resTitle').textContent = r.rank === 1 ? 'قهرمان شدی! 🏆' : r.rank <= 3 ? `نفر ${fa(r.rank)} شدی!` : 'مرحله رد شد!';
+    $('resTitle').textContent = r.title || (r.rank === 1 ? 'قهرمان شدی! 🏆' : r.rank <= 3 ? `نفر ${fa(r.rank)} شدی!` : 'مرحله رد شد!');
+    $('resExtra').innerHTML = '';
+    $('resLines').innerHTML = '';
+    for (const ln of r.lines || []) $('resLines').appendChild(h('p', { class: 'res-line' }, ln));
     $('resTime').textContent = formatTime(r.time);
     $('resRank').textContent = `${fa(r.rank)} از ${fa(r.total)}`;
     $('resFalls').textContent = fa(r.falls);
@@ -671,7 +710,7 @@ export class UI {
       un.hidden = false;
       un.textContent = `🔓 حالت جدید باز شد: ${r.unlocks.map((m) => m.name).join('، ')} — از تنظیمات یا منو انتخابش کن!`;
     } else un.hidden = true;
-    $('rNext').hidden = r.level >= MAX_LEVEL;
+    $('rNext').hidden = r.noNext || r.level >= MAX_LEVEL;
   }
   hideResults() {
     $('results').hidden = true;

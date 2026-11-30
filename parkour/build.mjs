@@ -3,7 +3,10 @@ import { build, context } from 'esbuild';
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 
 const watch = process.argv.includes('--watch');
-mkdirSync('dist', { recursive: true });
+// --out <dir>: خروجی آزمایشی در پوشهٔ دیگر (برای آزمون‌های موازی)
+const oi = process.argv.indexOf('--out');
+const OUT = oi > 0 ? process.argv[oi + 1] : null;
+mkdirSync(OUT || 'dist', { recursive: true });
 
 const opts = {
   entryPoints: ['src/main.js'],
@@ -29,6 +32,7 @@ function assemble(js) {
   const full = `<!doctype html><html lang="fa" dir="rtl"><head>${head}${title}<style>${css}</style><style>${fontCss}</style></head><body>${body}<script>${safeJs}</script></body></html>`;
   // نسخهٔ Artifact: بدون اسکلت؛ عنوان در ابتدای فایل
   const artifact = `${title}<style>${css}</style><style>${fontCss}</style>${body}<script>${safeJs}</script>`;
+  if (OUT) { writeFileSync(`${OUT}/index.html`, full); console.log(`${OUT}/index.html ${(full.length / 1024).toFixed(0)} KB`); return; }
   writeFileSync('dist/index.html', full);
   mkdirSync('artifact', { recursive: true });
   writeFileSync('artifact/parkour-ouj.html', artifact);

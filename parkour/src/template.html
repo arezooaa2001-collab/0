@@ -36,6 +36,7 @@
           <button id="btnTutorial" class="btn small">🎓 آموزش</button>
           <button id="btnNews" class="btn small">✨ تازه‌ها</button>
         </div>
+        <div class="menu-grid sub" id="menuExtra"></div>
         <div class="mod-chips" id="modChips"></div>
       </nav>
       <div class="mode-strip" id="modeStrip" role="radiogroup" aria-label="حالت پارکور"></div>
@@ -128,6 +129,7 @@
     <div class="hint" id="hint" hidden></div>
   </div>
 
+  <div id="screens"></div>
   <div id="countdown" aria-live="assertive"></div>
   <div id="flash"></div>
   <div id="toasts" aria-live="polite"></div>
@@ -139,6 +141,7 @@
       <button class="btn" id="pRestart">شروع دوباره (مسیر جدید)</button>
       <button class="btn" id="pCheckpoint">برگشت به آخرین پرچم</button>
       <button class="btn" id="pShortcut">🗝️ نمایش میانبر مخفی (۳ بینش)</button>
+      <div class="pause-extra" id="pauseExtra"></div>
       <button class="btn" id="pSettings">تنظیمات</button>
       <button class="btn ghost" id="pMenu">منوی اصلی</button>
     </div>
@@ -157,6 +160,8 @@
       </div>
       <div class="res-coins"><i class="coin-ic"></i><b id="resCoins">+۰</b><small id="resCoinsDetail"></small></div>
       <div class="unlock" id="resUnlock" hidden></div>
+      <div class="res-lines" id="resLines"></div>
+      <div class="res-extra" id="resExtra"></div>
       <div class="res-buttons">
         <button class="btn primary" id="rNext">مرحلهٔ بعد ›</button>
         <button class="btn" id="rRetry">دوباره (مسیر جدید)</button>

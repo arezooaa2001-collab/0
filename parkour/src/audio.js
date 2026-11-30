@@ -32,7 +32,7 @@ const SCALES = {
   maj: [0,2,4,5,7,9,11], min: [0,2,3,5,7,8,10], dor: [0,2,3,5,7,9,10], lyd: [0,2,4,6,7,9,11],
   phr: [0,1,3,5,7,8,10], hm: [0,2,3,5,7,8,11], pd: [0,1,4,5,7,8,10], shur: [0,1.5,3,5,7,8,10],
 };
-// ساز: موج۱، موج۲، نسبت/میزان موج۲، حمله، افت، نگه، افت‌نگه، رهایی، فیلتر (×فرکانس) آغاز/پایان/زمان، Q، بلندی، ویبراتو، گلیس
+// ساز: موج۱، موج۲، نسبت/میزان موج۲، حمله، افت، نگه، افت‌نگه، رهایی، فیلتر×f آغاز/پایان/زمان، Q، بلندی، ویبراتو، گلیس
 const I = (w, w2, r, m, a, d, s, sd, rl, c0, c1, cd, q, v, vib = 0, gl = 0) => ({ w, w2, r, m, a, d, s, sd, rl, c0, c1, cd, q, v, vib, gl });
 const INS = {
   pluck: I('t','s',2,.3,.002,.16,0,0,.08,14,4,.08,1,.2),
@@ -82,49 +82,49 @@ const KITS = {
 const THEMES = {
   sunset: { bpm: 104, root: 57, sc: 'min', prog: [0,3,6,2], p2: [5,6,0,0], sw: .04,
     K: 'x.......x.x.....', S: '....x.......x...', H: 'o.o.o.o.o.o.o.o.', P: '..............-.', B: 'x.....x.x...o...',
-    kit: 'std', bass: 'synB', pad: 'saw', arp: { i: 'pluck', r: 2, m: 'ud', o: 2, pr: .9, oc: 1 }, lead: { i: 'sqLead', o: 1 }, rev: .3, dly: .22, dt: 3 },
+    kit: 'std', bass: 'synB', pad: 'saw', arp: { i: 'pluck', r: 2, m: 'ud', o: 2, pr: .9 }, lead: { i: 'sqLead' }, rev: .3, dly: .22 },
   neon: { bpm: 118, root: 54, sc: 'min', prog: [0,5,6,4], p2: [3,4,5,5],
     K: 'x...x...x...x...', S: '....x.......x...', H: '..o...o...o...o.', P: '....x.......x...', B: 'x.o.x.o.x.o.x.o.',
-    kit: 'synth', bass: 'sawB', pad: 'gate', arp: { i: 'sqArp', r: 1, m: 'up', o: 2, pr: 1, oc: 1, l: .8 }, lead: { i: 'sawLead', o: 1 }, rev: .35, dly: .28, dt: 3 },
+    kit: 'synth', bass: 'sawB', pad: 'gate', arp: { i: 'sqArp', r: 1, m: 'up', o: 2, pr: 1, l: .8 }, lead: { i: 'sawLead' }, rev: .35, dly: .28 },
   morning: { bpm: 96, root: 62, sc: 'maj', prog: [0,4,5,3], p2: [3,4,0,0], sw: .06,
     K: 'x.......x.......', P: '..-.o.-...-.o.-.', B: 'x.......x...f...',
-    kit: 'soft', bass: 'woodB', pad: 'warm', arp: { i: 'airy', r: 2, m: 'rnd', o: 2, pr: .75, oc: 1, l: 1.6 }, lead: { i: 'flute', o: 1 },
-    low: { i: 'bell', m: 'comp', pat: '......x.......x.', o: 1, l: 3 }, rev: .4, dly: .3, dt: 3 },
+    kit: 'soft', bass: 'woodB', pad: 'warm', arp: { i: 'airy', r: 2, m: 'rnd', o: 2, pr: .75, l: 1.6 }, lead: { i: 'flute' },
+    low: { i: 'bell', m: 'comp', pat: '......x.......x.', o: 1, l: 3 }, rev: .4, dly: .3 },
   desert: { bpm: 100, root: 52, sc: 'pd', prog: [0,1,0,6], p2: [3,1,0,0],
     K: 'x..x..x...x.....', H: '..-...-...-...-.', P: '....x..-....x.-.', B: 'x..x..x...x.....',
-    kit: 'darb', bass: 'sub', pad: 'warm', pv: .7, arp: { i: 'pluck', r: 2, m: 'rnd', o: 1, pr: .5, oc: 1 }, lead: { i: 'ney', o: 1 },
-    low: { i: 'oud', m: 'ost', seq: [0,1,2,1,0,-1,0,1], pat: 'x.xx.x.xx.x.x.x.', o: 0, l: 1.2 }, rev: .35, dly: .2, dt: 3 },
+    kit: 'darb', bass: 'sub', pad: 'warm', pv: .7, arp: { i: 'pluck', r: 2, m: 'rnd', o: 1, pr: .5 }, lead: { i: 'ney' },
+    low: { i: 'oud', m: 'ost', seq: [0,1,2,1,0,-1,0,1], pat: 'x.xx.x.xx.x.x.x.', l: 1.2 }, rev: .35, dly: .2 },
   frozen: { bpm: 76, root: 59, sc: 'min', prog: [0,5,2,6], p2: [5,3,0,4],
     K: 'x...............', H: '....-.......-...', B: 'x...............',
-    kit: 'glass', bass: 'sub', pad: 'air', arp: { i: 'glass', r: 2, m: 'rnd', o: 2, pr: .45, oc: 1, l: 3 }, lead: { i: 'theremin', o: 1 },
-    low: { i: 'bell', m: 'drone', o: 0 }, rev: .55, dly: .35, dt: 6 },
+    kit: 'glass', bass: 'sub', pad: 'air', arp: { i: 'glass', r: 2, m: 'rnd', o: 2, pr: .45, l: 3 }, lead: { i: 'theremin' },
+    low: { i: 'bell', m: 'drone' }, rev: .55, dly: .35, dt: 6 },
   volcano: { bpm: 90, root: 52, sc: 'phr', prog: [0,1,0,6], p2: [5,6,0,1],
     K: 'x.....x.x.x.....', S: '....x.......x...', H: 'x.x.x.x.x.x.x.x.', P: '......x.......xx', B: 'x..x..x.x..x.x..',
-    kit: 'heavy', bass: 'distB', pad: 'dark', arp: { i: 'sawArp', r: 2, m: 'up', o: 1, pr: .8, oc: 1 }, lead: { i: 'sqLead', o: 1 }, rev: .35, dly: .15, dt: 3 },
+    kit: 'heavy', bass: 'distB', pad: 'dark', arp: { i: 'sawArp', r: 2, m: 'up', o: 1, pr: .8 }, lead: { i: 'sqLead' }, rev: .35, dly: .15 },
   space: { bpm: 80, root: 60, sc: 'lyd', ch: 'sev', prog: [0,1,0,4], p2: [5,3,1,0],
     K: 'x.........x.....', H: '..-...-...-...-.', B: 'x.........x.....',
-    kit: 'soft', bass: 'sub', pad: 'air', arp: { i: 'bell', r: 2, m: 'up', o: 2, pr: .6, oc: 1, l: 3 }, lead: { i: 'theremin', o: 0 }, rev: .6, dly: .4, dt: 6 },
+    kit: 'soft', bass: 'sub', pad: 'air', arp: { i: 'bell', r: 2, m: 'up', o: 2, pr: .6, l: 3 }, lead: { i: 'theremin', o: 0 }, rev: .6, dly: .4, dt: 6 },
   forest: { bpm: 98, root: 55, sc: 'dor', prog: [0,3,0,6], p2: [2,3,6,0], sw: .08,
     K: 'x.....x...x.....', H: '-.-.-.-.-.-.-.-.', P: '..x...x.-.x...x.', B: 'x.....x...x...o.',
-    kit: 'wood', bass: 'woodB', pad: 'warm', arp: { i: 'marimba', r: 2, m: 'ud', o: 2, pr: .9, oc: 1 }, lead: { i: 'flute', o: 1 },
-    low: { i: 'marimba', m: 'comp', pat: '..x...x...x...x.', o: 0, l: 1.2 }, rev: .35, dly: .2, dt: 3 },
+    kit: 'wood', bass: 'woodB', pad: 'warm', arp: { i: 'marimba', r: 2, m: 'ud', o: 2, pr: .9 }, lead: { i: 'flute' },
+    low: { i: 'marimba', m: 'comp', pat: '..x...x...x...x.', l: 1.2 }, rev: .35, dly: .2 },
   tropic: { bpm: 104, root: 60, sc: 'maj', prog: [0,4,5,3], p2: [3,4,0,0], sw: .05,
     K: 'x...x...x...x...', S: '...x..x....x..x.', H: '..o...o...o...o.', P: '-.-o-.-o-.-o-.-o', B: 'x..x..x.x..x..x.',
-    kit: 'tropic', bass: 'woodB', pad: 'warm', pv: .6, arp: { i: 'steel', r: 2, m: 'rnd', o: 2, pr: .8, oc: 1 }, lead: { i: 'flute', o: 1 },
-    low: { i: 'marimba', m: 'comp', pat: '..x...x...x...x.', o: 0 }, rev: .3, dly: .22, dt: 3 },
+    kit: 'tropic', bass: 'woodB', pad: 'warm', pv: .6, arp: { i: 'steel', r: 2, m: 'rnd', o: 2, pr: .8 }, lead: { i: 'flute' },
+    low: { i: 'marimba', m: 'comp', pat: '..x...x...x...x.' }, rev: .3, dly: .22 },
   synth: { bpm: 100, root: 57, sc: 'min', prog: [0,5,2,6], p2: [3,5,6,6],
     K: 'x.......x.......', S: '....x.......x...', H: '..o...o...o...o.', B: 'x.x.x.x.x.x.x.x.',
-    kit: 'synth', bass: 'synB', pad: 'saw', arp: { i: 'sawArp', r: 1, m: 'up', o: 2, pr: 1, oc: 1, l: .85 }, lead: { i: 'sawLead', o: 1 }, rev: .45, dly: .35, dt: 3 },
+    kit: 'synth', bass: 'synB', pad: 'saw', arp: { i: 'sawArp', r: 1, m: 'up', o: 2, pr: 1, l: .85 }, lead: { i: 'sawLead' }, rev: .45, dly: .35 },
   // حال‌وهوای شور: سنتور با ریز، تار، دف/تنبک ۶/۸ — ملودی‌ها مولّدند
   persia: { bpm: 100, root: 55, sc: 'shur', bar: 12, ch: 'five', po: -1, prog: [0,0,6,0], p2: [3,3,6,0], persian: 1,
     K: 'x.....x.....', H: 'x...-.x.-.-.', P: '..-.x...x.x-', B: 'x.....x.....',
-    kit: 'daf', bass: 'sub', bv: .5, pad: 'drone', arp: { i: 'santur', oc: 1 }, lead: { i: 'ney', o: 0 }, low: { i: 'tar', o: 0 }, rev: .4, dly: .1, dt: 4 },
+    kit: 'daf', bass: 'sub', bv: .5, pad: 'drone', arp: { i: 'santur' }, lead: { i: 'ney', o: 0 }, low: { i: 'tar', o: 0 }, rev: .4, dly: .1, dt: 4 },
   boss: { bpm: 140, root: 50, sc: 'hm', prog: [0,5,3,4], p2: [5,4,5,4], io: .2,
     K: 'x..x..x.x..x..x.', S: '....x.......x...', H: 'x.x.x.x.x.x.x.x.', P: '............x.x.', B: 'x.xxx.xxx.xxx.xx',
-    kit: 'heavy', bass: 'distB', pad: 'brass', arp: { i: 'sawArp', r: 1, m: 'ud', o: 1, pr: 1, oc: 1, l: .7 }, lead: { i: 'sqLead', o: 1 }, rev: .3, dly: .12, dt: 3 },
+    kit: 'heavy', bass: 'distB', pad: 'brass', arp: { i: 'sawArp', r: 1, m: 'ud', o: 1, pr: 1, l: .7 }, lead: { i: 'sqLead' }, rev: .3, dly: .12 },
   menu: { bpm: 84, root: 53, sc: 'maj', ch: 'sev', prog: [0,3,5,4], p2: [1,4,0,0], io: -.15,
     K: 'x.........x.....', P: '....-.......-...', B: 'x.......x.......',
-    kit: 'soft', bass: 'sub', pad: 'warm', arp: { i: 'pluck', r: 2, m: 'ud', o: 2, pr: .85, oc: 1 }, lead: { i: 'flute', o: 1 }, rev: .45, dly: .3, dt: 3 },
+    kit: 'soft', bass: 'sub', pad: 'warm', arp: { i: 'pluck', r: 2, m: 'ud', o: 2, pr: .85 }, lead: { i: 'flute' }, rev: .45, dly: .3 },
 };
 const THEME_IDS = Object.keys(THEMES);
 const R16 = ['x...x...x.x.x...','x..x..x...x.x...','x.x.x...x...x...','x.....x.x.x.....','x..x..x.x..x..x.','x...x.x.x...x.x.','x.......x...x...','..x.x.x...x.x...'];
@@ -149,15 +149,17 @@ export class AudioFX {
     }
     this.ctx = ctx;
     try { this._build(); } catch (e) { console.warn('audio init failed', e); this.ctx = null; return; }
-    this.started = true; this._t0 = typeof performance !== 'undefined' ? performance.now() : 0;
-    if (!this._off && ctx.state === 'suspended') ctx.resume().catch(() => {}); if (!opts || opts.music !== false) this.startMusic();
+    this.started = true; this._t0 = performance.now();
+    if (!this._off && ctx.state === 'suspended') ctx.resume().catch(() => {});
+    if (!opts || opts.music !== false) this.startMusic();
   }
 
   _g(v = 0) { const g = this.ctx.createGain(); g.gain.value = v; return g; }
-  // فیلتر با پارامترهای k-rate (کروم ضرایب را به‌جای هر نمونه، هر ۱۲۸ نمونه حساب می‌کند → CPU بسیار کمتر)
+  // فیلتر k-rate: ضرایب هر ۱۲۸ نمونه حساب می‌شوند (CPU کمتر)
   _f(type, f, q = 0) {
     const x = this.ctx.createBiquadFilter(); x.type = FT[type] || type; x.frequency.value = f; x.Q.value = q;
-    if (x.frequency.automationRate) x.frequency.automationRate = x.Q.automationRate = 'k-rate'; return x;
+    if (x.frequency.automationRate) x.frequency.automationRate = x.Q.automationRate = 'k-rate';
+    return x;
   }
   _o(type, f) { const o = this.ctx.createOscillator(); this._setW(o, type); if (f) o.frequency.value = f; return o; }
   _s(buf) { const s = this.ctx.createBufferSource(); s.buffer = buf || this.nW; s.loop = true; return s; }
@@ -169,8 +171,7 @@ export class AudioFX {
     const lim = (this.limiter = c.createDynamicsCompressor());
     lim.threshold.value = -5; lim.knee.value = 3; lim.ratio.value = 14; lim.attack.value = .002; lim.release.value = .15;
     lim.connect(c.destination); (this.master = G(.8)).connect(lim); (this.world = this._f('l', this._top(), -3)).connect(this.master);
-    this.sfxIn = G(1); this.sfxIn.connect((this.sfxOut = G(this.sfxVol))).connect(this.world);
-    (this.uiOut = G(this.sfxVol)).connect(this.master);
+    this.sfxIn = G(1); this.sfxIn.connect((this.sfxOut = G(this.sfxVol))).connect(this.world); (this.uiOut = G(this.sfxVol)).connect(this.master);
     this.nW = this._mkNoise(2, 0); this.nP = this._mkNoise(2, 1); this.nB = this._mkNoise(2, 2); this.noiseBuf = this.nW;
     const conv = c.createConvolver(); conv.buffer = this._mkIR(1.5); (this.revIn = G(1)).connect(conv).connect(G(.9)).connect(this.world);
     (this.sfxSend = G(this.sfxVol)).connect(this.revIn);
@@ -179,7 +180,8 @@ export class AudioFX {
     (this.mRev = G(.1)).connect(this.revIn); this._ml = this._mlS = true; this.mDly = G(.2); this.delay = c.createDelay(1.5);
     const dlp = this._f('l', 2800), fb = G(.32); this.mDly.connect(this.delay).connect(dlp).connect(fb).connect(this.delay);
     dlp.connect(this.mOut); this._mkWaves(); const n = 1024, cu = (this._dist = new Float32Array(n));
-    for (let i = 0; i < n; i++) cu[i] = Math.tanh(((i / (n - 1)) * 2 - 1) * 3) / Math.tanh(3); this._mkWind(); this._mkBank(); if (this.focusOn) for (const o of this.mOscs) o.detune.value = -45;
+    for (let i = 0; i < n; i++) cu[i] = Math.tanh(((i / (n - 1)) * 2 - 1) * 3) / Math.tanh(3);
+    this._mkWind(); this._mkBank(); if (this.focusOn) for (const o of this.mOscs) o.detune.value = -45;
     this._applyTheme(this.themeId, c.currentTime); this._applyFilter();
   }
   _top() { return min(20000, this.ctx.sampleRate * .45); }
@@ -190,26 +192,21 @@ export class AudioFX {
     for (let i = 0; i < n + F; i++) {
       const w = R() * 2 - 1;
       if (kind === 1) {
-        b0 = .99765 * b0 + w * .099046; b1 = .963 * b1 + w * .2965164; b2 = .57 * b2 + w * 1.0526913;
-        tmp[i] = (b0 + b1 + b2 + w * .1848) * .22;
+        b0 = .99765 * b0 + w * .099046; b1 = .963 * b1 + w * .2965164; b2 = .57 * b2 + w * 1.0526913; tmp[i] = (b0 + b1 + b2 + w * .1848) * .22;
       } else if (kind === 2) tmp[i] = (br = (br + .02 * w) / 1.02) * 3.5;
       else tmp[i] = w;
     }
     const b = c.createBuffer(1, n, c.sampleRate), d = b.getChannelData(0);
-    for (let i = 0; i < n; i++) d[i] = i < F ? tmp[i] * (i / F) + tmp[n + i] * (1 - i / F) : tmp[i]; return b;
+    for (let i = 0; i < n; i++) d[i] = i < F ? tmp[i] * (i / F) + tmp[n + i] * (1 - i / F) : tmp[i];
+    return b;
   }
   // پاسخ ضربهٔ رویه‌ای: پیش‌تأخیر، بازتاب اولیه، دنبالهٔ تیره‌شونده
   _mkIR(sec) {
-    const c = this.ctx, sr = c.sampleRate, n = (sr * sec) | 0, b = c.createBuffer(2, n, sr);
-    const pre = (sr * .012) | 0, m = pow(.001, 1 / (n - pre));
+    const c = this.ctx, sr = c.sampleRate, n = (sr * sec) | 0, b = c.createBuffer(2, n, sr); const pre = (sr * .012) | 0, m = pow(.001, 1 / (n - pre));
     for (let ch = 0; ch < 2; ch++) {
       const d = b.getChannelData(ch); let lp = 0, e = 1;
-      for (let i = pre; i < n; i++) {
-        lp += (R() * 2 - 1 - lp) * (.7 - (.55 * (i - pre)) / (n - pre)); d[i] = lp * e * min(1, (i - pre) / 256); e *= m;
-      }
-      for (let r = 0; r < 14; r++) {
-        const i = pre + ((sr * (.004 + R() * .075)) | 0); if (i < n) d[i] += (R() * 2 - 1) * .45 * (1 - r / 16);
-      }
+      for (let i = pre; i < n; i++) { lp += (R() * 2 - 1 - lp) * (.7 - (.55 * (i - pre)) / (n - pre)); d[i] = lp * e * min(1, (i - pre) / 256); e *= m; }
+      for (let r = 0; r < 14; r++) { const i = pre + ((sr * (.004 + R() * .075)) | 0); if (i < n) d[i] += (R() * 2 - 1) * .45 * (1 - r / 16); }
     }
     return b;
   }
@@ -238,7 +235,8 @@ export class AudioFX {
     const osc = (type = 's', track = true) => { const o = this._o(type); o.start(); if (track) this.mOscs.push(o); return o; };
     const voice = outs => {
       const v = { o1: osc(), o2: osc(), m2: this._g(), f: this._f('l', 2000), g: this._g(), P: null, lf: 0 }; v.o1.connect(v.f);
-      v.o2.connect(v.m2).connect(v.f).connect(v.g); for (const d of outs) v.g.connect(d); return v;
+      v.o2.connect(v.m2).connect(v.f).connect(v.g); for (const d of outs) v.g.connect(d);
+      return v;
     }; this.vb = voice([B]); this.va = [voice([B, RV, D]), voice([B, RV, D])]; this.vl = voice([B, RV, D]); this.vw = voice([B, RV]);
     const lg = (this.vl.lfo = this._g()); const lfo = osc('s', false); lfo.frequency.value = 5.3; lfo.connect(lg);
     lg.connect(this.vl.o1.detune); lg.connect(this.vl.o2.detune); const pf = this._f('l', 1200), pg = this._g(); pf.connect(pg).connect(B);
@@ -266,8 +264,7 @@ export class AudioFX {
     const f = v => {
       if (v === this._mlS || this._ml !== v) return; this._mlS = v; const m = v ? 'connect' : 'disconnect';
       this.mX[m](this.mOut); this.mRev[m](this.revIn); this.mDly[m](this.delay);
-    };
-    if (on) f(true); else this._mlT = setTimeout(() => f(false), 600);
+    }; if (on) f(true); else this._mlT = setTimeout(() => f(false), 600);
   }
   suspend() {
     if (!this.ctx) return; this._held = true; if (this.ctx.state === 'running' && !this._off) this.ctx.suspend().catch(() => {});
@@ -279,7 +276,7 @@ export class AudioFX {
   // آمادگی + سقف صداهای هم‌زمان؛ در حالت توقف صدایی صف نمی‌شود
   _go(dur = .5, low = false) {
     const c = this.ctx; if (!c || this._held || c.state === 'closed') return false;
-    if (c.state !== 'running' && !this._off && typeof performance !== 'undefined' && performance.now() - this._t0 > 1500) return false;
+    if (c.state !== 'running' && !this._off && performance.now() - this._t0 > 1500) return false;
     const now = c.currentTime, a = this._act; let j = 0; for (let i = 0; i < a.length; i++) if (a[i] > now) a[j++] = a[i]; a.length = j;
     if (j >= (low ? 16 : 32)) return false; a.push(now + dur); return true;
   }
@@ -296,18 +293,21 @@ export class AudioFX {
   }
   _osc(d, t, type, f0, f1, dur, vol, a = .003, hold = 0, glide = 0) {
     const o = this._o(type), g = this._g(); sv(o.frequency, f0, t);
-    if (f1 > 0 && f1 !== f0) xr(o.frequency, f1, t + (glide || a + hold + dur)); env(g.gain, t, a, vol, dur, hold); o.connect(g).connect(d);
+    if (f1 > 0 && f1 !== f0) xr(o.frequency, f1, t + (glide || a + hold + dur));
+    env(g.gain, t, a, vol, dur, hold); o.connect(g).connect(d);
     o.start(t); o.stop(t + a + hold + dur + .03); return o;
   }
   _nz(d, t, dur, vol, ft = 'b', f0 = 1000, f1 = 0, q = 1, a = .003, buf, hold = 0) {
     const s = this._s(buf), f = this._f(ft, f0, q), g = this._g(); sv(f.frequency, f0, t);
-    if (f1 > 0) xr(f.frequency, f1, t + a + hold + dur); env(g.gain, t, a, vol, dur, hold); s.connect(f).connect(g).connect(d);
+    if (f1 > 0) xr(f.frequency, f1, t + a + hold + dur);
+    env(g.gain, t, a, vol, dur, hold); s.connect(f).connect(g).connect(d);
     s.start(t, R() * 1.5); s.stop(t + a + hold + dur + .03); return f;
   }
   // دانه‌های نویز (سنگ‌ریزه، جرقه) با یک منبع
   _gr(d, t, n, span, vol, f0, f1, q = 2, gd = .012, buf) {
     const s = this._s(buf), f = this._f('b', f0, q), g = this._g(), ts = []; sv(g.gain, 0, t);
-    for (let i = 0; i < n; i++) ts.push(pow(R(), 1.5) * span); ts.sort((x, y) => x - y); let end = t;
+    for (let i = 0; i < n; i++) ts.push(pow(R(), 1.5) * span);
+    ts.sort((x, y) => x - y); let end = t;
     for (const x of ts) {
       const tt = max(t + x, end + .002), dd = gd * rnd(.6, 1.5); sv(f.frequency, rnd(f0, f1), tt); sv(g.gain, 0, tt);
       lr(g.gain, max(vol * rnd(.35, 1), 2e-4), tt + .0015); xr(g.gain, 3e-4, (end = tt + dd));
@@ -323,8 +323,7 @@ export class AudioFX {
     const s = this._s(this.nP), f = this._f('b', f0, q), g = this._g(); sv(f.frequency, f0 * .6, t); sv(g.gain, 0, t);
     for (let i = 0; i < n; i++) {
       const tt = t + i * pd, k = n > 1 ? i / (n - 1) : 1, fc = f0 * pow(f1 / f0, k), vv = vol * (.75 + .25 * k);
-      xr(f.frequency, fc * 1.8, tt + pd * .5); xr(f.frequency, fc * .7, tt + pd); lr(g.gain, vv, tt + pd * .5);
-      lr(g.gain, vv * .08, tt + pd);
+      xr(f.frequency, fc * 1.8, tt + pd * .5); xr(f.frequency, fc * .7, tt + pd); lr(g.gain, vv, tt + pd * .5); lr(g.gain, vv * .08, tt + pd);
     }
     lr(g.gain, 0, t + n * pd + .04); s.connect(f).connect(g).connect(d); s.start(t, R() * 1.5); s.stop(t + n * pd + .08);
   }
@@ -346,8 +345,7 @@ export class AudioFX {
     }
   }
   _clack(o, t) {
-    const f = vary(1700, .08); o.N(t, .02, .22, 'h', 2500, 0, 0); o.O(t, 't', f, 0, .12, .05, .001);
-    o.O(t, 's', f * 1.47, 0, .09, .035, .001);
+    const f = vary(1700, .08); o.N(t, .02, .22, 'h', 2500, 0, 0); o.O(t, 't', f, 0, .12, .05, .001); o.O(t, 's', f * 1.47, 0, .09, .035, .001);
   }
 
   // سازگاری با نسخهٔ قبل
@@ -366,12 +364,10 @@ export class AudioFX {
     if (!this._go(.4)) return; const t = this._t();
     if (kind === 'double') {
       const o = this._out(.22, rnd(-.15, .15)), b = vary(560, .04); o.W(t, vary(.34), 700, vary(3600, .1), 1800, .3, 1.1);
-      o.O(t, 't', b, b * 1.9, .18, .09, .004); o.O(t + .045, 's', b * 1.5, b * 2.8, .22, .07, .004);
-      o.N(t, .012, .12, 'h', 5000, 0, 0);
+      o.O(t, 't', b, b * 1.9, .18, .09, .004); o.O(t + .045, 's', b * 1.5, b * 2.8, .22, .07, .004); o.N(t, .012, .12, 'h', 5000, 0, 0);
     } else if (kind === 'wall') {
       const o = this._out(.12, rnd(-.3, .3)); o.N(t, .035, .35, 'b', vary(1700, .1), 900, 1.6);
-      o.O(t, 's', vary(150, .05), 80, .08, .22); o.W(t + .01, vary(.24), 600, vary(2400, .1), 1200, .22, 1.2);
-      o.G(t, 3, .05, .12, 2000, 4000, 2, .008);
+      o.O(t, 's', vary(150, .05), 80, .08, .22); o.W(t + .01, vary(.24), 600, vary(2400, .1), 1200, .22, 1.2); o.G(t, 3, .05, .12, 2000, 4000, 2, .008);
     } else {
       const o = this._out(.07); o.N(t, .012, .18, 'h', vary(3000, .1), 0, 0); o.O(t, 's', vary(150, .06), 300, .07, .18);
       o.W(t, vary(.2), 500, vary(1900, .12), 900, .2, 1.1);
@@ -379,8 +375,7 @@ export class AudioFX {
   }
   land(k = .5) {
     k = clamp(+k || 0, 0, 1); if (!this._go(.5)) return; const t = this._t(), o = this._out(.08 + .12 * k);
-    o.N(t, .012, .08 + .14 * k, 'h', vary(2500, .15), 0, 0);
-    o.O(t, 's', vary(125, .08), 42, .12 + .12 * k, .12 + .38 * k, .002);
+    o.N(t, .012, .08 + .14 * k, 'h', vary(2500, .15), 0, 0); o.O(t, 's', vary(125, .08), 42, .12 + .12 * k, .12 + .38 * k, .002);
     o.N(t, .1 + .12 * k, .1 + .22 * k, 'l', vary(1300, .15), 160, 0, .002, this.nP);
     if (k > .45) o.G(t + .02, 3 + ((k * 6) | 0), .25, .05 + .08 * k, 600, 2600, 2.5, .014);
   }
@@ -389,8 +384,7 @@ export class AudioFX {
     k = clamp(+k || 0, 0, 1); if (!this._go(.25, true)) return; const t = this._t(rnd(0, .006)), v = .05 + .075 * k;
     if (surface === 'metal') {
       const o = this._out(.16), f = vary(1250, .12); o.N(t, .02, v * 1.4, 'h', 3500, 0, 0);
-      o.O(t, 't', f, f * .98, .14, v * .35, .001); o.O(t, 's', f * 2.41, 0, .09, v * .25, .001);
-      o.O(t, 's', vary(95, .1), 60, .05, v * .8, .002);
+      o.O(t, 't', f, f * .98, .14, v * .35, .001); o.O(t, 's', f * 2.41, 0, .09, v * .25, .001); o.O(t, 's', vary(95, .1), 60, .05, v * .8, .002);
     } else if (surface === 'ice') {
       const o = this._out(.12); o.N(t, .03, v * 1.3, 'h', vary(4200, .15), 0, 0);
       o.O(t, 's', vary(3000, .2), 0, .07, v * .18, .001); o.G(t, 3, .04, v * 1.2, 3000, 7000, 3, .006);
@@ -428,16 +422,14 @@ export class AudioFX {
     o.C(t, [vary(320, .05)], .16, .06, 1200, 3500, 'w', .004, 4); o.N(t, .01, .2, 'h', 4000, 0, 0);
   }
   swing() {
-    if (!this._go(.8)) return; const t = this._t(), o = this._out(.12, -.4), D = vary(.55); o.P(t, -.4, .4, D);
-    o.S(t, 1, D, 380, 380, .3, 1.1);
+    if (!this._go(.8)) return; const t = this._t(), o = this._out(.12, -.4), D = vary(.55); o.P(t, -.4, .4, D); o.S(t, 1, D, 380, 380, .3, 1.1);
     const x = this._o('w'), g = this._g(); sv(x.frequency, vary(75, .1), t); lr(x.frequency, 95, t + .35); sv(g.gain, 0, t);
     for (let i = 0; i < 3; i++) { const tt = t + .05 + i * .09; lr(g.gain, 0, tt); lr(g.gain, .06, tt + .02); lr(g.gain, 0, tt + .07); }
     x.connect(this._f('b', vary(1100, .1), 9)).connect(g).connect(o); x.start(t); x.stop(t + .4);
   }
   grapple() {
     if (!this._go(.6)) return; const t = this._t(), o = this._out(.15, rnd(-.2, .2)), tl = t + vary(.15, .1), f = vary(1800, .08);
-    o.W(t, .14, 1500, 6000, 3000, .22, 1); o.O(t, 't', 420, 1700, .12, .07, .002, 0, .1);
-    o.N(tl, .02, .3, 'h', 2500, 0, 0); o.O(tl, 't', f, 0, .16, .06, .001);
+    o.W(t, .14, 1500, 6000, 3000, .22, 1); o.O(t, 't', 420, 1700, .12, .07, .002, 0, .1); o.N(tl, .02, .3, 'h', 2500, 0, 0); o.O(tl, 't', f, 0, .16, .06, .001);
     o.O(tl, 's', f * 1.63, 0, .12, .05, .001); o.O(tl, 's', vary(140, .1), 80, .07, .2, .002);
   }
   knock() {
@@ -446,15 +438,13 @@ export class AudioFX {
     o.N(t, .04, .25, 'b', vary(950, .1), 0, 1); o.O(t, 'q', 85, 55, .12, .04, .002);
   }
   fall() {
-    if (!this._go(1.2)) return; const t = this._t(), o = this._out(.3);
-    this._lfo(t, 1, 6.5, 18, o.O(t, 's', vary(1000, .05), 160, .95, .09, .02).frequency);
+    if (!this._go(1.2)) return; const t = this._t(), o = this._out(.3); this._lfo(t, 1, 6.5, 18, o.O(t, 's', vary(1000, .05), 160, .95, .09, .02).frequency);
     o.W(t, .9, 2600, 1500, 250, .22, .9);
   }
   bounce() {
     if (!this._go(.6)) return; const t = this._t(), o = this._out(.12);
     this._lfo(t, .5, 13, 25, o.O(t, 's', vary(150, .05), 520, .5, .32, .003, 0, .25).frequency, true);
-    o.O(t + .01, 't', 300, 1000, .3, .07, .003, 0, .2); o.O(t, 's', 90, 45, .12, .3, .002);
-    o.G(t + .02, 6, .3, .05, 2500, 5000, 4, .01);
+    o.O(t + .01, 't', 300, 1000, .3, .07, .003, 0, .2); o.O(t, 's', 90, 45, .12, .3, .002); o.G(t + .02, 6, .3, .05, 2500, 5000, 4, .01);
   }
   zap() {
     if (!this._go(.5)) return; const t = this._t(), o = this._out(.15, rnd(-.2, .2)); o.G(t, 16, .32, .35, 2000, 9000, 1.2, .012);
@@ -463,8 +453,7 @@ export class AudioFX {
   }
   crumble() {
     if (!this._go(.8)) return; const t = this._t(), o = this._out(.2, rnd(-.3, .3));
-    o.N(t, .55, .2, 'l', 700, 120, 0, .01, this.nB); o.G(t, 14, .5, .16, 400, 2200, 3, .018);
-    o.O(t, 's', 70, 40, .4, .15, .02);
+    o.N(t, .55, .2, 'l', 700, 120, 0, .01, this.nB); o.G(t, 14, .5, .16, 400, 2200, 3, .018); o.O(t, 's', 70, 40, .4, .15, .02);
   }
   thunder() {
     if (!this._go(3)) return; const t = this._t(), o = this._out(.5, rnd(-.5, .5)), d = rnd(0, .15);
@@ -478,10 +467,8 @@ export class AudioFX {
     // در سکون، زنجیرهٔ باد از گراف جدا می‌شود تا CPU مصرف نکند
     if (l > .005) { w.off = now + 1; if (!w.on) { w.on = 1; w.wg.connect(w.wo); w.wg2.connect(w.wo); } }
     else if (w.on && now > w.off) { w.on = 0; w.wg.disconnect(); w.wg2.disconnect(); }
-    if (abs(l - this.windLevel) < .008 && this._wSet) return;
-    this._wSet = true; this.windLevel = l; tg(w.wg.gain, l * .2, now, .15);
-    tg(w.lg1.gain, l * .07, now, .2); tg(w.wf.frequency, 320 + l * 1500, now, .2); tg(w.lg2.gain, 60 + l * 300, now, .3);
-    tg(w.wg2.gain, l * l * .045, now, .2);
+    if (abs(l - this.windLevel) < .008 && this._wSet) return; this._wSet = true; this.windLevel = l; tg(w.wg.gain, l * .2, now, .15);
+    tg(w.lg1.gain, l * .07, now, .2); tg(w.wf.frequency, 320 + l * 1500, now, .2); tg(w.lg2.gain, 60 + l * 300, now, .3); tg(w.wg2.gain, l * l * .045, now, .2);
   }
 
   // kind: 'front' | 'back' | 'spin' | 'side'
@@ -489,10 +476,10 @@ export class AudioFX {
     if (!this._go(.8)) return; const t = this._t();
     if (kind === 'spin') {
       const o = this._out(.15, -.6); o.S(t, 3, vary(.16), 700, 1500, .28);
-      if (o.p) [.6, -.6, .6].forEach((p, i) => lr(o.p.pan, p, t + .16 * (i + 1))); o.O(t, 't', 200, 400, .48, .035, .05);
+      if (o.p) [.6, -.6, .6].forEach((p, i) => lr(o.p.pan, p, t + .16 * (i + 1)));
+      o.O(t, 't', 200, 400, .48, .035, .05);
     } else if (kind === 'side') {
-      const o = this._out(.13, -.7); o.P(t, -.7, .7, .4); o.S(t, 2, vary(.2), 900, 1300, .26);
-      o.O(t, 's', 900, 1300, .36, .025, .05);
+      const o = this._out(.13, -.7); o.P(t, -.7, .7, .4); o.S(t, 2, vary(.2), 900, 1300, .26); o.O(t, 's', 900, 1300, .36, .025, .05);
     } else {
       const bk = kind === 'back', p = bk ? .35 : -.35, o = this._out(.12, p), D = vary(bk ? .48 : .42), f = bk ? 700 : 900;
       o.P(t, p, -p, D); o.S(t, 1, D, f, f, .3); o.O(t, 't', bk ? 170 : 110, bk ? 110 : 170, D, .04, .05);
@@ -516,8 +503,7 @@ export class AudioFX {
   }
   flowStart() {
     if (!this._go(2.2)) return; const t = this._t(), o = this._out(.4), ti = t + .55, f = this._f('l', 300, 6), g = this._g();
-    sv(f.frequency, 300, t); xr(f.frequency, 7000, ti); sv(g.gain, 0, t); lr(g.gain, .08, ti - .02); lr(g.gain, 0, ti + .03);
-    f.connect(g).connect(o);
+    sv(f.frequency, 300, t); xr(f.frequency, 7000, ti); sv(g.gain, 0, t); lr(g.gain, .08, ti - .02); lr(g.gain, 0, ti + .03); f.connect(g).connect(o);
     for (const r of [1, 1.006, 1.498]) {
       const x = this._o('w'); sv(x.frequency, 110 * r, t); xr(x.frequency, 440 * r, ti); x.connect(f); x.start(t); x.stop(ti + .05);
     }
@@ -532,8 +518,7 @@ export class AudioFX {
 
   // type: 'jetpack' | 'shield' | 'coin2' | 'magnet' | 'spring'
   powerup(type) {
-    if (!this._go(1.2)) return; const t = this._t(), o = this._out(.3);
-    [1318.5, 1661.2, 1975.5].forEach((f, i) => o.B(t + i * .035, f, .25, .03));
+    if (!this._go(1.2)) return; const t = this._t(), o = this._out(.3); [1318.5, 1661.2, 1975.5].forEach((f, i) => o.B(t + i * .035, f, .25, .03));
     if (type === 'jetpack') {
       o.N(t, .03, .3, 'l', 1800, 0, 0, .002, this.nP); o.O(t, 's', 130, 55, .15, .3, .002);
       o.N(t + .05, .45, .22, 'l', 300, 2600, 2, .15, this.nB); o.O(t + .04, 'q', 2400, 0, .012, .04, .001);
@@ -543,16 +528,14 @@ export class AudioFX {
       o.O(t, 't', 300, 1200, .4, .06, .02, 0, .35); o.N(t, .7, .05, 'h', 5000, 9000, 0, .2);
     } else if (type === 'coin2') {
       for (let i = 0; i < 2; i++) {
-        const b = 1318.5 * (i ? 1.5 : 1), tt = t + .06 + i * .09; o.O(tt, 't', b, 0, .25, .1, .002);
-        o.O(tt, 's', b * 2, 0, .15, .04, .002);
+        const b = 1318.5 * (i ? 1.5 : 1), tt = t + .06 + i * .09; o.O(tt, 't', b, 0, .25, .1, .002); o.O(tt, 's', b * 2, 0, .15, .04, .002);
       }
       o.G(t + .05, 12, .5, .05, 5000, 10000, 5, .025);
     } else if (type === 'magnet') {
       const gg = this._g(1); gg.connect(o); this._lfo(t, .7, 11, .6, gg.gain);
       this._chordS(gg, t, [110, 110.6], .6, .05, 700, 1600, 'q', .05); o.O(t, 's', 300, 1500, .15, .07, .003, 0, .12);
     } else if (type === 'spring') {
-      this._lfo(t, .55, 17, 45, o.O(t, 's', 200, 800, .55, .25, .003, 0, .3).frequency, true);
-      o.G(t, 8, .35, .05, 2500, 5000, 4, .012);
+      this._lfo(t, .55, 17, 45, o.O(t, 's', 200, 800, .55, .25, .003, 0, .3).frequency, true); o.G(t, 8, .35, .05, 2500, 5000, 4, .012);
     } else o.C(t + .08, [880, 1108.7, 1318.5], .4, .03, 5000, 1500);
   }
   // حلقه تا jetpack(false)
@@ -568,8 +551,7 @@ export class AudioFX {
     } else if (this._jet) {
       this._stopLoop(this._jet, now, .07); this._jet = null;
       if (!this._held) {
-        const o = this._out(.05); o.N(now + .05, .08, .12, 'l', 900, 300, 0, .005, this.nP);
-        o.N(now + .17, .06, .07, 'l', 800, 300, 0, .005, this.nP);
+        const o = this._out(.05); o.N(now + .05, .08, .12, 'l', 900, 300, 0, .005, this.nP); o.N(now + .17, .06, .07, 'l', 800, 300, 0, .005, this.nP);
       }
     }
   }
@@ -587,32 +569,30 @@ export class AudioFX {
   zipline(on) {
     if (!this.ctx) return; const now = this.ctx.currentTime;
     if (on) {
-      if (this._zip || this._held) return;
-      const out = this._out(.1), g = this._g(), o1 = this._o('w'), o2 = this._o('w'), bp = this._f('b', 900, 5);
+      if (this._zip || this._held) return; const out = this._out(.1), g = this._g(), o1 = this._o('w'), o2 = this._o('w'), bp = this._f('b', 900, 5);
       const zg = this._g(.05), hg = this._g(.05), ns = this._s(this.nW), lf = this._o('s', 31); sv(g.gain, 0, now); tg(g.gain, 1, now, .08);
       g.connect(out); o1.connect(bp); o2.connect(bp).connect(zg).connect(g); ns.connect(this._f('h', 3500)).connect(hg).connect(g);
-      lf.connect(this._g(.02)).connect(zg.gain); for (const s of [o1, o2, lf]) s.start(now); ns.start(now, R());
+      lf.connect(this._g(.02)).connect(zg.gain); for (const s of [o1, o2, lf]) s.start(now);
+      ns.start(now, R());
       this._zip = { g, o1, o2, bp, zg, hg, srcs: [o1, o2, ns, lf] }; this._zipApply(now, true); this._clack(out, now);
     } else if (this._zip) { this._stopLoop(this._zip, now, .06); this._zip = null; if (!this._held) this._clack(this._out(.1), now + .01); }
   }
   setZipSpeed(v) {
-    v = clamp(+v || 0, 0, 1); if (abs(v - this.zipV) < .01) return; this.zipV = v;
-    if (this._zip && this.ctx) this._zipApply(this.ctx.currentTime);
+    v = clamp(+v || 0, 0, 1); if (abs(v - this.zipV) < .01) return; this.zipV = v; if (this._zip && this.ctx) this._zipApply(this.ctx.currentTime);
   }
   _zipApply(now, snap) {
     const z = this._zip, v = this.zipV, f = 160 + 560 * v, tau = snap ? .005 : .08; tg(z.o1.frequency, f, now, tau);
-    tg(z.o2.frequency, f * 1.503, now, tau); tg(z.bp.frequency, f * 3, now, tau); tg(z.hg.gain, .03 + .1 * v, now, .1);
-    tg(z.zg.gain, .04 + .05 * v, now, .1);
+    tg(z.o2.frequency, f * 1.503, now, tau); tg(z.bp.frequency, f * 3, now, tau); tg(z.hg.gain, .03 + .1 * v, now, .1); tg(z.zg.gain, .04 + .05 * v, now, .1);
   }
 
   // حالت تا focus(false): کاهش و فیلتر صدا، موسیقی ۴۵ سنت بم‌تر
   focus(on) {
     on = !!on; if (on === this.focusOn) return; this.focusOn = on; if (!this.ctx) return; this._applyGains(); this._applyFilter();
-    const now = this.ctx.currentTime; for (const o of this.mOscs) tg(o.detune, on ? -45 : 0, now, on ? .3 : .45); if (this._held) return;
+    const now = this.ctx.currentTime; for (const o of this.mOscs) tg(o.detune, on ? -45 : 0, now, on ? .3 : .45);
+    if (this._held) return;
     const t = this._t(), o = this._out(.35, 0, true);
     if (on) {
-      o.O(t, 's', 220, 55, .7, .28, .02); o.W(t, .6, 3000, 1200, 180, .16, .8);
-      o.O(t + .05, 's', 70, 50, .25, .2, .01);
+      o.O(t, 's', 220, 55, .7, .28, .02); o.W(t, .6, 3000, 1200, 180, .16, .8); o.O(t + .05, 's', 70, 50, .25, .2, .01);
     } else { o.W(t, .4, 250, 1400, 2800, .14, .9); o.O(t, 's', 60, 170, .35, .16, .05); }
   }
   // پیوسته: s<1 → پایین‌گذر ملایم
@@ -621,32 +601,28 @@ export class AudioFX {
   }
   _applyFilter() {
     const c = this.ctx; if (!c || !this.world) return; let f = this._top();
-    if (this.ts < .98) f = min(f, 2500 + 12000 * pow((this.ts - .2) / .8, 1.5)); if (this.focusOn) f = min(f, 800);
+    if (this.ts < .98) f = min(f, 2500 + 12000 * pow((this.ts - .2) / .8, 1.5));
+    if (this.focusOn) f = min(f, 800);
     tg(this.world.frequency, f, c.currentTime, this.focusOn ? .18 : .25);
   }
 
   coin(combo = 0) {
-    if (!this._go(.4)) return;
-    const t = this._t(), o = this._out(.2, rnd(-.1, .1)), b = 988 * pow(2, min(combo | 0, 12) / 12) * vary(1, .004);
+    if (!this._go(.4)) return; const t = this._t(), o = this._out(.2, rnd(-.1, .1)), b = 988 * pow(2, min(combo | 0, 12) / 12) * vary(1, .004);
     o.O(t, 'q', b, 0, .07, .03, .001); o.O(t, 's', b * 2, 0, .09, .05, .001);
-    o.O(t + .055, 't', b * 1.5, 0, .28, .12, .002); o.O(t + .055, 's', b * 3, 0, .18, .04, .002);
-    o.N(t, .03, .05, 'h', 7000, 0, 0);
+    o.O(t + .055, 't', b * 1.5, 0, .28, .12, .002); o.O(t + .055, 's', b * 3, 0, .18, .04, .002); o.N(t, .03, .05, 'h', 7000, 0, 0);
   }
   checkpoint() {
     if (!this._go(1.2)) return; const t = this._t(), o = this._out(.35);
     [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
       o.B(t + i * .07, f, .5, .11); o.O(t + i * .07, 't', f, 0, .25, .07);
-    }); o.N(t + .05, .6, .07, 'h', 4000, 9000, 0, .2);
-    o.C(t + .28, [523.25, 659.25, 783.99], .6, .03, 4000, 1500, 't', .02);
+    }); o.N(t + .05, .6, .07, 'h', 4000, 9000, 0, .2); o.C(t + .28, [523.25, 659.25, 783.99], .6, .03, 4000, 1500, 't', .02);
   }
   finish(win) {
     if (!this._go(2.5)) return; const t = this._t(), o = this._out(.4), dt = win ? .11 : .13;
     const seq = win ? [523.25, 659.25, 783.99, 1046.5, 783.99, 1046.5, 1318.5] : [440, 554.37, 659.25, 880];
     seq.forEach((f, i) => {
-      const tt = t + i * dt; o.O(tt, 't', f, 0, .3, .12, .004); o.C(tt, [f / 2], .3, .05, 2600, 700);
-      o.B(tt, f * 2, .35, .03);
-    }); const te = t + seq.length * dt;
-    o.C(te, win ? [523.25, 659.25, 783.99, 1046.5] : [440, 554.37, 659.25], 1.2, .035, 3500, 900, 'w', .01);
+      const tt = t + i * dt; o.O(tt, 't', f, 0, .3, .12, .004); o.C(tt, [f / 2], .3, .05, 2600, 700); o.B(tt, f * 2, .35, .03);
+    }); const te = t + seq.length * dt; o.C(te, win ? [523.25, 659.25, 783.99, 1046.5] : [440, 554.37, 659.25], 1.2, .035, 3500, 900, 'w', .01);
     if (win) { o.N(te - .2, 1.4, .09, 'h', 5000, 0, 0, .2); o.G(te, 10, .8, .05, 5000, 9000, 3, .02); }
   }
   click() {
@@ -693,8 +669,7 @@ export class AudioFX {
       for (let x = t + rnd(.1, .4); x < end; x += rnd(.06, .16)) {
         sv(g.gain, 0, x); lr(g.gain, .09 * rnd(.5, 1) * (1 - (x - t) / (D * 1.3)), x + .002); xr(g.gain, 5e-4, x + rnd(.02, .04));
       }
-      s.connect(this._f('b', rnd(1100, 2200), 1.1)).connect(g).connect(this._out(.3, rnd(-.7, .7))); s.start(t, R() * 1.5);
-      s.stop(end + .1);
+      s.connect(this._f('b', rnd(1100, 2200), 1.1)).connect(g).connect(this._out(.3, rnd(-.7, .7))); s.start(t, R() * 1.5); s.stop(end + .1);
     }
     for (let w = 0; w < 2; w++) {
       const tt = t + rnd(.4, 1.6);
@@ -715,17 +690,13 @@ export class AudioFX {
   }
   bossStep() {
     if (!this._go(1)) return; const t = this._t(), o = this._out(.4, rnd(-.2, .2)); o.O(t, 's', vary(62, .06), 26, .7, .75, .002);
-    o.N(t, .5, .5, 'l', 1000, 80, 0, .002, this.nB); o.N(t, .03, .3, 'b', 1300, 0, 1);
-    o.G(t + .04, 10, .5, .1, 300, 1600, 2.5, .02);
+    o.N(t, .5, .5, 'l', 1000, 80, 0, .002, this.nB); o.N(t, .03, .3, 'b', 1300, 0, 1); o.G(t + .04, 10, .5, .1, 300, 1600, 2.5, .02);
   }
   // آژیر تعقیب (~۲.۵ث)
   alarm() {
-    if (!this._go(2.6)) return;
-    const t = this._t(), D = 2.2, f = this._f('l', 2600, 2), g = this._g(), lf = this._o('s', 1.5), lg = this._g(230);
+    if (!this._go(2.6)) return; const t = this._t(), D = 2.2, f = this._f('l', 2600, 2), g = this._g(), lf = this._o('s', 1.5), lg = this._g(230);
     env(g.gain, t, .04, .07, .3, D - .3); f.connect(g).connect(this._out(.25)); lf.connect(lg);
-    for (const [ty, r] of [['q', 1], ['w', 1.005]]) {
-      const x = this._o(ty, 760 * r); lg.connect(x.frequency); x.connect(f); x.start(t); x.stop(t + D + .05);
-    }
+    for (const [ty, r] of [['q', 1], ['w', 1.005]]) { const x = this._o(ty, 760 * r); lg.connect(x.frequency); x.connect(f); x.start(t); x.stop(t + D + .05); }
     lf.start(t); lf.stop(t + D + .05);
   }
   announcerSting() {
@@ -737,13 +708,11 @@ export class AudioFX {
     if (!this._go(1.4)) return; const t = this._t(), o = this._out(.4, 0, true);
     [1046.5, 1318.5, 1568, 1975.5, 2093].forEach((f, i) => {
       o.B(t + i * .06, f, .6, .06); o.O(t + i * .06, 't', f / 2, 0, .2, .05);
-    }); o.C(t + .3, [523.25, 659.25, 783.99, 987.77], .8, .025, 4500, 1200, 'w', .02);
-    o.G(t + .25, 12, .7, .04, 6000, 11000, 5, .03);
+    }); o.C(t + .3, [523.25, 659.25, 783.99, 987.77], .8, .025, 4500, 1200, 'w', .02); o.G(t + .25, 12, .7, .04, 6000, 11000, 5, .03);
   }
   levelUp() {
     if (!this._go(2)) return; const t = this._t(), o = this._out(.45, 0, true), ti = t + .35, tj = ti + .24;
-    o.N(t, .03, .2, 'h', 500, 6000, 0, .32); o.C(t, [261.63, 329.63, 392], .05, .03, 600, 3000, 'w', .3);
-    o.C(ti, [349.23, 440, 523.25], .22, .05, 4000, 1500);
+    o.N(t, .03, .2, 'h', 500, 6000, 0, .32); o.C(t, [261.63, 329.63, 392], .05, .03, 600, 3000, 'w', .3); o.C(ti, [349.23, 440, 523.25], .22, .05, 4000, 1500);
     o.C(tj, [523.25, 659.25, 783.99, 1046.5], 1.1, .05, 5000, 900);
     [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((f, i) => o.B(tj + i * .05, f * 2, .7, .04));
     o.O(tj, 's', 90, 40, .5, .4, .002); o.N(tj, 1.3, .08, 'h', 5000, 0, 0, .01);
@@ -792,7 +761,8 @@ export class AudioFX {
     if (this.nextT < now - .03) { const miss = Math.ceil((now - this.nextT) / sd); this.pos += miss; this.nextT += miss * sd; }
     const ahead = typeof document !== 'undefined' && document.hidden ? 1.2 : .14;
     for (let n = 0; this.nextT < now + ahead && n < 24; n++) {
-      if (this.musicVol > .001) this._play(this.pos, max(this.nextT, now + .002)); this.nextT += sd; this.pos++;
+      if (this.musicVol > .001) this._play(this.pos, max(this.nextT, now + .002));
+      this.nextT += sd; this.pos++;
     }
   }
   _applyTheme(id, t) {
@@ -803,7 +773,8 @@ export class AudioFX {
       v.P = P || null; v.lf = 0; if (!P) return; this._setW(v.o1, P.w); this._setW(v.o2, P.w2); sv(v.m2.gain, P.m, t); sv(v.f.Q, P.q, t);
     }; setP(this.vb, INS[th.bass]); setP(this.va[0], th.arp && INS[th.arp.i]); setP(this.va[1], th.arp && INS[th.arp.i]);
     setP(this.vl, th.lead && INS[th.lead.i]); setP(this.vw, th.low && INS[th.low.i]); const P = (this.padP = PADS[th.pad] || PADS.saw);
-    for (const o of this.pad.o) this._setW(o, P.w); sv(this.pad.f.Q, P.q, t); d.hf.type = k.h[4] ? 'bandpass' : 'highpass';
+    for (const o of this.pad.o) this._setW(o, P.w);
+    sv(this.pad.f.Q, P.q, t); d.hf.type = k.h[4] ? 'bandpass' : 'highpass';
     sv(d.hf.frequency, k.h[0], t); sv(d.hf.Q, k.h[4] ? 1.1 : 0, t); sv(d.sf.frequency, k.s[1], t); sv(d.sf.Q, k.s[2], t);
     sv(d.qf.Q, k.p[1], t); tg(this.delay.delayTime, min(1.4, (th.dt || 3) * this.sd), t, .05); tg(this.mDly.gain, th.dly, t, .1);
     this.pos = this.arpRR = this.lowI = 0; this.nextT = t + .08; this.lm = this.pm = this.cm = null; this._applyGains();
@@ -823,7 +794,8 @@ export class AudioFX {
   }
   _snapCT(d) {
     const ty = this.th.ch, cd = this.cd || 0, n = SCALES[this.th.sc].length, set = ty === 'five' ? [0, 4] : ty === 'sev' ? [0, 2, 6] : [0, 2, 4];
-    for (const o of [0, -1, 1, -2, 2, -3, 3]) if (set.includes((((d + o - cd) % n) + n) % n)) return d + o; return d;
+    for (const o of [0, -1, 1, -2, 2, -3, 3]) if (set.includes((((d + o - cd) % n) + n) % n)) return d + o;
+    return d;
   }
   // یک نت روی صدای ثابت
   _vn(v, t, m, dur, vel) {
@@ -834,7 +806,8 @@ export class AudioFX {
       sv(o1, v.lf, t); xr(o1, f, t + P.gl); sv(o2, v.lf * P.r, t); xr(o2, f * P.r, t + P.gl);
     } else { sv(o1, f, t); sv(o2, f * P.r, t); }
     v.lf = f; cx(g, t); tg(g, pk, t, P.a / 3 + 4e-4); if (P.a < dur) tg(g, pk * P.s, t + P.a, P.d);
-    if (P.s > 0 && P.sd && P.a + 3 * P.d < dur) tg(g, 0, t + P.a + 3 * P.d, P.sd); tg(g, 0, t + dur, P.rl); cx(fq, t);
+    if (P.s > 0 && P.sd && P.a + 3 * P.d < dur) tg(g, 0, t + P.a + 3 * P.d, P.sd);
+    tg(g, 0, t + dur, P.rl); cx(fq, t);
     tg(fq, clamp(f * P.c0 * br, 60, 16000), t, .0015); tg(fq, clamp(f * P.c1 * br, 60, 16000), t + .004, P.cd);
     if (v.lfo) { const lg = v.lfo.gain; cx(lg, t); tg(lg, 0, t, .02); if (P.vib) tg(lg, P.vib, t + .18, .25); }
   }
@@ -843,8 +816,7 @@ export class AudioFX {
     cx(g, t); tg(g, K[4] * v, t, .0012); tg(g, 0, t + .008, K[3]);
   }
   _snare(t, v) {
-    const S = this.kit.s, d = this.dr, o = d.so.frequency, og = d.sog.gain, ng = d.sg.gain; cx(o, t); sv(o, S[0], t);
-    xr(o, S[0] * .75, t + .05);
+    const S = this.kit.s, d = this.dr, o = d.so.frequency, og = d.sog.gain, ng = d.sg.gain; cx(o, t); sv(o, S[0], t); xr(o, S[0] * .75, t + .05);
     for (const [p, a, tau] of [[og, S[5], S[3] * .6], [ng, 1, S[3]]]) { cx(p, t); tg(p, S[4] * a * v, t, .001); tg(p, 0, t + .004, tau); }
   }
   _hat(t, v, open, tau) {
@@ -864,10 +836,14 @@ export class AudioFX {
     if (s === 0 || !this.cm) this._bar(bar, t, L);
     if (P.gate) {
       if (P.gate[s] === 'x') { const g = this.pad.g.gain; cx(g, t); tg(g, lv, t, .005); tg(g, lv * P.lo, t + sd * .55, .04); }
-    } else if (s === B / 2) tg(this.pad.g.gain, lv, t, P.at); if (th.sw && s % 2) t += th.sw * sd; this._drums(s, pb, bar, t, L);
+    } else if (s === B / 2) tg(this.pad.g.gain, lv, t, P.at);
+    if (th.sw && s % 2) t += th.sw * sd;
+    this._drums(s, pb, bar, t, L);
     const ch = th.B && L.groove > .01 && th.B[s];
     if (ch && ch !== '.') {
-      let l = 1; while (l < 8 && th.B[(s + l) % B] === '.') l++; const m = this._dm(this.cd) - 24 + (ch === 'o' ? 12 : ch === 'f' ? 7 : 0);
+      let l = 1;
+      while (l < 8 && th.B[(s + l) % B] === '.') l++;
+      const m = this._dm(this.cd) - 24 + (ch === 'o' ? 12 : ch === 'f' ? 7 : 0);
       this._vn(this.vb, t, m, l * sd * .9, (ch === '-' ? .5 : ch === 'x' ? 1 : .85) * L.groove * (th.bv || 1));
     }
     if (th.persian) this._persia(s, bar, t, L);
@@ -904,19 +880,20 @@ export class AudioFX {
       if (r[s] !== 'x') continue; ev[s] = { d, l: 1, vr: R() < .3 ? pick([-1, 1]) : 0 }; if (prev >= 0) ev[prev].l = min(6, s - prev);
       prev = s; d = clamp(d + pick(WALK), -3, 9);
     }
-    if (prev >= 0) Object.assign(ev[prev], { l: min(8, 2 * B - prev), last: 1 }); this.lm = ev;
+    if (prev >= 0) Object.assign(ev[prev], { l: min(8, 2 * B - prev), last: 1 });
+    this.lm = ev;
   }
   _arp(s, t, L) {
-    const A = this.th.arp; if (!A || L.arp < .01 || s % A.r || R() > A.pr) return;
-    const span = 3 * (A.o || 1), n = (s / A.r) | 0, per = max(1, span * 2 - 2);
+    const A = this.th.arp; if (!A || L.arp < .01 || s % A.r || R() > A.pr) return; const span = 3 * (A.o || 1), n = (s / A.r) | 0, per = max(1, span * 2 - 2);
     const idx = A.m === 'up' ? n % span : A.m === 'ud' ? (n % per < span ? n % per : per - (n % per)) : (R() * span) | 0;
-    const m = this.cm[idx % 3] + 12 * ((idx / 3) | 0) + 12 * (A.oc || 0);
+    const m = this.cm[idx % 3] + 12 * ((idx / 3) | 0) + 12;
     this._vn(this.va[(this.arpRR = 1 - this.arpRR)], t + hum(), m, A.r * this.sd * (A.l || .9), (s % 4 === 0 ? 1 : .72) * L.arp * rnd(.85, 1));
   }
   _lead(s, pb, t, L) {
     const Ld = this.th.lead, B = this.th.bar, e = this.lm && this.lm[(pb % 2) * B + s]; if (!Ld || L.lead < .01 || !e) return; let d = e.d;
-    if (pb >= 2 && e.vr && !e.last) d += e.vr; if (s % 4 === 0 || (pb === 3 && e.last)) d = this._snapCT(d);
-    this._vn(this.vl, t, this._dm(d) + 12 * (Ld.o || 0), (pb === 3 && e.last ? e.l + 2 : e.l + .3) * this.sd, L.lead * rnd(.85, 1) * (s % 4 === 0 ? 1 : .8));
+    if (pb >= 2 && e.vr && !e.last) d += e.vr;
+    if (s % 4 === 0 || (pb === 3 && e.last)) d = this._snapCT(d);
+    this._vn(this.vl, t, this._dm(d) + 12 * (Ld.o ?? 1), (pb === 3 && e.last ? e.l + 2 : e.l + .3) * this.sd, L.lead * rnd(.85, 1) * (s % 4 === 0 ? 1 : .8));
   }
   _low(s, bar, t, L) {
     const W = this.th.low; if (!W || L.low < .01) return;
@@ -933,8 +910,7 @@ export class AudioFX {
     const cen = this.cd === 3 ? 3 : 0, ev = new Array(24), peak = cen + pick([2, 3, 4, 4, 5]), R2 = pick(PR2), n2 = R2.length;
     let d = cen + pick([0, 0, 1, 2]), s = 0;
     for (const l of pick(PR1)) {
-      ev[s] = { d, l, tr: l >= 4, gr: R() < .2 }; s += l;
-      d = clamp(d + (d < peak ? pick([1, 1, 2]) : pick([-1, 1, 0, -2])), cen - 1, cen + 7);
+      ev[s] = { d, l, tr: l >= 4, gr: R() < .2 }; s += l; d = clamp(d + (d < peak ? pick([1, 1, 2]) : pick([-1, 1, 0, -2])), cen - 1, cen + 7);
     }
     R2.forEach((l, i) => {
       const dd = i === n2 - 1 ? cen : i === n2 - 2 ? cen + pick([1, 1, 2]) : Math.round(d + (cen + 2 - d) * (i / (n2 - 1))) + pick([0, 0, 1, -1]);
@@ -942,7 +918,7 @@ export class AudioFX {
     }); this.pm = ev;
   }
   _persia(s, bar, t, L) {
-    const th = this.th, sd = this.sd, e = this.pm && this.pm[(bar % 2) * 12 + s], oc = 12 * (th.arp.oc || 1);
+    const th = this.th, sd = this.sd, e = this.pm && this.pm[(bar % 2) * 12 + s], oc = 12;
     if (e && L.arp > .01) {
       const m = this._dm(e.d) + oc, va = this.va[(this.arpRR = 1 - this.arpRR)], vb = this.va[1 - this.arpRR];
       const vel = L.arp * rnd(.85, 1) * (s === 0 ? 1 : .82), dur = e.l * sd; let tt = t;
@@ -959,7 +935,7 @@ export class AudioFX {
         else if (L.drive > .3 && e.l === 2) this._vn(vb, tt + sd, this._dm(0) + oc, sd * .8, vel * .32 * L.drive);
       }
       // نی/کمانچه: هتروفونی با سنتور
-      if (L.lead > .01 && (e.l >= 3 || s === 0)) this._vn(this.vl, tt, this._dm(e.d) + 12 * (th.lead.o || 0), dur + sd, L.lead * .9);
+      if (L.lead > .01 && (e.l >= 3 || s === 0)) this._vn(this.vl, tt, this._dm(e.d) + 12 * (th.lead.o ?? 1), dur + sd, L.lead * .9);
     }
     if (L.low > .01 && th.low) {
       const o = 12 * (th.low.o || 0);

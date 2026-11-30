@@ -328,3 +328,10 @@ body.touch .hint { bottom: auto; top: 86px; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
 }
+/* ماژول‌های فاز ۲ */
+.res-lines{margin:6px 0 0;display:flex;flex-direction:column;gap:4px}
+.res-line{margin:0;font-size:13px;line-height:1.7;color:#dfe6ff;background:rgba(255,255,255,.06);border-radius:10px;padding:6px 10px}
+.res-extra{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin-top:8px}
+.res-extra:empty,.pause-extra:empty,.res-lines:empty{display:none}
+.pause-extra{display:flex;flex-direction:column;gap:8px}
+#menuExtra:empty{display:none}
