@@ -759,7 +759,9 @@ export class AudioFX {
     const sd = this.sd;
     // عقب‌ماندگی (تب پنهان): گام‌های ازدست‌رفته رد می‌شوند، بدون انفجار نت
     if (this.nextT < now - .03) { const miss = Math.ceil((now - this.nextT) / sd); this.pos += miss; this.nextT += miss * sd; }
-    const ahead = typeof document !== 'undefined' && document.hidden ? 1.2 : .14;
+    // پیش‌نگری تطبیقی: پس از لگ/کندی تایمر بزرگ می‌شود (حداکثر ۱.۲ث) و آرام برمی‌گردد
+    const pn = performance.now(), gap = this._pn ? (pn - this._pn) / 1000 : .025; this._pn = pn; this._jit = max(gap, (this._jit || .05) * .97);
+    const ahead = typeof document !== 'undefined' && document.hidden ? 1.2 : clamp(this._jit * 2 + .08, .15, 1.2);
     for (let n = 0; this.nextT < now + ahead && n < 24; n++) {
       if (this.musicVol > .001) this._play(this.pos, max(this.nextT, now + .002));
       this.nextT += sd; this.pos++;

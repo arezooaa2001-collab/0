@@ -25,7 +25,7 @@ ${people}
 ${GAME_FACTS}
 
 Current situation: level ${ctx.level} of 1000, mode "${ctx.modeName}", environment "${ctx.themeName}". ${ctx.raceState}
-
+${ctx.rivals ? `\nWhat each of them remembers from earlier races against ${ctx.playerName} (bring it up naturally when it fits, e.g. «دفعهٔ قبل بردی، این بار نه!»; friends are warmer, rivals tease more):\n${ctx.rivals}\n` : ''}
 Recent chat, oldest first:
 ${hist || '(empty)'}
 
@@ -97,7 +97,7 @@ export class AIChat {
         return { replies: parseReplies(data, ctx.personas) };
       } catch (e) {
         const code = e && e.code;
-        if (code === 'not_granted' || code === 'sampling_disabled' || code === 'not_declared' || code === 'capability_disabled' || code === 'capability_removed') {
+        if (DENIED.has(code)) {
           this.sampleDenied = true;
           if (this.save.s.apiKey) return this.reply(ctx);
           return { replies: [], error: 'denied' };
@@ -107,38 +107,86 @@ export class AIChat {
       }
     }
     // کلید API کاربر (فایل HTML یا APK)
+    try {
+      const out = await this.keyText(prompt, 4000);
+      if (out.refusal) return { replies: [], error: 'refusal' };
+      return { replies: parseReplies(out.text, ctx.personas) };
+    } catch (e) {
+      return { replies: [], error: keyError(e) };
+    }
+  }
+
+  // درخواست یک‌باره با کلید API (مدل و effort از تنظیمات)؛ خطاها را پرتاب می‌کند
+  async keyText(prompt, maxTokens, signal) {
     const model = this.save.s.model || 'claude-opus-5-5';
     const client = new Anthropic({ apiKey: this.save.s.apiKey.trim(), dangerouslyAllowBrowser: true, maxRetries: 1, timeout: 60000 });
     const base = {
       model,
-      max_tokens: 4000,
+      max_tokens: maxTokens,
       output_config: { effort: 'low' },
       messages: [{ role: 'user', content: prompt }],
     };
+    const opts = signal ? { signal } : undefined;
     const withFallback = !model.startsWith('claude-haiku');
+    let resp;
     try {
-      let resp;
-      try {
-        resp = withFallback
-          ? await client.beta.messages.create({ ...base, betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' })
-          : await client.messages.create(base);
-      } catch (e) {
-        // اگر پارامتر جایگزین پشتیبانی نشد، بدون آن دوباره
-        if (withFallback && e instanceof Anthropic.BadRequestError) resp = await client.messages.create(base);
-        else throw e;
-      }
-      if (resp.stop_reason === 'refusal') return { replies: [], error: 'refusal' };
-      const text = resp.content.filter((b) => b.type === 'text').map((b) => b.text).join('');
-      return { replies: parseReplies(text, ctx.personas) };
+      resp = withFallback
+        ? await client.beta.messages.create({ ...base, betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' }, opts)
+        : await client.messages.create(base, opts);
     } catch (e) {
-      if (e instanceof Anthropic.AuthenticationError) return { replies: [], error: 'auth' };
-      if (e instanceof Anthropic.PermissionDeniedError) return { replies: [], error: 'auth' };
-      if (e instanceof Anthropic.RateLimitError) return { replies: [], error: 'rate' };
-      if (e instanceof Anthropic.NotFoundError) return { replies: [], error: 'model' };
-      if (e instanceof Anthropic.APIConnectionError) return { replies: [], error: 'net' };
-      return { replies: [], error: 'net' };
+      // اگر پارامتر جایگزین پشتیبانی نشد، بدون آن دوباره
+      if (withFallback && e instanceof Anthropic.BadRequestError) resp = await client.messages.create(base, opts);
+      else throw e;
+    }
+    if (resp.stop_reason === 'refusal') return { text: '', refusal: true };
+    return { text: resp.content.filter((b) => b.type === 'text').map((b) => b.text).join('') };
+  }
+
+  /**
+   * پرسش یک‌باره از Claude برای مربی و ساخت مسیر: متن یا JSON.
+   * با مهلت زمانی؛ در هر شکست (نبود هوش مصنوعی، اجازه، شبکه، مهلت) خطا پرتاب می‌کند تا نسخهٔ آفلاین جایگزین شود.
+   */
+  async ask(prompt, { json = false, timeoutMs = 12000, maxTokens = 1500 } = {}) {
+    await this.detect();
+    const src = this.source();
+    if (!src) throw new Error('none');
+    const ctl = new AbortController();
+    const timer = setTimeout(() => ctl.abort(), timeoutMs);
+    try {
+      if (src === 'claude') {
+        try {
+          const opts = { modelTier: 'quick', signal: ctl.signal };
+          if (json) return await this.sample.json(prompt, opts);
+          return (await this.sample(prompt, opts)).text;
+        } catch (e) {
+          if (!DENIED.has(e && e.code)) throw e;
+          this.sampleDenied = true;
+          if (!this.save.s.apiKey) throw e;
+        }
+      }
+      const out = await this.keyText(prompt, maxTokens, ctl.signal);
+      if (out.refusal) throw new Error('refusal');
+      return json ? parseJson(out.text) : out.text;
+    } finally {
+      clearTimeout(timer);
     }
   }
+}
+
+const DENIED = new Set(['not_granted', 'sampling_disabled', 'not_declared', 'capability_disabled', 'capability_removed']);
+
+function parseJson(text) {
+  const a = text.indexOf('{'), b = text.lastIndexOf('}');
+  if (a < 0 || b < a) throw new Error('invalid_json');
+  return JSON.parse(text.slice(a, b + 1));
+}
+
+function keyError(e) {
+  if (e instanceof Anthropic.AuthenticationError) return 'auth';
+  if (e instanceof Anthropic.PermissionDeniedError) return 'auth';
+  if (e instanceof Anthropic.RateLimitError) return 'rate';
+  if (e instanceof Anthropic.NotFoundError) return 'model';
+  return 'net';
 }
 
 export const AI_ERRORS = {

@@ -1,6 +1,7 @@
 // سیستم چت با رقبا: پیام‌های پیشنهادی، پاسخ طبیعی، گفت‌وگوی خودجوش بر اساس رویدادهای مسابقه
 import { BOT_PERSONAS, CATEGORIES, SUGGESTED, REPLIES, SPECIFIC_REPLIES, EVENT_LINES, KEYWORDS, FALLBACK_REPLIES } from './chat-data.js';
 import { AI_ERRORS } from './ai.js';
+import { cleanText } from './social-logic.js';
 import { fa } from './util.js';
 
 export { BOT_PERSONAS, CATEGORIES, SUGGESTED };
@@ -17,6 +18,7 @@ export class ChatSystem {
     this.hintShown = false;
     this.onMessage = null;
     this.onTyping = null;
+    this.rivalNote = null; // حافظهٔ رقبا برای پرامپت (از social.js)
   }
   get personas() {
     return BOT_PERSONAS;
@@ -29,9 +31,17 @@ export class ChatSystem {
   }
   push(msg) {
     msg.time = this.now();
+    // فیلتر کلمات ناشایست برای هر پیام بازیکن و رقیب (قبل از نمایش، حباب و خواندن با صدا)
+    if (msg.from !== 'system') msg.text = cleanText(msg.text);
     this.log.push(msg);
     if (this.log.length > 120) this.log.shift();
     this.onMessage && this.onMessage(msg);
+    this.game.emit && this.game.emit('chatMessage', msg);
+  }
+  // پیام بازیکن: آمار و رویداد برای حافظهٔ رقبا
+  playerSaid(text, cat) {
+    this.game.save.stat('chatMessages', 1);
+    this.game.emit && this.game.emit('chatSent', { text, cat, named: this.namedBots(text).map((p) => p.id) });
   }
   system(text) {
     this.push({ from: 'system', text });
@@ -55,20 +65,24 @@ export class ChatSystem {
     if (this.recent.length > 40) this.recent.shift();
     return line;
   }
+  namedBots(text) {
+    return BOT_PERSONAS.filter((p) => text.includes(p.name) || text.toLowerCase().includes(p.tag.toLowerCase()));
+  }
   pickBots(n, text = '') {
     // اگر اسم کسی آمده، او جواب بدهد
-    const named = BOT_PERSONAS.filter((p) => text.includes(p.name) || text.toLowerCase().includes(p.tag.toLowerCase()));
+    const named = this.namedBots(text);
     const rest = BOT_PERSONAS.filter((p) => !named.includes(p)).sort(() => Math.random() - 0.5);
     return [...named, ...rest].slice(0, Math.max(n, named.length));
   }
-  botSay(persona, text, delay = 0) {
+  // meta.ai = متن ساختهٔ هوش مصنوعی (زبانش برای خواندن با صدا مشخص نیست)
+  botSay(persona, text, delay = 0, meta = null) {
     this.pending++;
     const typing = Math.min(3.2, 0.6 + text.length * 0.035) + delay;
     setTimeout(() => this.onTyping && this.onTyping(persona, true), delay * 1000);
     setTimeout(() => {
       this.pending--;
       this.onTyping && this.onTyping(persona, false);
-      this.push({ from: 'bot', bot: persona.id, name: persona.name, text });
+      this.push({ from: 'bot', bot: persona.id, name: persona.name, text, ai: !!(meta && meta.ai) });
       this.botLastT[persona.id] = this.now();
       this.game.onBotChat && this.game.onBotChat(persona.id, text);
     }, typing * 1000);
@@ -77,6 +91,7 @@ export class ChatSystem {
   // پیام پیشنهادی
   sendSuggested(item) {
     this.push({ from: 'player', name: this.playerName(), text: item.text });
+    this.playerSaid(item.text, item.cat);
     const pool = item.id && SPECIFIC_REPLIES[item.id] ? SPECIFIC_REPLIES[item.id] : REPLIES[item.cat];
     const n = item.cat === 'greet' || item.cat === 'bye' || item.cat === 'emoji' ? (Math.random() < 0.6 ? 2 : 3) : Math.random() < 0.55 ? 1 : 2;
     const bots = this.pickBots(n, item.text);
@@ -90,9 +105,10 @@ export class ChatSystem {
 
   // پیام آزاد
   async sendFree(text) {
-    text = text.trim().slice(0, 300);
+    text = cleanText(text.trim().slice(0, 300));
     if (!text) return;
     this.push({ from: 'player', name: this.playerName(), text });
+    this.playerSaid(text, this.classify(text));
     await this.ai.detect();
     const src = this.ai.source();
     if (src) {
@@ -105,6 +121,7 @@ export class ChatSystem {
         modeName: this.game.modeName ? this.game.modeName() : '',
         themeName: this.game.themeName ? this.game.themeName() : '',
         raceState: this.game.raceSummary ? this.game.raceSummary() : '',
+        rivals: this.rivalNote ? this.rivalNote() : '',
         history: this.log.filter((m) => m.from !== 'system').map((m) => ({ name: m.from === 'player' ? this.playerName() : m.name, text: m.text })),
         text,
       });
@@ -113,7 +130,7 @@ export class ChatSystem {
         let delay = 0.1;
         for (const r of res.replies) {
           const p = BOT_PERSONAS.find((x) => x.id === r.bot);
-          this.botSay(p, r.text, delay);
+          this.botSay(p, r.text, delay, { ai: true });
           delay += 1 + Math.random() * 1.2;
         }
         return;
@@ -129,12 +146,17 @@ export class ChatSystem {
     this.keywordReply(text);
   }
 
-  keywordReply(text) {
+  // دستهٔ پیام آزاد از روی واژه‌های کلیدی (null = نامشخص)
+  keywordHit(text) {
     const low = text.toLowerCase();
-    let hit = null;
-    for (const k of KEYWORDS) {
-      if (k.words.some((w) => low.includes(w.toLowerCase()))) { hit = k; break; }
-    }
+    return KEYWORDS.find((k) => k.words.some((w) => low.includes(w.toLowerCase()))) || null;
+  }
+  classify(text) {
+    const k = this.keywordHit(text);
+    return k ? k.cat : null;
+  }
+  keywordReply(text) {
+    const hit = this.keywordHit(text);
     const pool = hit ? (hit.id && SPECIFIC_REPLIES[hit.id]) || REPLIES[hit.cat] : FALLBACK_REPLIES;
     const bots = this.pickBots(Math.random() < 0.6 ? 1 : 2, text);
     let delay = 0.6 + Math.random();
