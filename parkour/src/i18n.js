@@ -40,8 +40,9 @@ export const skeleton = (s) => normalize(s).replace(DIGIT_RUN, '#');
 
 // پیشوند/پسوند غیرحرفی (ایموجی، علامت، پرانتز) جدا می‌شود تا هستهٔ متن ترجمه شود
 const CORE = /^([^\p{L}\d۰-۹]*)([\s\S]*?)([^\p{L}\d۰-۹]*)$/u;
-// جداکننده‌های فهرست‌ها و خلاصه‌ها؛ اگر کل متن پیدا نشد، تکه‌ها جدا ترجمه می‌شوند
+// جای‌نگه‌دارهای نام: متنشان (اسم دلخواه بازیکن) بدون ترجمه هم پذیرفته می‌شود
 const NAME_PH = new Set(['name', 'player', 'me', 'other']);
+// جداکننده‌های فهرست‌ها و خلاصه‌ها؛ اگر کل متن پیدا نشد، تکه‌ها جدا ترجمه می‌شوند
 const SPLITS = [[' · ', ' · '], ['، ', ', '], [' — ', ' — '], [' | ', ' | '], [' + ', ' + ']];
 
 function compilePattern([fa, en]) {
@@ -52,7 +53,7 @@ function compilePattern([fa, en]) {
     if (!m) { if (part.length > lit.length) lit = part; return part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); }
     const num = m[1] === '#' || m[1] === 'n' || m[1] === 'sec';
     names.push({ name: m[1], num });
-    return num ? `(${DIGIT}+(?:[.,:/٬٫]${DIGIT}+)*)` : '(.+?)';
+    return num ? `(${DIGIT}+(?:[.,:/٬٫]${DIGIT}+)*)` : '(.*?)'; // متن می‌تواند خالی باشد (بخش اختیاری آخر رشته)
   }).join('');
   return { re: new RegExp(`^${src}$`), names, en, lit };
 }

@@ -1684,6 +1684,163 @@ export const EN = {
   "q0uq7j4cit": "📱 Landscape layout", // 📱 چیدمان گوشی افقی
   "c6gjrdvf93": "Drag each button with your finger and let go; buttons never overlap or leave the screen. The other side of the screen is for the movement joystick.", // هر دکمه را با انگشت بکش و رها کن؛ دکمه‌ها روی هم نمی‌افتند و از صفحه بیرون نمی‌روند. سمت دیگر صفحه برای جوی‌استیک حرکت است.
   "1huq8eahw2q": "✔ Button layout saved", // ✔ جای دکمه‌ها ذخیره شد
+  "sv5p4pmpc6": "Phase 2: competition, modes, AI and building", // فاز ۲: رقابت، حالت‌ها، هوش مصنوعی و ساختن
+  "r7f7yo2ssg": "Physics rivals: rivals run with the same physics as you, test every jump before making it, use tricks, power-ups and shortcuts, and sometimes make mistakes.", // رقبای فیزیکی: رقبا با همان فیزیک تو می‌دوند، هر پرش را قبل از انجام امتحان می‌کنند، از حرکت نمایشی، قدرتی و میانبر استفاده می‌کنند و گاهی اشتباه می‌کنند.
+  "2eda3beb1vc": "Subtle adaptive difficulty and “lasting rivals”: each rival remembers your earlier races and has a friendship or rivalry score with you.", // سختی تطبیقی نامحسوس و «رقیب همیشگی»: هر رقیب نتیجهٔ مسابقه‌های قبلی را یادش است و امتیاز رفاقت یا رقابت با تو دارد.
+  "2ere1pqdw5c": "New modes: drone escape, hunter, 3-round knockout, duels with coin bets, timed tower, two players on one device, and ranked from bronze to legendary.", // حالت‌های تازه: فرار از پهپاد، شکارچی، حذفی ۳ دوره، دوئل با شرط سکه، برج زمان‌دار، دونفره روی یک دستگاه و رتبه‌ای از برنز تا افسانه‌ای.
+  "wjjlxzhsgy": "Best-run ghost, cinematic replay with speed control, and photo mode with filters and photo saving.", // روح بهترین اجرا، بازپخش سینمایی با کنترل سرعت، و حالت عکاسی با فیلتر و ذخیرهٔ عکس.
+  "rtuywodu1a": "“Course codes” to run exactly the same course, ghost codes, custom time trials and a local leaderboard (in the Claude version: a shared board and live races).", // «کد مسیر» برای دویدن دقیقاً همان مسیر، کد روح، مسابقهٔ زمانی سفارشی و جدول امتیاز محلی (در نسخهٔ Claude: جدول مشترک و مسابقهٔ زنده).
+  "1swb8ldrsu3": "A daily challenge for everyone, a 7-day login reward, 3 daily missions, a wheel of fortune and 120 achievements.", // چالش روزانه برای همه، جایزهٔ ورود ۷ روزه، ۳ مأموریت روزانه، گردونهٔ شانس و ۱۲۰ دستاورد.
+  "o2epu4trvr": "A parkour coach after every level, courses built from text, a word filter, an emote wheel, rival reactions and a race commentator.", // مربی پارکور بعد از هر مرحله، ساخت مسیر از روی متن، فیلتر کلمات، چرخهٔ شکلک، واکنش رقبا و گویندهٔ مسابقه.
+  "1pl9gua3g5e": "A level builder with testing, share codes and a “My levels” section; rivals run the levels you build too.", // سازندهٔ مرحله با تست، کد اشتراک و بخش «مراحل من»؛ رقبا هم مراحل ساخته‌شده را می‌دوند.
+  "ih745418o7": "A camera that doesn't go into walls, pinch or mouse-wheel zoom and a first-person camera (V key).", // دوربین بدون رفتن داخل دیوار، زوم با دو انگشت یا چرخ موس و دوربین اول‌شخص (کلید V).
+  "4efgpwcpj9": "Sun rays, contact shadows, glossy ice, weather and sunset changes mid-race, and music that swells near the finish line.", // پرتوهای خورشید، سایهٔ تماسی، یخ براق، تغییر هوا و غروب وسط مسابقه، و موسیقی که نزدیک خط پایان اوج می‌گیرد.
+  "zhowi1vw92": "Rebirth after level 100 with a permanent coin multiplier, milestone rewards for each mode, a “save code” and saving in Claude.", // تولد دوباره بعد از مرحلهٔ ۱۰۰ با ضریب سکهٔ دائمی، جایزهٔ نقطه‌های عطف هر حالت، «کد ذخیره» و ذخیره در Claude.
+  "18h9hcztov3": "Victory pose: plays after you reach the finish line. You can pick up to 4 emotes.", // ژست پیروزی: بعد از رسیدن به خط پایان اجرا می‌شود. تا ۴ شکلک را می‌توانی با هم انتخاب کنی.
+  "3c4lgi255z": "When you run fast or you're in the air, a glowing trail stays behind your feet and slowly fades.", // وقتی تند می‌دوی یا در هوایی، نوار نورانی پشت پاهایت می‌ماند و آرام محو می‌شود.
+  "1ebc33v4wya": "An aura that always glows around you.", // هاله‌ای که همیشه دورت می‌درخشد.
+  "a3f42ms9w6": "The landing effect; the harder you land, the bigger it is.", // افکت لحظهٔ فرود؛ هرچه محکم‌تر فرود بیایی بزرگ‌تر است.
+  "1b0v2dqe3gd": "The jump effect; double jumps are brighter.", // افکت لحظهٔ پرش؛ پرش دوبل پررنگ‌تر است.
+  "uqhluaaws1": "Sits on your back and replaces the plain backpack.", // روی پشتت می‌نشیند و جای کولهٔ ساده را می‌گیرد.
+  "79n22z0wqo": "The drone buddy flies after you, collects coins very close to it for you, and also shows up in photos and replays.", // پهپاد همراه دنبالت پرواز می‌کند، سکه‌های خیلی نزدیک به خودش را برایت جمع می‌کند و در عکس‌ها و بازپخش هم دیده می‌شود.
+  "12duss99yh": "Opens in the air and flaps.", // در هوا باز می‌شود و بال می‌زند.
+  "1h5f9ac6842": "🎫 Season pass tier {} reward", // 🎫 جایزهٔ طبقهٔ {#} مسیر فصل
+  "15n5javwkyf": "👹 By defeating giants", // 👹 با شکست دادن غول‌ها
+  "41e4ypridr": "📖 By progressing in the story", // 📖 با پیش رفتن در داستان
+  "26ki3fbsvtr": "🎫 Season pass reward", // 🎫 جایزهٔ مسیر فصل
+  "1imqb46zy0f": "🎉 Special event", // 🎉 رویداد ویژه
+  "2sml4pnqeg": "🏆 From achievements", // 🏆 از دستاوردها
+  "1l07zpiakro": "✔ Owned from the start", // ✔ از اول داری
+  "u4ffspz2ft": "🔒 Locked", // 🔒 قفل
+  "j4k1278kw9": "🎨 Looks", // 🎨 ظاهر
+  "1jcmlr2h722": "👆 Drag to rotate", // 👆 بکش تا بچرخد
+  "1dg0upjs3j6": "Worn", // پوشیده
+  "uhju8w7yri": "It's yours", // مال توست
+  "sam97v5x88": "🔒 Reward", // 🔒 جایزه
+  "14bm42jjool": "Take off", // برداشتن
+  "25jiwad6jpu": "Remove", // درآوردن
+  "1npj02c1x25": "Add", // افزودن
+  "w4hyrp8esh": "Buy", // خرید
+  "1azcd9056dx": "Drone buddy on", // پهپاد همراه روشن باشد
+  "2388gqm0zp7": "Selected emotes ({} of {}) play after you reach the finish line.", // شکلک‌های انتخابی ({#} از {#}) بعد از رسیدن به خط پایان اجرا می‌شوند.
+  "2746bmlpt7x": "Landing", // فرود
+  "1fx5ro3m9nx": "Back", // پشتی
+  "ee9i9yffi1": "Farvardin", // فروردین
+  "8sr5vyigx2": "Ordibehesht", // اردیبهشت
+  "7bgmlz6m2s": "Khordad", // خرداد
+  "msihqs2ouk": "Tir", // تیر
+  "3ze1ha1ota": "Mordad", // مرداد
+  "1ltyv9gnhq4": "Shahrivar", // شهریور
+  "rwufo5un3j": "Mehr", // مهر
+  "1h7nduhi3ua": "Aban", // آبان
+  "1yln9x3obbh": "Azar", // آذر
+  "2fpdz0h4yvv": "Dey", // دی
+  "14l1205fgy": "Bahman", // بهمن
+  "2b2s0gr1xmy": "Esfand", // اسفند
+  "1b9o42qclqy": "Yalda nights", // شب‌های یلدا
+  "13oyumwe2t6": "Double-points weekend", // آخر هفتهٔ امتیاز دوبرابر
+  "5txfkj6t11": "On Thursday and Friday every race you finish gives double season points.", // پنجشنبه و جمعه هر مسابقه‌ای که تمام کنی دو برابر امتیاز فصل می‌دهد.
+  "28n7ktyfhz": "Feather race", // مسابقهٔ پَر
+  "ymkhej2qi8": "A special weekend course with low gravity, in the season's scenery.", // مسیر ویژهٔ آخر هفته با جاذبهٔ کم، در محیط فصل.
+  "ddvdfp07sk": "Pitch-dark race", // مسابقهٔ شب تار
+  "vqo7u3qbey": "A special weekend course in the dark; only the course lights show you the way.", // مسیر ویژهٔ آخر هفته در تاریکی؛ فقط نورهای مسیر راه را نشانت می‌دهند.
+  "1zmc795s0rr": "Fast-forward race", // مسابقهٔ دور تند
+  "1xzjcvndtz3": "A special weekend course where everything spins faster.", // مسیر ویژهٔ آخر هفته که همه‌چیزش تندتر می‌چرخد.
+  "1bxnp2wr9ox": "and {} h", // و {#} ساعت
+  "at5krq1jaq": "and {} min", // و {#} دقیقه
+  "2658n6566h5": "Jump effect", // افکت پرش
+  "1qg7j5vmc4y": "Random item", // آیتم تصادفی
+  "106agqmg17r": "Finish a level", // پایان مرحله
+  "d63dnl8ufi": "Win", // اول شدن
+  "1fee9yt5bws": "🎟️ Season", // 🎟️ فصل
+  "1jhyshfztxt": "🎟️ Season tier {} unlocked! Claim your reward in “Season”.", // 🎟️ طبقهٔ {#} فصل باز شد! جایزه‌ات را در «فصل» بگیر.
+  "1m1p4t0wsnc": "🎟️ Weekend special race done!", // 🎟️ مسابقهٔ ویژهٔ آخر هفته انجام شد!
+  "11ghxvrgpbl": "(×{} weekend)", // (×{#} آخر هفته)
+  "1x5d87yc80q": "· Event reward +{}", // · جایزهٔ رویداد +{#}
+  "iig9f3js4k": "· Tier {}!", // · طبقهٔ {#}!
+  "132iwgak56i": "🎟️ Season reward", // 🎟️ جایزهٔ فصل
+  "1fzs4yen5wo": "🎟️ Weekend event", // 🎟️ رویداد آخر هفته
+  "11evbtx3nvn": "● Live now", // ● همین حالا
+  "25qopzwjro3": "Ends in:", // تا پایان:
+  "1qiwtaidt29": "Starts on Thursday ·", // پنجشنبه شروع می‌شود ·
+  "1flev35e1o1": "left", // دیگر
+  "20ar43l9iyn": "{} points to tier {}", // {#} امتیاز تا طبقهٔ {#}
+  "sshjoxjhbn": "All tiers unlocked! 🎉", // همهٔ طبقه‌ها باز شد! 🎉
+  "2el521ch4wj": "First-finish reward: {} points (×1.5 if you win).", // جایزهٔ اولین پایان: {#} امتیاز (اول شوی ×۱٫۵).
+  "250wv4tkh64": "Until the season ends", // تا پایان فصل
+  "14l6x3olbxh": "Tier {} of {}", // طبقهٔ {#} از {#}
+  "wtutm8v010": "{} points", // {#} امتیاز
+  "fhrmqt09po": "✔ Run again", // ✔ دوباره بدو
+  "128dspviw0z": "🏁 Start race", // 🏁 شروع مسابقه
+  "mrjlejoyvw": "(owned; you get coins)", // (داری؛ سکه می‌گیری)
+  "yuxvbjq33m": "✔ Claimed", // ✔ گرفتی
+  "2c9zamgxost": "Claim tier {} reward", // دریافت جایزهٔ طبقهٔ {#}
+  "1xjgk29jd5m": "(up to {} per race)", // (تا {#} در هر مسابقه)
+  "2gl5xyjham": "🧱 You got buried! Back to the last checkpoint…", // 🧱 زیر آوار ماندی! از آخرین پرچم دوباره…
+  "hprh86f2ls": "Story cutscene", // میان‌پردهٔ داستان
+  "1i2wlg6p2x4": "A city of turquoise domes that has lost its shine.", // شهری از گنبدهای فیروزه‌ای که برقش را گم کرده است.
+  "l9m2t2n87b": "Turquoise rooftops", // بام‌های فیروزه
+  "nvhap9ounq": "Pigeon alley", // کوچهٔ کبوترها
+  "5ohk1tum5": "Sleeping domes", // گنبدهای خفته
+  "1af10d3ye7e": "Tall minarets", // مناره‌های بلند
+  "1g9pqhl5bzy": "Golden path", // راه طلایی
+  "tmqu4xrg64": "A stone guardian who tended the dome tiles for years now wanders in the dark, chasing anyone who comes near.", // نگهبانی سنگی که سال‌ها کاشی‌های گنبد را مراقبت کرده، حالا در تاریکی سرگردان است و هر کس را که نزدیک شود دنبال می‌کند.
+  "1jtf5zbjfcj": "I have to get past it and wake the ember. I just must not stop!", // باید از کنارش بگذرم و اخگر را بیدار کنم. فقط نباید بایستم!
+  "j9uk70ub5e": "The first ember lit up and one by one the domes got their turquoise color back. The stone guardian settled quietly in its place.", // اخگر اول روشن شد و گنبدها یکی‌یکی رنگ فیروزه‌ای‌شان را پس گرفتند. نگهبان سنگی آرام سر جایش نشست.
+  "l4if493tm1": "The city of tall windcatchers whose breeze has died down.", // شهر بادگیرهای بلند که نسیمش خاموش شده است.
+  "bwyyl5uhoh": "Waking windcatchers", // بادگیرهای بیدار
+  "chwptashse": "Cool cistern", // آب‌انبار خنک
+  "8zxq1q48aa": "Adobe alleys", // کوچه‌های کاه‌گلی
+  "2aztu4edfoc": "Wind tower", // برج باد
+  "d1c89awhpa": "Midday breeze", // نسیم نیمروز
+  "1ld28czqzrh": "A restless, wandering storm of sand circles the city, swallowing whatever is in its way.", // طوفانی از شن، بی‌قرار و سرگردان، دور شهر می‌چرخد و هر چه سر راهش باشد می‌بلعد.
+  "18oi9e5abbr": "Take it from me: never look back. Run with the rhythm of the wind!", // از من بشنو: هیچ‌وقت پشت سرت را نگاه نکن. با ریتم باد بدو!
+  "awlj7ab7br": "A covered bazaar whose lanterns have gone out one by one.", // بازار سرپوشیده‌ای که فانوس‌هایش یکی‌یکی خاموش شده‌اند.
+  "10ersknl82e": "Lantern row", // راستهٔ فانوس‌ها
+  "1x4z9ult2xl": "Domed roofs", // سقف‌های گنبدی
+  "69cewqc2og": "Dark shops", // حجره‌های خاموش
+  "11impgc5d0l": "Garland minarets", // مناره‌های ریسه
+  "1gxrtpplijv": "The great crossroads", // چهارسوی بزرگ
+  "o7lma95sum": "A big clockwork figure has gathered all the lanterns and hung them on its arms, because it's afraid of the dark!", // آدمک کوکی بزرگی همهٔ فانوس‌ها را جمع کرده و به بازوهایش آویخته، چون از تاریکی می‌ترسد!
+  "5eynpzs8sf": "Run faster than its gears and show it that light belongs to everyone!", // تندتر از چرخ‌دنده‌هایش بدو و نشانش بده که نور مال همه است!
+  "1emo0s9n9yd": "I admit it, tonight you were the best runner. This flag is yours.", // قبول دارم، امشب تو بهترین دونده بودی. این پرچم مال توست.
+  "qba92k1ilj": "A city of a river and brick bridges whose arches have cracked.", // شهر رود و پل‌های آجری که طاق‌هایشان ترک برداشته است.
+  "n5b7l9007n": "Shaky arches", // طاق‌های لرزان
+  "1eefjb2mo52": "By the river", // کنار رود
+  "1swm1a9z94h": "Brick pillars", // پایه‌های آجری
+  "17hc4p1ehwh": "Bridge keeper's tower", // برج پل‌بان
+  "1kmjjoc7t92": "Thousand-Arch Bridge", // پل هزارطاق
+  "14h2llry93h": "This bridge mustn't fall before the ember is lit. Let's go!", // تا اخگر روشن نشده، این پل نباید بیفتد. برو که رفتیم!
+  "lwk1km7tyg": "A garden of streams and tall cypresses covered by a gray mist.", // باغی با جوی‌ها و سروهای بلند که مهی خاکستری آن را پوشانده است.
+  "1nmvjfsi40j": "Murmuring streams", // جوی‌های زمزمه
+  "n2fxacne8m": "Tall cypresses", // سروهای بلند
+  "96on7sudzj": "Misty pavilion", // کوشک مه‌گرفته
+  "29rro44jo7x": "Chaharbagh", // چهارباغ
+  "c6dccncqn7": "Ray of dawn", // پرتو سپیده
+  "u7kdo50r4i": "I'm right behind you. This time we win together!", // من پشت سرت هستم. این بار با هم می‌بریم!
+  "rkp12xe2s8": "📜 Story", // 📜 داستان
+  "2027xs1hwph": "Final showdown", // رویارویی پایانی
+  "1r6t3s4rbr9": "🌉 The bridge held!", // 🌉 پل سرپا ماند!
+  "zcvjm9ley2": "first", // یکم
+  "oclhifn9g2": "second", // دوم
+  "23ukv1xbsar": "third", // سوم
+  "ga24dzue2l": "fourth", // چهارم
+  "md6c4sv1z0": "fifth", // پنجم
+  "ug2u8zws6z": "A step toward the ember ({} of {})", // گامی به سوی اخگر ({#} از {#})
+  "289ed1zhyuh": "— final showdown!", // — رویارویی پایانی!
+  "10vx7iwg1mo": "🏆 You finished the story of the land of Ouj!", // 🏆 داستان سرزمین اوج را تمام کردی!
+  "48mkk3zu0b": "🎬 Chapter end", // 🎬 پایان فصل
+  "1jabwae8f05": "👕 Wear it now", // 👕 همین حالا بپوش
+  "159ltmoyswt": "Wearing ✔", // پوشیدی ✔
+  "15qj0r9bl74": "🏆 The story is complete!", // 🏆 داستان تمام شد!
+  "o6g13mvih6": "All five embers are lit and the great Lamp of Ouj is whole again.", // هر پنج اخگر روشن شد و چراغ بزرگ اوج دوباره کامل است.
+  "24mwm34lwtw": "Five imaginary cities, five dark embers. Run across rooftops, windcatchers, bazaars, bridges and gardens to bring the light back to the land of Ouj. Each chapter has five levels and a final showdown.", // پنج شهر خیالی، پنج اخگر خاموش. از روی بام‌ها، بادگیرها، بازارها، پل‌ها و باغ‌ها بدو تا نور را به سرزمین اوج برگردانی. هر فصل پنج مرحله و یک رویارویی پایانی دارد.
+  "1k71v88h81m": "of {} chapters", // از {#} فصل
+  "iurbd3wbq9": "Unlocks after you finish the previous chapter.", // بعد از تمام کردن فصل قبل باز می‌شود.
+  "1ggddld0xm3": "✔ Reward claimed", // ✔ جایزه گرفته شد
+  "2c9sqhl7s6": "(locked)", // (قفل)
+  "1fm7h5pfcpp": "· {} stars", // · {#} ستاره
+  "1dbfjvkj05x": "↻ From the start", // ↻ از اول
 };
 // الگوهای دارای متن متغیر: {} یا {name} = هر متن (خودش هم ترجمه می‌شود)، {#} یا {n} = عدد
 export const EN_PATTERNS = [
@@ -1885,4 +2042,30 @@ export const EN_PATTERNS = [
   ["👻 روح من در پارکور اوج — بیا مسابقه بده! (در منو: «روح‌ها») {}","👻 My ghost in Ouj Parkour — come race it! (in the menu: “Ghosts”) {}"],
   ["مرحلهٔ «{}» در پارکور اوج: {}","The level “{}” in Ouj Parkour: {}"],
   ["بنویس چه مسیری می‌خواهی؛ محیط، سختی، طول، شب یا روز و مانع‌ها. {} و قبل از نمایش،","Describe the course you want: scene, difficulty, length, night or day, and obstacles. {}, and before showing it the"],
+  ["🏆 دستاورد «{}»: {}","🏆 Achievement “{}”: {}"],
+  ["🎉 فقط در رویداد «{}»","🎉 Only in the “{}” event"],
+  ["فصل {#} · {}","Season {} · {}"],
+  ["{#} روز{}","{} days{}"],
+  ["{#} ساعت{}","{} h{}"],
+  ["لباس «{}»","“{}” outfit"],
+  ["نور «{}»","“{}” lighting"],
+  ["ژتون {}","{} token"],
+  ["🎟️ فصل {#} تمام شد؛ {#} جایزهٔ گرفته‌نشده به حسابت آمد: {}{}","🎟️ Season {} ended; {} unclaimed rewards were added to your account: {}{}"],
+  ["🎁 طبقهٔ {#}: {}","🎁 Tier {}: {}"],
+  ["🎟️ +{#} امتیاز فصل{}{}{}","🎟️ +{} season points{}{}{}"],
+  [": {} محیط جشن در نیمی از مراحل عادی می‌آید.",": {} The festival scenery appears in half of the regular levels."],
+  ["🌆 محیط ویژهٔ این فصل، «{}»، روی حدود یک‌چهارم مراحل عادی می‌نشیند. امتیاز: {} · مأموریت‌های روزانه هم امتیاز فصل می‌دهند.","🌆 This season's special scenery, “{}”, appears on about a quarter of regular levels. Points: {} · Daily missions give season points too."],
+  ["{} پل پشت سرت فرو می‌ریزد! بدو!","{} The bridge is collapsing behind you! Run!"],
+  ["{} {} دنبالته! فرار کن!","{} {} is after you! Run!"],
+  ["{} {} گرفتت! از آخرین پرچم دوباره…","{} {} caught you! Back to the last checkpoint…"],
+  ["{} {} آرام گرفت!","{} {} has calmed down!"],
+  ["✨ اخگر {} روشن شد!","✨ The {} ember is lit!"],
+  ["📜 بعدی: «{}»{}","📜 Next: “{}”{}"],
+  ["✨ {} دوباره روشن شد","✨ {} shines again"],
+  ["👕 لباس انحصاری «{}»","👕 Exclusive outfit “{}”"],
+  ["🏅 لقب تازه: «{}»","🏅 New title: “{}”"],
+  ["▶ فصل بعد: {}","▶ Next chapter: {}"],
+  ["🎉 {} تمام شد","🎉 {} complete"],
+  ["{} دوباره می‌درخشد.","{} shines again."],
+  ["جایزه: {}","Reward: {}"],
 ];

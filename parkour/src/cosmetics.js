@@ -94,7 +94,7 @@ class Looks {
 export function install(game) {
   const { save } = game;
   const looks = new Looks(save);
-  let ctx = null, qk = '', playerW = null, botsRef = null, botW = [], drone = null;
+  let ctx = null, qk = '', playerW = null, botsRef = null, botW = [], drone = null, groundY = 0;
   const tv = new V3(), headV = new V3();
   const camPos = () => game.camera.position;
 
@@ -160,9 +160,10 @@ export function install(game) {
       w.update(dt, cam);
     }
     if (drone) {
-      const pl = game.player, ch = pl.char;
-      const gy = pl.grounded ? pl.pos.y : pl.lastGround ? pl.lastGround.top : pl.pos.y;
-      drone.update(dt, ch.root.position, pl.yaw, gy, ch.root.visible && game.state !== 'intro');
+      // از خود شخصیت پیروی می‌کند تا در بازپخش هم دنبال عروسک برود
+      const ch = game.player.char, r = ch.root;
+      if (!ch.S || ch.S.grounded) groundY = r.position.y;
+      drone.update(dt, r.position, r.rotation.y, groundY, r.visible);
       if (live) droneCoins();
     }
     ctx.update(dt);
@@ -306,6 +307,7 @@ export function install(game) {
     refresh: () => looks.refresh(),
     openShop: () => shop.open(),
     get drone() { return drone; },
-    stats: () => ({ droneCoins: looks.droneCoins || 0, bots: botW.length, player: !!playerW }),
+    // برای آزمون‌ها و اشکال‌زدایی
+    stats: () => ({ droneCoins: looks.droneCoins || 0, bots: botW.length, player: !!playerW, wearer: playerW, pool: ctx ? ctx.points.n : 0 }),
   };
 }

@@ -10,6 +10,19 @@ import { BOT_PERSONAS } from '../src/chat-data.js';
 
 const names = Object.fromEntries(BOT_PERSONAS.map((p) => [p.name, p.tag]));
 const tr = new Translator(undefined, undefined, names);
+// چند نمونهٔ ثابت برای موتور: عدد، الگو با نام، تکه‌های « · »، ایموجی دو طرف، چند جمله پشت هم
+const SELF = [
+  ['شروع مرحله ۱۲', 'Start level 12'],
+  ['  ۰۰:۱۲.۳۴ ', '  00:12.34 '],
+  ['حالت رو به جلو', 'Forward mode'],
+  ['آرشام، نیکا در حال نوشتن…', 'Arsham, Nika is typing…'],
+  ['🏅 سازنده: ۰۰:۱۲.۳۴ · +۳ بینش', '🏅 Author: 00:12.34 · +3 insight'],
+  ['🎙️ سه، دو، یک... بریم!', '🎙️ Three, two, one... go!'],
+  ['سرعتت توی بخش شروع افت کرد. وسط پرش هم دکمهٔ جلو رو ول نکن. اول نگاه کن، بعد بپر. {section} عجله لازم نداره.'.replace('{section}', 'دومین بخش لیزرها'),
+    'Your speed dropped in the Start section. Don\'t let go of forward in mid-jump. Look first, then jump. the second lasers section doesn\'t need rushing.'],
+];
+const selfBad = SELF.filter(([fa, en]) => tr.translate(fa) !== en).map(([fa, en]) => `${fa} → ${tr.translate(fa)} (want ${en})`);
+if (selfBad.length) console.log('engine self-check FAILED:\n  ' + selfBad.join('\n  '));
 const list = extractAll();
 const missing = [];
 for (const e of list) {
@@ -31,4 +44,4 @@ const ti = process.argv.indexOf('--tsv');
 if (ti > 0) writeFileSync(process.argv[ti + 1], missing.map((e) => `${e.text}\t`).join('\n') + '\n');
 const mi = process.argv.indexOf('--min');
 const min = mi > 0 ? +process.argv[mi + 1] : 0;
-process.exit(+pct < min ? 1 : 0);
+process.exit(+pct < min || selfBad.length ? 1 : 0);

@@ -6,7 +6,7 @@
 
 export const TOUCH_KEYS = ['jump', 'slide', 'trick', 'grapple', 'focus'];
 const IDS = { jump: 'tJump', slide: 'tSlide', trick: 'tTrick', grapple: 'tGrapple', focus: 'tFocus', emote: 'socialEmote' };
-const EMOTE = 44; // دکمهٔ شکلک: right = R + 54×tb، bottom = B + 208×tb (a11y-style.js)
+const EMOTE = 44; // دکمهٔ شکلک بالای دکمهٔ قلاب: right = R + 96×tb، bottom = B + 152×tb + 10 (a11y-style.js)
 const BASE = { jump: 96, slide: 70, trick: 60, grapple: 60, focus: 60 }; // قطر در اندازهٔ ۱ (هم‌خوان با styles.css)
 const GAP = 10; // فاصلهٔ کمینهٔ لبه تا لبه
 const MARGIN = 8; // فاصله از لبهٔ صفحه
@@ -68,12 +68,14 @@ export function installTouch(game, ui) {
   const layouts = () => (s.touchLayout && typeof s.touchLayout === 'object' ? s.touchLayout : {});
   const pos = (v) => Array.isArray(v) && v.length === 2 && v.every((x) => Number.isFinite(x));
   const valid = (lay) => lay && TOUCH_KEYS.every((k) => pos(lay[k]));
-  const keys = () => ($(IDS.emote) ? [...TOUCH_KEYS, 'emote'] : TOUCH_KEYS);
+  // دکمهٔ شکلک فقط وقتی کنار دکمه‌های لمسی است (صفحهٔ باریک، position: fixed)؛ وگرنه در نوار بالای HUD است
+  const emoteFloats = () => { const e = $(IDS.emote); return !!e && getComputedStyle(e).position === 'fixed'; };
+  const keys = () => (emoteFloats() ? [...TOUCH_KEYS, 'emote'] : TOUCH_KEYS);
   const radius = (k) => (k === 'emote' ? EMOTE : BASE[k] * scale()) / 2;
   // جای پیش‌فرض دکمهٔ شکلک (هم‌خوان با CSS)
   const emoteDefault = () => {
     const sa = safeArea(), tb = scale();
-    const x = innerWidth - (Math.max(28, sa.r) + 54 * tb) - EMOTE / 2, y = innerHeight - (Math.max(28, sa.b) + 208 * tb) - EMOTE / 2;
+    const x = innerWidth - (Math.max(28, sa.r) + 96 * tb) - EMOTE / 2, y = innerHeight - (Math.max(28, sa.b) + 152 * tb + 10) - EMOTE / 2;
     return { k: 'emote', x: s.leftHanded ? innerWidth - x : x, y, r: EMOTE / 2 };
   };
   // چیدمان ذخیره‌شده → مختصات صفحه (با آینهٔ چپ‌دست)
@@ -89,7 +91,8 @@ export function installTouch(game, ui) {
       list = fromLayout(lay);
       if (!resolveLayout(list, bounds())) list = null; // جا نیست (مثلاً دکمه‌های خیلی بزرگ): چیدمان پیش‌فرض
     }
-    for (const k of keys()) {
+    // همهٔ دکمه‌ها (شکلکِ داخل نوار بالا هم) تا جای درون‌خطی قدیمی پاک شود
+    for (const k of [...TOUCH_KEYS, 'emote']) {
       const el = $(IDS[k]);
       if (!el) continue;
       const it = list && list.find((x) => x.k === k);
@@ -131,7 +134,7 @@ export function installTouch(game, ui) {
       btns[k] = b;
     }
     $('ui').appendChild(ov);
-    ed = { ov, btns, list: [], or: '', dirty: false };
+    ed = { ov, btns, list: [], or: '' };
     load();
     // کشیدن با انگشت یا موس (رویدادهای pointer)
     for (const k of Object.keys(btns)) {
@@ -139,15 +142,14 @@ export function installTouch(game, ui) {
       b.addEventListener('pointerdown', (e) => {
         e.preventDefault();
         const it = ed.list.find((x) => x.k === k);
-        ed.drag = { k, id: e.pointerId, dx: it.x - e.clientX, dy: it.y - e.clientY };
+        ed.drag = { k, id: e.pointerId, dx: it.x - e.clientX, dy: it.y - e.clientY, B: bounds() };
         try { b.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
         b.classList.add('pressed');
       });
       b.addEventListener('pointermove', (e) => {
         const d = ed && ed.drag;
         if (!d || d.k !== k || d.id !== e.pointerId) return;
-        const it = ed.list.find((x) => x.k === k);
-        const B = bounds();
+        const it = ed.list.find((x) => x.k === k), B = d.B;
         it.x = Math.min(B.x1 - it.r, Math.max(B.x0 + it.r, e.clientX + d.dx));
         it.y = Math.min(B.y1 - it.r, Math.max(B.y0 + it.r, e.clientY + d.dy));
         place(it);
@@ -157,9 +159,8 @@ export function installTouch(game, ui) {
         if (!d || d.k !== k || d.id !== e.pointerId) return;
         ed.drag = null;
         b.classList.remove('pressed');
-        resolveLayout(ed.list, bounds(), k);
+        resolveLayout(ed.list, d.B, k);
         ed.list.forEach(place);
-        ed.dirty = true;
         game.haptic(12);
       };
       b.addEventListener('pointerup', up);
@@ -209,7 +210,6 @@ export function installTouch(game, ui) {
     }
     resolveLayout(ed.list, bounds());
     ed.list.forEach(place);
-    ed.dirty = false;
   };
   const commit = () => {
     const lay = {};

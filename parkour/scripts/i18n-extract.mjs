@@ -16,6 +16,8 @@ export const SKIP_FILES = new Set(['i18n-en.js', 'i18n.js', 'a11y.js']);
 // برچسب‌های بلوک داده که متنشان فارسی می‌ماند: «// i18n-skip-start» تا «// i18n-skip-end»
 // و شناسه‌هایی که آرایه/شیء دادهٔ غیرنمایشی دارند (از روی نام متغیر شناخته می‌شوند)
 export const SKIP_DECLS = ['REPLIES', 'SPECIFIC_REPLIES', 'EVENT_LINES', 'KEYWORDS', 'FALLBACK_REPLIES', 'LEVEL_FROM_TEXT', 'PROFANITY', 'PF_EQ', 'RIVAL_LINES'];
+// رشته‌هایی که فقط در کد مقایسه می‌شوند و هیچ‌وقت نمایش داده نمی‌شوند
+export const SKIP_TEXT = new Set(['لیزرهای {section}']);
 // عبارت‌هایی که داخل ${…} عدد می‌سازند: جایشان «{#}» می‌نشیند (در ترجمه همان عدد با رقم لاتین)
 const NUMERIC_EXPR = /^\s*(?:fa|faNum|formatTime)\(|^\s*[\d.]+\s*$|^\s*Math\.\w+\(/;
 
@@ -157,7 +159,7 @@ export function extractAll() {
     const clean = src.replace(/\/\/ i18n-skip-start[\s\S]*?\/\/ i18n-skip-end/g, '');
     for (const s of scanJs(clean)) {
       if (!HAS_FA.test(s.text) || SKIP_DECLS.includes(s.decl)) continue;
-      for (const fr of fragments(s.text)) add(fr, `${f}:${s.line}`);
+      for (const fr of fragments(s.text)) if (!SKIP_TEXT.has(fr)) add(fr, `${f}:${s.line}`);
     }
   }
   for (const s of scanHtml(readFileSync(join(SRC, 'template.html'), 'utf8'))) add(s.text, 'template.html');

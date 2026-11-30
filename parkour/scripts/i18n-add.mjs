@@ -50,7 +50,6 @@ export function writeDict(dict, file = DICT_FILE) {
     '// واژه‌نامهٔ انگلیسی برای لایهٔ ترجمه (src/i18n.js) — با scripts/i18n-add.mjs ساخته و به‌روز می‌شود.',
     '// EN: کلید = i18nKey(skeleton(متن فارسی))؛ متن فارسی در توضیح همان خط است (توضیح‌ها در ساخت حذف می‌شوند).',
     '// در ترجمه، {} = عدد بعدی متن اصلی و {1}، {2} = عدد با شماره.',
-    '/* eslint-disable */',
     'export const EN = {',
     ...[...dict.en.entries()].map(([k, e]) => `  ${q(k)}: ${q(e.v)}, // ${e.fa.replace(/\n/g, ' ')}`),
     '};',
