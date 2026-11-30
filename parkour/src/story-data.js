@@ -1,12 +1,28 @@
-// داستان «سرزمین اوج»: یک دوندهٔ جوان نور را به پنج شهر خیالی برمی‌گرداند
-// هر فصل = یک محیط ایرانی (persia1…persia5)، شش مرحله، یک رویارویی پایانی و یک جایزه
-// گوینده‌ها: «راوی»، «تو» (بازیکن) و رقیب‌ها: آرشام، نیکا، بردیا، کیان، ترانه، ملیکا
+// داستان «سرزمین اوج»: یک دوندهٔ جوان نور را به پنج شهر خیالی برمی‌گرداند (داستان و شهرها اصیل‌اند؛ هیچ بنای واقعی کپی نشده)
+// هر فصل = یک محیط ایرانی (persia1…persia5)، پنج مرحله، یک رویارویی پایانی و یک جایزه.
+// مرحله: { name, mode, level (سختی و طول پایه)، segs (تعداد تقریبی بخش‌ها)، bias (بخش‌های پرتکرار) }
+// boss: { type: 'guardian' | 'storm' | 'collapse', look (ظاهر در story-boss.js), name, icon, intro[] }
+// گوینده‌ها: «راوی»، «تو» (بازیکن) و رقیب‌ها که همان دونده‌های مسابقه‌اند: آرشام، نیکا، بردیا، کیان، ترانه، ملیکا
+
+// چهره و رنگ گوینده‌ها در میان‌پرده؛ bot = شناسهٔ دونده تا دوربین رویش برود و رنگ لباسش گرفته شود
+export const SPEAKERS = {
+  'راوی': { icon: '📜', color: '#ffc94a' },
+  'تو': { icon: '🏃', color: '#ff7a3d', player: true },
+  'آرشام': { icon: '😏', color: '#3d7bff', bot: 'arsham' },
+  'نیکا': { icon: '🗺️', color: '#ff5ca8', bot: 'nika' },
+  'بردیا': { icon: '🌉', color: '#ffb13d', bot: 'bardia' },
+  'کیان': { icon: '🏮', color: '#2fd0a0', bot: 'kian' },
+  'ترانه': { icon: '🌸', color: '#b03dff', bot: 'taraneh' },
+  'ملیکا': { icon: '🌿', color: '#9aa3b5', bot: 'melika' },
+};
 
 export const STORY_CHAPTERS = [
   {
     id: 'ch1',
     title: 'فصل یکم: کاشی‌های خاموش',
     cityName: 'فیروزه‌شهر',
+    icon: '🕌',
+    blurb: 'شهری از گنبدهای فیروزه‌ای که برقش را گم کرده است.',
     themeId: 'persia1',
     intro: [
       { speaker: 'راوی', text: 'روزگاری پنج شهر سرزمین اوج با نوری گرم می‌درخشیدند؛ تا شبی که چراغ بزرگ اوج به پنج اخگر شکست و همه‌جا خاموش شد.' },
@@ -17,29 +33,33 @@ export const STORY_CHAPTERS = [
       { speaker: 'راوی', text: 'باد غروب بوی گلاب می‌آورد. نفس عمیقی بکش و بپر!' },
     ],
     levels: [
-      { mode: 'forward', level: 5, segmentsBias: ['hop', 'stairs', 'pillars'] },
-      { mode: 'forward', level: 8, segmentsBias: ['pillars', 'moverX', 'beam'] },
-      { mode: 'forward', level: 11, segmentsBias: ['turn', 'moverX', 'crumble', 'slidebar'] },
-      { mode: 'down', level: 15, segmentsBias: ['stairs', 'bounce', 'elevator', 'sweeper'] },
-      { mode: 'forward', level: 19, segmentsBias: ['wallrun', 'moverZ', 'beam', 'crumble'] },
-      { mode: 'up', level: 24, segmentsBias: ['elevator', 'wallrun', 'lasers', 'blink'] },
+      { name: 'بام‌های فیروزه', mode: 'forward', level: 4, segs: 8, bias: ['hop', 'stairs', 'pillars'] },
+      { name: 'کوچهٔ کبوترها', mode: 'forward', level: 7, segs: 9, bias: ['pillars', 'moverX', 'beam'] },
+      { name: 'گنبدهای خفته', mode: 'down', level: 10, segs: 9, bias: ['stairs', 'bounce', 'crumble'] },
+      { name: 'مناره‌های بلند', mode: 'up', level: 13, segs: 9, bias: ['elevator', 'stairs', 'wallrun'] },
+      { name: 'راه طلایی', mode: 'forward', level: 16, segs: 10, bias: ['turn', 'moverX', 'slidebar', 'crumble'] },
     ],
     boss: {
-      type: 'robot',
-      name: 'نگهبان کاشی‌کار',
-      intro: { speaker: 'راوی', text: 'نگهبانی کوکی که سال‌ها کاشی‌های گنبد را مراقبت کرده، حالا در تاریکی سرگردان است. از کنارش بگذر و اخگر را بیدار کن!' },
+      type: 'guardian', look: 'tile', icon: '🗿', name: 'نگهبان کاشی‌کار',
+      level: 20, segs: 12, bias: ['hop', 'pillars', 'beam', 'moverX'],
+      intro: [
+        { speaker: 'راوی', text: 'نگهبانی سنگی که سال‌ها کاشی‌های گنبد را مراقبت کرده، حالا در تاریکی سرگردان است و هر کس را که نزدیک شود دنبال می‌کند.' },
+        { speaker: 'تو', text: 'باید از کنارش بگذرم و اخگر را بیدار کنم. فقط نباید بایستم!' },
+      ],
     },
     outro: [
-      { speaker: 'راوی', text: 'اخگر اول روشن شد و گنبدها یکی‌یکی رنگ فیروزه‌ای‌شان را پس گرفتند.' },
+      { speaker: 'راوی', text: 'اخگر اول روشن شد و گنبدها یکی‌یکی رنگ فیروزه‌ای‌شان را پس گرفتند. نگهبان سنگی آرام سر جایش نشست.' },
       { speaker: 'آرشام', text: 'باید اعتراف کنم سریع بودی… ولی دفعهٔ بعد من برنده‌ام!' },
       { speaker: 'تو', text: 'پس در شهر بادگیرها می‌بینمت!' },
     ],
-    reward: { coins: 300, outfitId: 'story1', title: 'نگهبان فیروزه' },
+    reward: { coins: 300, outfit: 'story1', title: 'نگهبان فیروزه' },
   },
   {
     id: 'ch2',
     title: 'فصل دوم: آواز باد',
     cityName: 'بادخوان',
+    icon: '🌬️',
+    blurb: 'شهر بادگیرهای بلند که نسیمش خاموش شده است.',
     themeId: 'persia2',
     intro: [
       { speaker: 'راوی', text: 'در بادخوان، بادگیرهای بلند همیشه نسیم خنک را به خانه‌ها می‌رساندند؛ اما حالا هوا ساکت و داغ است.' },
@@ -49,29 +69,33 @@ export const STORY_CHAPTERS = [
       { speaker: 'راوی', text: 'آفتاب نیمروز بر دیوارهای کاه‌گلی می‌تابد. مراقب باد باش؛ گاهی هلت می‌دهد و گاهی نجاتت.' },
     ],
     levels: [
-      { mode: 'forward', level: 30, segmentsBias: ['conveyor', 'beam', 'pillars', 'sweeper'] },
-      { mode: 'down', level: 38, segmentsBias: ['bounce', 'crumble', 'stairs', 'hammers'] },
-      { mode: 'forward', level: 46, segmentsBias: ['conveyor', 'wallrun', 'moverX', 'spinner'] },
-      { mode: 'up', level: 55, segmentsBias: ['elevator', 'bounce', 'blink', 'wallrun'] },
-      { mode: 'forward', level: 64, segmentsBias: ['sweeper', 'hammers', 'conveyor', 'ice'] },
-      { mode: 'down', level: 72, segmentsBias: ['crumble', 'spinner', 'lasers', 'bounce'] },
+      { name: 'بادگیرهای بیدار', mode: 'forward', level: 22, segs: 10, bias: ['conveyor', 'beam', 'pillars'] },
+      { name: 'آب‌انبار خنک', mode: 'down', level: 26, segs: 10, bias: ['bounce', 'crumble', 'stairs'] },
+      { name: 'کوچه‌های کاه‌گلی', mode: 'forward', level: 30, segs: 10, bias: ['wallrun', 'moverX', 'sweeper'] },
+      { name: 'برج باد', mode: 'up', level: 34, segs: 10, bias: ['elevator', 'bounce', 'wallrun'] },
+      { name: 'نسیم نیمروز', mode: 'forward', level: 38, segs: 11, bias: ['conveyor', 'lasers', 'beam'] },
     ],
     boss: {
-      type: 'storm',
-      name: 'طوفان شن سرگردان',
-      intro: { speaker: 'راوی', text: 'طوفانی از شن، بی‌قرار و سرگردان، دور شهر می‌چرخد. با ریتم باد بدو تا راه را به تو نشان دهد!' },
+      type: 'storm', look: 'sand', icon: '🌪️', name: 'طوفان شن سرگردان',
+      level: 42, segs: 13, bias: ['hop', 'beam', 'sweeper', 'pillars'],
+      intro: [
+        { speaker: 'راوی', text: 'طوفانی از شن، بی‌قرار و سرگردان، دور شهر می‌چرخد و هر چه سر راهش باشد می‌بلعد.' },
+        { speaker: 'نیکا', text: 'از من بشنو: هیچ‌وقت پشت سرت را نگاه نکن. با ریتم باد بدو!' },
+      ],
     },
     outro: [
       { speaker: 'راوی', text: 'با روشن شدن اخگر دوم، بادگیرها دوباره آواز خواندند و نسیم خنک در کوچه‌ها پیچید.' },
       { speaker: 'نیکا', text: 'عالی بود! بیا، این تکه از نقشه را بگیر؛ راه شهر بعدی را نشان می‌دهد.' },
       { speaker: 'تو', text: 'ممنون نیکا! با هم زودتر به مقصد می‌رسیم.' },
     ],
-    reward: { coins: 450, outfitId: 'story2', title: 'همراه باد' },
+    reward: { coins: 450, outfit: 'story2', title: 'همراه باد' },
   },
   {
     id: 'ch3',
     title: 'فصل سوم: فانوس‌های بازار',
     cityName: 'چهارسو',
+    icon: '🏮',
+    blurb: 'بازار سرپوشیده‌ای که فانوس‌هایش یکی‌یکی خاموش شده‌اند.',
     themeId: 'persia3',
     intro: [
       { speaker: 'راوی', text: 'غروب شده و بازار سرپوشیدهٔ چهارسو باید پر از نور فانوس‌ها باشد؛ اما امشب فقط سایه‌ها در راسته‌ها قدم می‌زنند.' },
@@ -81,29 +105,33 @@ export const STORY_CHAPTERS = [
       { speaker: 'راوی', text: 'ریسه‌های فانوس میان مناره‌ها آویزان است. هر پرش تو، یک قدم تو را به روشنایی نزدیک‌تر می‌کند.' },
     ],
     levels: [
-      { mode: 'forward', level: 80, segmentsBias: ['slidebar', 'blink', 'turn', 'moverZ'] },
-      { mode: 'forward', level: 92, segmentsBias: ['lasers', 'slidebar', 'hammers', 'beam'] },
-      { mode: 'down', level: 104, segmentsBias: ['blink', 'crumble', 'sweeper', 'stairs'] },
-      { mode: 'up', level: 116, segmentsBias: ['elevator', 'lasers', 'wallrun', 'spinner'] },
-      { mode: 'forward', level: 128, segmentsBias: ['hammers', 'conveyor', 'blink', 'slidebar'] },
-      { mode: 'down', level: 140, segmentsBias: ['spinner', 'lasers', 'crumble', 'bounce'] },
+      { name: 'راستهٔ فانوس‌ها', mode: 'forward', level: 46, segs: 11, bias: ['slidebar', 'blink', 'turn'] },
+      { name: 'سقف‌های گنبدی', mode: 'forward', level: 52, segs: 11, bias: ['lasers', 'slidebar', 'hammers'] },
+      { name: 'حجره‌های خاموش', mode: 'down', level: 58, segs: 11, bias: ['blink', 'crumble', 'sweeper'] },
+      { name: 'مناره‌های ریسه', mode: 'up', level: 64, segs: 11, bias: ['elevator', 'lasers', 'wallrun'] },
+      { name: 'چهارسوی بزرگ', mode: 'forward', level: 70, segs: 12, bias: ['hammers', 'conveyor', 'blink'] },
     ],
     boss: {
-      type: 'robot',
-      name: 'غول کوکی مسی',
-      intro: { speaker: 'راوی', text: 'آدمک کوکی بزرگی همهٔ فانوس‌ها را جمع کرده، چون از تاریکی می‌ترسد! نشانش بده که نور مال همه است.' },
+      type: 'guardian', look: 'copper', icon: '⚙️', name: 'غول کوکی مسی',
+      level: 76, segs: 14, bias: ['hop', 'slidebar', 'moverZ', 'beam'],
+      intro: [
+        { speaker: 'راوی', text: 'آدمک کوکی بزرگی همهٔ فانوس‌ها را جمع کرده و به بازوهایش آویخته، چون از تاریکی می‌ترسد!' },
+        { speaker: 'ترانه', text: 'تندتر از چرخ‌دنده‌هایش بدو و نشانش بده که نور مال همه است!' },
+      ],
     },
     outro: [
       { speaker: 'راوی', text: 'آدمک مسی آرام گرفت و فانوس‌ها را یکی‌یکی پس داد. بازار دوباره پر از رنگ و بوی زعفران شد.' },
       { speaker: 'ترانه', text: 'حالا حتی غول کوکی هم یک فانوس کوچک برای خودش دارد!' },
-      { speaker: 'کیان', text: 'قبول دارم، امشب تو بهترین دونده بودی.' },
+      { speaker: 'کیان', text: 'قبول دارم، امشب تو بهترین دونده بودی. این پرچم مال توست.' },
     ],
-    reward: { coins: 600, outfitId: 'story3', title: 'فانوس‌افروز' },
+    reward: { coins: 600, outfit: 'story3', cosmetic: 'back_flag', title: 'فانوس‌افروز' },
   },
   {
     id: 'ch4',
     title: 'فصل چهارم: پل‌های هزارطاق',
     cityName: 'آب‌روشن',
+    icon: '🌉',
+    blurb: 'شهر رود و پل‌های آجری که طاق‌هایشان ترک برداشته است.',
     themeId: 'persia4',
     intro: [
       { speaker: 'راوی', text: 'رود بزرگ آب‌روشن زیر پل‌های آجری آرام جریان دارد؛ اما از وقتی نور رفته، پل‌ها ترک برداشته‌اند.' },
@@ -113,17 +141,19 @@ export const STORY_CHAPTERS = [
       { speaker: 'راوی', text: 'نور سرخ غروب روی آب می‌لغزد و شرشر رود با تپش قلبت هماهنگ می‌شود.' },
     ],
     levels: [
-      { mode: 'forward', level: 150, segmentsBias: ['beam', 'crumble', 'pillars', 'moverX'] },
-      { mode: 'forward', level: 165, segmentsBias: ['moverZ', 'beam', 'sweeper', 'ice'] },
-      { mode: 'down', level: 180, segmentsBias: ['crumble', 'bounce', 'hammers', 'stairs'] },
-      { mode: 'up', level: 195, segmentsBias: ['elevator', 'wallrun', 'crumble', 'blink'] },
-      { mode: 'forward', level: 210, segmentsBias: ['spinner', 'beam', 'conveyor', 'lasers'] },
-      { mode: 'down', level: 225, segmentsBias: ['crumble', 'ice', 'sweeper', 'moverX'] },
+      { name: 'طاق‌های لرزان', mode: 'forward', level: 82, segs: 12, bias: ['beam', 'crumble', 'pillars'] },
+      { name: 'کنار رود', mode: 'forward', level: 90, segs: 12, bias: ['moverZ', 'beam', 'ice'] },
+      { name: 'پایه‌های آجری', mode: 'down', level: 98, segs: 12, bias: ['crumble', 'bounce', 'hammers'] },
+      { name: 'برج پل‌بان', mode: 'up', level: 106, segs: 12, bias: ['elevator', 'wallrun', 'blink'] },
+      { name: 'پل هزارطاق', mode: 'forward', level: 114, segs: 13, bias: ['spinner', 'beam', 'conveyor'] },
     ],
     boss: {
-      type: 'collapse',
-      name: 'لرزهٔ پل هزارطاق',
-      intro: { speaker: 'بردیا', text: 'پل دارد می‌لرزد! طاق‌ها پشت سرت فرو می‌ریزند؛ فقط رو به جلو بدو!' },
+      type: 'collapse', look: 'bridge', icon: '🧱', name: 'لرزهٔ پل هزارطاق',
+      level: 122, segs: 14, bias: ['beam', 'crumble', 'pillars', 'moverX'],
+      intro: [
+        { speaker: 'بردیا', text: 'پل دارد می‌لرزد! طاق‌ها پشت سرت فرو می‌ریزند؛ فقط رو به جلو بدو!' },
+        { speaker: 'تو', text: 'تا اخگر روشن نشده، این پل نباید بیفتد. برو که رفتیم!' },
+      ],
     },
     outro: [
       { speaker: 'راوی', text: 'اخگر چهارم درخشید و ترک‌های پل مثل جادو به هم آمدند. طاق‌ها دوباره محکم ایستادند.' },
@@ -131,12 +161,14 @@ export const STORY_CHAPTERS = [
       { speaker: 'تو', text: 'فقط یک اخگر مانده. راه باغ را بلدی؟' },
       { speaker: 'بردیا', text: 'ملیکا، باغبان باغ سپیده، چشم‌به‌راهت است.' },
     ],
-    reward: { coins: 800, outfitId: 'story4', title: 'پل‌ساز' },
+    reward: { coins: 800, outfit: 'story4', title: 'پل‌ساز' },
   },
   {
     id: 'ch5',
     title: 'فصل پنجم: سپیده در باغ',
     cityName: 'باغ سپیده',
+    icon: '🌳',
+    blurb: 'باغی با جوی‌ها و سروهای بلند که مهی خاکستری آن را پوشانده است.',
     themeId: 'persia5',
     intro: [
       { speaker: 'راوی', text: 'در باغ سپیده، جوی‌های آب هنوز زمزمه می‌کنند؛ اما مهی خاکستری روی سروها نشسته و گل‌ها به خواب رفته‌اند.' },
@@ -147,17 +179,19 @@ export const STORY_CHAPTERS = [
       { speaker: 'راوی', text: 'نخستین پرتو سپیده از پشت کوه‌ها سرک می‌کشد. آخرین دوی بزرگ آغاز شده است!' },
     ],
     levels: [
-      { mode: 'forward', level: 235, segmentsBias: ['bounce', 'wallrun', 'pillars', 'ice'] },
-      { mode: 'up', level: 248, segmentsBias: ['elevator', 'blink', 'spinner', 'wallrun'] },
-      { mode: 'forward', level: 260, segmentsBias: ['hammers', 'lasers', 'slidebar', 'moverZ'] },
-      { mode: 'down', level: 272, segmentsBias: ['crumble', 'bounce', 'spinner', 'ice'] },
-      { mode: 'forward', level: 286, segmentsBias: ['sweeper', 'conveyor', 'blink', 'beam'] },
-      { mode: 'up', level: 300, segmentsBias: ['elevator', 'lasers', 'hammers', 'wallrun'] },
+      { name: 'جوی‌های زمزمه', mode: 'forward', level: 130, segs: 12, bias: ['bounce', 'wallrun', 'ice'] },
+      { name: 'سروهای بلند', mode: 'up', level: 140, segs: 12, bias: ['elevator', 'blink', 'spinner'] },
+      { name: 'کوشک مه‌گرفته', mode: 'forward', level: 150, segs: 13, bias: ['hammers', 'lasers', 'slidebar'] },
+      { name: 'چهارباغ', mode: 'down', level: 160, segs: 13, bias: ['crumble', 'bounce', 'spinner'] },
+      { name: 'پرتو سپیده', mode: 'forward', level: 170, segs: 13, bias: ['sweeper', 'conveyor', 'blink'] },
     ],
     boss: {
-      type: 'storm',
-      name: 'مه خاموشی',
-      intro: { speaker: 'ملیکا', text: 'مه خاموشی دور کوشک می‌چرخد! از میان سروها بدو و نور را به دلش برسان.' },
+      type: 'storm', look: 'mist', icon: '🌫️', name: 'مه خاموشی',
+      level: 180, segs: 15, bias: ['hop', 'beam', 'wallrun', 'moverZ'],
+      intro: [
+        { speaker: 'ملیکا', text: 'مه خاموشی دور کوشک می‌چرخد! از میان سروها بدو و نور را به دلش برسان.' },
+        { speaker: 'آرشام', text: 'من پشت سرت هستم. این بار با هم می‌بریم!' },
+      ],
     },
     outro: [
       { speaker: 'راوی', text: 'آخرین اخگر روشن شد و پنج پرتو از پنج شهر به آسمان رفت. چراغ بزرگ اوج دوباره کامل شد.' },
@@ -166,15 +200,6 @@ export const STORY_CHAPTERS = [
       { speaker: 'تو', text: 'این نور مال همهٔ ماست. حالا بیایید فقط برای شادی بدویم!' },
       { speaker: 'راوی', text: 'از آن روز، هر سپیده‌دم دونده‌های سرزمین اوج روی بام‌ها مسابقه می‌دهند؛ فقط برای خنده و دوستی.' },
     ],
-    reward: { coins: 1200, outfitId: 'story5', title: 'قهرمان اوج' },
+    reward: { coins: 1200, outfit: 'story5', cosmetic: 'emote_spin', title: 'قهرمان اوج' },
   },
-];
-
-// لباس‌های جایزهٔ داستان (هم‌شکل OUTFITS در config.js؛ رایگان و با پایان هر فصل باز می‌شوند)
-export const STORY_OUTFITS = [
-  { id: 'story1', name: 'دوندهٔ فیروزه‌ای', price: 0, colors: { shirt: '#2fb3ad', pants: '#1d3557', shoes: '#f1e6cf', accent: '#ffc94a', skin: '#e0ac86', hair: '#2a1a12' } },
-  { id: 'story2', name: 'بادپا', price: 0, colors: { shirt: '#e6c08a', pants: '#7a5230', shoes: '#f3e2c4', accent: '#33c3d0', skin: '#d9a27c', hair: '#3b2414' } },
-  { id: 'story3', name: 'فانوس‌افروز', price: 0, colors: { shirt: '#b8432f', pants: '#2a1630', shoes: '#e9c07a', accent: '#ffb347', skin: '#e2b08b', hair: '#1c0f0b' } },
-  { id: 'story4', name: 'پل‌ساز', price: 0, colors: { shirt: '#c4704a', pants: '#24536a', shoes: '#e8d2a8', accent: '#2f9ca0', skin: '#dba787', hair: '#2b1b10' } },
-  { id: 'story5', name: 'سپیده‌دم', price: 0, colors: { shirt: '#7fc6a4', pants: '#2f5a3c', shoes: '#f2ecd9', accent: '#e9aaa2', skin: '#f0c7a6', hair: '#4a3020' } },
 ];

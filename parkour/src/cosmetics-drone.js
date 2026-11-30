@@ -118,6 +118,7 @@ export class Drone {
     this.t = Math.random() * 10;
     this.yaw = 0;
     this.placed = false;
+    this.offset = new V3(-0.85, 2.05, -0.75); // پشت، کمی راست و بالای سر (فضای محلی بازیکن)
     this.bodyMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.38, metalness: 0.35 });
     this.glowMat = new THREE.MeshBasicMaterial({ vertexColors: true, color: new THREE.Color(2.4, 2.4, 2.4) });
     // نور: هالهٔ درخشان همیشه؛ نور واقعی فقط در کیفیت زیاد و فوق‌العاده
@@ -170,8 +171,7 @@ export class Drone {
     this.t += dt;
     this.group.visible = this.blob.visible = visible;
     const c = Math.cos(yaw), s = Math.sin(yaw);
-    // پشت و کمی راست و بالای سر
-    const ox = -0.85, oy = 2.05, oz = -0.75;
+    const ox = this.offset.x, oy = this.offset.y, oz = this.offset.z;
     this.home.set(anchor.x + c * ox + s * oz, anchor.y + oy, anchor.z - s * ox + c * oz);
     const goal = this.target ? this.target : this.home;
     if (!this.placed || this.pos.distanceToSquared(this.home) > 30 * 30) {

@@ -409,20 +409,30 @@ export const COSMETICS = {
     { id: 'land_flowers', type: 'landFx', name: 'شکوفهٔ بهاری', price: 0, rarity: 'حماسی', source: 'event', style: 'flowers', color: '#ff9ae0' },
     { id: 'land_snow', type: 'landFx', name: 'برف‌پاش', price: 0, rarity: 'کمیاب', source: 'event', style: 'snow', color: '#e8f6ff' },
   ],
+  // افکت لحظهٔ پرش (پرش دوبل پررنگ‌تر)
+  jumpFx: [
+    { id: 'jump_ring', type: 'jumpFx', name: 'حلقهٔ جهش', price: 300, rarity: 'معمولی', source: 'shop', style: 'ring', color: '#7af2ff' },
+    { id: 'jump_feather', type: 'jumpFx', name: 'پر سبک', price: 550, rarity: 'کمیاب', source: 'shop', style: 'feathers', color: '#ffffff' },
+    { id: 'jump_stars', type: 'jumpFx', name: 'ستاره‌پاش', price: 900, rarity: 'کمیاب', source: 'shop', style: 'stars', color: '#ffd23d' },
+    { id: 'jump_bolt', type: 'jumpFx', name: 'جهش برقی', price: 1300, rarity: 'حماسی', source: 'shop', style: 'bolt', color: '#b388ff' },
+    { id: 'jump_rocket', type: 'jumpFx', name: 'موشک‌پا', price: 2400, rarity: 'افسانه‌ای', source: 'shop', style: 'rocket', color: '#ff8a3d' },
+  ],
   // شنل‌ها مدل سخت و یک‌تکه‌اند (rigid) و شبیه‌سازی پارچه ندارند.
   backItems: [
     { id: 'back_pack', type: 'backItem', name: 'کولهٔ دونده', price: 300, rarity: 'معمولی', source: 'shop', style: 'backpack', colors: ['#ff6a3d', '#1d2338'] },
     { id: 'back_guitar', type: 'backItem', name: 'گیتار راک', price: 700, rarity: 'کمیاب', source: 'shop', style: 'guitar', colors: ['#ff3d8b', '#1a1a1a'] },
     { id: 'back_sword', type: 'backItem', name: 'شمشیر نینجا', price: 900, rarity: 'کمیاب', source: 'shop', style: 'sword', colors: ['#16161d', '#ff2a4d'] },
-    { id: 'back_cape', type: 'backItem', name: 'شنل قهرمان', price: 1200, rarity: 'حماسی', source: 'shop', style: 'cape', rigid: true, colors: ['#ff2a4d', '#f5c242'], desc: 'شنلی یک‌تکه و فرم‌گرفته که مثل زره پشتت ثابت می‌ماند و تکان نمی‌خورد.' },
+    { id: 'back_cape', type: 'backItem', name: 'شنل قهرمان', price: 1200, rarity: 'حماسی', source: 'shop', style: 'cape', rigid: true, colors: ['#ff2a4d', '#f5c242'], desc: 'شنلی یک‌تکه و فرم‌گرفته که پشتت ثابت می‌ماند؛ فقط موقع دویدن و پریدن نرم عقب می‌رود و هیچ‌وقت نمی‌پیچد.' },
     { id: 'back_jet', type: 'backItem', name: 'جت‌پک فلزی', price: 1500, rarity: 'حماسی', source: 'shop', style: 'jetpack', colors: ['#9aa3b5', '#ff5a1a'], desc: 'فقط تزئینی است؛ برای پرواز واقعی قدرتی جت‌پک را بردار.' },
     { id: 'back_wings', type: 'backItem', name: 'بال فرشته', price: 2600, rarity: 'افسانه‌ای', source: 'shop', style: 'wings', colors: ['#ffffff', '#cfe6ff'] },
     { id: 'back_flag', type: 'backItem', name: 'پرچم اوج', price: 0, rarity: 'کمیاب', source: 'story', style: 'flag', colors: ['#3de1ff', '#ffffff'] },
     { id: 'back_beach', type: 'backItem', name: 'کولهٔ ساحلی', price: 0, rarity: 'کمیاب', source: 'event', style: 'backpack', colors: ['#2fd0c0', '#ffd23d'] },
-    { id: 'back_cape_season', type: 'backItem', name: 'شنل فصل', price: 0, rarity: 'حماسی', source: 'season', style: 'cape', rigid: true, colors: ['#7a3dff', '#fff07a'], desc: 'شنل سخت و طرح‌دار فصل؛ یک‌تکه است و موقع دویدن ثابت می‌ماند.' },
-    { id: 'back_dragon', type: 'backItem', name: 'بال اژدها', price: 0, rarity: 'افسانه‌ای', source: 'boss', style: 'wings', colors: ['#4a0a0a', '#ff5a1a'] },
+    { id: 'back_cape_season', type: 'backItem', name: 'شنل فصل', price: 0, rarity: 'حماسی', source: 'season', style: 'cape', rigid: true, colors: ['#7a3dff', '#fff07a'], desc: 'شنل طرح‌دار فصل؛ یک‌تکه است، پشتت آرام می‌ماند و نمی‌پیچد.' },
+    { id: 'back_dragon', type: 'backItem', name: 'بال اژدها', price: 0, rarity: 'افسانه‌ای', source: 'boss', style: 'wings', shape: 'membrane', colors: ['#4a0a0a', '#ff5a1a'] },
   ],
+  // پهپاد همراه (آزمایشگاه: drone): دنبالت می‌آید و سکه‌های خیلی نزدیک به خودش را جمع می‌کند
   drones: [
+    { id: 'drone_mini', type: 'drone', name: 'پهپاد کوچولو', price: 350, rarity: 'معمولی', source: 'shop', style: 'mini', color: '#ff7a3d', light: '#ffd9a8' },
     { id: 'drone_quad', type: 'drone', name: 'کوادکوپتر', price: 1000, rarity: 'کمیاب', source: 'shop', style: 'quad', color: '#3de1ff', light: '#3de1ff' },
     { id: 'drone_orb', type: 'drone', name: 'گوی نور', price: 1500, rarity: 'حماسی', source: 'shop', style: 'orb', color: '#fff07a', light: '#fff07a' },
     { id: 'drone_bird', type: 'drone', name: 'هدهد', price: 1800, rarity: 'حماسی', source: 'shop', style: 'bird', color: '#f5a442', light: '#ffd9a8' },

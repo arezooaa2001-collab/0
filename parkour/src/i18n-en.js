@@ -35,7 +35,7 @@ export const EN = {
   "yf7x4awm5s": "Lab 🧪", // آزمایشگاه 🧪
   "15c91fb5dnd": "Slide", // سُر
   "15zygpcagku": "Trick", // نمایش
-  "2eibamwz198": "Level {}", // مرحله ۱
+  "2eibamwz198": "Level {}", // مرحله {#}
   "1k02u1bha7p": "of {}", // از {#}
   "8xcdzkw0zu": "Flow", // جریان
   "odvyqoor40": "⏭ Skip this section", // ⏭ رد کردن این بخش
@@ -360,7 +360,7 @@ export const EN = {
   "25w6u12jume": "Support", // دلگرمی
   "yafyrabf9s": "Help", // کمک
   "szuio42w1m": "Tips", // ترفند
-  "111tlpta4zj": "Race", // مسابقه
+  "111tlpta4zj": "Races", // مسابقه
   "tagb4d18t4": "Together", // با هم
   "1umylzdthr5": "Questions", // سؤال
   "1g8v5svc8ea": "Laughs", // خنده
@@ -403,13 +403,1260 @@ export const EN = {
   "29i4gestrkq": "Can I get your autograph, master 😂", // یه امضا بده استاد 😂
   "1yvkaqtzilz": "Author: {}", // سازنده: {#}
   "2c3sp0jwutp": "Author", // سازنده
-  "15u7952ykvo": "{} insight", // {#} بینش
+  "15u7952ykvo": "{} insight", // ۱ بینش
   "og3tphqmcg": "Level reward {}", // پاداش مرحله {#}
   "1oif5dfz3wv": "Rank ×{}", // رتبه ×{#}
   "d3x106b89y": "Course coins {}", // سکه‌های مسیر {#}
   "i2kivmgaeo": "Tricks {}", // حرکت نمایشی {#}
   "24vwct5yccc": "Multiplier ×{}", // ضریب ×{#}
   "pb6ajs1v8u": "Perfect landing!", // فرود عالی!
+  "1dr5gv7ig0z": "You crushed this level", // تو این مرحله ترکوندی
+  "1lneqy6u23s": "You know your stuff, buddy", // کارت درسته رفیق
+  "1sd2mtcu6d2": "You're no match for me!", // حریف من نمی‌شی!
+  "2av6wxctge7": "Go faster, you're falling behind 😂", // تندتر برو، داری عقب می‌مونی 😂
+  "p9bxan3r29": "The finish line is waiting for me, not you", // خط پایان منتظر منه، نه تو
+  "216a5w0rh0x": "This level is mine", // این مرحله مال منه
+  "h3e7h8l6lm": "Behind me again, huh!", // باز که از من عقب افتادی!
+  "2eg9cht7i6w": "At that speed you won't finish by tomorrow", // با این سرعت تا فردا هم نمی‌رسی
+  "21tq9y9hjh9": "Next round you won't even see my dust", // دور بعد حتی گرد و خاکمم نمی‌بینی
+  "15wle98y2q2": "You guys practice, we'll take first 😎", // شما تمرین کنین، ما اول می‌شیم 😎
+  "lbmesf5nwy": "What happened? Running out of steam?", // چی شد؟ کم آوردی؟
+  "23lo8bnk0yx": "Step aside, rookies, the master's here", // جوجه‌ها برین کنار، استاد اومد
+  "1ue70lj44t2": "Don't worry, you'll get it next time", // نگران نباش، دفعه‌ی بعد می‌تونی
+  "1b5ok4ardgs": "Forget it, everyone falls", // بی‌خیال، همه می‌افتن
+  "6w1dwiw6x7": "You can do it, keep going 💪", // تو می‌تونی، ادامه بده 💪
+  "utdqefe3j6": "Almost there, just a little more!", // چیزی نمونده، فقط یه کم دیگه!
+  "hgdp7hqcdi": "You're doing well", // خوب داری پیش می‌ری
+  "wyrotscysd": "Take a deep breath and try again", // یه نفس عمیق بکش، دوباره امتحان کن
+  "1a8st1aucqq": "It's fine, you've got a checkpoint", // اشکال نداره، چکپوینت داری
+  "10m017b4n9x": "I was worse than you at first, it gets better", // منم اولش از تو بدتر بودم، درست می‌شه
+  "1dwk0wrn1x1": "Don't give up, buddy", // ناامید نشو رفیق
+  "1mj8dtr4j0j": "The more you fall, the more you learn", // هر چی بیشتر بیفتی، بیشتر یاد می‌گیری
+  "20mm7xy3e26": "Help! I can't get past this part", // کمک! این تیکه رو نمی‌تونم رد شم
+  "8r3cx68od6": "Someone tell me how to get past the hammers?", // یکی بگه از چکش‌ها چطوری رد شم؟
+  "4hvkyzo036": "Guys, I'm stuck 😩", // بچه‌ها گیر کردم 😩
+  "1ipf9h74a9m": "These moving platforms are driving me crazy, help", // این سکوهای متحرک دیوونه‌م کردن، کمک
+  "14fghc003x8": "Anyone know how to slide under the bars?", // کسی بلده چطوری از زیر میله سر بخوریم؟
+  "22ucypij1s2": "These spinning sweepers keep knocking me off, what do I do?", // این جاروهای چرخون هی پرتم می‌کنن، چیکار کنم؟
+  "283znlag6n3": "Why do I keep falling off the wall?", // چرا هی از رو دیوار می‌افتم؟
+  "vncw2cl4ev": "How do you get past these lasers?", // این لیزرها رو چطوری رد می‌کنین؟
+  "3c4nfwh8ar": "Someone show me the way, please", // یکی راهو نشونم بده لطفاً
+  "10z688jznuf": "The platforms crumble before I get there, what do I do?", // سکوها قبل اینکه برسم می‌ریزن، چیکار کنم؟
+  "7odcyj45sl": "Tip: jump on a bounce pad and you go way higher", // یه ترفند: رو سکوی پرش که بپری، خیلی بالاتر می‌ری
+  "15pkt1wjn03": "Wait a moment before the lasers, they have a rhythm", // قبل از لیزرها یه لحظه صبر کنین، ریتم دارن
+  "9fj0ukopfq": "Tip: don't stand still on crumbling platforms!", // نکته: رو سکوهای ریزشی وانستین!
+  "ru4xsr1ril": "Upgrade speed first, it makes a huge difference", // اول سرعت رو ارتقا بدین، خیلی فرق می‌کنه
+  "12b8rxlxpbl": "Anyone know a good trick?", // کسی ترفند خوب بلده؟
+  "yn3rxlnabf": "Once the hammers pass, go right behind them", // چکش‌ها که رد شدن، سریع پشت سرشون برین
+  "2f4czmei0vy": "Hit slide a little earlier under the bars", // سر خوردن زیر میله رو یه کم زودتر بزنین
+  "ew03bz5oaf": "Buy the coin magnet, you'll collect tons of coins", // آهنربای سکه بخرین، کلی سکه جمع می‌شه
+  "1rzzbs57r10": "Jump onto a moving platform when it's coming toward you", // رو سکوی متحرک وقتی بپرین که داره میاد سمت‌تون
+  "u1etj44gwv": "Jump at the end of the wall to go farther", // آخر دیوار که رسیدین بپرین، دورتر می‌رین
+  "rnqwd6ejl6": "Who's up for a race? 🏁", // کی پایه‌ست مسابقه بدیم؟ 🏁
+  "or5gtoi8yp": "Let's go one-on-one", // بیا یه دور تک‌به‌تک
+  "18erco14n7": "Bet I'll win this round", // شرط می‌بندم این دور اول می‌شم
+  "1yduuucrfvk": "Whoever comes last has to say “I'm a noob” 😂", // هر کی آخر شد باید بگه من نوبم 😂
+  "242pjtu794z": "Who can finish this level fastest?", // این مرحله رو کی زودتر تموم می‌کنه؟
+  "2602dhwixbw": "Who dares to take me on?", // کی جرئت داره با من کل بندازه؟
+  "iux25pvbos": "Let's see who finishes without falling", // بیاین ببینیم کی بدون افتادن تمومش می‌کنه
+  "1djk6w12ofa": "Three, two, one... go! 🏃", // سه، دو، یک... برو! 🏃
+  "jz1tpqvps4": "The real race starts now", // مسابقه‌ی واقعی از الان شروع می‌شه
+  "1cgjoqs5b8n": "Who can beat my record?", // کی می‌تونه رکورد منو بزنه؟
+  "yyzl1jfol4": "Wait for me, I'm coming too!", // صبر کنین منم بیام!
+  "e6gmdl45ot": "Let's go together", // بیاین با هم بریم
+  "1fplo0mlpzp": "Where are you guys? I lost you", // بچه‌ها کجایین؟ گمتون کردم
+  "1mez1xi90ie": "Who wants to team up?", // کی میاد هم‌تیمی شیم؟
+  "e0s80yn9oi": "Follow me, I know the way", // دنبال من بیاین، راهو بلدم
+  "g3kctma7uz": "Let's go guys, together! 🤝", // بریم بچه‌ها، با هم! 🤝
+  "hbv8gqnj8o": "Who jumps first?", // اول کی می‌پره؟
+  "1wo0l6fygl3": "I'm right behind you, go", // پشت سرتم، برو
+  "2dk8kot714": "Wait a sec, I'm left behind", // وایسا یه لحظه، جا موندم
+  "v5mdtjdyv6": "This time let's all reach the finish together", // این دفعه همه با هم برسیم خط پایان
+  "23dtv9o3p3f": "One of us should go ahead and scout the way", // یکی‌مون بره جلو راهو ببینه
+  "1vyugzo8wvn": "How do I collect coins?", // چطوری سکه جمع کنم؟
+  "1ya5li3zym4": "How do I unlock Downhill mode?", // حالت از بالا به پایین چطوری باز می‌شه؟
+  "22b38f41m4p": "How do I unlock Climb mode?", // حالت از پایین به بالا رو چطوری باز کنم؟
+  "vu20gqvyeh": "How many levels are there?", // چند تا مرحله داره؟
+  "14aejdwo8f4": "Where's the shop?", // فروشگاه کجاست؟
+  "566cmtsxvg": "Where do I buy the double jump?", // پرش دوبل رو از کجا بخرم؟
+  "2g78otw6irh": "How do I change the lighting and platform colors?", // نورپردازی و رنگ سکوها رو چطوری عوض کنم؟
+  "wdyts0sm2q": "What are checkpoints for?", // چکپوینت به چه دردی می‌خوره؟
+  "1560vp7frdv": "What level have you reached?", // شما تا مرحله‌ی چند رفتین؟
+  "2g25f5xqb3y": "Which mode is the most fun?", // کدوم حالت از همه باحال‌تره؟
+  "q4egspjpeh": "Is the coin magnet worth buying?", // آهنربای سکه ارزش خریدن داره؟
+  "13y42g1e84d": "Which upgrade should I buy first?", // اول کدوم ارتقا رو بخرم؟
+  "5ojbpilwai": "Is this level hard or am I just bad?", // این مرحله سخته یا من بلد نیستم؟
+  "28a4uzyvogs": "Anyone know what happens after level 1000?", // کسی می‌دونه بعد از مرحله‌ی ۱۰۰۰ چی می‌شه؟
+  "15ht833194x": "Hahaha 😂", // خخخخ 😂
+  "gin04d6mgy": "I'm dying of laughter 🤣", // وای مردم از خنده 🤣
+  "5kto3wb4jg": "Did you see how he got flung? 😂", // دیدین چطوری پرت شد؟ 😂
+  "41npypznei": "Hahaha that was great", // هههههه عالی بود
+  "qark6ju5rq": "I can't stop laughing", // نمی‌تونم جلوی خنده‌مو بگیرم
+  "16mmi3cpsic": "This hammer killed me 😂😂", // این چکشه منو کشت 😂😂
+  "1mumohh2m09": "Honestly, that was an epic fall", // خدایی خیلی باحال افتادی
+  "10n2ntrwjjm": "I'm crying from laughing", // اشکم دراومد از خنده
+  "2fnrjulelg3": "Wow!", // وای!
+  "1bz0jgp38kq": "That was great!", // عالی بود!
+  "1p37d2qejko": "No!!", // نه!!
+  "1okuf9rvoh8": "Huh 😮", // عه 😮
+  "61k88g2qn7": "Seriously?!", // جدی؟!
+  "1f39uim19mw": "Uh-oh", // اوه اوه
+  "rni0d84w5p": "Ouch!", // آخ!
+  "b0si2yjb0d": "Yes!", // ایول!
+  "2agrfzvr8hj": "What happened?!", // چی شد؟!
+  "jd3phm5flx": "So cool!", // چه خفن!
+  "t19l91tpo0": "Yes! I came first 🥇", // ایول! اول شدم 🥇
+  "239wuxsagq6": "I finally beat this level!!", // بالاخره این مرحله رو رد کردم!!
+  "1k544vnijvj": "Waaa I can't believe I won 🎉", // وااای باورم نمی‌شه بردم 🎉
+  "n2ypcjc9t0": "Today's my day 😎", // امروز روز منه 😎
+  "1ws9b72kv7h": "I collected a ton of coins", // یه عالمه سکه جمع کردم
+  "evc9e6svs2": "A new mode just unlocked for me!", // حالت جدید برام باز شد!
+  "usxmlarl2": "Just bought the double jump 😍", // همین الان پرش دوبل خریدم 😍
+  "244vmihfgy0": "Finished it without falling even once", // بدون حتی یه بار افتادن تمومش کردم
+  "1oth83w1p4d": "I broke my record!", // رکوردمو شکستم!
+  "1ygy5bjtox1": "That round was so much fun", // خیلی حال داد این دور
+  "23k7disxv37": "Last again 😔", // باز آخر شدم 😔
+  "3zsjix270e": "I'm so tired of this level", // دیگه خسته شدم از این مرحله
+  "23jr0962k8i": "Spent all my coins, now I've got nothing", // همه‌ی سکه‌هامو خرج کردم، الان هیچی ندارم
+  "215zx40qp9k": "Fell a hundred times 😢", // صد بار افتادم 😢
+  "1n0xicbz5j3": "I don't think this game likes me", // فکر کنم این بازی به من نیومده
+  "gpw6eqg6ww": "Why am I always last?", // چرا من همیشه آخرم؟
+  "c0jalyyu63": "I was so close to finishing 😞", // یه ذره دیگه مونده بود برسم 😞
+  "2g65k5wxkyj": "Too bad, I almost came first", // حیف شد، نزدیک بود اول شم
+  "24my3kiyzjp": "Today is just not my day", // امروز اصلاً روزم نیست
+  "14ki0qfzyao": "Ugh! That laser got me again 😤", // اَه! باز این لیزره منو زد 😤
+  "l36vkefhvc": "Who even designed these hammers?!", // این چکش‌ها رو کی طراحی کرده آخه؟!
+  "3uxcjk84s3": "This is getting on my nerves", // داره اعصابم خورد می‌شه
+  "14gff6v7pnp": "It lagged, otherwise I'd have won!", // لگ زد وگرنه می‌بردم!
+  "ddyjf2a67z": "Why do these platforms crumble so fast?", // این سکوها چرا انقدر زود می‌ریزن؟
+  "s0v00bt418": "I quit... just kidding, one more round 😤", // دیگه بازی نمی‌کنم... شوخی کردم، یه دور دیگه 😤
+  "2ahkiiy9fig": "Where did this spinning sweeper come from?! 😡", // این جاروی چرخون از کجا پیداش شد؟! 😡
+  "1fy6xmruq9j": "Fell from the same spot three times in a row!", // سه بار پشت سر هم از یه جا افتادم!
+  "1d14ekons4k": "Why do I keep slipping?", // چرا انقدر لیز می‌خورم آخه؟
+  "ajkpiegeb7": "Sorry, I didn't mean to push you", // ببخشید، نمی‌خواستم هلت بدم
+  "22op8v5p3f7": "My bad, I was lagging", // شرمنده، لگ داشتم
+  "w6a2fg9bwi": "Sorry I'm late", // ببخشید دیر کردم
+  "5tekqu860k": "Oops, sorry! 😅", // اوه سوری! 😅
+  "283mob3ad0r": "Sorry, that was my fault", // ببخشید، تقصیر من بود
+  "yi5tbo68ja": "Sorry, my hand slipped", // معذرت، دستم خورد
+  "1fvffmp304j": "Sorry guys, my internet keeps dropping", // شرمنده بچه‌ها، نتم قطع و وصل می‌شه
+  "1ii2j4ki3m": "Sorry if I trash-talked too much 😅", // ببخشید اگه زیادی کل‌کل کردم 😅
+  "21xqozxgi81": "Thanks, buddy 🙏", // مرسی رفیق 🙏
+  "1hlggsf2358": "Thanks a lot for the tip", // دمت گرم بابت راهنمایی
+  "198h6vbtr9z": "Thanks, that really helped", // ممنون، خیلی کمکم کرد
+  "dv3poq0097": "Love you, thanks", // فدات، مرسی
+  "1mfpcxfad9p": "Thanks for waiting", // مرسی که صبر کردی
+  "26jkf09doih": "Thanks, you're too kind", // قربونت، لطف داری
+  "pxttl5f9aj": "Thank you all 💐", // ممنون از همه‌تون 💐
+  "9rhhdm9iuf": "I owe you one", // نوکرتم، جبران می‌کنم
+  "13j9v94iu6f": "What's your name?", // اسمت چیه؟
+  "o1qnpdybj3": "How old are you?", // چند سالته؟
+  "sntcbznozm": "Where are you from?", // اهل کجایی؟
+  "23onxc8pmql": "How long have you been playing this game?", // چند وقته این بازی رو می‌کنی؟
+  "v6wpmel6km": "Are you in school or college?", // مدرسه‌ای هستی یا دانشجو؟
+  "2ghpj7je41n": "Do you play on phone or computer?", // با گوشی بازی می‌کنی یا کامپیوتر؟
+  "1bcx5pg6rui": "What else do you play besides this?", // غیر از این بازی، چی بازی می‌کنی؟
+  "m9gso9nttx": "Let's get to know each other 😊", // بیاین بیشتر با هم آشنا شیم 😊
+  "292qmkt1g7w": "No homework, playing this much? 😄", // درس و مشق نداری این‌همه بازی می‌کنی؟ 😄
+  "369fu2o6x0": "Do you stay up late at night?", // شبا تا دیروقت بیداری؟
+  "1irn0zvjnwl": "Perspolis or Esteghlal? ⚽", // پرسپولیسی هستی یا استقلالی؟ ⚽
+  "1s4w80xnnw3": "Do you listen to music while playing? 🎧", // موقع بازی آهنگ گوش می‌دی؟ 🎧
+  "t1qkb3n74k": "Anyone hungry? I want pizza 🍕", // کسی گشنه‌ش نیست؟ من پیتزا می‌خوام 🍕
+  "ri338ckbjo": "Want to hear a joke?", // یه جوک بگم؟
+  "14y3bvtz1oo": "What if these hammers were real? 😂", // اگه این چکش‌ها واقعی بودن چی می‌شد؟ 😂
+  "tuuk45q9qd": "I just came to collect coins, winning doesn't matter 😎", // من فقط اومدم سکه جمع کنم، برد برام مهم نیست 😎
+  "8sb9l7gaez": "Who drinks tea while playing? ☕", // کی موقع بازی چای می‌خوره؟ ☕
+  "ce9ja1xhq9": "If this were real parkour, I'd have broken my arms and legs by now", // اگه پارکور واقعی بود، الان دست و پام شکسته بود
+  "ns36ui86hk": "Let's give these lasers to my mom to chop onions 😂", // این لیزرها رو بدیم مامانم پیاز خرد کنه 😂
+  "clzz4uda5q": "I'm lying on the couch, but in the game I'm climbing walls 😂", // رو مبل لم دادم، ولی تو بازی دارم از دیوار بالا می‌رم 😂
+  "27plhzn13mo": "If I fall, blame my cat walking on the keyboard 🐱", // اگه افتادم تقصیر گربه‌مه که رو کیبورد راه می‌ره 🐱
+  "1qt3vxsrojf": "What's for dinner tonight?", // امشب شام چی دارین؟
+  "24vv3tbc1yu": "Don't you think these little guys get tired? 😄", // به نظرتون این آدمک‌ها خسته نمی‌شن؟ 😄
+  "1zk2ut4z3w6": "Claude Opus 5.5 (default)", // Claude Opus 5.5 (پیش‌فرض)
+  "1isogprcrdd": "Claude Haiku 5.5 (fast and cheap)", // Claude Haiku 5.5 (سریع و ارزان)
+  "54c5fgtezj": "The API key was rejected. Check the key in Settings ← Smart chat.", // کلید API قبول نشد. در تنظیمات ← چت هوشمند کلید را بررسی کن.
+  "r0fubv6erh": "You've sent a lot of messages; try again in a moment.", // فعلاً پیام زیاد فرستادی؛ چند لحظه بعد دوباره امتحان کن.
+  "238xmt76wvd": "Couldn't reach the AI; for now the others reply with ready-made messages.", // ارتباط با هوش مصنوعی برقرار نشد؛ بچه‌ها فعلاً با پیام‌های آماده جواب می‌دن.
+  "1b5xblfplhp": "This model isn't available; pick another model in settings.", // این مدل در دسترس نیست؛ در تنظیمات مدل دیگری انتخاب کن.
+  "1qwqx08ssxl": "Permission to use Claude wasn't granted; for free chat, enter an API key in settings.", // اجازهٔ استفاده از Claude داده نشد؛ برای چت آزاد کلید API را در تنظیمات وارد کن.
+  "1jjkuimcvfz": "That message didn't get a reply; say something else.", // این پیام جواب داده نشد؛ یه چیز دیگه بگو.
+  "28cx741t8cp": "Phase 1: game feel, moves and progression", // فاز ۱: حس بازی، حرکت‌ها و پیشرفت
+  "37t39gwhap": "Course solver: every level is test-run with real physics before you see it, so it can always be beaten.", // حل‌کنندهٔ مسیر: هر مرحله قبل از نمایش با فیزیک واقعی امتحان می‌شود تا همیشه قابل رد باشد.
+  "1cam7i53m2h": "Bronze, silver, gold, diamond and the “author medal”; 3 stars per level and insight points.", // مدال برنز، نقره، طلا، الماس و «مدال سازنده»؛ ۳ ستاره برای هر مرحله و امتیاز بینش.
+  "1674rclweqo": "Hidden shortcuts in levels (insight can reveal them).", // میانبرهای مخفی در مراحل (با بینش می‌شود نشانشان داد).
+  "2cw4j1teeyw": "Mid-air tricks with perfect landings, combos, the “flow” bar and “overdrive” mode.", // حرکت‌های نمایشی وسط هوا با فرود عالی، زنجیره و نوار «جریان» و حالت «فوق‌سرعت».
+  "1jqz3g6vwqb": "New moves: ledge hang, bar swing, zipline, vaulting obstacles, roll after a drop, grapple, and focus with dash.", // حرکت‌های تازه: آویزان شدن از لبه، تاب روی میله، طناب سُرسُره، پرش از روی مانع، غلت بعد از سقوط، قلاب و تمرکز با دش.
+  "50naiqptpg": "Runner vision: glowing next target and suggested route (Settings ← Controls & sound).", // دید دونده: هدف بعدی و مسیر پیشنهادی نورانی (تنظیمات ← کنترل و صدا).
+  "fj0vz82l0e": "Power-up boxes: jetpack, shield, ×2 coins, magnet and spring shoes.", // جعبه‌های قدرت: جت‌پک، سپر، سکهٔ ×۲، آهنربا و کفش فنری.
+  "dvfsoj04og": "Race modifiers: low gravity, fog, night with a flashlight, mirror, giant, speed.", // اصلاح‌گرهای مسابقه: جاذبهٔ کم، مه، شب با چراغ‌قوه، آینه‌ای، غول‌پیکر، سرعت.
+  "y1xc5shh0v": "Tutorial level, skip a section after 5 falls, a boss level with a giant robot every 50 levels, and slow-motion moments.", // مرحلهٔ آموزشی، رد کردن بخش بعد از ۵ بار افتادن، مرحلهٔ باس هر ۵۰ مرحله با ربات غول‌پیکر و صحنه‌های آهسته.
+  "1mqf5ikjwcw": "Separate progress for each mode, versioned saves with automatic backup, and a “Lab” section to turn features on and off.", // پیشرفت جداگانه برای هر حالت، ذخیرهٔ نسخه‌دار با پشتیبان خودکار و بخش «آزمایشگاه» برای روشن و خاموش کردن قابلیت‌ها.
+  "o6dmw256oq": "Start", // شروع
+  "1snvgu9ugv9": "Finish", // خط پایان
+  "8n4wado0c9": "🤖 The robot caught you! Back to the last checkpoint…", // 🤖 ربات گرفتت! از آخرین پرچم دوباره…
+  "9z9n9amwxq": "Ranked", // رتبه‌ای
+  "12brq7fg7p": "Race for rank points: from bronze to legendary. Courses get harder as your rank rises.", // مسابقه برای امتیاز رتبه: از برنز تا افسانه‌ای. سختی مسیر با رتبه‌ات بالا می‌رود.
+  "tuzcez3tqr": "🏁 Game modes", // 🏁 حالت‌های بازی
+  "10sqsxr1zoh": "🏁 Modes", // 🏁 حالت‌ها
+  "1f1wlc5og6o": "Top rank!", // بالاترین رتبه!
+  "xdubve8rgl": "Competitive rank", // رتبهٔ رقابتی
+  "uismwcmzrh": "· {} points", // · {#} امتیاز
+  "25euj8usxea": "⭐ Your stars: {} — each mode unlocks at a set number of stars. Earn stars with gold medals, by collecting every coin and by clearing a level without falling.", // ⭐ ستاره‌های تو: {#} — هر حالت با تعداد مشخصی ستاره باز می‌شود. ستاره را از مدال طلا، جمع کردن همهٔ سکه‌ها و رد کردن مرحله بدون افتادن بگیر.
+  "lqvpeqojdz": "🏅 Wins: {}", // 🏅 برد: {#}
+  "1himvk583ii": "🔒 {} stars needed", // 🔒 {#} ستاره لازم است
+  "xpnddg73k8": "Pick a rival and bet coins if you like. Win and you get double your bet.", // یک رقیب انتخاب کن و اگر خواستی سکه شرط ببند. اگر ببری، دو برابر شرط را می‌گیری.
+  "12feehn6x4y": "{} coins", // ۳۰۰ سکه
+  "1saj3iwfk1g": "No bet", // بدون شرط
+  "1yfmux5lg2b": "⚔️ 1v1 duel", // ⚔️ دوئل ۱ به ۱
+  "1k00nzkmmao": "Start duel", // شروع دوئل
+  "18pe8bg524o": "You don't have enough coins for this bet.", // سکه‌ات برای این شرط کافی نیست.
+  "u3pfst1v8j": "Two-player mode is for bigger screens (computer or tablet).", // حالت دونفره برای صفحهٔ بزرگ‌تر است (کامپیوتر یا تبلت).
+  "13nxgqf34d6": "Touch controls", // کنترل‌های لمسی
+  "ixw4fkziqd": "left slide ·", // چپ سُر ·
+  "vxmh2zuedk": "trick ·", // نمایش ·
+  "gp1af1kdhs": "🎮 Gamepad connected: left stick moves, A jump, B slide, Y trick, X grapple", // 🎮 دستهٔ بازی وصل است: استیک چپ حرکت، A پرش، B سُر، Y نمایش، X قلاب
+  "un62yxicwd": "Connect a gamepad, or use the keys", // دستهٔ بازی وصل کن، یا کلیدهای
+  "f92q95jrss": "right slide ·", // راست سُر ·
+  "dvtikbaau7": "Player 1 (orange):", // بازیکن ۱ (نارنجی):
+  "1gaqja011f0": "Player 2 (blue):", // بازیکن ۲ (آبی):
+  "d0868zcxfl": "First to reach the finish line wins.", // هر کس زودتر به خط پایان برسد برنده است.
+  "tbg6pisbvi": "👥 Two players, one device", // 👥 دونفره روی یک دستگاه
+  "ulrrvswc8j": "🚁 The drone caught you!", // 🚁 پهپاد گرفتت!
+  "26gtlt8jn7o": "🚁 A hunter drone is chasing you! Reach the finish before it catches you.", // 🚁 پهپاد شکارچی دنبالته! قبل از این‌که بگیردت به خط پایان برس.
+  "kyfxft58p9": "🚁 Drone distance: {} m", // 🚁 فاصلهٔ پهپاد: {#} متر
+  "1423zs3js6t": "🏃 You escaped the drone!", // 🏃 از دست پهپاد فرار کردی!
+  "1sr3dxciyh3": "🎯 You caught them!", // 🎯 شکارش کردی!
+  "1wj63pko35c": "You made it, but didn't catch them!", // رسیدی، ولی شکار نکردی!
+  "kv5gy355fb": "Top {} advance to the next round", // {#} نفر اول به دور بعد می‌روند
+  "r65gt7obmb": "Final! Only first place wins", // فینال! فقط نفر اول برنده است
+  "7yrpf8fftw": "🔻 Round {}/3 · {} of {} spots filled", // 🔻 دور {#}/۳ · {#} از {#} جا پر شده
+  "1xcrvyjdt5q": "🔻 You're eliminated!", // 🔻 حذف شدی!
+  "79zj7qjg5h": "✅ You passed round {}!", // ✅ دور {#} را رد کردی!
+  "1idnejyvhb8": "On to round {}. Rivals left: {}", // به دور {#} رفتی. حریف‌های باقی‌مانده: {#}
+  "1n39riapbty": "👑 Knockout champion!", // 👑 قهرمان حذفی شدی!
+  "2aohyclkzr7": "🥈 You missed out in the final", // 🥈 در فینال جا ماندی
+  "24kld8l65tw": "Round {} ›", // دور {#} ›
+  "20x77222lgt": "Next level ›", // مرحلهٔ بعد ›
+  "2b8ga0bby1o": "Ahead", // جلویی
+  "j7hkw4lu9k": "Behind", // عقبی
+  "g5nz79dejz": "· Bet {}", // · شرط {#}
+  "250bun9mwz4": "💰 Bet won: +{} coins", // 💰 شرط بردی: +{#} سکه
+  "1d8ggo3tdkm": "💸 You lost the bet ({} coins)", // 💸 شرط را باختی ({#} سکه)
+  "2nold4vd4": "⏩ A rival reached the top! Time runs {}× faster.", // ⏩ یک رقیب به بالا رسید! زمان {#} برابر سریع‌تر می‌گذرد.
+  "rqevyh7pj5": "⌛ Time's up!", // ⌛ وقت تمام شد!
+  "1im5rjemr": "🗼 You reached the top of the tower before time ran out!", // 🗼 قبل از تمام شدن وقت به بالای برج رسیدی!
+  "1h5xy58yilc": "⏱️ Time left: {}", // ⏱️ زمان باقی‌مانده: {#}
+  "j6qfreg6kb": "🚩 Player 2: checkpoint", // 🚩 بازیکن ۲: پرچم
+  "14rozukytdv": "🔵 Player 2 wins!", // 🔵 بازیکن ۲ برد!
+  "1ru75kza64o": "🔵 Player 2 · {}%", // 🔵 بازیکن ۲ · {#}٪
+  "e5kxou78lm": "Player 2", // بازیکن ۲
+  "8bplbjofdy": "🟠 Player 1 wins!", // 🟠 بازیکن ۱ برد!
+  "2an7k23t0yd": "📊 Records & course codes", // 📊 رکوردها و کد مسیر
+  "lrryb8niq7": "📊 Records", // 📊 رکوردها
+  "1iotltnc17u": "This code isn't valid; check it again.", // این کد درست نیست؛ دوباره بررسی کن.
+  "25aocnyyb3q": "⏱️ Timing", // ⏱️ زمان‌سنجی
+  "28318zci4i7": "🔗 Course code", // 🔗 کد مسیر
+  "26o8knp1udr": "🔗 This course's code", // 🔗 کد این مسیر
+  "25e1doo0oic": "Your friend enters this code in “📊 Records ← Course code” to run exactly this course.", // دوستت این کد را در «📊 رکوردها ← کد مسیر» وارد کند تا دقیقاً همین مسیر را بدود.
+  "1vgyow8e6a9": "📋 Copied", // 📋 کپی شد
+  "1eaw42ta8uf": "Couldn't copy; select the code manually.", // کپی نشد؛ کد را دستی انتخاب کن.
+  "21hg9hoahqs": "You can't make a time segment for this course.", // برای این مسیر نمی‌شود بازهٔ زمانی ساخت.
+  "z3y81nq5bi": "🚩 Checkpoint", // 🚩 پرچم
+  "1p5r11bjzp": "🏁 Finish", // 🏁 پایان
+  "1be1lhjj02r": "▶ Start", // ▶ شروع
+  "w76vf5333i": "Platform {}", // سکوی {#}
+  "2hmqynxwgx": "⏱️ Custom time trial", // ⏱️ مسابقهٔ زمانی سفارشی
+  "nop322c7nu": "Pick any stretch of this course and run just that part against the clock. You can send its code to a friend too.", // هر تکه از همین مسیر را انتخاب کن و فقط همان را با زمان‌سنج بدو. کدش را هم می‌توانی برای دوستت بفرستی.
+  "2999tyv7iuj": "🔗 Segment code", // 🔗 کد بازه
+  "1rh1wvvux4k": "⏱️ This segment's code", // ⏱️ کد این بازه
+  "1lc3pef564s": "⏱️ Segment finished!", // ⏱️ پایان بازه!
+  "rxcfz246m3": "⏱️ Time segment", // ⏱️ بازهٔ زمانی
+  "1ytcarkytuz": "🏅 Leaderboard", // 🏅 جدول امتیاز
+  "2aiupg5ig8i": "🏅 New record on this course's leaderboard!", // 🏅 رکورد تازه در جدول امتیاز این مسیر!
+  "100ntxy0egk": "🌐 Live", // 🌐 زنده
+  "2fubc21ogi8": "Enter the course code your friend sent to run exactly that course. Get any course's code after a race with the “🔗 Course code” button.", // کد مسیری که دوستت فرستاده را وارد کن تا دقیقاً همان مسیر را بدوی. کد هر مسیر را هم بعد از پایان مسابقه از دکمهٔ «🔗 کد مسیر» بگیر.
+  "11ge5nyl53f": "▶ Run", // ▶ بدو
+  "25bss0jh15a": "Recent codes", // کدهای اخیر
+  "jup6zglnx1": "No records yet.", // هنوز رکوردی ثبت نشده.
+  "1fq1hhfw2lb": "(rival)", // (رقیب)
+  "eh0rr4un5o": "After you finish levels, your best times and your rivals' gather here.", // بعد از تمام کردن مرحله‌ها، بهترین زمان‌های تو و رقبا این‌جا جمع می‌شود.
+  "je61n9upyh": "📱 On this device", // 📱 روی همین دستگاه
+  "101zvf3ncar": "🌐 Shared board", // 🌐 جدول مشترک
+  "290y73apb9t": "Loading…", // در حال خواندن…
+  "16dh4b6zsyk": "The shared board isn't available in this version.", // جدول مشترک در این نسخه در دسترس نیست.
+  "11hh3bn1tbk": "After each race, pick a stretch of the course with “⏱️ Time segment”, or enter a segment code a friend sent you.", // بعد از هر مسابقه با «⏱️ بازهٔ زمانی» یک تکه از مسیر را انتخاب کن، یا کد بازه‌ای که دوستت فرستاده را وارد کن.
+  "21i8w2jphfx": "Your segments", // بازه‌های تو
+  "q5jttvbge5": "Checking…", // در حال بررسی…
+  "11bl0zeewgd": "Live races are only available in the Claude version. Here you can compete with friends using “course codes” and “ghosts”.", // مسابقهٔ زنده فقط در نسخهٔ Claude در دسترس است. این‌جا می‌توانی با «کد مسیر» و «روح» با دوستانت رقابت کنی.
+  "22rpp195ipj": "Suggestion: today's challenge by code", // پیشنهاد: چالش امروز با کد
+  "1o8hxvh4mep": "🌐 Start live", // 🌐 شروع زنده
+  "dtcciikfeq": "Invalid code.", // کد درست نیست.
+  "1c4jgzw90ya": "Couldn't connect live; the race continues without live mode.", // اتصال زنده برقرار نشد؛ مسابقه بدون حالت زنده ادامه دارد.
+  "1gw3p7csq41": "🌐 Connected to the live race.", // 🌐 به مسابقهٔ زنده وصل شدی.
+  "2bncsx0w13j": "🌟 Progress & rebirth", // 🌟 پیشرفت و تولد دوباره
+  "1koeg6kb3l9": "🌟 Progress", // 🌟 پیشرفت
+  "196483lnmtu": "+ golden aura", // + هالهٔ طلایی
+  "20qooy5kopt": "🌟 Rebirth", // 🌟 تولد دوباره
+  "n33ukbap3a": "Levels start over, but coins, upgrades, outfits and medals stay. Your permanent coin multiplier becomes ×{} and a star appears next to your name.", // مرحله‌ها از اول شروع می‌شوند، اما سکه‌ها، ارتقاها، لباس‌ها و مدال‌ها می‌مانند. ضریب سکهٔ دائمی تو ×{#} می‌شود و یک ستاره کنار اسمت می‌آید.
+  "11b4fjo8smv": "🌟 Reborn! Your coin multiplier is now ×{}.", // 🌟 تولد دوباره! حالا ضریب سکه‌ات ×{#} است.
+  "1cs49aoluqx": "You've reached the highest tier!", // به بالاترین سطح رسیده‌ای!
+  "bc47tn1gjr": "For your next rebirth, reach level", // برای تولد دوبارهٔ بعدی به مرحلهٔ
+  "2c6vqb8aa4x": "in “Forward” (now {}).", // «رو به جلو» برس (الان {#}).
+  "pm7qp3exa2": "Rebirths: {}", // تولد دوباره: {#} بار
+  "1c1rl8s5j94": "· permanent coin multiplier", // · ضریب سکهٔ دائمی
+  "1miayu8iq7o": "Your name with badge:", // نام تو با نشان:
+  "1xl6xst65vt": "🔒 Level {} required", // 🔒 مرحلهٔ {#} لازم است
+  "gj8adohyvc": "Progress per mode", // پیشرفت هر حالت
+  "1nyslflj82q": "✅ All rewards claimed", // ✅ همهٔ جایزه‌ها گرفته شد
+  "1nx47dxb1ht": "Best level: {}", // بالاترین مرحله: {#}
+  "1gr1znfl22v": "Use a “save code” to move your progress between phone, browser and the Claude version. Keep the code somewhere safe; whoever has it has your progress. Your API key is never inside the code.", // با «کد ذخیره» پیشرفتت را بین گوشی، مرورگر و نسخهٔ Claude جابه‌جا کن. کد را جایی امن نگه دار؛ هر کس آن را داشته باشد پیشرفت تو را دارد. کلید API هیچ‌وقت داخل کد نیست.
+  "4ssw5vocwi": "📤 Create save code", // 📤 ساختن کد ذخیره
+  "2fsg4rs95ws": "📋 Save code copied", // 📋 کد ذخیره کپی شد
+  "1sfo5muh47f": "Code created; copy it from the box.", // کد ساخته شد؛ از کادر کپی کن.
+  "1ghw9l27hzb": "📨 Share", // 📨 اشتراک
+  "1tiswaqlcg7": "Paste the save code in the box first.", // اول کد ذخیره را در کادر بچسبان.
+  "23z6quqchhm": "Import save code", // وارد کردن کد ذخیره
+  "tsygvq5n9v": "Your current progress will be replaced by the progress in the code (an automatic backup is kept). Continue?", // پیشرفت فعلی با پیشرفت داخل کد عوض می‌شود (یک نسخهٔ پشتیبان خودکار نگه داشته می‌شود). ادامه می‌دهی؟
+  "o2q0wsg6h9": "✅ Progress restored; the game will reload.", // ✅ پیشرفت بازیابی شد؛ بازی دوباره بارگذاری می‌شود.
+  "22a5m7mlhbo": "This code isn't valid.", // این کد درست نیست.
+  "2600i4sjrx9": "☁️ Checking cloud save…", // ☁️ در حال بررسی ذخیرهٔ ابری…
+  "1kbwa9yilaf": "☁️ Cloud save isn't available in this version.", // ☁️ ذخیرهٔ ابری در این نسخه در دسترس نیست.
+  "1hfpahy2lwz": "Not saved yet", // هنوز ذخیره نشده
+  "26igq3cmmrn": "☁️ Save", // ☁️ ذخیره
+  "1xpsj4pzexz": "☁️ Saved in Claude", // ☁️ در Claude ذخیره شد
+  "1eo3rfbt1w4": "Couldn't save; try again later.", // ذخیره نشد؛ بعداً دوباره امتحان کن.
+  "vp10tutezd": "☁️ Restore", // ☁️ بازیابی
+  "21k616gzqpz": "Restore from Claude", // بازیابی از Claude
+  "shlorf563y": "This device's progress will be replaced by the cloud save. Continue?", // پیشرفت این دستگاه با ذخیرهٔ ابری عوض می‌شود. ادامه می‌دهی؟
+  "7emfcmnc5q": "✅ Restored; reloading…", // ✅ بازیابی شد؛ بارگذاری دوباره…
+  "1scz0l14ykx": "The cloud save is broken or empty.", // ذخیرهٔ ابری خراب یا خالی است.
+  "197rd0z6a61": "Couldn't restore.", // بازیابی نشد.
+  "iqe7z1vxkv": "Daily challenge", // چالش روزانه
+  "36accalag6": "Missions", // مأموریت‌ها
+  "1plbmnhjwkt": "Wheel", // گردونه
+  "be0svojq9d": "Daily login", // ورود روزانه
+  "2c8mklidy6r": "Achievements", // دستاوردها
+  "15ugwuswxc": "Today's challenge done!", // چالش امروز انجام شد!
+  "qttgt58ac2": "— new record! 🎉", // — رکورد تازه! 🎉
+  "ocfwl2i4w": "📅 It's a new day; today's fresh challenge is waiting.", // 📅 روز عوض شده؛ چالش تازهٔ امروز منتظرت است.
+  "2b9c1facwcm": "📋 Course code:", // 📋 کد مسیر:
+  "ffw343582j": "Challenge reward matches your own level · Rank ×{}", // پاداش چالش به اندازهٔ مرحلهٔ خودت · رتبه ×{#}
+  "20wfp7rr9h3": "📤 Send time & code", // 📤 فرستادن زمان و کد
+  "21ko7jsi56b": "🎯 Daily", // 🎯 روزانه
+  "fw7k8pdv0": "Ready; send it to a friend!", // آماده شد؛ برای دوستت بفرست!
+  "6mw7zwjv11": "Couldn't share.", // اشتراک‌گذاری نشد.
+  "1vilekblx2y": "🏆 {} achievements unlocked from your earlier progress! Rewards are waiting in “🎯 Daily”.", // 🏆 {#} دستاورد با پیشرفت قبلی‌ات باز شد! جایزه‌ها در «🎯 روزانه» منتظرند.
+  "26p1g4cvu0c": "🎯 Daily & achievements", // 🎯 روزانه و دستاوردها
+  "4qp1k9cz73": "📋 Course code copied", // 📋 کد مسیر کپی شد
+  "222knj5uxxg": "Couldn't copy.", // کپی نشد.
+  "1zdtqlsfexq": "None", // ندارد
+  "263z70lhgka": "— claimed ✓", // — گرفتی ✓
+  "1tnq1s1m94a": "Again, for a better record", // دوباره، برای رکورد بهتر
+  "8wnf9z1mrn": "Start today's challenge", // شروع چالش امروز
+  "27sf1u3bqu7": "Next challenge in", // چالش بعدی تا
+  "1nmq2j2v792": "Level {}", // مرحلهٔ {#}
+  "kvy5b3esyd": "Today's special rule", // قانون ویژهٔ امروز
+  "12g53lrynbk": "Today's best time", // بهترین زمان امروز
+  "2kkqvf7tdc": "Today's attempts", // تلاش‌های امروز
+  "1r7os7pwlz4": "Today every player runs exactly this course. Send the course code to a friend and compare your times.", // امروز همهٔ بازیکن‌ها دقیقاً همین مسیر را می‌روند. کد مسیر را برای دوستت بفرست و زمان‌هایتان را مقایسه کنید.
+  "h3nql6v3m3": "📋 Copy code", // 📋 کپی کد
+  "1tvwlmbbalt": "🎁 Reward for today's first finish:", // 🎁 جایزهٔ اولین پایان امروز:
+  "1n50ph74prg": "Later finishes pay coins based on your own level.", // پایان‌های بعدی به اندازهٔ مرحلهٔ خودت سکه می‌دهند.
+  "19gg91l1jdj": "Doesn't affect level progress", // بدون اثر روی پیشرفت مراحل
+  "2gfvxqazj1h": "✓ Claimed", // ✓ گرفتی
+  "h8pcy2q02i": "Claim reward", // دریافت جایزه
+  "12ix10um4pd": "{} of {}", // {#} از {#}
+  "21bk9fobyss": "No missions today.", // امروز مأموریتی نداری.
+  "2dveae7vpvi": "Spinning…", // در حال چرخیدن…
+  "29ri584tal8": "🎡 Spin! (free)", // 🎡 بچرخان! (رایگان)
+  "1fq23s15l62": "One free spin per day. Odds for each slot:", // روزی یک چرخش رایگان. شانس هر خانه:
+  "bpdgmcao79": "Wheel of fortune", // گردونهٔ شانس
+  "1sqlu3gbhwv": "Claim today's reward", // دریافت جایزهٔ امروز
+  "9wmk4h863k": "✓ You've claimed today's reward; come back tomorrow!", // ✓ جایزهٔ امروز را گرفتی؛ فردا برگرد!
+  "sgnc82kyb0": "🔥 {}-day streak", // 🔥 زنجیرهٔ {#} روزه
+  "e5x34xvyk6": "Check in every day for bigger rewards; day seven brings a special chest! Miss a day and the streak restarts from day 1.", // هر روز سر بزن تا جایزه‌ها بزرگ‌تر شوند؛ روز هفتم صندوقچهٔ ویژه! اگر یک روز نیایی، زنجیره از روز ۱ شروع می‌شود.
+  "d0uwpmsviv": "All", // همه
+  "olhvmvj24e": "Ready to claim ({})", // آمادهٔ دریافت ({#})
+  "19edegemqv9": "Claim all ({})", // دریافت همه ({#})
+  "2et1569zlt4": "Nothing to show.", // چیزی برای نمایش نیست.
+  "1w7bw5t226o": "🏆 {} of {} achievements", // 🏆 {#} از {#} دستاورد
+  "2d0pir8gotv": "Claim", // دریافت
+  "2mm78kvx6m": "{} cosmetic items", // {#} آیتم ظاهری
+  "1hzj781vfus": "{} power tokens", // {#} ژتون قدرتی
+  "8nesuh311": "Achievement reward", // جایزهٔ دستاورد
+  "upgafypaow": "Reward for {} achievements", // جایزهٔ {#} دستاورد
+  "25wia55lm82": "🔥 You came {} days in a row!", // 🔥 {#} روز پشت سر هم آمدی!
+  "1xqix3igrvl": "Welcome! Check in every day for bigger rewards.", // خوش آمدی! هر روز سر بزن تا جایزه‌ها بزرگ‌تر شوند.
+  "242gxjlicr3": "🎁 Daily login reward", // 🎁 جایزهٔ ورود روزانه
+  "hs0s6w5cyq": "Today:", // امروز:
+  "1893dxgkuys": "Later", // بعداً
+  "nzn952if18": "Daily login reward", // جایزهٔ ورود روزانه
+  "1kexqhexx4v": "Ouj", // اوج
+  "3qnz5mikhd": "Power tokens", // ژتون‌های قدرتی
+  "skuc2k17ej": "🎟️ Power", // 🎟️ قدرتی
+  "q4bnsfhrhi": "Saturday", // شنبه
+  "1npuls5843g": "Sunday", // یکشنبه
+  "2bvil5znyq8": "Monday", // دوشنبه
+  "22t3m98fvz": "Tuesday", // سه‌شنبه
+  "2adxm3it8w5": "Wednesday", // چهارشنبه
+  "1xndegg3wl0": "Thursday", // پنجشنبه
+  "25i2xcby1ij": "Friday", // جمعه
+  "12okjq53bg4": "{}h {}m", // {#} ساعت و {#} دقیقه
+  "2bj9a8nje51": "Next reward at level {}: {} coins", // جایزهٔ بعدی در مرحلهٔ {#}: {#} سکه
+  "xlzfyby3ss": "{} min", // {#} دقیقه
+  "6isgt6t5l8": "Emote", // ژست
+  "2ctjdiqf8mn": "Trail", // دنباله
+  "d1jx9z59wh": "Aura", // هاله
+  "1lxwbs5ffry": "Landing effect", // افکت فرود
+  "19uur5xqe5n": "Back item", // آیتم پشتی
+  "1yqt0ooqsit": "Drone", // پهپاد
+  "1vtpzp4p2e5": "Random cosmetic item", // آیتم ظاهری تصادفی
+  "2g35mhcnbhv": "{} season points", // {#} امتیاز فصل
+  "11jthqlt3kq": "First step", // اولین قدم
+  "2gdzqoa6u0i": "Finish your first level.", // اولین مرحله‌ات را تمام کن.
+  "1usvejg4onz": "Warming up", // گرم کردن
+  "111liszun6c": "Finish {} levels.", // ۱٬۰۰۰ مرحله را تمام کن.
+  "185xxvsroru": "Rooftop runner", // دوندهٔ پشت‌بام‌ها
+  "1gpk5vkdzlb": "Tireless", // خستگی‌ناپذیر
+  "17qj4q1lpey": "Legend of a thousand levels", // افسانهٔ هزار مرحله
+  "pmx668spsa": "First victory", // اولین پیروزی
+  "13utnmj3y85": "Come first in a race for the first time.", // برای اولین بار در یک مسابقه اول شو.
+  "1fo9gg3jn6v": "Taste of victory", // طعم برد
+  "88uoy17u7": "Come first in {} races.", // در ۵۰۰ مسابقه اول شو.
+  "pvhyz0nlw2": "Neighborhood champ", // قهرمان محله
+  "151c2i18rkm": "Unbeatable", // شکست‌ناپذیر
+  "ehl2mwp674": "Finish-line legend", // اسطورهٔ خط پایان
+  "20h9kyvw6o": "The ground is hard", // زمین سفت است
+  "1ytjkmeah0s": "Fall {} times; it's fine, everyone falls!", // ۱۰ بار بیفت؛ اشکالی ندارد، همه می‌افتند!
+  "yx5b78tnhm": "Gravity's friend", // رفیق جاذبه
+  "12bihm2f1kc": "Fall {} times and get back up anyway.", // ۱۰۰ بار بیفت و باز هم بلند شو.
+  "29gvc8frrry": "Free-fall master", // استاد سقوط آزاد
+  "ivl23wps9f": "Fall {} times and still don't give up.", // ۱٬۰۰۰ بار بیفت و هنوز کوتاه نیا.
+  "28vmwyt74su": "Showtime", // نمایش شروع شد
+  "d2ntjh5f77": "Do {} tricks.", // ۵٬۰۰۰ حرکت نمایشی انجام بده.
+  "lciepiiasa": "Acrobat", // آکروبات
+  "2f2bph0bq75": "Flip king", // سلطان پشتک
+  "dv48oukbk4": "Sky artist", // هنرمند آسمان
+  "1qu1hiwum88": "Clean landing", // فرود تمیز
+  "133at2vgypl": "Land {} tricks perfectly.", // ۵۰۰ حرکت نمایشی را بی‌نقص فرود بیا.
+  "1vcv3i3fxda": "Surgical precision", // دقت جراحی
+  "39zk9r63so": "Perfectionist", // کمال‌گرا
+  "2dq6xq1445q": "Combo", // زنجیره
+  "1at33ofus0q": "Build a {}-trick combo.", // یک کمبوی ۲۰تایی بساز.
+  "x3oy85btky": "Got the rhythm", // ریتم را گرفتی
+  "8owwpet9y7": "Non-stop", // بی‌توقف
+  "292p6shfsnu": "Pure flow", // جریان مطلق
+  "25g3be2gg81": "Build an unbroken {}-trick combo.", // یک کمبوی ۴۰تایی بدون قطع شدن بساز.
+  "tm5jnhgmtc": "Full pockets", // جیب پر
+  "mbxnrt7qt5": "Earn {} coins in total.", // در مجموع ۱۰۰٬۰۰۰ سکه به دست بیاور.
+  "1qbelp8abdk": "Saver", // پس‌اندازکن
+  "1be22c00lam": "Treasure of Croesus", // گنج قارون
+  "1hrckockul8": "Coin collector", // سکه‌جمع‌کن
+  "1qs2oe6olv9": "Collect {} coins on the course.", // ۱۰٬۰۰۰ سکه از روی مسیر جمع کن.
+  "mg58mr8mdq": "Human magnet", // آهنربای انسانی
+  "1q4njn31v06": "No coin left behind", // هیچ سکه‌ای جا نمی‌ماند
+  "1g7rd9wh8se": "The wall is my friend", // دیوار رفیق من است
+  "ms7kmpcuqb": "Wall-run {} times.", // ۱٬۰۰۰ بار روی دیوار بدو.
+  "ryklz43g9d": "Urban ninja", // نینجای شهری
+  "p88icn2jtx": "Anti-gravity", // ضدجاذبه
+  "3iz21mg9z1": "Hooker-upper", // قلاب‌انداز
+  "19ujfqabuqn": "Pull yourself up with the grapple {} times.", // ۱۰ بار با قلاب خودت را بالا بکش.
+  "glvpclu4md": "City spider", // عنکبوت شهر
+  "1a2b2df90t6": "Use the grapple {} times.", // ۵۰۰ بار از قلاب استفاده کن.
+  "24eej73hhiw": "Rope master", // استاد طناب
+  "70a1pdte5c": "Cable rider", // مسافر کابلی
+  "3ojatn6cxp": "Ride a zipline {} times.", // ۱۰۰ بار با زیپ‌لاین برو.
+  "1r5o199fcs": "Flying on a wire", // پرواز روی سیم
+  "7pamqofa31": "Swinger", // تاب‌باز
+  "h471inbh8q": "Jump off a swing bar {} times.", // ۱۰۰ بار از میلهٔ تاب بپر.
+  "1roxsqtbnn2": "Tarzan", // تارزان
+  "138nyyhplj4": "Hanging on", // آویزان
+  "pzr6jij6pv": "Hang from a ledge and pull yourself up {} times.", // ۱۰ بار از لبه آویزان شو و خودت را بالا بکش.
+  "159ypa318ug": "Steel fingers", // انگشت‌های فولادی
+  "29ujw9515qu": "Hang from a ledge {} times.", // ۱۰۰ بار از لبه آویزان شو.
+  "xf5jrq5mdi": "Saving roll", // غلت نجات
+  "1b225uats6u": "Roll on landing {} times.", // ۲۵۰ بار موقع فرود غلت بزن.
+  "1n4opiaf48i": "Cat landing", // فرود گربه‌ای
+  "1aiui8r2a7d": "Vaulter", // پرش از مانع
+  "17s0y9hy49z": "Vault over obstacles {} times.", // ۲۵۰ بار از روی مانع بپر.
+  "2brfmuao735": "Real traceur", // پارکورکار واقعی
+  "1ue7xaft37f": "Shortcut", // راه میان‌بر
+  "1zxf46h7k11": "Find your first hidden shortcut.", // اولین میان‌بر مخفی را پیدا کن.
+  "xw3aqeokm9": "Explorer", // کاشف
+  "tlabr6r7mb": "Find {} hidden shortcuts.", // ۵۰ میان‌بر مخفی پیدا کن.
+  "2bskhntsxam": "Map in your head", // نقشه در ذهن
+  "dk2af0brce": "Diamond shine", // درخشش الماس
+  "10uuvetri0l": "Earn your first diamond medal.", // اولین مدال الماس را بگیر.
+  "29qemiqbq8p": "Jeweler", // جواهرشناس
+  "18bcf1bhepo": "Earn {} diamond medals.", // ۵۰ مدال الماس بگیر.
+  "1ddx4xaho2y": "Ouj treasure", // گنجینهٔ اوج
+  "81wv1keg0k": "Giant slayer", // غول‌کش
+  "1u7b8n75xvj": "Defeat your first giant.", // اولین غول را شکست بده.
+  "1hz75eq000o": "Giant hunter", // شکارچی غول‌ها
+  "a7z458kgj8": "Defeat {} giants.", // ۲۰ غول را شکست بده.
+  "14r1fhqwrr7": "Dragon slayer", // اژدهاکش
+  "tioghkyx1y": "Steady feet", // پاهای محکم
+  "rxa7m6i5n7": "Finish {} levels without falling.", // ۱۰۰ مرحله را بدون افتادن تمام کن.
+  "j6rygbzw6j": "Flawless", // بی‌خطا
+  "24fhq30denq": "Perfect balance", // تعادل کامل
+  "1mwjsr53ds9": "Star picker", // ستاره‌چین
+  "1ax2od4md68": "Collect {} stars.", // ۵۰۰ ستاره جمع کن.
+  "jiit8hswh7": "Starry sky", // آسمان پرستاره
+  "5euepoxx6q": "My galaxy", // کهکشان من
+  "1noj1w7h6fg": "Faster than the author", // سریع‌تر از سازنده
+  "16y1wy5sdvz": "Beat the game author's record on a level.", // در یک مرحله رکورد سازندهٔ بازی را بشکن.
+  "1r1wn0dwvoo": "Author's rival", // رقیب سازنده
+  "12u034vstj2": "Earn {} author medals.", // ۵۰ مدال سازنده بگیر.
+  "16z0lvjzx0u": "Who's the author now?", // سازنده دیگر کیست؟
+  "2fiqcwhly3l": "Powered up", // قدرت‌گیر
+  "22bq7fbjjud": "Use power-ups {} times.", // ۱۰۰ بار از قدرتی‌ها استفاده کن.
+  "1wxw5t6bc6z": "Power stash", // انبار قدرت
+  "18ekovypvfn": "Foot on the gas", // پا روی گاز
+  "ei3x8b7ly1": "Trigger overdrive {} times.", // ۱۰۰ بار اوردرایو را فعال کن.
+  "101kpzuttgi": "Hot engine", // موتور داغ
+  "25xumt4812r": "Ghost breaker", // روح‌شکن
+  "7mfo7hdz5z": "Beat your record ghost on a level.", // روح رکوردت را در یک مرحله شکست بده.
+  "16wp6sd78h7": "Ghost hunter", // شکارچی ارواح
+  "mk71pzh13y": "Beat the record ghost {} times.", // ۲۵ بار روح رکورد را شکست بده.
+  "26fi4syf40d": "Focus", // تمرکز
+  "104ia4xx7xc": "Use focus mode {} times.", // ۱۰۰ بار از حالت تمرکز استفاده کن.
+  "12gt8vmcnrp": "Time in my hands", // زمان در دست من
+  "1nt7nfli3pl": "Rule breaker", // قانون‌شکن
+  "27jkpivu7fa": "Race with a special rule {} times.", // در ۵۰ مسابقه با قانون ویژه شرکت کن.
+  "1mh4zwstdor": "Chaos lover", // عاشق هرج‌ومرج
+  "1s6gbnqxkiy": "Great escape", // فرار بزرگ
+  "1m1ulgo1gdw": "Win in chase mode.", // در حالت تعقیب برنده شو.
+  "1ov4wljkxem": "Untouchable", // دست‌نیافتنی
+  "d7tl7qq3ia": "Win in chase mode {} times.", // ۱۰ بار در حالت تعقیب برنده شو.
+  "23pgkjimkgm": "Hunter", // شکارچی
+  "2cxrekx79dd": "Win in hunter mode.", // در حالت شکارچی برنده شو.
+  "bluy14migz": "Eagle eye", // چشم عقاب
+  "zm2rgyjdir": "Win in hunter mode {} times.", // ۱۰ بار در حالت شکارچی برنده شو.
+  "woj56xm66d": "Last one standing", // آخرین بازمانده
+  "2bquh0hvy6k": "Win in knockout mode.", // در حالت حذفی برنده شو.
+  "1qgv7huelxs": "Die-hard", // جان‌سخت
+  "1hlo8yn3f9x": "Win in knockout mode {} times.", // ۱۰ بار در حالت حذفی برنده شو.
+  "2gdru0nhp7c": "Duelist", // دوئل‌باز
+  "z1hnxsr12": "Win your first one-on-one duel.", // اولین دوئل تن‌به‌تن را ببر.
+  "1jo54d0tcd5": "Challenger", // حریف‌طلب
+  "1es3651skpl": "Win {} duels.", // ۵۰ دوئل را ببر.
+  "1kghcm8qs8s": "Duel king", // سلطان دوئل
+  "2ght5os8395": "Tower conqueror", // فاتح برج
+  "24iqz9v8cww": "Win in endless tower mode.", // در حالت برج بی‌پایان برنده شو.
+  "qiw5ie11r": "Above the clouds", // بالاتر از ابرها
+  "1ql6ev2ufnj": "Win in endless tower mode {} times.", // ۱۰ بار در حالت برج بی‌پایان برنده شو.
+  "24vn9co72xq": "Toward the horizon", // رو به افق
+  "120q51do8ic": "Reach level {} in Forward mode.", // در حالت رو به جلو به مرحلهٔ ۵۰۰ برس.
+  "r1pehh321l": "Triple digits", // سه‌رقمی
+  "1w2h7i2i5b": "To the end of the world", // تا ته دنیا
+  "2hzi1icert": "Dive", // شیرجه
+  "1wczxqsbjvv": "Reach level {} in Downhill mode.", // در حالت از بالا به پایین به مرحلهٔ ۲۰۰ برس.
+  "6ngbq944bg": "Fearless", // نترس
+  "1gm71gg05qe": "Depth explorer", // عمق‌پیما
+  "28hxc152kbn": "Ascent", // صعود
+  "1k5rep7ym49": "Reach level {} in Climb mode.", // در حالت از پایین به بالا به مرحلهٔ ۲۰۰ برس.
+  "2cswqx9rmxv": "Urban climber", // کوهنورد شهری
+  "1i2ksoao9xr": "As tall as the clouds", // هم‌قد ابرها
+  "8esbdeifhi": "Rebirth", // تولد دوباره
+  "1s2fdo9s793": "Prestige for the first time.", // برای اولین بار پرستیژ بگیر.
+  "b0mxfv9508": "Three fresh starts", // سه بار از نو
+  "nn6d8jlvyp": "Prestige {} times.", // ۱۰ بار پرستیژ بگیر.
+  "1xo088ne8o5": "Legend", // اسطوره
+  "l6ca6xnxlz": "The story begins", // آغاز داستان
+  "k7zlwcyyik": "Finish the first chapter of the story.", // فصل اول داستان را تمام کن.
+  "1t93ac2oooq": "Halfway there", // نیمهٔ راه
+  "1wluyfod8rk": "Finish {} chapters of the story.", // ۱۰ فصل از داستان را تمام کن.
+  "q2av28yxk5": "Story climax", // اوج داستان
+  "1kehiwaikgo": "Challenge accepted", // چالش‌پذیر
+  "hy707cztgh": "Finish your first daily challenge.", // اولین چالش روزانه را تمام کن.
+  "1du3esa53hm": "Dutiful", // وظیفه‌شناس
+  "r1oui0yri7": "Finish the daily challenge on {} days.", // چالش روزانه را در ۱۰۰ روز تمام کن.
+  "kmxvcwdfcu": "Planner", // برنامه‌ریز
+  "9lt1slklqs": "Habit of champions", // عادت قهرمان‌ها
+  "2fw6p6i6zb6": "I'll be back!", // برمی‌گردم!
+  "1svoq8hw2v7": "Log in {} days in a row.", // ۳۰ روز پشت سر هم وارد بازی شو.
+  "r3enwvb9ur": "A full week", // یک هفتهٔ کامل
+  "29hv7k9cwn1": "Loyal", // وفادار
+  "1lv5hbwalmr": "Special agent", // مأمور ویژه
+  "19pmfz76tjn": "Complete {} daily missions.", // ۲۰۰ مأموریت روزانه انجام بده.
+  "y95w6o39vo": "Always ready", // همیشه آماده
+  "21zemzvwft3": "Mission commander", // فرماندهٔ مأموریت
+  "1tgoxoa5zq7": "Merry-go-round", // چرخ‌وفلک
+  "18xcvncoeif": "Spin the wheel of fortune {} times.", // ۳۰ بار گردونهٔ شانس را بچرخان.
+  "am41o751t1": "Lucky", // خوش‌شانس
+  "f5k1wi1b0a": "Photographer", // عکاس
+  "hfeccf377r": "Take your first shot in photo mode.", // اولین عکس را در حالت عکاسی بگیر.
+  "271vtuo3kgg": "Parkour album", // آلبوم پارکور
+  "2brg0gegc79": "Take {} shots in photo mode.", // ۲۵ عکس در حالت عکاسی بگیر.
+  "theav3hk86": "Architect", // معمار
+  "k4ydfgyz44": "Build your first own level.", // اولین مرحلهٔ خودت را بساز.
+  "3m92hbomp7": "Course designer", // طراح مسیر
+  "12jpqo1j3co": "Build {} levels.", // ۱۰ مرحله بساز.
+  "1w74fsmxllk": "Chatterbox", // اهل گپ
+  "3q0vojjpfu": "Send {} chat messages.", // ۲۰۰ پیام در چت بفرست.
+  "19e8tonvgng": "Everyone's buddy", // رفیق همه
+  "1xw2t953gy": "Body language", // زبان بدن
+  "1aj1cux4kry": "Strike a pose {} times.", // ۱۰۰ بار ژست بگیر.
+  "23745cn2bx": "Star of the show", // ستارهٔ صحنه
+  "kbecrtafgf": "Finish {} levels", // {n} مرحله را تمام کن
+  "ci0ulk1ptc": "Today's marathon: finish {} levels", // ماراتن امروز: {n} مرحله را تمام کن
+  "2f0r0q5k6ll": "Come first in {} races", // در {n} مسابقه اول شو
+  "23z0ast9iox": "Do {} tricks", // {n} حرکت نمایشی انجام بده
+  "229stfz0xwt": "Land {} tricks perfectly", // {n} حرکت نمایشی را بی‌نقص فرود بیا
+  "g84nq8970i": "Collect {} coins on the course", // {n} سکه از روی مسیر جمع کن
+  "5uvipvjzxw": "Earn {} coins today", // امروز {n} سکه به دست بیاور
+  "9pbcbly3y": "Wall-run {} times", // {n} بار روی دیوار بدو
+  "2fb6da6nlqd": "Use the grapple {} times", // {n} بار از قلاب استفاده کن
+  "1o8b4aou53j": "Ride a zipline {} times", // {n} بار با زیپ‌لاین برو
+  "hf1d9hlsas": "Jump off a swing bar {} times", // {n} بار از میلهٔ تاب بپر
+  "1h5ysz891x2": "Hang from a ledge {} times", // {n} بار از لبه آویزان شو
+  "25ak55bwzxl": "Roll on landing {} times", // موقع فرود {n} بار غلت بزن
+  "26gu52cjjar": "Vault over obstacles {} times", // {n} بار از روی مانع بپر
+  "10s57v8b5k5": "Find {} hidden shortcuts", // {n} میان‌بر مخفی پیدا کن
+  "6jv2aefzzr": "Defeat {} giants", // {n} غول را شکست بده
+  "dyqba1bc4q": "Finish {} levels without falling", // {n} مرحله را بدون افتادن تمام کن
+  "d33tzaa40u": "Collect {} stars", // {n} ستاره جمع کن
+  "1475o2rsk8t": "Earn {} diamond medals", // {n} مدال الماس بگیر
+  "20sdzqdx514": "Earn {} author medals", // {n} مدال سازنده بگیر
+  "19n44wqlgvf": "Use power-ups {} times", // {n} بار از قدرتی‌ها استفاده کن
+  "8dc3semt3z": "Trigger overdrive {} times", // {n} بار اوردرایو را فعال کن
+  "26xd0j55vdi": "Beat the record ghost {} times", // روح رکورد را {n} بار شکست بده
+  "2dtfbg52bd2": "Use focus mode {} times", // {n} بار از حالت تمرکز استفاده کن
+  "nnew8r11hd": "Race with a special rule {} times", // در {n} مسابقه با قانون ویژه شرکت کن
+  "2g1jll8jsrf": "Win {} times in chase mode", // در حالت تعقیب {n} بار برنده شو
+  "10s9pa5zw8o": "Win {} times in hunter mode", // در حالت شکارچی {n} بار برنده شو
+  "2f819yqfuor": "Win {} times in knockout mode", // در حالت حذفی {n} بار برنده شو
+  "e7jlaz2qow": "Win {} duels", // {n} دوئل را ببر
+  "145youh2k46": "Win {} times in endless tower mode", // در حالت برج بی‌پایان {n} بار برنده شو
+  "1014soz3wdy": "Finish {} chapters of the story", // {n} فصل از داستان را تمام کن
+  "yafnpxzq7o": "Build {} new levels", // {n} مرحلهٔ جدید بساز
+  "155kn942km7": "Take {} shots in photo mode", // {n} عکس در حالت عکاسی بگیر
+  "1p4qbhdznkl": "Strike a pose {} times", // {n} بار ژست بگیر
+  "y90734opaz": "Send {} chat messages", // {n} پیام در چت بفرست
+  "efq89dm0gw": "Day {}", // روز ۶
+  "1550snkwcy4": "Weekly chest", // صندوقچهٔ هفته
+  "1wtq8x1coqb": "Power token", // ژتون قدرتی
+  "1aw6kdoa537": "Rare item", // آیتم کمیاب
+  "xsz7nqrslk": "Rare", // کمیاب
+  "1xi58dx99j9": "{} coins!", // ۱٬۰۰۰ سکه!
+  "14v88oqgcm2": "Moves", // حرکت‌ها
+  "jk6j3v2z9u": "Coins & discovery", // سکه و کشف
+  "1qcuor1qotk": "Modes & story", // حالت‌ها و داستان
+  "u87uv4i4sa": "Daily", // روزانه
+  "2chsxu5syak": "Social & creative", // اجتماعی و خلاقیت
+  "b4m574bkfc": "Nowruz festival", // جشن نوروز
+  "vrojdojinz": "Sprouts, blossoms and goldfish on the rooftops; happy new year!", // سبزه، شکوفه و ماهی قرمز روی پشت‌بام‌ها؛ سال نو مبارک!
+  "oa35c0w37l": "The longest night of the year, with pomegranates, watermelon and glowing lanterns.", // بلندترین شب سال با انار، هندوانه و فانوس‌های روشن.
+  "6ufg438d5s": "Snow has settled on the platforms; watch out for slipping!", // برف روی سکوها نشسته؛ مراقب لیز خوردن باش!
+  "14z6c0w715s": "Hot summer", // تابستان داغ
+  "1swmmy9o7oa": "Blazing sun, turquoise water and beach courses.", // آفتاب داغ، آب‌های فیروزه‌ای و مسیرهای ساحلی.
+  "sx1bg5rccc": "Common", // معمولی
+  "1wxjobujgwz": "Clap", // دست زدن
+  "andh6s33jb": "Big laugh", // قهقهه
+  "jjmd6epc7e": "Salute", // احترام
+  "2bbegkc9vsi": "Fake cry", // گریهٔ الکی
+  "10ktxjfr3nt": "Come at me!", // بیا جلو!
+  "s6ez221ar6": "Champion's bow", // تعظیم قهرمان
+  "qunesj91i7": "Heart", // قلب
+  "1xzcll0txu2": "Sunbathing", // آفتاب‌گرفتن
+  "1mw5p2trti2": "Nowruz cheer", // هورای نوروزی
+  "had510r455": "Epic", // حماسی
+  "13ymq5ukeqr": "Bandari dance", // رقص بندری
+  "1zfcnswlnns": "Robot dance", // رقص رباتی
+  "4g2pdn5ny1": "Giant-slayer flex", // عضله‌نمایی غول‌کش
+  "28z15386sla": "Ouj spin", // چرخش اوج
+  "256q4q4hdv4": "Legendary", // افسانه‌ای
+  "bkxhyaoufk": "Breeze", // نسیم
+  "176lbxcve9": "Hot sparks", // جرقه‌های داغ
+  "8a75wfuktg": "Retro pixels", // پیکسل رترو
+  "2devlalo1ca": "Galaxy", // کهکشان
+  "hcn1e0zck": "Inferno", // دوزخ
+  "1umc9h41qib": "Golden season trail", // دنبالهٔ طلایی فصل
+  "22bg9bvywwa": "Nowruz sprouts", // سبزهٔ نوروزی
+  "1grow8t4f44": "Blizzard", // کولاک
+  "2at4wasb2wn": "Champion's flame", // شعلهٔ قهرمان
+  "22fnl33jq8t": "Blue ring", // حلقهٔ آبی
+  "1ljabnbw2gm": "Orbit of stars", // مدار ستاره‌ها
+  "65q0ayqokl": "Red flame", // شعلهٔ سرخ
+  "2fjeuynum2w": "Golden aura", // هالهٔ طلایی
+  "iseus3miti": "Lightning", // صاعقه
+  "2e959vj4f9": "Giant's rage", // خشم غول
+  "1w1nse2k6tz": "Pomegranate seeds", // دانه‌های انار
+  "83dxjcfg64": "Legend aura", // هالهٔ اسطوره
+  "j88yipq2ws": "Dust", // گرد و خاک
+  "27w43tlwh87": "Landing sparks", // جرقهٔ فرود
+  "14m3wfjifqq": "Shockwave", // موج ضربه
+  "1n40l0wymny": "Coin rain", // باران سکه
+  "pbpaz850xf": "Spring blossom", // شکوفهٔ بهاری
+  "11upvsgm6fm": "Snow spray", // برف‌پاش
+  "24e4sqho3u7": "Runner's backpack", // کولهٔ دونده
+  "11sw42o6bt7": "Rock guitar", // گیتار راک
+  "1i7z5wuiy4z": "Ninja sword", // شمشیر نینجا
+  "1lwob8he7j": "Hero cape", // شنل قهرمان
+  "1hlnzterc3d": "A one-piece molded cape that sits on your back like armor and doesn't flap.", // شنلی یک‌تکه و فرم‌گرفته که مثل زره پشتت ثابت می‌ماند و تکان نمی‌خورد.
+  "1070ewlrr9d": "Metal jetpack", // جت‌پک فلزی
+  "f1jiktebuw": "Decoration only; grab the jetpack power-up to really fly.", // فقط تزئینی است؛ برای پرواز واقعی قدرتی جت‌پک را بردار.
+  "1ntyw5d3zl4": "Angel wings", // بال فرشته
+  "29svdndss91": "Ouj flag", // پرچم اوج
+  "299bfohqd3w": "Beach backpack", // کولهٔ ساحلی
+  "2fq5j5o8ff2": "Season cape", // شنل فصل
+  "1zf1xexzwzk": "The season's stiff patterned cape; it's one piece and stays put while you run.", // شنل سخت و طرح‌دار فصل؛ یک‌تکه است و موقع دویدن ثابت می‌ماند.
+  "1zpui0ct2rs": "Dragon wings", // بال اژدها
+  "d2gnz7ceyi": "Quadcopter", // کوادکوپتر
+  "28j3o18pfwl": "Light orb", // گوی نور
+  "3mlft4a9i4": "Hoopoe", // هدهد
+  "22y5cy3h2ai": "Flying saucer", // بشقاب‌پرنده
+  "1gczbfb8tj8": "Season core", // هستهٔ فصل
+  "1pkxlzl4y15": "Yalda lantern", // فانوس یلدا
+  "s5rtzp5skc": "If you jump late, make up for it with a double jump, not with luck!", // اگه دیر پریدی، با پرش دوبل جبرانش کن، نه با شانس!
+  "vqj5y112ny": "Upgrade the coin magnet so coins beside the path fly to you on their own.", // آهنربای سکه رو ارتقا بده تا سکه‌های کنار مسیر خودشون بیان سمتت.
+  "i6v8crete7": "The lasers don't all need to be off at once; move when the first one turns off.", // لازم نیست همهٔ لیزرها با هم خاموش بشن؛ وقتی اولی خاموش شد حرکت کن.
+  "1r3bj0ofpbk": "You can slide under the low lasers; no need to wait at all.", // زیر لیزرهای پایین می‌شه سُر خورد؛ اصلاً لازم نیست منتظر بمونی.
+  "259hsxh3yz3": "Pick up the laser rhythm from a distance, not when you're standing right in front of them.", // ریتم لیزرها رو از دور بگیر، نه وقتی درست جلوشون ایستادی.
+  "225mjabbfkl": "The platform doesn't have to come all the way; your jump reaches it halfway.", // لازم نیست سکو کامل نزدیک بشه؛ پرشت تا وسط راه می‌رسه.
+  "7rwxom5blr": "Watch the platforms move from a distance so you know exactly when to jump when you get there.", // حرکت سکوها رو از دور ببین تا وقتی رسیدی دقیقاً بدونی کی بپری.
+  "1ixwo4due2y": "Save the double jump for when your first jump comes up short.", // پرش دوبل رو برای وقتی نگه دار که پرش اول کم آورد.
+  "buqgdu9gud": "Turn the camera a bit to see the platform edges better.", // دوربین رو کمی بچرخون تا لبهٔ سکوها رو بهتر ببینی.
+  "ufsdjo8907": "Do a trick in mid-air! It earns season points and builds combos.", // وسط هوا یه حرکت نمایشی بزن! هم امتیاز فصل داره، هم کمبو می‌سازه.
+  "2e7td3fnoq2": "A double jump does an automatic flip; start with that.", // با پرش دوبل یه پشتک خودکار می‌زنی؛ از همین شروع کن.
+  "uyy98eeue": "Start a trick early so it finishes before landing and counts as perfect.", // حرکت نمایشی رو زود شروع کن تا قبل از فرود تموم بشه و بی‌نقص حساب بشه.
+  "1vth16prval": "A combo means move after move; do a trick after a wall-run.", // کمبو یعنی حرکت پشت حرکت؛ بعد از دیواردوی یه حرکت نمایشی بزن.
+  "2g8g3oesoaf": "To wall-run, jump next to the wall and hold forward.", // برای دویدن روی دیوار، کنار دیوار بپر و جلو رو نگه دار.
+  "2dwmzft7zia": "Wall-running has a time limit; jump to the other side before it runs out.", // دیواردوی زمانش محدوده؛ قبل از تموم شدنش بپر سمت مقابل.
+  "lllibr2tyu": "Jumping from wall to wall builds combos and gives you a big speed boost.", // از دیوار به دیوار پریدن کمبو می‌سازه و حسابی سرعت می‌ده.
+  "ofpx987s8c": "If you didn't see the wall, increase the camera distance a bit.", // اگه دیوار رو ندیدی، فاصلهٔ دوربین رو کمی بیشتر کن.
+  "1ns9eitjh0p": "Your rhythm was perfect; keep it up.", // ریتمت حرف نداشت؛ همین‌طور ادامه بده.
+  "f2ozsoq6kc": "You ran like a pro. Now try a special rule!", // مثل یه حرفه‌ای رفتی. حالا یه قانون ویژه رو امتحان کن!
+  "28x4xv6mqmy": "Nice run; add a few tricks and it'll be perfect.", // دویدن خوبی بود؛ چند تا حرکت نمایشی هم اضافه کنی، کامل می‌شه.
+  "19o9xy4k1az": "Really good! You're only about {1} seconds from the author medal.", // خیلی خوب بود! فقط حدود {sec} ثانیه تا مدال سازنده فاصله داری.
+  "dv0l9dfa93": "New record! You were {1} seconds faster than your previous best.", // رکورد جدید! {sec} ثانیه از رکورد قبلیت سریع‌تر بودی.
+  "29xbkdgwk9g": "You broke the record! Now your ghost is faster; can you beat it again?", // رکورد رو شکستی! حالا روحت سریع‌تر شده؛ می‌تونی دوباره شکستش بدی؟
+  "1ift69yae1g": "New record set. Take a souvenir photo!", // رکورد تازه ثبت شد. یه عکس یادگاری بگیر!
+  "1ngn5cn53d7": "Great! You shaved {1} seconds off your previous record; with one more shortcut you can do even better.", // عالی! {sec} ثانیه از رکورد قبلی کم کردی؛ با یه میان‌بر بیشتر هم می‌شه.
+  "1me107txsvq": "And the race is on!", // و مسابقه شروع شد!
+  "uvx8dv9pih": "The runners are off! Let's see who wins today.", // دونده‌ها راه افتادن! ببینیم امروز کی اول می‌شه.
+  "1dgf4kj7xen": "Three, two, one... go!", // سه، دو، یک... بریم!
+  "1bdhcsmpo3b": "There's the whistle; the race has begun!", // صدای سوت اومد؛ مسابقه آغاز شد!
+  "1ea8eg5r6zo": "Everyone on the rooftops! The race is on.", // همه روی پشت‌بوم‌ها! مسابقه شروع شد.
+  "1unulf4qo2d": "Breath held; {1} runners ready to fly!", // نفس‌ها حبس شده؛ {n} دونده آمادهٔ پروازن!
+  "20vac22p1pe": "A stormy start! Today's course is a real challenge.", // شروع طوفانی! مسیر امروز حسابی پرچالشه.
+  "2foz0kq52gb": "And they're off! What an energetic start.", // و رفتن! چه شروع پرانرژی‌ای.
+  "29euhse0tcg": "The start line is behind us; now it's time to run!", // خط شروع پشت سر موند؛ حالا وقت دویدنه!
+  "1tz4wn2ugae": "We've reached the end of the course!", // رسیدیم به آخر مسیر!
+  "tqc06e47zw": "The finish line is in sight!", // خط پایان دیده می‌شه!
+  "1etqf6a48j6": "Only a few meters to go!", // فقط چند متر دیگه مونده!
+  "qb4iab39db": "The final jumps! Anything can happen.", // آخرین پرش‌ها! هر چیزی ممکنه.
+  "1lk8czede42": "Everyone's holding their breath; the finish is close!", // نفس‌ها بند اومده؛ چیزی تا پایان نمونده!
+  "10hb78iwy8z": "{1} meters to the finish!", // {n} متر تا خط پایان!
+  "2fpvogorqzm": "Now it's time to finish this!", // حالا وقت تموم کردنه!
+  "b8oxq7ztt": "The last steps! Who gets there first?", // قدم‌های آخر! کی اول می‌رسه؟
+  "1fqm4z7hc6b": "The level's giant has appeared!", // غول مرحله ظاهر شد!
+  "r5j7crujjf": "Watch out! The giant is awake.", // حواس‌تون باشه! غول بیدار شده.
+  "2f58vry228z": "The battle with the giant has begun!", // نبرد با غول شروع شد!
+  "1lunr5ki6qy": "The ground is shaking... the giant is here!", // زمین داره می‌لرزه... غول اومد!
+  "1iqxlaatxo9": "Just one more step to beat the giant!", // فقط یه قدم دیگه تا شکست غول!
+  "nhky3foht4": "This giant is no joke!", // این غول شوخی نداره!
+  "1v2z5q2mu9n": "Overdrive! Nobody can stop them now!", // اوردرایو! دیگه کسی جلودارش نیست!
+  "gnsaxm9dd6": "New record!", // رکورد جدید!
+  "1kcoyjz3uz0": "History made! A {1}-second record is set.", // تاریخ‌سازی! رکورد {n} ثانیه‌ای ثبت شد.
+  "2w9nxfwy2f": "The fastest time ever!", // سریع‌ترین زمان تا امروز!
+  "e70ls2b0ju": "A new record for the history books!", // یه رکورد تازه برای تاریخ!
+  "iwwxp9rtds": "Low gravity", // جاذبهٔ کم
+  "idpv929h2o": "Jumps are higher and landings softer.", // پرش‌ها بلندتر و فرودها نرم‌تر می‌شوند.
+  "1gw564qmdil": "Extra time", // زمان اضافه
+  "17k4c39ldsk": "You get more time to finish the course; good for practice.", // وقت بیشتری برای تمام کردن مسیر داری؛ مناسب تمرین.
+  "3alqbdd0bs": "Giant", // غول‌پیکر
+  "21q4btk86ns": "The runner gets bigger and the platforms feel tighter.", // دونده بزرگ‌تر می‌شود و سکوها تنگ‌تر به نظر می‌رسند.
+  "1tgn6zgp2uh": "Dark night", // شب تاریک
+  "1kxqz3hi89w": "Everything is dark and only the course lights show the way.", // همه‌جا تاریک است و فقط نورهای مسیر راه را نشان می‌دهند.
+  "2bvtzubrwri": "Thick fog", // مه غلیظ
+  "26b4ec30ntj": "Visibility drops; you have to read the course up close.", // دید کم می‌شود؛ مسیر را باید از نزدیک بشناسی.
+  "iankkt4ueu": "Mirror", // آینه
+  "df2pvpfhez": "The course is flipped; left is right and right is left!", // مسیر برعکس می‌شود؛ چپ راست است و راست چپ!
+  "1xfqqxf885": "Fast forward", // دور تند
+  "f58inhojay": "Everything moves faster; you too!", // همه‌چیز سریع‌تر حرکت می‌کند؛ تو هم!
+  "hwsguch0ct": "Jetpack", // جت‌پک
+  "go12e2a3fl": "Fly for up to 3 seconds and cross the gaps.", // تا ۳ ثانیه پرواز کن و از روی دره‌ها رد شو.
+  "1syzlc40vw7": "Shield", // سپر
+  "xv53hefh0e": "Saves you once from a fall or a hit.", // یک بار از سقوط یا ضربه نجاتت می‌دهد.
+  "1b7m6howe7f": "Double coins", // سکهٔ دوبرابر
+  "1hmdqyr4xr4": "For 15 seconds every coin counts twice.", // تا ۱۵ ثانیه هر سکه دو تا حساب می‌شود.
+  "17352az0qhx": "Magnet", // آهنربا
+  "wd5ucd5kjn": "For 15 seconds nearby coins fly to you on their own.", // تا ۱۵ ثانیه سکه‌های اطراف خودشان به سمتت می‌آیند.
+  "ztlmcn0uzd": "Spring shoes", // کفش فنری
+  "21zwbrqztl9": "For 5 seconds your jumps get much higher.", // تا ۵ ثانیه پرش‌هایت خیلی بلندتر می‌شود.
+  "guiqwx7qyq": "Bronze", // برنز
+  "aw6cx5mwgo": "Duel", // دوئل
+  "mz2dtac09p": "A one-on-one race against one rival on one course; only one wins.", // مسابقهٔ تن‌به‌تن با یک رقیب روی یک مسیر؛ فقط یک نفر می‌برد.
+  "1y34o7rthy1": "Two players", // دونفره
+  "n0yr7zeoh1": "Two players on one device; the screen splits and each runs their own course.", // دو بازیکن روی یک دستگاه؛ صفحه نصف می‌شود و هر کس مسیر خودش را می‌رود.
+  "1g5vm29tm4b": "Chase", // تعقیب
+  "27cun6bdl08": "A chaser is after you; reach the finish before it catches you.", // یک تعقیب‌گر دنبالت است؛ قبل از این‌که بگیردت به خط پایان برس.
+  "apg4797l51": "This time you're the hunter; catch everyone before they reach the finish.", // این بار تو تعقیب‌گری؛ قبل از رسیدن بقیه به خط پایان، همه را بگیر.
+  "1jyxqip4p14": "Knockout", // حذفی
+  "1xsb0ulzkvy": "Each round the last runner is eliminated until only one champion is left.", // در هر دور آخرین نفر حذف می‌شود تا فقط یک قهرمان بماند.
+  "126r510nste": "Endless tower", // برج بی‌پایان
+  "27c5lasbtge": "Climb the tower as high as you can; every floor is harder than the last.", // تا جایی که می‌توانی از برج بالا برو؛ هر طبقه از قبلی سخت‌تر است.
+  "1tj5ld9magp": "jump pads", // سکوهای پرشی
+  "df4ok0hid4": "stairs", // پله‌ها
+  "5gd75t5ro3": "pillars", // ستون‌ها
+  "21w3juzevsg": "turns", // پیچ‌ها
+  "zcbvtf4zsj": "moving platforms", // سکوهای متحرک
+  "1gsbj4sswch": "narrow beams", // تیرهای باریک
+  "2gaoyzsv1kq": "shuttle platforms", // سکوهای رفت‌وبرگشتی
+  "11vw2kj1rxk": "crumbling platforms", // سکوهای فروریز
+  "1qdpxefi5gq": "elevators", // آسانسورها
+  "m7ak9bx0xv": "springs", // فنرها
+  "14ti8tih7l4": "slide bars", // میله‌های سُر
+  "1vrabwove6": "wall-run", // دیواردوی
+  "271zagqij81": "spinning sweepers", // جاروهای چرخان
+  "2ci9n733wp8": "conveyor belts", // نوار نقاله
+  "1k3a2caewej": "lasers", // لیزرها
+  "2bvrwu091tb": "blinking platforms", // سکوهای چشمک‌زن
+  "1tdx6roir99": "hammers", // چکش‌ها
+  "iv36vz8e7r": "spinning platforms", // سکوهای چرخان
+  "1qacl2gfnam": "icy platforms", // سکوهای یخی
+  "2fq5rmv9mlb": "mixed corridor", // دالان ترکیبی
+  "1d2dzriw9wa": "low obstacles", // موانع کوتاه
+  "11aanxs6kgg": "hanging ledges", // لبه‌های آویزان
+  "1frw3frg7gp": "swing bars", // میله‌های تاب
+  "7utlrahlh1": "ziplines", // زیپ‌لاین
+  "29kvjn1tqqu": "first", // اولین
+  "9894jlvjls": "second", // دومین
+  "1wh2dnkqo8w": "third", // سومین
+  "dy0dbcliby": "fourth", // چهارمین
+  "77724gntya": "fifth", // پنجمین
+  "7oe9qjp6a0": "sixth", // ششمین
+  "1pllff0xit1": "seventh", // هفتمین
+  "1p3h6jaquzj": "eighth", // هشتمین
+  "1qkbbgk6px4": "ninth", // نهمین
+  "9oo8xa8z8e": "tenth", // دهمین
+  "dnd83njfxz": "Easy", // آسان
+  "1kko8hu6c49": "Hard", // سخت
+  "1vpjout6dgy": "Hellish", // جهنمی
+  "13ttngsklvp": "Persian", // ایرانی
+  "1qlbt27r0zq": "Dome", // گنبد
+  "1d8cciuc7yj": "Tile", // کاشی
+  "elrx0pqz28": "Turquoise", // فیروزه
+  "z07o6rger9": "Isfahan", // اصفهان
+  "18zy15db9iv": "Windcatcher", // بادگیر
+  "3sv1tzuud5": "Yazd", // یزد
+  "1j8tpfsta2": "Adobe", // کاهگل
+  "2gbcjcdkp2b": "A hard night course with lots of lasers and wall-runs", // یه مسیر شبانهٔ سخت با کلی لیزر و دیواردوی
+  "12f2u21epmn": "A calm beach course with ziplines", // مسیر آروم ساحلی با زیپ‌لاین
+  "2009rg68g9a": "A long ice tower with slippery platforms", // برج یخی طولانی با سکوهای لغزنده
+  "1deuhphyw7v": "A night ninja run in the neon city", // نینجای شبانه توی شهر نئونی
+  "e9q1mrjogn": "An amusement park full of springs and spinning platforms", // شهربازی پر از فنر و سکوی چرخان
+  "1p8sp36s7q4": "An ancient desert temple with hammers", // معبد باستانی کویر با چکش
+  "4s5s3clr7z": "A short practice run for beginners", // تمرین کوتاه برای مبتدی‌ها
+  "zef2kyu5pz": "A very hard, short volcano", // آتشفشان خیلی سخت و کوتاه
+  "1c5etknp2z5": "Wave", // دست
+  "17i1kwas5gx": "Taunt", // کری
+  "1hbfk5gcmgh": "Cheer", // هورا
+  "1a8pdm2j7k3": "Cry", // گریه
+  "1zzvhes75k": "Wave accepted, but I won't back down!", // دست تکون دادن قبول، ولی کم نمیارم!
+  "spnncp9de1": "Hiii! Welcome 😊", // سلااام! خوش اومدی 😊
+  "14vozh31pks": "Hi, how are you?", // سلام، چطوری؟
+  "22s791uipke": "Hi! My hand's tired from falling so much 😂", // سلام! دستم خسته شد از بس افتادم 😂
+  "5new23mzjp": "Hello! Got any pizza? 🍕", // هِلو! پیتزا داری؟ 🍕
+  "98iyost3k4": "I know, I was amazing 😏", // می‌دونم، عالی بودم 😏
+  "28y1tw6hofz": "Wow, thank you! 🙏", // وای ممنون! 🙏
+  "ojdlpvv02j": "Are you clapping for my falls? 😂", // برای افتادنام دست می‌زنی؟ 😂
+  "15bmm7btrmc": "Clap clap! I can do it too 👏", // دست‌دست! منم بلدم 👏
+  "1guviiarkkz": "Sure, laugh, until you come first 😂", // آره بخند، تا وقتی اول نشدی 😂
+  "1dhhj31vxv0": "Nice laugh, but the win is mine", // خنده‌ت قشنگه، ولی برد مال منه
+  "if6nmj1lj9": "Haha, what happened? 😄", // خخخ چی شد مگه؟ 😄
+  "16v48fqbbvg": "Hahaha I'm laughing at myself too 😂", // خخخخ منم دارم به خودم می‌خندم 😂
+  "1hai1sz5u6r": "Laughing at me? Fair enough 😂", // به من می‌خندی؟ حق داری 😂
+  "1uckd1jfz8u": "Ooh, someone's getting cocky! 🔥", // اوه اوه، یکی جوگیر شده! 🔥
+  "1w0mk79ag": "Fine, we'll talk at the finish line", // باشه، تو خط پایان حرف می‌زنیم
+  "1x25mg082l3": "Competition is good, but with friendship 😊", // رقابت خوبه، ولی با رفاقت 😊
+  "6i9sorcy5g": "Okay champ, let's see you run 😄", // باشه قهرمان، بدو ببینم 😄
+  "r2dlu0vlc1": "Trying to scare me? I fall all by myself 😂", // منو می‌ترسونی؟ من خودم می‌افتم 😂
+  "ldl9c85ait": "Don't trash-talk, I'll fall and get sad 😅", // کری نخون، می‌افتم ناراحت می‌شم 😅
+  "2c5x3866z7o": "Okay okay, I love you too... but I'm winning 😎", // باشه باشه، منم دوستت دارم... ولی می‌برم 😎
+  "25sogjujz50": "Heart accepted, but no points from me!", // قلب قبول، ولی امتیاز نمی‌دم!
+  "11xkinebras": "Aww, so sweet! 🌸", // وای چه مهربون! 🌸
+  "280i3p07mgh": "Oh, fell in love with my jumps? 😂❤️", // اوه، عاشق پرش‌های من شدی؟ 😂❤️
+  "1pfkm02gh9e": "Love you too, especially when you fall 😅", // منم دوستت دارم، مخصوصاً وقتی میفتی 😅
+  "1p31utbqfg3": "Save the party for when you beat me 😏", // جشن رو بذار برای وقتی منو بردی 😏
+  "7pcuxvx73z": "Hooray for me! 🎉", // هورا برای من! 🎉
+  "18gsvamd95l": "Hoorayyy! 🎉", // هوراااا! 🎉
+  "1w1zrccuz57": "A party? Is there cake too? 🎂", // جشن؟ کیک هم داریم؟ 🎂
+  "r8z2ndxtb9": "Hooray! I'm still alive 😂", // هورا! من هنوز زنده‌م 😂
+  "228cd2wca8u": "Your tears are pretty, but they won't win races", // اشک‌هات قشنگه، ولی برد نمیاره
+  "28sa7p8mpww": "Don't be sad, dear, next time will be better 💪", // ناراحت نباش عزیزم، دفعهٔ بعد بهتر می‌شه 💪
+  "1phs8anprcc": "Let's cry together 😭😂", // بیا با هم گریه کنیم 😭😂
+  "2besirif9t6": "I feel like that every day 😂", // منم هر روز همین حالو دارم 😂
+  "17ia2e8jx5x": "Mutual respect, rival 🫡", // احترام متقابل، رقیب 🫡
+  "1xvq99zvige": "To the future champion? No, to me 😎", // به قهرمان آینده؟ نه، به خودم 😎
+  "m84rb5zdv4": "Respect! 🫡", // احترام! 🫡
+  "1rzc74zo15v": "Yes sir! 🫡😂", // بله قربان! 🫡😂
+  "1k2rqy3h9zl": "Attention! ...but I fell again 😂", // خبردار! ...ولی باز افتادم 😂
+  "1mp6znmxb75": "Best friend", // رفیق صمیمی
+  "1thkez6d0p5": "Friend", // رفیق
+  "1v3qxnah0s7": "Acquaintance", // آشنا
+  "kqrd60g4qv": "Rival", // رقیب
+  "200iknew5yh": "Fierce rival", // رقیب سرسخت
+  "16xq0ad6tws": "the course", // مسیر
+  "1dc643416yt": "✍️ Course from text", // ✍️ مسیر از روی متن
+  "1bmvd4f1bfm": "✍️ Course by text", // ✍️ مسیر با متن
+  "1nu1jurpbel": "Course description", // توضیح مسیر
+  "webhd0m7b8": "Mode", // حالت
+  "16jqpwyxp0l": "✨ Build", // ✨ بساز
+  "1mj1k5a2mga": "sets up the generator", // تنظیمات سازنده را می‌چیند
+  "ea1x95k2fx": "It's built from keywords (for full understanding of your text, open the game inside Claude or add an API key)", // از روی کلمه‌های کلیدی ساخته می‌شود (برای فهم کامل متن، بازی را داخل Claude باز کن یا کلید API بگذار)
+  "xjwd6ixv84": "course solver", // حل‌کنندهٔ مسیر
+  "hb4fnz83f8": "test-runs it with real physics.", // با فیزیک واقعی امتحانش می‌کند.
+  "1a9sf9t5rct": "From text", // از روی متن
+  "ecol6gevb5": "First write a few words about your course; for example, tap one of the samples.", // اول چند کلمه دربارهٔ مسیرت بنویس؛ مثلاً یکی از نمونه‌ها را بزن.
+  "27va2e82yqk": "Claude is designing the course", // Claude داره مسیر رو طراحی می‌کنه
+  "1irw9gpfozr": "Build the course and test it with the solver", // ساختن مسیر و امتحان با حل‌کننده
+  "g85uwofn5w": "Couldn't build this course; try another description.", // ساختن این مسیر نشد؛ یه توضیح دیگه امتحان کن.
+  "r19qil6a63": "✨ Designed by Claude", // ✨ طراحی Claude
+  "rq6iocrm1z": ", with a few helper platforms", // ، با چند سکوی کمکی
+  "78vgyu79au": "📏 {} sections, {} checkpoints", // 📏 {#} بخش، {#} پرچم
+  "10k387yb8kx": "⏱️ Author time {}", // ⏱️ زمان سازنده {#}
+  "gd2h9in4as": "▶ Play", // ▶ بازی کن
+  "16c9xpc7wqk": "🎲 Another version", // 🎲 یه نسخهٔ دیگه
+  "6tis13fr7a": "Build a new version", // ساختن نسخهٔ تازه
+  "22qwbjjnhnp": "Text course", // مسیر متنی
+  "1sbpq9s608f": "🤝 Rivals", // 🤝 رقبا
+  "stregll7p2": "Today", // امروز
+  "uu14er7wp2": "Yesterday", // دیروز
+  "2gmnrhn3619": "{} days ago", // {#} روز پیش
+  "srmyvk7l8k": "Each rival remembers their races with you and brings them up in chat. Friendly messages build friendship; trash talk and winning streaks heat up the rivalry.", // هر رقیب نتیجهٔ مسابقه‌هایش با تو را یادش می‌ماند و در چت به آن اشاره می‌کند. پیام دوستانه رفاقت را بیشتر می‌کند؛ کری خواندن و بردهای پیاپی رقابت را داغ‌تر.
+  "1djw47ml28h": "Rival memory is turned off in “Settings ← Lab ← Lasting rivals”.", // حافظهٔ رقبا در «تنظیمات ← آزمایشگاه ← رقیب همیشگی» خاموش است.
+  "jqidq1uqoe": "🔥 {} wins in a row for you", // 🔥 {#} برد پیاپی تو
+  "1inrtq6nqb7": "You won", // تو بردی
+  "22amy26fllh": "Your wins", // برد تو
+  "8r5dowspz1": "Last:", // آخرین:
+  "1j6z7oxgwxf": "You haven't raced each other yet.", // هنوز با هم مسابقه نداده‌اید.
+  "1qg9tz8r0j4": "🤝 Friend", // 🤝 رفیق
+  "29yb8yog3eo": "Rival 😤", // رقیب 😤
+  "woul2na075": "Relationship score: {}", // امتیاز رابطه: {#}
+  "252pi39w5h5": "The coach is comparing your run with the solver's route", // مربی داره اجرات رو با مسیر حل‌کننده مقایسه می‌کنه
+  "1gncqkfyijk": "Claude's tip", // نکتهٔ Claude
+  "1d3xsh83esa": "Emote wheel", // چرخهٔ شکلک
+  "iob0pmt07s": "Emote", // شکلک
+  "uct6leik2g": "Emote (T)", // شکلک (T)
+  "1c938o9nfa1": "🔊 Reading aloud…", // 🔊 در حال خواندن…
+  "2aaa2gjivhn": "Stop reading", // توقف خواندن
+  "1hhm95iqc77": "⏹ Mute", // ⏹ ساکت
+  "1pgkh58qb4n": "Voice is on; I'll read the others' messages and the race commentary.", // صدا روشن شد؛ پیام بچه‌ها و گزارش مسابقه رو می‌خونم.
+  "kn1vatqyzj": "Say a message by voice", // گفتن پیام با صدا
+  "22xy5ruykp7": "Turn off reading aloud", // خاموش کردن خواندن با صدا
+  "wya9mwfifh": "Turn on reading aloud", // روشن کردن خواندن با صدا
+  "1ve6im1qnck": "Persian isn't supported; tap 🎤 again to try with the device language.", // فارسی پشتیبانی نشد؛ دوباره روی 🎤 بزن تا با زبان دستگاه امتحان کنم.
+  "bwpgtyhqmd": "Voice messages aren't available here.", // گفتن پیام با صدا این‌جا در دسترس نیست.
+  "bad9mmjvsh": "Microphone permission wasn't granted.", // اجازهٔ میکروفون داده نشد.
+  "yaqd2ltisg": "The microphone is busy right now; try again in a moment.", // میکروفون فعلاً مشغوله؛ چند لحظه بعد دوباره امتحان کن.
+  "rwimtyted9": "👻 Ghosts", // 👻 روح‌ها
+  "8j4nup84a2": "This ghost belongs to another version of this course; race without the ghost.", // این روح مال نسخهٔ دیگری از این مسیر است؛ بدون روح مسابقه بده.
+  "2fjtkmuqzfu": "Your ghost", // روح تو
+  "2brxrha8now": "🏁 Race my own ghost", // 🏁 مسابقه با روح خودم
+  "1muls12o9oj": "📤 Ghost code", // 📤 کد روح
+  "p8gu4brebn": "There's no ghost for this course.", // روحی برای این مسیر نیست.
+  "20drgdslscu": "📤 Ghost code ready; send it to a friend.", // 📤 کد روح آماده شد؛ برای دوستت بفرست.
+  "leil7tka6f": "Couldn't copy; try again.", // کپی نشد؛ دوباره امتحان کن.
+  "1aqfn400icp": "The ghost code isn't valid.", // کد روح معتبر نیست.
+  "1u3p8g0diz6": "Friend", // دوست
+  "24hgkgkrgx3": "⚓ This course has a grapple section and you haven't bought the grapple yet.", // ⚓ این مسیر بخش قلاب دارد و تو هنوز قلاب نخریده‌ای.
+  "xelt7ipv5m": "A ghost is the recording of your best run, running translucent beside you. After each race, run the same course again with “🏁 Race my own ghost”, or send the “📤 Ghost code” to a friend.", // روح، اجرای ثبت‌شدهٔ بهترین رکورد توست که نیمه‌شفاف کنارت می‌دود. بعد از هر مسابقه با «🏁 مسابقه با روح خودم» همان مسیر را دوباره برو، یا «📤 کد روح» را برای دوستت بفرست.
+  "23mnxp2cdww": "Your friend's ghost code", // کد روح دوستت
+  "hmubxqb28t": "🏁 Race my friend's ghost", // 🏁 مسابقه با روح دوستم
+  "2dmzg601mkz": "Ghost code", // کد روح
+  "1h0a8aepqe7": "Reading the code…", // در حال خواندن کد…
+  "1uh5jgonbrb": "You don't have a ghost yet; finish a race.", // هنوز روحی نداری؛ یک مسابقه را تمام کن.
+  "10euysk94vm": "Custom level", // مرحلهٔ سفارشی
+  "22cdq66688i": "🏁 Race", // 🏁 مسابقه
+  "m7omxzxrj0": "This ghost is corrupted.", // این روح خراب شده است.
+  "xj4zk3af20": "🗑️ Delete", // 🗑️ حذف
+  "bkte5315gr": "Delete ghost", // حذف روح
+  "1pttw3wiho5": "Delete this ghost forever?", // این روح برای همیشه پاک شود؟
+  "eic109yws": "🎬 Cinematic", // 🎬 سینمایی
+  "180yagnrlzu": "🏃 Follow", // 🏃 دنبال
+  "1o4f8f9tou1": "↔️ Side", // ↔️ کنار
+  "nc4ee4n3v": "⬆️ Low", // ⬆️ پایین
+  "fwylrgdoxv": "🚁 Drone", // 🚁 پهپاد
+  "83iyvfoyky": "✋ Free", // ✋ آزاد
+  "18s3aov3hl5": "Follow cam", // دنبال‌کننده
+  "1z36ujybmz8": "Side of the course", // کنار مسیر
+  "29vc5vjz2m5": "Low angle", // زاویهٔ پایین
+  "136lcd2cfru": "Tripod", // سه‌پایه
+  "22w9mahrbzt": "Free", // آزاد
+  "ihiykj78jk": "🎬 Replay", // 🎬 بازپخش
+  "vvrbttersp": "📸 Photo", // 📸 عکس
+  "2fbl6gp1y32": "Replay time", // زمان بازپخش
+  "jeaizo9bt6": "Play or pause", // پخش یا مکث
+  "c81sc1kjkv": "Camera", // دوربین
+  "1e1pyt2lmze": "No filter", // بدون فیلتر
+  "1obzd3mvkdo": "🌅 Warm", // 🌅 گرم
+  "1fiq1w8jx6q": "❄️ Cool", // ❄️ سرد
+  "1bicnac47n4": "🎞️ Black & white", // 🎞️ سیاه‌وسفید
+  "1zxdtmebz0m": "📜 Vintage", // 📜 قدیمی
+  "r6zsn7wvw3": "🌈 Vivid", // 🌈 پرشور
+  "19puzyd16h0": "☁️ Dreamy", // ☁️ رؤیایی
+  "qwab1eeggh": "No pose", // بدون ژست
+  "1w6drsnfked": "👋 Wave", // 👋 دست تکان
+  "179ajdw1b08": "💃 Dance 1", // 💃 رقص ۱
+  "1qxc3felmba": "🕺 Dance 2", // 🕺 رقص ۲
+  "banm3c9ot0": "👏 Clap", // 👏 دست زدن
+  "y3mwxaqykj": "😂 Laugh", // 😂 خنده
+  "17crosc4mfw": "😜 Taunt", // 😜 کُری
+  "6fcm9poowu": "🫡 Salute", // 🫡 احترام
+  "qkiqu1zyak": "💪 Flex", // 💪 بازو
+  "1dknkcvqxxo": "🫶 Heart", // 🫶 قلب
+  "41x1k9uyyb": "😢 Cry", // 😢 گریه
+  "23ozt7v5ls5": "🌀 Spin", // 🌀 چرخش
+  "rmvoh1wfwb": "🪑 Sit", // 🪑 نشستن
+  "cvm85jgsg8": "🙇 Bow", // 🙇 تعظیم
+  "28yjvkqbbr3": "🙌 Cheer", // 🙌 هورا
+  "43208lc1wd": "Couldn't save the photo.", // ذخیرهٔ عکس ممکن نشد.
+  "24o4qd5x8yj": "📸 Photo saved to the gallery", // 📸 عکس در گالری ذخیره شد
+  "1i9u5p3uc66": "📸 Photo saved", // 📸 عکس ذخیره شد
+  "1uihitjnrj6": "Drag: orbit the runner · Two fingers: zoom and pan", // بکش: چرخش دور دونده · دو انگشت: زوم و جابه‌جایی
+  "1ohdq298l0o": "Drag: orbit · Mouse wheel: zoom · Right-click or WASD: pan", // کشیدن: چرخش · چرخ موس: زوم · کلیک راست یا WASD: جابه‌جایی
+  "8jh5z0vpdj": "📸 Photo mode", // 📸 حالت عکاسی
+  "20t1snzi4pd": "🎨 Filter", // 🎨 فیلتر
+  "15eu502o140": "🕺 Pose", // 🕺 ژست
+  "2ab95w0ak5v": "↕️ Height", // ↕️ ارتفاع
+  "riwzqcw9cr": "🏷️ Badge", // 🏷️ نشان
+  "113yw4clja7": "✕ Exit", // ✕ خروج
+  "2fajfhr8r3x": "Camera height", // ارتفاع دوربین
+  "vp68yx7wg5": "🏷️ Badge ✓", // 🏷️ نشان ✓
+  "q8a8uf4mum": "🏷️ No badge", // 🏷️ بی‌نشان
+  "1tbthj3qetn": "🛠️ Builder", // 🛠️ سازنده
+  "10zxbo3t6ns": "✏️ Back to the editor", // ✏️ بازگشت به ویرایشگر
+  "2ayyh9ruuo5": "⚓ Grapple temporarily enabled for this level", // ⚓ قلاب برای این مرحله موقتاً فعال شد
+  "hh9518zwh3": "🛠️ My levels", // 🛠️ مراحل من
+  "9lzivo7zg7": "➕ Build a new level", // ➕ ساخت مرحلهٔ جدید
+  "1uu2wuou2hw": "📥 Import code", // 📥 وارد کردن کد
+  "2e1bjyi8cd2": "Unsaved work from last time", // کار ذخیره‌نشده از دفعهٔ قبل
+  "16t7b778xt3": "✏️ Continue building", // ✏️ ادامهٔ ساخت
+  "27wgyacgabh": "🗑 Discard", // 🗑 دور انداختن
+  "33y5ww7i6q": "Build your own course with platforms, obstacles, grapples, power-ups and checkpoints; rivals run it too. A level that real physics proves", // مسیر خودت را با سکو، مانع، قلاب، قدرت و پرچم بساز؛ رقبا هم همان را می‌دوند. مرحله‌ای که با فیزیک واقعی
+  "6twe84ctt8": "beatable", // قابل رد شدن
+  "3is53po6bz": "can be sent to your friends as a text code. (Up to {} levels)", // باشد را می‌توانی با کد متنی برای دوستانت بفرستی. (حداکثر {#} مرحله)
+  "b15es2hmzl": "Describe the course you want: scene, difficulty, length, night or day, and obstacles.", // بنویس چه مسیری می‌خواهی؛ محیط، سختی، طول، شب یا روز و مانع‌ها.
+  "159jv4c38ef": "sets up the generator, and before showing it the", // تنظیمات سازنده را می‌چیند و قبل از نمایش،
+  "7z19hk29we": "Describe the course you want: scene, difficulty, length, night or day, and obstacles. It's built from keywords (for full understanding of your text, open the game inside Claude or add an API key), and before showing it the", // بنویس چه مسیری می‌خواهی؛ محیط، سختی، طول، شب یا روز و مانع‌ها. از روی کلمه‌های کلیدی ساخته می‌شود (برای فهم کامل متن، بازی را داخل Claude باز کن یا کلید API بگذار) و قبل از نمایش،
+  "c0jrcrtgjs": "You haven't built a level yet.", // هنوز مرحله‌ای نساخته‌ای.
+  "235l2lednwy": "Start with “Build a new level” or import a friend's level code.", // با «ساخت مرحلهٔ جدید» شروع کن یا کد مرحلهٔ یک دوست را وارد کن.
+  "29pkulsswvy": "✓ Beatable", // ✓ قابل رد شدن
+  "1yj6zkpuf9m": "Draft", // پیش‌نویس
+  "kl7vvwju98": "Best time: {} ·", // بهترین زمان: {#} ·
+  "2a1ve32102y": "▶ Play", // ▶ بازی
+  "1svalgcqkvt": "✏️ Edit", // ✏️ ویرایش
+  "23i4t8lx16q": "Edit", // ویرایش
+  "146wpp9myek": "🔗 Code", // 🔗 کد
+  "1xz2sir7jhu": "Share code", // کد اشتراک
+  "1bapboo4n9d": "✎ Name", // ✎ نام
+  "24ada3po582": "Rename", // تغییر نام
+  "6173viwcl3": "Delete", // حذف
+  "2bahdqrgpjj": "Not beatable yet", // هنوز قابل رد شدن نیست
+  "1eu1cbi8yas": "The builder hasn't verified this level; some jumps may be impossible. Play anyway?", // سازنده این مرحله را تأیید نکرده؛ شاید بعضی پرش‌ها ممکن نباشند. باز هم بازی می‌کنی؟
+  "196j74y2wu7": "Delete level", // حذف مرحله
+  "29uc6zofj6l": "Level name", // نام مرحله
+  "7hlfwf3q71": "Rename level", // تغییر نام مرحله
+  "2fmiek4l52w": "Save", // ذخیره
+  "1ljpkrjfbpt": "Never mind", // بی‌خیال
+  "tn3v0d4pbk": "Level code", // کد مرحله
+  "2ax9zc3u2es": "Import level code", // وارد کردن کد مرحله
+  "23zs6balnx9": "Paste the code your friend sent here.", // کدی که دوستت فرستاده را اینجا بچسبان.
+  "d7qeddrcce": "📥 Import", // 📥 وارد کن
+  "n2r89yc9wm": "Close", // بستن
+  "dcfhzw5ugp": "This code isn't valid; copy it completely and unchanged.", // این کد معتبر نیست؛ کامل و بدون تغییر کپی‌اش کن.
+  "ql1p3eoxy1": "There's room for at most {} levels; delete one first.", // حداکثر {#} مرحله جا دارد؛ اول یکی را پاک کن.
+  "2765f2h9eee": "Friend's level", // مرحلهٔ دوست
+  "eniuuh5jd2": "Make the level beatable first (green tick), then send its code.", // اول مرحله را قابل رد شدن کن (تیک سبز)، بعد کدش را بفرست.
+  "5v896qg8xu": "Level share code", // کد اشتراک مرحله
+  "1wlbhtkfw7a": "📋 Copy", // 📋 کپی
+  "22tnio1xmhv": "Code copied ✓", // کد کپی شد ✓
+  "2g8nica7yme": "Couldn't copy; select the code and copy it", // کپی نشد؛ کد را انتخاب و کپی کن
+  "1hf9q3f943a": "📤 Share", // 📤 اشتراک
+  "2a4hfp7pfed": "My level {}", // مرحلهٔ من {#}
+  "gcj631w5es": "Pick a piece from the bottom bar and tap the scene. Drag pieces to move them; use two fingers (or right-click and the mouse wheel) to turn and zoom the camera.", // از نوار پایین یک قطعه انتخاب کن و روی صحنه بزن. قطعه‌ها را با کشیدن جابه‌جا کن؛ با دو انگشت (یا کلیک راست و چرخ موس) دوربین را بچرخان و زوم کن.
+  "1qydjjg7epx": "Leave the builder", // خروج از سازنده
+  "109dq3op8lp": "Your changes aren't saved and will be lost. Leave anyway?", // تغییرات ذخیره نشده‌اند و از دست می‌روند. خارج می‌شوی؟
+  "1te09kaku96": "The red parts can't be passed with real physics. Test it anyway?", // بخش‌های قرمز با فیزیک واقعی رد نمی‌شوند. باز هم امتحانش می‌کنی؟
+  "rpzx2fwj92": "🧪 Builder test run — no coins are awarded. Author time (estimate): {}", // 🧪 اجرای آزمایشی سازنده — سکه‌ای داده نمی‌شود. زمان سازنده (تخمین): {#}
+  "vx2mipa0ox": "🏁 Your best time on this level: {}", // 🏁 بهترین زمانت در این مرحله: {#}
+  "1yxjalql94d": "🎉 New record on this level!", // 🎉 رکورد تازه در این مرحله!
+  "23rfekdh4p2": "✏️ Edit this level", // ✏️ ویرایش این مرحله
+  "1zdj67bzbhp": "There's room for at most {} levels; delete one from “My levels”.", // حداکثر {#} مرحله جا دارد؛ از «مراحل من» یکی را پاک کن.
+  "uc4y7436q0": "💾 Saved · ✓ Beatable", // 💾 ذخیره شد · ✓ قابل رد شدن
+  "2754q8pckz9": "💾 Saved (draft; fix the red parts)", // 💾 ذخیره شد (پیش‌نویس؛ بخش‌های قرمز را درست کن)
+  "4cmk6jwzqw": "At most {} pieces per level", // حداکثر {#} قطعه در هر مرحله
+  "33zwsjbaol": "Level name, scene and difficulty", // نام، محیط و سختی مرحله
+  "20nkeic761p": "Beatable status", // وضعیت قابل رد شدن
+  "2dege6tfbgi": "Undo (Ctrl+Z)", // برگرداندن (Ctrl+Z)
+  "uxplr05mag": "Redo (Ctrl+Y)", // دوباره (Ctrl+Y)
+  "26owyahy81f": "Camera angle (top / tilted)", // زاویهٔ دوربین (بالا / کج)
+  "1icfbq309f1": "▶ Test", // ▶ تست
+  "7rdyfbnptg": "Test the level", // امتحان مرحله
+  "1opsioifwxr": "💾 Save", // 💾 ذخیره
+  "26vu6et3920": "Save to My levels", // ذخیره در مراحل من
+  "4xai86a8nr": "🔗 Share", // 🔗 اشتراک
+  "x2qrj8klrz": "Text code for friends", // کد متنی برای دوستان
+  "2byzmzppkv8": "Pieces", // قطعه‌ها
+  "21cknfd9nfr": "⚠ {} problems", // ⚠ {#} مشکل
+  "j5s9vmdo1x": "⏳ Checking…", // ⏳ بررسی…
+  "2bfu4kxda41": "✓ Every jump was tested with the player's real physics and can be made.", // ✓ همهٔ پرش‌ها با فیزیک واقعی بازیکن امتحان شدند و قابل رد شدن‌اند.
+  "1ayimiec5xz": "⏳ Checking the jumps…", // ⏳ در حال بررسی پرش‌ها…
+  "6hha8qvu30": "Tap a square platform", // روی یک سکوی چهارگوش بزن
+  "2b9oko9z13m": "Tap a platform or anywhere in the scene", // روی یک سکو یا هر جای صحنه بزن
+  "1qugncqszan": "Tap the scene to place it there", // روی صحنه بزن تا همان‌جا گذاشته شود
+  "17onic3pabc": "➕ After the selected piece", // ➕ بعد از قطعهٔ انتخابی
+  "hvvvomwsme": "Place after the selected piece", // گذاشتن بعد از قطعهٔ انتخابی
+  "zxba8ooisa": "Cancel", // لغو
+  "u3yjg94jn1": "Close help", // بستن راهنما
+  "19pcd9svkfe": "Higher (half a meter)", // بالاتر (نیم متر)
+  "ahj1wpbvif": "Lower (half a meter)", // پایین‌تر (نیم متر)
+  "xrllamp94l": "Rotate 15 degrees", // چرخش ۱۵ درجه
+  "bmevkgerg2": "Rotate 15 degrees back", // چرخش ۱۵ درجه برعکس
+  "1o7vlibqh76": "One step earlier on the course", // یک قدم زودتر در مسیر
+  "33c1a0bzh": "One step later on the course", // یک قدم دیرتر در مسیر
+  "1dc42d11lc3": "Copy (Ctrl+D)", // کپی (Ctrl+D)
+  "1tg2vm537fe": "Delete (Delete)", // حذف (Delete)
+  "116g3um229r": "Rival difficulty", // سختی رقبا
+  "1l6aiu888mf": "Rival speed and skill: {}%", // سرعت و مهارت رقبا: {#}٪
+  "c74veqvuv3": "Name, scene and difficulty", // نام، محیط و سختی
+  "mgruvb97ca": "Scene", // محیط
+  "29mtbwjkv5x": "Confirm", // تأیید
+  "1tmolu5ahn2": "{} m", // {#} متر
+  "umru1cub0v": "{} s", // {#} ثانیه
+  "zdf7xvbjwy": "Finish", // پایان
+  "1x952tgzwiw": "Platform", // سکو
+  "2evd94713ep": "Size", // اندازه
+  "28c87j49ig2": "Small", // کوچک
+  "mlii6wa6gx": "Tiny", // ریز
+  "1rmp326zh4h": "Narrow", // باریک
+  "4ovgyj3zsh": "Corridor", // راهرو
+  "7wvhlcpka7": "Large", // بزرگ
+  "1odjymr68k6": "Round pillar", // ستون گرد
+  "spcp9um6mw": "Moving", // متحرک
+  "24081wm13xi": "Direction", // جهت
+  "h0o8simtb0": "Left and right", // چپ و راست
+  "1v82h801r2w": "Forward and back", // جلو و عقب
+  "137vj95qg2e": "Up and down", // بالا و پایین
+  "ncfs8jvlbr": "Range", // دامنه
+  "18605uxnzds": "Period", // دوره
+  "98j96diugx": "Crumbling", // ریزان
+  "oj829b9dj6": "Blinking", // چشمک‌زن
+  "10kbx32c0y0": "Slow", // آرام
+  "1yyechshvjm": "Fast", // تند
+  "u66h163wfy": "Launcher", // پرتاب‌گر
+  "1npupz5ad4e": "Ice", // یخ
+  "1rxkvw47imz": "Length", // طول
+  "2e3xry1275g": "Short", // کوتاه
+  "i9z0tkpflt": "Long", // بلند
+  "a9v0iepj7f": "Checkpoint", // پرچم
+  "1tv44ssm4tb": "Laser", // لیزر
+  "12fu5e3f15a": "Type", // نوع
+  "ywsk0xwbjs": "Full wall", // دیوار کامل
+  "1z2lfcgfz0p": "Low (jump)", // پایین (بپر)
+  "26iahriexq2": "Rhythm", // ریتم
+  "20wwp3zmhnd": "Hammer", // چکش
+  "i9kylkgd52": "Speed", // سرعت
+  "hvhj22is82": "Slide bar", // میلهٔ سُر
+  "291952q0tlt": "Low obstacle", // مانع کوتاه
+  "29iy5lo66cp": "Height", // ارتفاع
+  "1pjrdizp6pk": "Swing bar", // میلهٔ تاب
+  "ugg2nb9gvl": "Zipline", // طناب
+  "242ibr6a88k": "Grapple", // قلاب
+  "1vrcuzozcjo": "Swing", // تاب‌خوردن
+  "5yajp217cv": "Pull", // کشیدن
+  "rfymbfevql": "Power-up", // قدرت
+  "qkt7nsbyyx": "Coin", // سکه
+  "d5d6vuxehi": "Count", // تعداد
+  "11apo5y9ott": "Untitled level", // مرحلهٔ بی‌نام
+  "1z3f3s1k4h6": "There must be a platform between two handholds; rivals can't get past this one.", // بین دو دستگیره باید یک سکو باشد؛ رقبا از این یکی رد نمی‌شوند.
+  "1nub7zviok9": "Bar swing", // تاب با میله
+  "2e0gq2abmdm": "Zipline slide", // سُر خوردن با طناب
+  "lu7hsh363": "Grapple throw", // قلاب انداختن
+  "2erxlw82t1x": "Launch", // پرتاب
+  "18zf5ycj3k3": "Jump", // پرش
+  "j60il7i1nv": "“Start”", // «شروع»
+  "154s31olvib": "“Finish”", // «پایان»
+  "21sis9sgb5l": "My level", // مرحلهٔ من
+  "3tptn4z1bu": "Chapter One: The Dark Tiles", // فصل یکم: کاشی‌های خاموش
+  "7kx50qv5nw": "Turquoise City", // فیروزه‌شهر
+  "9ezjvjways": "Narrator", // راوی
+  "3152ijh8ij": "Once upon a time the five cities of the land of Ouj glowed with a warm light, until the night the great Lamp of Ouj shattered into five embers and everything went dark.", // روزگاری پنج شهر سرزمین اوج با نوری گرم می‌درخشیدند؛ تا شبی که چراغ بزرگ اوج به پنج اخگر شکست و همه‌جا خاموش شد.
+  "1dxjprbiz11": "In Turquoise City the tiled domes no longer shine, and the pigeons have lost their way home.", // در فیروزه‌شهر، گنبدهای کاشی دیگر برق نمی‌زنند و کبوترها راه خانه را گم کرده‌اند.
+  "2g9itflg3jd": "The first ember is on top of the city's tallest dome. If I run across the rooftops, I'll reach it before sunset!", // اخگر اول بالای بلندترین گنبد شهر است. اگر از روی بام‌ها بدوم، پیش از غروب به آن می‌رسم!
+  "2agjnrq88s": "You? In those worn-out shoes? I'll reach that dome before you, and everyone will learn my name.", // تو؟ با این کفش‌های کهنه؟ من زودتر از تو به آن گنبد می‌رسم و همه اسمم را یاد می‌گیرند.
+  "ks7y4y492c": "Race accepted! But remember, what matters is bringing the light back to the city.", // مسابقه قبول! ولی یادت باشد، مهم این است که نور به شهر برگردد.
+  "2dq3fojuxjq": "The sunset breeze smells of rosewater. Take a deep breath and jump!", // باد غروب بوی گلاب می‌آورد. نفس عمیقی بکش و بپر!
+  "2es6767cmu3": "The Tile Guardian", // نگهبان کاشی‌کار
+  "1owo0qhvesh": "A clockwork guardian who tended the dome tiles for years now wanders in the dark. Get past it and wake the ember!", // نگهبانی کوکی که سال‌ها کاشی‌های گنبد را مراقبت کرده، حالا در تاریکی سرگردان است. از کنارش بگذر و اخگر را بیدار کن!
+  "9ocitizoyl": "The first ember lit up, and one by one the domes got their turquoise color back.", // اخگر اول روشن شد و گنبدها یکی‌یکی رنگ فیروزه‌ای‌شان را پس گرفتند.
+  "35shzsrfk6": "I have to admit you were fast… but next time I'm winning!", // باید اعتراف کنم سریع بودی… ولی دفعهٔ بعد من برنده‌ام!
+  "27ut2sjtic5": "Then I'll see you in the city of windcatchers!", // پس در شهر بادگیرها می‌بینمت!
+  "nalaha7n1q": "Turquoise guardian", // نگهبان فیروزه
+  "1edaj3v0wry": "Chapter Two: Song of the Wind", // فصل دوم: آواز باد
+  "jz90dzxhxs": "Windsong", // بادخوان
+  "1x5489vjafx": "In Windsong the tall windcatchers always brought a cool breeze into the houses; but now the air is still and hot.", // در بادخوان، بادگیرهای بلند همیشه نسیم خنک را به خانه‌ها می‌رساندند؛ اما حالا هوا ساکت و داغ است.
+  "1w9uizaeawu": "Hi, runner from Turquoise City! I'm Nika, and I've mapped every alley in this city.", // سلام، دوندهٔ فیروزه‌شهر! من نیکا هستم و نقشهٔ همهٔ کوچه‌های این شهر را کشیده‌ام.
+  "1jxkn8cohgx": "So you know where the second ember is?", // پس می‌دانی اخگر دوم کجاست؟
+  "10umbcqb0rj": "On top of the city's oldest windcatcher. But I'm after it too… let's see which of us is faster!", // بالای قدیمی‌ترین بادگیر شهر. ولی من هم دنبالش هستم… بیا ببینیم کدام‌مان سریع‌تریم!
+  "a6w2uztpbh": "The midday sun beats on the adobe walls. Watch the wind; sometimes it pushes you and sometimes it saves you.", // آفتاب نیمروز بر دیوارهای کاه‌گلی می‌تابد. مراقب باد باش؛ گاهی هلت می‌دهد و گاهی نجاتت.
+  "4qah48s320": "The Wandering Sandstorm", // طوفان شن سرگردان
+  "l64jagj1ks": "A restless, wandering storm of sand circles the city. Run with the rhythm of the wind and it will show you the way!", // طوفانی از شن، بی‌قرار و سرگردان، دور شهر می‌چرخد. با ریتم باد بدو تا راه را به تو نشان دهد!
+  "1166xo27yt3": "As the second ember lit up, the windcatchers sang again and a cool breeze swirled through the alleys.", // با روشن شدن اخگر دوم، بادگیرها دوباره آواز خواندند و نسیم خنک در کوچه‌ها پیچید.
+  "1uwxguxgdxt": "That was great! Here, take this piece of the map; it shows the way to the next city.", // عالی بود! بیا، این تکه از نقشه را بگیر؛ راه شهر بعدی را نشان می‌دهد.
+  "r7fgraz6vn": "Thanks, Nika! Together we'll get there sooner.", // ممنون نیکا! با هم زودتر به مقصد می‌رسیم.
+  "d5ubw6z6gr": "Wind companion", // همراه باد
+  "l71hjn4qyu": "Chapter Three: Lanterns of the Bazaar", // فصل سوم: فانوس‌های بازار
+  "1qnh4kbb2u1": "Chaharsu", // چهارسو
+  "kvcz8im9ry": "Night has fallen, and the covered bazaar of Chaharsu should be full of lantern light; but tonight only shadows walk its aisles.", // غروب شده و بازار سرپوشیدهٔ چهارسو باید پر از نور فانوس‌ها باشد؛ اما امشب فقط سایه‌ها در راسته‌ها قدم می‌زنند.
+  "yvvcveu4bz": "Hey! Are you after the third ember too? We're kids from this very bazaar and we know every one of its domes.", // هی! تو هم دنبال اخگر سوم آمده‌ای؟ ما بچه‌های همین بازاریم و هر گنبدش را می‌شناسیم.
+  "13zany1za52": "Kian, stop showing off! The old lantern seller said that if someone brings the ember back, the lanterns will light up again.", // کیان، این‌قدر پز نده! فانوس‌فروش پیر گفت اگر کسی اخگر را برگرداند، فانوس‌ها دوباره روشن می‌شوند.
+  "1vvryk3jjfi": "Then let's race, the three of us. Whoever gets there first lights the first lantern!", // پس بیایید سه‌تایی مسابقه بدهیم. هر کس زودتر رسید، اولین فانوس را روشن کند!
+  "1atdnf7r2mg": "Strings of lanterns hang between the minarets. Every jump brings you one step closer to the light.", // ریسه‌های فانوس میان مناره‌ها آویزان است. هر پرش تو، یک قدم تو را به روشنایی نزدیک‌تر می‌کند.
+  "wlsfjv5am7": "The Copper Clockwork Giant", // غول کوکی مسی
+  "2950ii4gc1b": "A big clockwork figure has gathered up all the lanterns because it's afraid of the dark! Show it that light belongs to everyone.", // آدمک کوکی بزرگی همهٔ فانوس‌ها را جمع کرده، چون از تاریکی می‌ترسد! نشانش بده که نور مال همه است.
+  "6ftsjvdnbz": "The copper figure calmed down and gave back the lanterns one by one. The bazaar filled with color and the scent of saffron again.", // آدمک مسی آرام گرفت و فانوس‌ها را یکی‌یکی پس داد. بازار دوباره پر از رنگ و بوی زعفران شد.
+  "23v7m8utvgu": "Now even the clockwork giant has a little lantern of its own!", // حالا حتی غول کوکی هم یک فانوس کوچک برای خودش دارد!
+  "1ykquryvl52": "I admit it, tonight you were the best runner.", // قبول دارم، امشب تو بهترین دونده بودی.
+  "227f8amt29z": "Chapter Four: The Thousand-Arch Bridges", // فصل چهارم: پل‌های هزارطاق
+  "1s0a13pfwhz": "Abroshan", // آب‌روشن
+  "1enqvi5yeky": "The great river of Abroshan flows calmly under the brick bridges; but since the light left, the bridges have cracked.", // رود بزرگ آب‌روشن زیر پل‌های آجری آرام جریان دارد؛ اما از وقتی نور رفته، پل‌ها ترک برداشته‌اند.
+  "1ituii8nhe": "I'm the apprentice of the city's bridge keeper. My master says the fourth ember is in the middle of the Thousand-Arch Bridge, and only its light keeps the bridge standing.", // من شاگرد پل‌بان شهرم. استادم می‌گوید اخگر چهارم وسط پل هزارطاق است و پل فقط با نور آن سرپا می‌ماند.
+  "yus0e7c52w": "Then we have to hurry! The sun is setting.", // پس باید عجله کنیم! خورشید دارد غروب می‌کند.
+  "xdn9rykgpu": "Just be careful; some arches crumble under your feet. Run light and never stop!", // فقط حواست باشد؛ بعضی طاق‌ها زیر پایت فرو می‌ریزند. سبک بدو و هیچ‌وقت نایست!
+  "cptmcbjz37": "The red sunset light glides over the water, and the river's rush keeps time with your heartbeat.", // نور سرخ غروب روی آب می‌لغزد و شرشر رود با تپش قلبت هماهنگ می‌شود.
+  "1ce82ac03mw": "Tremor of the Thousand-Arch Bridge", // لرزهٔ پل هزارطاق
+  "1ll8tes3e4h": "The bridge is shaking! The arches are crumbling behind you; just run forward!", // پل دارد می‌لرزد! طاق‌ها پشت سرت فرو می‌ریزند؛ فقط رو به جلو بدو!
+  "26q9sv2xmrg": "The fourth ember shone and the cracks in the bridge closed up like magic. The arches stood firm again.", // اخگر چهارم درخشید و ترک‌های پل مثل جادو به هم آمدند. طاق‌ها دوباره محکم ایستادند.
+  "2e7z3jofn4q": "My master always said a bridge means two shores meeting. Today you became our bridge!", // استادم همیشه می‌گفت پل یعنی رسیدن دو ساحل به هم. امروز تو هم پل ما شدی!
+  "79ssgde7dv": "Only one ember left. Do you know the way to the garden?", // فقط یک اخگر مانده. راه باغ را بلدی؟
+  "ejvfq07nae": "Melika, the gardener of the Dawn Garden, is waiting for you.", // ملیکا، باغبان باغ سپیده، چشم‌به‌راهت است.
+  "j60cc4tf57": "Chapter Five: Dawn in the Garden", // فصل پنجم: سپیده در باغ
+  "12giglycy95": "Dawn Garden", // باغ سپیده
+  "alogkx7bdr": "In the Dawn Garden the streams still murmur; but a gray mist has settled on the cypresses and the flowers have fallen asleep.", // در باغ سپیده، جوی‌های آب هنوز زمزمه می‌کنند؛ اما مهی خاکستری روی سروها نشسته و گل‌ها به خواب رفته‌اند.
+  "poh1qqtjks": "Welcome! I'm Melika. The last ember is on top of the garden pavilion, right where the four streams meet.", // خوش آمدی! من ملیکا هستم. آخرین اخگر بالای کوشک باغ است، همان‌جا که چهار جوی به هم می‌رسند.
+  "14xtusm75ra": "Wait! I've come too… not to race this time; I want to help you.", // صبر کن! من هم آمده‌ام… این بار نه برای مسابقه؛ می‌خواهم کمکت کنم.
+  "1gyddcjglqh": "Arsham! I'm glad you're here. Together we'll push this mist away.", // آرشام! خوشحالم که این‌جایی. با هم این مه را کنار می‌زنیم.
+  "1fdf16bsrp8": "This mist was born from the five cities going dark. The more light you bring back, the weaker the mist gets.", // این مه از خاموشی پنج شهر جان گرفته. هرچه نور بیشتری برگردانی، مه ضعیف‌تر می‌شود.
+  "22s933br277": "The first ray of dawn peeks over the mountains. The last great run has begun!", // نخستین پرتو سپیده از پشت کوه‌ها سرک می‌کشد. آخرین دوی بزرگ آغاز شده است!
+  "28vdfuufl2j": "The Mist of Darkness", // مه خاموشی
+  "an13jspqwi": "The Mist of Darkness swirls around the pavilion! Run through the cypresses and carry the light into its heart.", // مه خاموشی دور کوشک می‌چرخد! از میان سروها بدو و نور را به دلش برسان.
+  "1zmgaxklg7e": "The last ember lit up, and five beams from five cities rose into the sky. The great Lamp of Ouj was whole again.", // آخرین اخگر روشن شد و پنج پرتو از پنج شهر به آسمان رفت. چراغ بزرگ اوج دوباره کامل شد.
+  "1ujw3fx4x1l": "Look! The flowers woke up and the streams have taken on the color of the sky.", // ببین! گل‌ها بیدار شدند و آب جوی‌ها رنگ آسمان را گرفته است.
+  "21tkuzdbr5s": "You showed that a true champion is someone who shares the light with everyone.", // تو نشان دادی قهرمان واقعی کسی است که نور را با همه قسمت کند.
+  "1p1r82en7do": "This light belongs to all of us. Now let's run just for the joy of it!", // این نور مال همهٔ ماست. حالا بیایید فقط برای شادی بدویم!
+  "257ahql204v": "Since that day, every dawn the runners of the land of Ouj race across the rooftops, just for laughter and friendship.", // از آن روز، هر سپیده‌دم دونده‌های سرزمین اوج روی بام‌ها مسابقه می‌دهند؛ فقط برای خنده و دوستی.
+  "rhnygelnhd": "Champion of Ouj", // قهرمان اوج
+  "15dr4q4rbaa": "Jump ring", // حلقهٔ جهش
+  "r59v517594": "Light feather", // پر سبک
+  "2dr7fju606j": "Star burst", // ستاره‌پاش
+  "4jhjejk2fr": "Electric leap", // جهش برقی
+  "1wm0lv22csh": "Rocket feet", // موشک‌پا
+  "1yhlvwvvmm3": "A one-piece molded cape that sits steady on your back; it only sways back softly when you run and jump, and never tangles.", // شنلی یک‌تکه و فرم‌گرفته که پشتت ثابت می‌ماند؛ فقط موقع دویدن و پریدن نرم عقب می‌رود و هیچ‌وقت نمی‌پیچد.
+  "hr9k5u7o6i": "The season's patterned cape; it's one piece, stays calm on your back and never tangles.", // شنل طرح‌دار فصل؛ یک‌تکه است، پشتت آرام می‌ماند و نمی‌پیچد.
+  "neygg2xr34": "Mini drone", // پهپاد کوچولو
 };
 // الگوهای دارای متن متغیر: {} یا {name} = هر متن (خودش هم ترجمه می‌شود)، {#} یا {n} = عدد
 export const EN_PATTERNS = [
@@ -428,4 +1675,187 @@ export const EN_PATTERNS = [
   ["{} تا {#}","{}: {}"],
   ["{} با {#} سکه؟","{} for {} coins?"],
   ["{} سطح {#}","{1} level {2}"],
+  ["تا {}: {#}","To {}: {}"],
+  ["برای باز شدن «{}» به {#} ستاره نیاز داری (الان {#}).","You need {2} stars to unlock “{1}” (you have {3})."],
+  ["🎯 {} را قبل از رسیدن به خط پایان بگیر!","🎯 Catch {} before reaching the finish!"],
+  ["🎯 {}: {#} متر","🎯 {}: {} m"],
+  ["😅 {} زودتر رسید!","😅 {} got there first!"],
+  ["🔻 دور {#} از ۳ — {}","🔻 Round {} of 3 — {}"],
+  ["⚔️ {} از {}{}","⚔️ {} vs {}{}"],
+  ["⚔️ {} را بردی!","⚔️ You beat {}!"],
+  ["{} برد!","{} wins!"],
+  ["🏆 امتیاز رتبه: {}{#} → {#} ({} {})","🏆 Rank points: {}{} → {} ({} {})"],
+  ["⬆️ ترفیع گرفتی: {}!","⬆️ Promoted: {}!"],
+  ["{} رتبهٔ تازه: {}!","{} New rank: {}!"],
+  ["⬇️ به {} برگشتی.","⬇️ Back down to {}."],
+  ["از «{}» تا «{}» — {#} سکو","From “{}” to “{}” — {} platforms"],
+  ["مرحله {#} · {}","Level {} · {}"],
+  ["🎯 چالش روزانهٔ {}","🎯 Daily challenge for {}"],
+  ["⏱️ بازه {}","⏱️ Segment {}"],
+  ["🔗 مسیر {}","🔗 Course {}"],
+  ["بهترین: {}","Best: {}"],
+  ["همه‌ی کسانی که هم‌زمان یک کد مسیر را می‌دوند، همدیگر را به شکل روح آبی می‌بینند. {}","Everyone running the same course code at the same time sees each other as blue ghosts. {}"],
+  ["حالت «{}» را تمام کردی!","You completed “{}” mode!"],
+  ["{#} مرحلهٔ «{}»","{} levels of “{}”"],
+  ["🏆 {} +{#} سکه","🏆 {} +{} coins"],
+  ["جایزهٔ بعدی در مرحلهٔ {#}: {#} سکه{}","Next reward at level {}: {} coins{}"],
+  ["آخرین ذخیره: {}","Last saved: {}"],
+  ["☁️ ذخیره در Claude — {}","☁️ Saved in Claude — {}"],
+  ["🎯 مأموریت انجام شد: {}","🎯 Mission complete: {}"],
+  ["🏆 دستاورد تازه: {} {}","🏆 New achievement: {} {}"],
+  ["🏆 {#} دستاورد تازه! {}","🏆 {} new achievements! {}"],
+  ["حالت امروز («{}») هنوز برایت باز نیست؛ همین مرحله را رو به جلو می‌روی.","Today's mode (“{}”) isn't unlocked for you yet; you'll run this level in Forward mode."],
+  ["🎁 جایزهٔ چالش امروز: {}","🎁 Today's challenge reward: {}"],
+  ["⏱️ بهترین زمان امروز: {#}{}","⏱️ Today's best time: {}{}"],
+  ["⚠️ حالت امروز «{}» است ولی هنوز برایت باز نشده؛ همین مرحله را رو به جلو می‌روی و کد مسیرت فرق دارد.","⚠️ Today's mode is “{}”, but you haven't unlocked it yet; you'll run this level in Forward mode and your course code will differ."],
+  ["سختی هفته: شنبه آسان‌ترین، جمعه سخت‌ترین — امروز {}","Weekly difficulty: Saturday easiest, Friday hardest — today is {}"],
+  ["هر روز ۳ مأموریت تازه، مخصوص خودت؛ پیشرفت در هر مسابقه‌ای شمرده می‌شود. مأموریت‌های تازه تا {} دیگر.","3 fresh missions every day, just for you; progress counts in any race. New missions in {}."],
+  ["چرخش بعدی تا {} دیگر","Next spin in {}"],
+  ["جایزهٔ امروز ({}):","Today's reward ({}):"],
+  ["دریافت جایزهٔ {}","Claim {} reward"],
+  ["ژتون {} {}","{} {} token"],
+  ["آیتم {} تصادفی","Random {} item"],
+  ["توی {section} حدود {sec} ثانیه از وقتت رفت؛ اون‌جا مستقیم‌تر بدو و بی‌خودی زیگزاگ نرو.","You lost about {sec} seconds in {section}; run straighter there and don't zigzag for nothing."],
+  ["سرعتت توی {section} افت کرد. وسط پرش هم دکمهٔ جلو رو ول نکن.","Your speed dropped in {section}. Don't let go of forward in mid-jump."],
+  ["توی {section} {sec} ثانیه کند بودی؛ با سُر خوردن زیر میله‌ها سرعتت حفظ می‌شه.","You were {sec} seconds slow in {section}; sliding under the bars keeps your speed up."],
+  ["برای {section} یه خط صاف‌تر پیدا کن؛ هر پیچ اضافه وقت می‌خوره.","Find a straighter line through {section}; every extra turn costs time."],
+  ["با ارتقای سرعت دویدن، همین {section} چند ثانیه کوتاه‌تر می‌شه.","Upgrade running speed and this same {section} gets a few seconds shorter."],
+  ["توی {section} بعد از هر فرود یه مکث کوچیک داری؛ فرود و دویدن رو یکی کن.","In {section} you pause a little after every landing; make landing and running one motion."],
+  ["توی {section} دیر پریدی؛ پرش رو درست لب سکو بزن.","You jumped late in {section}; jump right at the edge of the platform."],
+  ["لبهٔ سکو بهترین نقطهٔ پرشه. توی {section} چند قدم دیرتر از لازم پریدی.","The platform's edge is the best place to jump. In {section} you jumped a few steps late."],
+  ["وقتی سایه‌ت به لبه رسید، بپر. توی {section} یه لحظه دیر بودی.","Jump when your shadow reaches the edge. In {section} you were a moment late."],
+  ["پرش‌هات توی {section} کوتاه دراومد چون دیر زدی؛ یه‌کم زودتر دکمه رو بزن.","Your jumps in {section} came up short because you were late; hit the button a bit earlier."],
+  ["پرش دیر یعنی از دست دادن فاصله. توی {section} روی ریتم دویدنت تمرکز کن.","A late jump means lost distance. In {section}, focus on your running rhythm."],
+  ["توی {section} زود پریدی و به لبه نرسیدی؛ یکی دو قدم بیشتر بدو، بعد بپر.","You jumped early in {section} and didn't reach the edge; run a step or two more, then jump."],
+  ["عجله نکن! توی {section} پرشت قبل از لبه شروع شد و فاصله کم آوردی.","Don't rush! In {section} your jump started before the edge and you came up short."],
+  ["برای پرش‌های بلند {section} تا آخرین لحظه صبر کن.","For the long jumps in {section}, wait until the last moment."],
+  ["دکمهٔ پرش رو نگه دار تا پرش کامل بشه؛ توی {section} زود ولش کردی.","Hold the jump button for a full jump; in {section} you let go too early."],
+  ["توی {section} زود پریدی و سکوی متحرک هنوز نرسیده بود؛ یه نفس صبر کن.","You jumped early in {section} and the moving platform hadn't arrived yet; wait a breath."],
+  ["اول نگاه کن، بعد بپر. {section} عجله لازم نداره.","Look first, then jump. {section} doesn't need rushing."],
+  ["توی {section} چند تا سکه جا موند؛ یه‌کم از وسط مسیر فاصله بگیر تا جمعشون کنی.","You left some coins behind in {section}; drift a bit off the middle line to grab them."],
+  ["سکه‌های {section} معمولاً روی قوس پرش چیده شدن؛ با همون قوس بپر.","The coins in {section} usually follow the jump arc; jump along that same arc."],
+  ["بعضی سکه‌های {section} بالای سرت بودن؛ با پرش دوبل بهشون می‌رسی.","Some coins in {section} were above you; a double jump reaches them."],
+  ["سکه یعنی ارتقا! توی {section} با یه انحراف کوچیک همه‌شون مال تو بود.","Coins mean upgrades! In {section} a small detour would have got you all of them."],
+  ["اگه دنبال رکوردی بی‌خیال سکه‌ها شو، ولی اگه پول می‌خوای {section} پر از سکه‌ست.","If you're chasing a record, forget the coins; but if you want cash, {section} is full of coins."],
+  ["پشت لیزرهای {section} حدود {sec} ثانیه صبر کردی؛ ریتمشون ثابته، با خاموش شدن اولی راه بیفت.","You waited about {sec} seconds behind the lasers in {section}; their rhythm is fixed, go as soon as the first one turns off."],
+  ["لیزرها رو بشمار: روشن، خاموش، برو! توی {section} یه دور اضافه منتظر موندی.","Count the lasers: on, off, go! In {section} you waited one extra cycle."],
+  ["توی {section} {sec} ثانیه ایستادی؛ با حالت تمرکز زمان‌بندی لیزرها راحت‌تر می‌شه.","You stood still for {sec} seconds in {section}; focus mode makes laser timing easier."],
+  ["توی {section} حدود {sec} ثانیه منتظر سکوی متحرک موندی؛ وقتی داره میاد سمتت بپر، نه وقتی رسید.","You waited about {sec} seconds for the moving platform in {section}; jump while it's coming toward you, not once it arrives."],
+  ["سکوهای متحرک مسیر ثابتی دارن؛ توی {section} زودتر راه بیفت تا هم‌زمان با سکو برسی.","Moving platforms follow a fixed path; in {section} set off earlier so you arrive together with the platform."],
+  ["توی {section} {sec} ثانیه ایستادی. روی سکوی متحرک هم می‌شه دوید!","You stood still for {sec} seconds in {section}. You can run on moving platforms too!"],
+  ["به‌جای صبر کردن، دنبال دیوار یا میان‌بر کنار {section} بگرد.","Instead of waiting, look for a wall or a shortcut beside {section}."],
+  ["توی {section} چند بار افتادی؛ اون‌جا آروم‌تر برو، سرعت بعداً خودش میاد.","You fell a few times in {section}; go slower there, speed will come later."],
+  ["افتادن بخشی از یادگیریه! {section} رو یه بار با حوصله برو تا مسیرش دستت بیاد.","Falling is part of learning! Take {section} slowly once to learn the route."],
+  ["قبل از پرش‌های {section} یه نگاه به سکوی بعدی بنداز.","Before the jumps in {section}, take a look at the next platform."],
+  ["اگه {section} زیادی سخته، با قانون ویژهٔ «جاذبهٔ کم» تمرینش کن.","If {section} is too hard, practice it with the “low gravity” special rule."],
+  ["روی سکوهای یخی {section} زودتر ترمز کن؛ وگرنه لیز می‌خوری.","Brake earlier on the icy platforms in {section}, or you'll slip."],
+  ["توی {section} کلی پرش بلند بود؛ جای خوبی برای یه پشتک.","{section} had lots of long jumps; a great place for a flip."],
+  ["یه پرش ساده توی {section} رو انتخاب کن و وسطش یه حرکت نمایشی امتحان کن؛ کم‌کم دستت میاد.","Pick an easy jump in {section} and try a trick in the middle of it; you'll get the hang of it."],
+  ["توی {section} می‌تونستی روی دیوار بدوی و چند ثانیه جلو بیفتی.","In {section} you could have wall-run and gained a few seconds."],
+  ["دیوارهای {section} میان‌بر واقعی‌ان، نه فقط دکور!","The walls in {section} are real shortcuts, not just decoration!"],
+  ["عالی بود! {section} رو خیلی تمیز رد کردی.","Great! You got through {section} really cleanly."],
+  ["توی {section} حتی یه ثانیه هم هدر ندادی. آفرین!","You didn't waste a single second in {section}. Bravo!"],
+  ["وای! رکوردت رو {sec} ثانیه بهتر کردی. {section} نقطهٔ قوتت بود.","Wow! You improved your record by {sec} seconds. {section} was your strong point."],
+  ["رکورد جدید! {section} رو بهتر از همیشه رفتی.","New record! You ran {section} better than ever."],
+  ["{name} جلوی همه‌ست!","{name} is ahead of everyone!"],
+  ["{name} صدر مسابقه رو گرفته.","{name} has taken the lead."],
+  ["نگاه کنین! {name} داره فاصله می‌گیره.","Look! {name} is pulling away."],
+  ["{name} فعلاً اوله، ولی راه هنوز طولانیه.","{name} is first for now, but there's a long way to go."],
+  ["{name} با {n} متر اختلاف جلوتره!","{name} is ahead by {n} meters!"],
+  ["کسی به گرد پای {name} نمی‌رسه!","Nobody can keep up with {name}!"],
+  ["{name} مثل باد می‌ره!","{name} runs like the wind!"],
+  ["صدرنشین فعلی: {name}!","Current leader: {name}!"],
+  ["{name} هنوز اوله؛ کی می‌تونه بهش برسه؟","{name} is still first; who can catch up?"],
+  ["{name} سبقت گرفت!","{name} overtakes!"],
+  ["چه سبقتی! {name} اومد بالا.","What a pass! {name} moves up."],
+  ["{name} رفت به جایگاه {n}!","{name} moves into position {n}!"],
+  ["وای! {name} از کنار همه رد شد!","Wow! {name} passed everyone!"],
+  ["{name} با یه پرش بلند جلو افتاد!","{name} jumped ahead with a huge leap!"],
+  ["جابه‌جایی توی صدر! حالا {name} اوله.","A change at the top! Now {name} leads."],
+  ["{name} یکی دیگه رو پشت سر گذاشت!","{name} leaves another one behind!"],
+  ["این بود سبقت! آفرین {name}!","Now that's overtaking! Bravo, {name}!"],
+  ["{name} داره یکی‌یکی رد می‌کنه!","{name} is passing them one by one!"],
+  ["آخ! {name} افتاد!","Ouch! {name} fell!"],
+  ["{name} از سکو پرت شد... ولی برمی‌گرده!","{name} got thrown off the platform... but will be back!"],
+  ["اوه‌اوه، {name} جاذبه رو فراموش کرد!","Uh-oh, {name} forgot about gravity!"],
+  ["سقوط {name}! چه حیف.","{name} falls! What a shame."],
+  ["{name} افتاد؛ باید از نقطهٔ ذخیره ادامه بده.","{name} fell and has to continue from the checkpoint."],
+  ["یه اشتباه کوچیک و {name} پایین رفت!","One small mistake and down goes {name}!"],
+  ["نه! {name} لبه رو از دست داد.","No! {name} missed the edge."],
+  ["{name} افتاد، ولی بازی هنوز تموم نشده!","{name} fell, but the race isn't over yet!"],
+  ["{name} تا حالا {n} بار افتاده!","{name} has fallen {n} times so far!"],
+  ["بخش پایانی! {name} هنوز جلوئه.","The final stretch! {name} is still in front."],
+  ["و {name} اول شد!","And {name} wins!"],
+  ["قهرمان این مسابقه: {name}!","The champion of this race: {name}!"],
+  ["{name} زودتر از همه رسید! چه دویدنی!","{name} got there before everyone! What a run!"],
+  ["پیروزی برای {name}!","Victory for {name}!"],
+  ["{name} با اقتدار اول شد!","{name} wins in style!"],
+  ["خط پایان مال {name} بود!","The finish line belonged to {name}!"],
+  ["باورنکردنیه! {name} برنده شد!","Unbelievable! {name} wins!"],
+  ["{name} طلا رو گرفت!","{name} takes gold!"],
+  ["یه برد تمیز برای {name}!","A clean win for {name}!"],
+  ["{name} رسید! جایگاه {n}.","{name} is in! Position {n}."],
+  ["{name} هم از خط پایان رد شد.","{name} crossed the finish line too."],
+  ["آفرین {name}، مسیر تموم شد!","Bravo {name}, course complete!"],
+  ["{name} نفر {n} شد.","{name} finished in position {n}."],
+  ["{name} با تلاش زیاد به پایان رسید.","{name} made it to the end with a lot of effort."],
+  ["{name} هم رسید؛ مسابقهٔ سختی بود!","{name} made it too; that was a tough race!"],
+  ["و حالا {name}، جایگاه {n}!","And now {name}, position {n}!"],
+  ["{name} به خط پایان رسید.","{name} reached the finish line."],
+  ["{name} رو در رو با غول!","{name} face to face with the giant!"],
+  ["غول ضربه خورد! ادامه بده {name}!","The giant took a hit! Keep going, {name}!"],
+  ["غول شکست خورد! {name} قهرمانه!","The giant is defeated! {name} is a hero!"],
+  ["{name} اوردرایو رو روشن کرد!","{name} hit overdrive!"],
+  ["اوردرایو! {name} مثل موشک می‌ره!","Overdrive! {name} is flying like a rocket!"],
+  ["نگاه کنین! {name} آتیش گرفته!","Look! {name} is on fire!"],
+  ["{name} رفت روی دور تند!","{name} shifts into high gear!"],
+  ["قدرت کامل برای {name}!","Full power for {name}!"],
+  ["{name} با تمام قدرت داره می‌ره!","{name} is going all out!"],
+  ["نوار انرژی پر شد؛ {name} داره پرواز می‌کنه!","The energy bar is full; {name} is flying!"],
+  ["{name} رکورد رو شکست!","{name} broke the record!"],
+  ["باورنکردنیه! بهترین زمان مال {name}ـه!","Unbelievable! The best time belongs to {name}!"],
+  ["{name} از روح رکورد هم جلو زد!","{name} even beat the record ghost!"],
+  ["رکورد شخصی جدید برای {name}!","A new personal best for {name}!"],
+  ["سلام {player}، از جلو می‌بینمت 😎","Hi {player}, I'll be seeing you from the front 😎"],
+  ["سلام {player} جان! 👋","Hi dear {player}! 👋"],
+  ["تشویقت قبول، {player}!","Cheer accepted, {player}!"],
+  ["مرسی {player}! تو هم عالی بودی 🌸","Thanks {player}! You were great too 🌸"],
+  ["خنده‌ت مسریه {player} 😂","Your laugh is contagious, {player} 😂"],
+  ["کری می‌خونی {player}؟ بیا جلو ببینم 😏","Trash-talking, {player}? Come at me 😏"],
+  ["{} بخش {}","the {1} {2} section"],
+  ["بخش {} شمارهٔ {#}","{1} section #{2}"],
+  ["قربونت {player} ❤️","Love you, {player} ❤️"],
+  ["آفرین {player}! جشن بگیریم 🎊","Bravo {player}! Let's celebrate 🎊"],
+  ["گریه نکن {player}، دفعهٔ بعد شاید ببری 😏","Don't cry, {player}, maybe you'll win next time 😏"],
+  ["غصه نخور {player}، همه می‌افتن 🙂","Don't worry, {player}, everyone falls 🙂"],
+  ["چه باکلاس! مرسی {player} 🙏","How classy! Thanks {player} 🙏"],
+  ["{} (شب)","{} (night)"],
+  ["بخش {}","the {} section"],
+  ["حالت «{}» بعد از مرحلهٔ {#} باز می‌شود.","“{1}” mode unlocks after level {2}."],
+  ["حالت «{}» هنوز قفل است؛ با حالت باز ساخته شد.","“{}” mode is still locked; it was built with an unlocked mode."],
+  ["مسیر {}","Course {}"],
+  ["کلمه‌های شناخته‌شده: {}","Recognized words: {}"],
+  ["✓ حل‌کننده تأیید کرد{}؛ {#} بار امتحان شد","✓ Solver approved{}; tested {} times"],
+  ["😤 {#} برد پیاپی {}","😤 {} wins in a row for {}"],
+  ["{} برد","{} won"],
+  ["برد {}","{}'s wins"],
+  ["{} ثانیه جلو زدی!","You're {} seconds ahead!"],
+  ["{} ثانیه عقب ماندی","You're {} seconds behind"],
+  ["👻 {} را شکست دادی!","👻 You beat {}!"],
+  ["مرحلهٔ {#} · {}","Level {} · {}"],
+  ["{#} قطعه · {} · {}","{} pieces · {} · {}"],
+  ["بازی «{}» با رقبا","Play “{}” with rivals"],
+  ["«{}» برای همیشه پاک شود؟","Delete “{}” forever?"],
+  ["📥 «{}» به مراحل من اضافه شد","📥 “{}” added to My levels"],
+  ["دوستت این کد را در «🛠️ سازنده ← وارد کردن کد» بچسباند تا «{}» را با رقبا بدود.","Your friend pastes this code in “🛠️ Builder ← Import code” to run “{}” with rivals."],
+  ["گذاشتن {}","Place {}"],
+  ["ارتفاع {} متر","Height {} m"],
+  ["{} (بزن تا عوض شود)","{} (tap to change)"],
+  ["«{}» باید روی یک سکوی چهارگوش باشد.","“{}” must be on a square platform."],
+  ["{} از {} به {} با فیزیک واقعی ممکن نیست؛ نزدیک‌ترش کن یا ارتفاع را کم کن.","{1} from {2} to {3} isn't possible with real physics; move it closer or lower the height."],
+  ["🎯 چالش روزانهٔ «پارکور اوج» — {} مرحلهٔ {#} · {}{} ⏱️ بهترین زمان من: {#} کد مسیر: {} می‌توانی سریع‌تر بروی؟","🎯 “Ouj Parkour” daily challenge — {} level {} · {}{} ⏱️ My best time: {} Course code: {} Can you go faster?"],
+  ["مسیر پارکور اوج من را بدو! کد: {}","Run my Ouj Parkour course! Code: {}"],
+  ["👻 روح من در پارکور اوج — بیا مسابقه بده! (در منو: «روح‌ها») {}","👻 My ghost in Ouj Parkour — come race it! (in the menu: “Ghosts”) {}"],
+  ["مرحلهٔ «{}» در پارکور اوج: {}","The level “{}” in Ouj Parkour: {}"],
+  ["بنویس چه مسیری می‌خواهی؛ محیط، سختی، طول، شب یا روز و مانع‌ها. {} و قبل از نمایش،","Describe the course you want: scene, difficulty, length, night or day, and obstacles. {}, and before showing it the"],
 ];

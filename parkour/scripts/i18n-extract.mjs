@@ -113,6 +113,14 @@ export function scanJs(src) {
   return out;
 }
 
+// متن نمایشی: حداقل یک واژهٔ فارسی؛ کد شیدر، الگوی regex و پرامپت‌های انگلیسیِ هوش مصنوعی (با چند واژهٔ
+// فارسیِ نمونه) کنار گذاشته می‌شوند
+const FA_WORD = /[\u0621-\u063A\u0641-\u064A\u0671-\u06D3]{2}/;
+export function isUiText(t) {
+  if (!FA_WORD.test(t) || /gl_FragColor|void main|uniform |varying /.test(t)) return false;
+  const fa = (t.match(/[\u0621-\u064A\u0671-\u06D3]/g) || []).length, lat = (t.match(/[A-Za-z]/g) || []).length;
+  return fa >= lat * 0.6;
+}
 const ENT = { '&amp;': '&', '&lt;': '<', '&gt;': '>', '&quot;': '"', '&#39;': '\'', '&nbsp;': ' ', '&#8203;': '' };
 // یک رشتهٔ خام (شاید با HTML) → تکه‌های متنی که هر کدام یک گرهٔ متنی می‌شوند
 export function fragments(text) {
@@ -120,12 +128,12 @@ export function fragments(text) {
   const noTags = text.replace(/<[^<>]*>/g, '\u0001');
   for (let part of noTags.split('\u0001')) {
     part = part.replace(/&[#a-z0-9]+;/gi, (e) => ENT[e] ?? e).replace(/\s+/g, ' ').trim();
-    if (part && HAS_FA.test(part)) res.push(part);
+    if (part && isUiText(part)) res.push(part);
   }
   // مقدار ویژگی‌های نمایشی داخل HTML
   for (const m of text.matchAll(/\b(?:placeholder|aria-label|title)="([^"]*)"/g)) {
     const v = m[1].replace(/\s+/g, ' ').trim();
-    if (HAS_FA.test(v)) res.push(v);
+    if (isUiText(v)) res.push(v);
   }
   return res;
 }

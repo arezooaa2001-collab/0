@@ -443,8 +443,9 @@ export class Course {
     const zOff = kind === 'start' ? p.sz / 2 - 1.2 : -p.sz / 2 + 1.5;
     const w = p.sx - 1.6;
     const pillarGeo = new THREE.BoxGeometry(0.9, 7.5, 0.9);
-    const lvl = `مرحله ${fa(this.L.level)}`;
+    const lvl = this.L.custom && this.L.name ? this.L.name : `مرحله ${fa(this.L.level)}`;
     const bannerTex = makeBanner(kind === 'start' ? 'شروع' : 'خط پایان', lvl, kind === 'start' ? ['#3d7bff', '#3de1ff'] : ['#ff7a3d', '#ff3d8b']);
+    bannerTex.userData.owned = true;
     for (const s of [-1, 1]) {
       const pl = new THREE.Mesh(pillarGeo, this.mats.darkMetal);
       pl.position.set(s * w / 2, 3.75, zOff);
@@ -669,6 +670,7 @@ export class Course {
       g.textBaseline = 'middle';
       g.fillText(icons[b.type], 64, 70);
       const tex = new THREE.CanvasTexture(c);
+      tex.userData.owned = true;
       tex.colorSpace = THREE.SRGBColorSpace;
       const mat = new THREE.MeshStandardMaterial({ map: tex, emissive: '#ffffff', emissiveMap: tex, emissiveIntensity: 0.9, roughness: 0.4 });
       const m = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.7, 0.7), mat);
@@ -914,11 +916,13 @@ export class Course {
       if (o.material) {
         const ms = Array.isArray(o.material) ? o.material : [o.material];
         ms.forEach((m) => {
-          if (m.map && m.map.userData && m.map.userData.owned) m.map.dispose();
+          // بافت‌های ساخته‌شدهٔ همین مرحله (بنر دروازه‌ها، جعبه‌های قدرت)؛ بافت‌های مشترک game.assets دست نمی‌خورند
+          for (const t of [m.map, m.emissiveMap]) if (t && t.userData && t.userData.owned) t.dispose();
           m.dispose();
         });
       }
     });
+    this.mats.conveyor.map.dispose();
     Object.values(this.mats).forEach((m) => m.dispose());
   }
 }
