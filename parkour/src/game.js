@@ -44,6 +44,9 @@ import { install as installSocial } from './social.js';
 import { install as installModes } from './modes.js';
 import { install as installRecords } from './records.js';
 import { install as installPrestige } from './prestige.js';
+import { install as installCosmetics } from './cosmetics.js';
+import { install as installStory } from './story.js';
+import { install as installSeason } from './season.js';
 import { makeSurfaceSet, makeFacade, makeRock, makeStripes, makeConveyor, makeSprite } from './textures.js';
 import { clamp, damp, lerp, fa, faNum, isTouchDevice } from './util.js';
 
@@ -268,7 +271,7 @@ export class Game {
     window.__onAndroidBack = () => this.onBack();
 
     // ماژول‌های افزونه (هر کدام فقط از رویدادها و ابزار UI استفاده می‌کند)
-    for (const [name, inst] of [['modes', installModes], ['progression', installProgression], ['replay', installReplay], ['social', installSocial], ['editor', installEditor], ['records', installRecords], ['prestige', installPrestige]]) {
+    for (const [name, inst] of [['modes', installModes], ['progression', installProgression], ['replay', installReplay], ['social', installSocial], ['editor', installEditor], ['records', installRecords], ['prestige', installPrestige], ['cosmetics', installCosmetics], ['story', installStory], ['season', installSeason]]) {
       try { inst(this); } catch (e) { console.error(e); this.save.logError(`install ${name}: ${e && e.message}`); }
     }
     this.ui.setLoading(0.6, 'تولید اولین پارکور…');
