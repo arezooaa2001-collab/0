@@ -33,9 +33,9 @@ export class Puppet {
     this.airVy = 0;
   }
   // ژست را چند گام کوتاه جلو ببر تا بعد از پرش زمانی درست دیده شود
-  settle(t) {
+  settle(t, celeAtEnd = false) {
     this.reset(t);
-    for (let k = 0; k < 8; k++) this.apply(t, 1 / 30, false, null);
+    for (let k = 0; k < 8; k++) this.apply(t, 1 / 30, celeAtEnd, null);
   }
   // t: زمان مسابقه، dt: گام انیمیشن (۰ = ایست). onEvent(type, v, s) برای افکت‌های پرچم و سقوط
   apply(t, dt, celeAtEnd, onEvent) {

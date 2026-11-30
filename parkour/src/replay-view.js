@@ -114,7 +114,7 @@ export class ReplayView {
   // ---------- زمان ----------
   seek(t) {
     this.t = clamp(t, 0, this.dur);
-    for (const a of this.actors) a.p.settle(this.t);
+    for (const a of this.actors) a.p.settle(this.t, a.cele);
     this.cut = true;
     this.apply(0);
   }

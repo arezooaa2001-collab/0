@@ -85,7 +85,6 @@ class Editor {
     this.pointers = new Map();
     this.gesture = null;
     this.overlay = { frame: (dt) => this.frame(dt), timeScale: 1 };
-    this.shared = null;
     this.buildDialog();
     this.buildLevelsScreen();
     this.bindInput();
@@ -517,18 +516,14 @@ class Editor {
     if (g.bloom) [g.bloom.strength, g.bloom.radius, g.bloom.threshold] = g.world.bloom;
     this.worldState = { theme: L.theme.id, minY: b.minY, cx, cz, R };
   }
-  // بافت‌های بوم (بنر، جعبهٔ قدرت، نوار نقاله) را Course.dispose آزاد نمی‌کند؛ با هر ساخت دوباره نشت نکنند
+  // بافت‌هایی که Course برای هر نمونه می‌سازد (بنر شروع/پایان، رویهٔ جعبه‌های قدرت، کپی نوار نقاله)
+  // را Course.dispose آزاد نمی‌کند؛ اینجا آزاد می‌شوند تا ساختن دوبارهٔ پیاپی نشت نکند.
+  // بافت‌های مشترک (game.assets و حافظهٔ بافت محیط‌ها) دست نمی‌خورند.
   freeTextures(course) {
-    if (!this.shared) {
-      this.shared = new Set();
-      for (const v of Object.values(this.g.assets)) for (const t of v.isTexture ? [v] : Object.values(v)) if (t && t.isTexture) this.shared.add(t);
-    }
-    const seen = new Set();
-    const visit = (m) => {
-      for (const t of [m.map, m.emissiveMap]) if (t && t.isTexture && !this.shared.has(t) && !seen.has(t)) { seen.add(t); t.dispose(); }
-    };
-    course.group.traverse((o) => { if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach(visit); });
-    Object.values(course.mats).forEach(visit);
+    const own = new Set([course.mats.conveyor.map]);
+    for (const m of course.puMeshes || []) own.add(m.material.map);
+    course.group.traverse((o) => { const m = o.material; if (m && m.isMeshBasicMaterial && m.map && m.map.isCanvasTexture) own.add(m.map); });
+    for (const t of own) if (t) t.dispose();
   }
 
   frame(dt) {

@@ -237,6 +237,7 @@ async function runDevice(browser, name, opts) {
   await page.evaluate(() => window.__game.toMenu());
   await W(() => window.__game.state === 'menu');
   ok((await progress()) === levelBefore, 'normal progress (level, modes, stats, medals) untouched by ghost race');
+  if (!(await checkButtons(page, '#menuExtra button', 'menu row'))) fails++;
   await press('#btnGhosts');
   await W(() => document.getElementById('ghosts') && document.getElementById('ghosts').classList.contains('show'));
   const listN = await page.evaluate(() => document.querySelectorAll('#replayList .item').length);
