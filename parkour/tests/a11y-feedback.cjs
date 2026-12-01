@@ -90,7 +90,7 @@ const probe = (page) => page.evaluate(() => {
     const { ctx, page, errors } = await open(browser, 'Pixel 7');
     const go = async () => {
       await closePopups(page);
-      await page.evaluate(() => window.__game.startLevel(29, { salt: 0 }));
+      await page.evaluate(() => window.__game.startLevel(29, { salt: 0, bias: ['lasers', 'bounce'] }));
       await page.waitForTimeout(200);
       await page.evaluate(() => { const g = window.__game; if (g.rig.fly) g.rig.fly.t = g.rig.fly.T; });
       await page.waitForFunction(() => window.__game.state === 'play', null, { timeout: 120000 });

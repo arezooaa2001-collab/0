@@ -59,9 +59,29 @@ const overflow = (page, sels) => page.evaluate((sels) => {
     await page.evaluate(() => window.__game.resume());
     await finishRace(page);
     await shot(page, `text140-${tag}-results`);
-    const r = await checkButtons(page, '#results .res-buttons .btn, #resExtra .btn, #results .res-stats > div, #results .medal-badge');
+    const ALL = '#results .res-buttons .btn, #resExtra .btn, #results .res-stats > div, #results .medal-badge';
+    const sticky = await page.evaluate(() => getComputedStyle(document.querySelector('#results .res-buttons')).position === 'sticky');
+    let r;
+    if (!sticky) r = await checkButtons(page, ALL);
+    else {
+      // با سکوی قهرمانی، ردیف دکمه‌ها ته کارت می‌چسبد و بقیهٔ کارت عمداً زیرش اسکرول می‌شود:
+      // دکمه‌ها نباید روی هم بیفتند، و هر آمار/دکمهٔ دیگر وقتی به آن اسکرول شد باید دیده و لمس شود.
+      r = await checkButtons(page, '#results .res-buttons .btn, #results .medal-badge');
+      r.blocked.push(...(await page.evaluate(() => {
+        const bad = [];
+        for (const e of document.querySelectorAll('#resExtra .btn, #results .res-stats > div')) {
+          if (e.closest('[hidden]') || !e.getBoundingClientRect().width) continue;
+          e.scrollIntoView({ block: 'center' });
+          const b = e.getBoundingClientRect();
+          const hit = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2);
+          if (!hit || !(hit === e || e.contains(hit))) bad.push(`${e.id || e.className || e.tagName}→${hit ? hit.id || hit.className || hit.tagName : 'none'}`);
+        }
+        document.querySelector('#results .card').scrollTop = 0;
+        return bad;
+      })));
+    }
     const ro = await overflow(page, ['#results .card', '#results .res-stats', '#results .pod']);
-    t('results: no overlap / overflow', !r.overlap.length && !r.offscreen.length && !ro.length, { r, ro });
+    t('results: no overlap / overflow', !r.overlap.length && !r.offscreen.length && !r.blocked.length && !ro.length, { r, ro, sticky });
     t('no page errors', !errors.length, errors);
     await ctx.close();
   }
