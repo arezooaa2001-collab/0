@@ -94,7 +94,7 @@ class Looks {
 export function install(game) {
   const { save } = game;
   const looks = new Looks(save);
-  let ctx = null, qk = '', playerW = null, botsRef = null, botW = [], drone = null, groundY = 0;
+  let ctx = null, qk = '', playerW = null, botsRef = null, botW = [], drone = null, groundY = 0, droneTaken = 0;
   const tv = new V3(), headV = new V3();
   const camPos = () => game.camera.position;
 
@@ -211,7 +211,7 @@ export function install(game) {
     g.audio.coin(g.coinCombo = (performance.now() - (g.lastCoinT || 0) < 600 ? (g.coinCombo || 0) + 1 : 0));
     g.lastCoinT = performance.now();
     g.particles.sparkle(c, [1, 0.82, 0.25], 8);
-    looks.droneCoins = (looks.droneCoins || 0) + 1;
+    droneTaken++;
   }
 
   // ---------- نگاه، جای پا و چهره ----------
@@ -308,6 +308,6 @@ export function install(game) {
     openShop: () => shop.open(),
     get drone() { return drone; },
     // برای آزمون‌ها و اشکال‌زدایی
-    stats: () => ({ droneCoins: looks.droneCoins || 0, bots: botW.length, player: !!playerW, wearer: playerW, pool: ctx ? ctx.points.n : 0 }),
+    stats: () => ({ droneCoins: droneTaken, bots: botW.length, player: !!playerW, wearer: playerW, pool: ctx ? ctx.points.n : 0 }),
   };
 }

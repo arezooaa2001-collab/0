@@ -170,6 +170,8 @@ export class Game {
     this.ai = new AIChat(this.save);
     this.chat = new ChatSystem(this, this.ai);
     this.ui = new UI(this);
+    // دسترس‌پذیری و زبان زودتر نصب می‌شود تا صفحهٔ بارگذاری هم به زبان انتخاب‌شده باشد
+    try { installA11y(this); } catch (e) { console.error(e); this.save.logError(`install a11y: ${e && e.message}`); }
     this.ui.setLoading(0.05, 'در حال آماده‌سازی موتور گرافیک…');
     await nextFrame();
 
@@ -272,7 +274,7 @@ export class Game {
     window.__onAndroidBack = () => this.onBack();
 
     // ماژول‌های افزونه (هر کدام فقط از رویدادها و ابزار UI استفاده می‌کند)
-    for (const [name, inst] of [['modes', installModes], ['progression', installProgression], ['replay', installReplay], ['social', installSocial], ['editor', installEditor], ['records', installRecords], ['prestige', installPrestige], ['cosmetics', installCosmetics], ['story', installStory], ['season', installSeason], ['a11y', installA11y]]) {
+    for (const [name, inst] of [['modes', installModes], ['progression', installProgression], ['replay', installReplay], ['social', installSocial], ['editor', installEditor], ['records', installRecords], ['prestige', installPrestige], ['cosmetics', installCosmetics], ['story', installStory], ['season', installSeason]]) {
       try { inst(this); } catch (e) { console.error(e); this.save.logError(`install ${name}: ${e && e.message}`); }
     }
     this.ui.setLoading(0.6, 'تولید اولین پارکور…');

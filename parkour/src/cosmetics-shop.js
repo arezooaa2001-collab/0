@@ -4,7 +4,7 @@ import { Character } from './character.js';
 import { Wearer, FxContext } from './cosmetics-fx.js';
 import { Drone } from './cosmetics-drone.js';
 import { ACHIEVEMENTS, SEASON, SEASON_THEMES } from './progression-data.js';
-import { fa, faNum, escapeHtml, clamp, damp, TAU } from './util.js';
+import { fa, faNum, escapeHtml, damp } from './util.js';
 
 const V3 = THREE.Vector3;
 export const RARITY = { 'معمولی': 'r0', 'کمیاب': 'r1', 'حماسی': 'r2', 'افسانه‌ای': 'r3' };
@@ -19,7 +19,7 @@ const TYPE_DESC = {
   backItem: 'روی پشتت می‌نشیند و جای کولهٔ ساده را می‌گیرد.',
   drone: 'پهپاد همراه دنبالت پرواز می‌کند، سکه‌های خیلی نزدیک به خودش را برایت جمع می‌کند و در عکس‌ها و بازپخش هم دیده می‌شود.',
 };
-const STYLE_DESC = { wings: ' در هوا باز می‌شود و بال می‌زند.', jetpack: '', cape: '' };
+const STYLE_DESC = { wings: ' در هوا باز می‌شود و بال می‌زند.', flag: ' پرچم با سرعتت موج برمی‌دارد.' };
 
 // از کجا به دست می‌آید (برای آیتم‌هایی که خریدنی نیستند)
 function sourceText(it) {
@@ -44,7 +44,7 @@ function itemColors(it) {
 
 const CSS = `
 body.cosmetics-on #tags { visibility: hidden; }
-#looks.panel-screen { background: none; }
+#looks.panel-screen { background: none; isolation: isolate; } /* پنجرهٔ تأیید خرید بالای پنل بماند */
 #looks .cosmetics-stage { position: absolute; inset: 0; touch-action: none; cursor: grab; }
 #looks .cosmetics-stage:active { cursor: grabbing; }
 #looks .panel { position: relative; z-index: 1; }
@@ -70,11 +70,13 @@ body.cosmetics-on #tags { visibility: hidden; }
 .cosmetics-note { grid-column: 1 / -1; }
 @media (orientation: landscape) {
   #looks.panel-screen { justify-content: flex-start; align-items: stretch; }
+  .cosmetics-hint { left: 25%; }
   #looks .panel { width: min(470px, 50vw); max-height: none; }
 }
 @media (orientation: portrait) {
   #looks.panel-screen { align-items: flex-end; padding-left: 0; padding-right: 0; padding-bottom: 0; }
   #looks .panel { width: 100%; height: 60%; max-height: 60%; border-radius: 22px 22px 0 0; }
+  .cosmetics-hint { bottom: calc(60% + 12px); }
   .cosmetics-grid { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 8px; }
   .cosmetics-card { min-height: 100px; padding: 10px 6px 8px; }
 }
@@ -84,6 +86,9 @@ body.cosmetics-on #tags { visibility: hidden; }
   #looks .shop-body { padding: 10px; }
   .cosmetics-bar { padding: 8px 12px; }
   .cosmetics-info p { display: none; }
+  .cosmetics-grid { grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 8px; }
+  .cosmetics-card { min-height: 92px; padding: 8px 6px; gap: 2px; }
+  .cosmetics-ic { width: 38px; height: 38px; font-size: 20px; }
 }`;
 
 // ---------- استودیو ----------

@@ -351,10 +351,10 @@ function makeAdobe(size = 512) {
 export function makePersiaAssets(size = 512) {
   return { tile: makeGirih(size), brick: makeBrick(size), adobe: makeAdobe(size) };
 }
-// بافت‌ها یک بار برای هر اندازه ساخته و بین مراحل نگه داشته می‌شوند (کیفیت کم = ۲۵۶ پیکسل)
+// بافت‌ها یک بار برای هر اندازه ساخته و بین مراحل نگه داشته می‌شوند (کیفیت کم و متوسط = ۲۵۶ پیکسل، چهار برابر سریع‌تر)
 const assetCache = {};
 export function persiaAssets(quality) {
-  const size = quality && quality.scenery < 0.5 ? 256 : 512;
+  const size = quality && quality.scenery < 1 ? 256 : 512;
   return assetCache[size] || (assetCache[size] = makePersiaAssets(size));
 }
 

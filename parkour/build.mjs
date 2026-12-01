@@ -15,6 +15,8 @@ const opts = {
   platform: 'browser',
   target: ['es2020', 'chrome90', 'safari15', 'firefox90'],
   minify: true,
+  // متن فارسی را مستقیم (UTF-8) بنویس، نه به‌صورت \uXXXX؛ حدود ۲۸۰ کیلوبایت کمتر
+  charset: 'utf8',
   write: false,
   define: { 'process.env.NODE_ENV': '"production"' },
   legalComments: 'eof',

@@ -1,7 +1,6 @@
 // واژه‌نامهٔ انگلیسی برای لایهٔ ترجمه (src/i18n.js) — با scripts/i18n-add.mjs ساخته و به‌روز می‌شود.
 // EN: کلید = i18nKey(skeleton(متن فارسی))؛ متن فارسی در توضیح همان خط است (توضیح‌ها در ساخت حذف می‌شوند).
 // در ترجمه، {} = عدد بعدی متن اصلی و {1}، {2} = عدد با شماره.
-/* eslint-disable */
 export const EN = {
   "zjcn9srhwr": "Parkour", // پارکور
   "20woie0e3rr": "Building the parkour world…", // در حال ساخت دنیای پارکور…
@@ -1841,6 +1840,21 @@ export const EN = {
   "2c9sqhl7s6": "(locked)", // (قفل)
   "1fm7h5pfcpp": "· {} stars", // · {#} ستاره
   "1dbfjvkj05x": "↻ From the start", // ↻ از اول
+  "1j335zues2e": "Chapter One", // فصل یکم
+  "1lrqektn3dn": "Chapter Two", // فصل دوم
+  "2dg3nozsgg7": "Chapter Three", // فصل سوم
+  "11ec2hboc09": "Chapter Four", // فصل چهارم
+  "1izfpxjc6bd": "Chapter Five", // فصل پنجم
+  "r57hxobw8g": "The Dark Tiles", // کاشی‌های خاموش
+  "1y3fvtmsfl1": "Song of the Wind", // آواز باد
+  "1z3gh01o74d": "Lanterns of the Bazaar", // فانوس‌های بازار
+  "1rahzk56ltx": "The Thousand-Arch Bridges", // پل‌های هزارطاق
+  "29fs0l8jkcb": "Dawn in the Garden", // سپیده در باغ
+  "1j09k9tb9y": "{} stars", // {#} ستاره
+  "1459fm9cqln": "Level finish {}", // پایان مرحله {#}
+  "m4dxd2w09h": "Win {}", // اول شدن {#}
+  "13ssg1gckld": "Trick {} (up to {} per race)", // حرکت نمایشی {#} (تا {#} در هر مسابقه)
+  "npqeo21rt": "The flag ripples as fast as you run.", // پرچم با سرعتت موج برمی‌دارد.
 };
 // الگوهای دارای متن متغیر: {} یا {name} = هر متن (خودش هم ترجمه می‌شود)، {#} یا {n} = عدد
 export const EN_PATTERNS = [
@@ -2068,4 +2082,11 @@ export const EN_PATTERNS = [
   ["🎉 {} تمام شد","🎉 {} complete"],
   ["{} دوباره می‌درخشد.","{} shines again."],
   ["جایزه: {}","Reward: {}"],
+  ["📅 {} {#} {} {#}","📅 {1}, {3} {2}, {4}"],
+  ["{#} {} تا {#} {} {#}","{2} {1} – {4} {3}, {5}"],
+  ["{#} {} {#}","{2} {1}, {3}"],
+  ["مرحلهٔ {#}: {}","Level {1}: {2}"],
+  ["رویارویی پایانی: {}","Final showdown: {}"],
+  ["{} (قفل)","{} (locked)"],
+  ["{} «{}»","{1} “{2}”"],
 ];

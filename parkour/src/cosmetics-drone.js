@@ -2,7 +2,7 @@
 // و سکه‌های خیلی نزدیک به خودش را جمع می‌کند. چند ظاهر مختلف (کوادکوپتر، گوی، هدهد، بشقاب‌پرنده، مکعب، فانوس، کوچولو).
 import * as THREE from 'three';
 import { bake, M4, box, cyl, ball } from './cosmetics-fx.js';
-import { clamp, damp, dampAngle, TAU } from './util.js';
+import { clamp, dampAngle, TAU } from './util.js';
 
 const V3 = THREE.Vector3;
 const rgb = (h) => new THREE.Color(h);

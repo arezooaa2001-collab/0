@@ -63,6 +63,9 @@ const dismiss = (page) => page.evaluate(() => document.querySelectorAll('#ui > .
 async function shopFlow(page, label, buyAll) {
   await page.waitForTimeout(2500);
   await dismiss(page);
+  // ردیف دکمه‌های اضافهٔ منو روی گوشی افقی پیمایش می‌شود
+  await page.evaluate(() => document.getElementById('btnLooks').scrollIntoView({ inline: 'center', block: 'nearest' }));
+  await page.waitForTimeout(400);
   await checkClickable(page, '#btnLooks', `${label} menu button`);
   await page.click('#btnLooks');
   await page.waitForFunction(() => { const o = window.__game.overlay; return o && o.char && document.body.classList.contains('cosmetics-on'); }, null, { timeout: 20000 });
@@ -201,6 +204,24 @@ async function raceFlow(page, label) {
   await page.evaluate(() => { const g = window.__game; for (let i = 0; i < 200 && g.state !== 'results'; i++) window.__run(1, 5); }); // کُندنمایی پایان مسابقه
   ok(await page.evaluate(() => window.__game.state === 'results'), `${label}: results shown`);
   await shot(page, `${label}-results`);
+  // بازپخش و عکاسی: پهپاد و افکت‌ها دنبال عروسک بازپخش می‌روند و در عکس دیده می‌شوند
+  if (await page.evaluate(() => !!(window.__game.replay && window.__game.replay.lastRun))) {
+    const r = await page.evaluate(() => {
+      const g = window.__game, dr = g.cosmetics.drone;
+      g.replay.openReplay();
+      for (let i = 0; i < 45; i++) g.frame();
+      const out = { mode: g.replay.mode, near: dr.pos.distanceTo(g.player.char.root.position) };
+      g.replay.openPhoto();
+      for (let i = 0; i < 3; i++) g.frame();
+      out.photo = g.replay.mode;
+      out.vis = dr.group.visible;
+      return out;
+    });
+    ok(r.mode === 'replay' && r.near < 6, `${label}: drone follows the replayed runner (${r.near.toFixed(2)} m)`);
+    ok(r.photo === 'photo' && r.vis, `${label}: drone visible in photo mode`);
+    await shot(page, `${label}-photo`);
+    await page.evaluate(() => { const g = window.__game; for (let i = 0; i < 4 && g.overlay && g.overlay.close; i++) { g.overlay.close(); g.frame(); } g.toMenu(); });
+  }
 }
 
 // هزینهٔ شبیه‌سازی + افکت‌ها (بدون رندر) با و بدون آیتم‌ها

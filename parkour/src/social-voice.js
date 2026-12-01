@@ -209,9 +209,12 @@ export function setupVoice(S) {
     const t = S.now();
     if (!force && t - V.lastAnnT < 6) return;
     V.lastAnnT = t;
-    const line = fillLine(pick(ANNOUNCER[kind]), vars);
-    banner(line);
-    enqueue(line, { voice: 'buttery', lang: 'fa', prio: 2 });
+    const fa = fillLine(pick(ANNOUNCER[kind]), vars);
+    // در حالت انگلیسی، گوینده هم انگلیسی حرف می‌زند
+    const en = game.i18n && game.i18n.lang === 'en';
+    const line = en ? game.i18n.t(fa) : fa;
+    banner(fa);
+    enqueue(line, { voice: 'buttery', lang: en ? 'en' : 'fa', prio: 2 });
   };
   const nameOf = (b) => (b ? b.name : S.playerName());
   game.on('raceStart', () => S.announce('start', { n: S.racers().length + 1 }, true));

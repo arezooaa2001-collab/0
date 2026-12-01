@@ -228,7 +228,7 @@ export function burst(ctx, style, p, c, k = 1) {
       }
       break;
     case 'shockwave':
-      ctx.ring(x, y, z, c, 1.6 + 1.2 * k, 0.5, 0.25);
+      ctx.ring(x, y, z, c, 1.2 + 0.9 * k, 0.5, 0.25);
       ctx.ring(x, y, z, TMPC.copy(c).lerp(WHITE, 0.5), 0.9 + 0.6 * k, 0.32, 0.4);
       for (let i = 0, m = n(8); i < m; i++) { const a = (i / m) * TAU; P.spawn(x, y + 0.1, z, Math.cos(a) * 6, 0.6, Math.sin(a) * 6, 0.3, 0.14, 0.02, c, 1, SHAPE.spark, 0, 0, 3); }
       break;

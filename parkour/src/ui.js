@@ -326,8 +326,10 @@ export class UI {
         const c = o.colors;
         const card = h('div', { class: `item${sel ? ' sel' : ''}` });
         card.innerHTML = `<h4>${o.name}</h4><div class="swatches"><i style="background:${c.shirt}"></i><i style="background:${c.pants}"></i><i style="background:${c.shoes}"></i><i style="background:${c.accent}"></i></div>`;
-        const btn = h('button', { class: `btn ${owned ? '' : 'primary'}` }, sel ? 'پوشیده‌ای ✔' : owned ? 'بپوش' : `<span class="price"><i class="coin-ic"></i>${faNum(o.price)}</span>`);
-        btn.disabled = sel;
+        // لباس انحصاری (جایزهٔ داستان یا فصل) خریدنی نیست
+        const locked = !owned && !!o.exclusive;
+        const btn = h('button', { class: `btn ${owned || locked ? '' : 'primary'}` }, sel ? 'پوشیده‌ای ✔' : owned ? 'بپوش' : locked ? (o.exclusive === 'story' ? '🔒 جایزهٔ داستان' : '🔒 جایزهٔ فصل') : `<span class="price"><i class="coin-ic"></i>${faNum(o.price)}</span>`);
+        btn.disabled = sel || locked;
         btn.onclick = async () => {
           if (!owned) {
             if (!this.save.canAfford(o.price)) return this.noMoney(o.price);
@@ -389,6 +391,12 @@ export class UI {
         const theme = THEMES[0];
         const top = o.tint || theme.sky.top, hor = o.tint ? o.sunColor : theme.sky.horizon;
         const card = h('div', { class: `item${sel ? ' sel' : ''}` }, `<div class="preview-sky" style="background:linear-gradient(180deg, ${top}, ${hor});--sun:${o.sunColor || theme.sun.color}"></div><h4>${L.name}</h4>`);
+        // نور انحصاری پاس فصل خریدنی نیست
+        if (L.exclusive && !owned) {
+          card.appendChild(h('button', { class: 'btn', disabled: '' }, '🔒 جایزهٔ فصل'));
+          row.appendChild(card);
+          continue;
+        }
         card.appendChild(this.buyButton(owned, sel, L.price, async () => {
           if (!owned) {
             if (!(await this.purchase(L.name, L.price))) return;

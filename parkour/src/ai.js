@@ -36,6 +36,7 @@ Write what 1 or 2 of these players would naturally reply (3 only if the message 
 - Respond to what the human actually said, and mention the race situation only when it fits.
 - Stay in character as players of this game. Never write system-like text such as "پاسخ دریافت شد" or "as an AI". No markdown, no quotes around messages, no name prefix inside the text.
 - Friendly vibe: light teasing is fine, never insults, vulgarity or anything inappropriate.
+${ctx.lang === 'en' ? "- The game is set to English: write every reply in casual, natural English (keep the players' names as they are), even if the human wrote in Persian." : ''}
 
 Reply with only JSON in exactly this shape: {"replies":[{"bot":"<id>","text":"<message>"}]}`;
 }

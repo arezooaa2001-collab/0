@@ -122,6 +122,7 @@ export class ChatSystem {
         themeName: this.game.themeName ? this.game.themeName() : '',
         raceState: this.game.raceSummary ? this.game.raceSummary() : '',
         rivals: this.rivalNote ? this.rivalNote() : '',
+        lang: this.game.save.s.lang,
         history: this.log.filter((m) => m.from !== 'system').map((m) => ({ name: m.from === 'player' ? this.playerName() : m.name, text: m.text })),
         text,
       });

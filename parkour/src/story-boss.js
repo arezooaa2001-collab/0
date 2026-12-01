@@ -212,13 +212,14 @@ export class StoryBoss extends Boss {
     const mat = new THREE.MeshStandardMaterial({ map: A.brick.map, normalMap: A.brick.normalMap, color: '#f0d6c2', roughness: 0.95 });
     this.chunks = new THREE.InstancedMesh(new THREE.BoxGeometry(1.4, 0.7, 0.9), mat, n);
     this.chunks.frustumCulled = false;
-    this.chunkState = Array.from({ length: n }, () => ({ p: new V3(0, -1e4, 0), v: new V3(), r: new V3(), w: new V3(), t: -Math.random() * 1.2 }));
+    // هر آجر عمری دارد تا بیفتد؛ عمرهای پخش‌شده = ریزش پیوسته به‌جای یک دسته
+    this.chunkState = Array.from({ length: n }, (_, i) => ({ p: new V3(0, -1e4, 0), v: new V3(), r: new V3(), w: new V3(), life: (i / n) * 1.8 }));
     this.group.add(this.chunks);
     // دیوار گرد و خاک
     this.puffs = [];
     const soft = this.game.assets.soft;
     for (let i = 0; i < 6; i++) {
-      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: soft, color: new THREE.Color(...L.dust), transparent: true, opacity: 0.55, depthWrite: false }));
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: soft, color: new THREE.Color(...L.dust).multiplyScalar(0.7), transparent: true, opacity: 0.32, depthWrite: false }));
       this.group.add(sp);
       this.puffs.push({ sp, a: Math.random() * TAU, k: i / 6 });
     }
@@ -277,15 +278,15 @@ export class StoryBoss extends Boss {
     const g = this.game, m = this._m, q = this._q, e = this._e, sc = this._sc || (this._sc = new V3(1, 1, 1));
     const side = new V3(Math.cos(yaw), 0, -Math.sin(yaw));
     this.chunkState.forEach((c, i) => {
-      c.t -= dt;
-      if (c.t <= 0 && (c.p.y < pos.y - 40 || c.p.y < -9000)) {
-        // آجر تازه از بالای جبهه
-        const back = this.at(s - Math.random() * 6, this._b || (this._b = new V3()));
-        const lat = (Math.random() - 0.5) * 9;
-        c.p.set(back.x + side.x * lat, back.y + 5 + Math.random() * 6, back.z + side.z * lat);
-        c.v.set((Math.random() - 0.5) * 2, -2 - Math.random() * 3, (Math.random() - 0.5) * 2);
-        c.w.set(Math.random() * 4, Math.random() * 4, Math.random() * 4);
-        c.t = 0.6 + Math.random() * 0.8;
+      c.life -= dt;
+      if (c.life <= 0) {
+        // آجری تازه از لبهٔ پل جدا می‌شود: هم‌تراز مسیر، کمی به بالا و بیرون پرت می‌شود و می‌افتد
+        const back = this.at(s - Math.random() * 5, this._b || (this._b = new V3()));
+        const lat = (Math.random() - 0.5) * 10;
+        c.p.set(back.x + side.x * lat, back.y - 0.6 + Math.random() * 1.6, back.z + side.z * lat);
+        c.v.set(side.x * lat * 0.25 + (Math.random() - 0.5), 1.5 + Math.random() * 3, side.z * lat * 0.25 + (Math.random() - 0.5));
+        c.w.set((Math.random() - 0.5) * 6, (Math.random() - 0.5) * 6, (Math.random() - 0.5) * 6);
+        c.life = 1.5 + Math.random() * 0.6;
       }
       c.v.y -= 22 * dt;
       c.p.addScaledVector(c.v, dt);
@@ -297,8 +298,8 @@ export class StoryBoss extends Boss {
     this.puffs.forEach((p, i) => {
       p.a += dt * (0.6 + p.k);
       const w = (p.k - 0.5) * 9;
-      p.sp.position.set(pos.x + side.x * w + Math.sin(p.a) * 0.8, pos.y + 1 + Math.sin(p.a * 1.3 + i) * 1.2, pos.z + side.z * w + Math.cos(p.a) * 0.8);
-      const k = 7 + Math.sin(this.t * 2 + i) * 1.5;
+      p.sp.position.set(pos.x + side.x * w + Math.sin(p.a) * 0.8, pos.y - 1.5 + Math.sin(p.a * 1.3 + i) * 1.2, pos.z + side.z * w + Math.cos(p.a) * 0.8);
+      const k = 5.5 + Math.sin(this.t * 2 + i) * 1.2;
       p.sp.scale.set(k, k, 1);
     });
     if (Math.random() < 0.8) {
