@@ -677,7 +677,7 @@ export class Player {
     const c = this.groundCol, list = M.padMap.get(c.id);
     if (!list) return;
     const P = this.pos, V = this.vel;
-    const [lx, lz] = this.localOf(c, P.x, P.z);
+    const ox = P.x - c.cx, oz = P.z - c.cz, lx = c.cos * ox - c.sin * oz, lz = c.sin * ox + c.cos * oz;
     for (const q of list) {
       const dx = lx - q.lx, dz = lz - q.lz;
       if (Math.abs(q.cr * dx - q.sr * dz) > q.hw || Math.abs(q.sr * dx + q.cr * dz) > q.hl) continue;

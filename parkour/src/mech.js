@@ -31,6 +31,8 @@ export function install(game) {
   };
   const seen = () => (game.save.data.mechSeen = game.save.data.mechSeen || {});
   let fanT = 0, ambT = 0, hintRoute = -1;
+  const tmp = { x: 0, y: 0, z: 0 };
+  const at = (x, y, z) => { tmp.x = x; tmp.y = y; tmp.z = z; return tmp; };
 
   on('onGrind', (start, idx, how) => {
     const a = A(), p = pl.pos;
@@ -94,10 +96,10 @@ export function install(game) {
     if (pl.grind) {
       a.setZipSpeed && a.setZipSpeed(pl.grind.v / 19);
       sparks(pl.pos, pl.vel, 4, 1);
-      parts.trail({ x: pl.pos.x, y: pl.pos.y + 0.03, z: pl.pos.z }, SPARK, 0.55);
+      parts.trail(at(pl.pos.x, pl.pos.y + 0.03, pl.pos.z), SPARK, 0.55);
     }
     // ردّ پرتاب پد
-    if (pl.padT > 0 && st === 'play') parts.trail({ x: pl.pos.x, y: pl.pos.y + 0.6, z: pl.pos.z }, PAD, 0.5);
+    if ((pl.padT > 0 || pl.padFly) && st === 'play') parts.trail(at(pl.pos.x, pl.pos.y + 0.6, pl.pos.z), PAD, 0.5);
     // داخل ستون باد: هوهوی تکراری و ذره‌های دور بدن
     if (pl.inFan >= 0 && !pl.grounded) {
       fanT -= dt;
@@ -115,14 +117,14 @@ export function install(game) {
         const ang = Math.random() * 6.283, r = Math.sqrt(Math.random()) * (f.r || 1.7) * 0.9;
         motes(f.x + Math.cos(ang) * r, f.y0 + Math.random() * (f.y1 - f.y0) * 0.5, f.z + Math.sin(ang) * r, 0, 1);
       }
-      if (q.fx) (L.portals || []).forEach((po, i) => {
-        for (const e of [po.a, po.b]) {
-          if (Math.hypot(e.x - cam.x, e.z - cam.z) > 50) continue;
-          const ang = Math.random() * 6.283, c = PCOL[i % PCOL.length], R = (po.r || 1.25) + 0.05;
-          const cx = Math.cos(e.yaw), sx = -Math.sin(e.yaw);
-          parts.add.spawn(e.x + cx * Math.cos(ang) * R, e.y + Math.sin(ang) * R, e.z + sx * Math.cos(ang) * R, 0, 0.6, 0, 0.6, 0.14, 0.02, c[0] * 2.5, c[1] * 2.5, c[2] * 2.5, 1, -0.5, 1);
-        }
-      });
+      const ps = q.fx ? L.portals || [] : [];
+      for (let i = 0; i < ps.length * 2; i++) {
+        const po = ps[i >> 1], e = i & 1 ? po.b : po.a;
+        if (Math.hypot(e.x - cam.x, e.z - cam.z) > 50) continue;
+        const ang = Math.random() * 6.283, c = PCOL[(i >> 1) % PCOL.length], R = (po.r || 1.25) + 0.05;
+        const cx = Math.cos(e.yaw), sx = -Math.sin(e.yaw);
+        parts.add.spawn(e.x + cx * Math.cos(ang) * R, e.y + Math.sin(ang) * R, e.z + sx * Math.cos(ang) * R, 0, 0.6, 0, 0.6, 0.14, 0.02, c[0] * 2.5, c[1] * 2.5, c[2] * 2.5, 1, -0.5, 1);
+      }
     }
     // رقبای روی ریل: جرقه (فقط نزدیک)
     if (game.bots && q.particles >= 0.7) {
