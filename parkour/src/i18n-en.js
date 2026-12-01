@@ -2245,6 +2245,17 @@ export const EN = {
   "1s33dpbtjiy": "✅ Survival stage {} cleared!", // ✅ مرحلهٔ {#} بقا رد شد!
   "s11zlspxyn": "❤️ You earned a bonus life!", // ❤️ یک جان جایزه گرفتی!
   "1tqhq0jbqr1": "Continue survival: stage {} ›", // ادامهٔ بقا: مرحلهٔ {#} ›
+  "1s68pnsucyi": "Head-to-head: {} wins, {} losses", // رودررو: {#} برد، {#} باخت
+  "1fy2zs5pmlv": "First meeting", // اولین رویارویی
+  "2bpt3kmcki2": "Skill", // مهارت
+  "1u1zu5jm2sl": "🗺️ Map", // 🗺️ نقشه
+  "uicgtx9v2u": "▦ List", // ▦ فهرست
+  "2e1urzu4moe": "Level journey map", // نقشهٔ سفر مراحل
+  "1bhixt4jk1j": "Ouj Summit", // قلهٔ اوج
+  "kijjh41yzl": "🚩 Journey start", // 🚩 شروع سفر
+  "1vwza1hibd6": "Minimap", // نقشهٔ کوچک
+  "r7kys4mpwq": "Minimap (tap or M: bigger/smaller)", // نقشهٔ کوچک (لمس یا M: بزرگ/کوچک)
+  "knukd5ojs8": "📋 Results", // 📋 نتایج
 };
 // الگوهای دارای متن متغیر: {} یا {name} = هر متن (خودش هم ترجمه می‌شود)، {#} یا {n} = عدد
 export const EN_PATTERNS = [
