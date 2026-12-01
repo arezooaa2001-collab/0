@@ -88,7 +88,7 @@ export function setupEmotes(S) {
     let talked = false;
     list.forEach(({ b }, i) => {
       const kind = PERSONA_KIND[b.persona.id] || 'friendly';
-      const ans = EMOTES.find((x) => x.id === EMOTE_ANSWER[e.id][kind]) || e;
+      const ans = EMOTES.find((x) => x.id === (EMOTE_ANSWER[e.id] || EMOTE_ANSWER.wave)[kind]) || e;
       game.after(0.6 + i * 0.7 + Math.random() * 0.6, () => botGesture(b, ans.id, ans.emoji));
       if (!talked && S.botChat() && Math.random() < 0.4) {
         talked = true;
@@ -134,16 +134,27 @@ export function setupEmotes(S) {
   const wheel = h('div', { class: 'social-wheel', id: 'socialWheel', role: 'dialog', 'aria-label': 'چرخهٔ شکلک' });
   wheel.hidden = true;
   const ring = h('div', { class: 'social-wheel-ring' });
-  EMOTES.forEach((e, i) => {
-    const a = (i / EMOTES.length) * Math.PI * 2 - Math.PI / 2;
-    const b = h('button', { type: 'button', class: 'social-wheel-item', 'data-emote': e.id, 'aria-label': e.label }, `${e.emoji}<small>${e.label}</small>${game.isTouch ? '' : `<kbd>${fa(i + 1)}</kbd>`}`);
-    b.style.transform = `translate(${Math.cos(a) * 92}px, ${Math.sin(a) * 92}px)`;
-    b.onclick = (ev) => { ev.stopPropagation(); choose(e); };
-    ring.appendChild(b);
-  });
-  const close = h('button', { type: 'button', class: 'social-wheel-close', 'aria-label': 'بستن' }, 'بستن');
-  close.onclick = (ev) => { ev.stopPropagation(); toggleWheel(false); };
-  ring.appendChild(close);
+  // شکلک‌های خریده‌شده از «🎨 ظاهر» هم به چرخه اضافه می‌شوند
+  const EXTRA_EMOJI = { dance1: '💃', dance2: '🕺', flex: '💪', spin: '🌀', sit: '🧘', bow: '🙇' };
+  let wheelList = EMOTES;
+  const buildRing = () => {
+    const own = game.cosmetics && game.cosmetics.emotes ? game.cosmetics.emotes() : [];
+    const extra = own.filter((it) => it.anim && !EMOTES.some((x) => x.id === it.anim)).map((it) => ({ id: it.anim, emoji: EXTRA_EMOJI[it.anim] || '✨', label: it.name, dur: it.duration || 2, custom: true }));
+    wheelList = EMOTES.concat(extra).slice(0, 12);
+    ring.innerHTML = '';
+    const R = wheelList.length > 8 ? 112 : 92;
+    wheelList.forEach((e, i) => {
+      const a = (i / wheelList.length) * Math.PI * 2 - Math.PI / 2;
+      const b = h('button', { type: 'button', class: 'social-wheel-item', 'data-emote': e.id, 'aria-label': e.label }, `${e.emoji}<small>${e.label}</small>${game.isTouch || i > 8 ? '' : `<kbd>${fa(i + 1)}</kbd>`}`);
+      b.style.transform = `translate(${Math.cos(a) * R}px, ${Math.sin(a) * R}px)`;
+      b.onclick = (ev) => { ev.stopPropagation(); choose(e); };
+      ring.appendChild(b);
+    });
+    const close = h('button', { type: 'button', class: 'social-wheel-close', 'aria-label': 'بستن' }, 'بستن');
+    close.onclick = (ev) => { ev.stopPropagation(); toggleWheel(false); };
+    ring.appendChild(close);
+  };
+  buildRing();
   wheel.appendChild(ring);
   wheel.onclick = () => toggleWheel(false);
   document.getElementById('ui').appendChild(wheel);
@@ -151,6 +162,7 @@ export function setupEmotes(S) {
   function toggleWheel(force) {
     const open = force ?? wheel.hidden;
     if (open && !enabled()) return;
+    if (open && wheel.hidden) buildRing();
     wheel.hidden = !open;
     clearTimeout(autoClose);
     // وسط مسابقه خودش بسته می‌شود تا جلوی بازی را نگیرد
@@ -179,8 +191,8 @@ export function setupEmotes(S) {
   addEventListener('keydown', (e) => {
     if (e.target && /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
     if (!wheel.hidden) {
-      const m = /^(?:Digit|Numpad)([1-8])$/.exec(e.code);
-      if (m) choose(EMOTES[+m[1] - 1]);
+      const m = /^(?:Digit|Numpad)([1-9])$/.exec(e.code);
+      if (m && wheelList[+m[1] - 1]) choose(wheelList[+m[1] - 1]);
       else if (e.code === 'Escape' || e.code === 'KeyT') toggleWheel(false);
       else return;
     } else if (e.code === 'KeyT' && enabled() && !e.repeat && /^(play|countdown|results)$/.test(game.state) && !ui.chatOpen) toggleWheel(true);

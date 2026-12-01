@@ -164,7 +164,7 @@ export function pickSlice(slices, r) {
 // ---------- جایزه ----------
 export const ALL_COSMETICS = Object.values(COSMETICS).flat();
 const COSMETIC_BY_ID = Object.fromEntries(ALL_COSMETICS.map((c) => [c.id, c]));
-const TYPE_NAMES = { emote: 'ژست', trail: 'دنباله', aura: 'هاله', landFx: 'افکت فرود', backItem: 'آیتم پشتی', drone: 'پهپاد' };
+const TYPE_NAMES = { emote: 'ژست', trail: 'دنباله', aura: 'هاله', landFx: 'افکت فرود', jumpFx: 'افکت پرش', backItem: 'آیتم پشتی', drone: 'پهپاد' };
 const itemName = (c) => `${TYPE_NAMES[c.type] || ''} «${c.name}»`.trim();
 const powerName = (id) => { const p = POWERUPS.find((x) => x.id === id); return p ? `ژتون ${p.icon} ${p.name}` : 'ژتون قدرتی'; };
 // پیش‌نمایش جایزه برای کارت‌ها (بدون دادن)

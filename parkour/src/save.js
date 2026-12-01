@@ -20,7 +20,7 @@ const DEFAULTS = () => ({
   stats2: {},
   medals: {},
   insight: 0,
-  equip: { emote: [], trail: '', aura: '', landFx: '', back: '', drone: '' },
+  equip: { emote: [], trail: '', aura: '', landFx: '', jumpFx: '', back: '', drone: '' },
   achievements: {},
   daily: { date: '', missions: [], wheelDate: '', loginDate: '', streak: 0 },
   season: { id: '', points: 0, claimed: [] },

@@ -83,6 +83,7 @@ export class Course {
     const look = ctx.palette && ctx.palette.id === 'theme' ? persiaPlatformLook(L.theme) : null;
     this.palette = look ? { ...ctx.palette, ...look } : ctx.palette;
     this.build();
+    this.trimShadows();
   }
 
   paletteColor(p, i) {
@@ -264,12 +265,15 @@ export class Course {
       } else {
         const mesh = new THREE.Mesh(geo, mat);
         mesh.castShadow = mesh.receiveShadow = true;
-        for (const t of trims) {
-          const tm = new THREE.Mesh(t, p.kind === 'crumble' ? new THREE.MeshBasicMaterial({ color: new THREE.Color('#ff6a2a').multiplyScalar(2) }) : this.mats.trim);
+        // لبه‌های نورانی سکوی متحرک: یک مش ادغام‌شده (یک فراخوان رسم به‌جای چند تا)
+        if (trims.length) {
+          const tg = trims.length > 1 ? mergeGeometries(trims.map((t) => prep(t)), false) : trims[0];
+          if (trims.length > 1) trims.forEach((t) => t.dispose());
+          const tm = new THREE.Mesh(tg, p.kind === 'crumble' ? new THREE.MeshBasicMaterial({ color: new THREE.Color('#ff6a2a').multiplyScalar(2) }) : this.mats.trim);
           mesh.add(tm);
         }
-        // پیشران زیر سکوی متحرک
-        if (p.kind === 'mover' || p.kind === 'elevator') {
+        // پیشران زیر سکوی متحرک (فقط کیفیت بالا؛ فقط تزئینی است)
+        if ((p.kind === 'mover' || p.kind === 'elevator') && this.ctx.quality && this.ctx.quality.fx) {
           const thr = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.18, 0.3, 16), this.mats.darkMetal);
           thr.position.y = -p.sy / 2 - 0.12;
           mesh.add(thr);
@@ -331,6 +335,31 @@ export class Course {
     if (L.tower) this.buildTower();
   }
 
+  // قطعه‌های ثابت یک مانع که مادهٔ یکسان دارند در یک مش ادغام می‌شوند (فراخوان رسم کمتر)
+  mergeStatic(holder, keep) {
+    const groups = new Map();
+    for (const c of holder.children) {
+      if (!c.isMesh || keep.has(c) || c.children.length) continue;
+      const k = c.material.uuid;
+      if (!groups.has(k)) groups.set(k, []);
+      groups.get(k).push(c);
+    }
+    for (const list of groups.values()) {
+      if (list.length < 2) continue;
+      const geos = list.map((c) => { c.updateMatrix(); return prep(c.geometry.clone()).applyMatrix4(c.matrix); });
+      const m = new THREE.Mesh(mergeGeometries(geos, false), list[0].material);
+      m.castShadow = list.some((c) => c.castShadow);
+      m.receiveShadow = true;
+      geos.forEach((g) => g.dispose());
+      for (const c of list) { holder.remove(c); c.geometry.dispose(); }
+      holder.add(m);
+    }
+  }
+  // روی کیفیت کم و متوسط فقط سکوها سایه می‌اندازند (جزئیات کوچک دوبار رسم نشوند)
+  trimShadows() {
+    if (this.ctx.quality && this.ctx.quality.fx) return;
+    this.group.traverse((o) => { if (o.isMesh && o.parent !== this.group) o.castShadow = false; });
+  }
   columnMaterial() {
     const A = this.ctx.assets, th = this.L.theme;
     const style = th.column;
@@ -493,6 +522,7 @@ export class Course {
         g.add(ln);
       }
     }
+    this.mergeStatic(g, new Set());
     this.group.add(g);
   }
   setStartLights(n, go) {
@@ -552,18 +582,25 @@ export class Course {
         posts.push(post);
       }
       const heights = h.low ? [0.45] : [0.35, 0.95, 1.55, 2.1];
-      const beams = [];
+      // همهٔ پرتوهای یک لیزر با هم روشن و خاموش می‌شوند: یک مش برای پرتوها و یک مش برای هاله (۲ فراخوان رسم به‌جای ۸)
+      const beamGeos = [], glowGeos = [];
       for (const y of heights) {
-        const b = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, h.w + 0.3, 8), this.mats.laser.clone());
-        b.rotation.z = Math.PI / 2;
-        b.position.set(0, topOff + y, h.lz);
-        const glow = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, h.w + 0.3, 8, 1, true), b.material.clone());
-        glow.material.opacity = 0.25;
-        b.add(glow);
-        holder.add(b);
-        beams.push(b);
+        const bg = new THREE.CylinderGeometry(0.035, 0.035, h.w + 0.3, 8);
+        bg.rotateZ(Math.PI / 2);
+        bg.translate(0, topOff + y, h.lz);
+        beamGeos.push(bg);
+        const gg = new THREE.CylinderGeometry(0.12, 0.12, h.w + 0.3, 8, 1, true);
+        gg.rotateZ(Math.PI / 2);
+        gg.translate(0, topOff + y, h.lz);
+        glowGeos.push(gg);
       }
-      H.beams = beams;
+      const b = new THREE.Mesh(mergeGeometries(beamGeos, false), this.mats.laser.clone());
+      const glow = new THREE.Mesh(mergeGeometries(glowGeos, false), b.material.clone());
+      glow.material.opacity = 0.25;
+      beamGeos.concat(glowGeos).forEach((g) => g.dispose());
+      b.add(glow);
+      holder.add(b);
+      H.beams = [b];
       H.heights = heights;
     } else if (h.type === 'hammer') {
       const w = p.sx;
@@ -594,6 +631,7 @@ export class Course {
       H.pend = pend;
       H.pivotY = pivotY;
     }
+    this.mergeStatic(holder, new Set([H.arm, H.pend, ...(H.beams || [])].filter(Boolean)));
     this.hazards.push(H);
   }
 

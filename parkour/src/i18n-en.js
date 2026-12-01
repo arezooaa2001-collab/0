@@ -1855,6 +1855,8 @@ export const EN = {
   "m4dxd2w09h": "Win {}", // اول شدن {#}
   "13ssg1gckld": "Trick {} (up to {} per race)", // حرکت نمایشی {#} (تا {#} در هر مسابقه)
   "npqeo21rt": "The flag ripples as fast as you run.", // پرچم با سرعتت موج برمی‌دارد.
+  "2f1srpns02l": "🔒 Story reward", // 🔒 جایزهٔ داستان
+  "27oqi57lokm": "🔒 Season reward", // 🔒 جایزهٔ فصل
 };
 // الگوهای دارای متن متغیر: {} یا {name} = هر متن (خودش هم ترجمه می‌شود)، {#} یا {n} = عدد
 export const EN_PATTERNS = [
