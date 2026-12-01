@@ -119,7 +119,7 @@ export class UI {
     const raw = $('codeIn').value.replace(/[۰-۹]/g, (d) => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/[٠-٩]/g, (d) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/\s+/g, '');
     let hsh = 2166136261 >>> 0;
     for (let i = 0; i < raw.length; i++) hsh = Math.imul(hsh ^ raw.charCodeAt(i), 16777619) >>> 0;
-    if (raw.length === 6 && hsh === 0xdc064aba) {
+    if (raw.length === 3 && hsh === 0x6733d49c) {
       const d = this.save.data;
       d.infiniteCoins = true;
       for (const it of SHOP_ITEMS) if (it.id === 'speed' || it.id === 'jump') d.upgrades[it.id] = it.max;
