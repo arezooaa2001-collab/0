@@ -1866,6 +1866,11 @@ export const EN = {
   "1y9r2hkem94": "Touch buttons with custom size and position, full left-handed mode, distinct vibration patterns for each event, colour-blind mode and adjustable text size.", // دکمه‌های لمسی با اندازه و جای دلخواه، حالت چپ‌دست کامل، الگوهای لرزش جدا برای هر اتفاق، حالت کوررنگی و انتخاب اندازهٔ متن.
   "1nmbkjqvgvl": "English alongside Persian (Settings → Controls & accessibility).", // زبان انگلیسی کنار فارسی (تنظیمات ← کنترل و دسترسی‌پذیری).
   "q7lcoywope": "Smoother play: fewer draw calls for moving platforms, lasers and obstacles, and a lighter character model.", // اجرای روان‌تر: فراخوان‌های رسم کمتر برای سکوهای متحرک، لیزرها و موانع، و شخصیت سبک‌تر.
+  "zeb10yvf3c": "New obstacles (rails, speed pads, fans, magic gates)", // مانع‌های تازه (ریل، پد سرعت، فن، دروازهٔ جادویی)
+  "1zik6k5gjbq": "Treasure keys and chests", // کلید و صندوقچهٔ گنج
+  "2f75qp2114": "Course minimap", // نقشهٔ کوچک مسیر
+  "202z9uk673j": "Winners podium", // سکوی قهرمانی
+  "3dpf56mejo": "Finish-line crowd", // تماشاچی‌های خط پایان
 };
 // الگوهای دارای متن متغیر: {} یا {name} = هر متن (خودش هم ترجمه می‌شود)، {#} یا {n} = عدد
 export const EN_PATTERNS = [

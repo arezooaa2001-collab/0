@@ -56,6 +56,7 @@ class Modes {
     document.head.appendChild(st);
     this.defs = { ...MODES_EXTRA, ranked: RANKED };
     this.order = ['duel', 'split', 'chase', 'ranked', 'hunter', 'elimination', 'tower'];
+    this.plugins = {};
     this.body = g.ui.addScreen('modes', '🏁 حالت‌های بازی', { wide: true, coins: true });
     g.ui.menuButton('btnModes', '🏁 حالت‌ها', () => { g.ui.show('modes'); this.build(); });
     this.hud = h('div', 'modes-hud');
@@ -81,6 +82,13 @@ class Modes {
     g.on('menu', () => this.stop());
   }
 
+  // ---------- افزودن حالت تازه از ماژول دیگر ----------
+  // def: { name, desc, icon, unlockStars, lengthMul?, mode?, level?(modes) } ؛ factory(game, opts, modes) → شیء حالت با همان قلاب‌ها
+  register(id, def, factory) {
+    this.defs[id] = def;
+    if (!this.order.includes(id)) this.order.push(id);
+    this.plugins[id] = factory;
+  }
   // ---------- باز شدن حالت‌ها با ستاره ----------
   stars() {
     return totalStars(this.g.save);
@@ -196,9 +204,10 @@ class Modes {
   begin(id, opts = {}) {
     const g = this.g;
     this.stop();
-    const level = id === 'ranked' ? this.rankLevel() : this.baseLevel();
-    const mode = id === 'tower' ? 'up' : 'forward';
-    const lengthMul = id === 'elimination' ? 0.55 : id === 'tower' ? 2.2 : id === 'chase' ? 0.9 : id === 'duel' ? 0.8 : 1;
+    const def = this.defs[id];
+    const level = def.level ? def.level(this) : id === 'ranked' ? this.rankLevel() : this.baseLevel();
+    const mode = def.mode || (id === 'tower' ? 'up' : 'forward');
+    const lengthMul = def.lengthMul || (id === 'elimination' ? 0.55 : id === 'tower' ? 2.2 : id === 'chase' ? 0.9 : id === 'duel' ? 0.8 : 1);
     const M = (this.cur = this.makeMode(id, opts));
     M.id = id;
     M.level = level;
@@ -239,6 +248,7 @@ class Modes {
 
   makeMode(id, opts) {
     const g = this.g, self = this;
+    if (this.plugins[id]) return this.plugins[id](g, opts, this) || {};
     // ---------- فرار از پهپاد شکارچی ----------
     if (id === 'chase') {
       return {
