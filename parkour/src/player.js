@@ -1,10 +1,12 @@
 // کنترل بازیکن + فیزیک: دویدن، پرش، پرش دوبل، سُر، دیواردوی، بالا رفتن از لبه، آویزان شدن،
-// تاب روی میله، طناب سُرسُره، قلاب، پرش از مانع، غلت، حرکت نمایشی، نوار جریان، تمرکز و دش، قدرت‌ها
+// تاب روی میله، طناب سُرسُره، قلاب، پرش از مانع، غلت، حرکت نمایشی، نوار جریان، تمرکز و دش، قدرت‌ها،
+// و سازوکارهای مسیر: سُر روی ریل، پد سرعت، فن هوا، دروازهٔ جادویی (داده و ثابت‌ها در mech-phys.js)
 import * as THREE from 'three';
 import { PHYS } from './config.js';
 import { Character } from './character.js';
 import { clamp, damp, dampAngle, lerp, wrapAngle, smoothstep } from './util.js';
 import { laserOn } from './level.js';
+import { MECH, railSeg, railPoint } from './mech-phys.js';
 
 const V3 = THREE.Vector3;
 const UP = new V3(0, 1, 0);
@@ -92,6 +94,17 @@ export class Player {
     this.pu = { jet: 0, shield: false, coin2: 0, magnet: 0, spring: 0 };
     this.lastSafe = null;
     this.airT = 0;
+    // سازوکارهای مسیر
+    this.grind = null;
+    this.railCd = 0;
+    this.padT = 0;
+    this.padCd = 0;
+    this.padSpeed = 0;
+    this.padDir = new V3();
+    this.padFly = false; // پرش با سرعت پد: تا فرود، سرعت آرام کم می‌شود
+    this.portalCd = 0;
+    this.tpN = 0; // شمارندهٔ عبور از دروازه (برای خلبان‌ها)
+    this.inFan = -1;
   }
   spawn(p, yaw) {
     const keepPU = this.pu && this.pu.shield;
@@ -107,7 +120,7 @@ export class Player {
     this.char.root.rotation.set(0, yaw, 0);
   }
   get busy() {
-    return !!(this.mantle || this.hang || this.swing || this.zip || this.vault);
+    return !!(this.mantle || this.hang || this.swing || this.zip || this.vault || this.grind);
   }
 
   // ---------- هندسه ----------
@@ -142,6 +155,8 @@ export class Player {
     this.boostT -= h; this.overT -= h; this.hardT -= h; this.stumbleT -= h; this.comboT -= h; this.grabCd -= h;
     this.jumpBuf -= h; this.trickBuf -= h; this.grappleBuf -= h; this.slideBuf -= h;
     this.slideCd -= h; this.wallCd -= h; this.knockT -= h;
+    this.padT -= h; this.padCd -= h; this.railCd -= h; this.portalCd -= h;
+    if (this.padT > 0 && !this.grounded) this.padFly = true;
     if (input.slide) this.slideBuf = 0.35;
     const pu = this.pu;
     pu.jet = Math.max(0, pu.jet - h); pu.coin2 = Math.max(0, pu.coin2 - h); pu.magnet = Math.max(0, pu.magnet - h); pu.spring = Math.max(0, pu.spring - h);
@@ -171,6 +186,8 @@ export class Player {
     if (this.hang) return this.stepHang(h, input);
     if (this.swing) return this.stepSwing(h, input, G);
     if (this.zip) return this.stepZip(h, input, G);
+    if (this.grind) return this.stepGrind(h, input, G);
+    const M = course.pw && course.pw.mech && course.pw.mech.any ? course.pw.mech : null;
 
     // نگه‌داشتن تماس با زمین
     if (this.grounded) {
@@ -234,6 +251,18 @@ export class Player {
       if (this.slideT <= 0 && this.blockedAbove(near, P, r)) this.slideT = 0.08;
       if (this.slideT <= 0) this.slideCd = PHYS.slideCooldown;
     }
+    // پد سرعت: پرتاب کوتاه و قوی در جهت فلش‌ها (روی زمین مثل سُر خوردن نگه داشته می‌شود)
+    if (M && this.grounded && this.padCd <= 0 && M.pads.length && this.groundCol) this.checkPads(M);
+    if (this.padT > 0 && this.grounded && !knocked) {
+      if (input.mag > 0.1) {
+        const ia = Math.atan2(input.x, input.z), sa = Math.atan2(this.padDir.x, this.padDir.z);
+        const na = sa + clamp(wrapAngle(ia - sa), -1, 1) * h * 1.6;
+        this.padDir.set(Math.sin(na), 0, Math.cos(na));
+      }
+      const k = lerp(0.8, 1, this.padT / MECH.padTime);
+      tx = this.padDir.x * this.padSpeed * k;
+      tz = this.padDir.z * this.padSpeed * k;
+    }
     this.height = this.slideT > 0 || this.roll ? PHYS.slideHeight : PHYS.height;
 
     // شتاب
@@ -254,29 +283,13 @@ export class Player {
           if (dot > 0.6) { tx = Vv.x / cur * Math.max(this.maxSpeed, cur - 3 * h); tz = Vv.z / cur * Math.max(this.maxSpeed, cur - 3 * h); }
         }
       }
-      if (dl <= mx) { Vv.x = tx; Vv.z = tz; }
+      if (this.padFly && !this.grounded) this.padFlight(input, h, knocked);
+      else if (dl <= mx) { Vv.x = tx; Vv.z = tz; }
       else if (dl > 0) { Vv.x += (dx / dl) * mx; Vv.z += (dz / dl) * mx; }
     }
 
     // حرکت نمایشی
-    if (this.trickBuf > 0 && F.tricks && !this.grounded && !this.wall && !this.trick && !knocked && !this.grap && this.airT > 0.05) {
-      this.trickBuf = 0;
-      const fx = Math.sin(this.yaw), fz = Math.cos(this.yaw);
-      const fwd = input.x * fx + input.z * fz, side = input.x * fz - input.z * fx;
-      let kind = 'front';
-      if (input.mag > 0.4) {
-        if (fwd < -0.5) kind = 'back';
-        else if (side > 0.5) kind = 'spin';
-        else if (side < -0.5) kind = 'side';
-      }
-      if (!this.tricksOwned.has(kind)) kind = this.tricksOwned.has('front') ? 'front' : [...this.tricksOwned][0];
-      if (kind) {
-        this.trick = { kind, t: 0 };
-        this.char.trick(kind, TRICK_TIME);
-        this.trickEvent = kind;
-        this.events.onTrick && this.events.onTrick(kind);
-      }
-    }
+    if (this.trickBuf > 0 && F.tricks && !this.grounded && !this.wall && !this.trick && !knocked && !this.grap && this.airT > 0.05) this.startTrick(input);
     if (this.trick) {
       this.trick.t += h / TRICK_TIME;
       if (this.trick.t >= 1) {
@@ -406,6 +419,8 @@ export class Player {
         Vv.y = Math.max(Vv.y - g * h, -PHYS.maxFall);
       }
     }
+    // فن هوا: ستون باد رو به بالا
+    if (M && (M.fans.length || this.inFan >= 0) && !this.wall) this.fanStep(M, h, G);
 
     // قلاب: کشیدن یا قید طناب
     if (this.grap) this.stepGrapple(h);
@@ -518,6 +533,13 @@ export class Player {
 
     // گرفتن میلهٔ تاب و طناب سُرسُره
     if (!this.grounded && F.moves && this.grabCd <= 0 && !knocked && course.pw) this.tryGrabs(course.pw.grabs);
+    if (M) {
+      // دروازه: عبور از صفحهٔ حلقهٔ ورود
+      if (M.portals.length && this.portalCd <= 0) this.checkPortals(M, h);
+      // ریل: فرود روی ریل یا پریدن رویش
+      if (M.rails.length && !this.grounded && this.railCd <= 0 && !knocked && !this.grap && !this.wall && !this.swing && !this.zip) this.tryRails(M);
+      if (this.grind) return;
+    }
 
     // نوار جریان
     if (F.flow) {
@@ -531,6 +553,222 @@ export class Player {
     }
 
     this.checkHazards(course, t);
+  }
+
+  // شروع حرکت نمایشی؛ نوعش از جهت ورودی نسبت به رو به رو
+  startTrick(input) {
+    this.trickBuf = 0;
+    const fx = Math.sin(this.yaw), fz = Math.cos(this.yaw);
+    const fwd = input.x * fx + input.z * fz, side = input.x * fz - input.z * fx;
+    let kind = 'front';
+    if (input.mag > 0.4) {
+      if (fwd < -0.5) kind = 'back';
+      else if (side > 0.5) kind = 'spin';
+      else if (side < -0.5) kind = 'side';
+    }
+    if (!this.tricksOwned.has(kind)) kind = this.tricksOwned.has('front') ? 'front' : [...this.tricksOwned][0];
+    if (kind) {
+      this.trick = { kind, t: 0 };
+      this.char.trick(kind, TRICK_TIME);
+      this.trickEvent = kind;
+      this.events.onTrick && this.events.onTrick(kind);
+    }
+  }
+  // فرود درست بعد از حرکت نمایشی: زنجیره، سرعت و نوار جریان
+  rewardTricks() {
+    this.combo = this.comboT > 0 ? Math.min(4, this.combo + 1) : 1;
+    this.comboT = 2.6;
+    this.boostT = 1.5;
+    if (this.flags.flow) this.flow += 0.16 * this.combo + 0.04 * this.airTricks;
+    this.events.onTrickLand && this.events.onTrickLand(true, this.combo, this.airTricks);
+  }
+
+  // ---------- سازوکارهای مسیر (mech-phys.js) ----------
+  // ریل: کف پا نزدیک خط ریل و در حال پایین آمدن → سوار شو
+  tryRails(M) {
+    const P = this.pos, V = this.vel;
+    if (V.y > MECH.railSnapVy) return;
+    for (const R of M.rails) {
+      const b = R.box;
+      if (P.x < b.x0 || P.x > b.x1 || P.z < b.z0 || P.z > b.z1 || P.y < b.y0 || P.y > b.y1) continue;
+      let best = -1, bu = 0, bd = MECH.railSnapR;
+      for (let i = 0; i < R.n - 1; i++) {
+        const p = R.pts[i], dx = R.tx[i] * R.sl[i], dy = R.ty[i] * R.sl[i], dz = R.tz[i] * R.sl[i];
+        const L2 = dx * dx + dz * dz;
+        const u = L2 > 1e-8 ? clamp(((P.x - p[0]) * dx + (P.z - p[2]) * dz) / L2, 0, 1) : 0;
+        const dh = Math.hypot(P.x - p[0] - dx * u, P.z - p[2] - dz * u);
+        const ddy = P.y - (p[1] + dy * u);
+        if (dh < bd && ddy > -MECH.railSnapDown && ddy < MECH.railSnapUp) { bd = dh; best = i; bu = u; }
+      }
+      if (best < 0) continue;
+      const s = R.cum[best] + bu * R.sl[best];
+      const along = V.x * R.tx[best] + V.y * R.ty[best] + V.z * R.tz[best];
+      const dir = along >= -0.5 ? 1 : -1;
+      // نزدیک انتهای مسیر حرکت سوار نشو (بلافاصله پرت می‌شدی)
+      if ((dir > 0 && s > R.len - 0.9) || (dir < 0 && s < 0.9)) continue;
+      this.startGrind(R, s, dir, Math.abs(along), best);
+      return;
+    }
+  }
+  startGrind(R, s, dir, sp, i) {
+    this.grind = { r: R, s, dir, i, t: 0, v: clamp(Math.max(sp, MECH.railEnter), MECH.railMin, MECH.railMax) };
+    // حرکت نمایشی نزدیک به پایان هم فرود حساب می‌شود؛ نیمه‌کاره بی‌جریمه قطع می‌شود
+    if (this.trick) { if (this.trick.t >= 0.82) this.airTricks++; this.trick = null; }
+    if (this.airTricks > 0) this.rewardTricks();
+    this.airTricks = 0;
+    this.grounded = false;
+    this.groundCol = null;
+    this.wall = null;
+    this.slideT = 0;
+    this.roll = null;
+    this.usedDouble = false;
+    this.coyote = 0;
+    this.padT = 0;
+    this.padFly = false;
+    railPoint(R, s, this.pos, i);
+    this.events.onGrind && this.events.onGrind(true, R.idx);
+  }
+  stepGrind(h, input, G) {
+    const g = this.grind, R = g.r, P = this.pos;
+    g.t += h;
+    g.i = railSeg(R, g.s, g.i);
+    const slope = -R.ty[g.i] * g.dir;
+    g.v = clamp(g.v + (G * MECH.railGrav * slope + MECH.railBuild) * h, MECH.railMin, MECH.railMax);
+    g.s += g.v * h * g.dir;
+    g.i = railPoint(R, g.s, P, g.i);
+    const tx = R.tx[g.i] * g.dir, ty = R.ty[g.i] * g.dir, tz = R.tz[g.i] * g.dir;
+    this.vel.set(tx * g.v, ty * g.v, tz * g.v);
+    this.yaw = Math.atan2(tx, tz);
+    if (this.flags.flow) this.flow += 0.08 * h;
+    // حرکت نمایشی روی ریل: کامل شدنش مثل فرود درست است
+    if (this.trickBuf > 0 && this.flags.tricks && !this.trick && g.t > 0.08) this.startTrick(input);
+    if (this.trick) {
+      this.trick.t += h / TRICK_TIME;
+      if (this.trick.t >= 1) {
+        this.airTricks++;
+        this.events.onTrickDone && this.events.onTrickDone(this.trick.kind, this.airTricks);
+        this.trick = null;
+        this.rewardTricks();
+        this.airTricks = 0;
+      }
+    }
+    const end = g.dir > 0 ? g.s >= R.len - 0.02 : g.s <= 0.02;
+    if (this.jumpBuf > 0 || end) this.leaveGrind(this.jumpBuf > 0 && !end);
+  }
+  // jump = پریدن از روی ریل؛ وگرنه پرتاب در انتهای ریل
+  leaveGrind(jump) {
+    const g = this.grind, V = this.vel, v = g.v;
+    const tx = V.x / v, ty = V.y / v, tz = V.z / v;
+    if (jump) V.set(tx * v, Math.max(ty * v, -2) + this.jumpV * MECH.railJumpK, tz * v);
+    else V.set(tx * v, Math.max(0, ty * v) + MECH.railLaunchUp, tz * v);
+    this.grind = null;
+    this.jumpBuf = 0;
+    this.railCd = MECH.railCd;
+    this.grounded = false;
+    this.fallStartY = this.pos.y;
+    this.airT = 0.1;
+    this.cutDone = !jump;
+    this.usedDouble = false;
+    this.events.onGrind && this.events.onGrind(false, g.r.idx, jump ? 'jump' : 'end');
+    this.events.onJump && this.events.onJump('rail');
+  }
+  // پد سرعت زیر پا؟ (مختصات محلی سکو، تا روی سکوی متحرک هم درست باشد)
+  checkPads(M) {
+    const c = this.groundCol, list = M.padMap.get(c.id);
+    if (!list) return;
+    const P = this.pos, V = this.vel;
+    const [lx, lz] = this.localOf(c, P.x, P.z);
+    for (const q of list) {
+      const dx = lx - q.lx, dz = lz - q.lz;
+      if (Math.abs(q.cr * dx - q.sr * dz) > q.hw || Math.abs(q.sr * dx + q.cr * dz) > q.hl) continue;
+      const ya = c.yaw + q.ry, ux = Math.sin(ya), uz = Math.cos(ya);
+      const along = V.x * ux + V.z * uz;
+      if (along < -1) continue; // عقب‌عقب از رویش رد شدن پرتاب نمی‌کند
+      this.padSpeed = Math.max(along, this.maxSpeed) + MECH.padAdd;
+      this.padDir.set(ux, 0, uz);
+      this.padT = MECH.padTime;
+      this.padCd = MECH.padCd;
+      V.x = ux * this.padSpeed; V.z = uz * this.padSpeed;
+      this.slideT = 0;
+      this.roll = null;
+      this.events.onSpeedPad && this.events.onSpeedPad(q.idx);
+      return;
+    }
+  }
+  // پرواز بعد از پد: سرعت زیاد آرام کم می‌شود و جهت با ورودی کمی می‌چرخد؛ ترمز (ورودی رو به عقب) = هوای معمولی
+  padFlight(input, h, knocked) {
+    const V = this.vel, cur = Math.hypot(V.x, V.z);
+    const back = input.mag > 0.1 && (V.x * input.x + V.z * input.z) / (cur * input.mag + 1e-6) < 0.3;
+    if (knocked || back || cur <= this.maxSpeed * 1.02) { this.padFly = false; return; }
+    const sp = Math.max(this.maxSpeed, cur - 2.5 * h);
+    let a = Math.atan2(V.x, V.z);
+    if (input.mag > 0.1) a += clamp(wrapAngle(Math.atan2(input.x, input.z) - a), -1, 1) * 1.6 * h;
+    V.x = Math.sin(a) * sp; V.z = Math.cos(a) * sp;
+  }
+  // فن هوا: درون ستون، شتاب رو به بالا تا سقف سرعت؛ نزدیک سقف ستون کم می‌شود تا شناور بمانی
+  fanStep(M, h, G) {
+    const P = this.pos, V = this.vel;
+    let inside = -1, f = null;
+    for (const q of M.fans) {
+      const dx = P.x - q.x, dz = P.z - q.z;
+      if (dx * dx + dz * dz > q.r * q.r || P.y < q.y0 - 0.4 || P.y > q.y1) continue;
+      inside = q.idx; f = q;
+      break;
+    }
+    // روی زمین فقط اگر درست روی دهانهٔ فن ایستاده‌ای
+    if (f && this.grounded && P.y > f.y0 + 0.6) { inside = -1; f = null; }
+    if (inside !== this.inFan) {
+      if (this.inFan >= 0) this.events.onFan && this.events.onFan(false, this.inFan);
+      this.inFan = inside;
+      if (f) {
+        this.cutDone = true;
+        this.usedDouble = false;
+        this.events.onFan && this.events.onFan(true, inside);
+      }
+    }
+    if (!f) return;
+    if (this.grounded) { this.grounded = false; this.groundCol = null; this.fallStartY = P.y; V.y = Math.max(V.y, 3); }
+    const hover = f.y1 - MECH.fanHover;
+    if (P.y > hover - MECH.fanFade) {
+      // نزدیک سقف ستون: سرعت عمودی نرم به سمت شناور ماندن در ارتفاع hover (بدون بالا و پایین پریدن)
+      if (this.pu.jet <= 0) V.y += G * (V.y < 0 ? PHYS.fallMult : 1) * h; // گرانش همین گام خنثی (باد وزن را نگه می‌دارد)
+      V.y = damp(V.y, clamp((hover - P.y) * 3.5, -4, MECH.fanRise), 7, h);
+    } else if (V.y < MECH.fanRise) V.y = Math.min(MECH.fanRise, V.y + (V.y < 0 ? MECH.fanCatch : MECH.fanLift) * h);
+    this.fallStartY = P.y; // فرود بعد از شناور شدن «سقوط بلند» حساب نشود
+    if (this.flags.flow) this.flow += 0.03 * h;
+  }
+  // دروازه: عبور از صفحهٔ حلقهٔ a (رو به جلو، درون شعاع) → بیرون آمدن از b با همان سرعت، چرخیده به جهت b
+  checkPortals(M, h) {
+    const P = this.pos, V = this.vel, body = MECH.portalBody;
+    for (const q of M.portals) {
+      const a = q.a;
+      const cx = P.x - a.x, cy = P.y + body - a.y, cz = P.z - a.z;
+      if (cx * cx + cz * cz > 9 || Math.abs(cy) > q.r) continue;
+      const vf = V.x * a.fx + V.z * a.fz;
+      if (vf <= 0) continue;
+      const d1 = cx * a.fx + cz * a.fz;
+      if (d1 < 0 || d1 - vf * h >= 0) continue;
+      const lat = cx * a.rx + cz * a.rz;
+      if (lat * lat + cy * cy > q.r * q.r) continue;
+      const b = q.b, dyaw = b.yaw - a.yaw, c = Math.cos(dyaw), s = Math.sin(dyaw);
+      const vx = V.x * c + V.z * s, vz = V.z * c - V.x * s;
+      V.x = vx; V.z = vz;
+      const out = V.x * b.fx + V.z * b.fz;
+      if (out < MECH.portalMinOut) { V.x += b.fx * (MECH.portalMinOut - out); V.z += b.fz * (MECH.portalMinOut - out); }
+      P.set(b.x + b.rx * lat + b.fx * (d1 + 0.05), b.y + cy - body, b.z + b.rz * lat + b.fz * (d1 + 0.05));
+      this.yaw += dyaw;
+      this.prevYaw += dyaw;
+      for (const d of [this.slideDir, this.padDir]) { const x = d.x * c + d.z * s; d.z = d.z * c - d.x * s; d.x = x; }
+      if (this.grounded) this.coyote = PHYS.coyote;
+      this.grounded = false;
+      this.groundCol = null;
+      this.wall = null;
+      this.fallStartY = P.y;
+      this.portalCd = MECH.portalCd;
+      this.tpN++;
+      this.events.onPortal && this.events.onPortal(q.idx);
+      return;
+    }
   }
 
   // ---------- حالت‌های ویژه ----------
@@ -813,6 +1051,7 @@ export class Player {
     this.usedDouble = false;
     this.wall = null;
     this.coyote = 0;
+    this.padFly = false;
     if (this.grap) this.releaseGrapple(false);
     if (wasAir) {
       const drop = this.fallStartY - this.pos.y;
@@ -839,11 +1078,7 @@ export class Player {
         if (this.trick) { this.airTricks++; }
         if (this.airTricks > 0) {
           good = true;
-          this.combo = this.comboT > 0 ? Math.min(4, this.combo + 1) : 1;
-          this.comboT = 2.6;
-          this.boostT = 1.5;
-          if (this.flags.flow) this.flow += 0.16 * this.combo + 0.04 * this.airTricks;
-          this.events.onTrickLand && this.events.onTrickLand(true, this.combo, this.airTricks);
+          this.rewardTricks();
         }
       }
       this.trick = null;
@@ -935,8 +1170,11 @@ export class Player {
     this.groundCol = null;
     this.knockT = 0.7;
     this.slideT = 0;
+    this.padT = 0;
+    this.padFly = false;
     this.wall = null;
     this.hang = this.swing = this.zip = null;
+    if (this.grind) { this.events.onGrind && this.events.onGrind(false, this.grind.r.idx, 'knock'); this.grind = null; }
     if (this.grap) this.releaseGrapple(false);
     this.trick = null;
     this.fallStartY = this.pos.y;
@@ -952,7 +1190,7 @@ export class Player {
     else if (this.slideT > 0) targetYaw = Math.atan2(this.slideDir.x, this.slideDir.z);
     else if (this.hang) targetYaw = Math.atan2(-this.hang.n.x, -this.hang.n.z);
     else if (hs > 0.6 && this.knockT <= 0 && !this.swing && !this.zip) targetYaw = Math.atan2(this.vel.x, this.vel.z);
-    if (!this.mantle && !this.swing && !this.zip) this.yaw = dampAngle(this.yaw, targetYaw, this.grounded || this.hang ? 16 : 7, dt);
+    if (!this.mantle && !this.swing && !this.zip && !this.grind) this.yaw = dampAngle(this.yaw, targetYaw, this.grounded || this.hang ? 16 : 7, dt);
     const yawRate = wrapAngle(this.yaw - this.prevYaw) / Math.max(dt, 1e-4);
     this.prevYaw = this.yaw;
     this.bank = damp(this.bank, clamp(-yawRate * hs * 0.012, -0.35, 0.35) * (this.grounded ? 1 : 0.4), 10, dt);
@@ -981,10 +1219,11 @@ export class Player {
       shimmy: this.hang ? this.hang.shimmy : 0,
       swing: this.swing ? this.swing.theta : null,
       zip: !!this.zip,
+      grind: !!this.grind,
       grapple: !!this.grap,
       vault: this.vault ? this.vault.t : -1,
       roll: this.roll ? this.roll.t : -1,
-      jet: this.pu.jet > 0 && !this.grounded,
+      jet: (this.pu.jet > 0 || this.inFan >= 0) && !this.grounded,
     }));
   }
 }

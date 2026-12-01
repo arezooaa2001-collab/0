@@ -4,9 +4,10 @@ import { PhysicsWorld } from './physics-world.js';
 import { Player } from './player.js';
 import { anchorWorld, platTransform, generateLevel } from './level.js';
 import { PHYS } from './config.js';
+import { MECH_TYPES, mechAim, mechSteer } from './mech-phys.js';
 
 const H = 1 / 60;
-const JUMPS = new Set(['jump', 'bounce', 'wallrun', 'swing', 'zip', 'grapple']);
+const JUMPS = new Set(['jump', 'bounce', 'wallrun', 'swing', 'zip', 'grapple', 'rail', 'fan', 'portal']);
 
 function periodOf(p) {
   if (!p) return 0;
@@ -43,6 +44,12 @@ export class Solver {
     return { ok: false };
   }
 
+  withoutPads(fn) {
+    const M = this.pw.mech, pads = M.pads, map = M.padMap;
+    M.pads = []; M.padMap = new Map();
+    try { return fn(); } finally { M.pads = pads; M.padMap = map; }
+  }
+
   takeoffLocal(i, curPlat) {
     // آخرین لنگر دویدن روی همین سکو
     for (let k = i - 1; k >= 0; k--) {
@@ -61,7 +68,9 @@ export class Solver {
     pw.update(t0 + 0.001);
     const tk = this.takeoffLocal(i, curPlat);
     const startW = anchorWorld(L, { p: curPlat, lx: tk.lx, lz: tk.lz }, t0, {});
-    const tgt0 = anchorWorld(L, e.b, t0, {});
+    const mech = MECH_TYPES.has(e.type);
+    // ریل، فن و دروازه: دورخیز رو به خود سازوکار، نه سکوی فرود
+    const tgt0 = (mech && mechAim(pw.mech, e, {})) || anchorWorld(L, e.b, t0, {});
     let dx = tgt0.x - startW.x, dz = tgt0.z - startW.z;
     const dl = Math.hypot(dx, dz) || 1;
     dx /= dl; dz /= dl;
@@ -108,6 +117,9 @@ export class Solver {
     const wallP = e.type === 'wallrun' ? L.platforms[e.wall] : null;
     const maxT = e.type === 'jump' || e.type === 'bounce' ? 3 : 4.5;
     const tp = L.platforms[e.b.p];
+    const ms = mech ? { released: false } : null, mo = { x: 0, z: 0 };
+    // پایین‌ترین ارتفاع مجاز در هوا: فن و دروازه می‌توانند از خیلی پایین‌تر از سکوی هدف شروع شوند
+    const lowTop = e.type === 'fan' || e.type === 'portal' ? Math.min(tp.top, cp.top) : tp.top;
     for (let k = 0; k < maxT / H; k++) {
       const t = t0 + k * H;
       pw.update(t);
@@ -122,11 +134,13 @@ export class Solver {
       }
       if (pl.zip) released = true; // بعد از سوار شدن روی طناب دیگر به ابتدای آن برنگرد
       if (e.type === 'zip' && !pl.zip && !released && grab) { gx = grab.a.x + (grab.b.x - grab.a.x) * 0.06; gz = grab.a.z + (grab.b.z - grab.a.z) * 0.06; }
+      let still = 0;
+      if (mech) { still = mechSteer(pl, ms, pw.mech, e, tw, tp.col, mo); gx = mo.x; gz = mo.z; }
       let ix = gx - pl.pos.x, iz = gz - pl.pos.z;
       const il = Math.hypot(ix, iz) || 1;
       input.x = ix / il; input.z = iz / il; input.mag = il > 0.3 ? 1 : il / 0.3;
       if (!pl.grounded && il < 0.9) input.mag = 0.15;
-      if (pl.zip || pl.swing) { input.mag = 0; }
+      if (pl.zip || pl.swing || still) { input.mag = 0; }
       // پرش در لبه
       if (pl.grounded && pl.groundCol === col) {
         const ax = pl.pos.x + input.x * 0.6, az = pl.pos.z + input.z * 0.6;
@@ -160,7 +174,7 @@ export class Solver {
         if (gp.id === e.b.p || (gp.order > cp.order + 0.4 && !gp.hidden && gp.id !== curPlat)) return { ok: true, time: k * H };
       }
       if (pl.pos.y < killY || pl.pos.y < pw.groundY + 2) return { ok: false };
-      if (!pl.grounded && pl.vel.y < 0 && pl.pos.y < tp.top - 5 && !pl.grap && !pl.zip && !pl.swing) return { ok: false };
+      if (!pl.grounded && pl.vel.y < 0 && pl.pos.y < lowTop - 5 && !pl.grap && !pl.zip && !pl.swing && pl.inFan < 0) return { ok: false };
     }
     return { ok: false };
   }
@@ -183,7 +197,9 @@ export class Solver {
       } else if (e.type === 'ride') {
         dev += 1.6;
       } else if (JUMPS.has(e.type)) {
-        const r = this.trial(i, cur);
+        let r = this.trial(i, cur);
+        // پرش بعد از پد سرعت باید بدون پد هم شدنی باشد (کسی که از کنارش رد شود)
+        if (r.ok && e.pad !== undefined) r = this.withoutPads(() => this.trial(i, cur)).ok ? r : { ok: false };
         if (!r.ok) fails.push(i);
         else dev += r.time + (periodOf(L.platforms[e.b.p]) || periodOf(L.platforms[cur]) ? 0.6 : 0);
         sections.push({ i, type: e.type, time: r.ok ? r.time : 1, p: e.b.p, from: cur });

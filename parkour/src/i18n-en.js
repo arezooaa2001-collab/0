@@ -1871,6 +1871,287 @@ export const EN = {
   "2f75qp2114": "Course minimap", // نقشهٔ کوچک مسیر
   "202z9uk673j": "Winners podium", // سکوی قهرمانی
   "3dpf56mejo": "Finish-line crowd", // تماشاچی‌های خط پایان
+  "2banlpxfy8b": "Wooden chest", // صندوقچهٔ چوبی
+  "3c5ek68jqf": "Copper key", // کلید مسی
+  "29eojh239j8": "Silver chest", // صندوقچهٔ نقره‌ای
+  "1p4vhiwh81y": "Silver key", // کلید نقره‌ای
+  "3nggl77445": "Golden chest", // صندوقچهٔ طلایی
+  "167hbs957mk": "Golden key", // کلید طلایی
+  "12g2b8xq5yu": "Rivals", // رقیب‌ها
+  "273r7v41sj8": "Worlds", // جهان‌ها
+  "1t19ou8w14d": "Persian cities", // شهرهای ایرانی
+  "1lmcxub5xg5": "Obstacles", // موانع
+  "ve7ng55pud": "Bosses", // غول‌ها
+  "10d1w47yfp9": "Seasons", // فصل‌ها
+  "26ozq6fi6ve": "It guarded the dome tiles for years; now it sits quietly in its place.", // سال‌ها کاشی‌های گنبد را پایید؛ حالا آرام سر جایش نشسته.
+  "2e48yrvegnd": "A storm that turned out to be just a cool breeze.", // طوفانی که آخر کار فقط یک نسیم خنک بود.
+  "7wude25qva": "It ran out of wind-up just as it was catching you.", // کوکش درست وقتی تمام شد که داشت به تو می‌رسید.
+  "mjnbox90md": "The bridge shook and cracked, but the runner's legs didn't.", // پل لرزید و ترک برداشت، ولی پای دونده نلرزید.
+  "24zlv3eenpj": "The mist cleared and the great Ouj lamp shone again.", // مه کنار رفت و چراغ بزرگ اوج دوباره روشن شد.
+  "14xf11fhnjf": "Still tells the mirror he's the fastest runner in town.", // هنوز به آینه می‌گوید سریع‌ترین دوندهٔ شهر است.
+  "289csurfl3x": "Every time you fall, she's the first to cheer you on.", // هر بار که بیفتی، اولین نفری است که تشویقت می‌کند.
+  "2cclego7jjw": "Record holder for falling, and for laughing too!", // رکورددار افتادن، ولی رکورددار خندیدن هم هست!
+  "26csk7a8ect": "Three deep breaths before the jump, then a flawless landing.", // قبل از پرش سه نفس عمیق، بعد یک فرود بی‌نقص.
+  "25cxx5in227": "Her trash talk is even faster than her running.", // کری‌خوانی‌اش از دویدنش هم تندتر است.
+  "5xsg2g4lua": "Comes in quietly, says thank you, and one day leaves everyone behind.", // آرام می‌آید، مؤدب تشکر می‌کند و یک روز همه را جا می‌گذارد.
+  "176l5dhr2a6": "Top spot", // سکوی اول
+  "bfrtosywi": "The first time everyone was behind you.", // اولین باری که همه پشت سرت بودند.
+  "6oztze4xs7": "Head to head", // تن‌به‌تن
+  "11hg58ejftp": "One course, two runners, only one winning smile.", // یک مسیر، دو دونده و فقط یک لبخند پیروزی.
+  "23po0fwrdim": "Every jump stretches your shadow to the horizon.", // هر پرش، سایه‌ات را تا افق دراز می‌کند.
+  "47ydesvg2n": "Even the neon signs wink at your jumps.", // تابلوهای نئونی هم برای پرش‌هایت چشمک می‌زنند.
+  "1slpckwaspf": "Fresh air, clean rooftops and an uneaten breakfast.", // هوای تازه، بام‌های تمیز و یک صبحانهٔ نخورده.
+  "163hlcv80sd": "Sand in your shoes, eyes on the finish line.", // شن توی کفشت است، ولی چشمت به خط پایان.
+  "2darly56grn": "Slipping counts as a trick around here.", // لیز خوردن هم این‌جا یک جور حرکت نمایشی است.
+  "1ecx31bp8to": "The ground is hot, so don't stay on it long!", // زمین داغ است؛ پس زیاد رویش نمان!
+  "1i9fi6hd8p2": "Gravity is the same, but the view is full of stars.", // جاذبه همان جاذبه است، ولی منظره پر از ستاره.
+  "1f167pckrzy": "The trees whisper: this one runs really fast!", // درخت‌ها پچ‌پچ می‌کنند: این یکی خیلی تند می‌دود!
+  "k0rtzhzn4p": "The coconuts are watching; try not to fall in the water.", // نارگیل‌ها تماشا می‌کنند؛ سعی کن توی آب نیفتی.
+  "1svx8dupi1b": "Retro music, a purple sun and jumps that never end.", // موسیقی رترو، خورشید بنفش و پرش‌هایی که تمام نمی‌شوند.
+  "ibv091rhd9": "The domes are so blue the sky gets jealous.", // گنبدها آن‌قدر آبی‌اند که آسمان حسودی‌اش می‌شود.
+  "19nbzug9erl": "The windcatchers cool the city; you run hot.", // بادگیرها شهر را خنک می‌کنند، تو داغ می‌دوی.
+  "swffksbfcm": "You can smell saffron even from the bazaar roof.", // از روی سقف بازار هم بوی زعفران می‌آید.
+  "ppw8z0fy9o": "Every arch a jump, every jump a story.", // هر طاق یک پرش، هر پرش یک قصه.
+  "1eapg2f5nk9": "A pool, a cypress and a runner leaping over the stream.", // حوض، سرو و دونده‌ای که از روی جوی می‌پرد.
+  "133nj8qyz3v": "Mosaic tile", // کاشی معرق
+  "2e8apqgmzad": "A thousand tiny pieces side by side, like a flawless run.", // هزار تکهٔ کوچک کنار هم، مثل یک اجرای بی‌نقص.
+  "1i0q0oghxwd": "Boiling samovar", // سماور جوشان
+  "1oevf6z8vqg": "One tea before the race, two after a record.", // قبل از مسابقه یک چای، بعد از رکورد دو تا.
+  "516hyu3ykz": "Pomegranate seeds", // انار دانه‌دانه
+  "275zu0mzmk0": "Every seed is a coin, if you ask me.", // هر دانه‌اش یک سکه، اگر از من بپرسی.
+  "6inr4pxoe6": "Flying carpet", // قالیچهٔ پرنده
+  "2bwk41ubgq9": "If it really flew, you wouldn't need shortcuts!", // اگر واقعاً پرواز می‌کرد، میانبر لازم نبود!
+  "14dokg90krr": "Copper lantern", // فانوس مسی
+  "2bs9spysudy": "A little light that shows you the way across the roofs.", // نور کوچکی که راه بام‌ها را نشانت می‌دهد.
+  "8ijgijyghi": "Red laser", // لیزر سرخ
+  "k00cahkl6i": "Run when it's off; wait when it's on.", // تا خاموش شد بدو؛ تا روشن شد صبر کن.
+  "26hzjzhi3x2": "Giant hammer", // چکش غول
+  "1co9ip8hoza": "Tick-tock, waiting for a runner in a hurry.", // تیک‌تاک می‌کند و منتظر یک دوندهٔ عجول است.
+  "c16pi5l0pu": "Spinning sweeper", // جاروی چرخان
+  "mz33bxo8h5": "Sweeps everything away, except whoever jumps in time.", // همه‌چیز را جارو می‌کند، جز کسی که به‌موقع بپرد.
+  "6laqu3yvhc": "Cracked platform", // سکوی ترک‌خورده
+  "6m1tbpjl3n": "You have two seconds; don't waste either of them.", // دو ثانیه فرصت داری؛ یکی‌اش را هم هدر نده.
+  "baq6blzty2": "Blinking platform", // سکوی چشمک‌زن
+  "5qbkdd372j": "Now it's here, now it's gone; catch the rhythm.", // الان هست، الان نیست؛ ریتمش را بگیر.
+  "1r08we1ineu": "Spinner", // صفحهٔ چرخان
+  "1524tdmgp7t": "Free dizziness with every turn.", // سرگیجهٔ رایگان، با هر دور.
+  "k1vbm7w14h": "Slippery ice", // یخ لغزنده
+  "mgpcbixz29": "Brakes? Brakes mean nothing here.", // ترمز؟ این‌جا ترمز معنی ندارد.
+  "84yhcnwoio": "Conveyor belt", // تسمهٔ نقاله
+  "23gxzj6h6va": "Even the floor under your feet is racing you.", // زمین زیر پایت هم دارد با تو مسابقه می‌دهد.
+  "2gnldjzmwd8": "Launch pad", // پد پرتاب
+  "1d35qhy9kon": "A spring that sends you up to the clouds.", // فنری که آدم را تا ابرها می‌فرستد.
+  "dgfxz2c1nh": "Nightmare gauntlet", // دالان کابوس
+  "1hf521bnw2j": "Every obstacle at once; for fearless runners only.", // همهٔ موانع یک‌جا؛ فقط برای دونده‌های نترس.
+  "1cji6vv2hrt": "Wall runner", // دیواردو
+  "dcbjarn3in": "Gravity blinked for a moment.", // جاذبه یک لحظه چشمش را بست.
+  "8v6970449y": "One rope, one glowing point and one flight.", // یک طناب، یک نقطهٔ نورانی و یک پرواز.
+  "oyy0b1m2sy": "Wire rider", // سیم‌سوار
+  "1zjs01imq1u": "The fastest way down, with the least effort.", // سریع‌ترین راه پایین رفتن، با کمترین زحمت.
+  "1j6ie3tq8ko": "Forward, back, forward… and let go!", // جلو، عقب، جلو… و رها!
+  "jsagcy05rr": "You grabbed the ledge; now pull yourself up.", // لبه را گرفتی؛ حالا خودت را بالا بکش.
+  "26mqg0gyyeq": "Hard landing? One roll and it never happened.", // فرود سخت؟ یک غلت و انگار نه انگار.
+  "5liv05bvc3": "Obstacle? What obstacle?", // مانع؟ کدام مانع؟
+  "108ue5fhfcf": "First flip", // اولین پشتک
+  "270bou83izk": "The world spun a full circle, and so did you!", // دنیا یک دور کامل چرخید، تو هم!
+  "1aemshf2cij": "Perfect landing", // فرود بی‌نقص
+  "2cke95nm357": "Feet exactly where they should be.", // پاها دقیقاً همان‌جا که باید.
+  "29sne914tq6": "Overdrive", // فوق‌سرعت
+  "1emk29qqjzk": "The flow bar filled up and the wind fell behind.", // نوار جریان پر شد و باد پشت سرت جا ماند.
+  "1grrui3b0h0": "Giant robot", // ربات غول‌پیکر
+  "oqbpuzl3ug": "Its steps shake the ground, but you got there first.", // قدم‌هایش زمین را می‌لرزاند، ولی تو زودتر رسیدی.
+  "1b8ib74bcbz": "Chaser drone", // پهپاد تعقیب‌گر
+  "2dp4o6yq5ls": "It buzzed behind you the whole way and never caught you.", // تمام مسیر پشت سرت وزوز کرد و دستش نرسید.
+  "19ewez5u735": "Spring", // بهار
+  "qs4kt4ymku": "Even the blossoms applaud your jumps.", // شکوفه‌ها هم برای پرش‌هایت دست می‌زنند.
+  "1rab9rrnswd": "Summer", // تابستان
+  "13avhrmhxgb": "The rooftops are hot, so run faster!", // بام‌ها داغ‌اند؛ پس تندتر بدو!
+  "5bm98u0lfh": "Autumn", // پاییز
+  "f8y77fhvwi": "The leaves fall and you climb.", // برگ‌ها می‌ریزند و تو بالا می‌روی.
+  "1ziwhsxme7n": "Winter", // زمستان
+  "1391tt1miic": "Your breath turns to mist and your record breaks.", // نفست بخار می‌شود و رکوردت می‌شکند.
+  "16zb9932zmj": "You tied the sabzeh and set a record too!", // سبزه گره زدی، رکورد هم زدی!
+  "bxi28fhsm1": "A slice of watermelon after running over the dunes.", // یک قاچ هندوانه بعد از دویدن روی تپه‌های شن.
+  "3s18gd3pbu": "The longest night of the year, your shortest time.", // بلندترین شب سال، کوتاه‌ترین زمان تو.
+  "1wzg9ekf1ih": "Even the snowmen tipped their hats to you.", // آدم‌برفی‌ها هم برایت کلاه از سر برداشتند.
+  "1cbdvjua9cm": "Fresh runner", // دوندهٔ تازه‌نفس
+  "2elp94e59y0": "Wallrun King", // سلطان دیواردوی
+  "15bvhx310f1": "Drone Hunter", // شکارچی پهپاد
+  "280ds7w71hr": "Always There", // همیشه‌حاضر
+  "12rzshqt10d": "Challenger", // چالش‌باز
+  "w6k5ns07u9": "Treasure Seeker", // گنج‌یاب
+  "1tcivb5vq26": "Golden Keyholder", // کلیددار طلایی
+  "1yt0vatok2r": "Collector", // کلکسیونر
+  "1fj132zx13p": "Clockmaker", // ساعت‌ساز
+  "k6af5chut4": "Champion of the Week", // قهرمان هفته
+  "9jxznqv95f": "League Legend", // اسطورهٔ لیگ
+  "vv2s8smm7v": "Phoenix", // ققنوس
+  "qau2dns1iq": "Starborn", // ستاره‌زاد
+  "fgeylass78": "Everyone's Buddy", // یار همیشگی
+  "ji6mex5gxv": "Globetrotter", // جهانگرد
+  "2bc3y162y3j": "City Walker", // شهرگرد
+  "1pxikhdkv9q": "Obstacle Breaker", // مانع‌شکن
+  "15mg305d1cb": "Master of Moves", // استاد حرکت
+  "kloy1ko8q8": "Boss Hunter", // غول‌شکار
+  "14nkvf6cqz9": "Four Seasons", // چهارفصل
+  "1n1g07wgkjw": "Album Legend", // افسانهٔ آلبوم
+  "1895rmfi49": "Bronze league", // لیگ برنز
+  "1fixo6xe3b0": "Silver league", // لیگ نقره
+  "1kb5fkcz9oc": "Gold league", // لیگ طلا
+  "22tngpp6td9": "Diamond league", // لیگ الماس
+  "208c8ndiw1q": "Legend league", // لیگ افسانه
+  "1pitr8j44oc": "Sara", // سارا
+  "1fot1uw1tvl": "Pouya", // پویا
+  "newa0o898w": "Raha", // رها
+  "mm0lb65gar": "Omid", // امید
+  "2dsh8mdh18a": "Mahsa", // مهسا
+  "19fn0plvhay": "Arman", // آرمان
+  "1nn416orjdh": "Yasaman", // یاسمن
+  "18el9kz42i5": "Sina", // سینا
+  "1378tipws6k": "Negar", // نگار
+  "1netpfxglkj": "Kaveh", // کاوه
+  "1w6i6zh73iv": "Aida", // آیدا
+  "1os6yhtnyeo": "Behrad", // بهراد
+  "2fb62zl5otr": "Sheida", // شیدا
+  "7uyu84kocm": "Ramin", // رامین
+  "tbyzy2xm1q": "Elnaz", // الناز
+  "4lj2yh8qjw": "Parsa", // پارسا
+  "1r904hbfmfp": "Hasti", // هستی
+  "19ekuvxlq9d": "Saman", // سامان
+  "qqxkytoby3": "Delara", // دلارا
+  "238hjr7icgy": "Farhad", // فرهاد
+  "m5wx7e84rr": "Mani", // مانی
+  "299l73d3lbn": "Ghazal", // غزل
+  "2bdlmskxa94": "Nima", // نیما
+  "jvrx7fnxau": "Parya", // پریا
+  "1iku0o8dqp9": "Arian", // آرین
+  "20do2h5357w": "Sepideh", // سپیده
+  "moe6xq9bog": "Kamran", // کامران
+  "1bpm6ke9bpu": "Leila", // لیلا
+  "2dl11xxdwgc": "Babak", // بابک
+  "24pdbs1nrjy": "Shirin", // شیرین
+  "17pqrbhsx6f": "Mahtab", // مهتاب
+  "ab1vm0j3x4": "Artin", // آرتین
+  "2e5b2g7xgp9": "Zhina", // ژینا
+  "14rrkwk361w": "Farzin", // فرزین
+  "1yllr7x3l5s": "Termeh", // ترمه
+  "1ncjiblzf9e": "Chests", // صندوقچه‌ها
+  "235p8fbw19l": "Album", // آلبوم
+  "2fgna0eh0c8": "Titles", // لقب‌ها
+  "veghvd2zty": "Tournament", // تورنمنت
+  "sqqk614kow": "Win a race", // در یک مسابقه اول شو
+  "16o88davb5d": "Win a duel", // یک دوئل را ببر
+  "7fe42oq7n4": "Run on a wall", // روی دیوار بدو
+  "suf6y407t2": "Use the grappling hook", // از قلاب استفاده کن
+  "1l96rra4kft": "Ride a zipline", // با زیپ‌لاین برو
+  "a8t0n6ssae": "Jump off a swing bar", // از میلهٔ تاب بپر
+  "22ziw9cuvdj": "Hang from a ledge", // از لبه آویزان شو
+  "2dur3f79id9": "Roll when you land", // موقع فرود غلت بزن
+  "9jkpqnxino": "Vault over an obstacle", // از روی مانع بپر
+  "2bp8g12zdwo": "Do a trick", // یک حرکت نمایشی انجام بده
+  "1ye4w8j0a4r": "Land a trick perfectly", // یک حرکت نمایشی را بی‌نقص فرود بیا
+  "fqmkufc5n1": "Fill the flow bar and hit overdrive", // نوار جریان را پر کن و فوق‌سرعت بگیر
+  "14vnwdef0nj": "Beat the level 50 boss", // غول مرحلهٔ ۵۰ را شکست بده
+  "1lbfqahw4xx": "Escape the drone in Chase mode", // در حالت تعقیب از پهپاد فرار کن
+  "1h0p1n7wop": "Fall {1} times and get back up", // {n} بار بیفت و باز بلند شو
+  "hreqxnissb": "Play {1} days in a row", // {n} روز پشت سر هم بازی کن
+  "2eipglsb32i": "Finish {1} daily challenges", // {n} چالش روزانه را تمام کن
+  "1jcmhgb0rgg": "Find {1} treasure keys", // {n} کلید گنج پیدا کن
+  "2a3gmues87c": "Find {1} golden keys", // {n} کلید طلایی پیدا کن
+  "6lrgp7ibhu": "Collect {1} stickers", // {n} برچسب جمع کن
+  "5aps8tjgu3": "Beat your split record {1} times", // {n} بار رکورد زمان‌های میانی را بشکن
+  "1j3qzv1onhy": "Finish first in the weekly tournament", // در تورنمنت هفتگی نفر اول شو
+  "1w2if9vfcka": "Reach the Legend league in the tournament", // در تورنمنت به لیگ افسانه برس
+  "mfncwo9phc": "🎁 Treasure", // 🎁 گنجینه
+  "1h87oavoq9e": "Treasure", // گنجینه
+  "27p2jyh91tb": "🧪 “Treasure keys and chests” is turned off in Settings → Lab. The keys you have stay safe.", // 🧪 «کلید و صندوقچهٔ گنج» در تنظیمات ← آزمایشگاه خاموش است. کلیدهایی که داری سر جایشان می‌مانند.
+  "1lzyh2scwes": "{}–{} stickers", // {#} تا {#} برچسب
+  "b3a7w8hqm8": "{} stickers", // {#} برچسب
+  "x0nisg8d53": "Token chance", // شانس ژتون
+  "1kpew6v8rqz": "Insight", // بینش
+  "1w1i5c3xi2f": "Insight chance", // شانس بینش
+  "25s6hpmi3pp": "Cosmetic chance", // شانس آیتم ظاهری
+  "2muobtv0x7": "Open!", // باز کن!
+  "1ugefrruje7": "No key", // کلید نداری
+  "iwcng9v4th": "🗝️ About a third of the courses hide a key: above long jumps, next to ziplines or on secret shortcut steps. When a course has a key, the “🗝️ Hidden key” chip lights up at the top of the screen. Up to {} keys a day.", // 🗝️ حدود یک‌سوم مسیرها یک کلید پنهان دارند: بالای پرش‌های بلند، کنار طناب‌ها یا روی پله‌های میانبر مخفی. وقتی کلیدی در مسیر هست، چیپ «🗝️ کلید پنهان» بالای صفحه روشن می‌شود. روزی تا {#} کلید.
+  "12o0dcozpj6": "Keys found", // کلیدهای پیدا شده
+  "sx8qx9xssf": "Chests opened", // صندوقچه‌های باز شده
+  "1nv8wy58s5a": "Sticker dust", // گرد برچسب
+  "1p7amntlufx": "Another one ({} 🗝️)", // یکی دیگر ({#} 🗝️)
+  "3pmi0rcm5y": "Awesome!", // عالی!
+  "pw5o6ufl82": "Tap to reveal the rewards", // برای دیدن سریع جایزه‌ها لمس کن
+  "19lbj4xvdei": "Duplicate → +{} dust", // تکراری ← +{#} گرد
+  "iajoykdml6": "New sticker!", // برچسب تازه!
+  "20xhvn39h3c": "Cosmetic", // آیتم ظاهری
+  "138rgen56tl": "+{} sticker dust", // +{#} گرد برچسب
+  "2geiom46rt": "New", // تازه
+  "2aazldvszrd": "✓ Page reward claimed", // ✓ جایزهٔ این صفحه را گرفتی
+  "26d64k64j1h": "🎁 Claim page reward", // 🎁 دریافت جایزهٔ صفحه
+  "tb2h2umqar": "🏆 Claim full album reward", // 🏆 دریافت جایزهٔ آلبوم کامل
+  "11inbux7h83": "📒 {} of {} stickers", // 📒 {#} از {#} برچسب
+  "1i61i69m20m": "‹ Previous page", // › صفحهٔ قبل
+  "n4zpdrf1tr": "Next page ›", // صفحهٔ بعد ‹
+  "1l1689hbryd": "Duplicate stickers from chests turn into sticker dust automatically; use dust to craft any sticker you're missing. Special stickers are also earned by special feats (tap a sticker).", // تکراری‌های صندوقچه خودکار گرد برچسب می‌شوند؛ با گرد هر برچسبی را که نداری بساز. برچسب‌های ویژه را با کارهای خاص هم می‌گیری (برچسب را لمس کن).
+  "wx2ktgqbkw": "You have {}", // {#} تا داری
+  "9qfsdf03b7": "Each duplicate = {} sticker dust", // هر تکراری = {#} گرد برچسب
+  "17nov5a54zb": "✨ Craft for {} dust", // ✨ ساختن با {#} گرد
+  "1bs9jqud285": "Your dust: {} of {}", // گرد تو: {#} از {#}
+  "hn2u8bhgh2": "Comes from chests (golden chests have a better chance of rare stickers).", // از صندوقچه‌ها می‌آید (صندوقچهٔ طلایی شانس برچسب کمیاب بیشتری دارد).
+  "19sb57mhq4q": "Do something special", // یک کار ویژه انجام بده
+  "17wchntkf3j": "✓ Selected", // ✓ انتخاب شده
+  "1yfryvdsflc": "Choose", // انتخاب کن
+  "ots7k5trn1": "No title", // بدون لقب
+  "184h22j2haw": "Your name in results and at the race start", // نام تو در نتایج و شروع مسابقه
+  "22xgr25c4qr": "🏅 {} of {} titles unlocked. Titles come from your stats, album pages, the story, the tournament and rebirth.", // 🏅 {#} از {#} لقب باز است. لقب‌ها از آمار، صفحه‌های آلبوم، داستان، تورنمنت و تولد دوباره باز می‌شوند.
+  "1b3eud00kei": "Rebirth {} times", // {#} بار تولد دوباره
+  "ds4vgelp8r": "Collect every sticker in the album", // همهٔ برچسب‌های آلبوم را جمع کن
+  "3ufhsitw6c": "🏆 Weekly tournament", // 🏆 تورنمنت هفتگی
+  "26y0lsbxupg": "🔒 The tournament unlocks after you beat level {}. One course for everyone each week, three official runs a day and leagues from Bronze to Legend!", // 🔒 تورنمنت بعد از رد کردن مرحلهٔ {#} باز می‌شود. هر هفته یک مسیر برای همه، سه تلاش رسمی در روز و لیگ‌هایی از برنز تا افسانه!
+  "uyybf0a28d": "🗓️ Last week's result", // 🗓️ نتیجهٔ هفتهٔ گذشته
+  "1fiqci0d2i": "Start official run ({} of {} left)", // شروع تلاش رسمی ({#} از {#} مانده)
+  "9xnm0dki9y": "Practice the weekly course", // تمرین روی مسیر هفته
+  "y46z1c6jd4": "Top {} get promoted and the bottom {} get relegated", // {#} نفر اول صعود می‌کنند و {#} نفر آخر سقوط
+  "m43d6sjkuu": "Top {} get promoted", // {#} نفر اول صعود می‌کنند
+  "26hwa2lalhv": "📅 Week {}", // 📅 هفتهٔ {#}
+  "10lvezjrl3c": "Ends in", // پایان تا
+  "a983ntanor": "This week's course", // مسیر این هفته
+  "t6pq9vvg3z": "Your best time", // بهترین زمان تو
+  "231hz53wxod": "Official runs today", // تلاش‌های رسمی امروز
+  "2ed6yvh505x": "Every player runs exactly this course this week. You get {} official starts a day and every start counts as a run; your best time goes on the table.", // همهٔ بازیکن‌ها این هفته دقیقاً همین مسیر را می‌روند. هر روز {#} شروع رسمی داری و هر شروع یک تلاش حساب می‌شود؛ بهترین زمانت در جدول می‌نشیند.
+  "1qo31xx2pea": "Preparing the table…", // در حال آماده‌سازی جدول…
+  "n5crjtcydv": "Not yet", // هنوز نه
+  "24rjapqfej5": "You have no official time yet; do an official run to get on the table.", // هنوز زمان رسمی نداری؛ یک تلاش رسمی بدو تا وارد جدول شوی.
+  "1e07pxjw5bs": "🗝️ Hidden key", // 🗝️ کلید پنهان
+  "23lb6mc9sba": "🏅 {} new titles unlocked!", // 🏅 {#} لقب تازه باز شد!
+  "h3k7hinp96": "📒 {} new stickers added to the album!", // 📒 {#} برچسب تازه به آلبوم اضافه شد!
+  "28aq63b413p": "🎁 Thanks to your progress so far, {} stickers and {} titles are waiting in “🎁 Treasure”!", // 🎁 با پیشرفت قبلی‌ات {#} برچسب و {#} لقب در «🎁 گنجینه» منتظرت است!
+  "pkmq6ktw2v": "🏆 Official run {} of {} — go!", // 🏆 تلاش رسمی {#} از {#} — برو!
+  "xap9bcjp3d": "🏋️ Practice: today's official runs are used up", // 🏋️ تمرین: تلاش‌های رسمی امروز تمام شده
+  "751nnuqubj": "⏱️ New personal best on this course! Its splits are saved.", // ⏱️ رکورد شخصی تازه روی همین مسیر! زمان‌های میانی‌اش ذخیره شد.
+  "1bnk7fa62y3": "📊 League table", // 📊 جدول لیگ
+  "1kzd3hyxyyq": "🎁 Treasure ({} 🗝️)", // 🎁 گنجینه ({#} 🗝️)
+  "1t105smt35h": "🏆 Last week's tournament: place {} of {}", // 🏆 تورنمنت هفتهٔ قبل: نفر {#} از {#}
+  "1focx1bxlml": "🔒 The tournament unlocks after you beat level {}.", // 🔒 تورنمنت بعد از رد کردن مرحلهٔ {#} باز می‌شود.
+  "1w9vohhhpzv": "This week's course mode isn't unlocked for you yet; you'll run this level forward.", // حالت مسیر این هفته هنوز برایت باز نیست؛ همین مرحله را رو به جلو می‌روی.
+  "1gz1ertugko": "🏋️ That was a practice run; you get three new official runs tomorrow.", // 🏋️ اجرای تمرینی بود؛ فردا سه تلاش رسمی تازه داری.
+  "2gf3xiaxxww": "🏆 New tournament record!", // 🏆 رکورد تازهٔ تورنمنت!
+  "vudj5vvteb": "🏆 Official run {} of {} · Best time this week:", // 🏆 تلاش رسمی {#} از {#} · بهترین زمان هفته:
+  "2aow02yxnn3": "🏆 Official run {} of {}", // 🏆 تلاش رسمی {#} از {#}
+  "2nnknotn9v": "Best time this week:", // بهترین زمان هفته:
+  "p37edqp1we": "Promotion zone ⬆️", // منطقهٔ صعود ⬆️
+  "h1s9go2bzb": "Relegation zone ⬇️", // منطقهٔ سقوط ⬇️
+  "28887sevdtz": "First key", // اولین کلید
+  "29af235758q": "Find your first treasure key on a course.", // اولین کلید گنج را در یک مسیر پیدا کن.
+  "285m0bm3yce": "Find 100 treasure keys.", // ۱۰۰ کلید گنج پیدا کن.
+  "1wpsxypsj87": "Treasure Map in Your Head", // نقشهٔ گنج در سر
+  "fzgwf2070e": "Find 5 golden keys.", // ۵ کلید طلایی پیدا کن.
+  "23senlyiat1": "Chest Opener", // صندوق‌باز
+  "28zkkpghomc": "Open 10 chests.", // ۱۰ صندوقچه باز کن.
+  "2etxukzylb5": "Sticker Fan", // برچسب‌باز
+  "1bxaet0vrqh": "Collect 50 different stickers.", // ۵۰ برچسب مختلف جمع کن.
+  "i92ihtad1m": "Pro Collector", // کلکسیونر حرفه‌ای
+  "hpcyaj47vj": "Beat a course's split record 10 times.", // ۱۰ بار رکورد زمان‌های میانی یک مسیر را بشکن.
+  "nzlt0a1ypd": "Finish first in the weekly tournament.", // در تورنمنت هفتگی نفر اول شو.
 };
 // الگوهای دارای متن متغیر: {} یا {name} = هر متن (خودش هم ترجمه می‌شود)، {#} یا {n} = عدد
 export const EN_PATTERNS = [
@@ -2105,4 +2386,31 @@ export const EN_PATTERNS = [
   ["رویارویی پایانی: {}","Final showdown: {}"],
   ["{} (قفل)","{} (locked)"],
   ["{} «{}»","{1} “{2}”"],
+  ["⬆️ صعود به {}","⬆️ Promoted to {}"],
+  ["⬇️ برگشت به {}","⬇️ Back down to {}"],
+  ["برچسب تازه! · {}","New sticker! · {}"],
+  ["آیتم ظاهری · {}","Cosmetic · {}"],
+  ["کامل کردن صفحه: {} + لقب «{} {}»","Complete the page: {} + title “{} {}”"],
+  ["📚 کل آلبوم را کامل کن: {} + لقب «📚 افسانهٔ آلبوم»","📚 Complete the whole album: {} + title “📚 Album Legend”"],
+  ["✨ برچسب «{}» ساخته شد!","✨ Sticker “{}” crafted!"],
+  ["یک مسابقه را در «{}» تمام کن.","Finish a race in “{}”."],
+  ["در فصل {} یک مسابقه را تمام کن.","Finish a race in {}."],
+  ["رویارویی پایانی «{}» را در داستان ببر.","Win the final showdown of “{}” in the story."],
+  ["🎁 جایزهٔ آلبوم کامل: {}","🎁 Full album reward: {}"],
+  ["🎁 جایزهٔ صفحهٔ «{}»: {}","🎁 “{}” page reward: {}"],
+  ["صفحهٔ «{}» آلبوم را کامل کن","Complete the “{}” album page"],
+  ["«{}» را در داستان تمام کن","Finish “{}” in the story"],
+  ["🏅 لقب تو: {} {}","🏅 Your title: {} {}"],
+  ["نفر {#} از {#} در {}","Place {1} of {2} in {3}"],
+  ["⚠️ حالت مسیر این هفته («{}») هنوز برایت باز نیست؛ رو به جلو می‌روی.","⚠️ This week's course mode (“{}”) isn't unlocked for you yet; you'll run it forward."],
+  ["📊 جدول {}","📊 {} table"],
+  ["🎁 جایزهٔ پایان هفته: {} برای هر شرکت‌کننده، سه نفر اول یک درجه بهتر و نفر اول دو کلید.","🎁 End-of-week reward: a {} for every participant, one tier better for the top three, and two keys for first place."],
+  ["🏅 لقب تازه: «{} {}» — در «🎁 گنجینه» انتخابش کن","🏅 New title: “{} {}” — pick it in “🎁 Treasure”"],
+  ["📒 برچسب تازه: {} {}","📒 New sticker: {} {}"],
+  ["🗝️ {} پیدا شد! {} در «🎁 گنجینه» منتظرت است.","🗝️ {} found! A {} is waiting in “🎁 Treasure”."],
+  ["⏱️ زمان‌های میانی: {}","⏱️ Splits: {}"],
+  ["🗝️ {} این مسیر را برداشتی! {} در «🎁 گنجینه» باز می‌شود.","🗝️ You grabbed this course's {}! Open the {} in “🎁 Treasure”."],
+  ["🗝️ یک {} جایی در این مسیر پنهان بود… دفعهٔ بعد چشمت را باز کن!","🗝️ A {} was hidden somewhere on this course… keep your eyes open next time!"],
+  ["📊 رتبهٔ فعلی تو در {}: {#} از {#}","📊 Your current rank in the {}: {} of {}"],
+  ["🎁 {#} × {}","🎁 {1} × {2}"],
 ];

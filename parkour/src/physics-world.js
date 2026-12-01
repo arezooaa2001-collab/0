@@ -1,6 +1,7 @@
 // دنیای فیزیکی مستقل از گرافیک: برخورددهنده‌ها، دستگیره‌ها (میله، طناب، قلاب) و جعبه‌های قدرت
 // هم بازی و هم «حل‌کنندهٔ مسیر» (بدون رندر) از همین استفاده می‌کنند.
 import { platTransform, blinkOn } from './level.js';
+import { buildMechWorld } from './mech-phys.js';
 
 export class PhysicsWorld {
   constructor(L, opts = {}) {
@@ -47,6 +48,8 @@ export class PhysicsWorld {
     // دستگیره‌ها: میلهٔ تاب، طناب سُرسُره، نقطهٔ قلاب (همه ثابت در جهان)
     this.grabs = (L.grabs || []).map((g) => ({ ...g }));
     this.powerups = (L.powerups || []).map((b) => ({ ...b, taken: false, respawn: 0 }));
+    // ریل، پد سرعت، فن هوا و دروازه (mech-phys.js)؛ mech.any = آیا اصلاً چیزی هست
+    this.mech = buildMechWorld(L);
     this.update(0);
     // بعد از مقداردهی اول، فقط برخورددهنده‌های متحرک هر بار به‌روز می‌شوند
     this.movers = this.colliders.filter((c) => c.p && (c.dynamic || c.local));

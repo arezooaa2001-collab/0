@@ -6,6 +6,7 @@ import { anchorWorld, platTransform, blinkOn, laserOn } from './level.js';
 import { clamp, lerp, damp, dampAngle, wrapAngle, mulberry32 } from './util.js';
 import { PhysPilot, BOT_H, makeBotWorlds } from './physbots.js';
 import { Player } from './player.js';
+import { buildMechWorld, railPoint, railSeg } from './mech-phys.js';
 
 const V3 = THREE.Vector3;
 
@@ -40,6 +41,8 @@ export class BotManager {
       if (pid !== undefined && !this.platRoute.has(pid)) this.platRoute.set(pid, i);
     });
     this.d = L.d;
+    // ریل، فن و دروازه برای حرکت ساده‌شدهٔ رقبا (کیفیت کم)
+    this.mech = buildMechWorld(L);
     // سختی تطبیقی بین مسابقه‌ها (−۱ آسان‌تر … +۱ سخت‌تر)
     this.adapt = clamp(opts.adapt || 0, -1, 1);
     this.mistakeMul = 1 - 0.45 * this.adapt;
@@ -267,6 +270,8 @@ export class BotManager {
           b.mode = 'prezip';
         } else if (e.type === 'wallrun') {
           b.mode = 'prewall';
+        } else if (e.type === 'rail' || e.type === 'fan' || e.type === 'portal') {
+          b.mode = 'pre' + e.type;
         } else {
           b.entry++;
         }
@@ -401,6 +406,10 @@ export class BotManager {
         const tw = anchorWorld(L, e.b, t);
         this.beginArc(b, null, 0.6, 1.2, t, { targetAnchor: e.b, fail: false });
       }
+    } else if (b.mode === 'prerail' || b.mode === 'prefan' || b.mode === 'preportal' || b.mode === 'rail' || b.mode === 'fan' || b.mode === 'portalRun') {
+      const r = this.mechMove(b, dt, t);
+      grounded = r === 'ground';
+      if (r === 'up') vy = 7;
     } else if (b.mode === 'arc') {
       const a = b.arc;
       a.s += dt / a.T;
@@ -427,6 +436,9 @@ export class BotManager {
         } else if (a.next === 'zip') {
           b.mode = 'zip';
           b.zipS = 0;
+        } else if (a.next) {
+          b.mode = a.next;
+          if (a.next === 'portal') this.mechMove(b, dt, t);
         } else if (a.anchor) {
           b.local = { p: a.anchor.p, lx: a.anchor.lx + this.laneFor(b, a.anchor.p) * 0.5, lz: a.anchor.lz };
           this.placeAttached(b, t);
@@ -491,9 +503,71 @@ export class BotManager {
     this.finishFrame(b, dt, t, prevPos, grounded, vy, slide, wall, knock, cele);
   }
 
+  // ریل، فن و دروازه با حرکت ساده (بدون فیزیک): برمی‌گرداند 'ground' | 'up' | 'air'
+  mechMove(b, dt, t) {
+    const L = this.L, M = this.mech, e = b.e;
+    const T = this._mt || (this._mt = { x: 0, y: 0, z: 0 });
+    if (b.mode === 'prerail') {
+      const R = M.rails[e.rail];
+      railPoint(R, Math.min(3, R.len * 0.3), T);
+      b.railS = Math.min(3, R.len * 0.3);
+      b.railV = b.speed;
+      this.beginArc(b, { x: T.x, y: T.y, z: T.z }, 0.5, 1.1, t, { next: 'rail' });
+      return 'air';
+    }
+    if (b.mode === 'rail') {
+      const R = M.rails[e.rail];
+      b.railV = Math.min(17, b.railV + dt * 3);
+      b.railS += b.railV * dt;
+      b.railI = railPoint(R, b.railS, b.pos, b.railI || 0);
+      const i = railSeg(R, b.railS, b.railI);
+      b.yaw = Math.atan2(R.tx[i], R.tz[i]);
+      if (b.railS >= R.len) { b.railI = 0; this.beginArc(b, null, 0.55, 1.1, t, { targetAnchor: e.b, fail: false }); }
+      return 'air';
+    }
+    if (b.mode === 'prefan') {
+      const f = M.fans[e.fan];
+      this.beginArc(b, { x: f.x, y: b.pos.y + 1.2, z: f.z }, 0.45, 0.8, t, { next: 'fan' });
+      return 'air';
+    }
+    if (b.mode === 'fan') {
+      const f = M.fans[e.fan];
+      b.pos.x = damp(b.pos.x, f.x, 3, dt);
+      b.pos.z = damp(b.pos.z, f.z, 3, dt);
+      b.pos.y += 7.5 * dt;
+      if (b.pos.y >= f.y1 - 1.2) this.beginArc(b, null, 0.6, 0.7, t, { targetAnchor: e.b, fail: false });
+      return 'up';
+    }
+    if (b.mode === 'preportal' || b.mode === 'portalRun') {
+      const q = M.portals[e.portal], a = q.a;
+      // حلقهٔ روی سکو: بدو تا وسطش؛ حلقهٔ معلق: از وسطش بپر
+      const gy = a.y - 1.3;
+      if (a.y - b.pos.y > 1.7 && b.mode === 'preportal') {
+        this.beginArc(b, { x: a.x, y: a.y - 0.9, z: a.z }, clamp(Math.hypot(a.x - b.pos.x, a.z - b.pos.z) / b.speed, 0.35, 1), 0.6, t, { next: 'portal' });
+        return 'air';
+      }
+      b.mode = 'portalRun';
+      const dx = a.x - b.pos.x, dz = a.z - b.pos.z, d = Math.hypot(dx, dz), st = b.speed * dt;
+      if (d <= st) { b.mode = 'portal'; return this.mechMove(b, dt, t); }
+      b.pos.set(b.pos.x + (dx / d) * st, gy, b.pos.z + (dz / d) * st);
+      return 'ground';
+    }
+    if (b.mode === 'portal') {
+      const q = M.portals[e.portal], o = q.b;
+      b.pos.set(o.x + o.fx * 0.3, o.y - 0.9, o.z + o.fz * 0.3);
+      b.yaw = o.yaw;
+      this.events.botPortal && this.events.botPortal(b, e.portal);
+      this.beginArc(b, null, 0.5, 0.5, t, { targetAnchor: e.b, fail: false });
+      return 'air';
+    }
+    return 'air';
+  }
+
   // وضعیت ویژهٔ انیمیشن برای ربات‌ها
   extraPose(b) {
     if (b.mode === 'zip') return { zip: true };
+    if (b.mode === 'rail') return { grind: true };
+    if (b.mode === 'fan') return { jet: true };
     if (b.mode === 'arc' && b.grabbing && b.arc && b.arc.s < 0.75) return b.grabbing.type === 'bar' ? { swing: Math.sin(b.arc.s * Math.PI * 1.2 - 0.6) * 1.1 } : { grapple: true };
     return {};
   }

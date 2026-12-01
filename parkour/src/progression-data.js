@@ -18,6 +18,8 @@ export const STAT_KEYS = [
   'duelWins', 'towerWins', 'dailyDone', 'loginStreak', 'photos', 'levelsCreated', 'prestige', 'maxLevelForward',
   'maxLevelDown', 'maxLevelUp', 'chatMessages', 'emotesUsed', 'storyChapters', 'overdrives', 'ghostWins',
   'focusUses', 'mutatorRaces', 'missionsDone', 'wheelSpins',
+  'itemsUsed', 'itemHits', 'itemBlocks', 'itemraceWins',
+  'keysFound', 'keysGold', 'stickers', 'chestsOpened', 'splitRecords', 'tourWins', 'tourLeague',
 ];
 
 // ───────────────────────────── ۱. دستاوردها ─────────────────────────────
@@ -128,6 +130,12 @@ export const ACHIEVEMENTS = [
   { id: 'duel_50', name: 'سلطان دوئل', desc: '۵۰ دوئل را ببر.', icon: '🏹', stat: 'duelWins', gte: 50, reward: { coins: 2000, insight: 2, cosmetic: 'emote_dance2', dupCoins: 600 } },
   { id: 'tower_1', name: 'فاتح برج', desc: 'در حالت برج بی‌پایان برنده شو.', icon: '🗼', stat: 'towerWins', gte: 1, reward: { coins: 200 } },
   { id: 'tower_10', name: 'بالاتر از ابرها', desc: '۱۰ بار در حالت برج بی‌پایان برنده شو.', icon: '☁️', stat: 'towerWins', gte: 10, reward: { coins: 1000, insight: 1, cosmetic: 'back_jet', dupCoins: 600 } },
+  // مسابقهٔ آیتمی (src/items.js)
+  { id: 'item_1', name: 'شانس جعبه', desc: 'در مسابقهٔ آیتمی اول شو.', icon: '🎉', stat: 'itemraceWins', gte: 1, reward: { coins: 200 } },
+  { id: 'item_10', name: 'سلطان آشوب', desc: '۱۰ بار در مسابقهٔ آیتمی اول شو.', icon: '🎊', stat: 'itemraceWins', gte: 10, reward: { coins: 800, insight: 1 } },
+  { id: 'itemhit_25', name: 'نشانه‌گیر', desc: '۲۵ بار با آیتم به رقیب‌ها بزن.', icon: '🎆', stat: 'itemHits', gte: 25, reward: { coins: 150 } },
+  { id: 'itemhit_200', name: 'توپخانهٔ سیار', desc: '۲۰۰ بار با آیتم به رقیب‌ها بزن.', icon: '💥', stat: 'itemHits', gte: 200, reward: { coins: 800, insight: 1 } },
+  { id: 'itemblock_10', name: 'حباب‌باز', desc: 'با حباب بلورین ۱۰ ضربه را دفع کن.', icon: '🔮', stat: 'itemBlocks', gte: 10, reward: { coins: 250 } },
 
   // پیشروی در حالت‌ها
   { id: 'fwd_25', name: 'رو به افق', desc: 'در حالت رو به جلو به مرحلهٔ ۲۵ برس.', icon: '➡️', stat: 'maxLevelForward', gte: 25, reward: { coins: 200 } },
@@ -171,6 +179,17 @@ export const ACHIEVEMENTS = [
   { id: 'chat_200', name: 'رفیق همه', desc: '۲۰۰ پیام در چت بفرست.', icon: '🗨️', stat: 'chatMessages', gte: 200, reward: { coins: 300, cosmetic: 'emote_laugh', dupCoins: 100 } },
   { id: 'gest_10', name: 'زبان بدن', desc: '۱۰ بار ژست بگیر.', icon: '💃', stat: 'emotesUsed', gte: 10, reward: { coins: 50 } },
   { id: 'gest_100', name: 'ستارهٔ صحنه', desc: '۱۰۰ بار ژست بگیر.', icon: '🕺', stat: 'emotesUsed', gte: 100, reward: { coins: 400, cosmetic: 'emote_dance1', dupCoins: 400 } },
+
+  // گنجینه: کلید، صندوقچه، آلبوم برچسب، زمان‌های میانی و تورنمنت هفتگی (src/collect.js)
+  { id: 'key_1', name: 'اولین کلید', desc: 'اولین کلید گنج را در یک مسیر پیدا کن.', icon: '🗝️', stat: 'keysFound', gte: 1, reward: { coins: 60 } },
+  { id: 'key_25', name: 'گنج‌یاب', desc: '۲۵ کلید گنج پیدا کن.', icon: '🧭', stat: 'keysFound', gte: 25, reward: { coins: 400, insight: 1 } },
+  { id: 'key_100', name: 'نقشهٔ گنج در سر', desc: '۱۰۰ کلید گنج پیدا کن.', icon: '🗺️', stat: 'keysFound', gte: 100, reward: { coins: 1500, insight: 3 } },
+  { id: 'gkey_5', name: 'کلیددار طلایی', desc: '۵ کلید طلایی پیدا کن.', icon: '🔑', stat: 'keysGold', gte: 5, reward: { coins: 500, powerup: 'random' } },
+  { id: 'chest_10', name: 'صندوق‌باز', desc: '۱۰ صندوقچه باز کن.', icon: '🎁', stat: 'chestsOpened', gte: 10, reward: { coins: 150 } },
+  { id: 'stk_20', name: 'برچسب‌باز', desc: '۲۰ برچسب مختلف جمع کن.', icon: '📒', stat: 'stickers', gte: 20, reward: { coins: 200 } },
+  { id: 'stk_50', name: 'کلکسیونر حرفه‌ای', desc: '۵۰ برچسب مختلف جمع کن.', icon: '📚', stat: 'stickers', gte: 50, reward: { coins: 1000, insight: 2 } },
+  { id: 'split_10', name: 'ساعت‌ساز', desc: '۱۰ بار رکورد زمان‌های میانی یک مسیر را بشکن.', icon: '⏱️', stat: 'splitRecords', gte: 10, reward: { coins: 300 } },
+  { id: 'tour_1', name: 'قهرمان هفته', desc: 'در تورنمنت هفتگی نفر اول شو.', icon: '🏆', stat: 'tourWins', gte: 1, reward: { coins: 600, insight: 2 } },
 ];
 
 // ───────────────────────────── ۲. مأموریت‌های روزانه ─────────────────────────────
@@ -260,9 +279,10 @@ export const ACH_CATEGORIES = [
   { id: 'race', name: 'مسابقه', icon: '🏁', stats: ['levelsCompleted', 'wins', 'noFallLevels', 'stars', 'diamonds', 'devMedals', 'ghostWins', 'maxLevelForward', 'maxLevelDown', 'maxLevelUp', 'prestige'] },
   { id: 'moves', name: 'حرکت‌ها', icon: '🤸', stats: ['tricks', 'tricksPerfect', 'maxCombo', 'wallruns', 'grapples', 'ziplines', 'swings', 'hangs', 'rolls', 'vaults', 'overdrives', 'focusUses', 'powerups'] },
   { id: 'explore', name: 'سکه و کشف', icon: '🧭', stats: ['coinsEarned', 'coinsPicked', 'shortcutsFound', 'falls', 'mutatorRaces'] },
-  { id: 'modes', name: 'حالت‌ها و داستان', icon: '⚔️', stats: ['bossWins', 'chaseWins', 'hunterWins', 'eliminationWins', 'duelWins', 'towerWins', 'storyChapters'] },
+  { id: 'modes', name: 'حالت‌ها و داستان', icon: '⚔️', stats: ['bossWins', 'chaseWins', 'hunterWins', 'eliminationWins', 'duelWins', 'towerWins', 'storyChapters', 'itemraceWins', 'itemHits', 'itemsUsed', 'itemBlocks'] },
   { id: 'daily', name: 'روزانه', icon: '📅', stats: ['dailyDone', 'loginStreak', 'missionsDone', 'wheelSpins'] },
   { id: 'social', name: 'اجتماعی و خلاقیت', icon: '🎨', stats: ['photos', 'levelsCreated', 'chatMessages', 'emotesUsed'] },
+  { id: 'treasure', name: 'گنجینه', icon: '🎁', stats: ['keysFound', 'keysGold', 'stickers', 'chestsOpened', 'splitRecords', 'tourWins', 'tourLeague'] },
 ];
 
 // ───────────────────────────── ۵. فصل (Season Pass) ─────────────────────────────

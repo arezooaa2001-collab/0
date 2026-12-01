@@ -48,8 +48,8 @@ const BONE_DEFS = [
   ['pack', 4, [0, 0.07, -0.135]],
 ];
 const BI = Object.fromEntries(BONE_DEFS.map((b, i) => [b[0], i]));
-const STATES = ['idle', 'run', 'air', 'slide', 'wall', 'mantle', 'knock', 'cele', 'hang', 'swing', 'zip', 'grap', 'vault', 'roll', 'jet', 'emote'];
-const FAST = { mantle: 30, slide: 20, wall: 18, knock: 25, hang: 22, swing: 25, zip: 20, grap: 20, vault: 35, roll: 35, jet: 14, emote: 10, air: 14 };
+const STATES = ['idle', 'run', 'air', 'slide', 'wall', 'mantle', 'knock', 'cele', 'hang', 'swing', 'zip', 'grind', 'grap', 'vault', 'roll', 'jet', 'emote'];
+const FAST = { mantle: 30, slide: 20, wall: 18, knock: 25, hang: 22, swing: 25, zip: 20, grind: 22, grap: 20, vault: 35, roll: 35, jet: 14, emote: 10, air: 14 };
 // حالت‌های چهره: [لبخند، اخم، صاف، دهان باز، بالا رفتن ابرو، بالا رفتن سر داخلی ابرو، اندازهٔ چشم، باز بودن پلک]
 const EXPR = {
   neutral: [0, 0, 1, 0, 0, 0, 1, 1],
@@ -581,6 +581,26 @@ export class Character {
     this.setJ(P, J.chest, 0, 0.25);
     this.setJ(P, J.head, -0.15, -0.2);
   }
+  // سُر روی ریل: بدن نیم‌رخ، زانوها خم، دست‌ها باز برای تعادل، سر رو به جلو
+  poseGrind(P) {
+    const w = Math.sin(this.t * 3.3) * 0.07;
+    this.setJ(P, J.pivot, 0.04, 1.2, w);
+    this.setJ(P, J.spine, 0.22);
+    this.setJ(P, J.chest, 0.06, -0.45);
+    this.setJ(P, J.neck, 0, -0.35);
+    this.setJ(P, J.head, -0.12, -0.4);
+    this.setJ(P, J.legL, -0.8, 0, 0.32);
+    this.setJ(P, J.kneeL, 1.45);
+    this.setJ(P, J.footL, -0.62);
+    this.setJ(P, J.legR, -0.8, 0, -0.32);
+    this.setJ(P, J.kneeR, 1.45);
+    this.setJ(P, J.footR, -0.62);
+    this.setJ(P, J.armL, -0.25 + w, 0, 1.2);
+    this.setJ(P, J.armR, -0.25 - w, 0, -1.2);
+    this.setJ(P, J.elbowL, -0.35);
+    this.setJ(P, J.elbowR, -0.35);
+    P[PY] = -0.3;
+  }
   poseGrapple(P) {
     const t = this.t;
     this.setJ(P, J.armR, -2.8, 0, -0.1);
@@ -677,6 +697,7 @@ export class Character {
       case 'hang': this.poseHang(T, S.shimmy || 0); break;
       case 'swing': this.poseSwing(T, typeof S.swing === 'number' ? S.swing : 0); break;
       case 'zip': this.poseZip(T); break;
+      case 'grind': this.poseGrind(T); break;
       case 'grap': this.poseGrapple(T); break;
       case 'vault': this.poseVault(T, Math.max(0, S.vault || 0)); break;
       case 'roll': this.poseRoll(T, Math.max(0, S.roll || 0)); break;
@@ -688,7 +709,7 @@ export class Character {
 
   /**
    * S: { speed, maxSpeed, grounded, vy, slide, wall (±1|0), mantle (-1|0..1), knock, cele, lean,
-   *      hang, swing (theta|null), zip, grapple, vault (-1|0..1), roll (-1|0..1), jet }
+   *      hang, swing (theta|null), zip, grind, grapple, vault (-1|0..1), roll (-1|0..1), jet }
    */
   update(dt, S) {
     this.S = S;
@@ -725,6 +746,7 @@ export class Character {
     else if (S.hang) tgt.hang = 1;
     else if (S.swing != null && S.swing !== false) tgt.swing = 1;
     else if (S.zip) tgt.zip = 1;
+    else if (S.grind) tgt.grind = 1;
     else if (S.grapple) tgt.grap = 1;
     else if (S.vault >= 0 && S.vault !== undefined) tgt.vault = 1;
     else if (S.roll >= 0 && S.roll !== undefined) tgt.roll = 1;

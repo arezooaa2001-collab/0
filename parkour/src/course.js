@@ -7,6 +7,7 @@ import { mulberry32, clamp, lerp, fa } from './util.js';
 import { makeBanner } from './textures.js';
 import { PhysicsWorld } from './physics-world.js';
 import { persiaAssets, persiaColumnMaterial, persiaPlatformLook } from './persia.js';
+import { MechVisuals } from './mech-course.js';
 
 const V3 = THREE.Vector3;
 const tmpColor = new THREE.Color();
@@ -306,6 +307,9 @@ export class Course {
       if (p.kind === 'finish') this.buildGate(p, 'finish');
 
     }
+
+    // ریل، پد سرعت، فن و دروازه: قطعه‌های ثابت به همین فهرست‌های ادغامی اضافه می‌شوند
+    this.mechVis = new MechVisuals(this, { metal: staticMetal, trim: staticTrim }, { prep, colorize });
 
     const addMerged = (list, mat, shadow = true) => {
       if (!list.length) return;
@@ -882,6 +886,7 @@ export class Course {
       }
     }
     this.mats.crumble.emissiveIntensity = 0.5 + Math.sin(t * 4) * 0.2;
+    this.mechVis.update(t);
     this.updateCoins(dt);
     if (this.puMeshes) this.pw.powerups.forEach((b, i) => {
       const m = this.puMeshes[i];

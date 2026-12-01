@@ -30,6 +30,10 @@ export const SEGMENT_FA = {
   swingbar: 'میله‌های تاب',
   zipline: 'زیپ‌لاین',
   grapple: 'قلاب',
+  speedpad: 'پدهای سرعت',
+  rail: 'ریل‌ها',
+  updraft: 'فن‌های هوا',
+  portal: 'دروازه‌های جادویی',
 };
 
 // توضیح کوتاه انگلیسی هر سگمنت برای پرامپت ساخت مسیر
@@ -40,6 +44,7 @@ export const SEGMENT_EN = {
   sweeper: 'spinning sweeper bars', conveyor: 'conveyor belts', lasers: 'timed laser gates', blink: 'blinking platforms',
   hammers: 'swinging hammers', spinner: 'rotating platforms', ice: 'slippery ice', gauntlet: 'hard combo (mover + crumble + long jump)',
   vaults: 'low obstacles to vault', ledges: 'high ledges to hang and climb', swingbar: 'swing bars', zipline: 'ziplines', grapple: 'grapple hook points',
+  speedpad: 'speed pads before long jumps', rail: 'metal grind rails', updraft: 'updraft fans that lift you', portal: 'paired teleport portals',
 };
 
 export const ORDINALS = ['', 'اولین', 'دومین', 'سومین', 'چهارمین', 'پنجمین', 'ششمین', 'هفتمین', 'هشتمین', 'نهمین', 'دهمین'];

@@ -1,6 +1,7 @@
 // سازندهٔ رویه‌ای مراحل: هر بار پارکور جدید، سختی بر اساس شمارهٔ مرحله
 import { mulberry32, hashInts, clamp, lerp } from './util.js';
 import { PHYS, jumpReach, themeForLevel, MAX_LEVEL } from './config.js';
+import { MECH, railCurve, prepRail, railPoint, railEndSpeed } from './mech-phys.js';
 
 export function difficulty(level) {
   return clamp(Math.log(1 + level / 8) / Math.log(1 + MAX_LEVEL / 8), 0, 1);
@@ -33,6 +34,11 @@ const SEGMENTS = [
   { id: 'swingbar', min: 14, w: 4, flag: 'moves' },
   { id: 'zipline', min: 16, w: 3, flag: 'moves', notMode: 'up' },
   { id: 'grapple', min: 1, w: 5, need: 'grapple', flag: 'moves' },
+  // سازوکارهای تازه (پرچم mechanics؛ وقتی خاموش است مرحله دقیقاً مثل قبل ساخته می‌شود)
+  { id: 'speedpad', min: 8, w: 4, flag: 'mechanics' },
+  { id: 'rail', min: 12, w: 4, flag: 'mechanics' },
+  { id: 'updraft', min: 18, w: 4, flag: 'mechanics' },
+  { id: 'portal', min: 25, w: 3, flag: 'mechanics' },
 ];
 
 export function generateLevel(level, mode, salt = 0, opts = {}) {
@@ -41,11 +47,12 @@ export function generateLevel(level, mode, salt = 0, opts = {}) {
   const rng = mulberry32(seed);
   const d = opts.difficultyOverride ?? difficulty(level);
   const theme = opts.theme || themeForLevel(level, mode);
-  const flags = { moves: true, shortcuts: true, powerups: true, boss: true, ...(opts.flags || {}) };
+  const flags = { moves: true, shortcuts: true, powerups: true, boss: true, mechanics: true, ...(opts.flags || {}) };
   const L = {
     level, mode, seed, salt, d, theme, opts,
     platforms: [], hazards: [], coins: [], route: [], checkpoints: [], segments: [],
     grabs: [], powerups: [], shortcuts: [],
+    rails: [], pads: [], fans: [], portals: [],
     start: null, finish: null, tower: null, boss: null,
   };
   const isBoss = flags.boss && !opts.noBoss && level % 50 === 0 && !opts.custom;
@@ -178,6 +185,7 @@ export function generateLevel(level, mode, salt = 0, opts = {}) {
       if (mode === 'up' && (p.id === 'elevator' || p.id === 'bounce' || p.id === 'stairs')) w *= 2.2;
       if (mode === 'down' && (p.id === 'stairs' || p.id === 'hop')) w *= 1.6;
       if (mode === 'up' && (p.id === 'moverZ' || p.id === 'conveyor')) w *= 0.5;
+      if (mode === 'up' && p.id === 'updraft') w *= 1.8;
       // سگمنت‌های تازه‌باز کمی بیشتر
       if (level - p.min < 6) w *= 1.6;
       if (bias.has(p.id)) w *= 3.5;
@@ -251,6 +259,7 @@ export function generateLevel(level, mode, salt = 0, opts = {}) {
           const qr = q.shape === 'cyl' ? q.r : Math.max(q.sx || 0, q.sz || 0) / 2;
           if (Math.hypot(q.x - x, q.z - z) < qr + 2.4 && Math.abs(q.top - top) < 5) { ok = false; break; }
         }
+        if (ok && nearMech(x, top, z)) ok = false;
         if (!ok) break;
         cand.push({ x, top, z });
       }
@@ -267,6 +276,13 @@ export function generateLevel(level, mode, salt = 0, opts = {}) {
       L.coins.push({ x: lerp(A.x, B.x, 0.5), y: lerp(A.top, B.top, 0.5) + 0.8, z: lerp(A.z, B.z, 0.5), bonus: true });
       made++;
     }
+  }
+  // میانبر نباید از ستون باد، ریل یا دروازه رد شود
+  function nearMech(x, y, z) {
+    for (const r of L.rails) for (const p of r.pts) if (Math.hypot(p[0] - x, p[2] - z) < 3 && Math.abs(p[1] - y) < 6) return true;
+    for (const f of L.fans) if (Math.hypot(f.x - x, f.z - z) < f.r + 2.5 && y > f.y0 - 3 && y < f.y1 + 3) return true;
+    for (const q of L.portals) for (const e of [q.a, q.b]) if (Math.hypot(e.x - x, e.z - z) < 3.5 && Math.abs(e.y - y) < 5) return true;
+    return false;
   }
   // ---------- جعبه‌های قدرت ----------
   if (flags.powerups && level >= 3 && !opts.noPowerups) {
@@ -706,6 +722,113 @@ export function generateLevel(level, mode, salt = 0, opts = {}) {
       L.route.push({ type: 'grapple', grab: L.grabs.length - 1, b: anchor(land, 0, entryZ(land)), hard: 0.2 });
       routeRun(land);
       exitOf(land);
+    },
+    // ---------- سازوکارهای تازه (mech-phys.js) ----------
+    speedpad: () => {
+      // باند با پد سرعت و بعد پرشی بلند که بدون پد هم شدنی است؛ با پد دورتر فرود می‌آیی، پس سکوی فرود بلند است
+      const dh0 = mode === 'down' ? -rng.range(0.8, 1.6) : mode === 'up' ? rng.range(0.3, 0.7) : rndDh() * 0.4;
+      const runLen = rng.range(7, 10);
+      const wid = Math.max(2.2, 3.2 * sizeK + 0.9);
+      const R = placeAhead(gapFor(dh0, 0.55), dh0, runLen, wid, 0, {});
+      routeJump(R, { lz: -runLen / 2 + 1 });
+      const padLz = runLen / 2 - 3.4;
+      L.pads.push({ p: R.id, lx: 0, lz: padLz, ry: 0, w: Math.min(wid - 0.4, 2), l: 1.8 });
+      // دویدن تا کمی بعد از پد: حل‌کننده و رقبا با دورخیز از روی پد می‌پرند
+      routeRun(R, { az: -runLen / 2 + 1, bz: padLz + 1.1 });
+      exitOf(R);
+      const dh = mode === 'down' ? -rng.range(1, 2.5 + d * 2) : mode === 'up' ? rng.range(0.3, 0.8) : rndDh() * 0.5;
+      const gap = gapFor(dh, Math.min(0.86, reachK + 0.14));
+      const far = jumpReach(dh, speed + MECH.padAdd);
+      const len = clamp(far - gap + 3.2, 6, 17);
+      const from = pos();
+      const T = placeAhead(gap, dh, len, Math.max(2.4, wid), 0, {});
+      L.route.push({ type: 'jump', b: anchor(T, 0, entryZ(T)), h: 1, hard: 0.3, pad: L.pads.length - 1 });
+      routeRun(T);
+      const f = dir(cur.yaw);
+      coinArc(from, { x: from.x + f.x * far, y: T.top, z: from.z + f.z * far }, 4);
+      exitOf(T);
+    },
+    rail: () => {
+      // ریل فلزی روی شکاف (کمی خمیده و معمولاً رو به پایین)؛ انتهایش روی لبهٔ سکوی فرود است و پرتابت می‌کند
+      const f = dir(cur.yaw), rt = right(cur.yaw);
+      const len = rng.range(12, 17) + d * 5;
+      const drop = mode === 'down' ? rng.range(2.5, 4.5 + d * 2) : mode === 'up' ? -rng.range(0.3, 1.4) : clamp(rng.range(0.4, 2.8) + cur.y * 0.12, -1, 4);
+      const y0 = cur.y + rng.range(0.15, 0.6);
+      const bend = rng.range(-1, 1) * (1.2 + d * 2.2), endLat = rng.range(-1, 1) * 2.4;
+      const S = { x: cur.x + f.x * 0.9, y: y0, z: cur.z + f.z * 0.9 };
+      const shape = (bd, el) => {
+        const E = { x: S.x + f.x * len + rt.x * el, y: y0 - drop, z: S.z + f.z * len + rt.z * el };
+        return { E, C: { x: (S.x + E.x) / 2 + rt.x * bd, y: (S.y + E.y) / 2 + (drop > 0 ? 0.25 : 0), z: (S.z + E.z) / 2 + rt.z * bd } };
+      };
+      let { E, C } = shape(bend, endLat);
+      let yawEnd = Math.atan2(E.x - C.x, E.z - C.z);
+      const lim = mode === 'down' ? 1.0 : 0.85;
+      if (mode !== 'up' && Math.abs(yawEnd) > lim) { ({ E, C } = shape(0, 0)); yawEnd = cur.yaw; }
+      const rail = { pts: railCurve(S, C, E, Math.max(6, Math.ceil(len / 1.4))) };
+      L.rails.push(rail);
+      const RP = prepRail(rail, L.rails.length - 1);
+      // پرواز بعد از پرتاب انتهای ریل تا سکوی ۰٫۴۵ متر پایین‌تر
+      const up = MECH.railLaunchUp, G = PHYS.gravity;
+      const fly = railEndSpeed(RP, 3.5) * (up / G + Math.sqrt((2 * (up * up / (2 * G) + 0.45)) / (G * PHYS.fallMult))) * 0.92;
+      const blen = clamp(fly + 3.5, 7, 15), bw = Math.max(2.6, 3.4 * sizeK + 1), th = 1.2, btop = E.y - 0.45;
+      const fe = dir(yawEnd);
+      const B = addPlat({ x: E.x + fe.x * (blen / 2 - 0.8), y: btop - th / 2, z: E.z + fe.z * (blen / 2 - 0.8), sx: bw, sy: th, sz: blen, top: btop, yaw: yawEnd });
+      const lz = clamp(-blen / 2 + 0.8 + fly, -blen / 2 + 1.5, blen / 2 - 1.2);
+      L.route.push({ type: 'rail', rail: L.rails.length - 1, b: anchor(B, 0, lz), hard: 0.12 });
+      routeRun(B, { az: lz });
+      const tp = { x: 0, y: 0, z: 0 };
+      for (let k = 0; k < 4; k++) { railPoint(RP, RP.len * (0.35 + k * 0.17), tp); L.coins.push({ x: tp.x, y: tp.y + 1.2, z: tp.z }); }
+      cur.yaw = yawEnd;
+      exitOf(B);
+    },
+    updraft: () => {
+      // ستون باد در شکاف: یا بالا بردن تا سکوی بلندتر، یا شناور کردن روی شکافی بلندتر از یک پرش
+      const f = dir(cur.yaw);
+      const climb = mode === 'up' || (mode === 'forward' && cur.y < 6 && rng.chance(0.6));
+      const rise = mode === 'down' ? -rng.range(0.6, 2.6) : climb ? rng.range(3.5, 5.2 + d * 2.6) : rng.range(-0.8, 0.6);
+      const r = rng.range(1.6, 1.9);
+      const cd = climb ? rng.range(2.4, 2.8) : rng.range(3.0, 3.5);
+      const btop = cur.y + rise;
+      const fan = { x: cur.x + f.x * cd, z: cur.z + f.z * cd, y0: Math.min(cur.y, btop) - rng.range(2.6, 3.4), y1: btop + (climb ? 2.4 : 2.8), r };
+      L.fans.push(fan);
+      const B = placeAhead(cd + r + (climb ? 0.35 : 0.8), rise, 4.5, Math.max(3, 3.6 * sizeK + 1), 0, {});
+      L.route.push({ type: 'fan', fan: L.fans.length - 1, b: anchor(B, 0, entryZ(B)), hard: 0.15 });
+      routeRun(B);
+      for (let k = 0; k < 3; k++) L.coins.push({ x: fan.x, y: lerp(cur.y + 1.6, fan.y1 - 0.6, k / 2), z: fan.z });
+      coinsOn(B, 1);
+      exitOf(B);
+    },
+    portal: () => {
+      // دو حلقهٔ جادویی: از اولی رد شو و از دومی بیرون بیا (دور، با ارتفاع و جهت دیگر) با همان سرعت
+      const air = d > 0.35 && rng.chance(0.45);
+      const dh0 = mode === 'down' ? -rng.range(0.8, 1.8) : mode === 'up' ? rng.range(0.3, 0.7) : rndDh() * 0.4;
+      const aLen = air ? rng.range(4.5, 6) : rng.range(6.5, 8.5);
+      const wid = Math.max(2.8, 3.4 * sizeK + 1);
+      const A = placeAhead(gapFor(dh0, 0.55), dh0, aLen, wid, 0, {});
+      routeJump(A, { lz: -aLen / 2 + 1 });
+      const fa = dir(A.yaw);
+      // حلقهٔ ورود روی سکو، یا (سخت‌تر) معلق بعد از لبه که باید از وسطش بپری
+      const ringLz = air ? aLen / 2 + 2.6 : aLen / 2 - 1.5;
+      const ra = { x: A.x + fa.x * ringLz, y: A.top + (air ? 2.1 : 1.3), z: A.z + fa.z * ringLz, yaw: A.yaw };
+      routeRun(A, { az: -aLen / 2 + 1, bz: air ? exitZ(A) : ringLz - 2.6 });
+      exitOf(A);
+      const far = rng.range(13, 18) + d * 6;
+      const lat = rng.range(-1, 1) * (4 + d * 4);
+      const dh = mode === 'up' ? rng.range(4.5, 8) : mode === 'down' ? -rng.range(4, 9) : clamp(rng.range(-3, 4) - cur.y * 0.15, -4, 4);
+      const lim = mode === 'down' ? 1.0 : 0.85;
+      const yawB = mode === 'up' ? cur.yaw : clamp(cur.yaw + rng.range(-0.55, 0.55), -lim, lim);
+      const bLen = rng.range(6.5, 8.5);
+      const B = placeAhead(far, dh, bLen, wid, lat, { yaw: yawB });
+      const fb = dir(yawB);
+      const ringBz = air ? -bLen / 2 - 1.4 : -bLen / 2 + 1.2;
+      const rb = { x: B.x + fb.x * ringBz, y: B.top + (air ? 2.4 : 1.3), z: B.z + fb.z * ringBz, yaw: yawB };
+      L.portals.push({ a: ra, b: rb, r: MECH.portalR });
+      const lz = air ? entryZ(B) + 0.6 : -bLen / 2 + 2.8;
+      L.route.push({ type: 'portal', portal: L.portals.length - 1, b: anchor(B, 0, lz), hard: air ? 0.15 : 0.05 });
+      routeRun(B, { az: lz });
+      L.coins.push({ x: ra.x, y: ra.y - 0.2, z: ra.z }, { x: rb.x + fb.x * 1.6, y: rb.y - 0.4, z: rb.z + fb.z * 1.6 });
+      cur.yaw = yawB;
+      exitOf(B);
     },
     stairsDown: () => {
       const n = 2;

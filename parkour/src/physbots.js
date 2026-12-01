@@ -8,10 +8,12 @@ import { Player } from './player.js';
 import { anchorWorld, laserOn, blinkOn } from './level.js';
 import { PHYS } from './config.js';
 import { clamp, lerp, wrapAngle } from './util.js';
+import { MECH_TYPES, mechAim, mechSteer } from './mech-phys.js';
 
 export const BOT_H = 1 / 60;
-const JUMPS = new Set(['jump', 'bounce', 'wallrun', 'swing', 'zip', 'grapple']);
-const TIMERS = ['boostT', 'overT', 'hardT', 'stumbleT', 'comboT', 'grabCd', 'jumpBuf', 'trickBuf', 'grappleBuf', 'slideBuf', 'slideCd', 'wallCd', 'knockT', 'coyote', 'slideT', 'flow', 'combo'];
+const JUMPS = new Set(['jump', 'bounce', 'wallrun', 'swing', 'zip', 'grapple', 'rail', 'fan', 'portal']);
+const TIMERS = ['boostT', 'overT', 'hardT', 'stumbleT', 'comboT', 'grabCd', 'jumpBuf', 'trickBuf', 'grappleBuf', 'slideBuf', 'slideCd', 'wallCd', 'knockT', 'coyote', 'slideT', 'flow', 'combo', 'padT', 'padCd', 'railCd', 'portalCd', 'padSpeed', 'inFan', 'tpN'];
+const _mo = { x: 0, z: 0 };
 const TRICKS = ['front', 'back', 'spin', 'side'];
 const VARIANTS_JUMP = (base) => [[1, 0.6, 0.5], [base, 0.6, 0.5], [1, 0.6, 0.28], [base * 0.85, 0.55, 0.5], [base, 0.5, 0.2], [1, 0.35, 0.5]];
 const HOP_STAND = [[true, null], [true, 0.02], [true, 0.12], [true, 0.24], [true, 0.38]];
@@ -36,12 +38,15 @@ function jumpInput(pl, ps, W, L, t, input, tw) {
   }
   if (pl.zip) ps.released = true; // بعد از سوار شدن روی طناب، دیگر به ابتدای آن برنگرد
   if (e.type === 'zip' && !pl.zip && !ps.released && grab) { gx = grab.a.x + (grab.b.x - grab.a.x) * 0.06; gz = grab.a.z + (grab.b.z - grab.a.z) * 0.06; }
+  // ریل، فن و دروازه (mech-phys.js)
+  let still = 0;
+  if (MECH_TYPES.has(e.type)) { still = mechSteer(pl, ps, W.mech, e, tw, tcol, _mo); gx = _mo.x; gz = _mo.z; }
   const ix = gx - pl.pos.x, iz = gz - pl.pos.z;
   const il = Math.hypot(ix, iz) || 1;
   const ux = ix / il, uz = iz / il;
   let mag = (il > 0.3 ? 1 : il / 0.3) * ps.mag;
   if (!pl.grounded && il < 0.9) mag = 0.15;
-  if (pl.zip || pl.swing) mag = 0;
+  if (pl.zip || pl.swing || still) mag = 0;
   // طول بردار ورودی = سرعت هدف (مثل دستهٔ آنالوگ)
   input.x = ux * mag; input.z = uz * mag; input.mag = mag;
   input.slide = false;
@@ -86,7 +91,9 @@ function jumpOutcome(pl, ps, W, L, landed, killY) {
     if (gp.id === ps.cur && ps.left && ps.k > 6) return 'back';
   }
   if (pl.pos.y < killY || pl.pos.y < W.groundY + 2) return 'fail';
-  if (!pl.grounded && pl.vel.y < 0 && pl.pos.y < tp.top - 5 && !pl.grap && !pl.zip && !pl.swing) return 'fail';
+  // فن و دروازه می‌توانند از خیلی پایین‌تر از سکوی هدف شروع شوند
+  const low = e.type === 'fan' || e.type === 'portal' ? Math.min(tp.top, L.platforms[ps.cur].top) : tp.top;
+  if (!pl.grounded && pl.vel.y < 0 && pl.pos.y < low - 5 && !pl.grap && !pl.zip && !pl.swing && pl.inFan < 0) return 'fail';
   return null;
 }
 
@@ -118,6 +125,8 @@ export class PhysPilot {
       onKnock: () => { this.b.knocked = true; mgr.events.botKnocked && mgr.events.botKnocked(this.b); },
       onJump: (kind) => mgr.events.botJump && mgr.events.botJump(this.b, kind),
       onLand: () => mgr.events.botLanded && mgr.events.botLanded(this.b),
+      onPortal: (idx) => mgr.events.botPortal && mgr.events.botPortal(this.b, idx),
+      onSpeedPad: (idx) => mgr.events.botSpeedPad && mgr.events.botSpeedPad(this.b, idx),
     };
   }
   // مهارت -> سرعت (همان فرمول رقبای قبلی) با ارتقای سرعت معادل
@@ -183,7 +192,9 @@ export class PhysPilot {
     if (this.phase === 'finish') this.finishWalk(t, input);
     else if (this.phase === 'assist') return this.assistStep(t);
     else this.routeStep(t, input);
+    const tp0 = pl.tpN;
     pl.step(BOT_H, input, mgr.adapter, t);
+    if (pl.tpN !== tp0) this.prev.copy(pl.pos); // دروازه: بدون درون‌یابی از این سر شکاف تا آن سر
     // نتیجهٔ پرش در حال اجرا
     if (this.ps && this.ps.going) {
       this.ps.k++;
@@ -194,6 +205,8 @@ export class PhysPilot {
       else if (this.ps.k * BOT_H > (this.ps.e.type === 'jump' || this.ps.e.type === 'bounce' ? 3.2 : 4.8)) this.afterJump(t, true);
       // حرکت نمایشی در هوا وقتی زمان پرواز کافی است
       if (this.ps && this.ps.trick && !pl.grounded && this.ps.k === 6) pl.trickBuf = 0.25;
+      // حرکت نمایشی روی ریل (رقبای ماهر)
+      if (this.ps && this.ps.trick && pl.grind && pl.grind.t > 0.3 && !this.ps.railTrick && pl.grind.r.len - pl.grind.s > 6) { pl.trickBuf = 0.25; this.ps.railTrick = true; }
     }
     // افتادن
     const seg = pl.lastGround && pl.lastGround.p ? pl.lastGround.p.seg : 0;
@@ -546,6 +559,7 @@ export class PhysPilot {
     P.pos.copy(src.pos); P.vel.copy(src.vel); P.yaw = src.yaw; P.prevYaw = src.prevYaw;
     for (const k of TIMERS) if (typeof src[k] === 'number') P[k] = src[k];
     P.pu.spring = src.pu.spring; P.pu.jet = 0;
+    P.padDir.copy(src.padDir);
     P.grounded = src.grounded;
     P.groundCol = src.groundCol ? W.colliders[src.groundCol.id] || null : null;
     P.lastGround = P.groundCol;
@@ -554,7 +568,7 @@ export class PhysPilot {
   goRunup(e, t, input) {
     const pl = this.pl, col = this.mgr.world.colliders[this.cur], L = this.L;
     if (!col) return;
-    anchorWorld(L, e.b, t, this.tw);
+    if (!(MECH_TYPES.has(e.type) && mechAim(this.mgr.world.mech, e, this.tw))) anchorWorld(L, e.b, t, this.tw);
     let dx = this.tw.x - pl.pos.x, dz = this.tw.z - pl.pos.z;
     const dl = Math.hypot(dx, dz) || 1;
     dx /= dl; dz /= dl;
