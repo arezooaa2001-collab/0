@@ -2152,6 +2152,73 @@ export const EN = {
   "i92ihtad1m": "Pro Collector", // کلکسیونر حرفه‌ای
   "hpcyaj47vj": "Beat a course's split record 10 times.", // ۱۰ بار رکورد زمان‌های میانی یک مسیر را بشکن.
   "nzlt0a1ypd": "Finish first in the weekly tournament.", // در تورنمنت هفتگی نفر اول شو.
+  "15nodm2fjif": "Item race", // مسابقهٔ آیتمی
+  "mj3fj5gi7z": "Grab the “?” boxes and surprise your rivals with ten wacky items — they won't sit still either! The further behind you are, the stronger your items.", // جعبه‌های «؟» را بگیر و با ده آیتم عجیب رقبا را غافل‌گیر کن؛ آن‌ها هم بیکار نمی‌نشینند! هرچه عقب‌تر باشی، آیتم‌های قوی‌تری می‌گیری.
+  "24k5uftg8sh": "Item boxes", // جعبه‌های آیتم
+  "1f1qrv7hj3r": "“?” boxes appear along the course and everyone — rivals too — hits each other with items.", // جعبه‌های «؟» روی مسیر پخش می‌شوند و همه — حتی رقبا — با آیتم به هم می‌زنند.
+  "wwuvzt9nwb": "🎁 Grab items from the “?” boxes and use them with the item button!", // 🎁 از جعبه‌های «؟» آیتم بگیر و با دکمهٔ آیتم استفاده کن!
+  "17dw23ya4dx": "🎁 Grab items from the “?” boxes and use them with R!", // 🎁 از جعبه‌های «؟» آیتم بگیر و با R استفاده کن!
+  "2f16st7yxp": "🌀 Stand on a platform first", // 🌀 اول روی یک سکو بایست
+  "1sk65gug8vd": "🌀 No safe spot ahead", // 🌀 جلوتر جای امنی نیست
+  "1hmk41oa04z": "⚠️ 🎆 Rocket on your tail!", // ⚠️ 🎆 فشفشه پشت سرته!
+  "12qnzsomif7": "🔮 Your bubble blocked the hit!", // 🔮 حباب ضربه را دفع کرد!
+  "2b3e1e8z1dk": "🎁 Item race champion!", // 🎁 قهرمان مسابقهٔ آیتمی شدی!
+  "299dhftw47o": "🎁 Place {} in the item race", // 🎁 نفر {#} مسابقهٔ آیتمی
+  "7z49xjizsp": "🎁 Items: {} used · {} hits on rivals · {} hits taken", // 🎁 آیتم‌ها: {#} استفاده · {#} ضربه به رقیب‌ها · {#} ضربه خوردی
+  "1o53dfeiutx": "🔮 Your bubble blocked {} hits", // 🔮 حباب {#} ضربه را دفع کرد
+  "xsqfe46km9": "💸 Coins snatched: +{} · lost: −{}", // 💸 سکه‌های قاپیده: +{#} · از دست رفته: −{#}
+  "dnygm4epa7": "Item", // آیتم
+  "hrr59ychq4": "Item (R)", // آیتم (R)
+  "5e8tkxhxyc": "Seeker Rocket", // فشفشهٔ ردیاب
+  "1n160ftpr93": "Chases the nearest rival ahead and leaves them dizzy.", // دنبال نزدیک‌ترین رقیبِ جلویی می‌رود و گیجش می‌کند.
+  "1meegsin16k": "Sticky Honey", // عسل چسبناک
+  "1xz5t0s6ptq": "Drops a honey puddle behind you; anyone who steps in it slows down.", // پشت سرت چالهٔ عسل می‌ریزد؛ هر کس پایش برود کُند می‌شود.
+  "pq0n6yubyr": "Frost Breath", // نفس یخی
+  "fgu0jl95gm": "Nearby rivals freeze up and slow down for a few seconds.", // رقیب‌های نزدیکت چند ثانیه یخ می‌زنند و کُند می‌شوند.
+  "v528dwt2xa": "Drum Thump", // کوبهٔ طبل
+  "ankb9egoir": "A shockwave that knocks nearby rivals off balance.", // موج ضربه‌ای که تعادل رقیب‌های دور و برت را به هم می‌زند.
+  "29wdv2v5466": "Ink Cloud", // ابر مرکب
+  "2d6x8f5e0jp": "Splashes ink on everyone ahead: their view blurs and their legs go wobbly.", // روی همهٔ جلویی‌ها مرکب می‌پاشد: دیدشان تار و پایشان سست می‌شود.
+  "1lsdfrcjqj1": "Fire Pepper", // فلفل آتشین
+  "2chzjbclm52": "Run with fiery speed for a few seconds!", // چند ثانیه با سرعت آتشین بدو!
+  "j1b359t866": "Crystal Bubble", // حباب بلورین
+  "1q2h0rmr89j": "Wraps you in a bubble that blocks one item hit.", // دور تو حباب می‌سازد و یک ضربهٔ آیتم را دفع می‌کند.
+  "kb1bmfnyx": "Coin Heist", // دست‌بُرد
+  "2d3l8nztj1g": "Snatches a few coins from the nearest rival.", // چند سکه از نزدیک‌ترین رقیب می‌قاپد.
+  "rhzjec507e": "Shortcut Portal", // دریچهٔ میان‌بُر
+  "1s77mili90r": "Takes you a few platforms ahead, onto a safe platform.", // تو را چند سکو جلوتر روی یک سکوی امن می‌برد.
+  "290iz53jpwj": "Lightning", // آذرخش
+  "7hls3hwtue": "Strikes a little thunderbolt on everyone ahead.", // روی سر همهٔ جلویی‌ها رعد کوچکی می‌زند.
+  "trvryvwbtr": "Sorry, I was in a hurry 😎", // ببخشید، عجله داشتم 😎
+  "1knmqm7a5uq": "Even the boxes are on my side 😏", // جعبه‌ها هم طرف منن 😏
+  "zo78okdot3": "Out of my way!", // از سر راه کنار برو!
+  "26jc4xwgd6d": "Oops, sorry! 🙈", // وای ببخشید! 🙈
+  "2et8ho07nhn": "Blame the box, not me 😅", // تقصیر جعبه بود، نه من 😅
+  "1by6z4h4q4f": "Don't be mad! 💛", // ناراحت نشی‌ها! 💛
+  "25x5gocv77p": "😂 Got you! Got you!", // 😂 خورد! خورد!
+  "1hdby4g7pig": "Haha! That's how you play with items", // هاها! آیتم‌بازی یعنی این
+  "w00dmpgekk": "I owe you one 😜", // یکی طلبت 😜
+  "28xa0b4g97u": "That was the last time!", // این آخرین بار بود!
+  "1w2asvp40rk": "You'll get yours 😤", // جوابش رو می‌گیری 😤
+  "7cfzc2qrsu": "Lucky shot…", // خوش‌شانس بودی…
+  "117dx6sb4tj": "Ouch! 😵", // آخ! 😵
+  "1yhyn59ooca": "Why me? 🥲", // چرا من؟ 🥲
+  "1u0l7hhhc0h": "Okay, fair, nice shot!", // باشه، قبول، خوب زدی!
+  "2fjaj2rgeau": "That was dirty 😂", // نامردی بود 😂
+  "1s6wsk6r650": "My head is spinning 🌀", // سرم گیج رفت 🌀
+  "krn3wt1iip": "Whoa, I'm seeing stars ✨", // اوه اوه، ستاره می‌بینم ✨
+  "8fpuepr9we": "Did you see my bubble? 😎", // حبابم رو دیدی؟ 😎
+  "dxxo0pecc8": "Phew, my bubble saved me 🔮", // آخیش، حبابم نجاتم داد 🔮
+  "zjm8p6ne2w": "Pop! My bubble burst but I'm fine 😂", // بوم! حبابم ترکید ولی من سالمم 😂
+  "1qn4bs8507t": "Box Luck", // شانس جعبه
+  "1nwz7oqlfy4": "Win an item race.", // در مسابقهٔ آیتمی اول شو.
+  "3rlj69l8jg": "King of Chaos", // سلطان آشوب
+  "15tkmsqca6x": "Win {} item races.", // {#} بار در مسابقهٔ آیتمی اول شو.
+  "1iuz1du2m27": "Sharpshooter", // نشانه‌گیر
+  "i7e35umf9j": "Hit rivals with items {} times.", // {#} بار با آیتم به رقیب‌ها بزن.
+  "2eb5nh41p3y": "Mobile Artillery", // توپخانهٔ سیار
+  "2fgap8bu486": "Bubble Master", // حباب‌باز
+  "1g4pqe648rm": "Block {} hits with the Crystal Bubble.", // با حباب بلورین {#} ضربه را دفع کن.
 };
 // الگوهای دارای متن متغیر: {} یا {name} = هر متن (خودش هم ترجمه می‌شود)، {#} یا {n} = عدد
 export const EN_PATTERNS = [
@@ -2413,4 +2480,9 @@ export const EN_PATTERNS = [
   ["🗝️ یک {} جایی در این مسیر پنهان بود… دفعهٔ بعد چشمت را باز کن!","🗝️ A {} was hidden somewhere on this course… keep your eyes open next time!"],
   ["📊 رتبهٔ فعلی تو در {}: {#} از {#}","📊 Your current rank in the {}: {} of {}"],
   ["🎁 {#} × {}","🎁 {1} × {2}"],
+  ["💸 {name} {n} سکه‌ات را قاپید!","💸 {name} snatched {n} of your coins!"],
+  ["💸 {name} خواست سکه بدزدد، ولی جیبت خالی بود!","💸 {name} tried to steal your coins, but your pockets were empty!"],
+  ["💸 {n} سکه از {name} قاپیدی!","💸 You snatched {n} coins from {name}!"],
+  ["{name} با «{}» زدت!","{name} hit you with “{2}”!"],
+  ["آیتم: {}","Item: {}"],
 ];
