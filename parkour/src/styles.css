@@ -203,7 +203,8 @@ body.lefty .tbtn.slide { left: calc(max(28px, env(safe-area-inset-left)) + 108px
 body.lefty .tbtn.trick { left: calc(max(28px, env(safe-area-inset-left)) + 18px * var(--tb, 1)); }
 body.lefty .tbtn.grapple { left: calc(max(28px, env(safe-area-inset-left)) + 96px * var(--tb, 1)); }
 body.lefty .tbtn.focus { left: calc(max(28px, env(safe-area-inset-left)) + 190px * var(--tb, 1)); }
-.hud-bars { position: absolute; top: calc(max(12px, env(safe-area-inset-top)) + 58px); right: max(16px, env(safe-area-inset-right)); display: grid; gap: 6px; justify-items: end; pointer-events: none; }
+/* --a11y-ts = اندازهٔ متن (دسترسی‌پذیری): نوار بالا با متن بزرگ بلندتر می‌شود */
+.hud-bars { position: absolute; top: calc(max(12px, env(safe-area-inset-top)) + 58px * max(1, var(--a11y-ts, 1))); right: max(16px, env(safe-area-inset-right)); display: grid; gap: 6px; justify-items: end; pointer-events: none; }
 .flowbar { position: relative; width: 150px; height: 14px; border-radius: 8px; background: rgba(10, 8, 24, 0.6); border: 1px solid var(--line); overflow: hidden; }
 .flowbar i { position: absolute; inset: 0 auto 0 0; width: 0; background: linear-gradient(90deg, #3de1ff, #ff3dd9, #ffd23d); transition: width 0.15s; }
 .flowbar span { position: absolute; inset: 0; display: grid; place-items: center; font-size: 10px; font-weight: 800; letter-spacing: 0.5px; text-shadow: 0 1px 2px #000; }

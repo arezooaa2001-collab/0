@@ -40,7 +40,7 @@ export const STORY_CHAPTERS = [
       { name: 'راه طلایی', mode: 'forward', level: 16, segs: 10, bias: ['turn', 'moverX', 'slidebar', 'crumble'] },
     ],
     boss: {
-      type: 'guardian', look: 'tile', icon: '🗿', name: 'نگهبان کاشی‌کار',
+      type: 'guardian', look: 'tile', icon: '🛡️', name: 'نگهبان کاشی‌کار',
       level: 20, segs: 12, bias: ['hop', 'pillars', 'beam', 'moverX'],
       intro: [
         { speaker: 'راوی', text: 'نگهبانی سنگی که سال‌ها کاشی‌های گنبد را مراقبت کرده، حالا در تاریکی سرگردان است و هر کس را که نزدیک شود دنبال می‌کند.' },

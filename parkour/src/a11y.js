@@ -161,7 +161,7 @@ export function install(game) {
     body.appendChild(ui.row('حالت کوررنگی', 'رنگ لیزرها، پرچم‌ها، سکوی پرشی، مدال‌ها و رقبا عوض می‌شود و نشانهٔ شکلی می‌گیرند.', csel));
     if (s.colorblind !== 'none') body.appendChild(ui.switchRow('فیلتر اصلاح رنگ کل صفحه (کمی سنگین‌تر)', !!s.cbFilter, (v) => { s.cbFilter = v; game.save.save(); color.apply(); }));
     // اندازهٔ متن (هنگام رها کردن اعمال می‌شود تا زیر انگشت جابه‌جا نشود)
-    body.appendChild(slider('اندازهٔ متن', s.textScale, TEXT_MIN, TEXT_MAX, 0.05, false, (v) => { s.textScale = v; game.save.save(); applyText(); }));
+    body.appendChild(slider('اندازهٔ متن', s.textScale, TEXT_MIN, TEXT_MAX, 0.05, false, (v) => { s.textScale = v; game.save.save(); applyText(); touch.apply(); }));
   };
 
   game.a11y = { haptics, touch, color, i18n, setLang, langRow, settingsRows, applyText };

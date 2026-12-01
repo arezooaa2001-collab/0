@@ -10,7 +10,7 @@ const EMOTE = 44; // دکمهٔ شکلک بالای دکمهٔ قلاب: right =
 const BASE = { jump: 96, slide: 70, trick: 60, grapple: 60, focus: 60 }; // قطر در اندازهٔ ۱ (هم‌خوان با styles.css)
 const GAP = 10; // فاصلهٔ کمینهٔ لبه تا لبه
 const MARGIN = 8; // فاصله از لبهٔ صفحه
-const HUD_BAND = 112; // نوار بالای HUD (رتبه، زمان، توقف، نوار جریان)
+const HUD_BAND = 124; // نوار بالای HUD (رتبه، زمان، توقف، نوار جریان، هدف مدال)؛ با اندازهٔ متن بزرگ‌تر می‌شود
 
 export const orientation = () => (innerWidth >= innerHeight ? 'landscape' : 'portrait');
 const $ = (id) => document.getElementById(id);
@@ -27,7 +27,8 @@ function safeArea() {
 }
 export function bounds() {
   const sa = safeArea();
-  return { x0: MARGIN + sa.l, x1: innerWidth - MARGIN - sa.r, y0: HUD_BAND + sa.t, y1: innerHeight - MARGIN - sa.b };
+  const ts = Math.max(1, parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--a11y-ts')) || 1);
+  return { x0: MARGIN + sa.l, x1: innerWidth - MARGIN - sa.r, y0: Math.round(HUD_BAND * ts) + sa.t, y1: innerHeight - MARGIN - sa.b };
 }
 
 // دکمه‌ها را داخل محدوده نگه می‌دارد و از هم دور می‌کند. pinned = دکمه‌ای که تازه رها شده: فقط همان جابه‌جا می‌شود

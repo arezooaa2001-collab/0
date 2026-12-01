@@ -5,6 +5,7 @@ const { chromium, devices } = require('playwright');
 const path = require('path');
 const URL = process.argv[2] || 'http://localhost:4195/';
 const SHOTS = process.argv[3] || '';
+const ONLY = process.argv[4] || ''; // مثلاً «desktop» یا «pixel7» برای اجرای بخشی از آزمون
 const shot = (page, name) => (SHOTS ? page.screenshot({ path: path.join(SHOTS, `cosmetics-${name}.png`) }) : null);
 const fail = (msg) => { throw new Error(msg); };
 const ok = (cond, msg) => { if (!cond) fail(msg); console.log(`  ✓ ${msg}`); };
@@ -62,10 +63,12 @@ const dismiss = (page) => page.evaluate(() => document.querySelectorAll('#ui > .
 async function shopFlow(page, label, buyAll) {
   await page.waitForTimeout(2500);
   await dismiss(page);
-  const camBefore = await page.evaluate(() => window.__game.camera.position.toArray());
   await checkClickable(page, '#btnLooks', `${label} menu button`);
   await page.click('#btnLooks');
   await page.waitForFunction(() => { const o = window.__game.overlay; return o && o.char && document.body.classList.contains('cosmetics-on'); }, null, { timeout: 20000 });
+  // استودیو دوربین خودش را دارد؛ دوربین بازی دست نمی‌خورد
+  const camKey = () => page.evaluate(() => { const c = window.__game.camera; return [...c.position.toArray(), c.fov, c.aspect, c.view ? 1 : 0].map((v) => v.toFixed(4)).join(','); });
+  const camOpen = await camKey();
   await page.waitForTimeout(1200);
   await checkLayout(page, label);
   // همهٔ گذرهای یک فریم (پس‌پردازش هم) جمع زده می‌شوند
@@ -124,17 +127,19 @@ async function shopFlow(page, label, buyAll) {
     await page.click('#looksAct');
     ok(await page.evaluate((id) => window.__game.cosmetics.equipped('trail') && window.__game.cosmetics.equipped('trail').id === id, tr), `${label}: re-equip works`);
   }
+  ok((await camKey()) === camOpen, `${label}: game camera untouched while the studio renders`);
   await page.click('#looks .close');
   await page.waitForTimeout(300);
-  const after = await page.evaluate(() => { const g = window.__game; return { ov: g.overlay, own: Object.prototype.hasOwnProperty.call(g, 'render'), cls: document.body.classList.contains('cosmetics-on'), screen: g.ui.screen, cam: g.camera.position.toArray() }; });
+  const after = await page.evaluate(() => { const g = window.__game; return { ov: g.overlay, own: Object.prototype.hasOwnProperty.call(g, 'render'), cls: document.body.classList.contains('cosmetics-on'), screen: g.ui.screen }; });
   ok(after.ov === null && !after.own && !after.cls && after.screen === 'menu', `${label}: close restores overlay, render and menu`);
-  ok(after.cam.every((v, i) => Math.abs(v - camBefore[i]) < 3), `${label}: game camera untouched`);
 }
 
 // مسابقه با همهٔ آیتم‌ها: فریم‌ها دستی جلو می‌روند (SwiftShader کند است)
 async function raceFlow(page, label) {
   await page.evaluate(() => {
-    const g = window.__game;
+    const g = window.__game, L = g.cosmetics.looks;
+    // مجموعهٔ پرکارتر برای مسابقه: بال (باز شدن در هوا)، دنبالهٔ ذره‌ای، شعله، موج فرود، ستاره‌پاش، بشقاب‌پرنده
+    for (const id of ['back_wings', 'trail_galaxy', 'aura_flames', 'land_shock', 'jump_stars', 'drone_ufo']) { L.grant(L.byId[id]); L.toggle(L.byId[id], true); }
     g.renderer.setAnimationLoop(null);
     g.clock.getDelta = () => 1 / 30;
     window.__inp = { x: 0, z: 0, mag: 0, jump: false, jumpHeld: false };
@@ -193,7 +198,7 @@ async function raceFlow(page, label) {
   await page.evaluate(() => window.__run(25, 3));
   const fin = await page.evaluate(() => { const g = window.__game; let win; const off = g.on('finishing', (c) => { win = c.win || c.rank <= 3; }); g.finishRace(); off(); return { win, ex: g.player.char.expression }; });
   ok(fin.ex === (fin.win ? 'smile' : 'sad'), `${label}: finish → ${fin.ex}`);
-  await page.evaluate(() => window.__run(50, 5));
+  await page.evaluate(() => { const g = window.__game; for (let i = 0; i < 200 && g.state !== 'results'; i++) window.__run(1, 5); }); // کُندنمایی پایان مسابقه
   ok(await page.evaluate(() => window.__game.state === 'results'), `${label}: results shown`);
   await shot(page, `${label}-results`);
 }
@@ -246,6 +251,7 @@ async function lowFlow(page, label) {
 }
 
 async function run(browser, label, ctxOpts, flows) {
+  if (ONLY && !label.includes(ONLY)) return;
   console.log(`\n== ${label}`);
   const ctx = await browser.newContext(ctxOpts);
   const page = await ctx.newPage();
@@ -266,7 +272,7 @@ async function run(browser, label, ctxOpts, flows) {
   const t0 = Date.now();
   try {
     await run(browser, 'desktop', { viewport: { width: 1280, height: 720 } }, [
-      (p) => shopFlow(p, 'desktop', true), (p) => raceFlow(p, 'desktop'), (p) => perfFlow(p, 'desktop'), (p) => lowFlow(p, 'desktop'),
+      (p) => shopFlow(p, 'desktop', !process.env.QUICK), (p) => raceFlow(p, 'desktop'), (p) => perfFlow(p, 'desktop'), (p) => lowFlow(p, 'desktop'),
     ]);
     await run(browser, 'pixel7-portrait', { ...devices['Pixel 7'] }, [(p) => shopFlow(p, 'pixel7-portrait', true), (p) => raceFlow(p, 'pixel7')]);
     const land = devices['Pixel 7'];

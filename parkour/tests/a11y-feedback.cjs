@@ -21,15 +21,12 @@ const EVENTS = {
   checkpoint: "g.emit('checkpoint', g.L.platforms.find((p) => p.kind === 'checkpoint') || {})",
   finishWin: "g.emit('finish', { win: true, rank: 1 })",
 };
-const hex = (c) => '#' + [c.r, c.g, c.b].map((v) => Math.round(Math.min(1, v) * 255).toString(16).padStart(2, '0')).join('');
-// رنگ (بدون ضریب درخشش) به شکل نسبت‌های r:g:b
-const norm = (c) => { const m = Math.max(c.r, c.g, c.b) || 1; return { r: c.r / m, g: c.g / m, b: c.b / m }; };
-const near = (a, b, e = 0.08) => Math.abs(a.r - b.r) < e && Math.abs(a.g - b.g) < e && Math.abs(a.b - b.b) < e;
-const fromHex = (h) => norm({ r: parseInt(h.slice(1, 3), 16) / 255, g: parseInt(h.slice(3, 5), 16) / 255, b: parseInt(h.slice(5, 7), 16) / 255 });
-
+// رنگ‌های three.js خطی‌اند و ضریب درخشش دارند: در صفحه نرمال (بیشینه = ۱) و به sRGB هگز تبدیل می‌شوند
+const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+const near = (a, b, e = 14) => !!a && rgb(a).every((v, i) => Math.abs(v - rgb(b)[i]) <= e);
 const probe = (page) => page.evaluate(() => {
   const g = window.__game, C = g.course;
-  const c = (col) => col && { r: col.r, g: col.g, b: col.b };
+  const c = (col) => { if (!col) return null; const m = Math.max(col.r, col.g, col.b) || 1; return '#' + col.clone().multiplyScalar(1 / m).getHexString(); };
   const laser = C.hazards.find((h) => h.type === 'laser');
   const cpId = Object.keys(C.checkpointVis)[0];
   const cp = C.checkpointVis[cpId];
@@ -117,11 +114,11 @@ const probe = (page) => page.evaluate(() => {
     await page.evaluate(() => window.__game.ui.back());
     await go();
     let d = await probe(page);
-    t('deutan: lasers amber + dashed', near(norm(d.laser), fromHex('#ffb000')) && d.laserMap, { laser: hex(norm(d.laser)), base: hex(norm(base.laser)) });
-    t('deutan: checkpoint idle blue', near(norm(d.cpRing), fromHex('#3d8bff')), hex(norm(d.cpRing)));
-    t('deutan: bounce pad cyan + chevron', near(norm(d.bounce), fromHex('#3de1ff')) && d.bounceMap, hex(norm(d.bounce)));
-    t('deutan: crumble warning orange', near(norm(d.crumble), fromHex('#ff9d00')), hex(norm(d.crumble)));
-    t('deutan: runner vision not red', d.vision && near(norm(d.vision), fromHex('#4dc3ff')), d.vision && hex(norm(d.vision)));
+    t('deutan: lasers amber + dashed', near(d.laser, '#ffb000') && d.laserMap, { laser: d.laser, base: base.laser });
+    t('deutan: checkpoint idle blue', near(d.cpRing, '#3d8bff'), d.cpRing);
+    t('deutan: bounce pad cyan + chevron', near(d.bounce, '#3de1ff') && d.bounceMap, d.bounce);
+    t('deutan: crumble warning orange', near(d.crumble, '#ff9d00'), d.crumble);
+    t('deutan: runner vision not red', near(d.vision, '#4dc3ff'), d.vision);
     t('deutan: rival dots get initials', d.cb && d.dots.length >= 6 && d.dots.every((x) => x), d.dots);
     // گرفتن پرچم مثل خود بازی: اول رویداد، بعد activateCheckpoint
     await page.evaluate(async () => {
@@ -131,7 +128,7 @@ const probe = (page) => page.evaluate(() => {
       await Promise.resolve();
     });
     d = await probe(page);
-    t('deutan: taken checkpoint yellow + check mark', d.cpActive && near(norm(d.cpFlag), fromHex('#ffd23d')) && d.cpMap, { flag: hex(norm(d.cpFlag)), map: d.cpMap });
+    t('deutan: taken checkpoint yellow + check mark', d.cpActive && near(d.cpFlag, '#ffd23d') && d.cpMap, { flag: d.cpFlag, map: d.cpMap });
     await shot(page, 'cb-deutan-hud');
     // فیلتر دالتونیزه و هزینهٔ fps (رندر نرم‌افزاری؛ فقط مقایسهٔ نسبی)
     const fps = async () => page.evaluate(async () => { const g = window.__game; let s = 0, n = 0; for (let i = 0; i < 16; i++) { await new Promise((r) => setTimeout(r, 250)); s += g.fps; n++; } return Math.round((s / n) * 10) / 10; });
@@ -147,11 +144,11 @@ const probe = (page) => page.evaluate(() => {
     // تریتان، بعد برگشت به حالت عادی
     await page.evaluate(() => { const g = window.__game; g.save.s.colorblind = 'tritan'; g.a11y.color.apply(); });
     d = await probe(page);
-    t('tritan: checkpoint taken pink, bounce orange', near(norm(d.cpFlag), fromHex('#ff3d8b')) && near(norm(d.bounce), fromHex('#ff8a3d')), { flag: hex(norm(d.cpFlag)), bounce: hex(norm(d.bounce)) });
+    t('tritan: checkpoint taken pink, bounce orange', near(d.cpFlag, '#ff3d8b') && near(d.bounce, '#ff8a3d'), { flag: d.cpFlag, bounce: d.bounce });
     await page.evaluate(() => { const g = window.__game; g.save.s.colorblind = 'none'; g.a11y.color.apply(); });
     d = await probe(page);
-    t('none: original colors restored', near(norm(d.laser), norm(base.laser), 0.02) && !d.laserMap && near(norm(d.bounce), norm(base.bounce), 0.02) && !d.bounceMap && !d.cpMap && near(norm(d.cpFlag), fromHex('#4dff8a')) && !d.cb,
-      { laser: hex(norm(d.laser)), bounce: hex(norm(d.bounce)), flag: hex(norm(d.cpFlag)) });
+    t('none: original colors restored', d.laser === base.laser && !d.laserMap && d.bounce === base.bounce && !d.bounceMap && !d.cpMap && near(d.cpFlag, '#4dff8a', 2) && !d.cb,
+      { laser: [d.laser, base.laser], bounce: [d.bounce, base.bounce], flag: d.cpFlag });
     const mc2 = await page.evaluate(() => { const g = window.__game; g.ui.results({ level: 1, modeName: '', rank: 1, total: 7, time: 40, falls: 0, coins: 0, base: 0, mult: 1, picked: 0, lines: [], standings: [], summary: { medal: 2, stars: [true, false, false], times: { gold: 1, diamond: 1, dev: 1 } } }); return getComputedStyle(document.querySelector('.medal-badge')).getPropertyValue('--mc').trim(); });
     t('none: medal colors restored', mc2 === '#ffc93d', mc2);
     t('no page errors (colorblind)', !errors.length, errors);

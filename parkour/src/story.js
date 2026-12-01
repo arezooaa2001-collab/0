@@ -318,8 +318,8 @@ body.story-cine-on #hud,body.story-cine-on #touch,body.story-cine-on #skipBtn,bo
 .story-ch-stars{margin-inline-start:auto;flex:none;background:rgba(0,0,0,.35);border-radius:999px;padding:5px 10px;font-size:13px;font-weight:800;white-space:nowrap}
 .story-ch-body{padding:12px 14px 14px;display:grid;gap:10px}
 .story-ch-blurb{margin:0;color:var(--ink-2);font-size:13.5px;line-height:1.8}
-.story-lv-row{display:flex;gap:8px;flex-wrap:wrap}
-.story-lv{width:48px;height:48px;border-radius:14px;border:1px solid var(--line);background:rgba(255,255,255,.05);font-weight:900;font-size:17px;position:relative;font-variant-numeric:tabular-nums}
+.story-lv-row{display:flex;gap:8px}
+.story-lv{flex:1 1 0;min-width:0;max-width:56px;height:48px;border-radius:14px;border:1px solid var(--line);background:rgba(255,255,255,.05);font-weight:900;font-size:17px;position:relative;font-variant-numeric:tabular-nums}
 .story-lv:hover:not(:disabled){background:rgba(255,255,255,.12)}
 .story-lv.done{border-color:rgba(77,255,138,.5);background:rgba(77,255,138,.1)}
 .story-lv.cur{border-color:var(--peak-a);box-shadow:inset 0 0 0 1px var(--peak-a),0 0 14px rgba(255,122,61,.35)}

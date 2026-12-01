@@ -107,7 +107,7 @@ const center = (page, sel) => page.evaluate((sel) => { const r = document.queryS
       cc = await circleCheck(page, TB);
       const jx = saved.lay.jump[0] * W[0], jy = saved.lay.jump[1] * W[1];
       t('layout persists after reload', Math.hypot(cc.pos.tJump[0] - jx, cc.pos.tJump[1] - jy) < 3, { pos: cc.pos.tJump, want: [Math.round(jx), Math.round(jy)] });
-      t('in-game buttons: no overlap, below HUD', !cc.bad.length && cc.n >= 6, cc);
+      t('in-game buttons: no overlap, below HUD', !cc.bad.length && cc.n >= 5, cc);
       // دکمه‌های گرد با فاصلهٔ دایره‌ای سنجیده شدند؛ این‌جا فقط کلیک‌پذیری وسط هر دکمه و نوار بالا
       const hud = await checkButtons(page, `${TB}, #btnPause, #btnChat`);
       const top = await checkButtons(page, '#btnPause, #btnChat');

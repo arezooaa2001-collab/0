@@ -316,7 +316,7 @@ export class StoryBoss extends Boss {
   start() {
     super.start();
     const d = this.def;
-    this.game.ui.toast(this.kind === 'collapse' ? `${d.icon || '🧱'} پل پشت سرت فرو می‌ریزد! بدو!` : `${d.icon || '🗿'} ${d.name || ''} دنبالته! فرار کن!`, 'gold');
+    this.game.ui.toast(this.kind === 'collapse' ? `${d.icon || '🧱'} پل پشت سرت فرو می‌ریزد! بدو!` : `${d.icon || '🛡️'} ${d.name || ''} دنبالته! فرار کن!`, 'gold');
   }
   update(dt) {
     if (!this.active) return;
@@ -335,7 +335,7 @@ export class StoryBoss extends Boss {
     if (this.stepT <= 0 && dist < 40) { this.stepT = this.stepEvery; g.audio.bossStep && g.audio.bossStep(); }
     if (g.state === 'play' && !g.respawning && !g.finished && gap < 1.5 && dist < (this.kind === 'collapse' ? 12 : 9)) {
       const d = this.def;
-      g.ui.toast(this.kind === 'collapse' ? '🧱 زیر آوار ماندی! از آخرین پرچم دوباره…' : `${d.icon || '🗿'} ${d.name || ''} گرفتت! از آخرین پرچم دوباره…`);
+      g.ui.toast(this.kind === 'collapse' ? '🧱 زیر آوار ماندی! از آخرین پرچم دوباره…' : `${d.icon || '🛡️'} ${d.name || ''} گرفتت! از آخرین پرچم دوباره…`);
       g.audio.bossRoar && g.audio.bossRoar();
       g.respawnPlayer(true);
       this.pushBack(this.platS.get(g.checkpoint.plat) ?? 0);
