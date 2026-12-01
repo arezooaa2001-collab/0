@@ -2227,6 +2227,24 @@ export const EN = {
   "18hmha28kc9": "grind rails", // ریل‌ها
   "20cn7q5rhp3": "updraft fans", // فن‌های هوا
   "1911glkitch": "magic portals", // دروازه‌های جادویی
+  "2496n0oo0lm": "Big pack 4: new obstacles, item race, treasure and survival", // بستهٔ بزرگ ۴: مانع‌های تازه، مسابقهٔ آیتمی، گنجینه و بقا
+  "25slfg6utrx": "New obstacles: metal grind rails you can slide along and jump off, speed pads, updraft fans that lift you up, and magic portal pairs that move you while keeping your speed; rivals use all of them too.", // مانع‌های تازه: ریل فلزی برای سُر خوردن و پرش از رویش، پد سرعت، فن هوا که بالا می‌بردت و جفت دروازهٔ جادویی که با همان سرعت جابه‌جایت می‌کند؛ رقبا هم از همه‌شان استفاده می‌کنند.
+  "ma1xh0yxo5": "“🎁 Item Race” mode: rainbow boxes with 10 original items such as a seeker rocket, sticky honey, frost breath, crystal bubble and lightning; whoever is further behind gets stronger items.", // حالت «🎁 مسابقهٔ آیتمی»: جعبه‌های رنگین‌کمانی با ۱۰ آیتم ابتکاری مثل موشک دنبال‌کن، عسل چسبناک، نفس یخی، حباب کریستالی و رعد؛ هرکه عقب‌تر باشد آیتم قوی‌تری می‌گیرد.
+  "1trvioo8n61": "“🔥 Survival” mode: short stages back to back that keep getting harder, with 3 lives and a bonus life every 5 stages.", // حالت «🔥 بقا»: مرحله‌های کوتاه پشت سر هم که مدام سخت‌تر می‌شوند، با ۳ جان و یک جان جایزه در هر ۵ مرحله.
+  "1rm4x8kampp": "“🎁 Treasure”: hidden keys in courses, wooden, silver and golden chests with an opening animation, a 63-sticker album, 36 titles and a weekly tournament with bronze to legend leagues.", // «🎁 گنجینه»: کلیدهای پنهان در مسیرها، صندوقچهٔ چوبی و نقره‌ای و طلایی با انیمیشن باز شدن، آلبوم ۶۳ برچسبی، ۳۶ لقب و تورنمنت هفتگی با لیگ برنز تا افسانه‌ای.
+  "1omp3xj12cx": "Split times at each checkpoint compared with your best on repeatable courses.", // زمان هر ایستگاه در مقایسه با بهترین رکوردت روی مسیرهای تکراری.
+  "1doeosfpeh4": "A 3D winners’ podium after each race, an illustrated world map for picking levels, a cheering crowd at the finish line, an on-screen minimap and rival intro cards before the start.", // سکوی سه‌بعدی برندگان بعد از مسابقه، نقشهٔ مصور جهان برای انتخاب مرحله، تماشاگران تشویق‌کننده در خط پایان، نقشهٔ کوچک در صفحه و کارت معرفی رقبا پیش از شروع.
+  "wf4194w4g5": "The infinite-coins secret code is now 100; course codes now include the new obstacles and old codes still work.", // کد مخفی بی‌نهایت سکه حالا ۱۰۰ است؛ کد مسیرها مانع‌های تازه را هم در خود دارد و کدهای قدیمی همچنان کار می‌کنند.
+  "kv3oqnoh3k": "Survival", // بقا
+  "2fz7ekz6udp": "Short stages back to back that get harder each time, with 3 lives. Every fall costs a life; see how far you can last!", // مرحله‌های کوتاه پشت سر هم که هر بار سخت‌تر می‌شوند، با ۳ جان. هر سقوط یک جان می‌برد؛ ببین تا کجا دوام می‌آوری!
+  "2giatapdivb": "💀 Out of lives!", // 💀 جان‌هایت تمام شد!
+  "1nkz5ejuoqh": "💔 Lost a life! {} left", // 💔 یک جان رفت! {#} جان مانده
+  "15a1csrs2q4": "🏆 New survival record: {} stages!", // 🏆 رکورد تازهٔ بقا: {#} مرحله!
+  "20nd8371773": "💀 Survival over: {} stages", // 💀 بقا تمام شد: {#} مرحله
+  "1jmpbwiopw4": "🔥 Stages cleared: {} · Best: {}", // 🔥 مرحله‌های ردشده: {#} · بهترین: {#}
+  "1s33dpbtjiy": "✅ Survival stage {} cleared!", // ✅ مرحلهٔ {#} بقا رد شد!
+  "s11zlspxyn": "❤️ You earned a bonus life!", // ❤️ یک جان جایزه گرفتی!
+  "1tqhq0jbqr1": "Continue survival: stage {} ›", // ادامهٔ بقا: مرحلهٔ {#} ›
 };
 // الگوهای دارای متن متغیر: {} یا {name} = هر متن (خودش هم ترجمه می‌شود)، {#} یا {n} = عدد
 export const EN_PATTERNS = [
@@ -2493,4 +2511,7 @@ export const EN_PATTERNS = [
   ["💸 {n} سکه از {name} قاپیدی!","💸 You snatched {n} coins from {name}!"],
   ["{name} با «{}» زدت!","{name} hit you with “{2}”!"],
   ["آیتم: {}","Item: {}"],
+  ["🔥 مرحلهٔ {#} بقا · {}","🔥 Survival stage {} · {}"],
+  ["{}{} · مرحلهٔ {#} · رکورد {#}","{}{} · Stage {} · Best {}"],
+  ["جان‌ها: {} · مرحلهٔ بعد سخت‌تر است","Lives: {} · The next stage is harder"],
 ];
