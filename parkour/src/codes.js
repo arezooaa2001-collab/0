@@ -4,6 +4,8 @@
 const B32 = '0123456789ABCDEFGHJKMNPQRSTVWXYZ'; // کراکفورد (بدون I L O U)
 const MODES = ['forward', 'down', 'up'];
 const FLAG_KEYS = ['moves', 'shortcuts', 'powerups', 'boss'];
+// نسخهٔ ۲ کد: ۷ بیت پرچم (mechanics هم اضافه شد)
+const FLAG_KEYS2 = ['moves', 'shortcuts', 'powerups', 'boss', 'mechanics'];
 
 function crc8(str) {
   let c = 0x5a;
@@ -19,12 +21,13 @@ export function encodeCourse(c) {
   const mode = Math.max(0, MODES.indexOf(c.mode || 'forward'));
   const level = Math.max(1, Math.min(1000, c.level | 0));
   let fl = 0;
-  FLAG_KEYS.forEach((k, i) => { if (!c.flags || c.flags[k] !== false) fl |= 1 << i; });
-  const hi = (1 << 17) | (mode << 15) | ((level - 1) << 5) | ((c.grapple ? 1 : 0) << 4) | fl; // ۲۰ بیت
+  FLAG_KEYS2.forEach((k, i) => { if (!c.flags || c.flags[k] !== false) fl |= 1 << i; });
+  // نسخه ۲: ۳ بیت نسخه، ۲ بیت حالت، ۱۰ بیت مرحله، ۱ بیت قلاب، ۷ بیت پرچم = ۲۳ بیت
+  const hi = (2 << 20) | (mode << 18) | ((level - 1) << 8) | ((c.grapple ? 1 : 0) << 7) | fl;
   const lo = c.salt >>> 0; // ۳۲ بیت
-  // ۵۲ بیت -> ۱۱ نویسه + ۱ نویسهٔ کنترل (۵ بیت)
+  // ۵۵ بیت -> ۱۱ نویسه + ۱ نویسهٔ کنترل (۵ بیت)
   const bits = [];
-  for (let i = 19; i >= 0; i--) bits.push((hi >>> i) & 1);
+  for (let i = 22; i >= 0; i--) bits.push((hi >>> i) & 1);
   for (let i = 31; i >= 0; i--) bits.push((lo >>> i) & 1);
   while (bits.length % 5) bits.push(0);
   let s = '';
@@ -52,16 +55,29 @@ export function decodeCourse(str) {
     if (v < 0) return null;
     for (let i = 4; i >= 0; i--) bits.push((v >>> i) & 1);
   }
+  const ver = (bits[0] << 2) | (bits[1] << 1) | bits[2];
   let hi = 0, lo = 0;
-  for (let i = 0; i < 20; i++) hi = (hi << 1) | bits[i];
-  for (let i = 20; i < 52; i++) lo = ((lo << 1) | bits[i]) >>> 0;
-  if ((hi >>> 17) !== 1) return null;
-  const mode = MODES[(hi >>> 15) & 3];
+  if (ver === 1) {
+    // کدهای قدیمی (قبل از مانع‌های تازه): همان مسیر قدیمی، بدون مانع‌های تازه
+    for (let i = 0; i < 20; i++) hi = (hi << 1) | bits[i];
+    for (let i = 20; i < 52; i++) lo = ((lo << 1) | bits[i]) >>> 0;
+    const mode = MODES[(hi >>> 15) & 3];
+    if (!mode) return null;
+    const level = ((hi >>> 5) & 1023) + 1;
+    const flags = { mechanics: false };
+    FLAG_KEYS.forEach((k, i) => (flags[k] = !!(hi & (1 << i))));
+    return { level, mode, salt: lo >>> 0, grapple: !!(hi & 16), flags };
+  }
+  if (ver !== 2) return null;
+  for (let i = 0; i < 23; i++) hi = (hi << 1) | bits[i];
+  for (let i = 23; i < 55; i++) lo = ((lo << 1) | bits[i]) >>> 0;
+  const mode = MODES[(hi >>> 18) & 3];
   if (!mode) return null;
-  const level = ((hi >>> 5) & 1023) + 1;
+  const level = ((hi >>> 8) & 1023) + 1;
+  if (level > 1000) return null;
   const flags = {};
-  FLAG_KEYS.forEach((k, i) => (flags[k] = !!(hi & (1 << i))));
-  return { level, mode, salt: lo >>> 0, grapple: !!(hi & 16), flags };
+  FLAG_KEYS2.forEach((k, i) => (flags[k] = !!(hi & (1 << i))));
+  return { level, mode, salt: lo >>> 0, grapple: !!(hi & 128), flags };
 }
 
 // بخش اختیاری «مسابقهٔ زمانی سفارشی»: کد~شروع-پایان (ترتیب سکوها)

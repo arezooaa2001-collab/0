@@ -442,7 +442,7 @@ export class Game {
   }
   levelOpts(extra = {}) {
     const lab = this.save.data.settings.lab;
-    return { abilities: { grapple: !!this.save.data.owned.grapple }, flags: { moves: lab.moves !== false, shortcuts: lab.shortcuts !== false, powerups: lab.powerups !== false, boss: lab.boss !== false }, ...extra };
+    return { abilities: { grapple: !!this.save.data.owned.grapple }, flags: { moves: lab.moves !== false, shortcuts: lab.shortcuts !== false, powerups: lab.powerups !== false, boss: lab.boss !== false, mechanics: lab.mechanics !== false }, ...extra };
   }
 
   // ---------- مراحل ----------

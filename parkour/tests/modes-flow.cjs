@@ -67,6 +67,15 @@ const file = process.argv[2] || path.resolve(__dirname, '../dist/index.html');
         while (g.state !== 'results' && k++ < 600) g.frame();
         out.push(`  -> "${document.getElementById('resTitle').textContent}"`);
       }
+      // بقا: مرحلهٔ ۱ رد، مرحلهٔ ۲ با سه سقوط تمام
+      run('survival', {}, () => g.finishRace());
+      out.push(` survival next: "${document.getElementById('rNext').textContent}" lives=${g.modes.cur && g.modes.cur.lives}`);
+      g.nextLevel();
+      if (g.rig.fly) g.rig.fly.t = g.rig.fly.T;
+      { let k = 0; while (g.state !== 'play' && k++ < 900) g.frame(); }
+      for (let i = 0; i < 3; i++) { g.respawnPlayer(true, 0.05); for (let f = 0; f < 20; f++) g.frame(); }
+      { let k = 0; while (g.state !== 'results' && k++ < 900) g.frame(); }
+      out.push(` survival end: "${document.getElementById('resTitle').textContent}" best=${(g.save.data.stats2 || {}).survivalBest} next=${!document.getElementById('rNext').hidden}`);
       const c0 = g.save.data.coins;
       run('duel', { rival: g.bots.bots[2].persona.id, bet: 100 }, () => g.finishRace());
       out.push(` duel coins delta=${g.save.data.coins - c0}`);

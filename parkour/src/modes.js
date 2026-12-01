@@ -32,6 +32,7 @@ const CSS = `
 .modes-help kbd{background:rgba(255,255,255,.12);border-radius:5px;padding:0 5px}
 `;
 
+const SURVIVAL = { name: 'بقا', desc: 'مرحله‌های کوتاه پشت سر هم که هر بار سخت‌تر می‌شوند، با ۳ جان. هر سقوط یک جان می‌برد؛ ببین تا کجا دوام می‌آوری!', icon: '🔥', unlockStars: 12 };
 const RANKED = { name: 'رتبه‌ای', desc: 'مسابقه برای امتیاز رتبه: از برنز تا افسانه‌ای. سختی مسیر با رتبه‌ات بالا می‌رود.', icon: '🏆', unlockStars: 20 };
 const RANK_LEVEL = { bronze: 40, silver: 120, gold: 240, diamond: 420, legend: 650 };
 const RANK_DELTA = [40, 26, 14, -4, -10, -16, -22];
@@ -54,8 +55,8 @@ class Modes {
     const st = document.createElement('style');
     st.textContent = CSS;
     document.head.appendChild(st);
-    this.defs = { ...MODES_EXTRA, ranked: RANKED };
-    this.order = ['duel', 'split', 'chase', 'ranked', 'hunter', 'elimination', 'tower'];
+    this.defs = { ...MODES_EXTRA, ranked: RANKED, survival: SURVIVAL };
+    this.order = ['duel', 'split', 'chase', 'survival', 'ranked', 'hunter', 'elimination', 'tower'];
     this.plugins = {};
     this.body = g.ui.addScreen('modes', '🏁 حالت‌های بازی', { wide: true, coins: true });
     g.ui.menuButton('btnModes', '🏁 حالت‌ها', () => { g.ui.show('modes'); this.build(); });
@@ -73,7 +74,7 @@ class Modes {
       const M = this.cur;
       if (!M || ctx.kind !== M.id) return;
       M.finishing && M.finishing(ctx);
-      if (M.id !== 'elimination') ctx.noNext = true;
+      if (M.id !== 'elimination' && M.id !== 'survival') ctx.noNext = true;
       this.hud.hidden = true;
       this.p2hud.hidden = true;
     });
@@ -205,9 +206,9 @@ class Modes {
     const g = this.g;
     this.stop();
     const def = this.defs[id];
-    const level = def.level ? def.level(this) : id === 'ranked' ? this.rankLevel() : this.baseLevel();
+    const level = def.level ? def.level(this) : id === 'ranked' ? this.rankLevel() : id === 'survival' ? clamp(Math.round(this.baseLevel() * 0.5), 5, 400) : this.baseLevel();
     const mode = def.mode || (id === 'tower' ? 'up' : 'forward');
-    const lengthMul = def.lengthMul || (id === 'elimination' ? 0.55 : id === 'tower' ? 2.2 : id === 'chase' ? 0.9 : id === 'duel' ? 0.8 : 1);
+    const lengthMul = def.lengthMul || (id === 'elimination' ? 0.55 : id === 'tower' ? 2.2 : id === 'chase' ? 0.9 : id === 'duel' ? 0.8 : id === 'survival' ? 0.45 : 1);
     const M = (this.cur = this.makeMode(id, opts));
     M.id = id;
     M.level = level;
@@ -427,6 +428,69 @@ class Modes {
           self.winStat('tower');
         },
       };
+    }
+    // ---------- بقا: مرحله‌های کوتاه پشت سر هم با ۳ جان ----------
+    if (id === 'survival') {
+      const M = {
+        stage: 1,
+        lives: 3,
+        prepare() {
+          if (this.over) { this.over = false; this.stage = 1; this.lives = 3; this.level = this.startLevel; }
+          this.startLevel = this.startLevel || this.level;
+          this.dead = false;
+          this.hud();
+          g.ui.toast(`🔥 مرحلهٔ ${fa(this.stage)} بقا · ${'❤️'.repeat(this.lives)}`, 'gold');
+        },
+        best() { return ((g.save.data.stats2 || {}).survivalBest) || 0; },
+        hud() { self.setHud(`${'❤️'.repeat(Math.max(0, this.lives))}${'🖤'.repeat(Math.max(0, 3 - this.lives))} · مرحلهٔ ${fa(this.stage)} · رکورد ${fa(this.best())}`, this.lives <= 1); },
+        fall() {
+          if (g.finished || this.dead) return;
+          this.lives--;
+          g.haptic([40, 60, 40]);
+          if (this.lives <= 0) {
+            this.dead = true;
+            g.after(0.6, () => g.finishRace({ lose: true, title: '💀 جان‌هایت تمام شد!' }));
+          } else g.ui.toast(`💔 یک جان رفت! ${fa(this.lives)} جان مانده`);
+          this.hud();
+        },
+        frame() { if (!this.dead) this.hud(); },
+        finishing(ctx) {
+          const st2 = g.save.data.stats2 || (g.save.data.stats2 = {});
+          if (ctx.lose) {
+            const cleared = this.stage - 1;
+            const rec = cleared > (st2.survivalBest || 0);
+            if (rec) st2.survivalBest = cleared;
+            ctx.title = rec && cleared ? `🏆 رکورد تازهٔ بقا: ${fa(cleared)} مرحله!` : `💀 بقا تمام شد: ${fa(cleared)} مرحله`;
+            ctx.flatReward = Math.round(cleared * (12 + this.startLevel * 0.35));
+            ctx.lines.push(`🔥 مرحله‌های ردشده: ${fa(cleared)} · بهترین: ${fa(Math.max(cleared, st2.survivalBest || 0))}`);
+            this.over = true;
+            return;
+          }
+          ctx.win = true;
+          ctx.rank = 1;
+          ctx.rewardMul = 0.45;
+          ctx.title = `✅ مرحلهٔ ${fa(this.stage)} بقا رد شد!`;
+          if (this.stage % 5 === 0 && this.lives < 3) { this.lives++; ctx.lines.push('❤️ یک جان جایزه گرفتی!'); }
+          ctx.lines.push(`جان‌ها: ${'❤️'.repeat(this.lives)} · مرحلهٔ بعد سخت‌تر است`);
+          if (this.stage > (st2.survivalBest || 0)) st2.survivalBest = this.stage;
+        },
+        results() {
+          const btn = document.getElementById('rNext');
+          // «دوباره» بعد از مرگ، بقا را از مرحلهٔ اول شروع می‌کند
+          if (this.over) { btn.hidden = true; g.level = this.startLevel; return; }
+          btn.hidden = false;
+          btn.textContent = `ادامهٔ بقا: مرحلهٔ ${fa(this.stage + 1)} ›`;
+        },
+        next() {
+          this.stage++;
+          this.level = clamp(this.level + 6 + Math.floor(this.stage / 3) * 2, 5, 1000);
+          document.getElementById('rNext').textContent = 'مرحلهٔ بعد ›';
+          self.cur = M;
+          g.startLevel(M.level, { ...M.extra, salt: undefined });
+        },
+        cleanup() { document.getElementById('rNext').textContent = 'مرحلهٔ بعد ›'; },
+      };
+      return M;
     }
     // ---------- رتبه‌ای ----------
     if (id === 'ranked') {
