@@ -1857,6 +1857,15 @@ export const EN = {
   "npqeo21rt": "The flag ripples as fast as you run.", // پرچم با سرعتت موج برمی‌دارد.
   "2f1srpns02l": "🔒 Story reward", // 🔒 جایزهٔ داستان
   "27oqi57lokm": "🔒 Season reward", // 🔒 جایزهٔ فصل
+  "yghuml47lm": "Phase 3: customization, story, seasons and accessibility", // فاز ۳: شخصی‌سازی، داستان، فصل و دسترس‌پذیری
+  "2baiddi882l": "«🎨 Looks» shop with a rotating 3D preview: emotes, glowing trails, auras, jump and landing effects, backpacks, wings, a tangle-free cape and a companion drone that collects coins.", // فروشگاه «🎨 ظاهر» با پیش‌نمایش سه‌بعدی چرخان: شکلک، ردپای نورانی، هاله، افکت پرش و فرود، کوله، بال، شنل بی‌پیچ‌خوردگی و پهپاد همراهی که سکه جمع می‌کند.
+  "vo1bg12zyd": "Better character: textured clothes, facial expressions (smile, surprise, sadness), feet placed properly on platform edges and eyes on the path.", // شخصیت بهتر: لباس بافت‌دار، حالت چهره (لبخند، تعجب، ناراحتی)، پاهای درست روی لبهٔ سکو و نگاه به سمت مسیر.
+  "1td5bqxpx9t": "Story mode: 5 chapters in 5 imaginary Iranian cities with tiled domes, windcatchers, covered bazaars, brick bridges and Persian gardens, cutscenes and a final boss in every chapter.", // حالت داستانی: ۵ فصل در ۵ شهر خیالی ایرانی با گنبد کاشی، بادگیر، بازار سرپوشیده، پل آجری و باغ ایرانی، میان‌پرده‌ها و یک باس پایانی در هر فصل.
+  "12lruh3424v": "5 new Iranian environments in the level rotation and 4 seasonal ones: Nowruz, Yalda, winter and summer.", // ۵ محیط تازهٔ ایرانی در چرخهٔ مراحل و ۴ محیط فصلی: نوروز، یلدا، زمستان و تابستان.
+  "hooe7kx0js": "30-day season pass with 50 tiers and exclusive rewards, weekend events and a special seasonal environment.", // پاس فصل ۳۰ روزه با ۵۰ پله و جایزه‌های انحصاری، رویدادهای آخر هفته و محیط ویژهٔ فصل.
+  "1y9r2hkem94": "Touch buttons with custom size and position, full left-handed mode, distinct vibration patterns for each event, colour-blind mode and adjustable text size.", // دکمه‌های لمسی با اندازه و جای دلخواه، حالت چپ‌دست کامل، الگوهای لرزش جدا برای هر اتفاق، حالت کوررنگی و انتخاب اندازهٔ متن.
+  "1nmbkjqvgvl": "English alongside Persian (Settings → Controls & accessibility).", // زبان انگلیسی کنار فارسی (تنظیمات ← کنترل و دسترسی‌پذیری).
+  "q7lcoywope": "Smoother play: fewer draw calls for moving platforms, lasers and obstacles, and a lighter character model.", // اجرای روان‌تر: فراخوان‌های رسم کمتر برای سکوهای متحرک، لیزرها و موانع، و شخصیت سبک‌تر.
 };
 // الگوهای دارای متن متغیر: {} یا {name} = هر متن (خودش هم ترجمه می‌شود)، {#} یا {n} = عدد
 export const EN_PATTERNS = [
