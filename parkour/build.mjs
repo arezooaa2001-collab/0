@@ -28,7 +28,8 @@ function assemble(js) {
   const body = readFileSync('src/template.html', 'utf8');
   const font = readFileSync('node_modules/vazirmatn/fonts/webfonts/Vazirmatn[wght].woff2').toString('base64');
   const fontCss = `@font-face{font-family:'Vazirmatn';src:url(data:font/woff2;base64,${font}) format('woff2');font-weight:100 900;font-style:normal;font-display:swap}`;
-  const safeJs = js.replace(/<\/script/gi, '<\\/script');
+  // با charset=utf8 نویسهٔ جایگزین (U+FFFD) خام در خروجی می‌آید؛ آن را دوباره به \uFFFD برگردان (در رشته و الگو هم‌معناست)
+  const safeJs = js.replace(/<\/script/gi, '<\\/script').replace(/\uFFFD/g, '\\uFFFD');
   const title = '<title>پارکور اوج</title>';
   const head = `<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><meta name="theme-color" content="#07060f"><meta name="description" content="پارکور اوج — بازی پارکور سه‌بعدی با ۱۰۰۰ مرحله، سه حالت، رقبای زنده و چت">`;
   const full = `<!doctype html><html lang="fa" dir="rtl"><head>${head}${title}<style>${css}</style><style>${fontCss}</style></head><body>${body}<script>${safeJs}</script></body></html>`;
