@@ -16,9 +16,17 @@ const { chromium, devices } = require('playwright');
     // پنجرهٔ جایزهٔ ورود روزانه (طبیعی است) را ببند
     await page.waitForTimeout(600);
     await page.evaluate(() => { const o = document.getElementById('progLogin'); if (o) o.remove(); });
+    // رندر نرم‌افزاری کند است: حلقه را نگه دار تا لمس فوری پردازش شود، بعد فریم‌ها را دستی جلو ببر
+    await page.evaluate(() => { const g = window.__game; g.renderer.setAnimationLoop(null); g.render = () => {}; g.clock.getDelta = () => 1 / 60; });
     await page.tap('#btnPlay');
-    await page.waitForTimeout(400);
-    await page.evaluate(() => { const g = window.__game; if (g.rig.fly) g.rig.fly.t = g.rig.fly.T; document.getElementById('hint').hidden = true; });
+    await page.evaluate(() => {
+      const g = window.__game;
+      if (g.rig.fly) g.rig.fly.t = g.rig.fly.T;
+      let k = 0;
+      while (g.state !== 'play' && k++ < 900) g.frame();
+      document.getElementById('hint').hidden = true;
+      for (let i = 0; i < 5; i++) g.frame();
+    });
     await page.waitForFunction(() => window.__game.state === 'play', null, { timeout: 60000 });
     const base = ['btnPause', 'btnChat', 'tJump', 'tSlide', 'tTrick', 'tGrapple', 'tFocus'];
     // دکمه‌های تازهٔ HUD (شکلک، ژتون قدرتی و …) که الان دیده می‌شوند
@@ -42,7 +50,11 @@ const { chromium, devices } = require('playwright');
     // پرش و حرکت نمایشی در یک لحظه (رندر نرم‌افزاری کند است)
     await page.evaluate(() => {
       const fire = (id, type) => { const el = document.getElementById(id); const r = el.getBoundingClientRect(); const t = new Touch({ identifier: id.length, target: el, clientX: r.x + r.width / 2, clientY: r.y + r.height / 2 }); el.dispatchEvent(new TouchEvent(type, { touches: type === 'touchend' ? [] : [t], changedTouches: [t], bubbles: true, cancelable: true })); };
-      fire('tJump', 'touchstart'); fire('tJump', 'touchend'); fire('tTrick', 'touchstart'); fire('tTrick', 'touchend');
+      fire('tJump', 'touchstart');
+      const g = window.__game;
+      for (let i = 0; i < 12; i++) g.frame();
+      fire('tJump', 'touchend'); fire('tTrick', 'touchstart'); fire('tTrick', 'touchend');
+      for (let i = 0; i < 20; i++) g.frame();
     });
     await page.waitForFunction(() => !!window.__game.player.trick || window.__game.player.airTricks > 0 || window.__game.extras.tricksStarted > 0, null, { timeout: 8000 }).catch(() => {});
     const air = await page.evaluate(() => ({ jumped: !window.__game.player.grounded || window.__game.player.airT > 0, trick: !!window.__game.player.trick || window.__game.player.airTricks > 0 || window.__game.extras.tricksStarted > 0 }));
