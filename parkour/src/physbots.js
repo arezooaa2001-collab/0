@@ -420,7 +420,7 @@ export class PhysPilot {
     // میانبر: رقبای ماهر گاهی از مسیر مخفی می‌روند
     if (!this.detour && this.tryShortcut(t)) return this.routeStep(t, input);
     this.wait += BOT_H;
-    if (this.wait > 7 || (this.deathsAt.get(this.i) || 0) >= 2) { this.startAssist(e, t); return; }
+    if ((this.wait > 7 || (this.deathsAt.get(this.i) || 0) >= 2) && this.assistReady(e, t)) { this.startAssist(e, t); return; }
     // برنامه‌ریزی تدریجی: در هر گام چند گزینه تا جایی که بودجهٔ زمانی فریم اجازه دهد
     this.planT = (this.planT || 0) - BOT_H;
     if (this.planT <= 0 && mgr.planLeft() > 0) {
@@ -639,6 +639,15 @@ export class PhysPilot {
   }
 
   // ---------- کمک: اگر واقعاً گیر کرد، یک پرش قوسی مطمئن ----------
+  // کمک روی سکوی چشمک‌زن فقط وقتی که هنگام رسیدن روشن است و مدتی روشن می‌ماند (وگرنه از میانش می‌افتد)
+  assistReady(e, t) {
+    const L = this.L, tp = L.platforms[e.b.p], cp = L.platforms[this.cur];
+    if (tp.kind !== 'blink' || this.wait > 14) return true;
+    if (cp && cp.kind === 'blink' && !blinkOn(cp, t + 0.25)) return true; // زیر پا خاموش می‌شود: همین حالا
+    const w = anchorWorld(L, e.b, t + 1, this.tw);
+    const T = clamp(Math.hypot(w.x - this.pl.pos.x, w.z - this.pl.pos.z) / 8, 0.4, 1.4);
+    return blinkOn(tp, t + T) && blinkOn(tp, t + T + Math.min(1.1, tp.period * tp.onFrac * 0.7));
+  }
   startAssist(e, t, hMin = 1.2) {
     const pl = this.pl;
     const from = pl.pos.clone();

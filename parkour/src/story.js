@@ -94,7 +94,7 @@ class Story {
     this.save.save();
     this.closeCard();
     const lab = this.save.data.settings.lab;
-    const flags = { moves: lab.moves !== false, shortcuts: lab.shortcuts !== false, powerups: lab.powerups !== false };
+    const flags = { moves: lab.moves !== false, shortcuts: lab.shortcuts !== false, powerups: lab.powerups !== false, mechanics: lab.mechanics !== false };
     g.startLevel(def.level, {
       kind: 'story', noProgress: true, mode: def.mode, story: { ci, li },
       makeL: () => makeStoryLevel(ci, li, flags),

@@ -201,6 +201,8 @@ async function startCourse(p, seq, level = 40, physics = true) {
     await shot(p, 'mech-updraft');
     await p.evaluate(() => { const g = window.__game, f = g.L.fans[0], pl = g.player; window.__mech.look(f.x + 7, f.y0 + 1.5, f.z + 5, f.x, (f.y0 + f.y1) / 2, f.z); });
     await shot(p, 'mech-updraft-side');
+    await p.evaluate(() => { const g = window.__game, f = g.L.fans[0]; window.__mech.look(f.x + 4.5, f.y0 + 2.6, f.z + 3.5, f.x, f.y0, f.z); });
+    await shot(p, 'mech-updraft-fan');
 
     // دروازه
     const portal = await p.evaluate(() => {

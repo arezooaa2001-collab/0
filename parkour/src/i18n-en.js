@@ -2219,6 +2219,14 @@ export const EN = {
   "2eb5nh41p3y": "Mobile Artillery", // توپخانهٔ سیار
   "2fgap8bu486": "Bubble Master", // حباب‌باز
   "1g4pqe648rm": "Block {} hits with the Crystal Bubble.", // با حباب بلورین {#} ضربه را دفع کن.
+  "hj8nwui4nl": "Run over the orange speed pad to get launched — at that speed you jump much farther!", // از روی پد سرعتِ نارنجی بدو تا پرتاب شوی؛ با این سرعت خیلی دورتر می‌پری!
+  "1uzqkxzpi3v": "Land on the metal rail to grind along it; jump off any time, and you can do tricks on the rail too!", // روی ریل فلزی فرود بیا تا سُر بخوری؛ هر وقت خواستی بپر، و روی ریل هم حرکت نمایشی بزن!
+  "st6hptbayl": "Jump into the air column to rise; near its top, steer toward the next platform.", // به ستون باد بپر تا بالا بروی؛ نزدیک سقفش به سمت سکوی بعدی برو.
+  "25mgonugdes": "Go through the middle of the magic ring to come out of its matching ring — you keep your speed.", // از وسط حلقهٔ جادویی رد شو تا از حلقهٔ هم‌رنگش بیرون بیایی؛ سرعتت همان می‌ماند.
+  "702qzhbqlr": "speed pads", // پدهای سرعت
+  "18hmha28kc9": "grind rails", // ریل‌ها
+  "20cn7q5rhp3": "updraft fans", // فن‌های هوا
+  "1911glkitch": "magic portals", // دروازه‌های جادویی
 };
 // الگوهای دارای متن متغیر: {} یا {name} = هر متن (خودش هم ترجمه می‌شود)، {#} یا {n} = عدد
 export const EN_PATTERNS = [

@@ -19,6 +19,7 @@ const TUT_HINTS = {
   zipline: 'زیر طناب بپر تا آن را بگیری و سُر بخوری؛ آخرش خودکار رها می‌شوی.',
   bounce: 'روی پد سبز فرود بیا تا خیلی بلند پرتاب شوی!',
   grapple: 'در هوا <kbd>Q</kbd> یا دکمهٔ «قلاب» را بزن تا به نقطهٔ نورانی وصل شوی؛ با پرش رها کن.',
+  ...MECH_HINTS,
 };
 import { SaveData } from './save.js';
 import { World } from './world.js';
@@ -51,6 +52,7 @@ import { install as installA11y } from './a11y.js';
 import { install as installItems } from './items.js';
 import { install as installCollect } from './collect.js';
 import { install as installShow } from './show.js';
+import { install as installMech, MECH_HINTS } from './mech.js';
 import { makeSurfaceSet, makeFacade, makeRock, makeStripes, makeConveyor, makeSprite } from './textures.js';
 import { clamp, damp, lerp, fa, faNum, isTouchDevice } from './util.js';
 
@@ -277,7 +279,7 @@ export class Game {
     window.__onAndroidBack = () => this.onBack();
 
     // ماژول‌های افزونه (هر کدام فقط از رویدادها و ابزار UI استفاده می‌کند)
-    for (const [name, inst] of [['modes', installModes], ['progression', installProgression], ['replay', installReplay], ['social', installSocial], ['editor', installEditor], ['records', installRecords], ['prestige', installPrestige], ['cosmetics', installCosmetics], ['story', installStory], ['season', installSeason], ['items', installItems], ['collect', installCollect], ['show', installShow]]) {
+    for (const [name, inst] of [['modes', installModes], ['progression', installProgression], ['replay', installReplay], ['social', installSocial], ['editor', installEditor], ['records', installRecords], ['prestige', installPrestige], ['cosmetics', installCosmetics], ['story', installStory], ['season', installSeason], ['items', installItems], ['collect', installCollect], ['show', installShow], ['mech', installMech]]) {
       try { inst(this); } catch (e) { console.error(e); this.save.logError(`install ${name}: ${e && e.message}`); }
     }
     this.ui.setLoading(0.6, 'تولید اولین پارکور…');
@@ -662,6 +664,7 @@ export class Game {
   startTutorial() {
     const seq = ['hop', 'stairs', 'slidebar', 'vaults', 'wallrun', 'ledges', 'swingbar', 'zipline', 'bounce'];
     if (this.save.data.owned.grapple) seq.push('grapple');
+    if (this.save.lab('mechanics')) seq.push('speedpad', 'rail', 'updraft', 'portal');
     this.save.s.mode = 'forward';
     this.startLevel(1, { tutorial: true, sequence: seq, difficultyOverride: 0.03, noBoss: true, noShortcuts: true, noPowerups: true, custom: 'tutorial', theme: THEMES_BY_ID.morning });
   }

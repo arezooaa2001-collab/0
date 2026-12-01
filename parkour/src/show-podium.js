@@ -35,7 +35,8 @@ body.show-pod #results .card.results{position:relative;width:min(440px,44vw);ani
 body.show-pod #results{justify-items:center;align-items:end}
 body.show-pod #results::before{background:linear-gradient(0deg,rgba(4,3,12,.8),rgba(4,3,12,.3) 52%,rgba(4,3,12,0) 64%)}
 body.show-pod #results .card.results{width:100%;max-height:54%}}
-body.show-pod #results .res-buttons{position:sticky;bottom:-22px;z-index:1;margin:2px -22px -22px;padding:12px 22px 18px;background:linear-gradient(0deg,rgba(16,14,34,.97) 74%,rgba(16,14,34,0))}
+body.show-pod #results .res-buttons{position:sticky;bottom:-22px;z-index:1;margin:2px -22px -22px;padding:12px 22px 18px;background:linear-gradient(0deg,rgba(16,14,34,.97) 74%,rgba(16,14,34,0));flex-wrap:nowrap}
+body.show-pod #results .res-buttons .btn{min-width:0;padding-inline:10px}
 @media (max-height:520px){body.show-pod #results .res-buttons{bottom:-14px;margin:0 -14px -14px;padding:10px 14px 12px}}
 body.show-pod.show-pod-full #results::before{opacity:0}
 body.show-pod.show-pod-full #results .card{display:none}
@@ -436,6 +437,9 @@ export class Podium {
     let x0 = 0, y0 = 0, x1 = W, y1 = H;
     const card = document.querySelector('#results .card');
     const res = document.getElementById('results');
+    // دکمه‌های چسبان پایین کارت: اسکرول تا یک دکمهٔ دیگر آن را زیر این ردیف نبرد
+    const bar = card && card.querySelector('.res-buttons');
+    if (bar) card.style.scrollPaddingBottom = `${Math.ceil(bar.offsetHeight) + 6}px`;
     if (!on.full && card && !res.hidden) {
       const r = card.getBoundingClientRect();
       if (r.width > 0 && r.height > 0) {
@@ -521,6 +525,8 @@ export class Podium {
     this.on = null;
     const g = this.g, same = g.L === on.L;
     document.body.classList.remove('show-pod', 'show-pod-full');
+    const card = document.querySelector('#results .card');
+    if (card) card.style.scrollPaddingBottom = '';
     this.back.hidden = true;
     if (on.group.parent) on.group.parent.remove(on.group);
     for (const d of on.disposables) d.dispose();
