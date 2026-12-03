@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0b0f1a">
+<meta name="referrer" content="no-referrer">
 <title>آوا — هم‌صحبت هوشمند</title>
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.003/Vazirmatn-font-face.css">
 <style>
@@ -326,10 +327,11 @@ const NATIVE = window.AndroidBridge || null;
 /* ---------------- settings & storage ---------------- */
 const DEF = {
   name:'آوا', user:'', tone:'friendly', engine:'auto', voice:'nova', rate:1, lang:'fa-IR',
-  readAloud:false, facing:'environment', autoCam:true,
+  readAloud:true, facing:'environment', autoCam:true,
   endpoint:'https://text.pollinations.ai/openai', model:'openai'
 };
 let S = Object.assign({}, DEF, safeJSON(localStorage.getItem('ava.s')) || {});
+if (!S.v2){ S.v2 = true; S.readAloud = true; S.engine = 'auto'; localStorage.setItem('ava.s', JSON.stringify(S)); }
 let history = safeJSON(localStorage.getItem('ava.h')) || [];
 function safeJSON(t){ try{ return JSON.parse(t); }catch(e){ return null; } }
 function saveS(){ localStorage.setItem('ava.s', JSON.stringify(S)); }
@@ -486,26 +488,46 @@ const TTS = {
     const clean = this.prepare(text);
     if (!clean) return;
     const engine = S.engine;
-    const deviceOK = engine !== 'online' && this.deviceSupports(S.lang);
-    if (engine === 'device' && deviceOK) return this.speakDevice(clean, my, onStart);
-    if (engine !== 'device' && this.onlineFailed < 3){
-      try{ await this.speakOnline(clean, my, onStart); this.onlineFailed = 0; return; }
-      catch(e){ if (my !== this.id) return; this.onlineFailed++; console.warn('online tts failed', e); }
+    const lang = this.langOf(clean);
+    const deviceOK = this.deviceSupports(lang);
+    // 1) the phone's own voice, if it really speaks this language
+    if ((engine === 'device' || (engine === 'auto' && lang !== 'fa')) && deviceOK)
+      return this.speakDevice(clean, my, onStart, lang);
+    // 2) free online voices, best first; a provider that keeps failing is skipped for a while
+    if (engine !== 'device'){
+      for (const p of this.providers){
+        if ((this.fails[p.name] || 0) >= 2 && Date.now() - (this.failAt[p.name] || 0) < 120000) continue;
+        this.played = false;
+        try{ await this.speakOnline(clean, my, onStart, p, lang); this.fails[p.name] = 0; return; }
+        catch(e){
+          if (my !== this.id || this.played) return;   // already speaking: don't start over
+          this.fails[p.name] = (this.fails[p.name] || 0) + 1; this.failAt[p.name] = Date.now();
+          console.warn('tts provider failed', p.name, e);
+        }
+      }
     }
     if (my !== this.id) return;
-    return this.speakDevice(clean, my, onStart);
+    // 3) last resort: the phone's voice even if it is not sure about the language
+    if (!deviceOK) this.onNoVoice();
+    if (deviceOK || NATIVE || 'speechSynthesis' in window) return this.speakDevice(clean, my, onStart, lang);
   },
-  onlineUrl(t){
-    const prompt = 'Read this text aloud exactly as written, word for word, in a natural, warm, human tone. Do not add or answer anything: ' + t;
-    return 'https://text.pollinations.ai/' + encodeURIComponent(prompt) +
-      '?model=openai-audio&voice=' + encodeURIComponent(S.voice) + '&referrer=ava-app&seed=' + Math.floor(Math.random()*1e6);
-  },
-  async speakOnline(text, my, onStart){
-    const parts = this.chunks(text);
+  fails:{}, failAt:{},
+  onNoVoice(){ toast('صدا پخش نشد؛ اینترنت رو چک کن یا از تنظیمات ← صدا، موتور صدا رو عوض کن', 4500); },
+  langOf(t){ return /[؀-ۿ]/.test(t) ? (/[پچژگکی]/.test(t) || S.lang.startsWith('fa') ? 'fa' : 'ar') : (S.lang.startsWith('fa') ? 'en' : S.lang.split('-')[0]); },
+  providers:[
+    { name:'google', max:190, timeout:9000,
+      url:(t, lang) => 'https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=' + lang +
+        '&total=1&idx=0&textlen=' + t.length + '&q=' + encodeURIComponent(t) },
+    { name:'pollinations', max:380, timeout:14000,
+      url:t => 'https://text.pollinations.ai/' + encodeURIComponent('Read this text aloud exactly as written, word for word, in a natural, warm, human tone. Do not add or answer anything: ' + t) +
+        '?model=openai-audio&voice=' + encodeURIComponent(S.voice) + '&referrer=ava-app&seed=' + Math.floor(Math.random()*1e6) }
+  ],
+  async speakOnline(text, my, onStart, provider, lang){
+    const parts = this.chunks(text, provider.max);
     // prefetch next chunk while the current one plays
     const load = t => new Promise((resolve, reject) => {
-      const a = new Audio(); a.preload = 'auto'; a.src = this.onlineUrl(t);
-      const to = setTimeout(() => reject(new Error('timeout')), 25000);
+      const a = new Audio(); a.preload = 'auto'; a.src = provider.url(t, lang);
+      const to = setTimeout(() => { a.src = ''; reject(new Error('timeout')); }, provider.timeout);
       a.oncanplaythrough = () => { clearTimeout(to); resolve(a); };
       a.onerror = () => { clearTimeout(to); reject(new Error('audio error')); };
       a.load();
@@ -516,7 +538,7 @@ const TTS = {
       if (my !== this.id) return;
       if (i + 1 < parts.length) next = load(parts[i+1]);
       this.audio = a; a.playbackRate = S.rate;
-      if (i === 0 && onStart) onStart();
+      if (i === 0){ this.played = true; onStart && onStart(); }
       await new Promise((resolve, reject) => {
         a.onended = resolve; a.onerror = () => reject(new Error('play error'));
         a.play().catch(reject);
@@ -530,19 +552,20 @@ const TTS = {
     const base = lang.split('-')[0];
     return speechSynthesis.getVoices().some(v => v.lang && v.lang.toLowerCase().startsWith(base));
   },
-  speakDevice(text, my, onStart){
+  speakDevice(text, my, onStart, lang){
+    const full = lang === 'fa' ? 'fa-IR' : lang === 'en' ? 'en-US' : lang === 'ar' ? 'ar-SA' : (lang || S.lang);
     return new Promise(resolve => {
       if (NATIVE){
         const id = 'u' + my;
         this.nativeCb[id] = resolve;
         onStart && onStart();
-        try{ NATIVE.speak(text, S.lang, S.rate, id); }catch(e){ resolve(); }
+        try{ NATIVE.speak(text, full, S.rate, id); }catch(e){ resolve(); }
         return;
       }
       if (!('speechSynthesis' in window)){ resolve(); return; }
       const u = new SpeechSynthesisUtterance(text);
-      u.lang = S.lang; u.rate = S.rate;
-      const base = S.lang.split('-')[0];
+      u.lang = full; u.rate = S.rate;
+      const base = full.split('-')[0];
       const v = speechSynthesis.getVoices().find(v => v.lang && v.lang.toLowerCase().startsWith(base));
       if (v) u.voice = v;
       u.onstart = () => onStart && onStart();
@@ -732,7 +755,7 @@ const pickErr = () => FRIENDLY_ERR[Math.floor(Math.random()*FRIENDLY_ERR.length)
 
 /* ---------------- chat flow ---------------- */
 let pendingImg = null, busy = false, chatAbort = null;
-async function send(textArg){
+async function send(textArg, spoken){
   const input = $('input');
   const text = (textArg ?? input.value).trim();
   let img = pendingImg;
@@ -760,7 +783,7 @@ async function send(textArg){
     am.text = reply;
     fillBubble(b, am);
     history.push(am);
-    if (S.readAloud) TTS.speak(reply);
+    if (S.readAloud || spoken) TTS.speak(reply);
   }catch(e){
     if (e.name === 'AbortError'){ b.parentElement.remove(); }
     else { am.text = pickErr(); fillBubble(b, am); history.push(am); }
@@ -806,7 +829,7 @@ $('btnMic').onclick = async () => {
   STT.start({
     onReady(){ toast('بگو، دارم گوش می‌دم...', 1500); },
     onPartial(t){ input.value = base + t; autoGrow(); },
-    onFinal(t){ input.value = base + t; autoGrow(); dictating = false; $('btnMic').style.background=''; send(); },
+    onFinal(t){ input.value = base + t; autoGrow(); dictating = false; $('btnMic').style.background=''; send(undefined, true); },
     onError(){ dictating = false; $('btnMic').style.background=''; }
   });
 };
