@@ -20,6 +20,7 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--text);
 button{font-family:inherit;color:inherit;border:0;background:none;cursor:pointer}
 input,textarea,select{font-family:inherit}
 .app{display:flex;flex-direction:column;height:100dvh;max-width:820px;margin:0 auto;position:relative}
+.composer{position:relative}
 
 /* header */
 header{display:flex;align-items:center;gap:12px;padding:calc(10px + var(--safe-t)) 14px 10px;
@@ -89,7 +90,7 @@ header{display:flex;align-items:center;gap:12px;padding:calc(10px + var(--safe-t
 .attach-prev.on{display:flex;align-items:center;gap:8px}
 .attach-prev img{height:56px;border-radius:10px}
 .attach-prev button{color:var(--danger);font-size:13px}
-#input{flex:1;resize:none;max-height:140px;min-height:46px;padding:11px 14px;border-radius:22px;background:var(--bg2);
+#input{flex:1;resize:none;max-height:140px;min-height:44px;padding:10px 14px;border-radius:22px;background:var(--bg2);
   border:1px solid var(--line);color:var(--text);font-size:15.5px;line-height:1.6;outline:none}
 #input:focus{border-color:var(--accent)}
 .send{background:var(--accent);border:0;border-radius:50%;width:46px;height:46px}
@@ -168,6 +169,92 @@ header{display:flex;align-items:center;gap:12px;padding:calc(10px + var(--safe-t
 .toast{position:fixed;bottom:110px;left:50%;transform:translateX(-50%);background:#1e2745;border:1px solid var(--line);
   padding:10px 18px;border-radius:14px;z-index:90;font-size:14px;opacity:0;transition:.25s;pointer-events:none;max-width:90%;text-align:center}
 .toast.on{opacity:1}
+
+/* model pill */
+.modelpill{background:var(--bg2);border:1px solid var(--line);border-radius:999px;padding:6px 10px;font-size:12px;color:var(--muted);
+  max-width:34vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.who{min-width:0}
+/* composer extras */
+.inwrap{flex:1;position:relative;display:flex;align-items:flex-end;background:var(--bg2);border:1px solid var(--line);border-radius:22px;min-width:0}
+.inwrap:focus-within{border-color:var(--accent)}
+.inwrap #input{border:0;background:transparent;flex:1;min-width:0}
+.effortbtn{flex:none;margin:6px 4px 6px 6px;padding:5px 9px;border-radius:999px;background:#ffffff10;border:1px solid var(--line);font-size:12px;
+  display:flex;align-items:center;gap:4px;color:var(--muted)}
+.iconbtn.plus{border-radius:50%;width:46px;height:46px}
+.iconbtn.plus.act{background:var(--accent);border-color:var(--accent);color:#fff}
+.modebar{display:flex;gap:6px;padding:0 12px;flex-wrap:wrap}
+.modebar:not(:empty){padding-top:8px}
+.modebar button{background:#7c5cff26;border:1px solid #7c5cff66;color:#d9d0ff;border-radius:999px;padding:4px 10px;font-size:12.5px}
+.modebar button b{margin-inline-start:4px;opacity:.7}
+.pop{position:absolute;bottom:calc(74px + var(--safe-b));right:10px;z-index:40;background:var(--bg2);border:1px solid var(--line);border-radius:18px;
+  padding:6px;width:min(340px,calc(100% - 20px));box-shadow:0 12px 40px #000a;display:none;animation:pop .18s ease}
+.pop.on{display:block}
+#effortPop{right:auto;left:60px;width:min(300px,calc(100% - 70px))}
+.pop .ph{font-size:12.5px;color:var(--muted);padding:6px 10px 2px}
+.pop button{display:flex;align-items:center;gap:10px;width:100%;text-align:right;padding:10px;border-radius:12px}
+.pop button:active,.pop button:hover{background:#ffffff0c}
+.pop button .ic{font-size:20px;width:28px;text-align:center;flex:none}
+.pop button span:not(.ic){flex:1;min-width:0}
+.pop button b{display:block;font-size:14.5px}
+.pop button small{display:block;color:var(--muted);font-size:12px;line-height:1.6}
+.pop button .chk{width:20px;height:20px;border-radius:50%;border:2px solid var(--line);flex:none}
+.pop button.on .chk{background:var(--accent);border-color:var(--accent);box-shadow:inset 0 0 0 3px var(--bg2)}
+.pop hr{border:0;border-top:1px solid var(--line);margin:4px 8px}
+.umodes{font-size:11.5px;color:#b9c3ff;opacity:.85;margin-bottom:2px}
+/* thinking + sources */
+details.think{background:#0e1424;border:1px solid var(--line);border-radius:12px;padding:6px 10px;margin-bottom:8px;font-size:13px}
+details.think summary{cursor:pointer;color:#b9c3ff;display:flex;align-items:center;gap:8px;list-style:none}
+details.think summary::-webkit-details-marker{display:none}
+.steps{margin-top:6px;color:var(--muted);line-height:1.9;max-height:260px;overflow:auto}
+.steps .st{white-space:pre-wrap}
+.steps .reason{margin-top:6px;padding:6px 8px;border-inline-start:2px solid var(--accent);color:#aab3d0;font-size:12.5px;white-space:pre-wrap}
+.spin{width:14px;height:14px;border-radius:50%;border:2px solid #7c5cff55;border-top-color:var(--accent2);animation:spin .8s linear infinite;flex:none}
+a.cite{display:inline-grid;place-items:center;min-width:18px;height:18px;padding:0 4px;border-radius:6px;background:#22d3ee26;color:var(--accent2);
+  font-size:11px;text-decoration:none;vertical-align:super;margin:0 1px}
+.srcs{display:flex;gap:6px;overflow-x:auto;margin-top:8px;padding-bottom:4px}
+.src{flex:none;width:150px;background:#0e1424;border:1px solid var(--line);border-radius:12px;padding:7px 9px;text-decoration:none;color:var(--text);font-size:12px}
+.src b{display:inline-grid;place-items:center;width:18px;height:18px;border-radius:6px;background:#22d3ee26;color:var(--accent2);font-size:11px;margin-inline-end:4px}
+.src span{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;line-height:1.6}
+.src small{color:var(--muted);display:block;margin-top:2px;direction:ltr;text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bubble a{color:var(--accent2)}
+/* code blocks */
+.cblk{border:1px solid var(--line);border-radius:12px;overflow:hidden;margin:6px 0;background:#0a0e1a}
+.cbh{display:flex;align-items:center;gap:4px;padding:4px 6px;background:#111830;border-bottom:1px solid var(--line)}
+.cbh .cl{flex:1;font-size:12px;color:var(--muted);direction:ltr;text-align:left;padding-left:4px}
+.cbh button{font-size:12px;padding:4px 8px;border-radius:8px;background:#ffffff0d}
+.cbh button[data-run]{background:var(--accent);color:#fff}
+.cblk pre{margin:0;border-radius:0;max-height:320px}
+/* canvas */
+#canvas{position:fixed;inset:0;z-index:70;background:var(--bg);display:none;flex-direction:column}
+#canvas.on{display:flex}
+.cvh{display:flex;align-items:center;gap:8px;padding:calc(8px + var(--safe-t)) 10px 8px;border-bottom:1px solid var(--line)}
+.cvh .btn{padding:8px 12px}
+.badge2{font-size:12px;background:#ffffff12;padding:4px 8px;border-radius:999px;direction:ltr;color:var(--text);border:1px solid var(--line)}
+.tabs{display:flex;gap:4px;padding:6px 10px;border-bottom:1px solid var(--line)}
+.tabs button{padding:7px 14px;border-radius:10px;font-size:13.5px;color:var(--muted)}
+.tabs button.on{background:var(--card);color:var(--text)}
+.errn{background:var(--danger);color:#fff;border-radius:999px;padding:0 6px;font-size:11px}
+.cvbody{flex:1;position:relative;min-height:0}
+.cvbody > div{position:absolute;inset:0}
+#cvFrame{width:100%;height:100%;border:0;background:#fff}
+#cvOut{overflow:auto;padding:12px;background:#0a0e1a}
+#cvOut pre{white-space:pre-wrap;font-size:13px;margin:0 0 10px;text-align:left}
+#cvOut pre.err{color:#ff8fa3}
+#cvOut img{max-width:100%;background:#fff;border-radius:8px;margin-bottom:10px}
+.pyst{color:var(--muted);padding:6px 0}
+#cvCode{width:100%;height:100%;resize:none;border:0;outline:none;background:#0a0e1a;color:#e6edf3;font:13px/1.6 ui-monospace,Menlo,Consolas,monospace;
+  padding:12px;white-space:pre;overflow:auto;tab-size:2}
+#cvConsole{height:100%;overflow:auto;padding:10px;font:12.5px/1.6 ui-monospace,Menlo,monospace;background:#0a0e1a;text-align:left}
+#cvConsole .ln{padding:3px 0;border-bottom:1px solid #ffffff0a;white-space:pre-wrap}
+#cvConsole .ln.error{color:#ff8fa3}#cvConsole .ln.warn{color:#fbbf24}#cvConsole .ln.info{color:#93c5fd}
+/* model sheet */
+.mrow{display:block;width:100%;text-align:right;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin-bottom:8px}
+.mrow.on{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+.mrow .mt{display:flex;align-items:center;gap:8px}
+.mrow b{font-size:14.5px}
+.mrow em{font-style:normal;font-size:11px;background:#7c5cff33;color:#cfc4ff;padding:1px 8px;border-radius:999px}
+.mrow em.free{background:#34d39926;color:var(--ok)}
+.mrow small{display:block;color:var(--muted);font-size:12px;margin-top:2px}
 .hidden{display:none!important}
 </style>
 </head>
@@ -176,6 +263,7 @@ header{display:flex;align-items:center;gap:12px;padding:calc(10px + var(--safe-t
   <header>
     <div class="avatar"></div>
     <div class="who"><b id="aiName">آوا</b><small id="statusLine">آنلاین</small></div>
+    <button class="modelpill" id="btnModel"><span id="modelName">مدل رایگان</span> ▾</button>
     <button class="iconbtn" id="btnCam" title="دوربین">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 7l-7 5 7 5V7z"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg>
     </button>
@@ -200,13 +288,32 @@ header{display:flex;align-items:center;gap:12px;padding:calc(10px + var(--safe-t
 
   <div id="msgs"></div>
 
+  <div class="modebar" id="modeBar"></div>
   <div class="attach-prev" id="attachPrev"><img id="attachImg" alt=""><button id="attachDel">حذف عکس</button></div>
+  <div class="pop" id="plusPop">
+    <button data-mode="search"><span class="ic">🌐</span><span><b>جستجوی وب</b><small>واقعاً تو اینترنت می‌گرده، صفحه‌ها رو می‌خونه و با منبع جواب میده</small></span><i class="chk"></i></button>
+    <button data-mode="deep"><span class="ic">🧠</span><span><b>تفکر عمیق + جستجوی وب</b><small>چند دور جستجو، خوندن منابع زیاد، فکر کردن و بازبینی</small></span><i class="chk"></i></button>
+    <button data-mode="code"><span class="ic">💻</span><span><b>کدنویسی + بوم</b><small>کد کامل می‌نویسه، واقعاً اجراش می‌کنه، تست و رفع خطا</small></span><i class="chk"></i></button>
+    <hr>
+    <button id="pPhoto"><span class="ic">🖼️</span><span><b>عکس از گالری</b></span></button>
+    <button id="pCamera"><span class="ic">📷</span><span><b>دوربین</b></span></button>
+    <button id="pCanvas"><span class="ic">🧩</span><span><b>بوم خالی</b><small>خودت کد بنویس و اجرا کن</small></span></button>
+  </div>
+  <div class="pop" id="effortPop">
+    <div class="ph">میزان تلاش</div>
+    <button data-effort="fast"><span class="ic">⚡</span><span><b>فوری</b><small>سریع‌ترین جواب</small></span><i class="chk"></i></button>
+    <button data-effort="medium"><span class="ic">⚖️</span><span><b>متوسط</b><small>فکر می‌کنه؛ کد رو یک بار اجرا و تست می‌کنه</small></span><i class="chk"></i></button>
+    <button data-effort="high"><span class="ic">🧠</span><span><b>بالا</b><small>عمیق فکر می‌کنه، جواب رو بازبینی می‌کنه، کد رو تا رفع کامل خطا تست می‌کنه</small></span><i class="chk"></i></button>
+  </div>
   <div class="composer">
-    <button class="iconbtn" id="btnPhoto" title="عکس">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="M21 15l-5-5L5 21"/></svg>
+    <button class="iconbtn plus" id="btnPlus" title="گزینه‌ها">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
     </button>
     <input type="file" id="fileIn" accept="image/*" class="hidden">
-    <textarea id="input" rows="1" placeholder="یه چیزی بگو..."></textarea>
+    <div class="inwrap">
+      <textarea id="input" rows="1" placeholder="یه چیزی بگو..."></textarea>
+      <button class="effortbtn" id="btnEffort"><span id="effortIc">⚖️</span><span id="effortTx">متوسط</span></button>
+    </div>
     <button class="iconbtn" id="btnMic" title="تایپ صوتی">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2M12 19v4"/></svg>
     </button>
@@ -239,6 +346,38 @@ header{display:flex;align-items:center;gap:12px;padding:calc(10px + var(--safe-t
     <button class="lbtn off" id="liveCam" title="دوربین">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 7l-7 5 7 5V7z"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg>
     </button>
+  </div>
+</div>
+
+<!-- CODE CANVAS -->
+<div id="canvas">
+  <div class="cvh">
+    <button class="iconbtn" id="cvClose" title="بستن"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
+    <b>بوم</b><select class="badge2" id="cvLang"><option value="html">HTML</option><option value="javascript">JavaScript</option><option value="python">Python</option><option value="other">دیگر</option></select>
+    <span style="flex:1"></span>
+    <button class="btn" id="cvRun">▶ اجرا</button>
+    <button class="btn red hidden" id="cvFix">🛠 رفع خطا</button>
+    <button class="iconbtn" id="cvCopy" title="کپی">📋</button>
+    <button class="iconbtn" id="cvDl" title="دانلود">⬇</button>
+  </div>
+  <div class="tabs"><button data-t="result" class="on">نتیجه</button><button data-t="code">کد</button><button data-t="console">کنسول <span class="errn hidden" id="cvErrN">0</span></button></div>
+  <div class="cvbody">
+    <div id="cv_result"><iframe id="cvFrame" title="result"></iframe><div id="cvOut" class="hidden"></div></div>
+    <div id="cv_code" class="hidden"><textarea id="cvCode" dir="ltr" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea></div>
+    <div id="cv_console" class="hidden"><div id="cvConsole" dir="ltr"></div></div>
+  </div>
+</div>
+
+<!-- MODEL PICKER -->
+<div class="sheet-bg" id="modelBg"></div>
+<div class="sheet" id="modelSheet">
+  <div class="grab"></div>
+  <h3>انتخاب مدل</h3>
+  <div id="modelList"></div>
+  <div class="sec" style="margin-top:12px">
+    <h4>مدل‌های قوی‌تر (اختیاری)</h4>
+    <div style="font-size:13px;color:var(--muted);line-height:1.9">بدون کلید، فقط مدل رایگان در دسترسه. اگه یه کلید Pollinations داشته باشی (از enter.pollinations.ai)، مدل‌های قوی‌تر مثل GPT-5.5، Grok، Kimi و DeepSeek اینجا باز میشن.</div>
+    <div class="row"><input type="text" id="sKey" dir="ltr" placeholder="کلید اختیاری (sk_... یا pk_...)" style="max-width:100%;flex:1"><button class="btn" id="saveKey">ثبت</button></div>
   </div>
 </div>
 
@@ -328,7 +467,8 @@ const NATIVE = window.AndroidBridge || null;
 const DEF = {
   name:'آوا', user:'', tone:'friendly', engine:'auto', voice:'nova', rate:1, lang:'fa-IR',
   readAloud:true, facing:'environment', autoCam:true,
-  endpoint:'https://text.pollinations.ai/openai', model:'openai'
+  endpoint:'https://text.pollinations.ai/openai', model:'openai', apiKey:'', effort:'medium',
+  search:false, deep:false, code:false
 };
 let S = Object.assign({}, DEF, safeJSON(localStorage.getItem('ava.s')) || {});
 if (!S.v2){ S.v2 = true; S.readAloud = true; S.engine = 'auto'; localStorage.setItem('ava.s', JSON.stringify(S)); }
@@ -338,7 +478,7 @@ function saveS(){ localStorage.setItem('ava.s', JSON.stringify(S)); }
 function saveH(){
   // keep the last 60 messages, drop big images from storage
   history = history.slice(-60);
-  const slim = history.map(m => ({role:m.role, text:m.text, thumb:m.thumb||null, t:m.t}));
+  const slim = history.map(m => ({role:m.role, text:m.text, thumb:m.thumb||null, t:m.t, steps:m.steps, summary:m.summary, sources:m.sources, modes:m.modes}));
   try{ localStorage.setItem('ava.h', JSON.stringify(slim)); }
   catch(e){ localStorage.setItem('ava.h', JSON.stringify(slim.map(m=>({...m, thumb:null})))); }
 }
@@ -375,8 +515,8 @@ function systemPrompt(live){
 }
 
 /* ---------------- AI backend (free, keyless) ---------------- */
-function buildMessages(live){
-  const msgs = [{role:'system', content:systemPrompt(live)}];
+function buildMessages(live, sys){
+  const msgs = [{role:'system', content:sys || systemPrompt(live)}];
   const recent = history.slice(-24);
   recent.forEach((m, i) => {
     const isLast = i === recent.length - 1;
@@ -395,44 +535,70 @@ function buildMessages(live){
 }
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
+const FREE_URL = 'https://text.pollinations.ai/openai';
+const KEY_URL = 'https://gen.pollinations.ai/v1/chat/completions';
+function hasImage(msgs){ return msgs.some(m => Array.isArray(m.content)); }
+function stripImages(msgs){
+  return msgs.map(m => Array.isArray(m.content)
+    ? {role:m.role, content:(m.content.find(c => c.type === 'text')?.text || '') +
+        '\n\n(یادداشت سیستم: کاربر یه تصویر از دوربین فرستاد ولی مدل فعلی نمی‌تونه تصویر ببینه. صادقانه و کوتاه بگو که این مدل الان تصویر رو نمی‌بینه و ازش بخواه توضیح بده چی نشون میده. چیزی رو از خودت حدس نزن.)'}
+    : m);
+}
 
-async function askAI({live=false, onToken=null, signal=null} = {}){
-  const body = {model:S.model, messages:buildMessages(live), stream:!!onToken, private:true, referrer:'ava-app'};
+async function askAI({live=false, onToken=null, onReason=null, signal=null, messages=null, effort=null, model=null, json=false} = {}){
+  const useKey = !!(S.apiKey && S.apiKey.trim());
+  const url = useKey ? KEY_URL : (S.endpoint || FREE_URL);
+  const headers = {'Content-Type':'application/json'};
+  if (useKey) headers.Authorization = 'Bearer ' + S.apiKey.trim();
+  const body = {model:model || S.model || 'openai', messages:messages || buildMessages(live), stream:!!onToken};
+  if (!useKey){ body.private = true; body.referrer = 'ava-app'; }
+  if (effort) body.reasoning_effort = effort;
+  if (json) body.response_format = {type:'json_object'};
   let lastErr;
-  for (let attempt = 0; attempt < 3; attempt++){
+  for (let attempt = 0; attempt < 5; attempt++){
     try{
-      const res = await fetch(S.endpoint, {method:'POST', headers:{'Content-Type':'application/json'},
-        body:JSON.stringify(body), signal});
-      if (res.status === 429 || res.status >= 500){ lastErr = new Error('busy '+res.status); await sleep(1500*(attempt+1)); continue; }
+      const res = await fetch(url, {method:'POST', headers, body:JSON.stringify(body), signal});
+      if (res.status === 429 || res.status >= 500){ lastErr = new Error('busy '+res.status); await sleep(2000 * (attempt + 1)); continue; }
       if (!res.ok){
-        // model may not be available: retry once with default
-        if (attempt === 0 && body.model !== 'openai'){ body.model = 'openai'; continue; }
-        throw new Error('http '+res.status);
+        const errText = (await res.text().catch(()=>'')).slice(0, 300);
+        console.warn('AI http', res.status, errText);
+        // peel off optional extras one by one before giving up
+        if (body.response_format){ delete body.response_format; continue; }
+        if (body.reasoning_effort){ delete body.reasoning_effort; continue; }
+        if (hasImage(body.messages)){ body.messages = stripImages(body.messages); continue; }
+        if (body.model !== 'openai' && !useKey){ body.model = 'openai'; continue; }
+        if (res.status === 401 || res.status === 402 || res.status === 403){
+          throw Object.assign(new Error('auth'), {userMsg: useKey ? 'کلید Pollinations قبول نشد یا اعتبارش تموم شده. از تنظیمات ← پیشرفته پاکش کن تا مدل رایگان استفاده بشه.' : null});
+        }
+        throw new Error('http ' + res.status);
       }
       const ct = res.headers.get('content-type') || '';
       if (body.stream && ct.includes('event-stream') && res.body){
-        return await readStream(res, onToken);
+        return await readStream(res, onToken, onReason);
       }
       const raw = await res.text();
       const j = safeJSON(raw);
-      const text = j ? (j.choices?.[0]?.message?.content ?? j.content ?? j.text ?? raw) : raw;
+      const msg = j?.choices?.[0]?.message;
+      const reason = msg?.reasoning_content || msg?.reasoning;
+      if (reason && onReason) onReason(String(reason));
+      const text = j ? (msg?.content ?? j.content ?? j.text ?? raw) : raw;
       const clean = cleanReply(String(text));
       if (onToken) onToken(clean, clean);
       return clean;
     }catch(e){
-      if (e.name === 'AbortError') throw e;
+      if (e.name === 'AbortError' || e.userMsg) throw e;
       lastErr = e;
       if (body.stream){ body.stream = false; }   // fall back to plain mode
-      await sleep(800);
+      await sleep(1000);
     }
   }
   throw lastErr || new Error('failed');
 }
 
-async function readStream(res, onToken){
+async function readStream(res, onToken, onReason){
   const reader = res.body.getReader();
   const dec = new TextDecoder();
-  let buf = '', full = '';
+  let buf = '', full = '', reason = '';
   for(;;){
     const {done, value} = await reader.read();
     if (done) break;
@@ -444,7 +610,10 @@ async function readStream(res, onToken){
       const data = line.slice(5).trim();
       if (data === '[DONE]') continue;
       const j = safeJSON(data);
-      const d = j?.choices?.[0]?.delta?.content;
+      const delta = j?.choices?.[0]?.delta || {};
+      const r = delta.reasoning_content || delta.reasoning;
+      if (r && onReason){ reason += r; onReason(reason); }
+      const d = delta.content;
       if (d){ full += d; onToken && onToken(d, full); }
     }
   }
@@ -456,6 +625,11 @@ function cleanReply(t){
   // strip sponsor/ad blocks some free endpoints append
   return t.replace(/\n-{3,}\s*\n[\s\S]*?(pollinations|sponsor|Support Pollinations)[\s\S]*$/i,'')
           .replace(/\*\*Ad\*\*[\s\S]*$/,'').trim();
+}
+function parseJSONLoose(t){
+  const j = safeJSON(t); if (j) return j;
+  const m = String(t).match(/\{[\s\S]*\}|\[[\s\S]*\]/);
+  return m ? safeJSON(m[0]) : null;
 }
 
 /* ---------------- text to speech ---------------- */
@@ -686,13 +860,28 @@ function thumbOf(dataUrl){
 const msgsEl = $('msgs');
 function toast(t, ms=2600){ const el = $('toast'); el.textContent = t; el.classList.add('on'); clearTimeout(el._t); el._t = setTimeout(()=>el.classList.remove('on'), ms); }
 function esc(s){ return s.replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+function fixFences(src){ return ((src.match(/```/g) || []).length % 2) ? src + '\n```' : src; }
+function extractCode(text){
+  const out = [];
+  fixFences(text || '').replace(/```([\w+#.-]*)[^\n]*\n([\s\S]*?)```/g, (raw, l, c) => { out.push({lang:(l || '').toLowerCase(), code:c.replace(/\s+$/,''), raw}); return raw; });
+  return out;
+}
 function md(src){
-  let s = esc(src);
+  let s = esc(fixFences(src));
   const blocks = [];
-  s = s.replace(/```(\w*)\n?([\s\S]*?)```/g, (_, l, code) => { blocks.push('<pre><code>'+code+'</code></pre>'); return '\u0000'+(blocks.length-1)+'\u0000'; });
+  s = s.replace(/```([\w+#.-]*)[^\n]*\n?([\s\S]*?)```/g, (_, l, code) => {
+    const i = blocks.length;
+    const lang = (l || 'code').toLowerCase();
+    const runnable = RUNNABLE.has(lang);
+    blocks.push(`<div class="cblk"><div class="cbh"><span class="cl">${esc(lang)}</span>` +
+      (runnable ? `<button data-run="${i}">▶ اجرا در بوم</button>` : `<button data-run="${i}">🖥 باز کردن در بوم</button>`) +
+      `<button data-cp="${i}">📋 کپی</button></div><pre dir="ltr"><code>${code.replace(/\n$/,'')}</code></pre></div>`);
+    return '\u0000' + i + '\u0000';
+  });
   s = s.replace(/`([^`\n]+)`/g, '<code>$1</code>')
        .replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>')
        .replace(/(^|[^*])\*([^*\n]+)\*/g, '$1<i>$2</i>')
+       .replace(/\[([^\]\n]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>')
        .replace(/^#{1,6}\s*(.+)$/gm, '<b>$1</b>');
   const lines = s.split('\n'); let out = '', list = null;
   for (const ln of lines){
@@ -703,19 +892,25 @@ function md(src){
       out += '<li>' + (ul||ol)[1] + '</li>';
     } else {
       if (list){ out += `</${list}>`; list = null; }
-      if (ln.trim()) out += '<p>' + ln + '</p>';
+      if (/^\s*\u0000\d+\u0000\s*$/.test(ln)) out += ln;
+      else if (ln.trim()) out += '<p>' + ln + '</p>';
     }
   }
   if (list) out += `</${list}>`;
   return out.replace(/\u0000(\d+)\u0000/g, (_, i) => blocks[i]);
 }
 function scrollDown(){ msgsEl.scrollTop = msgsEl.scrollHeight; }
+const domainOf = u => { try{ return new URL(u).hostname.replace(/^www\./,''); }catch(e){ return u; } };
 
 function renderWelcome(){
   msgsEl.innerHTML = `<div class="welcome"><div class="big"></div><h2>سلام! من ${esc(S.name)}م 👋</h2>
-  <div>هرچی تو دلته بگو؛ می‌تونیم گپ بزنیم، با صدا حرف بزنیم، یا دوربین رو روشن کنی و نشونم بدی.</div>
-  <div class="chips"><button>سلام، چطوری؟</button><button>یه چیز جالب برام تعریف کن</button><button>حوصله‌م سر رفته 😅</button><button>یه جوک بگو</button></div></div>`;
-  msgsEl.querySelectorAll('.chips button').forEach(b => b.onclick = () => { $('input').value = b.textContent; send(); });
+  <div>هرچی تو دلته بگو؛ گپ بزنیم، با صدا حرف بزنیم، تو وب برات بگردم، یا برات کد بنویسم و همین‌جا اجراش کنم.</div>
+  <div class="chips"><button>سلام، چطوری؟</button><button data-m="search">امروز چه خبرای مهمی هست؟</button><button data-m="code">یه بازی مار ساده برام بساز</button><button>یه جوک بگو</button></div></div>`;
+  msgsEl.querySelectorAll('.chips button').forEach(b => b.onclick = () => {
+    if (b.dataset.m === 'search') setMode('search', true);
+    if (b.dataset.m === 'code') setMode('code', true);
+    $('input').value = b.textContent; send();
+  });
 }
 function addBubble(m){
   if (msgsEl.querySelector('.welcome')) msgsEl.innerHTML = '';
@@ -731,12 +926,46 @@ function fillBubble(b, m){
   let html = '';
   const pic = m.thumb || m.img;
   if (pic) html += `<img class="shot" src="${pic}" alt="">`;
-  html += m.role === 'ai' ? md(m.text || '') : '<p>' + esc(m.text || '').replace(/\n/g,'<br>') + '</p>';
-  if (m.role === 'ai' && m.text) html += `<div class="tools"><button data-a="say">🔊 بخون</button><button data-a="copy">📋 کپی</button></div>`;
+  if (m.role === 'ai'){
+    const wasOpen = b.querySelector('details.think')?.open;
+    if (m.steps?.length || m.thinking){
+      const open = m.thinking || wasOpen;
+      const title = m.thinking ? (m.stage || 'دارم فکر می‌کنم...') : (m.summary || 'مراحل فکر کردن');
+      html += `<details class="think"${open ? ' open' : ''}><summary>${m.thinking ? '<span class="spin"></span>' : '✨'}<span>${esc(title)}</span></summary><div class="steps">` +
+        (m.steps || []).map(s => `<div class="st">${esc(s)}</div>`).join('') +
+        (m.reason ? `<div class="reason">${esc(m.reason.slice(-1800))}</div>` : '') + `</div></details>`;
+    }
+    if (!m.text && m.thinking) html += '<div class="typing"><span></span><span></span><span></span></div>';
+    let body = md(m.text || '');
+    if (m.sources?.length){
+      body = body.replace(/\[(\d{1,2})\]/g, (all, n) => { const s = m.sources[n-1]; return s ? `<a class="cite" href="${esc(s.url)}" target="_blank" rel="noopener">${n}</a>` : all; });
+    }
+    html += body;
+    if (m.sources?.length && !m.thinking){
+      html += `<div class="srcs">` + m.sources.map((s, i) => `<a class="src" href="${esc(s.url)}" target="_blank" rel="noopener"><b>${i+1}</b><span>${esc(s.title || domainOf(s.url))}</span><small>${esc(domainOf(s.url))}</small></a>`).join('') + `</div>`;
+    }
+    if (m.text && !m.thinking) html += `<div class="tools"><button data-a="say">🔊 بخون</button><button data-a="copy">📋 کپی</button></div>`;
+  } else {
+    if (m.modes) html += `<div class="umodes">${esc(m.modes)}</div>`;
+    html += '<p>' + esc(m.text || '').replace(/\n/g,'<br>') + '</p>';
+  }
   b.innerHTML = html;
   b.querySelectorAll('.tools button').forEach(btn => btn.onclick = () => {
     if (btn.dataset.a === 'say') TTS.speak(m.text);
-    else { navigator.clipboard?.writeText(m.text).then(()=>toast('کپی شد')).catch(()=>toast('کپی نشد')); }
+    else copyText(m.text);
+  });
+  const codes = extractCode(m.text || '');
+  b.querySelectorAll('[data-run]').forEach(btn => btn.onclick = () => {
+    const c = codes[+btn.dataset.run]; if (!c) return;
+    const main = pickRunnable(codes, +btn.dataset.run);
+    Canvas.open(main || c);
+  });
+  b.querySelectorAll('[data-cp]').forEach(btn => btn.onclick = () => copyText(codes[+btn.dataset.cp]?.code || ''));
+}
+function copyText(t){
+  (navigator.clipboard?.writeText(t) || Promise.reject()).then(() => toast('کپی شد')).catch(() => {
+    const ta = document.createElement('textarea'); ta.value = t; document.body.appendChild(ta); ta.select();
+    try{ document.execCommand('copy'); toast('کپی شد'); }catch(e){ toast('کپی نشد'); } ta.remove();
   });
 }
 function renderAll(){
@@ -753,8 +982,311 @@ const FRIENDLY_ERR = [
 ];
 const pickErr = () => FRIENDLY_ERR[Math.floor(Math.random()*FRIENDLY_ERR.length)];
 
+/* ---------------- effort levels ---------------- */
+const EFFORT = {
+  fast:  {label:'فوری',  icon:'⚡', desc:'سریع‌ترین جواب، بدون مرحله‌ی اضافه', reasoning:'low',    queries:1, pages:2, rounds:1, review:false, fix:0},
+  medium:{label:'متوسط', icon:'⚖️', desc:'فکر می‌کنه، کد رو یک بار اجرا و تست می‌کنه', reasoning:'medium', queries:2, pages:3, rounds:2, review:false, fix:1},
+  high:  {label:'بالا',  icon:'🧠', desc:'عمیق فکر می‌کنه، جواب رو بازبینی می‌کنه، کد رو تا رفع کامل خطا تست می‌کنه', reasoning:'high', queries:3, pages:5, rounds:3, review:true, fix:3}
+};
+const E_ = () => EFFORT[S.effort] || EFFORT.medium;
+
+/* ---------------- real web access ---------------- */
+const Web = {
+  pending:{}, seq:0,
+  get native(){ return !!(NATIVE && NATIVE.fetch); },
+  get(url){
+    if (this.native) return new Promise(res => {
+      const id = 'f' + (++this.seq);
+      this.pending[id] = res;
+      try{ NATIVE.fetch(url, id); }catch(e){ delete this.pending[id]; res({status:-1, body:'', url}); return; }
+      setTimeout(() => { if (this.pending[id]){ delete this.pending[id]; res({status:-1, body:'', url}); } }, 25000);
+    });
+    return fetch(url).then(async r => ({status:r.status, body:await r.text(), url:r.url || url})).catch(() => ({status:-1, body:'', url}));
+  },
+  parse(html){ return new DOMParser().parseFromString(html, 'text/html'); },
+  async search(q){
+    const engines = this.native ? ['bing', 'ddg', 'ddgLite', 'wiki'] : ['wiki'];
+    for (const e of engines){
+      try{ const r = await this[e](q); if (r.length) return r.slice(0, 8); }catch(err){ console.warn('search', e, err); }
+    }
+    return [];
+  },
+  async bing(q){
+    const r = await this.get('https://www.bing.com/search?q=' + encodeURIComponent(q));
+    if (r.status !== 200) return [];
+    const doc = this.parse(r.body), out = [];
+    doc.querySelectorAll('li.b_algo').forEach(li => {
+      const a = li.querySelector('h2 a') || li.querySelector('.b_algoheader a[href^="http"]') || li.querySelector('a[href^="http"]'); if (!a) return;
+      const title = (li.querySelector('h2') || a).textContent.trim();
+      let url = a.getAttribute('href') || '';
+      if (/bing\.com\/ck\/a/.test(url)){
+        try{
+          let u = new URL(url).searchParams.get('u') || '';
+          if (u.startsWith('a1')) u = atob(u.slice(2).replace(/-/g,'+').replace(/_/g,'/'));
+          if (/^https?:/.test(u)) url = u;
+        }catch(e){}
+      }
+      if (!/^https?:/.test(url)) return;
+      const sn = li.querySelector('.b_caption p, p, .b_lineclamp2, .b_lineclamp3, .b_algoSlug');
+      if (title) out.push({title, url, snippet:(sn?.textContent || '').trim()});
+    });
+    return out;
+  },
+  ddgUrl(href){
+    try{ const u = new URL(href, 'https://duckduckgo.com'); return u.searchParams.get('uddg') || (u.hostname.includes('duckduckgo') ? '' : u.href); }catch(e){ return ''; }
+  },
+  async ddg(q){
+    const r = await this.get('https://html.duckduckgo.com/html/?q=' + encodeURIComponent(q));
+    if (r.status !== 200 || /anomaly/.test(r.body)) return [];
+    const doc = this.parse(r.body), out = [];
+    doc.querySelectorAll('.result:not(.result--ad)').forEach(el => {
+      const a = el.querySelector('a.result__a'); if (!a) return;
+      const url = this.ddgUrl(a.getAttribute('href')); if (!/^https?:/.test(url)) return;
+      out.push({title:a.textContent.trim(), url, snippet:(el.querySelector('.result__snippet')?.textContent || '').trim()});
+    });
+    return out;
+  },
+  async ddgLite(q){
+    const r = await this.get('https://lite.duckduckgo.com/lite/?q=' + encodeURIComponent(q));
+    if (r.status !== 200 || /anomaly/.test(r.body)) return [];
+    const doc = this.parse(r.body), out = [];
+    doc.querySelectorAll('a.result-link').forEach(a => {
+      const url = this.ddgUrl(a.getAttribute('href')); if (!/^https?:/.test(url)) return;
+      const sn = a.closest('tr')?.nextElementSibling?.querySelector('.result-snippet');
+      out.push({title:a.textContent.trim(), url, snippet:(sn?.textContent || '').trim()});
+    });
+    return out;
+  },
+  async wiki(q){
+    const lang = /[؀-ۿ]/.test(q) ? 'fa' : 'en';
+    const r = await fetch(`https://${lang}.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(q)}&format=json&origin=*&srlimit=6`);
+    const j = await r.json();
+    return (j.query?.search || []).map(x => ({title:x.title, url:`https://${lang}.wikipedia.org/wiki/${encodeURIComponent(x.title.replace(/ /g,'_'))}`,
+      snippet:x.snippet.replace(/<[^>]+>/g,''), wiki:lang}));
+  },
+  async read(item, max=3500){
+    if (item.wiki && !this.native){
+      try{
+        const r = await fetch(`https://${item.wiki}.wikipedia.org/w/api.php?action=query&prop=extracts&explaintext=1&exsectionformat=plain&titles=${encodeURIComponent(item.title)}&format=json&origin=*`);
+        const j = await r.json(); const p = Object.values(j.query?.pages || {})[0];
+        return (p?.extract || '').slice(0, max);
+      }catch(e){ return ''; }
+    }
+    if (!this.native) return '';
+    const r = await this.get(item.url);
+    if (r.status !== 200 || !r.body) return '';
+    if (!/<html|<body|<p/i.test(r.body)) return r.body.slice(0, max);
+    const doc = this.parse(r.body);
+    doc.querySelectorAll('script,style,noscript,svg,nav,footer,header,aside,form,iframe,button,select,[aria-hidden="true"],.ads,.advert,.cookie,.menu,.sidebar').forEach(e => e.remove());
+    const root = doc.querySelector('article') || doc.querySelector('main') || doc.querySelector('[role=main]') || doc.body;
+    if (!root) return '';
+    const parts = [];
+    root.querySelectorAll('h1,h2,h3,h4,p,li,td,th,pre,blockquote').forEach(el => {
+      const t = el.textContent.replace(/\s+/g,' ').trim();
+      if (t.length > 25 || /^H/.test(el.tagName)) parts.push(t);
+    });
+    let text = [...new Set(parts)].join('\n');
+    if (text.length < 300) text = root.textContent.replace(/\s+/g,' ').trim();
+    return text.slice(0, max);
+  }
+};
+window.nativeFetch = { done(id, status, body, url){ const cb = Web.pending[id]; delete Web.pending[id]; cb && cb({status, body, url}); } };
+
+/* ---------------- running code for real ---------------- */
+const RUNNABLE = new Set(['html','htm','xml','svg','javascript','js','jsx','python','py','python3','css']);
+const normLang = l => ({htm:'html', xml:'html', svg:'html', js:'javascript', jsx:'javascript', py:'python', python3:'python'})[l] || l;
+function pickRunnable(codes, prefer){
+  if (!codes.length) return null;
+  const by = l => codes.filter(c => normLang(c.lang) === l);
+  const p = prefer != null ? codes[prefer] : null;
+  const pl = p ? normLang(p.lang) : '';
+  if (p && pl === 'python') return {...p, lang:'python'};
+  const html = by('html');
+  if (html.length && (!p || ['html','css','javascript'].includes(pl))){
+    let code = html[0].code;
+    const css = by('css').map(c => c.code).join('\n'), js = by('javascript').map(c => c.code).join('\n');
+    if (css) code = /<\/head>/i.test(code) ? code.replace(/<\/head>/i, `<style>\n${css}\n</style>\n</head>`) : `<style>\n${css}\n</style>\n` + code;
+    if (js) code = /<\/body>/i.test(code) ? code.replace(/<\/body>/i, `<script>\n${js}\n<\/script>\n</body>`) : code + `\n<script>\n${js}\n<\/script>`;
+    return {lang:'html', code, raw:html[0].raw};
+  }
+  if (p) return {...p, lang:normLang(p.lang)};
+  const py = by('python'); if (py.length) return {...py[0], lang:'python'};
+  const js = by('javascript'); if (js.length) return {...js[0], lang:'javascript'};
+  return {...codes[0], lang:normLang(codes[0].lang)};
+}
+function sandboxDoc(code, lang, token){
+  const cap = `<script>(function(){var T=${JSON.stringify(token)};function s(l,a){try{parent.postMessage({ava:T,level:l,text:Array.prototype.map.call(a,function(x){try{return (x&&typeof x==='object')?JSON.stringify(x):String(x)}catch(e){return String(x)}}).join(' ')},'*')}catch(e){}}
+['log','info','warn','error'].forEach(function(k){var o=console[k];console[k]=function(){s(k,arguments);try{o.apply(console,arguments)}catch(e){}}});
+window.addEventListener('error',function(e){s('error',[(e.message||'Error')+(e.lineno?' (line '+e.lineno+')':'')])});
+window.addEventListener('unhandledrejection',function(e){var r=e.reason;s('error',['Unhandled promise rejection: '+(r&&r.message||r)])});
+try{window.localStorage.getItem('x')}catch(e){var m={};var st={getItem:function(k){return k in m?m[k]:null},setItem:function(k,v){m[k]=String(v)},removeItem:function(k){delete m[k]},clear:function(){m={}},key:function(i){return Object.keys(m)[i]||null}};try{Object.defineProperty(window,'localStorage',{value:st});Object.defineProperty(window,'sessionStorage',{value:st})}catch(e2){}}
+window.addEventListener('load',function(){s('ready',[])});})();<\/script>`;
+  if (lang === 'javascript'){
+    return `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">${cap}<style>body{font-family:system-ui,sans-serif;padding:12px;margin:0}</style></head><body><script>\n${code.replace(/<\/script/gi,'<\\/script')}\n<\/script></body></html>`;
+  }
+  if (lang === 'css'){
+    return `<!DOCTYPE html><html><head><meta charset="utf-8">${cap}<style>${code}</style></head><body><h1>عنوان نمونه</h1><p>یک پاراگراف نمونه برای دیدن استایل.</p><button>دکمه</button></body></html>`;
+  }
+  if (/<head[^>]*>/i.test(code)) return code.replace(/<head[^>]*>/i, m => m + cap);
+  if (/<html[^>]*>/i.test(code)) return code.replace(/<html[^>]*>/i, m => m + '<head>' + cap + '</head>');
+  return `<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">${cap}</head><body>${code}</body></html>`;
+}
+let sandboxSeq = 0;
+const sandboxListeners = {};
+window.addEventListener('message', e => { const d = e.data; if (d && d.ava && sandboxListeners[d.ava]) sandboxListeners[d.ava](d); });
+function runInFrame(frame, code, lang, onMsg){
+  const token = 't' + (++sandboxSeq) + Math.random().toString(36).slice(2);
+  Object.keys(sandboxListeners).forEach(k => { if (sandboxListeners[k].frame === frame) delete sandboxListeners[k]; });
+  const l = d => onMsg(d); l.frame = frame; sandboxListeners[token] = l;
+  frame.setAttribute('sandbox', 'allow-scripts allow-modals allow-forms allow-pointer-lock allow-popups');
+  frame.srcdoc = sandboxDoc(code, lang, token);
+  return token;
+}
+const PY_VER = '314.0.8';
+const Py = {
+  inst:null, loading:null,
+  base(){ return NATIVE ? location.origin + '/pyodide/' : `https://cdn.jsdelivr.net/npm/pyodide@${PY_VER}/`; },
+  load(onStatus){
+    if (this.inst) return Promise.resolve(this.inst);
+    if (!this.loading) this.loading = (async () => {
+      onStatus && onStatus('در حال آماده کردن پایتون واقعی (بار اول کمی طول می‌کشه)...');
+      if (!window.loadPyodide) await new Promise((res, rej) => { const s = document.createElement('script'); s.src = this.base() + 'pyodide.js'; s.onload = res; s.onerror = () => rej(new Error('pyodide load failed')); document.head.appendChild(s); });
+      const py = await loadPyodide({indexURL:this.base(), packageBaseUrl:`https://cdn.jsdelivr.net/pyodide/v${PY_VER}/full/`});
+      this.inst = py; return py;
+    })().catch(e => { this.loading = null; throw e; });
+    return this.loading;
+  },
+  async run(code, onStatus){
+    let py;
+    try{ py = await this.load(onStatus); }catch(e){ return {ok:false, output:'', error:'پایتون بارگذاری نشد (اینترنت لازمه برای بار اول): ' + e.message, infra:true}; }
+    let out = '';
+    py.setStdout({batched:s => out += s + '\n'});
+    py.setStderr({batched:s => out += s + '\n'});
+    try{ onStatus && onStatus('نصب کتابخانه‌ها...'); await py.loadPackagesFromImports(code); }catch(e){ out += '[نصب پکیج: ' + e.message + ']\n'; }
+    try{
+      await py.runPythonAsync("import builtins\nbuiltins.input = lambda *a, **k: ''\nimport sys\nif 'matplotlib' in sys.modules or True:\n    try:\n        import matplotlib\n        matplotlib.use('Agg')\n    except Exception:\n        pass");
+    }catch(e){}
+    onStatus && onStatus('در حال اجرا...');
+    try{ await py.runPythonAsync(code); }
+    catch(e){ const msg = String(e.message || e); return {ok:false, output:out, error:msg.slice(-1500)}; }
+    let imgs = [];
+    try{
+      const r = await py.runPythonAsync("import sys, io, base64\n_ava_imgs = []\nif 'matplotlib.pyplot' in sys.modules:\n    import matplotlib.pyplot as _plt\n    for _n in _plt.get_fignums():\n        _b = io.BytesIO(); _plt.figure(_n).savefig(_b, format='png', dpi=100, bbox_inches='tight'); _ava_imgs.append(base64.b64encode(_b.getvalue()).decode())\n    _plt.close('all')\n_ava_imgs");
+      imgs = r.toJs ? r.toJs() : []; r.destroy && r.destroy();
+    }catch(e){}
+    return {ok:true, output:out, imgs};
+  }
+};
+const Runner = {
+  // runs code for real and reports errors (used for automatic testing)
+  async test(code, lang, onStatus){
+    lang = normLang(lang);
+    if (lang === 'python') return Py.run(code, onStatus);
+    if (!['html','javascript','css'].includes(lang)) return {ok:true, skipped:true};
+    return new Promise(resolve => {
+      const f = document.createElement('iframe');
+      f.style.cssText = 'position:fixed;width:360px;height:640px;left:-9999px;top:0;opacity:0;pointer-events:none';
+      document.body.appendChild(f);
+      const errors = [], logs = [];
+      let done = false, readyTimer = null;
+      const finish = () => { if (done) return; done = true; clearTimeout(readyTimer); f.remove(); resolve({ok:!errors.length, errors, output:logs.join('\n')}); };
+      runInFrame(f, code, lang, d => {
+        if (d.level === 'ready'){ clearTimeout(readyTimer); readyTimer = setTimeout(finish, 2500); }
+        else if (d.level === 'error') errors.push(d.text);
+        else logs.push(d.text);
+      });
+      setTimeout(finish, 8000);
+    });
+  }
+};
+
+/* ---------------- code canvas (بوم) ---------------- */
+const Canvas = {
+  cur:{code:'', lang:'html'},
+  open(c, {run=true} = {}){
+    this.cur = {code:c.code, lang:normLang(c.lang || 'html')};
+    $('cvCode').value = c.code;
+    const sel = $('cvLang');
+    sel.value = ['html','javascript','python'].includes(this.cur.lang) ? this.cur.lang : 'other';
+    sel.options[3].textContent = sel.value === 'other' ? this.cur.lang : 'دیگر';
+    $('canvas').classList.add('on');
+    const runnable = ['html','javascript','python','css'].includes(this.cur.lang);
+    $('cvRun').classList.toggle('hidden', !runnable);
+    if (runnable && run) this.run(); else this.tab('code');
+    if (!runnable) this.log('info', 'اجرای زبان «' + this.cur.lang + '» داخل گوشی ممکن نیست؛ کد کامله و می‌تونی کپی یا دانلودش کنی. (HTML، JavaScript و Python همین‌جا اجرا میشن.)');
+  },
+  close(){ $('canvas').classList.remove('on'); $('cvFrame').srcdoc = ''; },
+  tab(t){
+    document.querySelectorAll('#canvas .tabs button').forEach(b => b.classList.toggle('on', b.dataset.t === t));
+    ['result','code','console'].forEach(x => $('cv_' + x).classList.toggle('hidden', x !== t));
+  },
+  log(level, text){
+    const d = document.createElement('div'); d.className = 'ln ' + level; d.textContent = text;
+    $('cvConsole').appendChild(d);
+    if (level === 'error'){ this.errors.push(text); $('cvErrN').textContent = this.errors.length; $('cvErrN').classList.remove('hidden'); $('cvFix').classList.remove('hidden'); }
+  },
+  errors:[],
+  async run(){
+    const code = $('cvCode').value, lang = this.cur.lang;
+    this.cur.code = code;
+    $('cvConsole').innerHTML = ''; this.errors = []; $('cvErrN').classList.add('hidden'); $('cvFix').classList.add('hidden');
+    this.tab('result');
+    if (lang === 'python'){
+      $('cvFrame').classList.add('hidden'); $('cvOut').classList.remove('hidden');
+      $('cvOut').innerHTML = '<div class="pyst">⏳ <span id="pySt">در حال اجرا...</span></div>';
+      const r = await Py.run(code, s => { const el = $('pySt'); if (el) el.textContent = s; });
+      let h = '';
+      if (r.output) h += `<pre dir="ltr">${esc(r.output)}</pre>`;
+      (r.imgs || []).forEach(b => h += `<img src="data:image/png;base64,${b}" alt="">`);
+      if (!r.ok){ h += `<pre dir="ltr" class="err">${esc(r.error)}</pre>`; this.log('error', r.error); }
+      if (r.ok && !r.output && !(r.imgs || []).length) h += '<div class="pyst">✅ اجرا شد (خروجی‌ای چاپ نشد)</div>';
+      $('cvOut').innerHTML = h;
+      if (r.output) this.log('log', r.output.trim());
+      return;
+    }
+    $('cvOut').classList.add('hidden'); $('cvFrame').classList.remove('hidden');
+    runInFrame($('cvFrame'), code, lang, d => { if (d.level !== 'ready') this.log(d.level, d.text); });
+  },
+  download(){
+    const ext = {html:'html', javascript:'js', python:'py', css:'css', java:'java', kotlin:'kt', cpp:'cpp', 'c++':'cpp', c:'c', csharp:'cs', go:'go', rust:'rs', php:'php', ruby:'rb', sql:'sql', bash:'sh', sh:'sh', typescript:'ts', ts:'ts'}[this.cur.lang] || 'txt';
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([$('cvCode').value], {type:'text/plain'}));
+    a.download = 'ava-code.' + ext; a.click();
+  },
+  fix(){
+    const errs = this.errors.slice(0, 5).join('\n');
+    const code = $('cvCode').value;
+    this.close();
+    setMode('code', true);
+    send(`این کد موقع اجرا این خطا رو داد. درستش کن و کد کامل درست‌شده رو بده:\n\nخطا:\n${errs}\n\nکد:\n\`\`\`${this.cur.lang}\n${code}\n\`\`\``);
+  }
+};
+
+/* ---------------- prompts for the agent modes ---------------- */
+const CODE_SYS = `
+
+حالت کدنویسی فعاله. الان تو یه برنامه‌نویس ارشد و خیلی قوی هستی (ولی همون لحن خودمونی رو نگه دار).
+- کد کامل، درست، تمیز و قابل اجرا بنویس. هیچ بخشی رو با «...» یا «بقیه‌ی کد مثل قبل» خالی نذار.
+- اگه کاربر صفحه، اپ، بازی، ماشین‌حساب، فرم یا هر چیز گرافیکی خواست: همه‌چیز رو در «یک فایل HTML کامل» (CSS و JavaScript داخل همون فایل) در یک بلوک \`\`\`html بنویس. این کد مستقیم در «بوم» اجرا و نمایش داده میشه. طراحی زیبا، مدرن، واکنش‌گرا و مناسب موبایل (لمسی) باشه.
+- اگه اسکریپت، محاسبه، پردازش داده یا الگوریتم خواست و زبان نگفت: Python بنویس (\`\`\`python). این کد واقعاً در بوم اجرا میشه: از input() استفاده نکن (داده‌ی نمونه بذار)، نتیجه رو print کن، و برای نمودار از matplotlib استفاده کن. کتابخونه‌هایی مثل numpy، pandas، matplotlib، sympy، scipy در دسترسن؛ دسترسی به شبکه و فایل‌های سیستم نیست.
+- اگه زبان دیگه‌ای خواست (Java، C++، Kotlin، ...)، همون رو کامل و درست بنویس.
+- اول یکی دو جمله بگو چی ساختی، بعد کد، بعد خیلی کوتاه نحوه‌ی کار یا استفاده. توضیح‌ها فارسی؛ اسم متغیرها و کامنت‌ها انگلیسی باشه.`;
+const FIX_SYS = `You are an expert software engineer fixing code that failed when it was actually executed.
+Find the root cause of the reported runtime errors and return the COMPLETE corrected code in ONE fenced code block with the same language tag.
+Keep everything that already worked, keep the same features and design. Do not use input() in Python. No explanations outside the code block.`;
+const REVIEW_INSTR = `حالا مثل یه متخصص سخت‌گیر، جواب قبلیت رو دقیق بازبینی کن: اشتباه‌ها، نکته‌های جاافتاده، ابهام‌ها و کیفیت (و اگه کد داره، باگ‌ها و حالت‌های خاص) رو پیدا کن و درست کن.
+فقط «جواب نهایی و بهترشده» رو برای کاربر بنویس، با همون لحن و زبان؛ هیچ اشاره‌ای به «پیش‌نویس» یا «بازبینی» نکن.`;
+function todayStr(){ return new Date().toLocaleDateString('fa-IR', {year:'numeric', month:'long', day:'numeric'}) + ' (' + new Date().toISOString().slice(0,10) + ')'; }
+
 /* ---------------- chat flow ---------------- */
 let pendingImg = null, busy = false, chatAbort = null;
+function modeLabel(){
+  const m = [];
+  if (S.deep) m.push('🧠 تفکر عمیق + جستجو'); else if (S.search) m.push('🌐 جستجوی وب');
+  if (S.code) m.push('💻 کدنویسی');
+  m.push(E_().icon + ' ' + E_().label);
+  return m.join(' · ');
+}
 async function send(textArg, spoken){
   const input = $('input');
   const text = (textArg ?? input.value).trim();
@@ -763,34 +1295,181 @@ async function send(textArg, spoken){
   if (!text && !img) return;
   if (busy){ chatAbort?.abort(); }
   input.value = ''; autoGrow();
-  clearAttach();
+  clearAttach(); closePops();
   TTS.stop();
-  const um = {role:'user', text, img, t:Date.now()};
+  const extra = S.search || S.deep || S.code || S.effort !== 'medium';
+  const um = {role:'user', text, img, t:Date.now(), modes: extra ? modeLabel() : null};
   if (img) um.thumb = await thumbOf(img);
-  history.push(um); addBubble(um);
-  const am = {role:'ai', text:'', t:Date.now()};
-  const b = addBubble({role:'ai', text:''});
-  b.innerHTML = '<div class="typing"><span></span><span></span><span></span></div>';
-  busy = true; setStatus('داره می‌نویسه...');
+  history.push(um);
+  addBubble(um);
+  const am = {role:'ai', text:'', t:Date.now(), steps:[], thinking:true};
+  const b = addBubble(am);
+  busy = true; setStatus(S.search || S.deep ? 'داره تو وب می‌گرده...' : 'داره فکر می‌کنه...');
   chatAbort = new AbortController();
+  const started = Date.now();
   let painted = 0;
+  const ctx = {
+    am, b, E:E_(), signal:chatAbort.signal,
+    paint(force){ const now = Date.now(); if (force || now - painted > 80){ painted = now; fillBubble(b, am); scrollDown(); } },
+    step(t){ am.steps.push(t); am.stage = t; this.paint(true); },
+    stage(t){ am.stage = t; this.paint(true); },
+    onToken(d, full){ am.text = full; ctx.paint(); },
+    onReason(r){ am.reason = r; ctx.paint(); }
+  };
   try{
-    const reply = await askAI({signal:chatAbort.signal, onToken:(d, full) => {
-      am.text = full;
-      const now = Date.now();
-      if (now - painted > 60){ painted = now; fillBubble(b, {role:'ai', text:full}); b.querySelector('.tools')?.remove(); scrollDown(); }
-    }});
+    let reply;
+    if (S.deep || S.search) reply = await runResearch(text, ctx, S.deep);
+    else reply = await runChat(ctx);
+    if (S.code) reply = await runCodeCheck(reply, ctx);
     am.text = reply;
+    am.thinking = false;
+    const secs = Math.max(1, Math.round((Date.now() - started) / 1000));
+    am.summary = `${secs} ثانیه فکر کرد` + (am.sources?.length ? ` · ${am.sources.length} منبع` : '') + (am.steps.length ? ` · ${am.steps.length} مرحله` : '');
+    if (!am.steps.length && !am.reason) delete am.steps;
     fillBubble(b, am);
     history.push(am);
-    if (S.readAloud || spoken) TTS.speak(reply);
+    if ((S.readAloud || spoken) && !S.code) TTS.speak(reply);
+    if (S.code && ctx.codeToOpen) Canvas.open(ctx.codeToOpen);
   }catch(e){
     if (e.name === 'AbortError'){ b.parentElement.remove(); }
-    else { am.text = pickErr(); fillBubble(b, am); history.push(am); }
+    else { console.warn(e); am.thinking = false; am.text = e.userMsg || pickErr(); fillBubble(b, am); history.push(am); }
   }finally{
     delete um.img;   // keep only the thumbnail in memory
     busy = false; setStatus('آنلاین'); saveH(); scrollDown();
   }
+}
+
+async function runChat(ctx){
+  const E = ctx.E;
+  const sys = systemPrompt(false) + (S.code ? CODE_SYS : '');
+  const msgs = buildMessages(false, sys);
+  if (!E.review){
+    if (E.reasoning !== 'low') ctx.stage(S.code ? 'دارم کد رو طراحی می‌کنم...' : 'دارم فکر می‌کنم...');
+    return askAI({messages:msgs, effort:E.reasoning, signal:ctx.signal, onToken:ctx.onToken, onReason:ctx.onReason});
+  }
+  ctx.step(S.code ? '🧠 طراحی و نوشتن نسخه‌ی اول کد' : '🧠 فکر کردن عمیق و نوشتن جواب اولیه');
+  const draft = await askAI({messages:msgs, effort:'high', signal:ctx.signal, onReason:ctx.onReason});
+  ctx.step(S.code ? '🧐 بازبینی دقیق کد، پیدا کردن باگ‌ها و بهتر کردنش' : '🧐 بازبینی جواب، پیدا کردن اشتباه‌ها و کامل‌تر کردنش');
+  const final = await askAI({messages:[...msgs, {role:'assistant', content:draft}, {role:'user', content:REVIEW_INSTR}],
+    effort:'high', signal:ctx.signal, onToken:ctx.onToken});
+  return final || draft;
+}
+
+async function runResearch(question, ctx, deep){
+  const E = ctx.E, signal = ctx.signal;
+  const pool = [], seen = new Set(), sources = [];
+  const recentCtx = history.slice(-6, -1).map(m => (m.role === 'ai' ? 'AI: ' : 'User: ') + (m.text || '').slice(0, 300)).join('\n');
+  // 1) plan the searches
+  let queries = [question.slice(0, 200)];
+  const nq = deep ? E.queries + 1 : E.queries;
+  if (nq > 1 || recentCtx){
+    ctx.step('🧭 برنامه‌ریزی: چی رو باید جستجو کنم؟');
+    try{
+      const out = await askAI({signal, effort:'low', json:true, messages:[
+        {role:'system', content:`You plan web searches. Today is ${new Date().toISOString().slice(0,10)}. Reply ONLY with JSON: {"queries":["..."]} containing ${nq} short, diverse, effective search-engine queries that together answer the user's question. Use the user's language; add an English query when English sources would be better. Resolve references to earlier conversation.`},
+        {role:'user', content:(recentCtx ? 'Conversation so far:\n' + recentCtx + '\n\n' : '') + 'Question: ' + question}]});
+      const j = parseJSONLoose(out);
+      const qs = (Array.isArray(j) ? j : j?.queries || []).filter(q => typeof q === 'string' && q.trim());
+      if (qs.length) queries = qs.slice(0, nq);
+    }catch(e){ if (e.name === 'AbortError') throw e; }
+  }
+  const rounds = deep ? E.rounds : 1;
+  for (let r = 0; r < rounds; r++){
+    // 2) search for real
+    for (const q of queries){
+      if (signal.aborted) throw new DOMException('aborted', 'AbortError');
+      ctx.step(`🔍 جستجو: «${q}»`);
+      const res = await Web.search(q);
+      let added = 0;
+      res.forEach(x => { const k = x.url.replace(/[#?].*$/,''); if (!seen.has(k)){ seen.add(k); pool.push(x); added++; } });
+      am_note(ctx, `   ${res.length ? res.length + ' نتیجه پیدا شد' : 'نتیجه‌ای نیومد'}`);
+    }
+    // 3) open and read the best pages
+    const want = deep ? E.pages + 1 : E.pages;
+    const toRead = pool.filter(x => !x.tried).slice(0, want);
+    await Promise.all(toRead.map(async x => {
+      x.tried = true;
+      const t = await Web.read(x).catch(() => '');
+      if (t && t.length > 200){ x.content = t; sources.push(x); ctx.step(`📄 خوندم: ${domainOf(x.url)} — ${x.title.slice(0, 50)}`); }
+    }));
+    // 4) deep mode: is anything missing?
+    if (deep && r < rounds - 1){
+      ctx.step('🤔 بررسی: اطلاعات کافیه یا باید بیشتر بگردم؟');
+      try{
+        const notes = sources.map((s, i) => `[${i+1}] ${s.title}: ${s.content.slice(0, 500)}`).join('\n') ||
+                      pool.slice(0, 8).map(s => `- ${s.title}: ${s.snippet}`).join('\n');
+        const out = await askAI({signal, effort:'medium', json:true, messages:[
+          {role:'system', content:'You are a careful research planner. Given a question and the notes gathered so far, decide whether they are enough for an excellent, complete and up-to-date answer. Reply ONLY with JSON: {"enough": true|false, "missing": "short note", "queries": ["up to 3 new, different search queries for what is missing"]}'},
+          {role:'user', content:`Question: ${question}\n\nNotes so far:\n${notes || '(nothing yet)'}`}]});
+        const j = parseJSONLoose(out);
+        if (!j || j.enough || !(j.queries || []).length){ ctx.step('✅ اطلاعات کافی جمع شد'); break; }
+        if (j.missing) ctx.step('🧩 هنوز کمه: ' + String(j.missing).slice(0, 120));
+        queries = j.queries.filter(q => typeof q === 'string').slice(0, 3);
+      }catch(e){ if (e.name === 'AbortError') throw e; break; }
+    }
+  }
+  // pages that could not be opened still count with their search snippet
+  if (sources.length < 3) pool.filter(x => !x.content && x.snippet).slice(0, 6 - sources.length).forEach(x => { x.content = x.snippet; sources.push(x); });
+  ctx.am.sources = sources.map(s => ({title:s.title, url:s.url}));
+  let srcBlock = sources.map((s, i) => `[${i+1}] ${s.title}\nURL: ${s.url}\n${s.content}`).join('\n\n');
+  if (!sources.length){ ctx.step('⚠️ جستجو نتیجه‌ای نداد؛ از دانسته‌های خودم جواب میدم'); srcBlock = '(هیچ منبعی پیدا نشد)'; }
+  else ctx.step(`✍️ نوشتن جواب از روی ${sources.length} منبع`);
+  const sys = systemPrompt(false) + (S.code ? CODE_SYS : '') + `
+
+الان در حالت «${deep ? 'تفکر عمیق و تحقیق در وب' : 'جستجوی وب'}» هستی و نتیجه‌ی واقعی جستجوی همین الان در وب برات آماده شده (در پیام کاربر).
+- جواب رو بر اساس همین منابع بده و چیزی که در منابع نیست رو به عنوان واقعیت نگو. اگه منابع کافی یا هم‌خوان نبودن، صادقانه بگو.
+- بعد از هر ادعای مهم شماره‌ی منبع رو بذار، مثل [1] یا [2].
+- ${deep ? 'جواب کامل، عمیق و ساختارمند بده: جنبه‌های مختلف، مقایسه، عددها و جمع‌بندی.' : 'جواب دقیق، مفید و خوش‌خوان؛ نه خیلی طولانی.'}
+- آخر جواب لیست منابع ننویس؛ خود برنامه نشونشون میده.
+- تاریخ امروز: ${todayStr()}.`;
+  const msgs = buildMessages(false, sys);
+  const last = msgs[msgs.length - 1];
+  const add = `\n\n---\nنتایج جستجوی وب (همین الان):\n${srcBlock}`;
+  if (Array.isArray(last.content)) last.content[0].text += add; else last.content += add;
+  const effort = deep ? 'high' : E.reasoning;
+  if (!E.review) return askAI({messages:msgs, effort, signal, onToken:ctx.onToken, onReason:ctx.onReason});
+  const draft = await askAI({messages:msgs, effort, signal, onReason:ctx.onReason});
+  ctx.step('🧐 تطبیق جواب با منابع و بهتر کردنش');
+  return (await askAI({messages:[...msgs, {role:'assistant', content:draft}, {role:'user', content:REVIEW_INSTR + '\nهر ادعا رو با منابع چک کن و شماره‌ی منبع‌ها رو نگه دار.'}],
+    effort, signal, onToken:ctx.onToken})) || draft;
+}
+function am_note(ctx, t){ ctx.am.steps.push(t); ctx.paint(true); }
+
+async function runCodeCheck(reply, ctx){
+  const E = ctx.E;
+  let codes = extractCode(reply);
+  let main = pickRunnable(codes);
+  if (!main) return reply;
+  ctx.codeToOpen = main;
+  const lang = normLang(main.lang);
+  if (!['html','javascript','python'].includes(lang) || E.fix === 0) return reply;
+  const label = {html:'صفحه‌ی HTML', javascript:'JavaScript', python:'Python'}[lang];
+  ctx.step(`🧪 اجرای واقعی کد (${label}) برای تست...`);
+  let r = await Runner.test(main.code, lang, s => ctx.stage(s));
+  let n = 0;
+  while (!r.ok && !r.infra && n < E.fix){
+    if (ctx.signal.aborted) throw new DOMException('aborted', 'AbortError');
+    const errs = (r.errors || [r.error]).filter(Boolean);
+    ctx.step('🐞 خطا پیدا شد: ' + String(errs[0]).split('\n').filter(Boolean).slice(-1)[0].slice(0, 140));
+    ctx.step(`🛠️ دارم درستش می‌کنم (تلاش ${n + 1})...`);
+    const fixed = await askAI({signal:ctx.signal, effort:E.reasoning, messages:[
+      {role:'system', content:FIX_SYS},
+      {role:'user', content:`Code (${lang}):\n\`\`\`${lang}\n${main.code}\n\`\`\`\n\nRuntime errors:\n${errs.join('\n').slice(0, 3000)}${r.output ? '\n\nOutput before the error:\n' + r.output.slice(-1500) : ''}`}]});
+    const nb = pickRunnable(extractCode(fixed));
+    if (!nb || !nb.code.trim()) break;
+    const newBlock = '```' + (main.lang || lang) + '\n' + nb.code + '\n```';
+    reply = main.raw && reply.includes(main.raw) ? reply.replace(main.raw, newBlock) : reply + '\n\n' + newBlock;
+    ctx.am.text = reply; ctx.paint(true);
+    main = {...nb, lang, raw:newBlock};
+    ctx.codeToOpen = main;
+    ctx.step('🧪 اجرای دوباره برای تست...');
+    r = await Runner.test(main.code, lang, s => ctx.stage(s));
+    n++;
+  }
+  if (r.infra) ctx.step('⚠️ محیط اجرا آماده نشد: ' + r.error);
+  else if (r.ok) ctx.step(n ? `✅ درست شد! کد بعد از ${n} بار رفع خطا بدون خطا اجرا شد` : '✅ کد واقعاً اجرا شد و خطایی نداشت');
+  else ctx.step('⚠️ هنوز یه خطا مونده: ' + String((r.errors || [r.error])[0]).slice(0, 140));
+  return reply;
 }
 
 /* composer */
@@ -800,8 +1479,110 @@ input.addEventListener('input', autoGrow);
 input.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !('ontouchstart' in window)){ e.preventDefault(); send(); } });
 $('btnSend').onclick = () => send();
 
+/* "+" menu, modes and effort */
+function closePops(){ document.querySelectorAll('.pop.on').forEach(p => p.classList.remove('on')); }
+function togglePop(id){ const p = $(id); const on = !p.classList.contains('on'); closePops(); if (on){ syncPops(); p.classList.add('on'); } }
+function setMode(m, on){
+  if (m === 'deep' && on) S.search = false;
+  if (m === 'search' && on) S.deep = false;
+  S[m] = on; saveS(); syncPops();
+}
+function syncPops(){
+  document.querySelectorAll('#plusPop [data-mode]').forEach(b => b.classList.toggle('on', !!S[b.dataset.mode]));
+  document.querySelectorAll('#effortPop [data-effort]').forEach(b => b.classList.toggle('on', S.effort === b.dataset.effort));
+  const E = E_(); $('effortIc').textContent = E.icon; $('effortTx').textContent = E.label;
+  const chips = [];
+  if (S.deep) chips.push(['deep', '🧠 تفکر عمیق + جستجو']);
+  else if (S.search) chips.push(['search', '🌐 جستجوی وب']);
+  if (S.code) chips.push(['code', '💻 کدنویسی + بوم']);
+  $('modeBar').innerHTML = chips.map(([k, t]) => `<button data-off="${k}">${t} <b>✕</b></button>`).join('');
+  $('modeBar').querySelectorAll('[data-off]').forEach(b => b.onclick = () => setMode(b.dataset.off, false));
+  $('btnPlus').classList.toggle('act', !!(S.search || S.deep || S.code));
+  $('input').placeholder = S.deep ? 'یه سوال بپرس تا عمیق تحقیق کنم...' : S.search ? 'چی رو تو وب بگردم؟' : S.code ? 'چی برات بسازم؟ (مثلاً یه ماشین‌حساب)' : 'یه چیزی بگو...';
+}
+$('btnPlus').onclick = e => { e.stopPropagation(); togglePop('plusPop'); };
+$('btnEffort').onclick = e => { e.stopPropagation(); togglePop('effortPop'); };
+document.querySelectorAll('#plusPop [data-mode]').forEach(b => b.onclick = e => {
+  e.stopPropagation();
+  const m = b.dataset.mode; setMode(m, !S[m]);
+  toast(S[m] ? ({search:'جستجوی وب روشن شد 🌐', deep:'تفکر عمیق + جستجو روشن شد 🧠', code:'حالت کدنویسی روشن شد 💻'})[m] : 'خاموش شد');
+  if (m === 'search' && S[m] && !Web.native) toast('در نسخه‌ی مرورگر فقط ویکی‌پدیا جستجو میشه؛ برای جستجوی کامل وب از اپ اندروید استفاده کن', 4500);
+});
+document.querySelectorAll('#effortPop [data-effort]').forEach(b => b.onclick = e => {
+  e.stopPropagation(); S.effort = b.dataset.effort; saveS(); syncPops(); closePops();
+  toast('تلاش: ' + E_().icon + ' ' + E_().label);
+});
+document.addEventListener('click', e => { if (!e.target.closest('.pop')) closePops(); });
+$('pPhoto').onclick = () => { closePops(); $('fileIn').click(); };
+$('pCamera').onclick = () => { closePops(); $('btnCam').click(); };
+$('pCanvas').onclick = () => { closePops(); Canvas.open({lang:'html', code:'<!DOCTYPE html>\n<html>\n<body>\n  <h1>سلام دنیا!</h1>\n  <script>\n    console.log("Hello from Ava canvas");\n  <\/script>\n</body>\n</html>'}, {run:false}); Canvas.tab('code'); };
+
+/* canvas buttons */
+$('cvClose').onclick = () => Canvas.close();
+$('cvLang').onchange = e => { if (e.target.value !== 'other'){ Canvas.cur.lang = e.target.value; $('cvRun').classList.remove('hidden'); } };
+$('cvRun').onclick = () => Canvas.run();
+$('cvFix').onclick = () => Canvas.fix();
+$('cvCopy').onclick = () => copyText($('cvCode').value);
+$('cvDl').onclick = () => Canvas.download();
+document.querySelectorAll('#canvas .tabs button').forEach(b => b.onclick = () => Canvas.tab(b.dataset.t));
+$('cvCode').addEventListener('keydown', e => {
+  if (e.key === 'Tab'){ e.preventDefault(); const t = e.target, p = t.selectionStart; t.setRangeText('  ', p, t.selectionEnd, 'end'); }
+});
+
+/* model picker: the live list of keyless models, plus stronger ones when a key is set */
+const STRONG = ['openai/gpt-6.2-sol','openai/gpt-5.5','openai/gpt-5.6-sol','openai/gpt-6.1-sol','x-ai/grok-4.6','moonshotai/kimi-k3',
+  'openai/gpt-6-sol','openai/gpt-5.4','z-ai/glm-5.3','mistralai/mistral-large-4','openai/gpt-5.3-codex','deepseek/deepseek-v4.1-flash',
+  'minimax/minimax-m3','nvidia/nemotron-3-ultra','openai/gpt-6.1-terra','openai/gpt-5.4-mini','openai/gpt-6-luna','openai/gpt-5.4-nano','openai/gpt-5-nano'];
+const Models = {
+  list:[],
+  tierOf(i, n){ return i < n * 0.34 ? 'خیلی قوی' : i < n * 0.7 ? 'قوی' : 'سریع'; },
+  async load(){
+    const out = [];
+    try{
+      const r = await fetch('https://text.pollinations.ai/models');
+      const j = await r.json();
+      (Array.isArray(j) ? j : []).filter(m => !m.tier || m.tier === 'anonymous').forEach(m => out.push({
+        id:m.name, title:'مدل رایگان ' + (m.description || m.name).split(',')[0].replace(/\(.*?\)/g,'').trim(),
+        desc:'بدون کلید و رایگان' + (m.reasoning ? ' · فکر کردن' : '') + (m.vision ? ' · دیدن تصویر' : ' · تصویر رو نمی‌بینه'),
+        vision:!!m.vision, free:true}));
+    }catch(e){}
+    if (!out.length) out.push({id:'openai', title:'مدل رایگان', desc:'بدون کلید و رایگان', free:true});
+    if (S.apiKey){
+      try{
+        const r = await fetch('https://gen.pollinations.ai/text/models');
+        const j = await r.json();
+        const avail = (Array.isArray(j) ? j : []).filter(m => !m.paid_only && m.health?.status !== 'down' && !m.name.startsWith('community/'));
+        const ranked = STRONG.map(id => avail.find(m => m.name === id)).filter(Boolean);
+        ranked.forEach((m, i) => out.push({id:m.name, title:m.title, desc:this.tierOf(i, ranked.length) + ' · ' + (m.input_modalities?.includes('image') ? 'دیدن تصویر · ' : '') + (m.description || '').slice(0, 70),
+          vision:m.input_modalities?.includes('image'), keyed:true, tier:this.tierOf(i, ranked.length)}));
+      }catch(e){}
+    }
+    this.list = out;
+    if (!out.some(m => m.id === S.model)) { S.model = out[0].id; saveS(); }
+    this.label();
+    return out;
+  },
+  label(){ const m = this.list.find(m => m.id === S.model); $('modelName').textContent = m ? m.title.replace('مدل رایگان ', 'رایگان · ') : 'مدل رایگان'; },
+  render(){
+    $('modelList').innerHTML = this.list.map(m => `<button class="mrow${m.id === S.model ? ' on' : ''}" data-id="${esc(m.id)}">
+      <span class="mt"><b>${esc(m.title)}</b>${m.tier ? `<em>${m.tier}</em>` : m.free ? '<em class="free">رایگان</em>' : ''}</span><small>${esc(m.desc)}</small></button>`).join('');
+    $('modelList').querySelectorAll('.mrow').forEach(b => b.onclick = () => { S.model = b.dataset.id; saveS(); this.label(); this.render(); toast('مدل عوض شد'); setTimeout(closeModels, 250); });
+  }
+};
+function openModels(){ $('sKey').value = S.apiKey || ''; Models.render(); $('modelSheet').classList.add('on'); $('modelBg').classList.add('on'); Models.load().then(() => Models.render()); }
+function closeModels(){ $('modelSheet').classList.remove('on'); $('modelBg').classList.remove('on'); }
+$('btnModel').onclick = openModels;
+$('modelBg').onclick = closeModels;
+$('saveKey').onclick = async () => {
+  S.apiKey = $('sKey').value.trim(); saveS();
+  if (!S.apiKey){ S.model = 'openai'; saveS(); }
+  toast(S.apiKey ? 'کلید ثبت شد؛ دارم مدل‌ها رو میارم...' : 'کلید پاک شد؛ مدل رایگان');
+  await Models.load(); Models.render();
+};
+Models.load();
+syncPops();
+
 /* photo attach */
-$('btnPhoto').onclick = () => $('fileIn').click();
 $('fileIn').onchange = async e => {
   const f = e.target.files[0]; if (!f) return;
   const url = await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(f); });
@@ -1059,6 +1840,9 @@ if (!NATIVE) $('appSettingsRow').querySelector('small').textContent = 'توی م
 
 /* back button (Android) & app lifecycle */
 window.handleBack = () => {
+  if (document.querySelector('.pop.on')){ closePops(); return true; }
+  if ($('canvas').classList.contains('on')){ Canvas.close(); return true; }
+  if ($('modelSheet').classList.contains('on')){ closeModels(); return true; }
   if ($('sheet').classList.contains('on')){ closeSheet(); return true; }
   if (live.on){ endLive(); return true; }
   if ($('camDock').classList.contains('on')){ closeDock(); return true; }

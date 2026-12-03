@@ -31,6 +31,9 @@ import android.widget.Toast;
 import org.json.JSONObject;
 
 import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
 import java.io.IOException;
 import java.io.InputStream;
 import java.util.ArrayList;
@@ -116,6 +119,7 @@ public class MainActivity extends Activity {
                 WebResourceResponse r = new WebResourceResponse(mime(path), "UTF-8", in);
                 Map<String, String> h = new HashMap<>();
                 h.put("Cache-Control", "no-cache");
+                h.put("Access-Control-Allow-Origin", "*");
                 r.setResponseHeaders(h);
                 return r;
             } catch (IOException e) {
@@ -136,6 +140,9 @@ public class MainActivity extends Activity {
     private static String mime(String p) {
         if (p.endsWith(".html")) return "text/html";
         if (p.endsWith(".js")) return "application/javascript";
+        if (p.endsWith(".mjs")) return "application/javascript";
+        if (p.endsWith(".wasm")) return "application/wasm";
+        if (p.endsWith(".zip")) return "application/zip";
         if (p.endsWith(".css")) return "text/css";
         if (p.endsWith(".png")) return "image/png";
         if (p.endsWith(".svg")) return "image/svg+xml";
@@ -300,6 +307,50 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface public void stopSpeaking() { ui.post(() -> { if (ttsReady) tts.stop(); }); }
+
+        /** Real HTTP GET from the phone (no CORS limits): used for web search and reading pages. */
+        @JavascriptInterface public void fetch(final String url, final String id) {
+            new Thread(() -> {
+                int status = -1; String body = ""; String finalUrl = url;
+                HttpURLConnection c = null;
+                try {
+                    URL u = new URL(url);
+                    for (int hop = 0; hop < 6; hop++) {
+                        if (!"http".equals(u.getProtocol()) && !"https".equals(u.getProtocol())) throw new IOException("bad scheme");
+                        c = (HttpURLConnection) u.openConnection();
+                        c.setInstanceFollowRedirects(false);
+                        c.setConnectTimeout(10000);
+                        c.setReadTimeout(15000);
+                        c.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36");
+                        c.setRequestProperty("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8");
+                        c.setRequestProperty("Accept-Language", "fa-IR,fa;q=0.9,en-US;q=0.8,en;q=0.7");
+                        status = c.getResponseCode();
+                        String loc = c.getHeaderField("Location");
+                        if (status >= 300 && status < 400 && loc != null) { u = new URL(u, loc); c.disconnect(); continue; }
+                        break;
+                    }
+                    finalUrl = u.toString();
+                    InputStream in = status >= 400 ? c.getErrorStream() : c.getInputStream();
+                    if (in != null) {
+                        ByteArrayOutputStream bos = new ByteArrayOutputStream();
+                        byte[] buf = new byte[16384]; int n, total = 0;
+                        while ((n = in.read(buf)) > 0 && total < 2_000_000) { bos.write(buf, 0, n); total += n; }
+                        in.close();
+                        String cs = "UTF-8";
+                        String ct = c.getContentType();
+                        if (ct != null && ct.toLowerCase(Locale.ROOT).contains("charset=")) {
+                            cs = ct.substring(ct.toLowerCase(Locale.ROOT).indexOf("charset=") + 8).split(";")[0].trim().replace("\"", "");
+                        }
+                        try { body = bos.toString(cs); } catch (Exception e) { body = bos.toString("UTF-8"); }
+                    }
+                } catch (Exception e) {
+                    status = -1; body = String.valueOf(e.getMessage());
+                } finally {
+                    if (c != null) c.disconnect();
+                }
+                js("window.nativeFetch&&nativeFetch.done(" + JSONObject.quote(id) + "," + status + "," + JSONObject.quote(body) + "," + JSONObject.quote(finalUrl) + ")");
+            }).start();
+        }
 
         @JavascriptInterface public void keepScreenOn(boolean on) {
             ui.post(() -> {

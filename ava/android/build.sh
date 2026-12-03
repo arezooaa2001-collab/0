@@ -12,6 +12,17 @@ rm -rf "$OUT" && mkdir -p "$OUT/classes" "$OUT/assets/www" "$OUT/dex"
 # 1) web app goes into the APK assets
 cp ../index.html "$OUT/assets/www/index.html"
 
+# real Python (Pyodide core) runs offline inside the app; extra packages download on demand
+PYV=314.0.8
+if [ ! -f vendor/pyodide/pyodide.asm.wasm ]; then
+  mkdir -p vendor && (cd vendor && npm pack "pyodide@$PYV" --silent >/dev/null && mkdir -p tmp && tar xzf "pyodide-$PYV.tgz" -C tmp \
+    && rm -rf pyodide && mv tmp/package pyodide && rm -rf tmp "pyodide-$PYV.tgz")
+fi
+mkdir -p "$OUT/assets/www/pyodide"
+for f in pyodide.js pyodide.mjs pyodide.asm.mjs pyodide.asm.wasm python_stdlib.zip pyodide-lock.json; do
+  cp "vendor/pyodide/$f" "$OUT/assets/www/pyodide/"
+done
+
 # 2) resources + manifest
 "$BT/aapt2" compile --dir res -o "$OUT/res.zip"
 "$BT/aapt2" link -o "$OUT/base.apk" -I "$JAR" --manifest AndroidManifest.xml \
