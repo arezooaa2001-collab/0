@@ -5,7 +5,11 @@ import { SURF, REG } from './world.js';
 import { clamp, lerp } from './noise.js';
 
 export class Audio {
-  constructor() { this.ctx = null; this.sources = []; this.beds = {}; this.engineV = null; this.hornT = new WeakMap(); this.musicT = 0; this.ambT = 0; }
+  constructor() {
+    this.ctx = null; this.sources = []; this.beds = {}; this.engineV = null; this.hornT = new WeakMap(); this.musicT = 0; this.ambT = 0;
+    // silence everything while the tab / app is in the background
+    document.addEventListener('visibilitychange', () => { if (!this.ctx) return; if (document.hidden) this.ctx.suspend(); else this.ctx.resume(); });
+  }
   resume() {
     if (!this.ctx) {
       const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
