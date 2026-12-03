@@ -1,0 +1,352 @@
+package ir.ava.ai;
+
+import android.Manifest;
+import android.app.Activity;
+import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.graphics.Color;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.provider.Settings;
+import android.speech.RecognitionListener;
+import android.speech.RecognizerIntent;
+import android.speech.SpeechRecognizer;
+import android.speech.tts.TextToSpeech;
+import android.speech.tts.UtteranceProgressListener;
+import android.view.View;
+import android.view.WindowManager;
+import android.webkit.JavascriptInterface;
+import android.webkit.PermissionRequest;
+import android.webkit.WebChromeClient;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import android.widget.Toast;
+
+import org.json.JSONObject;
+
+import java.io.ByteArrayInputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+
+/**
+ * Ava: a WebView shell around the HTML app that adds what a WebView cannot do alone:
+ * real Android runtime permissions (camera + microphone), native speech recognition
+ * and native text-to-speech, exposed to the page as window.AndroidBridge.
+ */
+public class MainActivity extends Activity {
+
+    private static final String HOST = "appassets.androidplatform.net";
+    private static final int REQ_PERMS = 41;
+
+    private WebView web;
+    private final Handler ui = new Handler(Looper.getMainLooper());
+    private SpeechRecognizer recognizer;
+    private TextToSpeech tts;
+    private boolean ttsReady = false;
+    private PermissionRequest pendingWebRequest;
+    private long lastLevelSent = 0;
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        getWindow().setStatusBarColor(Color.parseColor("#0b0f1a"));
+        getWindow().setNavigationBarColor(Color.parseColor("#0b0f1a"));
+
+        web = new WebView(this);
+        web.setBackgroundColor(Color.parseColor("#0b0f1a"));
+        setContentView(web);
+
+        WebSettings s = web.getSettings();
+        s.setJavaScriptEnabled(true);
+        s.setDomStorageEnabled(true);
+        s.setDatabaseEnabled(true);
+        s.setMediaPlaybackRequiresUserGesture(false);
+        s.setAllowFileAccess(false);
+        s.setAllowContentAccess(true);
+        s.setCacheMode(WebSettings.LOAD_DEFAULT);
+
+        web.addJavascriptInterface(new Bridge(), "AndroidBridge");
+        web.setWebViewClient(new LocalAssetClient());
+        web.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public void onPermissionRequest(final PermissionRequest request) {
+                ui.post(() -> handleWebPermission(request));
+            }
+        });
+
+        tts = new TextToSpeech(this, status -> {
+            ttsReady = status == TextToSpeech.SUCCESS;
+            if (ttsReady) {
+                tts.setOnUtteranceProgressListener(new UtteranceProgressListener() {
+                    @Override public void onStart(String id) { }
+                    @Override public void onDone(String id) { js("window.nativeTts&&nativeTts.done(" + JSONObject.quote(id) + ")"); }
+                    @Override public void onError(String id) { js("window.nativeTts&&nativeTts.done(" + JSONObject.quote(id) + ")"); }
+                });
+            }
+        });
+
+        // Ask for the real Android permissions on first launch.
+        askPermissions(new String[]{Manifest.permission.RECORD_AUDIO, Manifest.permission.CAMERA});
+
+        if (savedInstanceState != null) web.restoreState(savedInstanceState);
+        else web.loadUrl("https://" + HOST + "/index.html");
+    }
+
+    /* ---------- serve the bundled HTML from a secure https origin ---------- */
+    class LocalAssetClient extends WebViewClient {
+        @Override
+        public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest req) {
+            Uri u = req.getUrl();
+            if (!HOST.equals(u.getHost())) return null;
+            String path = u.getPath();
+            if (path == null || path.equals("/") || path.isEmpty()) path = "/index.html";
+            try {
+                InputStream in = getAssets().open("www" + path);
+                WebResourceResponse r = new WebResourceResponse(mime(path), "UTF-8", in);
+                Map<String, String> h = new HashMap<>();
+                h.put("Cache-Control", "no-cache");
+                r.setResponseHeaders(h);
+                return r;
+            } catch (IOException e) {
+                return new WebResourceResponse("text/plain", "UTF-8", 404, "Not Found",
+                        new HashMap<>(), new ByteArrayInputStream(new byte[0]));
+            }
+        }
+
+        @Override
+        public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest req) {
+            Uri u = req.getUrl();
+            if (HOST.equals(u.getHost())) return false;
+            try { startActivity(new Intent(Intent.ACTION_VIEW, u)); } catch (Exception ignored) { }
+            return true;
+        }
+    }
+
+    private static String mime(String p) {
+        if (p.endsWith(".html")) return "text/html";
+        if (p.endsWith(".js")) return "application/javascript";
+        if (p.endsWith(".css")) return "text/css";
+        if (p.endsWith(".png")) return "image/png";
+        if (p.endsWith(".svg")) return "image/svg+xml";
+        if (p.endsWith(".json")) return "application/json";
+        return "application/octet-stream";
+    }
+
+    /* ---------- permissions ---------- */
+    private boolean has(String perm) {
+        return checkSelfPermission(perm) == PackageManager.PERMISSION_GRANTED;
+    }
+
+    private void askPermissions(String[] perms) {
+        List<String> missing = new ArrayList<>();
+        for (String p : perms) if (!has(p)) missing.add(p);
+        if (!missing.isEmpty()) requestPermissions(missing.toArray(new String[0]), REQ_PERMS);
+    }
+
+    private void handleWebPermission(PermissionRequest request) {
+        List<String> need = new ArrayList<>();
+        for (String r : request.getResources()) {
+            if (PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(r) && !has(Manifest.permission.CAMERA))
+                need.add(Manifest.permission.CAMERA);
+            if (PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(r) && !has(Manifest.permission.RECORD_AUDIO))
+                need.add(Manifest.permission.RECORD_AUDIO);
+        }
+        if (need.isEmpty()) {
+            request.grant(request.getResources());
+        } else {
+            if (pendingWebRequest != null) pendingWebRequest.deny();
+            pendingWebRequest = request;
+            requestPermissions(need.toArray(new String[0]), REQ_PERMS);
+        }
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int code, String[] perms, int[] results) {
+        super.onRequestPermissionsResult(code, perms, results);
+        if (pendingWebRequest != null) {
+            List<String> ok = new ArrayList<>();
+            for (String r : pendingWebRequest.getResources()) {
+                if (PermissionRequest.RESOURCE_VIDEO_CAPTURE.equals(r) && has(Manifest.permission.CAMERA)) ok.add(r);
+                if (PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(r) && has(Manifest.permission.RECORD_AUDIO)) ok.add(r);
+            }
+            if (ok.isEmpty()) pendingWebRequest.deny();
+            else pendingWebRequest.grant(ok.toArray(new String[0]));
+            pendingWebRequest = null;
+        }
+        // A permanently denied permission can only be changed from the system settings.
+        for (int i = 0; i < perms.length; i++) {
+            if (results.length > i && results[i] != PackageManager.PERMISSION_GRANTED
+                    && !shouldShowRequestPermissionRationale(perms[i])) {
+                Toast.makeText(this, "برای روشن کردن، از تنظیمات برنامه ← مجوزها اجازه بده", Toast.LENGTH_LONG).show();
+                break;
+            }
+        }
+        js("window.onNativePermissions&&onNativePermissions()");
+    }
+
+    /* ---------- speech recognition ---------- */
+    private void startListening(String lang) {
+        if (!has(Manifest.permission.RECORD_AUDIO)) {
+            askPermissions(new String[]{Manifest.permission.RECORD_AUDIO});
+            js("window.nativeSpeech&&nativeSpeech.error('9')");
+            return;
+        }
+        if (!SpeechRecognizer.isRecognitionAvailable(this)) {
+            js("window.nativeSpeech&&nativeSpeech.error('native-unavailable')");
+            return;
+        }
+        destroyRecognizer();
+        recognizer = SpeechRecognizer.createSpeechRecognizer(this);
+        recognizer.setRecognitionListener(new RecognitionListener() {
+            @Override public void onReadyForSpeech(Bundle b) { js("window.nativeSpeech&&nativeSpeech.ready()"); }
+            @Override public void onBeginningOfSpeech() { }
+            @Override public void onRmsChanged(float rms) {
+                long now = System.currentTimeMillis();
+                if (now - lastLevelSent > 90) { lastLevelSent = now; js("window.nativeSpeech&&nativeSpeech.level(" + rms + ")"); }
+            }
+            @Override public void onBufferReceived(byte[] buffer) { }
+            @Override public void onEndOfSpeech() { }
+            @Override public void onError(int error) { js("window.nativeSpeech&&nativeSpeech.error('" + error + "')"); }
+            @Override public void onResults(Bundle results) {
+                ArrayList<String> list = results.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
+                String t = (list != null && !list.isEmpty()) ? list.get(0) : "";
+                js("window.nativeSpeech&&nativeSpeech.final(" + JSONObject.quote(t) + ")");
+            }
+            @Override public void onPartialResults(Bundle partial) {
+                ArrayList<String> list = partial.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
+                if (list != null && !list.isEmpty())
+                    js("window.nativeSpeech&&nativeSpeech.partial(" + JSONObject.quote(list.get(0)) + ")");
+            }
+            @Override public void onEvent(int type, Bundle params) { }
+        });
+        Intent i = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
+        i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
+        i.putExtra(RecognizerIntent.EXTRA_LANGUAGE, lang);
+        i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, lang);
+        i.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true);
+        i.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1);
+        i.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 1200L);
+        i.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 1000L);
+        i.putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, getPackageName());
+        try {
+            recognizer.startListening(i);
+        } catch (Exception e) {
+            js("window.nativeSpeech&&nativeSpeech.error('start')");
+        }
+    }
+
+    private void destroyRecognizer() {
+        if (recognizer != null) {
+            try { recognizer.cancel(); recognizer.destroy(); } catch (Exception ignored) { }
+            recognizer = null;
+        }
+    }
+
+    /* ---------- bridge for the page ---------- */
+    class Bridge {
+        @JavascriptInterface public boolean isNative() { return true; }
+
+        @JavascriptInterface public String getPermissions() {
+            return "{\"mic\":" + has(Manifest.permission.RECORD_AUDIO) + ",\"camera\":" + has(Manifest.permission.CAMERA) + "}";
+        }
+
+        @JavascriptInterface public void requestPermissions(String kind) {
+            ui.post(() -> {
+                String p = "camera".equals(kind) ? Manifest.permission.CAMERA : Manifest.permission.RECORD_AUDIO;
+                if (has(p)) { js("window.onNativePermissions&&onNativePermissions()"); return; }
+                askPermissions(new String[]{p});
+            });
+        }
+
+        @JavascriptInterface public void openAppSettings() {
+            ui.post(() -> {
+                Intent i = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", getPackageName(), null));
+                i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                startActivity(i);
+            });
+        }
+
+        @JavascriptInterface public void startListening(String lang) { ui.post(() -> MainActivity.this.startListening(lang)); }
+
+        @JavascriptInterface public void stopListening() { ui.post(() -> destroyRecognizer()); }
+
+        @JavascriptInterface public boolean ttsSupports(String lang) {
+            if (!ttsReady) return false;
+            try {
+                int r = tts.isLanguageAvailable(Locale.forLanguageTag(lang));
+                return r >= TextToSpeech.LANG_AVAILABLE;
+            } catch (Exception e) { return false; }
+        }
+
+        @JavascriptInterface public void speak(String text, String lang, float rate, String id) {
+            ui.post(() -> {
+                if (!ttsReady) { js("window.nativeTts&&nativeTts.done(" + JSONObject.quote(id) + ")"); return; }
+                tts.setLanguage(Locale.forLanguageTag(lang));
+                tts.setSpeechRate(rate);
+                Bundle params = new Bundle();
+                tts.speak(text, TextToSpeech.QUEUE_FLUSH, params, id);
+            });
+        }
+
+        @JavascriptInterface public void stopSpeaking() { ui.post(() -> { if (ttsReady) tts.stop(); }); }
+
+        @JavascriptInterface public void keepScreenOn(boolean on) {
+            ui.post(() -> {
+                if (on) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+                else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+            });
+        }
+    }
+
+    private void js(final String code) {
+        ui.post(() -> { if (web != null) web.evaluateJavascript(code, null); });
+    }
+
+    /* ---------- lifecycle ---------- */
+    @Override
+    public void onBackPressed() {
+        web.evaluateJavascript("window.handleBack?handleBack():false", value -> {
+            if (!"true".equals(value)) {
+                if (web.canGoBack()) web.goBack(); else MainActivity.super.onBackPressed();
+            }
+        });
+    }
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+        js("window.onAppPause&&onAppPause()");
+        destroyRecognizer();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        js("window.onNativePermissions&&onNativePermissions()");
+    }
+
+    @Override
+    protected void onSaveInstanceState(Bundle out) {
+        super.onSaveInstanceState(out);
+        web.saveState(out);
+    }
+
+    @Override
+    protected void onDestroy() {
+        destroyRecognizer();
+        if (tts != null) tts.shutdown();
+        if (web != null) { web.destroy(); web = null; }
+        super.onDestroy();
+    }
+}
