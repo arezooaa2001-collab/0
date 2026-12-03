@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#070b14">
+<meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>شهر بی‌پایان</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;700;900&display=swap" rel="stylesheet">
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#070b14;overscroll-behavior:none;-webkit-tap-highlight-color:transparent}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+#boot{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;color:#fff;font:16px Vazirmatn,Tahoma,sans-serif;background:radial-gradient(ellipse at 50% 30%,#1d3a5f,#070b14);z-index:30;text-align:center;padding:20px}
+#boot b{font-size:34px}#boot.err{background:#2a0f14}
+</style>
+</head><body><canvas id="c"></canvas>
+<div id="boot"><b>شهر بی‌پایان</b><span id="bootMsg">در حال بارگذاری…</span></div>
+<script>
+// shows a readable message if WebGL is missing or the game script fails to start
+(function () {
+  var c = document.createElement('canvas'); var gl = null;
+  try { gl = c.getContext('webgl2') || c.getContext('webgl'); } catch (e) { gl = null; }
+  if (!gl) { var b = document.getElementById('boot'); b.className = 'err'; document.getElementById('bootMsg').textContent = 'مرورگر شما از WebGL پشتیبانی نمی‌کند. لطفاً با مرورگر جدیدتر (کروم، سافاری یا فایرفاکس) باز کنید.'; }
+  window.addEventListener('error', function (e) { if (window.__G) return; var b = document.getElementById('boot'); if (!b) return; b.className = 'err'; document.getElementById('bootMsg').textContent = 'خطا در اجرای بازی: ' + (e.message || ''); });
+  var t = setInterval(function () { if (window.__G || document.getElementById('loading')) { var b = document.getElementById('boot'); if (b) b.remove(); clearInterval(t); } }, 100);
+})();
+</script>
+<script type="module" src="dist/game.js"></script></body></html>
