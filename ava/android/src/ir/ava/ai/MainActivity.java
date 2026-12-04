@@ -2,6 +2,7 @@ package ir.ava.ai;
 
 import android.Manifest;
 import android.app.Activity;
+import android.app.Dialog;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
@@ -10,6 +11,7 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.Message;
 import android.provider.Settings;
 import android.speech.RecognitionListener;
 import android.speech.RecognizerIntent;
@@ -18,6 +20,7 @@ import android.speech.tts.TextToSpeech;
 import android.speech.tts.UtteranceProgressListener;
 import android.view.View;
 import android.view.WindowManager;
+import android.webkit.CookieManager;
 import android.webkit.JavascriptInterface;
 import android.webkit.PermissionRequest;
 import android.webkit.WebChromeClient;
@@ -26,6 +29,8 @@ import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
+import android.widget.LinearLayout;
+import android.widget.TextView;
 import android.widget.Toast;
 
 import org.json.JSONObject;
@@ -78,6 +83,10 @@ public class MainActivity extends Activity {
         s.setAllowFileAccess(false);
         s.setAllowContentAccess(true);
         s.setCacheMode(WebSettings.LOAD_DEFAULT);
+        s.setSupportMultipleWindows(true);
+        s.setJavaScriptCanOpenWindowsAutomatically(true);
+        CookieManager.getInstance().setAcceptCookie(true);
+        CookieManager.getInstance().setAcceptThirdPartyCookies(web, true);
 
         web.addJavascriptInterface(new Bridge(), "AndroidBridge");
         web.setWebViewClient(new LocalAssetClient());
@@ -85,6 +94,11 @@ public class MainActivity extends Activity {
             @Override
             public void onPermissionRequest(final PermissionRequest request) {
                 ui.post(() -> handleWebPermission(request));
+            }
+
+            @Override
+            public boolean onCreateWindow(WebView view, boolean isDialog, boolean isUserGesture, Message resultMsg) {
+                return createPopup(view, resultMsg);
             }
         });
 
@@ -130,11 +144,98 @@ public class MainActivity extends Activity {
 
         @Override
         public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest req) {
+            // Only real link clicks in the main page go to the browser. Frames (the canvas
+            // iframe uses about:srcdoc / blob: / data:) must load inside the app, or the
+            // code result stays blank.
+            if (!req.isForMainFrame()) return false;
             Uri u = req.getUrl();
+            String sc = u.getScheme() == null ? "" : u.getScheme();
+            if (!sc.equals("http") && !sc.equals("https")) return !sc.equals("about") && !sc.equals("blob") && !sc.equals("data") && openExternal(u);
             if (HOST.equals(u.getHost())) return false;
-            try { startActivity(new Intent(Intent.ACTION_VIEW, u)); } catch (Exception ignored) { }
+            openExternal(u);
             return true;
         }
+    }
+
+    private boolean openExternal(Uri u) {
+        try { startActivity(new Intent(Intent.ACTION_VIEW, u)); } catch (Exception ignored) { }
+        return true;
+    }
+
+    /** Hosts that may load inside the sign-in popup (Puter: free account, no API key). */
+    private static boolean popupHost(String h) {
+        if (h == null) return false;
+        h = h.toLowerCase(Locale.ROOT);
+        return h.equals("puter.com") || h.endsWith(".puter.com") || h.endsWith(".puter.site") || h.endsWith(".puter.app")
+                || h.equals("accounts.google.com") || h.equals("appleid.apple.com");
+    }
+
+    /* ---------- window.open(): the Puter sign-in popup opens in a dialog; other links in the browser ---------- */
+    private Dialog popupDialog;
+    private WebView popupWeb;
+
+    private void closePopup() {
+        if (popupDialog != null) { try { popupDialog.dismiss(); } catch (Exception ignored) { } popupDialog = null; }
+        if (popupWeb != null) { try { popupWeb.destroy(); } catch (Exception ignored) { } popupWeb = null; }
+    }
+
+    private boolean createPopup(WebView parent, Message resultMsg) {
+        closePopup();
+        final WebView pw = new WebView(this);
+        WebSettings ps = pw.getSettings();
+        ps.setJavaScriptEnabled(true);
+        ps.setDomStorageEnabled(true);
+        ps.setJavaScriptCanOpenWindowsAutomatically(true);
+        ps.setUserAgentString(web.getSettings().getUserAgentString().replace("; wv)", ")"));
+        CookieManager.getInstance().setAcceptCookie(true);
+        CookieManager.getInstance().setAcceptThirdPartyCookies(pw, true);
+        pw.setBackgroundColor(Color.WHITE);
+        pw.setWebViewClient(new WebViewClient() {
+            private boolean decide(Uri u) {
+                String sc = u.getScheme() == null ? "" : u.getScheme();
+                if (sc.equals("about") || sc.equals("blob") || sc.equals("data")) return false;
+                if (popupHost(u.getHost())) { showPopup(); return false; }
+                // a normal link with target=_blank: open it in the browser instead
+                openExternal(u);
+                ui.post(MainActivity.this::closePopup);
+                return true;
+            }
+            @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
+                return r.isForMainFrame() && decide(r.getUrl());
+            }
+            @Override public void onPageStarted(WebView v, String url, android.graphics.Bitmap f) {
+                if (url != null && !url.startsWith("about:")) decide(Uri.parse(url));
+            }
+        });
+        pw.setWebChromeClient(new WebChromeClient() {
+            @Override public void onCloseWindow(WebView w) { closePopup(); }
+        });
+        popupWeb = pw;
+        WebView.WebViewTransport t = (WebView.WebViewTransport) resultMsg.obj;
+        t.setWebView(pw);
+        resultMsg.sendToTarget();
+        return true;
+    }
+
+    private void showPopup() {
+        if (popupWeb == null || (popupDialog != null && popupDialog.isShowing())) return;
+        Dialog d = new Dialog(this, android.R.style.Theme_Black_NoTitleBar_Fullscreen);
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setBackgroundColor(Color.parseColor("#0b0f1a"));
+        TextView bar = new TextView(this);
+        bar.setText("✕  بستن  ·  ورود رایگان به Puter (بدون کلید API)");
+        bar.setTextColor(Color.WHITE);
+        bar.setTextSize(15);
+        bar.setPadding(36, 30, 36, 30);
+        bar.setOnClickListener(v -> closePopup());
+        box.addView(bar, new LinearLayout.LayoutParams(-1, -2));
+        if (popupWeb.getParent() != null) ((android.view.ViewGroup) popupWeb.getParent()).removeView(popupWeb);
+        box.addView(popupWeb, new LinearLayout.LayoutParams(-1, 0, 1f));
+        d.setContentView(box);
+        d.setOnDismissListener(x -> { if (popupDialog == x) { popupDialog = null; if (popupWeb != null) { popupWeb.destroy(); popupWeb = null; } } });
+        popupDialog = d;
+        d.show();
     }
 
     private static String mime(String p) {
@@ -367,6 +468,7 @@ public class MainActivity extends Activity {
     /* ---------- lifecycle ---------- */
     @Override
     public void onBackPressed() {
+        if (popupDialog != null) { closePopup(); return; }
         web.evaluateJavascript("window.handleBack?handleBack():false", value -> {
             if (!"true".equals(value)) {
                 if (web.canGoBack()) web.goBack(); else MainActivity.super.onBackPressed();

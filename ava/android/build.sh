@@ -23,6 +23,14 @@ for f in pyodide.js pyodide.mjs pyodide.asm.mjs pyodide.asm.wasm python_stdlib.z
   cp "vendor/pyodide/$f" "$OUT/assets/www/pyodide/"
 done
 
+# Puter.js: free Claude / Gemini / GPT models with no API key (the user signs in to a free Puter account)
+PUV=2.6.5
+if [ ! -f vendor/puter/puter.js ]; then
+  mkdir -p vendor/puter && (cd vendor && npm pack "@heyputer/puter.js@$PUV" --silent >/dev/null && mkdir -p tmp && tar xzf "heyputer-puter.js-$PUV.tgz" -C tmp \
+    && cp tmp/package/dist/puter.cjs puter/puter.js && rm -rf tmp "heyputer-puter.js-$PUV.tgz")
+fi
+cp vendor/puter/puter.js "$OUT/assets/www/puter.js"
+
 # 2) resources + manifest
 "$BT/aapt2" compile --dir res -o "$OUT/res.zip"
 "$BT/aapt2" link -o "$OUT/base.apk" -I "$JAR" --manifest AndroidManifest.xml \

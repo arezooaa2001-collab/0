@@ -19,7 +19,7 @@ html,body{margin:0;height:100%;background:var(--bg);color:var(--text);
   font-family:Vazirmatn,"Vazir",Tahoma,system-ui,sans-serif;overflow:hidden}
 button{font-family:inherit;color:inherit;border:0;background:none;cursor:pointer}
 input,textarea,select{font-family:inherit}
-.app{display:flex;flex-direction:column;height:100dvh;max-width:820px;margin:0 auto;position:relative}
+.app{display:flex;flex-direction:column;height:100vh;height:100dvh;max-width:820px;margin:0 auto;position:relative}
 .composer{position:relative}
 
 /* header */
@@ -97,12 +97,12 @@ header{display:flex;align-items:center;gap:12px;padding:calc(10px + var(--safe-t
 .send:disabled{opacity:.4}
 
 /* live overlay */
-#live{position:fixed;inset:0;z-index:50;display:none;flex-direction:column;align-items:center;
+#live{position:fixed;top:0;right:0;bottom:0;left:0;z-index:50;display:none;flex-direction:column;align-items:center;
   background:radial-gradient(ellipse at 50% 30%,#1b1840,#070912 70%);overflow:hidden}
 #live.on{display:flex}
-#liveVideo{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:none}
+#liveVideo{position:absolute;top:0;right:0;bottom:0;left:0;width:100%;height:100%;object-fit:cover;display:none}
 #live.cam #liveVideo{display:block}
-#live.cam::before{content:"";position:absolute;inset:0;background:linear-gradient(180deg,#0009,#0002 40%,#000c);z-index:1}
+#live.cam::before{content:"";position:absolute;top:0;right:0;bottom:0;left:0;background:linear-gradient(180deg,#0009,#0002 40%,#000c);z-index:1}
 #live > *:not(#liveVideo){position:relative;z-index:2}
 .livetop{width:100%;display:flex;justify-content:space-between;align-items:center;padding:calc(14px + var(--safe-t)) 18px 0}
 .livetop .t{font-size:14px;color:#cfd6ee;display:flex;align-items:center;gap:8px}
@@ -113,7 +113,7 @@ header{display:flex;align-items:center;gap:12px;padding:calc(10px + var(--safe-t
   background:radial-gradient(circle at 35% 30%,#e6dfff 0%,#9d86ff 25%,#5b3df5 55%,#1586c9 100%);
   box-shadow:0 0 80px #7c5cff88,inset -18px -22px 50px #0b2a6b88}
 #live.cam .orb{width:110px;height:110px}
-.orb::before,.orb::after{content:"";position:absolute;inset:-16px;border-radius:50%;border:2px solid #9d86ff55;
+.orb::before,.orb::after{content:"";position:absolute;top:-16px;right:-16px;bottom:-16px;left:-16px;border-radius:50%;border:2px solid #9d86ff55;
   animation:ring 2.6s ease-out infinite;opacity:0}
 .orb::after{animation-delay:1.3s}
 .orb.listening::before,.orb.listening::after{opacity:1}
@@ -136,7 +136,7 @@ header{display:flex;align-items:center;gap:12px;padding:calc(10px + var(--safe-t
 .hint{font-size:12.5px;color:#aab3d0;margin-top:-6px;text-shadow:0 1px 6px #000}
 
 /* sheet */
-.sheet-bg{position:fixed;inset:0;background:#0008;z-index:60;display:none}
+.sheet-bg{position:fixed;top:0;right:0;bottom:0;left:0;background:#0008;z-index:60;display:none}
 .sheet-bg.on{display:block}
 .sheet{position:fixed;left:0;right:0;bottom:0;max-width:820px;margin:0 auto;z-index:61;background:var(--bg2);
   border-radius:24px 24px 0 0;border:1px solid var(--line);max-height:88dvh;overflow-y:auto;
@@ -162,7 +162,7 @@ header{display:flex;align-items:center;gap:12px;padding:calc(10px + var(--safe-t
 .btn.red{background:transparent;border:1px solid var(--danger);color:var(--danger)}
 .switch{position:relative;width:48px;height:28px;flex:none}
 .switch input{opacity:0;width:0;height:0}
-.switch i{position:absolute;inset:0;background:#3a4466;border-radius:99px;transition:.2s}
+.switch i{position:absolute;top:0;right:0;bottom:0;left:0;background:#3a4466;border-radius:99px;transition:.2s}
 .switch i::before{content:"";position:absolute;width:22px;height:22px;top:3px;right:3px;background:#fff;border-radius:50%;transition:.2s}
 .switch input:checked+i{background:var(--accent)}
 .switch input:checked+i::before{transform:translateX(-20px)}
@@ -172,13 +172,40 @@ header{display:flex;align-items:center;gap:12px;padding:calc(10px + var(--safe-t
 
 /* model pill */
 .modelpill{background:var(--bg2);border:1px solid var(--line);border-radius:999px;padding:6px 10px;font-size:12px;color:var(--muted);
-  max-width:34vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  max-width:42vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .who{min-width:0}
 /* composer extras */
 .inwrap{flex:1;position:relative;display:flex;align-items:flex-end;background:var(--bg2);border:1px solid var(--line);border-radius:22px;min-width:0}
 .inwrap:focus-within{border-color:var(--accent)}
 .inwrap #input{border:0;background:transparent;flex:1;min-width:0}
-.effortbtn.on{background:linear-gradient(135deg,#7c5cff,#22d3ee);color:#fff;border-color:transparent}
+#input::placeholder{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* deep thinking: space theme */
+.deepbtn .cosmo{flex:none;filter:drop-shadow(0 0 2px #d946ef88)}
+.deepbtn .cosmo .tw,.deepbtn .cosmo .tw2{transform-origin:center;transform-box:fill-box}
+.effortbtn.on{background:radial-gradient(circle at 18% 30%,#c026d3cc 0,transparent 55%),radial-gradient(circle at 85% 75%,#f9731688 0,transparent 50%),#1a0933;
+  color:#fff;border-color:#d946ef99;box-shadow:0 0 12px #c026d355}
+.effortbtn.on .cosmo .tw{animation:twinkle 1.8s ease-in-out infinite}
+.effortbtn.ultra,.pop button.ultraopt{position:relative;overflow:hidden;color:#fff;border-color:#f0abfc;
+  background:radial-gradient(1px 1px at 12% 22%,#fff 99%,transparent),radial-gradient(1px 1px at 38% 70%,#fff 99%,transparent),
+    radial-gradient(1.5px 1.5px at 62% 30%,#fde68a 99%,transparent),radial-gradient(1px 1px at 82% 62%,#fff 99%,transparent),
+    radial-gradient(1px 1px at 92% 18%,#e9d5ff 99%,transparent),radial-gradient(1px 1px at 25% 85%,#fff 99%,transparent),
+    radial-gradient(circle at 20% 40%,#a21caf 0,transparent 60%),radial-gradient(circle at 80% 60%,#ea580c99 0,transparent 55%),
+    radial-gradient(circle at 50% 120%,#4338ca 0,transparent 70%),#0a0420;
+  background-size:60px 30px,70px 34px,90px 40px,50px 26px,80px 36px,64px 30px,100% 100%,100% 100%,100% 100%,100% 100%;
+  animation:drift 9s linear infinite,glow 3s ease-in-out infinite}
+.pop button.ultraopt{border:1px solid #f0abfc66;margin-top:4px}
+.pop button.ultraopt small{color:#f5d0fe}
+.pop button.ultraopt.on{border-color:#f0abfc;box-shadow:0 0 18px #d946ef77}
+.effortbtn.ultra .cosmo .ring{animation:orbit 6s linear infinite;transform-origin:11px 13.5px}
+.effortbtn.ultra .cosmo .tw{animation:twinkle 1.2s ease-in-out infinite}
+.effortbtn.ultra .cosmo .tw2{animation:twinkle 1.7s ease-in-out .4s infinite}
+.inwrap.ultra{border-color:#d946ef88;box-shadow:0 0 0 1px #d946ef33,0 0 22px #7e22ce33}
+@keyframes drift{from{background-position:0 0,0 0,0 0,0 0,0 0,0 0,0 0,0 0,0 0,0 0}to{background-position:-60px 0,-70px 0,-90px 0,-50px 0,-80px 0,-64px 0,0 0,0 0,0 0,0 0}}
+@keyframes glow{0%,100%{box-shadow:0 0 10px #c026d366}50%{box-shadow:0 0 20px #f97316aa}}
+@keyframes twinkle{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.35;transform:scale(.6)}}
+@keyframes orbit{to{transform:rotate(360deg)}}
+.deeppop{right:auto;left:10px}
+.deeppop button.on .chk{background:#d946ef;border-color:#d946ef}
 .effrow{display:flex;gap:6px;padding:4px 6px 6px}
 .effrow button{flex:1;flex-direction:column;gap:2px;padding:8px 4px;text-align:center;border:1px solid var(--line);border-radius:12px}
 .effrow button .ic{width:auto;font-size:18px}
@@ -237,7 +264,7 @@ a.cite{display:inline-grid;place-items:center;min-width:18px;height:18px;padding
 .cbh button[data-run]{background:var(--accent);color:#fff}
 .cblk pre{margin:0;border-radius:0;max-height:320px}
 /* canvas */
-#canvas{position:fixed;inset:0;z-index:70;background:var(--bg);display:none;flex-direction:column}
+#canvas{position:fixed;top:0;right:0;bottom:0;left:0;width:100%;height:100%;z-index:70;background:var(--bg);display:none;flex-direction:column}
 #canvas.on{display:flex}
 .cvh{display:flex;align-items:center;gap:8px;padding:calc(8px + var(--safe-t)) 10px 8px;border-bottom:1px solid var(--line)}
 .cvh .btn{padding:8px 12px}
@@ -246,9 +273,10 @@ a.cite{display:inline-grid;place-items:center;min-width:18px;height:18px;padding
 .tabs button{padding:7px 14px;border-radius:10px;font-size:13.5px;color:var(--muted)}
 .tabs button.on{background:var(--card);color:var(--text)}
 .errn{background:var(--danger);color:#fff;border-radius:999px;padding:0 6px;font-size:11px}
-.cvbody{flex:1;position:relative;min-height:0}
-.cvbody > div{position:absolute;inset:0}
-#cvFrame{width:100%;height:100%;border:0;background:#fff}
+.cvbody{flex:1 1 auto;position:relative;min-height:200px;overflow:hidden}
+.cvbody > div{position:absolute;top:0;right:0;bottom:0;left:0;width:100%;height:100%}
+#cvFrame{display:block;width:100%;height:100%;border:0;background:#fff}
+#cvWait{position:absolute;top:0;left:0;right:0;padding:10px;text-align:center;font-size:13px;color:#334;background:#fff;pointer-events:none}
 #cvOut{overflow:auto;padding:12px;background:#0a0e1a}
 #cvOut pre{white-space:pre-wrap;font-size:13px;margin:0 0 10px;text-align:left}
 #cvOut pre.err{color:#ff8fa3}
@@ -267,6 +295,7 @@ a.cite{display:inline-grid;place-items:center;min-width:18px;height:18px;padding
 .mrow em{font-style:normal;font-size:11px;background:#7c5cff33;color:#cfc4ff;padding:1px 8px;border-radius:999px}
 .mrow em.free{background:#34d39926;color:var(--ok)}
 .mrow small{display:block;color:var(--muted);font-size:12px;margin-top:2px}
+.mnote{font-size:12.5px;color:var(--muted);padding:8px 4px;line-height:1.8}
 .hidden{display:none!important}
 </style>
 </head>
@@ -317,6 +346,14 @@ a.cite{display:inline-grid;place-items:center;min-width:18px;height:18px;padding
     <button id="pCamera"><span class="ic">📷</span><span><b>دوربین</b></span></button>
     <button id="pCanvas"><span class="ic">🧩</span><span><b>بوم خالی</b><small>خودت کد بنویس و اجرا کن</small></span></button>
   </div>
+  <div class="pop deeppop" id="deepPop">
+    <div class="ph">🪐 تفکر عمیق <small>(با «میزان تلاش» داخل + ترکیب میشه)</small></div>
+    <button data-deep="off"><span class="ic">◌</span><span><b>خاموش</b><small>جواب معمولی</small></span><i class="chk"></i></button>
+    <button data-deep="normal"><span class="ic">🧠</span><span><b>عمیق</b><small>اول فکر و نقشه، بعد جواب، بعد بازبینی</small></span><i class="chk"></i></button>
+    <button data-deep="vhigh"><span class="ic">🌙</span><span><b>بسیار بالا</b><small>نقشه‌ی مفصل با مقایسه‌ی چند راه‌حل + دو دور نقد و اصلاح</small></span><i class="chk"></i></button>
+    <button data-deep="max"><span class="ic">🪐</span><span><b>حداکثر</b><small>دو نسخه‌ی مستقل، داوری و ترکیب بهترین‌ها + نقد چندمرحله‌ای</small></span><i class="chk"></i></button>
+    <button data-deep="ultra" class="ultraopt"><span class="ic">🌌</span><span><b>فوق‌العاده زیاد</b><small>سه نسخه از سه زاویه، داوری، ترکیب، سه دور نقد و اصلاح، تحقیق بیشتر · کندتر ولی بهترین کیفیت</small></span><i class="chk"></i></button>
+  </div>
   <div class="composer">
     <button class="iconbtn plus" id="btnPlus" title="گزینه‌ها">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
@@ -324,7 +361,7 @@ a.cite{display:inline-grid;place-items:center;min-width:18px;height:18px;padding
     <input type="file" id="fileIn" accept="image/*" class="hidden">
     <div class="inwrap">
       <textarea id="input" rows="1" placeholder="یه چیزی بگو..."></textarea>
-      <button class="effortbtn" id="btnDeep" title="تفکر عمیق"><span>🧠</span><span>تفکر عمیق</span></button>
+      <button class="effortbtn deepbtn" id="btnDeep" title="تفکر عمیق"><svg class="cosmo" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><defs><radialGradient id="cgP" cx="35%" cy="32%" r="75%"><stop offset="0" stop-color="#ffe4fb"/><stop offset=".4" stop-color="#d946ef"/><stop offset="1" stop-color="#3b0764"/></radialGradient><linearGradient id="cgR" x1="0" x2="1"><stop offset="0" stop-color="#f5d0fe"/><stop offset="1" stop-color="#fb923c"/></linearGradient></defs><g class="ring"><circle cx="11" cy="13.5" r="5.6" fill="url(#cgP)"/><ellipse cx="11" cy="13.5" rx="9.6" ry="3" fill="none" stroke="url(#cgR)" stroke-width="1.5" transform="rotate(-22 11 13.5)"/></g><path class="tw" d="M19.2 1.6l.75 1.9 1.9.75-1.9.75-.75 1.9-.75-1.9-1.9-.75 1.9-.75z" fill="#fde68a"/><circle class="tw2" cx="4" cy="4.5" r=".9" fill="#e9d5ff"/></svg><span id="deepLbl">تفکر عمیق</span></button>
     </div>
     <button class="iconbtn" id="btnMic" title="تایپ صوتی">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2M12 19v4"/></svg>
@@ -374,7 +411,7 @@ a.cite{display:inline-grid;place-items:center;min-width:18px;height:18px;padding
   </div>
   <div class="tabs"><button data-t="result" class="on">نتیجه</button><button data-t="code">کد</button><button data-t="console">کنسول <span class="errn hidden" id="cvErrN">0</span></button></div>
   <div class="cvbody">
-    <div id="cv_result"><iframe id="cvFrame" title="result"></iframe><div id="cvOut" class="hidden"></div></div>
+    <div id="cv_result"><iframe id="cvFrame" title="result"></iframe><div id="cvWait" class="hidden">⏳ در حال اجرا...</div><div id="cvOut" class="hidden"></div></div>
     <div id="cv_code" class="hidden"><textarea id="cvCode" dir="ltr" spellcheck="false" autocapitalize="off" autocomplete="off"></textarea></div>
     <div id="cv_console" class="hidden"><div id="cvConsole" dir="ltr"></div></div>
   </div>
@@ -386,11 +423,14 @@ a.cite{display:inline-grid;place-items:center;min-width:18px;height:18px;padding
   <div class="grab"></div>
   <h3>انتخاب مدل</h3>
   <div id="modelList"></div>
-  <div class="sec" style="margin-top:12px">
-    <h4>کلید Pollinations (اختیاری)</h4>
-    <div style="font-size:13px;color:var(--muted);line-height:1.9">مدل رایگان بدون کلید کار می‌کنه. بقیه‌ی مدل‌ها (Claude، Gemini، GPT، Grok، DeepSeek، Kimi، Mistral) از طریق Pollinations ارائه میشن و کلید Pollinations لازم دارن (از enter.pollinations.ai). «🔒 کلید + اعتبار» یعنی اعتبار پولی هم لازمه. اشتراک claude.ai یا Gemini خودت اینجا قابل استفاده نیست.</div>
-    <div class="row"><input type="text" id="sKey" dir="ltr" placeholder="کلید اختیاری (sk_... یا pk_...)" style="max-width:100%;flex:1"><button class="btn" id="saveKey">ثبت</button></div>
+  <div class="sec" style="margin-top:12px" id="puterBox">
+    <h4>حساب رایگان Puter · بدون کلید API</h4>
+    <div style="font-size:13px;color:var(--muted);line-height:1.9">Claude، Gemini و بقیه‌ی مدل‌های قوی از طریق Puter و <b>بدون هیچ کلید API</b> کار می‌کنن. فقط یه بار روی دکمه‌ی زیر بزن تا یه حساب رایگان (حتی بدون ایمیل) ساخته بشه؛ بعدش فقط مدل رو انتخاب کن. Puter به هر حساب یه سهمیه‌ی استفاده‌ی رایگان میده؛ اگه تموم بشه، آوا خودکار با مدل رایگان جواب میده.</div>
+    <div class="row"><span id="puterState" style="flex:1;font-size:13px">...</span><button class="btn" id="puterIn">ورود رایگان</button><button class="btn ghost hidden" id="puterOut">خروج</button></div>
   </div>
+  <details class="sec" style="margin-top:8px"><summary style="font-size:13px;color:var(--muted)">پیشرفته: کلید شخصی Pollinations (لازم نیست)</summary>
+    <div class="row"><input type="text" id="sKey" dir="ltr" placeholder="کلید اختیاری (sk_... یا pk_...)" style="max-width:100%;flex:1"><button class="btn" id="saveKey">ثبت</button></div>
+  </details>
 </div>
 
 <!-- SETTINGS -->
@@ -484,6 +524,7 @@ const DEF = {
 };
 let S = Object.assign({}, DEF, safeJSON(localStorage.getItem('ava.s')) || {});
 if (!S.v3){ S.v3 = true; if (S.deep){ S.search = true; } localStorage.setItem('ava.s', JSON.stringify(S)); }
+if (!S.v4){ S.v4 = true; if (S.deep === true) S.deep = 'normal'; localStorage.setItem('ava.s', JSON.stringify(S)); }
 if (!S.v2){ S.v2 = true; S.readAloud = true; S.engine = 'auto'; localStorage.setItem('ava.s', JSON.stringify(S)); }
 let history = safeJSON(localStorage.getItem('ava.h')) || [];
 function safeJSON(t){ try{ return JSON.parse(t); }catch(e){ return null; } }
@@ -560,13 +601,26 @@ function stripImages(msgs){
 
 const AI_FIRST_BYTE_MS = 180000;   // reasoning models can think a long time before the first byte
 const AI_IDLE_MS = 90000;          // no data for this long mid-answer = the connection is dead
-async function askAI({live=false, onToken=null, onReason=null, signal=null, messages=null, effort=null, model=null, json=false, maxTokens=null, meta=null} = {}){
+async function askAI(opts = {}){
+  const mdl0 = opts.model || S.model || 'openai';
+  if (isPuter(mdl0)){
+    try{ return await askPuter({...opts, model:mdl0}); }
+    catch(e){
+      if (e.name === 'AbortError' || !e.puterFallback) throw e;
+      // Puter not reachable / not signed in / free quota used up: answer with the free model instead of failing
+      Puter.note(e.userMsg);
+      return askAI({...opts, model:'openai'});
+    }
+  }
+  return askPollinations(opts);
+}
+async function askPollinations({live=false, onToken=null, onReason=null, signal=null, messages=null, effort=null, model=null, json=false, maxTokens=null, meta=null} = {}){
   const useKey = !!(S.apiKey && S.apiKey.trim());
   const url = useKey ? KEY_URL : (S.endpoint || FREE_URL);
   const headers = {'Content-Type':'application/json'};
   if (useKey) headers.Authorization = 'Bearer ' + S.apiKey.trim();
   const mdl = model || S.model || 'openai';
-  const body = {model:(!useKey && Models.needsKey(mdl)) ? 'openai' : mdl, messages:messages || buildMessages(live), stream:true};
+  const body = {model:(isPuter(mdl) || (!useKey && Models.needsKey(mdl))) ? 'openai' : mdl, messages:messages || buildMessages(live), stream:true};
   if (!useKey){ body.private = true; body.referrer = 'ava-app'; }
   if (effort) body.reasoning_effort = effort;
   if (json) body.response_format = {type:'json_object'};
@@ -632,6 +686,137 @@ async function askAI({live=false, onToken=null, onReason=null, signal=null, mess
     }
   }
   throw lastErr || new Error('failed');
+}
+
+/* ---------------- Puter: Claude / Gemini / GPT ... with no API key ----------------
+   The user signs in once to a free Puter account (a guest account is created automatically);
+   Puter's "user pays" model gives every account free usage, so the app ships no secret key. */
+const isPuter = id => typeof id === 'string' && id.startsWith('puter:');
+const Puter = {
+  loading:null, noted:0,
+  src(){ return NATIVE ? location.origin + '/puter.js' : 'https://js.puter.com/v2/'; },
+  load(){
+    if (window.puter?.ai) return Promise.resolve(window.puter);
+    if (!this.loading) this.loading = new Promise((res, rej) => {
+      const s = document.createElement('script'); s.src = this.src();
+      const t = setTimeout(() => rej(new Error('puter.js timeout')), 20000);
+      s.onload = () => { clearTimeout(t); window.puter ? res(window.puter) : rej(new Error('puter.js missing')); };
+      s.onerror = () => { clearTimeout(t); rej(new Error('puter.js load failed')); };
+      document.head.appendChild(s);
+    }).catch(e => { this.loading = null; throw e; });
+    return this.loading;
+  },
+  signedIn(){ try{ return !!window.puter?.auth?.isSignedIn(); }catch(e){ return false; } },
+  async signIn(){
+    const p = await this.load();
+    if (this.signedIn()) return true;
+    await p.auth.signIn({attempt_temp_user_creation:true});
+    return this.signedIn();
+  },
+  async signOut(){ try{ (await this.load()).auth.signOut(); }catch(e){} },
+  async user(){ try{ return await (await this.load()).auth.getUser(); }catch(e){ return null; } },
+  note(msg){ if (msg && Date.now() - this.noted > 60000){ this.noted = Date.now(); toast(msg, 6000); } },
+  async catalog(){
+    const cached = safeJSON(localStorage.getItem('ava.puterModels') || 'null');
+    if (cached && Date.now() - cached.t < 6 * 3600e3 && cached.list?.length) return cached.list;
+    try{
+      const p = await this.load();
+      const list = await Promise.race([p.ai.listModels(), sleep(15000).then(() => { throw new Error('timeout'); })]);
+      if (Array.isArray(list) && list.length){
+        const slim = list.map(m => ({id:String(m.id || m.model || m.name || ''), name:m.name || '', provider:m.provider || '',
+          vision:!!(m.modalities?.input || m.input_modalities || []).includes?.('image') || !!m.vision,
+          reasoning:!!(m.reasoning || m.capabilities?.reasoning)})).filter(m => m.id);
+        localStorage.setItem('ava.puterModels', JSON.stringify({t:Date.now(), list:slim}));
+        return slim;
+      }
+    }catch(e){ console.warn('puter models', e); }
+    return cached?.list || [];
+  }
+};
+function puterErr(e){
+  const err = e?.error || e;
+  const code = String(err?.code || err?.status || '');
+  const msg = String(err?.message || err?.msg || (typeof err === 'string' ? err : '') || e?.message || '');
+  return {code, msg, text:(code + ' ' + msg).toLowerCase()};
+}
+async function askPuter({live=false, onToken=null, onReason=null, signal=null, messages=null, effort=null, model, maxTokens=null, meta=null}){
+  let p;
+  try{ p = await Puter.load(); }
+  catch(e){ throw Object.assign(new Error('puter-load'), {puterFallback:true, userMsg:'به Puter وصل نشدم؛ این جواب رو مدل رایگان داد.'}); }
+  if (!Puter.signedIn()) throw Object.assign(new Error('puter-auth'), {puterFallback:true,
+    userMsg:'برای Claude و Gemini یه بار از بخش مدل‌ها روی «ورود رایگان» بزن (کلید لازم نیست). فعلاً مدل رایگان جواب داد.'});
+  const id = model.slice(6);
+  let msgs = messages || buildMessages(live);
+  const opts = {model:id, stream:true};
+  if (maxTokens) opts.max_tokens = maxTokens;
+  if (effort && /claude|gpt-5|o\d|gemini-(2\.5|3)|grok-[34]|deepseek-r|reason|think/i.test(id)) opts.reasoning_effort = effort === 'low' ? 'low' : effort;
+  meta = meta || {};
+  meta.truncated = false; meta.finish = null;
+  let lastErr;
+  for (let attempt = 0; attempt < 5; attempt++){
+    if (signal?.aborted) throw new DOMException('aborted', 'AbortError');
+    const ac = new AbortController();
+    const onUserAbort = () => ac.abort();
+    signal?.addEventListener('abort', onUserAbort);
+    let dog = setTimeout(() => ac.abort(), AI_FIRST_BYTE_MS);
+    const feed = () => { clearTimeout(dog); dog = setTimeout(() => ac.abort(), AI_IDLE_MS); };
+    const aborted = new Promise((_, rej) => ac.signal.addEventListener('abort', () => rej(new DOMException('aborted', 'AbortError')), {once:true}));
+    aborted.catch(() => {});
+    let full = '', reason = '';
+    try{
+      const resp = await Promise.race([p.ai.chat(msgs, {...opts, signal:ac.signal}), aborted]);
+      feed();
+      if (resp && typeof resp[Symbol.asyncIterator] === 'function'){
+        const it = resp[Symbol.asyncIterator]();
+        let ended = false;
+        try{
+          for(;;){
+            const r = await Promise.race([it.next(), aborted]);
+            if (r.done){ ended = true; break; }
+            feed();
+            const part = r.value || {};
+            if (part.type === 'error') throw part.error || part;
+            if (part.type === 'reasoning' && part.reasoning){ reason += part.reasoning; onReason && onReason(reason); }
+            else if (part.type === 'usage'){ meta.finish = part.finish_reason || part.stopReason || 'stop'; }
+            else if (typeof part.text === 'string' && part.text && (!part.type || part.type === 'text')){ full += part.text; onToken && onToken(part.text, full); }
+          }
+        }finally{ if (!ended) try{ it.return && it.return(); }catch(e){} }
+        if (!full) throw new Error('empty stream');
+        meta.truncated = meta.finish === 'length' || meta.finish === 'max_tokens';
+        return cleanReply(full);
+      }
+      // non-streamed answer
+      const c = resp?.message?.content ?? resp?.text ?? resp;
+      const text = Array.isArray(c) ? c.map(x => x?.text || '').join('') : String(c ?? '');
+      const rs = resp?.message?.reasoning || resp?.reasoning;
+      if (rs && onReason) onReason(String(rs));
+      meta.finish = resp?.finish_reason || null; meta.truncated = meta.finish === 'length';
+      const clean = cleanReply(text);
+      if (!clean) throw new Error('empty');
+      if (onToken) onToken(clean, clean);
+      return clean;
+    }catch(e){
+      if (signal?.aborted) throw new DOMException('aborted', 'AbortError');
+      if (full.trim().length > 20){ meta.truncated = true; meta.finish = 'cut'; return cleanReply(full); }
+      const pe = puterErr(e);
+      console.warn('puter', pe.code, pe.msg);
+      if (/insufficient|funds|credit|quota|usage.?limit|exceed|payment|upgrade/.test(pe.text))
+        throw Object.assign(new Error('puter-quota'), {puterFallback:true, userMsg:'سهمیه‌ی رایگان Puter برای این مدل فعلاً تموم شده؛ این جواب رو مدل رایگان داد. (سهمیه بعداً دوباره پر میشه.)'});
+      if (/auth|token|401|403|sign.?in|unauthori/.test(pe.text))
+        throw Object.assign(new Error('puter-auth'), {puterFallback:true, userMsg:'ورود به Puter منقضی شده؛ از بخش مدل‌ها دوباره «ورود رایگان» رو بزن. فعلاً مدل رایگان جواب داد.'});
+      if (opts.reasoning_effort){ delete opts.reasoning_effort; continue; }
+      if (opts.max_tokens){ delete opts.max_tokens; continue; }
+      if (hasImage(msgs)){ msgs = stripImages(msgs); continue; }
+      if (/model|not.?found|unknown|unavailable|404/.test(pe.text) && attempt >= 1)
+        throw Object.assign(new Error('puter-model'), {puterFallback:true, userMsg:'این مدل الان در Puter در دسترس نیست؛ مدل رایگان جواب داد.'});
+      lastErr = e;
+      await sleep(Math.min(12000, 1500 * (attempt + 1)));
+    }finally{
+      clearTimeout(dog);
+      signal?.removeEventListener('abort', onUserAbort);
+    }
+  }
+  throw Object.assign(lastErr instanceof Error ? lastErr : new Error(puterErr(lastErr).msg || 'puter failed'), {puterFallback:true, userMsg:'Puter الان جواب نداد؛ این جواب رو مدل رایگان داد.'});
 }
 
 async function readStream(res, onToken, onReason, feed){
@@ -1073,6 +1258,14 @@ const EFFORT = {
   high:  {label:'بالا',  icon:'🔥', desc:'عمیق فکر می‌کنه، جواب رو بازبینی می‌کنه، کد رو تا رفع کامل خطا تست می‌کنه', reasoning:'high', queries:3, pages:5, rounds:3, review:true, fix:3}
 };
 const E_ = () => EFFORT[S.effort] || EFFORT.medium;
+/* deep thinking levels (separate from effort; both combine) */
+const DEEP = {
+  normal:{label:'عمیق',            icon:'🧠', words:250, drafts:1, reviews:1, research:0, fix:0},
+  vhigh: {label:'بسیار بالا',       icon:'🌙', words:450, drafts:1, reviews:2, research:1, fix:1},
+  max:   {label:'حداکثر',          icon:'🪐', words:650, drafts:2, reviews:2, research:2, fix:2},
+  ultra: {label:'فوق‌العاده زیاد', icon:'🌌', words:900, drafts:3, reviews:3, research:3, fix:3}
+};
+const D_ = () => S.deep ? (DEEP[S.deep] || DEEP.normal) : null;
 
 /* ---------------- real web access ---------------- */
 const Web = {
@@ -1218,12 +1411,24 @@ window.addEventListener('load',function(){s('ready',[])});})();<\/script>`;
 let sandboxSeq = 0;
 const sandboxListeners = {};
 window.addEventListener('message', e => { const d = e.data; if (d && d.ava && sandboxListeners[d.ava]) sandboxListeners[d.ava](d); });
-function runInFrame(frame, code, lang, onMsg){
+function runInFrame(frame, code, lang, onMsg, {fallbackMs = 3500} = {}){
   const token = 't' + (++sandboxSeq) + Math.random().toString(36).slice(2);
   Object.keys(sandboxListeners).forEach(k => { if (sandboxListeners[k].frame === frame) delete sandboxListeners[k]; });
-  const l = d => onMsg(d); l.frame = frame; sandboxListeners[token] = l;
-  frame.setAttribute('sandbox', 'allow-scripts allow-modals allow-forms allow-pointer-lock allow-popups');
-  frame.srcdoc = sandboxDoc(code, lang, token);
+  clearTimeout(frame._fb); if (frame._blob){ URL.revokeObjectURL(frame._blob); frame._blob = null; }
+  let ready = false;
+  const l = d => { if (d.level === 'ready') ready = true; onMsg(d); }; l.frame = frame; sandboxListeners[token] = l;
+  frame.setAttribute('sandbox', 'allow-scripts allow-modals allow-forms allow-pointer-lock allow-popups allow-downloads');
+  const doc = sandboxDoc(code, lang, token);
+  frame.removeAttribute('src');
+  frame.srcdoc = doc;
+  // some WebViews refuse srcdoc frames: load the same page from a blob URL instead
+  frame._fb = setTimeout(() => {
+    if (ready || sandboxListeners[token] !== l) return;
+    onMsg({level:'retry'});
+    frame.removeAttribute('srcdoc');
+    frame._blob = URL.createObjectURL(new Blob([doc], {type:'text/html'}));
+    frame.src = frame._blob;
+  }, fallbackMs);
   return token;
 }
 const PY_VER = '314.0.8';
@@ -1277,7 +1482,7 @@ const Runner = {
       runInFrame(f, code, lang, d => {
         if (d.level === 'ready'){ clearTimeout(readyTimer); readyTimer = setTimeout(finish, 2500); }
         else if (d.level === 'error') errors.push(d.text);
-        else logs.push(d.text);
+        else if (d.level !== 'retry') logs.push(d.text);
       });
       setTimeout(finish, 8000);
     });
@@ -1299,7 +1504,7 @@ const Canvas = {
     if (runnable && run) this.run(); else this.tab('code');
     if (!runnable) this.log('info', 'اجرای زبان «' + this.cur.lang + '» داخل گوشی ممکن نیست؛ کد کامله و می‌تونی کپی یا دانلودش کنی. (HTML، JavaScript و Python همین‌جا اجرا میشن.)');
   },
-  close(){ $('canvas').classList.remove('on'); $('cvFrame').srcdoc = ''; },
+  close(){ $('canvas').classList.remove('on'); clearTimeout($('cvFrame')._fb); $('cvFrame').srcdoc = ''; $('cvWait').classList.add('hidden'); },
   tab(t){
     document.querySelectorAll('#canvas .tabs button').forEach(b => b.classList.toggle('on', b.dataset.t === t));
     ['result','code','console'].forEach(x => $('cv_' + x).classList.toggle('hidden', x !== t));
@@ -1329,7 +1534,15 @@ const Canvas = {
       return;
     }
     $('cvOut').classList.add('hidden'); $('cvFrame').classList.remove('hidden');
-    runInFrame($('cvFrame'), code, lang, d => { if (d.level !== 'ready') this.log(d.level, d.text); });
+    const wait = $('cvWait'); wait.textContent = '⏳ در حال اجرا...'; wait.classList.remove('hidden');
+    let gotReady = false;
+    runInFrame($('cvFrame'), code, lang, d => {
+      if (d.level === 'ready'){ gotReady = true; wait.classList.add('hidden'); this.log('info', '✅ اجرا شد'); return; }
+      if (d.level === 'retry'){ wait.textContent = '⏳ یه روش دیگه برای نمایش امتحان میشه...'; return; }
+      this.log(d.level, d.text);
+    });
+    setTimeout(() => { if (!gotReady && $('canvas').classList.contains('on')){ wait.classList.add('hidden');
+      this.log('warn', 'صفحه هنوز اعلام آماده بودن نکرده (شاید منتظر اینترنت یا یه فایل بیرونیه).'); } }, 9000);
   },
   download(){
     const ext = {html:'html', javascript:'js', python:'py', css:'css', java:'java', kotlin:'kt', cpp:'cpp', 'c++':'cpp', c:'c', csharp:'cs', go:'go', rust:'rs', php:'php', ruby:'rb', sql:'sql', bash:'sh', sh:'sh', typescript:'ts', ts:'ts'}[this.cur.lang] || 'txt';
@@ -1366,16 +1579,23 @@ function todayStr(){ return new Date().toLocaleDateString('fa-IR', {year:'numeri
 let pendingImg = null, busy = false, chatAbort = null;
 function modeLabel(){
   const m = [];
-  if (S.deep) m.push('🧠 تفکر عمیق');
+  if (S.deep) m.push(D_().icon + ' تفکر عمیق: ' + D_().label);
   if (S.search) m.push('🌐 جستجوی وب');
   if (S.code) m.push('💻 کدنویسی');
   m.push(E_().icon + ' تلاش ' + E_().label);
   return m.join(' · ');
 }
-const PLAN_SYS = `You are the private "deep thinking" stage of an assistant. Think carefully and step by step about the user's latest message before anyone answers it.
-Write a concise private plan (max ~250 words, in the user's language): what is really being asked, key facts and constraints, the best approach, pitfalls and edge cases, and the structure of an excellent final answer.
+const planSys = D => `You are the private "deep thinking" stage of an assistant. Think carefully and step by step about the user's latest message before anyone answers it.
+Write a private plan (max ~${D.words} words, in the user's language): what is really being asked, key facts and constraints, the best approach, pitfalls and edge cases, and the structure of an excellent final answer.` +
+  (D.drafts > 1 || D.reviews > 1 ? `\nGo deeper than usual: consider ${D.drafts > 2 ? 'three' : 'two'} genuinely different approaches, compare their strengths and weaknesses, pick the best (or a combination), and list exactly what an expert would double-check.` : '') + `
 If code is requested: the architecture, components, data flow, tricky parts and how to make it work on the first run.
 Do NOT write the final answer or the full code here.`;
+const ANGLES = [
+  '',
+  '\n\n(این بار از یه زاویه‌ی متفاوت فکر کن: راه‌حل، ساختار یا طراحی دیگه‌ای رو امتحان کن که شاید از راه معمول بهتر باشه. همه‌چیز کامل باشه.)',
+  '\n\n(این بار مثل یه متخصص سطح جهانی بنویس: روی دقت، عمق، حالت‌های خاص و کیفیت کاملاً حرفه‌ای تمرکز کن. همه‌چیز کامل باشه.)'
+];
+const lastUserText = () => history.filter(m => m.role === 'user').slice(-1)[0]?.text || '';
 const CRITIQUE_SYS = `You are a strict expert reviewer. List concrete problems in the draft answer below: factual errors, wrong logic, bugs, missing requirements, unclear parts, weak structure. Be specific and short (bullet points, max ~200 words, user's language). If it is already excellent, say "OK".`;
 async function send(textArg, spoken){
   const input = $('input');
@@ -1400,7 +1620,7 @@ async function send(textArg, spoken){
   const started = Date.now();
   let painted = 0;
   const ctx = {
-    am, b, E:E_(), signal:chatAbort.signal, maxTokens: S.code ? 32000 : null,
+    am, b, E:E_(), D:D_(), signal:chatAbort.signal, maxTokens: S.code ? 32000 : null,
     paint(force){ const now = Date.now(); if (force || now - painted > 80){ painted = now; fillBubble(b, am); scrollDown(); } },
     step(t){ am.steps.push(t); am.stage = t; this.paint(true); },
     stage(t){ am.stage = t; this.paint(true); },
@@ -1485,26 +1705,88 @@ async function runChat(ctx){
   return reviewPass(ctx, msgs, draft, 'high');
 }
 
-// deep thinking: think and plan first, then write, then (depending on effort) critique and improve
+// deep thinking: think and plan first, then write (several drafts at the higher levels), judge, then critique and improve
 async function runDeep(ctx){
-  const E = ctx.E;
-  ctx.step('🧠 تفکر عمیق: تحلیل سوال و نقشه کشیدن برای بهترین جواب');
+  const E = ctx.E, D = ctx.D || DEEP.normal;
+  ctx.step(`${D.icon} تفکر عمیق (${D.label}): تحلیل سوال و نقشه کشیدن برای بهترین جواب`);
   let plan = '';
   try{
-    plan = await askAI({signal:ctx.signal, effort:'high', messages:buildMessages(false, PLAN_SYS + (S.code ? '\nThe user wants code that will be executed for real.' : '')),
+    plan = await askAI({signal:ctx.signal, effort:'high', messages:buildMessages(false, planSys(D) + (S.code ? '\nThe user wants code that will be executed for real.' : '')),
       onToken:(d, full) => { ctx.am.reason = full; ctx.paint(); }, onReason:ctx.onReason});
     ctx.am.reason = plan;
   }catch(e){ if (e.name === 'AbortError') throw e; }
-  const msgs = buildMessages(false, sysFor(plan ? `\n\n(نقشه‌ای که قبل از جواب دادن با فکر عمیق کشیدی — ازش استفاده کن ولی اسمی ازش نیار:)\n${plan}` : ''));
-  const effort = E === EFFORT.fast ? 'medium' : 'high';
-  if (E === EFFORT.fast){
+  const planPart = plan ? `\n\n(نقشه‌ای که قبل از جواب دادن با فکر عمیق کشیدی — ازش استفاده کن ولی اسمی ازش نیار:)\n${plan}` : '';
+  const msgs = buildMessages(false, sysFor(planPart));
+  const light = E === EFFORT.fast && D === DEEP.normal;
+  const effort = light ? 'medium' : 'high';
+  const common = {effort, signal:ctx.signal, maxTokens:ctx.maxTokens, onContinue:ctx.onContinue, onCut:ctx.onCut};
+  if (light){
     ctx.step('✍️ نوشتن جواب بر اساس نقشه');
-    return askLong({messages:msgs, effort, signal:ctx.signal, maxTokens:ctx.maxTokens, onToken:ctx.onToken, onContinue:ctx.onContinue, onCut:ctx.onCut});
+    return askLong({...common, messages:msgs, onToken:ctx.onToken});
   }
-  ctx.step('✍️ نوشتن جواب بر اساس نقشه');
-  const draft = await askLong({messages:msgs, effort, signal:ctx.signal, maxTokens:ctx.maxTokens, onReason:ctx.onReason,
-    onToken:draftWatcher(ctx, 'نسخه‌ی اول'), onContinue:ctx.onContinue, onCut:ctx.onCut});
-  return reviewPass(ctx, msgs, draft, effort);
+  const drafts = [];
+  for (let i = 0; i < D.drafts; i++){
+    ctx.step(D.drafts > 1 ? `✍️ نوشتن نسخه‌ی ${i + 1} از ${D.drafts}${i ? ' (از یه زاویه‌ی دیگه)' : ''}` : '✍️ نوشتن جواب بر اساس نقشه');
+    try{
+      const m = i ? buildMessages(false, sysFor(planPart + ANGLES[i % ANGLES.length])) : msgs;
+      const d = await askLong({...common, messages:m, onReason:ctx.onReason, onToken:draftWatcher(ctx, D.drafts > 1 ? `نسخه‌ی ${i + 1}` : 'نسخه‌ی اول')});
+      if (d && d.trim()) drafts.push(d);
+    }catch(e){ if (e.name === 'AbortError' || !drafts.length) throw e; ctx.step('⚠️ این نسخه کامل نشد؛ با نسخه‌های قبلی ادامه میدم'); break; }
+  }
+  const best = drafts.length > 1 ? await judgeDrafts(ctx, msgs, drafts, common) : drafts[0];
+  const rounds = Math.max(1, D.reviews - (E === EFFORT.fast ? 1 : 0) + (E === EFFORT.high && D.reviews < 3 ? 1 : 0));
+  return deepReview(ctx, msgs, best, common, rounds);
+}
+// several drafts: code -> pick the best one (and remember good ideas of the others); text -> merge the best parts
+async function judgeDrafts(ctx, msgs, drafts, common){
+  const req = lastUserText();
+  if (S.code){
+    ctx.step('⚖️ داوری: مقایسه‌ی نسخه‌ها و انتخاب بهترین');
+    try{
+      const out = await askAI({signal:ctx.signal, effort:'medium', json:true, messages:[
+        {role:'system', content:'You are a strict senior reviewer. Compare the candidate solutions for the user request: correctness, completeness, will it run on the first try, design and quality. Reply ONLY with JSON: {"best": <1-based index>, "why": "short reason in the user\'s language", "borrow": "concrete good ideas from the other candidates worth adding to the best one (short, user\'s language)"}'},
+        {role:'user', content:`Request:\n${req}\n\n` + drafts.map((d, i) => `### Candidate ${i + 1}\n${d.slice(0, 14000)}`).join('\n\n')}]});
+      const j = parseJSONLoose(out);
+      const k = Math.max(1, Math.min(drafts.length, parseInt(j?.best) || 1));
+      ctx.step(`🏆 نسخه‌ی ${k} بهترین بود` + (j?.why ? ': ' + String(j.why).slice(0, 160) : ''));
+      ctx.borrow = j?.borrow ? String(j.borrow).slice(0, 1500) : '';
+      return drafts[k - 1];
+    }catch(e){ if (e.name === 'AbortError') throw e; return drafts[0]; }
+  }
+  ctx.step('⚖️ داوری و ترکیب بهترین بخش‌های نسخه‌ها');
+  try{
+    const merged = await askLong({...common, messages:[...msgs, {role:'assistant', content:drafts[0]}, {role:'user', content:
+      `تو ${drafts.length} نسخه‌ی مستقل برای جواب همین درخواست نوشتی (پایین). مثل یه داور سخت‌گیر مقایسه‌شون کن، بهترین نسخه رو پایه بذار، نقاط قوت بقیه رو هم بهش اضافه کن و هر اشتباهی رو درست کن. فقط «جواب نهایی» رو برای کاربر بنویس؛ هیچ اشاره‌ای به نسخه‌ها، داوری یا مقایسه نکن.\n\n` +
+      drafts.map((d, i) => `--- نسخه ${i + 1} ---\n${d.slice(0, 12000)}`).join('\n\n')}],
+      onToken:draftWatcher(ctx, 'ترکیب نسخه‌ها')});
+    return merged && merged.length > 200 ? merged : drafts[0];
+  }catch(e){ if (e.name === 'AbortError') throw e; return drafts[0]; }
+}
+// critique -> improve, repeated; stops early when the critic finds nothing more
+async function deepReview(ctx, msgs, draft, common, rounds, extraInstr){
+  let cur = draft;
+  for (let i = 0; i < rounds; i++){
+    ctx.step(rounds > 1 ? `🔁 دور ${i + 1} از ${rounds}: نقد سخت‌گیرانه و اصلاح` : (S.code ? '🧐 بازبینی دقیق کد، پیدا کردن باگ‌ها و بهتر کردنش' : '🧐 بازبینی جواب، پیدا کردن اشتباه‌ها و کامل‌تر کردنش'));
+    let critique = '';
+    try{
+      critique = (await askAI({signal:ctx.signal, effort:'medium', messages:[
+        {role:'system', content:CRITIQUE_SYS},
+        {role:'user', content:'User request:\n' + lastUserText() + '\n\nDraft answer:\n' + cur.slice(0, 30000)}]})).trim();
+    }catch(e){ if (e.name === 'AbortError') throw e; }
+    const ok = !critique || /^\W*ok\W*$/i.test(critique);
+    if (ok && i > 0){ ctx.step('✅ منتقد دیگه ایرادی پیدا نکرد'); break; }
+    if (!ok) ctx.step('📝 ایرادهایی که پیدا کردم:\n' + critique.slice(0, 700));
+    const instr = REVIEW_INSTR + (ok ? '' : '\n\nاین ایرادها پیدا شده، همه رو برطرف کن:\n' + critique)
+      + (i === 0 && ctx.borrow ? '\n\nاین ایده‌های خوب رو هم اضافه کن:\n' + ctx.borrow : '') + (extraInstr || '');
+    let next = '';
+    try{
+      next = await askLong({...common, messages:[...msgs, {role:'assistant', content:cur}, {role:'user', content:instr}],
+        onToken:i < rounds - 1 ? draftWatcher(ctx, `نسخه‌ی بهترشده ${i + 1}`) : ctx.onToken});
+    }catch(e){ if (e.name === 'AbortError') throw e; ctx.step('⚠️ این دور کامل نشد؛ بهترین نسخه‌ی قبلی نگه داشته شد'); ctx.am.text = cur; break; }
+    if (next && next.length > cur.length * 0.3) cur = next;
+    ctx.am.text = cur; ctx.paint(true);
+  }
+  return cur;
 }
 
 async function runResearch(question, ctx, deep){
@@ -1513,7 +1795,8 @@ async function runResearch(question, ctx, deep){
   const recentCtx = history.slice(-6, -1).map(m => (m.role === 'ai' ? 'AI: ' : 'User: ') + (m.text || '').slice(0, 300)).join('\n');
   // 1) plan the searches
   let queries = [question.slice(0, 200)];
-  const nq = deep ? E.queries + 1 : E.queries;
+  const D = deep ? (ctx.D || DEEP.normal) : null;
+  const nq = deep ? Math.min(6, E.queries + 1 + D.research) : E.queries;
   if (nq > 1 || recentCtx){
     ctx.step('🧭 برنامه‌ریزی: چی رو باید جستجو کنم؟');
     try{
@@ -1525,7 +1808,7 @@ async function runResearch(question, ctx, deep){
       if (qs.length) queries = qs.slice(0, nq);
     }catch(e){ if (e.name === 'AbortError') throw e; }
   }
-  const rounds = deep ? E.rounds : 1;
+  const rounds = deep ? E.rounds + D.research : 1;
   for (let r = 0; r < rounds; r++){
     // 2) search for real
     for (const q of queries){
@@ -1536,7 +1819,7 @@ async function runResearch(question, ctx, deep){
       am_note(ctx, `   ${res.length ? res.length + ' نتیجه پیدا شد' : 'نتیجه‌ای نیومد'}`);
     }
     // 3) open and read the best pages
-    const want = deep ? E.pages + 1 : E.pages;
+    const want = deep ? E.pages + 1 + D.research * 2 : E.pages;
     const toRead = pool.filter(x => !x.tried).slice(0, want);
     await Promise.all(toRead.map(async x => {
       x.tried = true;
@@ -1581,8 +1864,14 @@ async function runResearch(question, ctx, deep){
   if (!E.review && !deep) return askLong({messages:msgs, effort, signal, maxTokens:ctx.maxTokens, onToken:ctx.onToken, onReason:ctx.onReason, onContinue:ctx.onContinue, onCut:ctx.onCut});
   const draft = await askLong({messages:msgs, effort, signal, maxTokens:ctx.maxTokens, onReason:ctx.onReason,
     onToken:draftWatcher(ctx, 'نسخه‌ی اول'), onContinue:ctx.onContinue, onCut:ctx.onCut});
+  const srcInstr = '\nهر ادعا رو با منابع چک کن و شماره‌ی منبع‌ها رو نگه دار.';
+  if (deep){
+    const rounds = D.reviews - (E === EFFORT.fast ? 1 : 0);
+    if (rounds <= 0) return draft;
+    return deepReview(ctx, msgs, draft, {effort, signal, maxTokens:ctx.maxTokens, onContinue:ctx.onContinue, onCut:ctx.onCut}, rounds, srcInstr);
+  }
   if (E === EFFORT.fast) return draft;
-  return reviewPass(ctx, msgs, draft, effort, '\nهر ادعا رو با منابع چک کن و شماره‌ی منبع‌ها رو نگه دار.');
+  return reviewPass(ctx, msgs, draft, effort, srcInstr);
 }
 function am_note(ctx, t){ ctx.am.steps.push(t); ctx.paint(true); }
 
@@ -1593,12 +1882,13 @@ async function runCodeCheck(reply, ctx){
   if (!main) return reply;
   ctx.codeToOpen = main;
   const lang = normLang(main.lang);
-  if (!['html','javascript','python'].includes(lang) || E.fix === 0) return reply;
+  const maxFix = E.fix + (ctx.D ? ctx.D.fix : 0);
+  if (!['html','javascript','python'].includes(lang) || maxFix === 0) return reply;
   const label = {html:'صفحه‌ی HTML', javascript:'JavaScript', python:'Python'}[lang];
   ctx.step(`🧪 اجرای واقعی کد (${label}) برای تست...`);
   let r = await Runner.test(main.code, lang, s => ctx.stage(s));
   let n = 0;
-  while (!r.ok && !r.infra && n < E.fix){
+  while (!r.ok && !r.infra && n < maxFix){
     if (ctx.signal.aborted) throw new DOMException('aborted', 'AbortError');
     const errs = (r.errors || [r.error]).filter(Boolean);
     ctx.step('🐞 خطا پیدا شد: ' + String(errs[0]).split('\n').filter(Boolean).slice(-1)[0].slice(0, 140));
@@ -1643,6 +1933,10 @@ function syncPops(){
   document.querySelectorAll('#plusPop [data-mode]').forEach(b => b.classList.toggle('on', !!S[b.dataset.mode]));
   document.querySelectorAll('#plusPop [data-effort]').forEach(b => b.classList.toggle('on', S.effort === b.dataset.effort));
   $('btnDeep').classList.toggle('on', !!S.deep);
+  $('btnDeep').classList.toggle('ultra', S.deep === 'ultra');
+  document.querySelector('.inwrap').classList.toggle('ultra', S.deep === 'ultra');
+  $('deepLbl').textContent = !S.deep || S.deep === 'normal' ? 'تفکر عمیق' : S.deep === 'ultra' ? 'فوق‌العاده' : D_().label;
+  document.querySelectorAll('#deepPop [data-deep]').forEach(b => b.classList.toggle('on', (S.deep || 'off') === b.dataset.deep));
   const chips = [];
   if (S.search) chips.push(['search', '🌐 جستجوی وب']);
   if (S.code) chips.push(['code', '💻 کدنویسی + بوم']);
@@ -1655,11 +1949,13 @@ function syncPops(){
   $('input').placeholder = S.search ? 'چی رو تو وب بگردم؟' : S.code ? 'چی برات بسازم؟' : S.deep ? 'یه سوال سخت بپرس...' : 'یه چیزی بگو...';
 }
 $('btnPlus').onclick = e => { e.stopPropagation(); togglePop('plusPop'); };
-$('btnDeep').onclick = e => {
+$('btnDeep').onclick = e => { e.stopPropagation(); togglePop('deepPop'); };
+document.querySelectorAll('#deepPop [data-deep]').forEach(b => b.onclick = e => {
   e.stopPropagation();
-  setMode('deep', !S.deep);
-  toast(S.deep ? '🧠 تفکر عمیق روشن شد — اول فکر و نقشه، بعد جواب و بازبینی' : 'تفکر عمیق خاموش شد');
-};
+  const v = b.dataset.deep === 'off' ? false : b.dataset.deep;
+  setMode('deep', v); closePops();
+  toast(!v ? 'تفکر عمیق خاموش شد' : v === 'ultra' ? '🌌 فوق‌العاده زیاد: سه نسخه، داوری، ترکیب و سه دور نقد — کندتر ولی بهترین کیفیت' : D_().icon + ' تفکر عمیق: ' + D_().label, 3500);
+});
 document.querySelectorAll('#plusPop [data-mode]').forEach(b => b.onclick = e => {
   e.stopPropagation();
   const m = b.dataset.mode; setMode(m, !S[m]);
@@ -1688,20 +1984,48 @@ $('cvCode').addEventListener('keydown', e => {
 });
 
 /* model picker */
-// curated list: the free keyless model + Gemini 3.5 Flash Lite + the strongest model of Claude's free plan + 5 others.
-// Everything except the free model is served by Pollinations and needs a Pollinations key.
-const CURATED = [
-  {id:'anthropic/claude-sonnet-5.5', title:'Claude Sonnet 5.5', note:'قوی‌ترین مدل پلن رایگان Claude · خیلی قوی در کدنویسی'},
-  {id:'google/gemini-3.5-flash-lite', title:'Gemini 3.5 Flash Lite', note:'جمنای گوگل · خیلی سریع'},
-  {id:'openai/gpt-5.5', title:'GPT-5.5', note:'OpenAI · فکر کردن قدم‌به‌قدم'},
-  {id:'x-ai/grok-4.6', title:'Grok 4.6', note:'xAI · تحقیق و برنامه‌نویسی'},
-  {id:'deepseek/deepseek-v4.1-flash', title:'DeepSeek V4.1 Flash', note:'DeepSeek · کدنویسی و حل مسئله'},
-  {id:'moonshotai/kimi-k3', title:'Kimi K3', note:'Moonshot · پروژه‌های برنامه‌نویسی'},
-  {id:'mistralai/mistral-large-3', title:'Mistral Large 3', note:'Mistral · چندزبانه و نوشتن'}
+// Only models that really answer without the user typing any key:
+//  - the free Pollinations model (always on)
+//  - Claude, Gemini 3.5 Flash Lite and the other top models through a free Puter account (no API key);
+//    they are taken from Puter's live catalog, so only models that exist right now are shown.
+const PUTER_FAMILIES = [
+  {key:'claude-sonnet', re:/claude.*sonnet|sonnet.*claude/, note:'قوی‌ترین مدل پلن رایگان Claude · عالی در کدنویسی و گفتگو'},
+  {key:'gemini-flash-lite', re:/gemini.*flash.?lite/, prefer:/3[.-]5/, note:'جمنای گوگل · خیلی سریع'},
+  {key:'claude-opus', re:/claude.*opus/, note:'قوی‌ترین مدل Claude · سهمیه رو سریع‌تر مصرف می‌کنه'},
+  {key:'gemini-pro', re:/gemini.*\bpro\b|gemini-[\d.-]+-pro/, note:'جمنای گوگل · قوی‌ترین'},
+  {key:'gpt', re:/(^|\/)gpt-\d/, ex:/mini|nano|oss|audio|realtime|image|search|codex|chat-latest|turbo|instruct/, note:'OpenAI'},
+  {key:'grok', re:/grok-\d/, ex:/mini|image|vision|code|fast/, note:'xAI'},
+  {key:'deepseek', re:/deepseek/, ex:/distill|coder/, note:'DeepSeek · کدنویسی و حل مسئله'},
+  {key:'mistral', re:/mistral.*(large|medium)/, note:'Mistral · چندزبانه'},
+  {key:'kimi', re:/kimi/, note:'Moonshot · پروژه‌های برنامه‌نویسی'}
 ];
+const MODEL_JUNK = /preview|exp(erimental)?\b|-exp|thinking|latest|image|audio|tts|embed|realtime|vision|search|guard|safety|moderation|test/;
+function verOf(id){ return (id.replace(/^.*\//, '').match(/\d+/g) || []).map(Number).filter(n => n < 1000); }
+function cmpVer(a, b){ for (let i = 0; i < Math.max(a.length, b.length); i++){ const d = (a[i] ?? -1) - (b[i] ?? -1); if (d) return d; } return 0; }
+function prettyModel(id, name){
+  if (name && name.length < 40 && !/[\/:]/.test(name)) return name;
+  const t = id.replace(/^.*[\/:]/, '').split('-').filter(x => !(/^\d+$/.test(x) && +x >= 1000));
+  const out = [];
+  t.forEach(x => { if (/^\d+$/.test(x) && out.length && /^\d+(\.\d+)*$/.test(out[out.length - 1])) out[out.length - 1] += '.' + x; else out.push(x); });
+  return out.map(x => x === 'gpt' ? 'GPT' : /^\d/.test(x) ? x : x[0].toUpperCase() + x.slice(1)).join(' ').replace(/^GPT /, 'GPT-');
+}
+function pickFamily(list, f){
+  const low = m => m.id.toLowerCase();
+  let c = list.filter(m => f.re.test(low(m)) && !(f.ex && f.ex.test(low(m))));
+  if (f.key !== 'gemini-flash-lite') c = c.filter(m => !/lite/.test(low(m)));
+  if (f.key === 'gemini-pro') c = c.filter(m => !/flash/.test(low(m)));
+  const clean = c.filter(m => !MODEL_JUNK.test(low(m)));
+  if (clean.length) c = clean;
+  if (!c.length) return null;
+  const direct = c.filter(m => !/^[a-z-]+:/.test(m.id));     // provider-native ids before re-sellers like "openrouter:"
+  if (direct.length) c = direct;
+  if (f.prefer){ const pr = c.filter(m => f.prefer.test(low(m))); if (pr.length) c = pr; }
+  c.sort((a, b) => cmpVer(verOf(b.id), verOf(a.id)) || a.id.length - b.id.length);
+  return c[0];
+}
 const Models = {
-  list:[], free:new Set(['openai']), catalog:null,
-  needsKey(id){ return !this.free.has(id); },
+  list:[], free:new Set(['openai']), puterList:[], puterTried:false,
+  needsKey(id){ return !isPuter(id) && !this.free.has(id); },
   async load(){
     const out = [];
     try{
@@ -1710,53 +2034,92 @@ const Models = {
       (Array.isArray(j) ? j : []).filter(m => !m.tier || m.tier === 'anonymous').forEach(m => {
         this.free.add(m.name); (m.aliases || []).forEach(a => this.free.add(a));
         out.push({id:m.name, title:'مدل رایگان · ' + (m.description || m.name).split(',')[0].replace(/\(.*?\)/g,'').trim(),
-          note:'بدون کلید · همیشه در دسترس', vision:!!m.vision, free:true});
+          note:'بدون کلید · بدون ورود · همیشه در دسترس', vision:!!m.vision, free:true});
       });
     }catch(e){}
-    if (!out.length) out.push({id:'openai', title:'مدل رایگان', note:'بدون کلید · همیشه در دسترس', free:true});
-    if (!this.catalog){
-      try{ const r = await fetch('https://gen.pollinations.ai/text/models'); this.catalog = await r.json(); }catch(e){ this.catalog = null; }
-    }
-    CURATED.forEach(c => {
-      const m = Array.isArray(this.catalog) ? this.catalog.find(x => x.name === c.id) : null;
-      if (Array.isArray(this.catalog) && !m) return;           // no longer offered
-      out.push({...c, paid:m ? !!m.paid_only : true, vision:m ? (m.input_modalities || []).includes('image') : true,
-        down:m?.health?.status === 'down'});
+    if (!out.length) out.push({id:'openai', title:'مدل رایگان', note:'بدون کلید · بدون ورود · همیشه در دسترس', free:true});
+    const cat = await Puter.catalog();
+    this.puterTried = true;
+    const seen = new Set();
+    this.puterList = [];
+    PUTER_FAMILIES.forEach(f => {
+      const m = pickFamily(cat, f);
+      if (!m || seen.has(m.id)) return;
+      seen.add(m.id);
+      this.puterList.push({id:'puter:' + m.id, title:prettyModel(m.id, m.name), note:f.note, puter:true,
+        vision:m.vision || /claude|gemini|gpt-[45]|grok-4/i.test(m.id), fam:f.key});
     });
-    this.list = out;
-    if (!S.apiKey && this.needsKey(S.model)){ S.model = out[0].id; saveS(); }
+    this.list = out.concat(this.puterList);
+    if (this.needsKey(S.model) && !S.apiKey){ S.model = out[0].id; saveS(); }
+    if (isPuter(S.model) && cat.length && !this.list.some(m => m.id === S.model)){
+      // the saved model was retired: move to the newest model of the same family
+      const fam = (S.modelFam && this.puterList.find(m => m.fam === S.modelFam)) || null;
+      S.model = fam ? fam.id : out[0].id; saveS();
+    }
     this.label();
-    return out;
+    return this.list;
   },
-  label(){ const m = this.list.find(m => m.id === S.model); $('modelName').textContent = m ? m.title.replace('مدل رایگان · ', 'رایگان · ') : 'مدل رایگان'; },
+  label(){
+    const m = this.list.find(m => m.id === S.model);
+    $('modelName').textContent = m ? m.title.replace('مدل رایگان · ', 'رایگان · ') : isPuter(S.model) ? prettyModel(S.model.slice(6)) : 'مدل رایگان';
+  },
+  async syncPuter(){
+    const st = $('puterState');
+    if (!st) return;
+    const on = Puter.signedIn();
+    st.textContent = on ? '✅ وصلی' : 'هنوز وارد نشدی';
+    $('puterIn').classList.toggle('hidden', on);
+    $('puterOut').classList.toggle('hidden', !on);
+    if (on){ const u = await Puter.user(); if (u && Puter.signedIn()) st.textContent = '✅ وصلی' + (u.username ? ' · ' + u.username : '') + (u.is_temp ? ' (حساب مهمان)' : ''); }
+  },
   render(){
-    const hasKey = !!S.apiKey;
-    $('modelList').innerHTML = this.list.map(m => {
-      const locked = !m.free && !hasKey;
-      const badge = m.free ? '<em class="free">رایگان</em>' : m.paid ? '<em class="lock">🔒 کلید + اعتبار</em>' : '<em class="lock">🔑 کلید</em>';
-      return `<button class="mrow${m.id === S.model ? ' on' : ''}${locked ? ' locked' : ''}" data-id="${esc(m.id)}">
-        <span class="mt"><b>${esc(m.title)}</b>${badge}${m.vision ? '<em class="vis">👁 تصویر</em>' : ''}</span><small>${esc(m.note || '')}${m.down ? ' · الان از دسترس خارجه' : ''}</small></button>`;
+    let html = this.list.map(m => {
+      const badge = m.free ? '<em class="free">رایگان</em>' : m.puter ? '<em class="free">بدون کلید</em>' : '<em class="lock">🔑 کلید شخصی</em>';
+      return `<button class="mrow${m.id === S.model ? ' on' : ''}" data-id="${esc(m.id)}">
+        <span class="mt"><b>${esc(m.title)}</b>${badge}${m.vision ? '<em class="vis">👁 تصویر</em>' : ''}</span><small>${esc(m.note || '')}</small></button>`;
     }).join('');
-    $('modelList').querySelectorAll('.mrow').forEach(b => b.onclick = () => {
+    if (this.puterTried && !this.puterList.length)
+      html += '<div class="mnote">⏳ فهرست Claude و Gemini از Puter دریافت نشد (اینترنت یا در دسترس نبودن Puter). کمی بعد دوباره این صفحه رو باز کن.</div>';
+    else if (!this.puterTried) html += '<div class="mnote">⏳ در حال گرفتن فهرست مدل‌های Claude و Gemini...</div>';
+    $('modelList').innerHTML = html;
+    $('modelList').querySelectorAll('.mrow').forEach(b => b.onclick = async () => {
       const m = this.list.find(x => x.id === b.dataset.id);
-      if (!m.free && !S.apiKey){
-        toast('این مدل از طریق Pollinations ارائه میشه و کلید Pollinations لازم داره' + (m.paid ? ' (با اعتبار)' : '') + '. کلید رو پایین همین صفحه وارد کن.', 5000);
-        $('sKey').focus(); return;
+      if (m.puter && !Puter.signedIn()){
+        toast('یه لحظه... حساب رایگان Puter ساخته میشه (کلید لازم نیست)', 4000);
+        const ok = await Puter.signIn().catch(e => { console.warn(e); return false; });
+        this.syncPuter();
+        if (!ok){ toast('ورود انجام نشد. دوباره امتحان کن؛ تا اون موقع مدل رایگان کار می‌کنه.', 5000); return; }
       }
-      S.model = m.id; saveS(); this.label(); this.render(); toast('مدل: ' + m.title); setTimeout(closeModels, 250);
+      S.model = m.id; S.modelFam = m.fam || null; saveS(); this.label(); this.render(); toast('مدل: ' + m.title); setTimeout(closeModels, 250);
     });
   }
 };
-function openModels(){ $('sKey').value = S.apiKey || ''; Models.render(); $('modelSheet').classList.add('on'); $('modelBg').classList.add('on'); Models.load().then(() => Models.render()); }
+function openModels(){
+  $('sKey').value = S.apiKey || ''; Models.render(); Models.syncPuter();
+  $('modelSheet').classList.add('on'); $('modelBg').classList.add('on');
+  Models.load().then(() => Models.render());
+}
 function closeModels(){ $('modelSheet').classList.remove('on'); $('modelBg').classList.remove('on'); }
 $('btnModel').onclick = openModels;
 $('modelBg').onclick = closeModels;
+$('puterIn').onclick = async () => {
+  $('puterState').textContent = '⏳ در حال ساخت/ورود حساب رایگان...';
+  const ok = await Puter.signIn().catch(e => { console.warn(e); return false; });
+  await Models.syncPuter();
+  toast(ok ? '✅ وصل شدی! حالا Claude و Gemini رو بدون کلید انتخاب کن' : 'ورود انجام نشد؛ دوباره امتحان کن', 4500);
+  if (ok){ localStorage.removeItem('ava.puterModels'); await Models.load(); Models.render(); }
+};
+$('puterOut').onclick = async () => {
+  await Puter.signOut(); if (isPuter(S.model)){ S.model = 'openai'; saveS(); }
+  Models.label(); Models.syncPuter(); Models.render(); toast('از Puter خارج شدی');
+};
 $('saveKey').onclick = async () => {
   S.apiKey = $('sKey').value.trim(); saveS();
   if (!S.apiKey && Models.needsKey(S.model)){ S.model = 'openai'; saveS(); }
-  toast(S.apiKey ? 'کلید ثبت شد؛ حالا می‌تونی مدل‌های قفل رو انتخاب کنی' : 'کلید پاک شد؛ مدل رایگان');
+  toast(S.apiKey ? 'کلید ثبت شد' : 'کلید پاک شد');
   await Models.load(); Models.render();
 };
+if (isPuter(S.model)) Puter.load().catch(() => {});
 Models.load();
 syncPops();
 
