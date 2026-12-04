@@ -178,6 +178,19 @@ header{display:flex;align-items:center;gap:12px;padding:calc(10px + var(--safe-t
 .inwrap{flex:1;position:relative;display:flex;align-items:flex-end;background:var(--bg2);border:1px solid var(--line);border-radius:22px;min-width:0}
 .inwrap:focus-within{border-color:var(--accent)}
 .inwrap #input{border:0;background:transparent;flex:1;min-width:0}
+.effortbtn.on{background:linear-gradient(135deg,#7c5cff,#22d3ee);color:#fff;border-color:transparent}
+.effrow{display:flex;gap:6px;padding:4px 6px 6px}
+.effrow button{flex:1;flex-direction:column;gap:2px;padding:8px 4px;text-align:center;border:1px solid var(--line);border-radius:12px}
+.effrow button .ic{width:auto;font-size:18px}
+.effrow button b{font-size:13px}
+.effrow button small{font-size:10.5px}
+.effrow button.on{border-color:var(--accent);background:#7c5cff26}
+.pop .ph small{color:var(--muted);font-size:11px}
+.cutnote{margin-top:8px;padding:8px 10px;border-radius:10px;background:#fbbf2418;border:1px solid #fbbf2455;font-size:13px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.cutnote button{background:var(--accent);color:#fff;border-radius:8px;padding:4px 10px;font-size:13px}
+.mrow.locked{opacity:.75}
+.mrow em.lock{background:#fbbf2426;color:#fbbf24}
+.mrow em.vis{background:#22d3ee22;color:var(--accent2)}
 .effortbtn{flex:none;margin:6px 4px 6px 6px;padding:5px 9px;border-radius:999px;background:#ffffff10;border:1px solid var(--line);font-size:12px;
   display:flex;align-items:center;gap:4px;color:var(--muted)}
 .iconbtn.plus{border-radius:50%;width:46px;height:46px}
@@ -189,7 +202,6 @@ header{display:flex;align-items:center;gap:12px;padding:calc(10px + var(--safe-t
 .pop{position:absolute;bottom:calc(74px + var(--safe-b));right:10px;z-index:40;background:var(--bg2);border:1px solid var(--line);border-radius:18px;
   padding:6px;width:min(340px,calc(100% - 20px));box-shadow:0 12px 40px #000a;display:none;animation:pop .18s ease}
 .pop.on{display:block}
-#effortPop{right:auto;left:60px;width:min(300px,calc(100% - 70px))}
 .pop .ph{font-size:12.5px;color:var(--muted);padding:6px 10px 2px}
 .pop button{display:flex;align-items:center;gap:10px;width:100%;text-align:right;padding:10px;border-radius:12px}
 .pop button:active,.pop button:hover{background:#ffffff0c}
@@ -292,18 +304,18 @@ a.cite{display:inline-grid;place-items:center;min-width:18px;height:18px;padding
   <div class="attach-prev" id="attachPrev"><img id="attachImg" alt=""><button id="attachDel">حذف عکس</button></div>
   <div class="pop" id="plusPop">
     <button data-mode="search"><span class="ic">🌐</span><span><b>جستجوی وب</b><small>واقعاً تو اینترنت می‌گرده، صفحه‌ها رو می‌خونه و با منبع جواب میده</small></span><i class="chk"></i></button>
-    <button data-mode="deep"><span class="ic">🧠</span><span><b>تفکر عمیق + جستجوی وب</b><small>چند دور جستجو، خوندن منابع زیاد، فکر کردن و بازبینی</small></span><i class="chk"></i></button>
     <button data-mode="code"><span class="ic">💻</span><span><b>کدنویسی + بوم</b><small>کد کامل می‌نویسه، واقعاً اجراش می‌کنه، تست و رفع خطا</small></span><i class="chk"></i></button>
+    <hr>
+    <div class="ph">میزان تلاش <small>(با «تفکر عمیق» هم ترکیب میشه)</small></div>
+    <div class="effrow">
+      <button data-effort="fast"><span class="ic">⚡</span><b>فوری</b><small>سریع‌ترین</small></button>
+      <button data-effort="medium"><span class="ic">⚖️</span><b>متوسط</b><small>تست یک‌باره کد</small></button>
+      <button data-effort="high"><span class="ic">🔥</span><b>بالا</b><small>بازبینی + رفع کامل خطا</small></button>
+    </div>
     <hr>
     <button id="pPhoto"><span class="ic">🖼️</span><span><b>عکس از گالری</b></span></button>
     <button id="pCamera"><span class="ic">📷</span><span><b>دوربین</b></span></button>
     <button id="pCanvas"><span class="ic">🧩</span><span><b>بوم خالی</b><small>خودت کد بنویس و اجرا کن</small></span></button>
-  </div>
-  <div class="pop" id="effortPop">
-    <div class="ph">میزان تلاش</div>
-    <button data-effort="fast"><span class="ic">⚡</span><span><b>فوری</b><small>سریع‌ترین جواب</small></span><i class="chk"></i></button>
-    <button data-effort="medium"><span class="ic">⚖️</span><span><b>متوسط</b><small>فکر می‌کنه؛ کد رو یک بار اجرا و تست می‌کنه</small></span><i class="chk"></i></button>
-    <button data-effort="high"><span class="ic">🧠</span><span><b>بالا</b><small>عمیق فکر می‌کنه، جواب رو بازبینی می‌کنه، کد رو تا رفع کامل خطا تست می‌کنه</small></span><i class="chk"></i></button>
   </div>
   <div class="composer">
     <button class="iconbtn plus" id="btnPlus" title="گزینه‌ها">
@@ -312,7 +324,7 @@ a.cite{display:inline-grid;place-items:center;min-width:18px;height:18px;padding
     <input type="file" id="fileIn" accept="image/*" class="hidden">
     <div class="inwrap">
       <textarea id="input" rows="1" placeholder="یه چیزی بگو..."></textarea>
-      <button class="effortbtn" id="btnEffort"><span id="effortIc">⚖️</span><span id="effortTx">متوسط</span></button>
+      <button class="effortbtn" id="btnDeep" title="تفکر عمیق"><span>🧠</span><span>تفکر عمیق</span></button>
     </div>
     <button class="iconbtn" id="btnMic" title="تایپ صوتی">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2M12 19v4"/></svg>
@@ -375,8 +387,8 @@ a.cite{display:inline-grid;place-items:center;min-width:18px;height:18px;padding
   <h3>انتخاب مدل</h3>
   <div id="modelList"></div>
   <div class="sec" style="margin-top:12px">
-    <h4>مدل‌های قوی‌تر (اختیاری)</h4>
-    <div style="font-size:13px;color:var(--muted);line-height:1.9">بدون کلید، فقط مدل رایگان در دسترسه. اگه یه کلید Pollinations داشته باشی (از enter.pollinations.ai)، مدل‌های قوی‌تر مثل GPT-5.5، Grok، Kimi و DeepSeek اینجا باز میشن.</div>
+    <h4>کلید Pollinations (اختیاری)</h4>
+    <div style="font-size:13px;color:var(--muted);line-height:1.9">مدل رایگان بدون کلید کار می‌کنه. بقیه‌ی مدل‌ها (Claude، Gemini، GPT، Grok، DeepSeek، Kimi، Mistral) از طریق Pollinations ارائه میشن و کلید Pollinations لازم دارن (از enter.pollinations.ai). «🔒 کلید + اعتبار» یعنی اعتبار پولی هم لازمه. اشتراک claude.ai یا Gemini خودت اینجا قابل استفاده نیست.</div>
     <div class="row"><input type="text" id="sKey" dir="ltr" placeholder="کلید اختیاری (sk_... یا pk_...)" style="max-width:100%;flex:1"><button class="btn" id="saveKey">ثبت</button></div>
   </div>
 </div>
@@ -471,6 +483,7 @@ const DEF = {
   search:false, deep:false, code:false
 };
 let S = Object.assign({}, DEF, safeJSON(localStorage.getItem('ava.s')) || {});
+if (!S.v3){ S.v3 = true; if (S.deep){ S.search = true; } localStorage.setItem('ava.s', JSON.stringify(S)); }
 if (!S.v2){ S.v2 = true; S.readAloud = true; S.engine = 'auto'; localStorage.setItem('ava.s', JSON.stringify(S)); }
 let history = safeJSON(localStorage.getItem('ava.h')) || [];
 function safeJSON(t){ try{ return JSON.parse(t); }catch(e){ return null; } }
@@ -478,7 +491,7 @@ function saveS(){ localStorage.setItem('ava.s', JSON.stringify(S)); }
 function saveH(){
   // keep the last 60 messages, drop big images from storage
   history = history.slice(-60);
-  const slim = history.map(m => ({role:m.role, text:m.text, thumb:m.thumb||null, t:m.t, steps:m.steps, summary:m.summary, sources:m.sources, modes:m.modes}));
+  const slim = history.map(m => ({role:m.role, text:m.text, thumb:m.thumb||null, t:m.t, steps:m.steps, summary:m.summary, sources:m.sources, modes:m.modes, cut:m.cut}));
   try{ localStorage.setItem('ava.h', JSON.stringify(slim)); }
   catch(e){ localStorage.setItem('ava.h', JSON.stringify(slim.map(m=>({...m, thumb:null})))); }
 }
@@ -545,40 +558,61 @@ function stripImages(msgs){
     : m);
 }
 
-async function askAI({live=false, onToken=null, onReason=null, signal=null, messages=null, effort=null, model=null, json=false} = {}){
+const AI_FIRST_BYTE_MS = 180000;   // reasoning models can think a long time before the first byte
+const AI_IDLE_MS = 90000;          // no data for this long mid-answer = the connection is dead
+async function askAI({live=false, onToken=null, onReason=null, signal=null, messages=null, effort=null, model=null, json=false, maxTokens=null, meta=null} = {}){
   const useKey = !!(S.apiKey && S.apiKey.trim());
   const url = useKey ? KEY_URL : (S.endpoint || FREE_URL);
   const headers = {'Content-Type':'application/json'};
   if (useKey) headers.Authorization = 'Bearer ' + S.apiKey.trim();
-  const body = {model:model || S.model || 'openai', messages:messages || buildMessages(live), stream:!!onToken};
+  const mdl = model || S.model || 'openai';
+  const body = {model:(!useKey && Models.needsKey(mdl)) ? 'openai' : mdl, messages:messages || buildMessages(live), stream:true};
   if (!useKey){ body.private = true; body.referrer = 'ava-app'; }
   if (effort) body.reasoning_effort = effort;
   if (json) body.response_format = {type:'json_object'};
+  if (maxTokens) body.max_tokens = maxTokens;
+  meta = meta || {};
+  meta.truncated = false; meta.finish = null;
   let lastErr;
-  for (let attempt = 0; attempt < 5; attempt++){
+  for (let attempt = 0; attempt < 6; attempt++){
+    if (signal?.aborted) throw new DOMException('aborted', 'AbortError');
+    // our own controller: aborts on user cancel OR when the connection goes silent
+    const ac = new AbortController();
+    const onUserAbort = () => ac.abort();
+    signal?.addEventListener('abort', onUserAbort);
+    let dog = setTimeout(() => ac.abort(), AI_FIRST_BYTE_MS);
+    const feed = () => { clearTimeout(dog); dog = setTimeout(() => ac.abort(), AI_IDLE_MS); };
+    let partial = '';
     try{
-      const res = await fetch(url, {method:'POST', headers, body:JSON.stringify(body), signal});
-      if (res.status === 429 || res.status >= 500){ lastErr = new Error('busy '+res.status); await sleep(2000 * (attempt + 1)); continue; }
+      const res = await fetch(url, {method:'POST', headers, body:JSON.stringify(body), signal:ac.signal});
+      feed();
+      if (res.status === 429 || res.status >= 500){ lastErr = new Error('busy '+res.status); await sleep(Math.min(20000, 2500 * (attempt + 1))); continue; }
       if (!res.ok){
         const errText = (await res.text().catch(()=>'')).slice(0, 300);
         console.warn('AI http', res.status, errText);
         // peel off optional extras one by one before giving up
+        if (body.max_tokens){ delete body.max_tokens; continue; }
         if (body.response_format){ delete body.response_format; continue; }
         if (body.reasoning_effort){ delete body.reasoning_effort; continue; }
         if (hasImage(body.messages)){ body.messages = stripImages(body.messages); continue; }
         if (body.model !== 'openai' && !useKey){ body.model = 'openai'; continue; }
         if (res.status === 401 || res.status === 402 || res.status === 403){
-          throw Object.assign(new Error('auth'), {userMsg: useKey ? 'کلید Pollinations قبول نشد یا اعتبارش تموم شده. از تنظیمات ← پیشرفته پاکش کن تا مدل رایگان استفاده بشه.' : null});
+          throw Object.assign(new Error('auth'), {userMsg: useKey ? 'کلید Pollinations قبول نشد یا اعتبارش برای این مدل کافی نیست. یه مدل دیگه انتخاب کن یا کلید رو از بخش مدل‌ها پاک کن تا مدل رایگان استفاده بشه.' : null});
         }
         throw new Error('http ' + res.status);
       }
       const ct = res.headers.get('content-type') || '';
-      if (body.stream && ct.includes('event-stream') && res.body){
-        return await readStream(res, onToken, onReason);
+      if (ct.includes('event-stream') && res.body){
+        const out = await readStream(res, (d, full) => { partial = full; onToken && onToken(d, full); }, onReason, feed);
+        meta.finish = out.finish;
+        meta.truncated = out.finish === 'length' || !out.done;
+        return out.text;
       }
       const raw = await res.text();
       const j = safeJSON(raw);
       const msg = j?.choices?.[0]?.message;
+      meta.finish = j?.choices?.[0]?.finish_reason || null;
+      meta.truncated = meta.finish === 'length';
       const reason = msg?.reasoning_content || msg?.reasoning;
       if (reason && onReason) onReason(String(reason));
       const text = j ? (msg?.content ?? j.content ?? j.text ?? raw) : raw;
@@ -586,39 +620,87 @@ async function askAI({live=false, onToken=null, onReason=null, signal=null, mess
       if (onToken) onToken(clean, clean);
       return clean;
     }catch(e){
-      if (e.name === 'AbortError' || e.userMsg) throw e;
+      if (signal?.aborted) throw new DOMException('aborted', 'AbortError');
+      if (e.userMsg) throw e;
+      // the connection broke in the middle of the answer: keep what we have, the caller continues from there
+      if (partial.trim().length > 20){ meta.truncated = true; meta.finish = 'cut'; return cleanReply(partial); }
       lastErr = e;
-      if (body.stream){ body.stream = false; }   // fall back to plain mode
-      await sleep(1000);
+      await sleep(Math.min(15000, 1500 * (attempt + 1)));
+    }finally{
+      clearTimeout(dog);
+      signal?.removeEventListener('abort', onUserAbort);
     }
   }
   throw lastErr || new Error('failed');
 }
 
-async function readStream(res, onToken, onReason){
+async function readStream(res, onToken, onReason, feed){
   const reader = res.body.getReader();
   const dec = new TextDecoder();
-  let buf = '', full = '', reason = '';
+  let buf = '', full = '', reason = '', finish = null, done = false;
   for(;;){
-    const {done, value} = await reader.read();
-    if (done) break;
-    buf += dec.decode(value, {stream:true});
+    const r0 = await reader.read();
+    if (r0.done) break;
+    feed && feed();
+    buf += dec.decode(r0.value, {stream:true});
     let idx;
     while ((idx = buf.indexOf('\n')) >= 0){
       const line = buf.slice(0, idx).trim(); buf = buf.slice(idx + 1);
       if (!line.startsWith('data:')) continue;
       const data = line.slice(5).trim();
-      if (data === '[DONE]') continue;
+      if (data === '[DONE]'){ done = true; continue; }
       const j = safeJSON(data);
-      const delta = j?.choices?.[0]?.delta || {};
+      const ch = j?.choices?.[0];
+      if (ch?.finish_reason){ finish = ch.finish_reason; done = true; }
+      const delta = ch?.delta || {};
       const r = delta.reasoning_content || delta.reasoning;
       if (r && onReason){ reason += r; onReason(reason); }
       const d = delta.content;
       if (d){ full += d; onToken && onToken(d, full); }
     }
   }
-  if (!full) throw new Error('empty stream');
-  return cleanReply(full);
+  if (!full && !done) throw new Error('empty stream');
+  return {text:cleanReply(full), finish, done};
+}
+
+/* Long answers (code!) can be cut by the length limit or a dropped connection.
+   askLong keeps asking the model to continue exactly where it stopped and stitches the parts together. */
+const CONTINUE_MSG = 'جوابت وسط کار قطع شد. دقیقاً از همون کاراکتری که قطع شد ادامه بده. هیچ چیزی رو تکرار نکن، مقدمه یا توضیح اضافه ننویس. اگه وسط یک بلوک کد بودی، ``` رو دوباره باز نکن و همون کد رو مستقیم ادامه بده.';
+function joinCont(a, b){
+  if (!a) return b;
+  // the model sometimes re-opens the code fence: drop it when we are still inside one
+  if (((a.match(/```/g) || []).length % 2) && /^\s*```[\w+#.-]*\s*\n/.test(b)) b = b.replace(/^\s*```[\w+#.-]*\s*\n/, '');
+  // remove overlap (the model repeats the last few lines)
+  const tail = a.slice(-400);
+  for (let n = Math.min(tail.length, b.length); n >= 12; n--){
+    if (tail.endsWith(b.slice(0, n))) return a + b.slice(n);
+  }
+  const lastLine = a.slice(a.lastIndexOf('\n') + 1);
+  if (lastLine.trim().length > 8 && b.startsWith(lastLine)) return a + b.slice(lastLine.length);
+  return a + b;
+}
+async function askLong(opts){
+  const base = opts.messages || buildMessages(!!opts.live);
+  let full = '';
+  const meta = {};
+  for (let part = 0; part < 6; part++){
+    const msgs = part ? [...base, {role:'assistant', content:full}, {role:'user', content:CONTINUE_MSG}] : base;
+    const prev = full;
+    let text;
+    try{
+      text = await askAI({...opts, messages:msgs, meta, onToken:opts.onToken ? (d, f) => opts.onToken(d, joinCont(prev, f)) : null});
+    }catch(e){
+      if (e.name === 'AbortError' || !full) throw e;
+      opts.onCut && opts.onCut(full);
+      return full;   // give back what we have instead of losing it
+    }
+    full = joinCont(prev, text);
+    const openFence = ((full.match(/```/g) || []).length % 2) === 1;
+    if (!meta.truncated && !openFence) break;
+    if (part === 5){ opts.onCut && opts.onCut(full); break; }
+    opts.onContinue && opts.onContinue(part + 1);
+  }
+  return full;
 }
 
 function cleanReply(t){
@@ -944,14 +1026,16 @@ function fillBubble(b, m){
     if (m.sources?.length && !m.thinking){
       html += `<div class="srcs">` + m.sources.map((s, i) => `<a class="src" href="${esc(s.url)}" target="_blank" rel="noopener"><b>${i+1}</b><span>${esc(s.title || domainOf(s.url))}</span><small>${esc(domainOf(s.url))}</small></a>`).join('') + `</div>`;
     }
+    if (m.cut && !m.thinking) html += `<div class="cutnote">⚠️ این جواب کامل نشد (ارتباط قطع شد). <button data-a="cont">▶ ادامه بده</button></div>`;
     if (m.text && !m.thinking) html += `<div class="tools"><button data-a="say">🔊 بخون</button><button data-a="copy">📋 کپی</button></div>`;
   } else {
     if (m.modes) html += `<div class="umodes">${esc(m.modes)}</div>`;
     html += '<p>' + esc(m.text || '').replace(/\n/g,'<br>') + '</p>';
   }
   b.innerHTML = html;
-  b.querySelectorAll('.tools button').forEach(btn => btn.onclick = () => {
+  b.querySelectorAll('.tools button, .cutnote button').forEach(btn => btn.onclick = () => {
     if (btn.dataset.a === 'say') TTS.speak(m.text);
+    else if (btn.dataset.a === 'cont') window.__continue();
     else copyText(m.text);
   });
   const codes = extractCode(m.text || '');
@@ -984,9 +1068,9 @@ const pickErr = () => FRIENDLY_ERR[Math.floor(Math.random()*FRIENDLY_ERR.length)
 
 /* ---------------- effort levels ---------------- */
 const EFFORT = {
-  fast:  {label:'فوری',  icon:'⚡', desc:'سریع‌ترین جواب، بدون مرحله‌ی اضافه', reasoning:'low',    queries:1, pages:2, rounds:1, review:false, fix:0},
+  fast:  {label:'فوری',  icon:'⚡', desc:'سریع‌ترین جواب', reasoning:'low',    queries:1, pages:2, rounds:1, review:false, fix:0},
   medium:{label:'متوسط', icon:'⚖️', desc:'فکر می‌کنه، کد رو یک بار اجرا و تست می‌کنه', reasoning:'medium', queries:2, pages:3, rounds:2, review:false, fix:1},
-  high:  {label:'بالا',  icon:'🧠', desc:'عمیق فکر می‌کنه، جواب رو بازبینی می‌کنه، کد رو تا رفع کامل خطا تست می‌کنه', reasoning:'high', queries:3, pages:5, rounds:3, review:true, fix:3}
+  high:  {label:'بالا',  icon:'🔥', desc:'عمیق فکر می‌کنه، جواب رو بازبینی می‌کنه، کد رو تا رفع کامل خطا تست می‌کنه', reasoning:'high', queries:3, pages:5, rounds:3, review:true, fix:3}
 };
 const E_ = () => EFFORT[S.effort] || EFFORT.medium;
 
@@ -1282,11 +1366,17 @@ function todayStr(){ return new Date().toLocaleDateString('fa-IR', {year:'numeri
 let pendingImg = null, busy = false, chatAbort = null;
 function modeLabel(){
   const m = [];
-  if (S.deep) m.push('🧠 تفکر عمیق + جستجو'); else if (S.search) m.push('🌐 جستجوی وب');
+  if (S.deep) m.push('🧠 تفکر عمیق');
+  if (S.search) m.push('🌐 جستجوی وب');
   if (S.code) m.push('💻 کدنویسی');
-  m.push(E_().icon + ' ' + E_().label);
+  m.push(E_().icon + ' تلاش ' + E_().label);
   return m.join(' · ');
 }
+const PLAN_SYS = `You are the private "deep thinking" stage of an assistant. Think carefully and step by step about the user's latest message before anyone answers it.
+Write a concise private plan (max ~250 words, in the user's language): what is really being asked, key facts and constraints, the best approach, pitfalls and edge cases, and the structure of an excellent final answer.
+If code is requested: the architecture, components, data flow, tricky parts and how to make it work on the first run.
+Do NOT write the final answer or the full code here.`;
+const CRITIQUE_SYS = `You are a strict expert reviewer. List concrete problems in the draft answer below: factual errors, wrong logic, bugs, missing requirements, unclear parts, weak structure. Be specific and short (bullet points, max ~200 words, user's language). If it is already excellent, say "OK".`;
 async function send(textArg, spoken){
   const input = $('input');
   const text = (textArg ?? input.value).trim();
@@ -1304,55 +1394,117 @@ async function send(textArg, spoken){
   addBubble(um);
   const am = {role:'ai', text:'', t:Date.now(), steps:[], thinking:true};
   const b = addBubble(am);
-  busy = true; setStatus(S.search || S.deep ? 'داره تو وب می‌گرده...' : 'داره فکر می‌کنه...');
+  busy = true; setStatus(S.search ? 'داره تو وب می‌گرده...' : S.deep ? 'داره عمیق فکر می‌کنه...' : 'داره فکر می‌کنه...');
+  NATIVE?.keepScreenOn?.(true);     // a sleeping screen can pause the app and kill a long answer
   chatAbort = new AbortController();
   const started = Date.now();
   let painted = 0;
   const ctx = {
-    am, b, E:E_(), signal:chatAbort.signal,
+    am, b, E:E_(), signal:chatAbort.signal, maxTokens: S.code ? 32000 : null,
     paint(force){ const now = Date.now(); if (force || now - painted > 80){ painted = now; fillBubble(b, am); scrollDown(); } },
     step(t){ am.steps.push(t); am.stage = t; this.paint(true); },
     stage(t){ am.stage = t; this.paint(true); },
     onToken(d, full){ am.text = full; ctx.paint(); },
-    onReason(r){ am.reason = r; ctx.paint(); }
+    onReason(r){ am.reason = r; ctx.paint(); },
+    onContinue(n){ ctx.step(`⏩ جواب طولانی بود و قطع شد؛ ادامه‌ش رو می‌گیرم (بخش ${n + 1})`); },
+    onCut(){ am.cut = true; }
   };
   try{
     let reply;
-    if (S.deep || S.search) reply = await runResearch(text, ctx, S.deep);
+    if (S.search) reply = await runResearch(text, ctx, S.deep);
+    else if (S.deep) reply = await runDeep(ctx);
     else reply = await runChat(ctx);
     if (S.code) reply = await runCodeCheck(reply, ctx);
     am.text = reply;
     am.thinking = false;
     const secs = Math.max(1, Math.round((Date.now() - started) / 1000));
-    am.summary = `${secs} ثانیه فکر کرد` + (am.sources?.length ? ` · ${am.sources.length} منبع` : '') + (am.steps.length ? ` · ${am.steps.length} مرحله` : '');
+    const dur = secs >= 60 ? `${Math.floor(secs / 60)} دقیقه و ${secs % 60} ثانیه` : `${secs} ثانیه`;
+    am.summary = `${dur} فکر کرد` + (am.sources?.length ? ` · ${am.sources.length} منبع` : '') + (am.steps.length ? ` · ${am.steps.length} مرحله` : '');
     if (!am.steps.length && !am.reason) delete am.steps;
     fillBubble(b, am);
     history.push(am);
     if ((S.readAloud || spoken) && !S.code) TTS.speak(reply);
     if (S.code && ctx.codeToOpen) Canvas.open(ctx.codeToOpen);
   }catch(e){
-    if (e.name === 'AbortError'){ b.parentElement.remove(); }
-    else { console.warn(e); am.thinking = false; am.text = e.userMsg || pickErr(); fillBubble(b, am); history.push(am); }
+    if (e.name === 'AbortError'){ if (am.text) { am.thinking = false; am.cut = true; fillBubble(b, am); history.push(am); } else b.parentElement.remove(); }
+    else {
+      console.warn(e);
+      am.thinking = false;
+      if (am.text && am.text.length > 40){ am.cut = true; }      // keep the partial answer, offer to continue
+      else am.text = e.userMsg || pickErr();
+      fillBubble(b, am); history.push(am);
+    }
   }finally{
     delete um.img;   // keep only the thumbnail in memory
     busy = false; setStatus('آنلاین'); saveH(); scrollDown();
+    if (!live.on) NATIVE?.keepScreenOn?.(false);
   }
 }
+window.__continue = () => send('ادامه بده؛ دقیقاً از همون جایی که قطع شد، بدون تکرار.');
 
+function sysFor(extra){ return systemPrompt(false) + (S.code ? CODE_SYS : '') + (extra || ''); }
+// streams a draft into the bubble so the user sees it is working, and shows its size
+function draftWatcher(ctx, label){
+  let last = 0;
+  return (d, full) => {
+    ctx.am.text = full;
+    const now = Date.now();
+    if (now - last > 400){ last = now; ctx.am.stage = `${label} (${full.length.toLocaleString('fa-IR')} کاراکتر)`; }
+    ctx.paint();
+  };
+}
+async function reviewPass(ctx, msgs, draft, effort, extraInstr){
+  ctx.step(S.code ? '🧐 بازبینی دقیق کد، پیدا کردن باگ‌ها و بهتر کردنش' : '🧐 بازبینی جواب، پیدا کردن اشتباه‌ها و کامل‌تر کردنش');
+  let critique = '';
+  if (ctx.E === EFFORT.high){
+    try{
+      critique = await askAI({signal:ctx.signal, effort:'medium', messages:[
+        {role:'system', content:CRITIQUE_SYS},
+        {role:'user', content:'User request:\n' + (history.filter(m => m.role === 'user').slice(-1)[0]?.text || '') + '\n\nDraft answer:\n' + draft}]});
+      if (critique && !/^\s*ok\.?\s*$/i.test(critique)) ctx.step('📝 ایرادهایی که پیدا کردم:\n' + critique.trim().slice(0, 700));
+    }catch(e){ if (e.name === 'AbortError') throw e; }
+  }
+  const instr = REVIEW_INSTR + (critique ? '\n\nاین ایرادها پیدا شده، همه رو برطرف کن:\n' + critique : '') + (extraInstr || '');
+  const final = await askLong({messages:[...msgs, {role:'assistant', content:draft}, {role:'user', content:instr}],
+    effort, signal:ctx.signal, maxTokens:ctx.maxTokens, onToken:ctx.onToken, onContinue:ctx.onContinue, onCut:ctx.onCut});
+  return final && final.length > draft.length * 0.3 ? final : draft;
+}
+
+// normal mode: the effort level decides how much work is done
 async function runChat(ctx){
   const E = ctx.E;
-  const sys = systemPrompt(false) + (S.code ? CODE_SYS : '');
-  const msgs = buildMessages(false, sys);
+  const msgs = buildMessages(false, sysFor());
   if (!E.review){
     if (E.reasoning !== 'low') ctx.stage(S.code ? 'دارم کد رو طراحی می‌کنم...' : 'دارم فکر می‌کنم...');
-    return askAI({messages:msgs, effort:E.reasoning, signal:ctx.signal, onToken:ctx.onToken, onReason:ctx.onReason});
+    return askLong({messages:msgs, effort:E.reasoning, signal:ctx.signal, maxTokens:ctx.maxTokens,
+      onToken:ctx.onToken, onReason:ctx.onReason, onContinue:ctx.onContinue, onCut:ctx.onCut});
   }
-  ctx.step(S.code ? '🧠 طراحی و نوشتن نسخه‌ی اول کد' : '🧠 فکر کردن عمیق و نوشتن جواب اولیه');
-  const draft = await askAI({messages:msgs, effort:'high', signal:ctx.signal, onReason:ctx.onReason});
-  ctx.step(S.code ? '🧐 بازبینی دقیق کد، پیدا کردن باگ‌ها و بهتر کردنش' : '🧐 بازبینی جواب، پیدا کردن اشتباه‌ها و کامل‌تر کردنش');
-  const final = await askAI({messages:[...msgs, {role:'assistant', content:draft}, {role:'user', content:REVIEW_INSTR}],
-    effort:'high', signal:ctx.signal, onToken:ctx.onToken});
-  return final || draft;
+  ctx.step(S.code ? '✍️ نوشتن نسخه‌ی اول کد' : '✍️ نوشتن جواب اولیه');
+  const draft = await askLong({messages:msgs, effort:'high', signal:ctx.signal, maxTokens:ctx.maxTokens, onReason:ctx.onReason,
+    onToken:draftWatcher(ctx, 'نسخه‌ی اول'), onContinue:ctx.onContinue, onCut:ctx.onCut});
+  return reviewPass(ctx, msgs, draft, 'high');
+}
+
+// deep thinking: think and plan first, then write, then (depending on effort) critique and improve
+async function runDeep(ctx){
+  const E = ctx.E;
+  ctx.step('🧠 تفکر عمیق: تحلیل سوال و نقشه کشیدن برای بهترین جواب');
+  let plan = '';
+  try{
+    plan = await askAI({signal:ctx.signal, effort:'high', messages:buildMessages(false, PLAN_SYS + (S.code ? '\nThe user wants code that will be executed for real.' : '')),
+      onToken:(d, full) => { ctx.am.reason = full; ctx.paint(); }, onReason:ctx.onReason});
+    ctx.am.reason = plan;
+  }catch(e){ if (e.name === 'AbortError') throw e; }
+  const msgs = buildMessages(false, sysFor(plan ? `\n\n(نقشه‌ای که قبل از جواب دادن با فکر عمیق کشیدی — ازش استفاده کن ولی اسمی ازش نیار:)\n${plan}` : ''));
+  const effort = E === EFFORT.fast ? 'medium' : 'high';
+  if (E === EFFORT.fast){
+    ctx.step('✍️ نوشتن جواب بر اساس نقشه');
+    return askLong({messages:msgs, effort, signal:ctx.signal, maxTokens:ctx.maxTokens, onToken:ctx.onToken, onContinue:ctx.onContinue, onCut:ctx.onCut});
+  }
+  ctx.step('✍️ نوشتن جواب بر اساس نقشه');
+  const draft = await askLong({messages:msgs, effort, signal:ctx.signal, maxTokens:ctx.maxTokens, onReason:ctx.onReason,
+    onToken:draftWatcher(ctx, 'نسخه‌ی اول'), onContinue:ctx.onContinue, onCut:ctx.onCut});
+  return reviewPass(ctx, msgs, draft, effort);
 }
 
 async function runResearch(question, ctx, deep){
@@ -1380,8 +1532,7 @@ async function runResearch(question, ctx, deep){
       if (signal.aborted) throw new DOMException('aborted', 'AbortError');
       ctx.step(`🔍 جستجو: «${q}»`);
       const res = await Web.search(q);
-      let added = 0;
-      res.forEach(x => { const k = x.url.replace(/[#?].*$/,''); if (!seen.has(k)){ seen.add(k); pool.push(x); added++; } });
+      res.forEach(x => { const k = x.url.replace(/[#?].*$/,''); if (!seen.has(k)){ seen.add(k); pool.push(x); } });
       am_note(ctx, `   ${res.length ? res.length + ' نتیجه پیدا شد' : 'نتیجه‌ای نیومد'}`);
     }
     // 3) open and read the best pages
@@ -1392,7 +1543,7 @@ async function runResearch(question, ctx, deep){
       const t = await Web.read(x).catch(() => '');
       if (t && t.length > 200){ x.content = t; sources.push(x); ctx.step(`📄 خوندم: ${domainOf(x.url)} — ${x.title.slice(0, 50)}`); }
     }));
-    // 4) deep mode: is anything missing?
+    // 4) deep thinking: is anything missing?
     if (deep && r < rounds - 1){
       ctx.step('🤔 بررسی: اطلاعات کافیه یا باید بیشتر بگردم؟');
       try{
@@ -1414,24 +1565,24 @@ async function runResearch(question, ctx, deep){
   let srcBlock = sources.map((s, i) => `[${i+1}] ${s.title}\nURL: ${s.url}\n${s.content}`).join('\n\n');
   if (!sources.length){ ctx.step('⚠️ جستجو نتیجه‌ای نداد؛ از دانسته‌های خودم جواب میدم'); srcBlock = '(هیچ منبعی پیدا نشد)'; }
   else ctx.step(`✍️ نوشتن جواب از روی ${sources.length} منبع`);
-  const sys = systemPrompt(false) + (S.code ? CODE_SYS : '') + `
+  const sys = sysFor(`
 
-الان در حالت «${deep ? 'تفکر عمیق و تحقیق در وب' : 'جستجوی وب'}» هستی و نتیجه‌ی واقعی جستجوی همین الان در وب برات آماده شده (در پیام کاربر).
+الان «جستجوی وب»${deep ? ' همراه با «تفکر عمیق»' : ''} روشنه و نتیجه‌ی واقعی جستجوی همین الان در وب برات آماده شده (در پیام کاربر).
 - جواب رو بر اساس همین منابع بده و چیزی که در منابع نیست رو به عنوان واقعیت نگو. اگه منابع کافی یا هم‌خوان نبودن، صادقانه بگو.
 - بعد از هر ادعای مهم شماره‌ی منبع رو بذار، مثل [1] یا [2].
 - ${deep ? 'جواب کامل، عمیق و ساختارمند بده: جنبه‌های مختلف، مقایسه، عددها و جمع‌بندی.' : 'جواب دقیق، مفید و خوش‌خوان؛ نه خیلی طولانی.'}
 - آخر جواب لیست منابع ننویس؛ خود برنامه نشونشون میده.
-- تاریخ امروز: ${todayStr()}.`;
+- تاریخ امروز: ${todayStr()}.`);
   const msgs = buildMessages(false, sys);
   const last = msgs[msgs.length - 1];
   const add = `\n\n---\nنتایج جستجوی وب (همین الان):\n${srcBlock}`;
   if (Array.isArray(last.content)) last.content[0].text += add; else last.content += add;
   const effort = deep ? 'high' : E.reasoning;
-  if (!E.review) return askAI({messages:msgs, effort, signal, onToken:ctx.onToken, onReason:ctx.onReason});
-  const draft = await askAI({messages:msgs, effort, signal, onReason:ctx.onReason});
-  ctx.step('🧐 تطبیق جواب با منابع و بهتر کردنش');
-  return (await askAI({messages:[...msgs, {role:'assistant', content:draft}, {role:'user', content:REVIEW_INSTR + '\nهر ادعا رو با منابع چک کن و شماره‌ی منبع‌ها رو نگه دار.'}],
-    effort, signal, onToken:ctx.onToken})) || draft;
+  if (!E.review && !deep) return askLong({messages:msgs, effort, signal, maxTokens:ctx.maxTokens, onToken:ctx.onToken, onReason:ctx.onReason, onContinue:ctx.onContinue, onCut:ctx.onCut});
+  const draft = await askLong({messages:msgs, effort, signal, maxTokens:ctx.maxTokens, onReason:ctx.onReason,
+    onToken:draftWatcher(ctx, 'نسخه‌ی اول'), onContinue:ctx.onContinue, onCut:ctx.onCut});
+  if (E === EFFORT.fast) return draft;
+  return reviewPass(ctx, msgs, draft, effort, '\nهر ادعا رو با منابع چک کن و شماره‌ی منبع‌ها رو نگه دار.');
 }
 function am_note(ctx, t){ ctx.am.steps.push(t); ctx.paint(true); }
 
@@ -1452,9 +1603,14 @@ async function runCodeCheck(reply, ctx){
     const errs = (r.errors || [r.error]).filter(Boolean);
     ctx.step('🐞 خطا پیدا شد: ' + String(errs[0]).split('\n').filter(Boolean).slice(-1)[0].slice(0, 140));
     ctx.step(`🛠️ دارم درستش می‌کنم (تلاش ${n + 1})...`);
-    const fixed = await askAI({signal:ctx.signal, effort:E.reasoning, messages:[
-      {role:'system', content:FIX_SYS},
-      {role:'user', content:`Code (${lang}):\n\`\`\`${lang}\n${main.code}\n\`\`\`\n\nRuntime errors:\n${errs.join('\n').slice(0, 3000)}${r.output ? '\n\nOutput before the error:\n' + r.output.slice(-1500) : ''}`}]});
+    let fixed;
+    try{
+      fixed = await askLong({signal:ctx.signal, effort:E.reasoning, maxTokens:ctx.maxTokens, onContinue:ctx.onContinue,
+        onToken:(d, full) => { const now = Date.now(); if (!ctx._fl || now - ctx._fl > 500){ ctx._fl = now; ctx.stage(`🛠️ در حال نوشتن کد درست‌شده (${full.length.toLocaleString('fa-IR')} کاراکتر)`); } },
+        messages:[
+          {role:'system', content:FIX_SYS},
+          {role:'user', content:`Code (${lang}):\n\`\`\`${lang}\n${main.code}\n\`\`\`\n\nRuntime errors:\n${errs.join('\n').slice(0, 3000)}${r.output ? '\n\nOutput before the error:\n' + r.output.slice(-1500) : ''}`}]});
+    }catch(e){ if (e.name === 'AbortError') throw e; ctx.step('⚠️ رفع خطا انجام نشد (ارتباط قطع شد)'); break; }
     const nb = pickRunnable(extractCode(fixed));
     if (!nb || !nb.code.trim()) break;
     const newBlock = '```' + (main.lang || lang) + '\n' + nb.code + '\n```';
@@ -1482,35 +1638,37 @@ $('btnSend').onclick = () => send();
 /* "+" menu, modes and effort */
 function closePops(){ document.querySelectorAll('.pop.on').forEach(p => p.classList.remove('on')); }
 function togglePop(id){ const p = $(id); const on = !p.classList.contains('on'); closePops(); if (on){ syncPops(); p.classList.add('on'); } }
-function setMode(m, on){
-  if (m === 'deep' && on) S.search = false;
-  if (m === 'search' && on) S.deep = false;
-  S[m] = on; saveS(); syncPops();
-}
+function setMode(m, on){ S[m] = on; saveS(); syncPops(); }
 function syncPops(){
   document.querySelectorAll('#plusPop [data-mode]').forEach(b => b.classList.toggle('on', !!S[b.dataset.mode]));
-  document.querySelectorAll('#effortPop [data-effort]').forEach(b => b.classList.toggle('on', S.effort === b.dataset.effort));
-  const E = E_(); $('effortIc').textContent = E.icon; $('effortTx').textContent = E.label;
+  document.querySelectorAll('#plusPop [data-effort]').forEach(b => b.classList.toggle('on', S.effort === b.dataset.effort));
+  $('btnDeep').classList.toggle('on', !!S.deep);
   const chips = [];
-  if (S.deep) chips.push(['deep', '🧠 تفکر عمیق + جستجو']);
-  else if (S.search) chips.push(['search', '🌐 جستجوی وب']);
+  if (S.search) chips.push(['search', '🌐 جستجوی وب']);
   if (S.code) chips.push(['code', '💻 کدنویسی + بوم']);
+  if (S.effort !== 'medium') chips.push(['effort', E_().icon + ' تلاش ' + E_().label]);
   $('modeBar').innerHTML = chips.map(([k, t]) => `<button data-off="${k}">${t} <b>✕</b></button>`).join('');
-  $('modeBar').querySelectorAll('[data-off]').forEach(b => b.onclick = () => setMode(b.dataset.off, false));
-  $('btnPlus').classList.toggle('act', !!(S.search || S.deep || S.code));
-  $('input').placeholder = S.deep ? 'یه سوال بپرس تا عمیق تحقیق کنم...' : S.search ? 'چی رو تو وب بگردم؟' : S.code ? 'چی برات بسازم؟ (مثلاً یه ماشین‌حساب)' : 'یه چیزی بگو...';
+  $('modeBar').querySelectorAll('[data-off]').forEach(b => b.onclick = () => {
+    if (b.dataset.off === 'effort'){ S.effort = 'medium'; saveS(); syncPops(); } else setMode(b.dataset.off, false);
+  });
+  $('btnPlus').classList.toggle('act', !!(S.search || S.code || S.effort !== 'medium'));
+  $('input').placeholder = S.search ? 'چی رو تو وب بگردم؟' : S.code ? 'چی برات بسازم؟' : S.deep ? 'یه سوال سخت بپرس...' : 'یه چیزی بگو...';
 }
 $('btnPlus').onclick = e => { e.stopPropagation(); togglePop('plusPop'); };
-$('btnEffort').onclick = e => { e.stopPropagation(); togglePop('effortPop'); };
+$('btnDeep').onclick = e => {
+  e.stopPropagation();
+  setMode('deep', !S.deep);
+  toast(S.deep ? '🧠 تفکر عمیق روشن شد — اول فکر و نقشه، بعد جواب و بازبینی' : 'تفکر عمیق خاموش شد');
+};
 document.querySelectorAll('#plusPop [data-mode]').forEach(b => b.onclick = e => {
   e.stopPropagation();
   const m = b.dataset.mode; setMode(m, !S[m]);
-  toast(S[m] ? ({search:'جستجوی وب روشن شد 🌐', deep:'تفکر عمیق + جستجو روشن شد 🧠', code:'حالت کدنویسی روشن شد 💻'})[m] : 'خاموش شد');
+  toast(S[m] ? ({search:'جستجوی وب روشن شد 🌐', code:'حالت کدنویسی روشن شد 💻'})[m] : 'خاموش شد');
   if (m === 'search' && S[m] && !Web.native) toast('در نسخه‌ی مرورگر فقط ویکی‌پدیا جستجو میشه؛ برای جستجوی کامل وب از اپ اندروید استفاده کن', 4500);
 });
-document.querySelectorAll('#effortPop [data-effort]').forEach(b => b.onclick = e => {
-  e.stopPropagation(); S.effort = b.dataset.effort; saveS(); syncPops(); closePops();
-  toast('تلاش: ' + E_().icon + ' ' + E_().label);
+document.querySelectorAll('#plusPop [data-effort]').forEach(b => b.onclick = e => {
+  e.stopPropagation(); S.effort = b.dataset.effort; saveS(); syncPops();
+  toast('میزان تلاش: ' + E_().icon + ' ' + E_().label);
 });
 document.addEventListener('click', e => { if (!e.target.closest('.pop')) closePops(); });
 $('pPhoto').onclick = () => { closePops(); $('fileIn').click(); };
@@ -1529,44 +1687,64 @@ $('cvCode').addEventListener('keydown', e => {
   if (e.key === 'Tab'){ e.preventDefault(); const t = e.target, p = t.selectionStart; t.setRangeText('  ', p, t.selectionEnd, 'end'); }
 });
 
-/* model picker: the live list of keyless models, plus stronger ones when a key is set */
-const STRONG = ['openai/gpt-6.2-sol','openai/gpt-5.5','openai/gpt-5.6-sol','openai/gpt-6.1-sol','x-ai/grok-4.6','moonshotai/kimi-k3',
-  'openai/gpt-6-sol','openai/gpt-5.4','z-ai/glm-5.3','mistralai/mistral-large-4','openai/gpt-5.3-codex','deepseek/deepseek-v4.1-flash',
-  'minimax/minimax-m3','nvidia/nemotron-3-ultra','openai/gpt-6.1-terra','openai/gpt-5.4-mini','openai/gpt-6-luna','openai/gpt-5.4-nano','openai/gpt-5-nano'];
+/* model picker */
+// curated list: the free keyless model + Gemini 3.5 Flash Lite + the strongest model of Claude's free plan + 5 others.
+// Everything except the free model is served by Pollinations and needs a Pollinations key.
+const CURATED = [
+  {id:'anthropic/claude-sonnet-5.5', title:'Claude Sonnet 5.5', note:'قوی‌ترین مدل پلن رایگان Claude · خیلی قوی در کدنویسی'},
+  {id:'google/gemini-3.5-flash-lite', title:'Gemini 3.5 Flash Lite', note:'جمنای گوگل · خیلی سریع'},
+  {id:'openai/gpt-5.5', title:'GPT-5.5', note:'OpenAI · فکر کردن قدم‌به‌قدم'},
+  {id:'x-ai/grok-4.6', title:'Grok 4.6', note:'xAI · تحقیق و برنامه‌نویسی'},
+  {id:'deepseek/deepseek-v4.1-flash', title:'DeepSeek V4.1 Flash', note:'DeepSeek · کدنویسی و حل مسئله'},
+  {id:'moonshotai/kimi-k3', title:'Kimi K3', note:'Moonshot · پروژه‌های برنامه‌نویسی'},
+  {id:'mistralai/mistral-large-3', title:'Mistral Large 3', note:'Mistral · چندزبانه و نوشتن'}
+];
 const Models = {
-  list:[],
-  tierOf(i, n){ return i < n * 0.34 ? 'خیلی قوی' : i < n * 0.7 ? 'قوی' : 'سریع'; },
+  list:[], free:new Set(['openai']), catalog:null,
+  needsKey(id){ return !this.free.has(id); },
   async load(){
     const out = [];
     try{
       const r = await fetch('https://text.pollinations.ai/models');
       const j = await r.json();
-      (Array.isArray(j) ? j : []).filter(m => !m.tier || m.tier === 'anonymous').forEach(m => out.push({
-        id:m.name, title:'مدل رایگان ' + (m.description || m.name).split(',')[0].replace(/\(.*?\)/g,'').trim(),
-        desc:'بدون کلید و رایگان' + (m.reasoning ? ' · فکر کردن' : '') + (m.vision ? ' · دیدن تصویر' : ' · تصویر رو نمی‌بینه'),
-        vision:!!m.vision, free:true}));
+      (Array.isArray(j) ? j : []).filter(m => !m.tier || m.tier === 'anonymous').forEach(m => {
+        this.free.add(m.name); (m.aliases || []).forEach(a => this.free.add(a));
+        out.push({id:m.name, title:'مدل رایگان · ' + (m.description || m.name).split(',')[0].replace(/\(.*?\)/g,'').trim(),
+          note:'بدون کلید · همیشه در دسترس', vision:!!m.vision, free:true});
+      });
     }catch(e){}
-    if (!out.length) out.push({id:'openai', title:'مدل رایگان', desc:'بدون کلید و رایگان', free:true});
-    if (S.apiKey){
-      try{
-        const r = await fetch('https://gen.pollinations.ai/text/models');
-        const j = await r.json();
-        const avail = (Array.isArray(j) ? j : []).filter(m => !m.paid_only && m.health?.status !== 'down' && !m.name.startsWith('community/'));
-        const ranked = STRONG.map(id => avail.find(m => m.name === id)).filter(Boolean);
-        ranked.forEach((m, i) => out.push({id:m.name, title:m.title, desc:this.tierOf(i, ranked.length) + ' · ' + (m.input_modalities?.includes('image') ? 'دیدن تصویر · ' : '') + (m.description || '').slice(0, 70),
-          vision:m.input_modalities?.includes('image'), keyed:true, tier:this.tierOf(i, ranked.length)}));
-      }catch(e){}
+    if (!out.length) out.push({id:'openai', title:'مدل رایگان', note:'بدون کلید · همیشه در دسترس', free:true});
+    if (!this.catalog){
+      try{ const r = await fetch('https://gen.pollinations.ai/text/models'); this.catalog = await r.json(); }catch(e){ this.catalog = null; }
     }
+    CURATED.forEach(c => {
+      const m = Array.isArray(this.catalog) ? this.catalog.find(x => x.name === c.id) : null;
+      if (Array.isArray(this.catalog) && !m) return;           // no longer offered
+      out.push({...c, paid:m ? !!m.paid_only : true, vision:m ? (m.input_modalities || []).includes('image') : true,
+        down:m?.health?.status === 'down'});
+    });
     this.list = out;
-    if (!out.some(m => m.id === S.model)) { S.model = out[0].id; saveS(); }
+    if (!S.apiKey && this.needsKey(S.model)){ S.model = out[0].id; saveS(); }
     this.label();
     return out;
   },
-  label(){ const m = this.list.find(m => m.id === S.model); $('modelName').textContent = m ? m.title.replace('مدل رایگان ', 'رایگان · ') : 'مدل رایگان'; },
+  label(){ const m = this.list.find(m => m.id === S.model); $('modelName').textContent = m ? m.title.replace('مدل رایگان · ', 'رایگان · ') : 'مدل رایگان'; },
   render(){
-    $('modelList').innerHTML = this.list.map(m => `<button class="mrow${m.id === S.model ? ' on' : ''}" data-id="${esc(m.id)}">
-      <span class="mt"><b>${esc(m.title)}</b>${m.tier ? `<em>${m.tier}</em>` : m.free ? '<em class="free">رایگان</em>' : ''}</span><small>${esc(m.desc)}</small></button>`).join('');
-    $('modelList').querySelectorAll('.mrow').forEach(b => b.onclick = () => { S.model = b.dataset.id; saveS(); this.label(); this.render(); toast('مدل عوض شد'); setTimeout(closeModels, 250); });
+    const hasKey = !!S.apiKey;
+    $('modelList').innerHTML = this.list.map(m => {
+      const locked = !m.free && !hasKey;
+      const badge = m.free ? '<em class="free">رایگان</em>' : m.paid ? '<em class="lock">🔒 کلید + اعتبار</em>' : '<em class="lock">🔑 کلید</em>';
+      return `<button class="mrow${m.id === S.model ? ' on' : ''}${locked ? ' locked' : ''}" data-id="${esc(m.id)}">
+        <span class="mt"><b>${esc(m.title)}</b>${badge}${m.vision ? '<em class="vis">👁 تصویر</em>' : ''}</span><small>${esc(m.note || '')}${m.down ? ' · الان از دسترس خارجه' : ''}</small></button>`;
+    }).join('');
+    $('modelList').querySelectorAll('.mrow').forEach(b => b.onclick = () => {
+      const m = this.list.find(x => x.id === b.dataset.id);
+      if (!m.free && !S.apiKey){
+        toast('این مدل از طریق Pollinations ارائه میشه و کلید Pollinations لازم داره' + (m.paid ? ' (با اعتبار)' : '') + '. کلید رو پایین همین صفحه وارد کن.', 5000);
+        $('sKey').focus(); return;
+      }
+      S.model = m.id; saveS(); this.label(); this.render(); toast('مدل: ' + m.title); setTimeout(closeModels, 250);
+    });
   }
 };
 function openModels(){ $('sKey').value = S.apiKey || ''; Models.render(); $('modelSheet').classList.add('on'); $('modelBg').classList.add('on'); Models.load().then(() => Models.render()); }
@@ -1575,8 +1753,8 @@ $('btnModel').onclick = openModels;
 $('modelBg').onclick = closeModels;
 $('saveKey').onclick = async () => {
   S.apiKey = $('sKey').value.trim(); saveS();
-  if (!S.apiKey){ S.model = 'openai'; saveS(); }
-  toast(S.apiKey ? 'کلید ثبت شد؛ دارم مدل‌ها رو میارم...' : 'کلید پاک شد؛ مدل رایگان');
+  if (!S.apiKey && Models.needsKey(S.model)){ S.model = 'openai'; saveS(); }
+  toast(S.apiKey ? 'کلید ثبت شد؛ حالا می‌تونی مدل‌های قفل رو انتخاب کنی' : 'کلید پاک شد؛ مدل رایگان');
   await Models.load(); Models.render();
 };
 Models.load();
