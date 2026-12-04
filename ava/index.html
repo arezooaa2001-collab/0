@@ -598,9 +598,85 @@ function stripImages(msgs){
 }
 
 const AI_FIRST_BYTE_MS = 180000;   // reasoning models can think a long time before the first byte
-const AI_IDLE_MS = 90000;          // no data for this long mid-answer = the connection is dead
+const AI_IDLE_MS = 150000;         // no data for this long mid-answer = the connection is dead
+
+/* The keyless free server (text.pollinations.ai) only serves ONE request at a time per phone,
+   at least ~45 s apart, max 100 replies a day, replies of ~1,500 tokens and prompts of ~16,000 characters.
+   Going over answers 402/429 (+ Retry-After) or 413. Those are NOT dropped connections:
+   we queue requests, wait for the next free slot, keep prompts short and continue long answers. */
+const FREE_PROMPT_LIMIT = 14500;
+const FREE_MAX_WAIT_S = 600;
+let aiStatus = null;                 // the running chat shows waits/reconnects here
+const aiSay = t => { try{ aiStatus ? aiStatus(t) : setStatus(t); }catch(e){} };
+let freeChain = Promise.resolve();
+let freeLastStart = 0, freeGap = 0;   // learned from the server's Retry-After, so we don't knock too early
+function freeSlot(){
+  let release; const mine = new Promise(r => release = r);
+  const prev = freeChain; freeChain = prev.then(() => mine);
+  return prev.then(() => release);
+}
+function isFreeCall(model){ return !isPuter(model || S.model) && !(S.apiKey && S.apiKey.trim()); }
+function retryAfterS(res, body){
+  const h = res.headers.get('retry-after');
+  if (h){ const n = Number(h); if (!isNaN(n)) return Math.max(1, Math.ceil(n)); const d = Date.parse(h); if (!isNaN(d)) return Math.max(1, Math.ceil((d - Date.now()) / 1000)); }
+  const j = safeJSON(body || '');
+  const r = j?.retryAfter ?? j?.retry_after ?? j?.error?.retryAfter ?? j?.error?.retry_after;
+  return r ? Math.max(1, Math.ceil(Number(r))) : 45;
+}
+async function waitCountdown(secs, signal, label){
+  const end = Date.now() + secs * 1000;
+  while (Date.now() < end){
+    if (signal?.aborted) throw new DOMException('aborted', 'AbortError');
+    aiSay(`${label} (${Math.ceil((end - Date.now()) / 1000).toLocaleString('fa-IR')} ثانیه)`);
+    await sleep(Math.min(1000, end - Date.now()));
+  }
+}
+async function waitOnline(signal){
+  if (navigator.onLine !== false) return;
+  aiSay('📶 اینترنت قطع شده؛ منتظرم دوباره وصل بشه...');
+  const t0 = Date.now();
+  while (navigator.onLine === false && Date.now() - t0 < 300000){
+    if (signal?.aborted) throw new DOMException('aborted', 'AbortError');
+    await sleep(1000);
+  }
+}
+const msgLen = m => typeof m.content === 'string' ? m.content.length : (m.content || []).reduce((a, c) => a + (c.text || '').length, 0);
+// keeps a request under the free server's prompt limit: drop the oldest turns, then cut the middle of the longest message
+function fitFree(msgs, limit){
+  msgs = stripImages(msgs).map(m => ({...m}));
+  const total = () => msgs.reduce((a, m) => a + msgLen(m), 0);
+  while (total() > limit){
+    const i = msgs.findIndex((m, k) => m.role !== 'system' && k < msgs.length - 3);
+    if (i < 0) break;
+    msgs.splice(i, 1);
+  }
+  for (let g = 0; g < 6 && total() > limit; g++){
+    let li = 0; msgs.forEach((m, k) => { if (msgLen(m) > msgLen(msgs[li])) li = k; });
+    const t = String(msgs[li].content);
+    const keep = Math.max(1200, t.length - (total() - limit) - 120);
+    const head = Math.floor(keep * 0.3);
+    msgs[li].content = t.slice(0, head) + '\n…[بخشی از متن به خاطر محدودیت طول حذف شد]…\n' + t.slice(-(keep - head));
+  }
+  return msgs;
+}
+function freeDailyMsg(secs){
+  const h = Math.floor(secs / 3600), m = Math.ceil((secs % 3600) / 60);
+  return `سهمیه‌ی روزانه‌ی مدل رایگان (۱۰۰ جواب در روز) تموم شده؛ حدود ${h ? h.toLocaleString('fa-IR') + ' ساعت و ' : ''}${m.toLocaleString('fa-IR')} دقیقه‌ی دیگه دوباره پر میشه. تا اون موقع از دکمه‌ی مدل بالای صفحه Claude یا Gemini رو انتخاب کن (بدون کلید).`;
+}
+
 async function askAI(opts = {}){
   const mdl0 = opts.model || S.model || 'openai';
+  if (!isPuter(mdl0) && isFreeCall(mdl0)){
+    try{ return await askPollinations(opts); }
+    catch(e){
+      // free daily quota used up: continue with a keyless Puter model if the user is signed in there
+      if (e.freeDaily && Puter.signedIn()){
+        const alt = Models.puterList.find(m => m.fam === 'gemini-flash-lite') || Models.puterList[0];
+        if (alt){ Puter.note('سهمیه‌ی امروز مدل رایگان تموم شد؛ ادامه با ' + alt.title); return askAI({...opts, model:alt.id}); }
+      }
+      throw e;
+    }
+  }
   if (isPuter(mdl0)){
     try{ return await askPuter({...opts, model:mdl0}); }
     catch(e){
@@ -619,15 +695,30 @@ async function askPollinations({live=false, onToken=null, onReason=null, signal=
   if (useKey) headers.Authorization = 'Bearer ' + S.apiKey.trim();
   const mdl = model || S.model || 'openai';
   const body = {model:(isPuter(mdl) || (!useKey && Models.needsKey(mdl))) ? 'openai' : mdl, messages:messages || buildMessages(live), stream:true};
-  if (!useKey){ body.private = true; body.referrer = 'ava-app'; }
-  if (effort) body.reasoning_effort = effort;
+  const free = !useKey;
+  let promptLimit = FREE_PROMPT_LIMIT;
+  if (free){
+    // the free model has no vision, no reasoning setting and a fixed reply size: send only what it accepts
+    body.private = true; body.referrer = 'ava-app';
+    body.messages = fitFree(body.messages, promptLimit);
+  } else {
+    if (effort) body.reasoning_effort = effort;
+    if (maxTokens) body.max_tokens = maxTokens;
+  }
   if (json) body.response_format = {type:'json_object'};
-  if (maxTokens) body.max_tokens = maxTokens;
   meta = meta || {};
   meta.truncated = false; meta.finish = null;
-  let lastErr;
+  let lastErr, waited = 0;
   for (let attempt = 0; attempt < 6; attempt++){
     if (signal?.aborted) throw new DOMException('aborted', 'AbortError');
+    await waitOnline(signal);
+    const release = free ? await freeSlot() : null;     // one request at a time, as the free server requires
+    if (signal?.aborted){ release && release(); throw new DOMException('aborted', 'AbortError'); }
+    if (free && freeGap){
+      const wait = freeLastStart + freeGap - Date.now();
+      if (wait > 800){ try{ await waitCountdown(Math.ceil(wait / 1000), signal, '⏳ سرور رایگان هر چند ثانیه فقط یه درخواست قبول می‌کنه؛ نوبت بعدی'); }catch(e){ release && release(); throw e; } }
+    }
+    if (free) freeLastStart = Date.now();
     // our own controller: aborts on user cancel OR when the connection goes silent
     const ac = new AbortController();
     const onUserAbort = () => ac.abort();
@@ -637,8 +728,31 @@ async function askPollinations({live=false, onToken=null, onReason=null, signal=
     let partial = '';
     try{
       const res = await fetch(url, {method:'POST', headers, body:JSON.stringify(body), signal:ac.signal});
-      feed();
-      if (res.status === 429 || res.status >= 500){ lastErr = new Error('busy '+res.status); await sleep(Math.min(20000, 2500 * (attempt + 1))); continue; }
+      clearTimeout(dog); dog = setTimeout(() => ac.abort(), AI_FIRST_BYTE_MS);   // headers came; the text may still be queued
+      if (free && (res.status === 402 || res.status === 429)){
+        // not a broken connection: the free server says when the next slot is free
+        const secs = retryAfterS(res, await res.text().catch(() => ''));
+        if (secs > 900) throw Object.assign(new Error('free-daily'), {freeDaily:true, userMsg:freeDailyMsg(secs)});
+        if (freeLastStart) freeGap = Math.min(90000, Math.max(freeGap, Date.now() + secs * 1000 - freeLastStart + 500));
+        waited += secs;
+        if (waited > FREE_MAX_WAIT_S) throw Object.assign(new Error('free-busy'), {userMsg:'سرور رایگان الان خیلی شلوغه. چند دقیقه‌ی دیگه دوباره بفرست، یا از بالای صفحه Claude یا Gemini رو انتخاب کن (بدون کلید).'});
+        release && release();
+        await waitCountdown(secs + 1, signal, '⏳ سرور رایگان هر چند ثانیه فقط یه درخواست قبول می‌کنه؛ نوبت بعدی');
+        attempt--; continue;
+      }
+      if (free && res.status === 413){
+        promptLimit = Math.floor(promptLimit * 0.65);
+        body.messages = fitFree(body.messages, promptLimit);
+        if (promptLimit < 3000) throw Object.assign(new Error('too long'), {userMsg:'این درخواست برای مدل رایگان خیلی طولانیه. یه گفتگوی جدید شروع کن یا Claude / Gemini رو انتخاب کن.'});
+        continue;
+      }
+      if (res.status === 429 || res.status >= 500){
+        lastErr = new Error('busy '+res.status);
+        const secs = Math.min(30, retryAfterS(res, ''));
+        release && release();
+        await waitCountdown(Math.max(3, Math.min(secs, 3 * (attempt + 1))), signal, '🔄 سرور شلوغه؛ دوباره امتحان می‌کنم');
+        continue;
+      }
       if (!res.ok){
         const errText = (await res.text().catch(()=>'')).slice(0, 300);
         console.warn('AI http', res.status, errText);
@@ -673,17 +787,20 @@ async function askPollinations({live=false, onToken=null, onReason=null, signal=
       return clean;
     }catch(e){
       if (signal?.aborted) throw new DOMException('aborted', 'AbortError');
-      if (e.userMsg) throw e;
+      if (e.userMsg || e.freeDaily) throw e;
       // the connection broke in the middle of the answer: keep what we have, the caller continues from there
       if (partial.trim().length > 20){ meta.truncated = true; meta.finish = 'cut'; return cleanReply(partial); }
       lastErr = e;
-      await sleep(Math.min(15000, 1500 * (attempt + 1)));
+      release && release();
+      await waitOnline(signal);
+      await waitCountdown(Math.min(20, 2 * (attempt + 1)), signal, '🔄 ارتباط یه لحظه قطع شد؛ دوباره وصل میشم');
     }finally{
       clearTimeout(dog);
       signal?.removeEventListener('abort', onUserAbort);
+      release && release();
     }
   }
-  throw lastErr || new Error('failed');
+  throw Object.assign(lastErr || new Error('failed'), {userMsg:'چند بار پشت سر هم نتونستم به سرور وصل بشم. اینترنتت رو چک کن و دوباره بفرست.'});
 }
 
 /* ---------------- Puter: Claude / Gemini / GPT ... with no API key ----------------
@@ -866,7 +983,8 @@ async function askLong(opts){
   const base = opts.messages || buildMessages(!!opts.live);
   let full = '';
   const meta = {};
-  for (let part = 0; part < 6; part++){
+  const PARTS = 14;
+  for (let part = 0; part < PARTS; part++){
     const msgs = part ? [...base, {role:'assistant', content:full}, {role:'user', content:CONTINUE_MSG}] : base;
     const prev = full;
     let text;
@@ -880,7 +998,7 @@ async function askLong(opts){
     full = joinCont(prev, text);
     const openFence = ((full.match(/```/g) || []).length % 2) === 1;
     if (!meta.truncated && !openFence) break;
-    if (part === 5){ opts.onCut && opts.onCut(full); break; }
+    if (part === PARTS - 1){ opts.onCut && opts.onCut(full); break; }
     opts.onContinue && opts.onContinue(part + 1);
   }
   return full;
@@ -1627,6 +1745,15 @@ async function send(textArg, spoken){
     onContinue(n){ ctx.step(`⏩ جواب طولانی بود و قطع شد؛ ادامه‌ش رو می‌گیرم (بخش ${n + 1})`); },
     onCut(){ am.cut = true; }
   };
+  aiStatus = t => { setStatus(t); am.stage = t; ctx.paint(true); };
+  if (isFreeCall()){
+    // the free model answers one short reply at a time (max 100 a day): do the same quality steps with fewer requests
+    ctx.free = true;
+    const W0 = ctx.W;
+    ctx.W = {...W0, drafts:1, reviews:Math.min(W0.reviews, 1)};
+    if (W0.drafts > 1 || W0.reviews > 1)
+      ctx.step('ℹ️ با مدل رایگان، تلاش «' + E_().label + '» سبک‌تر انجام میشه (سرور رایگان در روز ۱۰۰ جواب و هر بار فقط یه درخواست قبول می‌کنه). برای قدرت کامل، Claude یا Gemini رو از بالای صفحه انتخاب کن — بدون کلید.');
+  }
   try{
     let reply;
     if (S.search) reply = await runResearch(text, ctx, S.deep);
@@ -1654,6 +1781,7 @@ async function send(textArg, spoken){
     }
   }finally{
     delete um.img;   // keep only the thumbnail in memory
+    aiStatus = null;
     busy = false; setStatus('آنلاین'); saveH(); scrollDown();
     if (!live.on) NATIVE?.keepScreenOn?.(false);
   }
@@ -1672,6 +1800,10 @@ function draftWatcher(ctx, label){
   };
 }
 async function reviewPass(ctx, msgs, draft, effort, extraInstr){
+  if (ctx.free && draft.length > 9000){
+    ctx.step('ℹ️ این جواب برای بازبینی با مدل رایگان خیلی بزرگه (سرور رایگان متن طولانی قبول نمی‌کنه)؛ همین نسخه می‌مونه.');
+    return draft;
+  }
   ctx.step(S.code ? '🧐 بازبینی دقیق کد، پیدا کردن باگ‌ها و بهتر کردنش' : '🧐 بازبینی جواب، پیدا کردن اشتباه‌ها و کامل‌تر کردنش');
   let critique = '';
   if (ctx.E.review){
@@ -1767,6 +1899,10 @@ async function judgeDrafts(ctx, msgs, drafts, common){
 }
 // critique -> improve, repeated; stops early when the critic finds nothing more
 async function deepReview(ctx, msgs, draft, common, rounds, extraInstr){
+  if (ctx.free && draft.length > 9000){
+    ctx.step('ℹ️ این جواب برای بازبینی با مدل رایگان خیلی بزرگه (سرور رایگان متن طولانی قبول نمی‌کنه)؛ همین نسخه می‌مونه.');
+    return draft;
+  }
   let cur = draft;
   for (let i = 0; i < rounds; i++){
     ctx.step(rounds > 1 ? `🔁 دور ${i + 1} از ${rounds}: نقد سخت‌گیرانه و اصلاح` : (S.code ? '🧐 بازبینی دقیق کد، پیدا کردن باگ‌ها و بهتر کردنش' : '🧐 بازبینی جواب، پیدا کردن اشتباه‌ها و کامل‌تر کردنش'));
@@ -1884,8 +2020,10 @@ async function runCodeCheck(reply, ctx){
   if (!main) return reply;
   ctx.codeToOpen = main;
   const lang = normLang(main.lang);
-  const maxFix = E.fix + (S.deep ? 1 : 0);
-  if (!['html','javascript','python'].includes(lang) || maxFix === 0) return reply;
+  const maxFix0 = E.fix + (S.deep ? 1 : 0);
+  if (!['html','javascript','python'].includes(lang) || maxFix0 === 0) return reply;
+  const tooBigForFree = ctx.free && main.code.length > 10000;   // the free server can't rewrite that much in one go
+  const maxFix = tooBigForFree ? 0 : maxFix0;
   const label = {html:'صفحه‌ی HTML', javascript:'JavaScript', python:'Python'}[lang];
   ctx.step(`🧪 اجرای واقعی کد (${label}) برای تست...`);
   let r = await Runner.test(main.code, lang, s => ctx.stage(s));
@@ -1916,7 +2054,7 @@ async function runCodeCheck(reply, ctx){
   }
   if (r.infra) ctx.step('⚠️ محیط اجرا آماده نشد: ' + r.error);
   else if (r.ok) ctx.step(n ? `✅ درست شد! کد بعد از ${n} بار رفع خطا بدون خطا اجرا شد` : '✅ کد واقعاً اجرا شد و خطایی نداشت');
-  else ctx.step('⚠️ هنوز یه خطا مونده: ' + String((r.errors || [r.error])[0]).slice(0, 140));
+  else ctx.step('⚠️ هنوز یه خطا مونده: ' + String((r.errors || [r.error])[0]).slice(0, 140) + (tooBigForFree ? ' — این کد برای رفع خودکار با مدل رایگان خیلی بزرگه؛ با Claude یا Gemini (بدون کلید) درست میشه، یا تو بوم «🛠 رفع خطا» رو بزن.' : ''));
   return reply;
 }
 
