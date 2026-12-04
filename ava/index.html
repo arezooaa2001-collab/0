@@ -185,7 +185,7 @@ header{display:flex;align-items:center;gap:12px;padding:calc(10px + var(--safe-t
 .effortbtn.on{background:radial-gradient(circle at 18% 30%,#c026d3cc 0,transparent 55%),radial-gradient(circle at 85% 75%,#f9731688 0,transparent 50%),#1a0933;
   color:#fff;border-color:#d946ef99;box-shadow:0 0 12px #c026d355}
 .effortbtn.on .cosmo .tw{animation:twinkle 1.8s ease-in-out infinite}
-.effortbtn.ultra,.pop button.ultraopt{position:relative;overflow:hidden;color:#fff;border-color:#f0abfc;
+.effortbtn.ultra,.pop button.ultraopt,#plusPop .effrow button.ultraopt{position:relative;overflow:hidden;color:#fff;border-color:#f0abfc;
   background:radial-gradient(1px 1px at 12% 22%,#fff 99%,transparent),radial-gradient(1px 1px at 38% 70%,#fff 99%,transparent),
     radial-gradient(1.5px 1.5px at 62% 30%,#fde68a 99%,transparent),radial-gradient(1px 1px at 82% 62%,#fff 99%,transparent),
     radial-gradient(1px 1px at 92% 18%,#e9d5ff 99%,transparent),radial-gradient(1px 1px at 25% 85%,#fff 99%,transparent),
@@ -193,9 +193,11 @@ header{display:flex;align-items:center;gap:12px;padding:calc(10px + var(--safe-t
     radial-gradient(circle at 50% 120%,#4338ca 0,transparent 70%),#0a0420;
   background-size:60px 30px,70px 34px,90px 40px,50px 26px,80px 36px,64px 30px,100% 100%,100% 100%,100% 100%,100% 100%;
   animation:drift 9s linear infinite,glow 3s ease-in-out infinite}
-.pop button.ultraopt{border:1px solid #f0abfc66;margin-top:4px}
+.pop button.ultraopt{border:1px solid #f0abfc66}
 .pop button.ultraopt small{color:#f5d0fe}
 .pop button.ultraopt.on{border-color:#f0abfc;box-shadow:0 0 18px #d946ef77}
+#plusPop .effrow button.ultraopt.on{border:2px solid #f0abfc;box-shadow:0 0 18px #d946ef99}
+#plusPop .effrow button.ultraopt small{color:#f5d0fe}
 .effortbtn.ultra .cosmo .ring{animation:orbit 6s linear infinite;transform-origin:11px 13.5px}
 .effortbtn.ultra .cosmo .tw{animation:twinkle 1.2s ease-in-out infinite}
 .effortbtn.ultra .cosmo .tw2{animation:twinkle 1.7s ease-in-out .4s infinite}
@@ -204,13 +206,14 @@ header{display:flex;align-items:center;gap:12px;padding:calc(10px + var(--safe-t
 @keyframes glow{0%,100%{box-shadow:0 0 10px #c026d366}50%{box-shadow:0 0 20px #f97316aa}}
 @keyframes twinkle{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.35;transform:scale(.6)}}
 @keyframes orbit{to{transform:rotate(360deg)}}
-.deeppop{right:auto;left:10px}
-.deeppop button.on .chk{background:#d946ef;border-color:#d946ef}
-.effrow{display:flex;gap:6px;padding:4px 6px 6px}
-.effrow button{flex:1;flex-direction:column;gap:2px;padding:8px 4px;text-align:center;border:1px solid var(--line);border-radius:12px}
+
+.effrow{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:4px 6px 6px}
+.effrow button{flex-direction:column;gap:2px;padding:8px 4px;text-align:center;border:1px solid var(--line);border-radius:12px}
 .effrow button .ic{width:auto;font-size:18px}
 .effrow button b{font-size:13px}
 .effrow button small{font-size:10.5px}
+.effrow button b,.effrow button small{text-align:center}
+.effortbtn.ultra:not(.on){opacity:.82;filter:saturate(.8)}
 .effrow button.on{border-color:var(--accent);background:#7c5cff26}
 .pop .ph small{color:var(--muted);font-size:11px}
 .cutnote{margin-top:8px;padding:8px 10px;border-radius:10px;background:#fbbf2418;border:1px solid #fbbf2455;font-size:13px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
@@ -340,19 +343,14 @@ a.cite{display:inline-grid;place-items:center;min-width:18px;height:18px;padding
       <button data-effort="fast"><span class="ic">⚡</span><b>فوری</b><small>سریع‌ترین</small></button>
       <button data-effort="medium"><span class="ic">⚖️</span><b>متوسط</b><small>تست یک‌باره کد</small></button>
       <button data-effort="high"><span class="ic">🔥</span><b>بالا</b><small>بازبینی + رفع کامل خطا</small></button>
+      <button data-effort="vhigh"><span class="ic">🌙</span><b>بسیار بالا</b><small>دو دور نقد و اصلاح</small></button>
+      <button data-effort="max"><span class="ic">🪐</span><b>حداکثر</b><small>دو نسخه + داوری</small></button>
+      <button data-effort="ultra" class="ultraopt"><span class="ic">🌌</span><b>فوق‌العاده زیاد</b><small>سه نسخه، سه دور نقد</small></button>
     </div>
     <hr>
     <button id="pPhoto"><span class="ic">🖼️</span><span><b>عکس از گالری</b></span></button>
     <button id="pCamera"><span class="ic">📷</span><span><b>دوربین</b></span></button>
     <button id="pCanvas"><span class="ic">🧩</span><span><b>بوم خالی</b><small>خودت کد بنویس و اجرا کن</small></span></button>
-  </div>
-  <div class="pop deeppop" id="deepPop">
-    <div class="ph">🪐 تفکر عمیق <small>(با «میزان تلاش» داخل + ترکیب میشه)</small></div>
-    <button data-deep="off"><span class="ic">◌</span><span><b>خاموش</b><small>جواب معمولی</small></span><i class="chk"></i></button>
-    <button data-deep="normal"><span class="ic">🧠</span><span><b>عمیق</b><small>اول فکر و نقشه، بعد جواب، بعد بازبینی</small></span><i class="chk"></i></button>
-    <button data-deep="vhigh"><span class="ic">🌙</span><span><b>بسیار بالا</b><small>نقشه‌ی مفصل با مقایسه‌ی چند راه‌حل + دو دور نقد و اصلاح</small></span><i class="chk"></i></button>
-    <button data-deep="max"><span class="ic">🪐</span><span><b>حداکثر</b><small>دو نسخه‌ی مستقل، داوری و ترکیب بهترین‌ها + نقد چندمرحله‌ای</small></span><i class="chk"></i></button>
-    <button data-deep="ultra" class="ultraopt"><span class="ic">🌌</span><span><b>فوق‌العاده زیاد</b><small>سه نسخه از سه زاویه، داوری، ترکیب، سه دور نقد و اصلاح، تحقیق بیشتر · کندتر ولی بهترین کیفیت</small></span><i class="chk"></i></button>
   </div>
   <div class="composer">
     <button class="iconbtn plus" id="btnPlus" title="گزینه‌ها">
@@ -361,7 +359,7 @@ a.cite{display:inline-grid;place-items:center;min-width:18px;height:18px;padding
     <input type="file" id="fileIn" accept="image/*" class="hidden">
     <div class="inwrap">
       <textarea id="input" rows="1" placeholder="یه چیزی بگو..."></textarea>
-      <button class="effortbtn deepbtn" id="btnDeep" title="تفکر عمیق"><svg class="cosmo" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><defs><radialGradient id="cgP" cx="35%" cy="32%" r="75%"><stop offset="0" stop-color="#ffe4fb"/><stop offset=".4" stop-color="#d946ef"/><stop offset="1" stop-color="#3b0764"/></radialGradient><linearGradient id="cgR" x1="0" x2="1"><stop offset="0" stop-color="#f5d0fe"/><stop offset="1" stop-color="#fb923c"/></linearGradient></defs><g class="ring"><circle cx="11" cy="13.5" r="5.6" fill="url(#cgP)"/><ellipse cx="11" cy="13.5" rx="9.6" ry="3" fill="none" stroke="url(#cgR)" stroke-width="1.5" transform="rotate(-22 11 13.5)"/></g><path class="tw" d="M19.2 1.6l.75 1.9 1.9.75-1.9.75-.75 1.9-.75-1.9-1.9-.75 1.9-.75z" fill="#fde68a"/><circle class="tw2" cx="4" cy="4.5" r=".9" fill="#e9d5ff"/></svg><span id="deepLbl">تفکر عمیق</span></button>
+      <button class="effortbtn deepbtn" id="btnDeep" title="تفکر عمیق"><svg class="cosmo" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><defs><radialGradient id="cgP" cx="35%" cy="32%" r="75%"><stop offset="0" stop-color="#ffe4fb"/><stop offset=".4" stop-color="#d946ef"/><stop offset="1" stop-color="#3b0764"/></radialGradient><linearGradient id="cgR" x1="0" x2="1"><stop offset="0" stop-color="#f5d0fe"/><stop offset="1" stop-color="#fb923c"/></linearGradient></defs><g class="ring"><circle cx="11" cy="13.5" r="5.6" fill="url(#cgP)"/><ellipse cx="11" cy="13.5" rx="9.6" ry="3" fill="none" stroke="url(#cgR)" stroke-width="1.5" transform="rotate(-22 11 13.5)"/></g><path class="tw" d="M19.2 1.6l.75 1.9 1.9.75-1.9.75-.75 1.9-.75-1.9-1.9-.75 1.9-.75z" fill="#fde68a"/><circle class="tw2" cx="4" cy="4.5" r=".9" fill="#e9d5ff"/></svg><span>تفکر عمیق</span></button>
     </div>
     <button class="iconbtn" id="btnMic" title="تایپ صوتی">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2M12 19v4"/></svg>
@@ -524,7 +522,7 @@ const DEF = {
 };
 let S = Object.assign({}, DEF, safeJSON(localStorage.getItem('ava.s')) || {});
 if (!S.v3){ S.v3 = true; if (S.deep){ S.search = true; } localStorage.setItem('ava.s', JSON.stringify(S)); }
-if (!S.v4){ S.v4 = true; if (S.deep === true) S.deep = 'normal'; localStorage.setItem('ava.s', JSON.stringify(S)); }
+if (!S.v5){ S.v5 = true; if (typeof S.deep === 'string'){ if (S.deep !== 'normal') S.effort = S.deep; S.deep = true; } localStorage.setItem('ava.s', JSON.stringify(S)); }
 if (!S.v2){ S.v2 = true; S.readAloud = true; S.engine = 'auto'; localStorage.setItem('ava.s', JSON.stringify(S)); }
 let history = safeJSON(localStorage.getItem('ava.h')) || [];
 function safeJSON(t){ try{ return JSON.parse(t); }catch(e){ return null; } }
@@ -1255,17 +1253,17 @@ const pickErr = () => FRIENDLY_ERR[Math.floor(Math.random()*FRIENDLY_ERR.length)
 const EFFORT = {
   fast:  {label:'فوری',  icon:'⚡', desc:'سریع‌ترین جواب', reasoning:'low',    queries:1, pages:2, rounds:1, review:false, fix:0},
   medium:{label:'متوسط', icon:'⚖️', desc:'فکر می‌کنه، کد رو یک بار اجرا و تست می‌کنه', reasoning:'medium', queries:2, pages:3, rounds:2, review:false, fix:1},
-  high:  {label:'بالا',  icon:'🔥', desc:'عمیق فکر می‌کنه، جواب رو بازبینی می‌کنه، کد رو تا رفع کامل خطا تست می‌کنه', reasoning:'high', queries:3, pages:5, rounds:3, review:true, fix:3}
+  high:  {label:'بالا',  icon:'🔥', desc:'جواب رو نقد و بازبینی می‌کنه، کد رو تا رفع کامل خطا تست می‌کنه', reasoning:'high', queries:3, pages:5, rounds:3, review:true, fix:3},
+  vhigh: {label:'بسیار بالا', icon:'🌙', desc:'دو دور نقد سخت‌گیرانه و اصلاح', reasoning:'high', queries:4, pages:6, rounds:3, review:true, fix:4},
+  max:   {label:'حداکثر', icon:'🪐', desc:'دو نسخه‌ی مستقل، داوری و ترکیب بهترین‌ها، دو دور نقد', reasoning:'high', queries:4, pages:7, rounds:4, review:true, fix:5},
+  ultra: {label:'فوق‌العاده زیاد', icon:'🌌', desc:'سه نسخه از سه زاویه، داوری، سه دور نقد و اصلاح، تحقیق بیشتر', reasoning:'high', queries:5, pages:8, rounds:5, review:true, fix:6}
 };
+// how much extra work each effort level does
+const WORK = {fast:{words:200, drafts:1, reviews:0}, medium:{words:250, drafts:1, reviews:0}, high:{words:300, drafts:1, reviews:1},
+  vhigh:{words:450, drafts:1, reviews:2}, max:{words:650, drafts:2, reviews:2}, ultra:{words:900, drafts:3, reviews:3}};
+const W_ = () => WORK[S.effort] || WORK.medium;
 const E_ = () => EFFORT[S.effort] || EFFORT.medium;
-/* deep thinking levels (separate from effort; both combine) */
-const DEEP = {
-  normal:{label:'عمیق',            icon:'🧠', words:250, drafts:1, reviews:1, research:0, fix:0},
-  vhigh: {label:'بسیار بالا',       icon:'🌙', words:450, drafts:1, reviews:2, research:1, fix:1},
-  max:   {label:'حداکثر',          icon:'🪐', words:650, drafts:2, reviews:2, research:2, fix:2},
-  ultra: {label:'فوق‌العاده زیاد', icon:'🌌', words:900, drafts:3, reviews:3, research:3, fix:3}
-};
-const D_ = () => S.deep ? (DEEP[S.deep] || DEEP.normal) : null;
+
 
 /* ---------------- real web access ---------------- */
 const Web = {
@@ -1579,7 +1577,7 @@ function todayStr(){ return new Date().toLocaleDateString('fa-IR', {year:'numeri
 let pendingImg = null, busy = false, chatAbort = null;
 function modeLabel(){
   const m = [];
-  if (S.deep) m.push(D_().icon + ' تفکر عمیق: ' + D_().label);
+  if (S.deep) m.push('🪐 تفکر عمیق');
   if (S.search) m.push('🌐 جستجوی وب');
   if (S.code) m.push('💻 کدنویسی');
   m.push(E_().icon + ' تلاش ' + E_().label);
@@ -1620,7 +1618,7 @@ async function send(textArg, spoken){
   const started = Date.now();
   let painted = 0;
   const ctx = {
-    am, b, E:E_(), D:D_(), signal:chatAbort.signal, maxTokens: S.code ? 32000 : null,
+    am, b, E:E_(), W:W_(), signal:chatAbort.signal, maxTokens: S.code ? 32000 : null,
     paint(force){ const now = Date.now(); if (force || now - painted > 80){ painted = now; fillBubble(b, am); scrollDown(); } },
     step(t){ am.steps.push(t); am.stage = t; this.paint(true); },
     stage(t){ am.stage = t; this.paint(true); },
@@ -1676,7 +1674,7 @@ function draftWatcher(ctx, label){
 async function reviewPass(ctx, msgs, draft, effort, extraInstr){
   ctx.step(S.code ? '🧐 بازبینی دقیق کد، پیدا کردن باگ‌ها و بهتر کردنش' : '🧐 بازبینی جواب، پیدا کردن اشتباه‌ها و کامل‌تر کردنش');
   let critique = '';
-  if (ctx.E === EFFORT.high){
+  if (ctx.E.review){
     try{
       critique = await askAI({signal:ctx.signal, effort:'medium', messages:[
         {role:'system', content:CRITIQUE_SYS},
@@ -1699,43 +1697,48 @@ async function runChat(ctx){
     return askLong({messages:msgs, effort:E.reasoning, signal:ctx.signal, maxTokens:ctx.maxTokens,
       onToken:ctx.onToken, onReason:ctx.onReason, onContinue:ctx.onContinue, onCut:ctx.onCut});
   }
-  ctx.step(S.code ? '✍️ نوشتن نسخه‌ی اول کد' : '✍️ نوشتن جواب اولیه');
-  const draft = await askLong({messages:msgs, effort:'high', signal:ctx.signal, maxTokens:ctx.maxTokens, onReason:ctx.onReason,
-    onToken:draftWatcher(ctx, 'نسخه‌ی اول'), onContinue:ctx.onContinue, onCut:ctx.onCut});
-  return reviewPass(ctx, msgs, draft, 'high');
+  if (ctx.W.drafts === 1 && ctx.W.reviews === 1){
+    ctx.step(S.code ? '✍️ نوشتن نسخه‌ی اول کد' : '✍️ نوشتن جواب اولیه');
+    const draft = await askLong({messages:msgs, effort:'high', signal:ctx.signal, maxTokens:ctx.maxTokens, onReason:ctx.onReason,
+      onToken:draftWatcher(ctx, 'نسخه‌ی اول'), onContinue:ctx.onContinue, onCut:ctx.onCut});
+    return reviewPass(ctx, msgs, draft, 'high');
+  }
+  return writeAndPolish(ctx, msgs, '', {effort:'high', signal:ctx.signal, maxTokens:ctx.maxTokens, onContinue:ctx.onContinue, onCut:ctx.onCut}, ctx.W.reviews);
+}
+// several drafts (from different angles) -> judge -> critique/improve rounds
+async function writeAndPolish(ctx, msgs, planPart, common, rounds){
+  const W = ctx.W, drafts = [];
+  for (let i = 0; i < W.drafts; i++){
+    ctx.step(W.drafts > 1 ? `✍️ نوشتن نسخه‌ی ${i + 1} از ${W.drafts}${i ? ' (از یه زاویه‌ی دیگه)' : ''}` : (planPart ? '✍️ نوشتن جواب بر اساس نقشه' : S.code ? '✍️ نوشتن نسخه‌ی اول کد' : '✍️ نوشتن جواب اولیه'));
+    try{
+      const m = i ? buildMessages(false, sysFor(planPart + ANGLES[i % ANGLES.length])) : msgs;
+      const d = await askLong({...common, messages:m, onReason:ctx.onReason, onToken:draftWatcher(ctx, W.drafts > 1 ? `نسخه‌ی ${i + 1}` : 'نسخه‌ی اول')});
+      if (d && d.trim()) drafts.push(d);
+    }catch(e){ if (e.name === 'AbortError' || !drafts.length) throw e; ctx.step('⚠️ این نسخه کامل نشد؛ با نسخه‌های قبلی ادامه میدم'); break; }
+  }
+  const best = drafts.length > 1 ? await judgeDrafts(ctx, msgs, drafts, common) : drafts[0];
+  return deepReview(ctx, msgs, best, common, rounds);
 }
 
-// deep thinking: think and plan first, then write (several drafts at the higher levels), judge, then critique and improve
+// deep thinking (on/off): think and plan first; then the effort level decides how many drafts and critique rounds follow
 async function runDeep(ctx){
-  const E = ctx.E, D = ctx.D || DEEP.normal;
-  ctx.step(`${D.icon} تفکر عمیق (${D.label}): تحلیل سوال و نقشه کشیدن برای بهترین جواب`);
+  const E = ctx.E, W = ctx.W;
+  ctx.step('🪐 تفکر عمیق: تحلیل سوال و نقشه کشیدن برای بهترین جواب');
   let plan = '';
   try{
-    plan = await askAI({signal:ctx.signal, effort:'high', messages:buildMessages(false, planSys(D) + (S.code ? '\nThe user wants code that will be executed for real.' : '')),
+    plan = await askAI({signal:ctx.signal, effort:'high', messages:buildMessages(false, planSys(W) + (S.code ? '\nThe user wants code that will be executed for real.' : '')),
       onToken:(d, full) => { ctx.am.reason = full; ctx.paint(); }, onReason:ctx.onReason});
     ctx.am.reason = plan;
   }catch(e){ if (e.name === 'AbortError') throw e; }
   const planPart = plan ? `\n\n(نقشه‌ای که قبل از جواب دادن با فکر عمیق کشیدی — ازش استفاده کن ولی اسمی ازش نیار:)\n${plan}` : '';
   const msgs = buildMessages(false, sysFor(planPart));
-  const light = E === EFFORT.fast && D === DEEP.normal;
-  const effort = light ? 'medium' : 'high';
+  const effort = E === EFFORT.fast ? 'medium' : 'high';
   const common = {effort, signal:ctx.signal, maxTokens:ctx.maxTokens, onContinue:ctx.onContinue, onCut:ctx.onCut};
-  if (light){
+  if (E === EFFORT.fast){
     ctx.step('✍️ نوشتن جواب بر اساس نقشه');
     return askLong({...common, messages:msgs, onToken:ctx.onToken});
   }
-  const drafts = [];
-  for (let i = 0; i < D.drafts; i++){
-    ctx.step(D.drafts > 1 ? `✍️ نوشتن نسخه‌ی ${i + 1} از ${D.drafts}${i ? ' (از یه زاویه‌ی دیگه)' : ''}` : '✍️ نوشتن جواب بر اساس نقشه');
-    try{
-      const m = i ? buildMessages(false, sysFor(planPart + ANGLES[i % ANGLES.length])) : msgs;
-      const d = await askLong({...common, messages:m, onReason:ctx.onReason, onToken:draftWatcher(ctx, D.drafts > 1 ? `نسخه‌ی ${i + 1}` : 'نسخه‌ی اول')});
-      if (d && d.trim()) drafts.push(d);
-    }catch(e){ if (e.name === 'AbortError' || !drafts.length) throw e; ctx.step('⚠️ این نسخه کامل نشد؛ با نسخه‌های قبلی ادامه میدم'); break; }
-  }
-  const best = drafts.length > 1 ? await judgeDrafts(ctx, msgs, drafts, common) : drafts[0];
-  const rounds = Math.max(1, D.reviews - (E === EFFORT.fast ? 1 : 0) + (E === EFFORT.high && D.reviews < 3 ? 1 : 0));
-  return deepReview(ctx, msgs, best, common, rounds);
+  return writeAndPolish(ctx, msgs, planPart, common, Math.max(1, W.reviews));
 }
 // several drafts: code -> pick the best one (and remember good ideas of the others); text -> merge the best parts
 async function judgeDrafts(ctx, msgs, drafts, common){
@@ -1795,8 +1798,7 @@ async function runResearch(question, ctx, deep){
   const recentCtx = history.slice(-6, -1).map(m => (m.role === 'ai' ? 'AI: ' : 'User: ') + (m.text || '').slice(0, 300)).join('\n');
   // 1) plan the searches
   let queries = [question.slice(0, 200)];
-  const D = deep ? (ctx.D || DEEP.normal) : null;
-  const nq = deep ? Math.min(6, E.queries + 1 + D.research) : E.queries;
+  const nq = Math.min(6, deep ? E.queries + 1 : E.queries);
   if (nq > 1 || recentCtx){
     ctx.step('🧭 برنامه‌ریزی: چی رو باید جستجو کنم؟');
     try{
@@ -1808,7 +1810,7 @@ async function runResearch(question, ctx, deep){
       if (qs.length) queries = qs.slice(0, nq);
     }catch(e){ if (e.name === 'AbortError') throw e; }
   }
-  const rounds = deep ? E.rounds + D.research : 1;
+  const rounds = deep ? E.rounds : 1;
   for (let r = 0; r < rounds; r++){
     // 2) search for real
     for (const q of queries){
@@ -1819,7 +1821,7 @@ async function runResearch(question, ctx, deep){
       am_note(ctx, `   ${res.length ? res.length + ' نتیجه پیدا شد' : 'نتیجه‌ای نیومد'}`);
     }
     // 3) open and read the best pages
-    const want = deep ? E.pages + 1 + D.research * 2 : E.pages;
+    const want = deep ? E.pages + 2 : E.pages;
     const toRead = pool.filter(x => !x.tried).slice(0, want);
     await Promise.all(toRead.map(async x => {
       x.tried = true;
@@ -1865,9 +1867,9 @@ async function runResearch(question, ctx, deep){
   const draft = await askLong({messages:msgs, effort, signal, maxTokens:ctx.maxTokens, onReason:ctx.onReason,
     onToken:draftWatcher(ctx, 'نسخه‌ی اول'), onContinue:ctx.onContinue, onCut:ctx.onCut});
   const srcInstr = '\nهر ادعا رو با منابع چک کن و شماره‌ی منبع‌ها رو نگه دار.';
-  if (deep){
-    const rounds = D.reviews - (E === EFFORT.fast ? 1 : 0);
-    if (rounds <= 0) return draft;
+  if (deep || ctx.W.reviews > 1){
+    const rounds = Math.max(deep ? 1 : 0, ctx.W.reviews);
+    if (E === EFFORT.fast || rounds <= 0) return draft;
     return deepReview(ctx, msgs, draft, {effort, signal, maxTokens:ctx.maxTokens, onContinue:ctx.onContinue, onCut:ctx.onCut}, rounds, srcInstr);
   }
   if (E === EFFORT.fast) return draft;
@@ -1882,7 +1884,7 @@ async function runCodeCheck(reply, ctx){
   if (!main) return reply;
   ctx.codeToOpen = main;
   const lang = normLang(main.lang);
-  const maxFix = E.fix + (ctx.D ? ctx.D.fix : 0);
+  const maxFix = E.fix + (S.deep ? 1 : 0);
   if (!['html','javascript','python'].includes(lang) || maxFix === 0) return reply;
   const label = {html:'صفحه‌ی HTML', javascript:'JavaScript', python:'Python'}[lang];
   ctx.step(`🧪 اجرای واقعی کد (${label}) برای تست...`);
@@ -1933,10 +1935,8 @@ function syncPops(){
   document.querySelectorAll('#plusPop [data-mode]').forEach(b => b.classList.toggle('on', !!S[b.dataset.mode]));
   document.querySelectorAll('#plusPop [data-effort]').forEach(b => b.classList.toggle('on', S.effort === b.dataset.effort));
   $('btnDeep').classList.toggle('on', !!S.deep);
-  $('btnDeep').classList.toggle('ultra', S.deep === 'ultra');
-  document.querySelector('.inwrap').classList.toggle('ultra', S.deep === 'ultra');
-  $('deepLbl').textContent = !S.deep || S.deep === 'normal' ? 'تفکر عمیق' : S.deep === 'ultra' ? 'فوق‌العاده' : D_().label;
-  document.querySelectorAll('#deepPop [data-deep]').forEach(b => b.classList.toggle('on', (S.deep || 'off') === b.dataset.deep));
+  $('btnDeep').classList.toggle('ultra', S.effort === 'ultra');
+  document.querySelector('.inwrap').classList.toggle('ultra', S.effort === 'ultra');
   const chips = [];
   if (S.search) chips.push(['search', '🌐 جستجوی وب']);
   if (S.code) chips.push(['code', '💻 کدنویسی + بوم']);
@@ -1949,13 +1949,11 @@ function syncPops(){
   $('input').placeholder = S.search ? 'چی رو تو وب بگردم؟' : S.code ? 'چی برات بسازم؟' : S.deep ? 'یه سوال سخت بپرس...' : 'یه چیزی بگو...';
 }
 $('btnPlus').onclick = e => { e.stopPropagation(); togglePop('plusPop'); };
-$('btnDeep').onclick = e => { e.stopPropagation(); togglePop('deepPop'); };
-document.querySelectorAll('#deepPop [data-deep]').forEach(b => b.onclick = e => {
+$('btnDeep').onclick = e => {
   e.stopPropagation();
-  const v = b.dataset.deep === 'off' ? false : b.dataset.deep;
-  setMode('deep', v); closePops();
-  toast(!v ? 'تفکر عمیق خاموش شد' : v === 'ultra' ? '🌌 فوق‌العاده زیاد: سه نسخه، داوری، ترکیب و سه دور نقد — کندتر ولی بهترین کیفیت' : D_().icon + ' تفکر عمیق: ' + D_().label, 3500);
-});
+  setMode('deep', !S.deep);
+  toast(S.deep ? '🪐 تفکر عمیق روشن شد — اول فکر و نقشه، بعد جواب و بازبینی' : 'تفکر عمیق خاموش شد');
+};
 document.querySelectorAll('#plusPop [data-mode]').forEach(b => b.onclick = e => {
   e.stopPropagation();
   const m = b.dataset.mode; setMode(m, !S[m]);
@@ -1964,7 +1962,7 @@ document.querySelectorAll('#plusPop [data-mode]').forEach(b => b.onclick = e => 
 });
 document.querySelectorAll('#plusPop [data-effort]').forEach(b => b.onclick = e => {
   e.stopPropagation(); S.effort = b.dataset.effort; saveS(); syncPops();
-  toast('میزان تلاش: ' + E_().icon + ' ' + E_().label);
+  toast(S.effort === 'ultra' ? '🌌 تلاش فوق‌العاده زیاد: سه نسخه، داوری، ترکیب و سه دور نقد — کندتر ولی بهترین کیفیت' : 'میزان تلاش: ' + E_().icon + ' ' + E_().label, 3500);
 });
 document.addEventListener('click', e => { if (!e.target.closest('.pop')) closePops(); });
 $('pPhoto').onclick = () => { closePops(); $('fileIn').click(); };
