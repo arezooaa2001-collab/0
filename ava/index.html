@@ -330,9 +330,9 @@ a.cite{display:inline-grid;place-items:center;min-width:18px;height:18px;padding
 /* model sheet */
 .mrow{display:block;width:100%;text-align:right;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin-bottom:8px}
 .mrow.on{border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
-.mrow .mt{display:flex;align-items:center;gap:8px}
+.mrow .mt{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 .mrow b{font-size:14.5px}
-.mrow em{font-style:normal;font-size:11px;background:#7c5cff33;color:#cfc4ff;padding:1px 8px;border-radius:999px}
+.mrow em{white-space:nowrap;flex-shrink:0;font-style:normal;font-size:11px;background:#7c5cff33;color:#cfc4ff;padding:1px 8px;border-radius:999px}
 .mrow em.free{background:#34d39926;color:var(--ok)}
 .mrow small{display:block;color:var(--muted);font-size:12px;margin-top:2px}
 .mnote{font-size:12.5px;color:var(--muted);padding:8px 4px;line-height:1.8}
@@ -420,7 +420,7 @@ a.cite{display:inline-grid;place-items:center;min-width:18px;height:18px;padding
     <div class="state" id="liveState">در حال وصل شدن...</div>
     <div class="caption" id="liveCaption"></div>
     <div class="hint" id="liveHint">هر وقت خواستی وسط حرفش بپری، روی دایره بزن</div>
-    <button class="pill hidden" id="liveConnect" style="margin-top:10px">👁 برای دیدن تصویر، اتصال رایگان (یک بار)</button>
+    <div class="hint hidden" id="liveConnect" style="margin-top:8px">👁 این نسخه تصویر رو نمی‌بینه؛ توی نسخه‌ی اندروید آوا، تصویر بدون ثبت‌نام دیده میشه.</div>
   </div>
   <div class="zoomlbl" id="liveZoom"></div>
   <div class="livebar">
@@ -489,11 +489,10 @@ a.cite{display:inline-grid;place-items:center;min-width:18px;height:18px;padding
   <div class="grab"></div>
   <h3>انتخاب مدل</h3>
   <div id="modelList"></div>
-  <div class="sec" style="margin-top:12px" id="puterBox">
-    <h4>حساب رایگان Puter · بدون کلید API</h4>
-    <div style="font-size:13px;color:var(--muted);line-height:1.9">Claude، Gemini و بقیه‌ی مدل‌های قوی از طریق Puter و <b>بدون هیچ کلید API</b> کار می‌کنن. فقط یه بار روی دکمه‌ی زیر بزن تا یه حساب رایگان (حتی بدون ایمیل) ساخته بشه؛ بعدش فقط مدل رو انتخاب کن. Puter به هر حساب یه سهمیه‌ی استفاده‌ی رایگان میده؛ اگه تموم بشه، آوا خودکار با مدل رایگان جواب میده.</div>
-    <div class="row"><span id="puterState" style="flex:1;font-size:13px">...</span><button class="btn" id="puterIn">ورود رایگان</button><button class="btn ghost hidden" id="puterOut">خروج</button></div>
-  </div>
+  <details class="sec" style="margin-top:12px" id="puterBox"><summary style="font-size:13px;color:var(--muted)">پیشرفته: Claude و Gemini با حساب شخصی Puter (نیاز به ثبت‌نام)</summary>
+    <div style="font-size:13px;color:var(--muted);line-height:1.9">Puter از ۲۰ نوامبر ۲۰۲۶ ساختن حساب مهمانِ خودکار رو بسته، پس Claude و Gemini فقط با یه حساب Puter (ثبت‌نام) کار می‌کنن. <b>لازم نیست</b>: همه‌ی مدل‌های بالای این صفحه بدون هیچ ثبت‌نامی کار می‌کنن.</div>
+    <div class="row"><span id="puterState" style="flex:1;font-size:13px">...</span><button class="btn" id="puterIn">ورود به Puter</button><button class="btn ghost hidden" id="puterOut">خروج</button></div>
+  </details>
   <details class="sec" style="margin-top:8px"><summary style="font-size:13px;color:var(--muted)">پیشرفته: کلید شخصی Pollinations (لازم نیست)</summary>
     <div class="row"><input type="text" id="sKey" dir="ltr" placeholder="کلید اختیاری (sk_... یا pk_...)" style="max-width:100%;flex:1"><button class="btn" id="saveKey">ثبت</button></div>
   </details>
@@ -688,7 +687,7 @@ function freeSlot(maxWait){
   // waited too long for the previous request: go anyway (and free our place as soon as it comes)
   return Promise.race([got, sleep(maxWait).then(() => { got.then(r => r()); return null; })]);
 }
-function isFreeCall(model){ return !isPuter(model || S.model) && !(S.apiKey && S.apiKey.trim()); }
+function isFreeCall(model){ const m = model || S.model; return !isPuter(m) && !isKilo(m) && !(S.apiKey && S.apiKey.trim()); }
 function retryAfterS(res, body){
   const h = res.headers.get('retry-after');
   if (h){ const n = Number(h); if (!isNaN(n)) return Math.max(1, Math.ceil(n)); const d = Date.parse(h); if (!isNaN(d)) return Math.max(1, Math.ceil((d - Date.now()) / 1000)); }
@@ -734,18 +733,20 @@ function fitFree(msgs, limit){
 }
 function freeDailyMsg(secs){
   const h = Math.floor(secs / 3600), m = Math.ceil((secs % 3600) / 60);
-  return `سهمیه‌ی روزانه‌ی مدل رایگان (۱۰۰ جواب در روز) تموم شده؛ حدود ${h ? h.toLocaleString('fa-IR') + ' ساعت و ' : ''}${m.toLocaleString('fa-IR')} دقیقه‌ی دیگه دوباره پر میشه. تا اون موقع از دکمه‌ی مدل بالای صفحه Claude یا Gemini رو انتخاب کن (بدون کلید).`;
+  return `سهمیه‌ی روزانه‌ی مدل رایگان (۱۰۰ جواب در روز) تموم شده؛ حدود ${h ? h.toLocaleString('fa-IR') + ' ساعت و ' : ''}${m.toLocaleString('fa-IR')} دقیقه‌ی دیگه دوباره پر میشه. تا اون موقع از دکمه‌ی مدل بالای صفحه یکی از مدل‌های رایگان دیگه رو انتخاب کن (بدون ثبت‌نام).`;
 }
 
 async function askAI(opts = {}){
   const mdl0 = opts.model || S.model || 'openai';
-  if (!isPuter(mdl0) && isFreeCall(mdl0)){
+  if (isKilo(mdl0) && !kiloOK()) return askAI({...opts, model:'openai'});      // web page: Kilo models only work in the app
+  if (!isPuter(mdl0) && !isKilo(mdl0) && isFreeCall(mdl0)){
     try{ return await askPollinations(opts); }
     catch(e){
-      // free daily quota used up: continue with a keyless Puter model if the user is signed in there
-      if (e.freeDaily && !opts.noFallback && Puter.signedIn()){
-        const alt = Models.puterList.find(m => m.fam === 'gemini-flash-lite') || Models.puterList[0];
-        if (alt){ Puter.note('سهمیه‌ی امروز مدل رایگان تموم شد؛ ادامه با ' + alt.title); return askAI({...opts, model:alt.id}); }
+      // the free server's daily quota is used up or it is not answering: another keyless server continues
+      const alt = altModels().find(id => id !== mdl0);
+      if ((e.freeDaily || e.busy || e.timeout) && !opts.noFallback && alt && e.name !== 'AbortError'){
+        if (e.freeDaily) Puter.note('سهمیه‌ی امروز GPT-6 Luna تموم شد؛ ادامه با ' + (Models.list.find(m => m.id === alt)?.title || 'یه مدل رایگان دیگه'));
+        return askAI({...opts, model:alt, firstBy:Math.max(opts.firstBy || 0, Date.now() + 10000)});
       }
       throw e;
     }
@@ -766,19 +767,25 @@ async function askAI(opts = {}){
 const FREE_ATTEMPT_MS = 12000;     // the free model normally starts answering in ~1-5 s
 const FREE_IDLE_MS = 25000;
 function timeoutErr(){ return Object.assign(new Error('timeout'), {timeout:true, userMsg:'سرور به‌موقع جواب نداد. یه بار دیگه بفرست.'}); }
-async function askPollinations({live=false, onToken=null, onReason=null, signal=null, messages=null, effort=null, model=null, json=false, maxTokens=null, meta=null, firstBy=null} = {}){
-  const useKey = !!(S.apiKey && S.apiKey.trim());
+async function askPollinations({live=false, onToken=null, onReason=null, signal=null, messages=null, effort=null, model=null, json=false, maxTokens=null, meta=null, firstBy=null, backup=false} = {}){
+  const mdl = model || S.model || 'openai';
+  const kilo = isKilo(mdl) && kiloOK();
+  const useKey = !kilo && !!(S.apiKey && S.apiKey.trim());
   const url = useKey ? KEY_URL : (S.endpoint || FREE_URL);
   const headers = {'Content-Type':'application/json'};
   if (useKey) headers.Authorization = 'Bearer ' + S.apiKey.trim();
-  const mdl = model || S.model || 'openai';
-  const body = {model:(isPuter(mdl) || (!useKey && Models.needsKey(mdl))) ? 'openai' : mdl, messages:messages || buildMessages(live), stream:true};
-  const free = !useKey;
+  const body = {model:kilo ? mdl.slice(5) : (isPuter(mdl) || isKilo(mdl) || (!useKey && Models.needsKey(mdl))) ? 'openai' : mdl,
+    messages:messages || buildMessages(live), stream:true};
+  const free = !useKey && !kilo;
   let promptLimit = FREE_PROMPT_LIMIT;
   if (free){
     // the free model has no vision, no reasoning setting and a fixed reply size: send only what it accepts
     body.private = true; body.referrer = 'ava-app';
     body.messages = fitFree(body.messages, promptLimit);
+  } else if (kilo){
+    if (effort) body.reasoning = {effort:effort === 'low' ? 'low' : effort};
+    if (maxTokens) body.max_tokens = maxTokens;
+    if (!visionOK(mdl) && hasImage(body.messages)) body.messages = stripImages(body.messages);
   } else {
     if (effort) body.reasoning_effort = effort;
     if (maxTokens) body.max_tokens = maxTokens;
@@ -804,19 +811,25 @@ async function askPollinations({live=false, onToken=null, onReason=null, signal=
     const feed = () => { if (!started) return; clearTimeout(dog); dog = setTimeout(() => ac.abort(), free ? FREE_IDLE_MS : AI_IDLE_MS); };
     let partial = '';
     try{
-      const res = await fetch(url, {method:'POST', headers, body:JSON.stringify(body), signal:ac.signal});
-      if (free && (res.status === 402 || res.status === 429)){
+      const res = kilo ? await kiloFetch('/chat/completions', {body:JSON.stringify(body), signal:ac.signal})
+                       : await fetch(url, {method:'POST', headers, body:JSON.stringify(body), signal:ac.signal});
+      if ((free || kilo) && (res.status === 402 || res.status === 429)){
         const secs = retryAfterS(res, await res.text().catch(() => ''));
-        if (secs > 900) throw Object.assign(new Error('free-daily'), {freeDaily:true, fatal:true, userMsg:freeDailyMsg(secs)});
-        if (secs * 1000 > left() - 1000){ lastErr = Object.assign(new Error('free-busy'), {userMsg:'سرور رایگان همین الان شلوغ بود. یه بار دیگه بفرست، یا از بالای صفحه Gemini یا Claude رو انتخاب کن (بدون کلید و سریع‌تر).'}); break; }
+        if (free && secs > 900) throw Object.assign(new Error('free-daily'), {freeDaily:true, fatal:true, userMsg:freeDailyMsg(secs)});
+        // busy (it serves one request at a time): another server takes this message right now instead of waiting
+        if (backup) throw Object.assign(new Error('busy'), {busy:true});
+        if (kilo && secs > 60) throw Object.assign(new Error('kilo-limit'), {busy:true, userMsg:'سهمیه‌ی ساعتیِ این مدل رایگان پر شده؛ یه مدل دیگه از بالای صفحه انتخاب کن یا چند دقیقه بعد دوباره بفرست.'});
+        if (Math.min(secs, 2) * 1000 > left() - 1000){ lastErr = Object.assign(new Error('free-busy'), {busy:true, userMsg:'سرور رایگان الان جواب نداد. یه بار دیگه بفرست.'}); break; }
         release && release();
-        await waitCountdown(secs, signal, '⏳ سرور رایگان نوبت میده');
+        // it is usually free again within a second or two (it was finishing another answer): try again soon
+        aiSay('⏳ سرور یه لحظه شلوغه؛ دوباره امتحان می‌کنم');
+        await sleep(Math.min(secs, 2) * 1000);
         continue;
       }
       if (free && res.status === 413){
         promptLimit = Math.floor(promptLimit * 0.65);
         body.messages = fitFree(body.messages, promptLimit);
-        if (promptLimit < 3000) throw Object.assign(new Error('too long'), {fatal:true, userMsg:'این درخواست برای مدل رایگان خیلی طولانیه. یه گفتگوی جدید شروع کن یا Gemini / Claude رو انتخاب کن.'});
+        if (promptLimit < 3000) throw Object.assign(new Error('too long'), {fatal:true, userMsg:'این درخواست برای مدل رایگان خیلی طولانیه. یه گفتگوی جدید شروع کن یا یه مدل دیگه رو از بالای صفحه انتخاب کن.'});
         continue;
       }
       if (res.status === 429 || res.status >= 500){ lastErr = new Error('busy ' + res.status); release && release(); await sleep(Math.min(1500, Math.max(0, left() - 800))); continue; }
@@ -828,7 +841,8 @@ async function askPollinations({live=false, onToken=null, onReason=null, signal=
         if (body.response_format){ delete body.response_format; continue; }
         if (body.reasoning_effort){ delete body.reasoning_effort; continue; }
         if (hasImage(body.messages)){ body.messages = stripImages(body.messages); continue; }
-        if (body.model !== 'openai' && !useKey){ body.model = 'openai'; continue; }
+        if (kilo && res.status !== 401 && body.model !== 'kilo-auto/free'){ body.model = 'kilo-auto/free'; continue; }   // that free model was retired
+        if (!kilo && body.model !== 'openai' && !useKey){ body.model = 'openai'; continue; }
         if (res.status === 401 || res.status === 402 || res.status === 403){
           throw Object.assign(new Error('auth'), {fatal:true, userMsg: useKey ? 'کلید Pollinations قبول نشد یا اعتبارش برای این مدل کافی نیست. یه مدل دیگه انتخاب کن یا کلید رو از بخش مدل‌ها پاک کن تا مدل رایگان استفاده بشه.' : null});
         }
@@ -857,7 +871,7 @@ async function askPollinations({live=false, onToken=null, onReason=null, signal=
       return clean;
     }catch(e){
       if (signal?.aborted) throw new DOMException('aborted', 'AbortError');
-      if (e.userMsg || e.freeDaily) throw e;
+      if (e.userMsg || e.freeDaily || e.busy) throw e;
       // the connection broke in the middle of the answer: keep what we have, the caller continues from there
       if (partial.trim().length > 20){ meta.truncated = true; meta.finish = 'cut'; return cleanReply(partial); }
       lastErr = e;
@@ -873,9 +887,72 @@ async function askPollinations({live=false, onToken=null, onReason=null, signal=
   throw timeoutErr();
 }
 
+/* ---------------- Kilo Gateway: more models with no key and no sign-up ----------------
+   api.kilo.ai serves a rotating set of free models to anyone (about 200 requests an hour per phone).
+   It sends no browser (CORS) headers, so in the Android app the request goes through the app (proxyPut). */
+const KILO_URL = 'https://api.kilo.ai/api/gateway';
+const isKilo = id => typeof id === 'string' && id.startsWith('kilo:');
+const kiloOK = () => !!NATIVE?.proxyPut;
+let kiloSeq = 0;
+function kiloFetch(path, {method = 'POST', body = '', signal} = {}){
+  const id = 'k' + Date.now().toString(36) + (++kiloSeq);
+  if (!NATIVE.proxyPut(id, KILO_URL + path, method, body)) return Promise.reject(new Error('proxy refused'));
+  return fetch(location.origin + '/__proxy/' + id, {signal, cache:'no-store'});
+}
+// the free models of today, used until the live list arrives (the live list decides what is shown)
+const KILO_FALLBACK = [
+  ['nvidia/nemotron-3.5-super-vl:free', 'NVIDIA: Nemotron 3.5 Super VL (free)', 1],
+  ['nvidia/nemotron-3-ultra-550b-a55b:free', 'NVIDIA: Nemotron 3 Ultra (free)', 0],
+  ['stealth/tinsel-alpha', 'Tinsel Alpha', 1],
+  ['baidu/ernie-5.5-flash-preview:free', 'Baidu: ERNIE-5.5-Flash-Preview (free)', 0],
+  ['kilo-auto/free', 'Auto Free', 0],
+  ['openrouter/free', 'OpenRouter Free Models Router', 1],
+  ['nvidia/nemotron-3-nano-omni-30b-a3b-reasoning:free', 'NVIDIA: Nemotron 3 Nano Omni (free)', 1],
+  ['particle-ai/particle-1:free', 'Particle AI: Particle-1 (free)', 1],
+  ['reflection/beam-contributor', 'Reflection: Beam 1.0 Contributor', 0]
+].map(([id, name, v]) => ({id, name, vision:!!v}));
+// best Persian and fastest first (measured: ERNIE answers in ~2.6 s in natural colloquial Persian)
+const KILO_RANK = [/ernie/, /^openrouter\/free/, /nano-omni/, /^kilo-auto/, /beam/, /particle/, /nemotron-3\.5-super-vl/, /tinsel/, /nemotron-3-ultra/];
+// for photos and video: the ones that answered fastest about a picture
+const KILO_VISION_RANK = [/nemotron-3\.5-super-vl/, /nano-omni/, /tinsel/, /^openrouter\/free/, /particle/];
+// measured too slow (18-75 s) or garbled Persian
+const KILO_SKIP = /lfm-|toolcall|guard|lyria|embed|tts|whisper|glyph|image|audio-only|flint|nemotron-3\.5-lightning/;
+const rankBy = (list, id) => { const i = list.findIndex(re => re.test(id)); return i < 0 ? 99 : i; };
+const kiloRank = id => rankBy(KILO_RANK, id);
+const Kilo = {
+  tried:false,
+  async catalog(){
+    const cached = safeJSON(localStorage.getItem('ava.kiloModels') || 'null');
+    if (cached && Date.now() - cached.t < 3 * 3600e3 && cached.list?.length) return cached.list;
+    if (!kiloOK()) return [];
+    try{
+      const r = await Promise.race([kiloFetch('/models', {method:'GET'}), sleep(12000).then(() => { throw new Error('timeout'); })]);
+      const j = await r.json();
+      const list = (j.data || []).filter(m => m.isFree && (m.architecture?.output_modalities || ['text']).join() === 'text'
+          && !KILO_SKIP.test(m.id) && !(m.expiration_date && Date.parse(m.expiration_date) < Date.now()))
+        .map(m => ({id:m.id, name:m.name || m.id, vision:(m.architecture?.input_modalities || []).includes('image')}));
+      if (list.length){ localStorage.setItem('ava.kiloModels', JSON.stringify({t:Date.now(), list})); return list; }
+    }catch(e){ console.warn('kilo models', e); }
+    return cached?.list || KILO_FALLBACK;
+  }
+};
+function kiloTitle(m){
+  if (/^kilo-auto/.test(m.id)) return 'خودکار · بهترین مدل رایگانِ همون لحظه';
+  if (/^openrouter\/free/.test(m.id)) return 'مسیریاب رایگان OpenRouter';
+  const n = m.name.replace(/\s*\(free\)\s*$/i, '');
+  const i = n.indexOf(': ');
+  return (i > 0 ? n.slice(i + 2) : n).replace(/-Preview$/i, '');
+}
+function kiloMaker(m){
+  const i = m.name.indexOf(': ');
+  if (i > 0) return m.name.slice(0, i);
+  const p = m.id.split('/')[0];
+  return p === 'stealth' ? 'مدل آزمایشی' : p === 'openrouter' ? 'OpenRouter' : p === 'kilo-auto' ? 'Kilo' : p;
+}
+
 /* ---------------- Puter: Claude / Gemini / GPT ... with no API key ----------------
-   The user signs in once to a free Puter account (a guest account is created automatically);
-   Puter's "user pays" model gives every account free usage, so the app ships no secret key. */
+   Needs the user's own Puter account: Puter stopped creating guest accounts in Nov 2026,
+   so this is an optional extra; the login-free models are Pollinations and Kilo above. */
 const isPuter = id => typeof id === 'string' && id.startsWith('puter:');
 const Puter = {
   loading:null, noted:0,
@@ -1031,6 +1108,7 @@ async function readStream(res, onToken, onReason, feed){
       const data = line.slice(5).trim();
       if (data === '[DONE]'){ done = true; continue; }
       const j = safeJSON(data);
+      if (j?.error && !full) throw Object.assign(new Error('stream error: ' + (j.error.message || '')), {busy:/rate|limit|429|busy|overload|unavailable/i.test(JSON.stringify(j.error))});
       const ch = j?.choices?.[0];
       if (ch?.finish_reason){ finish = ch.finish_reason; done = true; }
       const delta = ch?.delta || {};
@@ -1131,18 +1209,27 @@ const CHIT_RE = /^(سلام|درود|هی|hi|hello|hey|مرسی|ممنون|merci
 const DEEP_BOOST = '\n\n(قبل از جواب دادن، تو ذهنت با دقت و قدم‌به‌قدم فکر کن: منظور واقعی سوال، نکته‌های مهم، حالت‌های خاص و بهترین راه. بعد یه جواب دقیق، درست و خوش‌ساختار بده. فرایند فکر کردنت رو ننویس.)';
 const CHECK_BOOST = '\n\n(قبل از فرستادن، جوابت رو یه بار خودت دقیق چک کن و هر اشتباهی رو درست کن.)';
 
-const visionOK = id => isPuter(id) ? (Models.list.find(m => m.id === id)?.vision ?? true) : !!(S.apiKey && S.apiKey.trim());
-function fastPuter(){
-  if (!Puter.signedIn()) return null;
-  const L = Models.puterList;
-  return (L.find(m => m.fam === 'gemini-flash-lite') || L.find(m => m.fam === 'gpt') || L[0])?.id || null;
+const visionOK = id => isPuter(id) ? (Models.list.find(m => m.id === id)?.vision ?? true)
+  : isKilo(id) ? (kiloOK() && !!Models.list.find(m => m.id === id)?.vision) : !!(S.apiKey && S.apiKey.trim());
+// other servers that answer right now with no key and no sign-up, fastest first
+function altModels(){
+  const L = [];
+  if (kiloOK()) L.push(...Models.kiloList.map(m => m.id));
+  if (Puter.signedIn()){ const p = Models.puterList.find(m => m.fam === 'gemini-flash-lite') || Models.puterList[0]; if (p) L.push(p.id); }
+  return L;
 }
-// the selected model first; a second, different server ready in case the first is slow or down
+const fastAlt = () => altModels()[0] || null;
+// the selected model first; other servers ready in case it is slow, busy or down
 function pickModels(hasImg){
-  let primary = S.model || 'openai';
-  const fp = fastPuter();
-  if (hasImg && !visionOK(primary) && fp) primary = fp;       // the free model can't see images: use one that can
-  return [...new Set([primary, fp, 'openai'].filter(Boolean))];
+  const primary = S.model || 'openai';
+  if (hasImg){
+    // pictures go only to models that can really see them (the fastest at pictures first)
+    const alts = altModels().filter(visionOK).sort((a, b) => rankBy(KILO_VISION_RANK, a.slice(5)) - rankBy(KILO_VISION_RANK, b.slice(5)));
+    const vis = [...new Set([primary, ...alts])].filter(visionOK);
+    return vis.length ? vis.slice(0, 3) : [primary];
+  }
+  const alts = altModels().filter(id => id !== primary);
+  return [...new Set([primary, alts[0], primary === 'openai' ? alts[1] : 'openai'].filter(Boolean))];
 }
 // Starts the first model; if it hasn't started answering after `hedgeMs` (or fails) the next one starts too.
 // Whichever starts answering first wins and the rest are cancelled.
@@ -1159,16 +1246,20 @@ function raceAI(opts, models, hedgeMs = 3500){
     if (opts.signal?.aborted) return onAbort();
     opts.signal?.addEventListener('abort', onAbort);
     const claim = r => {
-      if (!winner){ winner = r; clearTimeout(hedge); runs.forEach(x => x !== r && x.ac.abort()); if (opts.meta) opts.meta.model = r.model; }
+      if (!winner){
+        winner = r; clearTimeout(hedge); runs.forEach(x => x !== r && x.ac.abort()); if (opts.meta) opts.meta.model = r.model;
+        if (r.reason && opts.onReason) opts.onReason(r.reason);
+      }
       return winner === r;
     };
     const launch = () => {
       if (done || winner || next >= models.length) return false;
       const r = {model:models[next++], ac:new AbortController(), meta:{}, settled:false};
       runs.push(r);
-      askAI({...opts, model:r.model, signal:r.ac.signal, meta:r.meta, noFallback:true,
+      askAI({...opts, model:r.model, signal:r.ac.signal, meta:r.meta, noFallback:true, backup:next < models.length || runs.length > 1,
         onToken:(d, full) => { if (claim(r)) opts.onToken && opts.onToken(d, full); },
-        onReason:x => { if (claim(r)) opts.onReason && opts.onReason(x); }})
+        // only real answer text wins the race: a model that is still "thinking" does not block a faster one
+        onReason:x => { r.reason = x; if (winner === r) opts.onReason && opts.onReason(x); }})
       .then(t => {
         r.settled = true;
         if (done || (winner && winner !== r)) return;
@@ -1200,7 +1291,7 @@ async function runQuick(ctx, sysExtra, {firstBy, effort, hedge} = {}){
   const meta = {};
   let text = await raceAI({messages:msgs, signal:ctx.signal, firstBy:firstBy || ((ctx.t0 || Date.now()) + QUICK_MS), meta, effort:effort || null,
     maxTokens:ctx.maxTokens, onToken:ctx.onToken, onReason:ctx.onReason}, models, hedge || 3500);
-  if (meta.model && meta.model !== (S.model || 'openai') && isPuter(meta.model)) ctx.am.via = (Models.list.find(m => m.id === meta.model)?.title || '');
+  if (meta.model && meta.model !== (S.model || 'openai')) ctx.am.via = (Models.list.find(m => m.id === meta.model)?.title || '');
   if (meta.truncated || ((text.match(/```/g) || []).length % 2)){
     text = await askLong({messages:msgs, model:meta.model, startWith:text, signal:ctx.signal, maxTokens:ctx.maxTokens,
       onToken:ctx.onToken, onContinue:ctx.onContinue, onCut:ctx.onCut});
@@ -1605,8 +1696,8 @@ function addBubble(m){
 }
 function fillBubble(b, m){
   let html = '';
-  const tail = () => (m.role === 'ai' && m.connectHint && !Puter.signedIn() && !m.thinking)
-    ? '<div class="cutnote">👁 مدل رایگان تصویر رو نمی‌بینه. یه بار بزن تا آوا با Gemini تصویر و ویدیو رو ببینه (رایگان، بدون کلید): <button data-connect>اتصال رایگان</button></div>' : '';
+  const tail = () => (m.role === 'ai' && m.connectHint && !m.thinking)
+    ? '<div class="cutnote">👁 توی این نسخه هیچ مدل رایگانی تصویر رو نمی‌بینه. توی <b>نسخه‌ی اندروید آوا</b> مدل‌های بینای رایگان (بدون ثبت‌نام) عکس، ویدیو و دوربین رو می‌بینن.</div>' : '';
   const pic = m.thumb || m.img;
   if (m.thumbs?.length) html += '<div class="shots">' + m.thumbs.map(t => `<span class="sh"><img src="${t.src}" alt="">` +
     (t.kind === 'video' ? `<i class="mtag">▶ ${fmtDur(t.dur)}</i>` : t.kind === 'gif' ? '<i class="mtag">GIF</i>' : '') + '</span>').join('') + '</div>';
@@ -2068,7 +2159,7 @@ async function send(textArg, spoken){
   ctx.budgetEnd = t0 + budget;
   ctx.left = () => ctx.budgetEnd - Date.now();
   // the free model: one request per message (deep thinking and checking happen inside that one answer)
-  ctx.free = isFreeCall() && !(lastUserHasImg() && fastPuter());
+  ctx.free = isFreeCall() && !(lastUserHasImg() && fastAlt());
   try{
     let reply;
     const instant = !hasMedia && localAnswer(text);
@@ -2503,8 +2594,8 @@ function pickFamily(list, f){
   return c[0];
 }
 const Models = {
-  list:[], free:new Set(['openai']), puterList:[], puterTried:false,
-  needsKey(id){ return !isPuter(id) && !this.free.has(id); },
+  list:[], free:new Set(['openai']), puterList:[], kiloList:[], puterTried:false,
+  needsKey(id){ return !isPuter(id) && !isKilo(id) && !this.free.has(id); },
   async load(){
     const out = [];
     try{
@@ -2512,12 +2603,18 @@ const Models = {
       const j = await r.json();
       (Array.isArray(j) ? j : []).filter(m => !m.tier || m.tier === 'anonymous').forEach(m => {
         this.free.add(m.name); (m.aliases || []).forEach(a => this.free.add(a));
-        out.push({id:m.name, title:'مدل رایگان · ' + (m.description || m.name).split(',')[0].replace(/\(.*?\)/g,'').trim(),
-          note:'بدون کلید · بدون ورود · همیشه در دسترس', vision:!!m.vision, free:true});
+        out.push({id:m.name, title:(m.description || m.name).split(',')[0].replace(/\(.*?\)/g,'').trim(),
+          note:'Pollinations · بدون کلید · بدون ثبت‌نام · هر بار یه پیام', vision:!!m.vision, free:true});
       });
     }catch(e){}
-    if (!out.length) out.push({id:'openai', title:'مدل رایگان', note:'بدون کلید · بدون ورود · همیشه در دسترس', free:true});
-    const cat = await Puter.catalog();
+    if (!out.length) out.push({id:'openai', title:'GPT-6 Luna', note:'Pollinations · بدون کلید · بدون ثبت‌نام · هر بار یه پیام', free:true});
+    // more free models: one tap and they work, no key and no sign-up (in the Android app)
+    const kcat = await Kilo.catalog();
+    Kilo.tried = true;
+    this.kiloList = kcat.map(m => ({id:'kilo:' + m.id, title:kiloTitle(m), note:kiloMaker(m) + ' · بدون کلید · بدون ثبت‌نام',
+      vision:!!m.vision, kilo:true, free:true})).sort((a, b) => kiloRank(a.id.slice(5)) - kiloRank(b.id.slice(5)));
+    // Claude/Gemini through Puter only for someone who has a Puter account (guest accounts were closed by Puter)
+    const cat = Puter.wasOn() || isPuter(S.model) ? await Puter.catalog() : [];
     this.puterTried = true;
     const seen = new Set();
     this.puterList = [];
@@ -2528,8 +2625,12 @@ const Models = {
       this.puterList.push({id:'puter:' + m.id, title:prettyModel(m.id, m.name), note:f.note, puter:true,
         vision:m.vision || /claude|gemini|gpt-[45]|grok-4/i.test(m.id), fam:f.key});
     });
-    this.list = out.concat(this.puterList);
+    this.list = out.concat(this.kiloList, Puter.signedIn() || isPuter(S.model) ? this.puterList : []);
     if (this.needsKey(S.model) && !S.apiKey){ S.model = out[0].id; saveS(); }
+    if (isKilo(S.model) && (!kiloOK() || (kcat.length && !this.list.some(m => m.id === S.model)))){
+      // that free model is gone from the catalog (or this is the web page): the best one available now
+      S.model = (kiloOK() && this.kiloList[0]?.id) || out[0].id; saveS();
+    }
     if (isPuter(S.model) && cat.length && !this.list.some(m => m.id === S.model)){
       // the saved model was retired: move to the newest model of the same family
       const fam = (S.modelFam && this.puterList.find(m => m.fam === S.modelFam)) || null;
@@ -2540,7 +2641,7 @@ const Models = {
   },
   label(){
     const m = this.list.find(m => m.id === S.model);
-    $('modelName').textContent = m ? m.title.replace('مدل رایگان · ', 'رایگان · ') : isPuter(S.model) ? prettyModel(S.model.slice(6)) : 'مدل رایگان';
+    $('modelName').textContent = m ? m.title : isPuter(S.model) ? prettyModel(S.model.slice(6)) : isKilo(S.model) ? prettyModel(S.model.slice(5)) : 'GPT-6 Luna';
   },
   async syncPuter(){
     const st = $('puterState');
@@ -2553,21 +2654,19 @@ const Models = {
   },
   render(){
     let html = this.list.map(m => {
-      const badge = m.free ? '<em class="free">رایگان</em>' : m.puter ? '<em class="free">بدون کلید</em>' : '<em class="lock">🔑 کلید شخصی</em>';
+      const badge = m.free ? '<em class="free">رایگان · بدون ثبت‌نام</em>' : m.puter ? '<em class="lock">حساب Puter</em>' : '<em class="lock">🔑 کلید شخصی</em>';
       return `<button class="mrow${m.id === S.model ? ' on' : ''}" data-id="${esc(m.id)}">
         <span class="mt"><b>${esc(m.title)}</b>${badge}${m.vision ? '<em class="vis">👁 تصویر</em>' : ''}</span><small>${esc(m.note || '')}</small></button>`;
     }).join('');
-    if (this.puterTried && !this.puterList.length)
-      html += '<div class="mnote">⏳ فهرست Claude و Gemini از Puter دریافت نشد (اینترنت یا در دسترس نبودن Puter). کمی بعد دوباره این صفحه رو باز کن.</div>';
-    else if (!this.puterTried) html += '<div class="mnote">⏳ در حال گرفتن فهرست مدل‌های Claude و Gemini...</div>';
+    if (!kiloOK()) html += '<div class="mnote">📱 توی <b>نسخه‌ی اندروید آوا</b> بیشتر از ۱۰ مدل رایگان دیگه (NVIDIA Nemotron، ERNIE و مدل‌هایی که عکس و ویدیو می‌بینن) هم بدون ثبت‌نام کار می‌کنن.</div>';
+    else if (!Kilo.tried) html += '<div class="mnote">⏳ در حال گرفتن فهرست مدل‌های رایگان...</div>';
+    html += '<div class="mnote">🔒 مدل‌های رایگان ممکنه پیام‌ها رو برای بهتر شدن خودشون نگه دارن؛ اطلاعات خیلی خصوصی (رمز، شماره کارت) نفرست.</div>';
     $('modelList').innerHTML = html;
     $('modelList').querySelectorAll('.mrow').forEach(b => b.onclick = async () => {
       const m = this.list.find(x => x.id === b.dataset.id);
       if (m.puter && !Puter.signedIn()){
-        toast('یه لحظه... حساب رایگان Puter ساخته میشه (کلید لازم نیست)', 4000);
-        const ok = await Puter.signIn().catch(e => { console.warn(e); return false; });
-        this.syncPuter();
-        if (!ok){ toast('ورود انجام نشد. دوباره امتحان کن؛ تا اون موقع مدل رایگان کار می‌کنه.', 5000); return; }
+        toast('برای این مدل باید وارد حساب Puter بشی (پایین همین صفحه). مدل‌های «بدون ثبت‌نام» همین الان کار می‌کنن.', 5000);
+        return;
       }
       S.model = m.id; S.modelFam = m.fam || null; saveS(); this.label(); this.render(); toast('مدل: ' + m.title); setTimeout(closeModels, 250);
     });
@@ -2585,7 +2684,7 @@ $('puterIn').onclick = async () => {
   $('puterState').textContent = '⏳ در حال ساخت/ورود حساب رایگان...';
   const ok = await Puter.signIn().catch(e => { console.warn(e); return false; });
   await Models.syncPuter();
-  toast(ok ? '✅ وصل شدی! حالا Claude و Gemini رو بدون کلید انتخاب کن' : 'ورود انجام نشد؛ دوباره امتحان کن', 4500);
+  toast(ok ? '✅ وارد Puter شدی؛ Claude و Gemini به فهرست اضافه شدن' : 'ورود انجام نشد', 4500);
   if (ok){ localStorage.removeItem('ava.puterModels'); await Models.load(); Models.render(); }
 };
 // one tap: a free Puter account so Ava can also see photos, videos and the camera (no key)
@@ -2600,7 +2699,7 @@ async function connectPuter(btn){
   if (ok){ document.querySelectorAll('[data-connect]').forEach(b => b.closest('.cutnote')?.remove()); $('liveConnect').classList.add('hidden'); }
   return ok;
 }
-$('liveConnect').onclick = () => connectPuter($('liveConnect'));
+
 $('puterOut').onclick = async () => {
   await Puter.signOut(); if (isPuter(S.model)){ S.model = 'openai'; saveS(); }
   Models.label(); Models.syncPuter(); Models.render(); toast('از Puter خارج شدی');

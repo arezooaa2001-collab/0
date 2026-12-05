@@ -46,6 +46,8 @@ import android.widget.Toast;
 import org.json.JSONObject;
 
 import java.io.ByteArrayInputStream;
+import java.io.FilterInputStream;
+import java.util.concurrent.ConcurrentHashMap;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
 import java.io.FileOutputStream;
@@ -275,6 +277,7 @@ public class MainActivity extends Activity {
             Uri u = req.getUrl();
             if (!HOST.equals(u.getHost())) return null;
             String path = u.getPath();
+            if (path != null && path.startsWith("/__proxy/")) return proxy(path.substring(9));
             if (path == null || path.equals("/") || path.isEmpty()) path = "/index.html";
             try {
                 InputStream in = getAssets().open("www" + path);
@@ -302,6 +305,57 @@ public class MainActivity extends Activity {
             if (HOST.equals(u.getHost())) return false;
             openExternal(u);
             return true;
+        }
+    }
+
+    /* Keyless AI servers that don't send browser (CORS) headers: the page leaves the request here
+       (proxyPut) and fetches /__proxy/<id>; we make the real call and stream the answer back. */
+    private final ConcurrentHashMap<String, String[]> proxyJobs = new ConcurrentHashMap<>();
+    private static boolean proxyAllowed(String url) {
+        return url != null && url.startsWith("https://api.kilo.ai/api/gateway/");
+    }
+    private WebResourceResponse proxy(String id) {
+        String[] job = proxyJobs.remove(id);
+        Map<String, String> h = new HashMap<>();
+        h.put("Cache-Control", "no-cache");
+        h.put("Access-Control-Allow-Origin", "*");
+        if (job == null) return new WebResourceResponse("text/plain", "UTF-8", 404, "Not Found", h, new ByteArrayInputStream(new byte[0]));
+        HttpURLConnection c = null;
+        try {
+            c = (HttpURLConnection) new URL(job[0]).openConnection();
+            c.setConnectTimeout(15000);
+            c.setReadTimeout(90000);
+            c.setRequestMethod(job[1]);
+            c.setRequestProperty("Accept", "text/event-stream, application/json");
+            c.setRequestProperty("User-Agent", "Ava/1.9 (Android)");
+            if ("POST".equals(job[1])) {
+                byte[] b = job[2].getBytes("UTF-8");
+                c.setDoOutput(true);
+                c.setRequestProperty("Content-Type", "application/json");
+                c.setFixedLengthStreamingMode(b.length);
+                OutputStream o = c.getOutputStream();
+                o.write(b); o.close();
+            }
+            int code = c.getResponseCode();
+            if (code < 200 || (code >= 300 && code < 400) || code > 599) code = 502; // WebResourceResponse refuses these
+            String retry = c.getHeaderField("Retry-After");
+            if (retry != null) h.put("Retry-After", retry);
+            h.put("Access-Control-Expose-Headers", "Retry-After");
+            InputStream raw = code >= 400 ? c.getErrorStream() : c.getInputStream();
+            if (raw == null) raw = new ByteArrayInputStream(new byte[0]);
+            final HttpURLConnection conn = c;
+            // when the page stops reading (answer cancelled), the connection is closed too
+            InputStream in = new FilterInputStream(raw) {
+                @Override public void close() throws IOException { try { super.close(); } finally { conn.disconnect(); } }
+            };
+            String type = c.getContentType() == null ? "application/json" : c.getContentType().split(";")[0].trim();
+            String reason = c.getResponseMessage();
+            if (reason == null || reason.trim().isEmpty()) reason = code < 400 ? "OK" : "Error";
+            return new WebResourceResponse(type, "UTF-8", code, reason, h, in);
+        } catch (Exception e) {
+            if (c != null) c.disconnect();
+            String msg = "{\"error\":{\"message\":" + JSONObject.quote(String.valueOf(e.getMessage())) + "}}";
+            return new WebResourceResponse("application/json", "UTF-8", 502, "Bad Gateway", h, new ByteArrayInputStream(msg.getBytes()));
         }
     }
 
@@ -639,6 +693,14 @@ public class MainActivity extends Activity {
         }
 
         /** Saving a photo: the page sends the JPEG in base64 pieces, then saveEnd writes it to Pictures/Ava. */
+        /** A request for a keyless AI server; the page then fetches /__proxy/<id> to get the streamed answer. */
+        @JavascriptInterface public boolean proxyPut(String id, String url, String method, String body) {
+            if (!proxyAllowed(url) || id == null || id.isEmpty()) return false;
+            if (proxyJobs.size() > 64) proxyJobs.clear();
+            proxyJobs.put(id, new String[]{url, "GET".equals(method) ? "GET" : "POST", body == null ? "" : body});
+            return true;
+        }
+
         @JavascriptInterface public void saveBegin() { saveBuf = new ByteArrayOutputStream(); }
 
         @JavascriptInterface public void saveChunk(String b64) {
