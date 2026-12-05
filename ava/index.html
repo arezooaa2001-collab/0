@@ -81,15 +81,52 @@ header{display:flex;align-items:center;gap:12px;padding:calc(10px + var(--safe-t
   align-items:center;gap:6px}
 .pill svg{width:18px;height:18px}
 .mirror{transform:scaleX(-1)}
+#camDock,#live.cam,#shotCam{touch-action:none}
+#camDock video,#liveVideo,#shotVideo{transform-origin:50% 50%;will-change:transform}
+.zoomlbl{position:absolute;top:8px;left:8px;z-index:3;background:#000b;padding:3px 10px;border-radius:999px;font-size:12.5px;
+  pointer-events:none;opacity:0;transition:opacity .4s}
+.zoomlbl.on{opacity:1}
+#liveZoom{top:calc(58px + var(--safe-t));left:50%;transform:translateX(-50%)}
+/* in-app photo camera */
+#shotCam{position:fixed;top:0;right:0;bottom:0;left:0;z-index:70;background:#000;display:none;overflow:hidden}
+#shotCam.on{display:block}
+#shotVideo{position:absolute;top:0;right:0;bottom:0;left:0;width:100%;height:100%;object-fit:cover}
+#shotPreview{position:absolute;top:0;right:0;bottom:0;left:0;width:100%;height:100%;object-fit:contain;background:#000;z-index:1}
+#shotCam .shtop{position:absolute;top:calc(10px + var(--safe-t));left:10px;right:10px;display:flex;justify-content:space-between;
+  align-items:center;gap:8px;z-index:3}
+#shotRes{font-size:12px;direction:rtl}
+#shotZoom{top:calc(58px + var(--safe-t));left:50%;transform:translateX(-50%)}
+#shotCam .shbar{position:absolute;bottom:0;left:0;right:0;padding:14px 16px calc(20px + var(--safe-b));display:flex;flex-direction:column;
+  align-items:center;gap:12px;z-index:3;background:linear-gradient(transparent,#000d)}
+#shotCam .shrow{display:flex;align-items:center;justify-content:space-between;width:100%;max-width:420px}
+.shutter{width:76px;height:76px;border-radius:50%;background:#fff;border:0;box-shadow:0 0 0 4px #000,0 0 0 7px #fff;transition:transform .12s}
+.shutter:active{transform:scale(.9)}
+.shutter:disabled{opacity:.5}
+.zchips{display:flex;gap:8px}
+.zchips button{background:#000a;border-radius:999px;min-width:44px;padding:6px 10px;font-size:13px}
+.zchips button.on{color:#fde047;font-weight:700}
+.savetg{cursor:pointer}
+.savetg input{width:18px;height:18px;accent-color:var(--accent);margin:0}
+#shotAsk{width:100%;max-width:420px;padding:11px 16px;border-radius:22px;background:#111d;border:1px solid #fff3;color:#fff;font-size:15px;outline:none}
+#shotCam .flash{position:absolute;top:0;right:0;bottom:0;left:0;background:#fff;z-index:4;opacity:0;pointer-events:none}
+#shotCam .flash.go{animation:flash .35s}
+@keyframes flash{0%{opacity:.85}100%{opacity:0}}
+/* attachments: several real photos / videos / GIFs */
+.bubble .shots{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px;max-width:260px}
+.bubble .shots .sh{position:relative}
+.bubble .shots img{display:block;height:92px;max-width:180px;object-fit:cover;border-radius:12px}
+.mtag{position:absolute;bottom:4px;left:4px;background:#000b;color:#fff;font-size:11px;padding:1px 7px;border-radius:999px;font-style:normal;direction:ltr}
 .badge{position:absolute;top:8px;right:8px;background:#ff4d6dcc;padding:3px 10px;border-radius:999px;font-size:12px}
 
 /* composer */
 .composer{display:flex;align-items:flex-end;gap:8px;padding:10px 10px calc(10px + var(--safe-b));
   border-top:1px solid var(--line);background:var(--bg)}
 .attach-prev{display:none;padding:6px 12px 0}
-.attach-prev.on{display:flex;align-items:center;gap:8px}
-.attach-prev img{height:56px;border-radius:10px}
-.attach-prev button{color:var(--danger);font-size:13px}
+.attach-prev.on{display:flex;align-items:center;gap:10px;overflow-x:auto;padding-top:10px}
+.attach-prev .it{position:relative;flex:none}
+.attach-prev .it img{display:block;height:60px;max-width:110px;object-fit:cover;border-radius:10px}
+.attach-prev .it button{position:absolute;top:-7px;left:-7px;width:22px;height:22px;border-radius:50%;background:#000d;color:#fff;
+  font-size:12px;line-height:22px;border:1px solid #fff4}
 #input{flex:1;resize:none;max-height:140px;min-height:44px;padding:10px 14px;border-radius:22px;background:var(--bg2);
   border:1px solid var(--line);color:var(--text);font-size:15.5px;line-height:1.6;outline:none}
 #input:focus{border-color:var(--accent)}
@@ -323,9 +360,9 @@ a.cite{display:inline-grid;place-items:center;min-width:18px;height:18px;padding
   <div id="camDock">
     <video id="camVideo" autoplay playsinline muted></video>
     <div class="badge">دوربین روشنه — آوا می‌بینه</div>
+    <div class="zoomlbl" id="camZoom"></div>
     <div class="camtools">
       <button class="pill" id="camFlip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 4v6h6M23 20v-6h-6"/><path d="M20.5 9A9 9 0 0 0 5.6 5.6L1 10m22 4l-4.6 4.4A9 9 0 0 1 3.5 15"/></svg>جلو/عقب</button>
-      <button class="pill" id="camAsk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M9.1 9a3 3 0 0 1 5.8 1c0 2-3 3-3 3M12 17h.01"/></svg>این چیه؟</button>
       <button class="pill" id="camClose"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg>بستن</button>
     </div>
   </div>
@@ -333,7 +370,7 @@ a.cite{display:inline-grid;place-items:center;min-width:18px;height:18px;padding
   <div id="msgs"></div>
 
   <div class="modebar" id="modeBar"></div>
-  <div class="attach-prev" id="attachPrev"><img id="attachImg" alt=""><button id="attachDel">حذف عکس</button></div>
+  <div class="attach-prev" id="attachPrev"></div>
   <div class="pop" id="plusPop">
     <button data-mode="search"><span class="ic">🌐</span><span><b>جستجوی وب</b><small>واقعاً تو اینترنت می‌گرده، صفحه‌ها رو می‌خونه و با منبع جواب میده</small></span><i class="chk"></i></button>
     <button data-mode="code"><span class="ic">💻</span><span><b>کدنویسی + بوم</b><small>کد کامل می‌نویسه، واقعاً اجراش می‌کنه، تست و رفع خطا</small></span><i class="chk"></i></button>
@@ -348,15 +385,16 @@ a.cite{display:inline-grid;place-items:center;min-width:18px;height:18px;padding
       <button data-effort="ultra" class="ultraopt"><span class="ic">🌌</span><b>فوق‌العاده زیاد</b><small>سه نسخه، سه دور نقد</small></button>
     </div>
     <hr>
-    <button id="pPhoto"><span class="ic">🖼️</span><span><b>عکس از گالری</b></span></button>
-    <button id="pCamera"><span class="ic">📷</span><span><b>دوربین</b></span></button>
+    <button id="pPhoto"><span class="ic">🖼️</span><span><b>گالری: عکس، ویدیو، گیف</b><small>هر فایل واقعی از گوشیت (تا ۱۰ تا با هم)</small></span></button>
+    <button id="pShot"><span class="ic">📸</span><span><b>عکس گرفتن</b><small>دوربین داخل برنامه · بالاترین کیفیت گوشی · زوم تا ۵×</small></span></button>
+    <button id="pCamera"><span class="ic">👁️</span><span><b>حالت تصویری</b><small>آوا زنده می‌بینه · با دو انگشت زوم تا ۱۵×</small></span></button>
     <button id="pCanvas"><span class="ic">🧩</span><span><b>بوم خالی</b><small>خودت کد بنویس و اجرا کن</small></span></button>
   </div>
   <div class="composer">
     <button class="iconbtn plus" id="btnPlus" title="گزینه‌ها">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
     </button>
-    <input type="file" id="fileIn" accept="image/*" class="hidden">
+    <input type="file" id="fileIn" accept="image/*,video/*" multiple class="hidden">
     <div class="inwrap">
       <textarea id="input" rows="1" placeholder="یه چیزی بگو..."></textarea>
       <button class="effortbtn deepbtn" id="btnDeep" title="تفکر عمیق"><svg class="cosmo" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><defs><radialGradient id="cgP" cx="35%" cy="32%" r="75%"><stop offset="0" stop-color="#ffe4fb"/><stop offset=".4" stop-color="#d946ef"/><stop offset="1" stop-color="#3b0764"/></radialGradient><linearGradient id="cgR" x1="0" x2="1"><stop offset="0" stop-color="#f5d0fe"/><stop offset="1" stop-color="#fb923c"/></linearGradient></defs><g class="ring"><circle cx="11" cy="13.5" r="5.6" fill="url(#cgP)"/><ellipse cx="11" cy="13.5" rx="9.6" ry="3" fill="none" stroke="url(#cgR)" stroke-width="1.5" transform="rotate(-22 11 13.5)"/></g><path class="tw" d="M19.2 1.6l.75 1.9 1.9.75-1.9.75-.75 1.9-.75-1.9-1.9-.75 1.9-.75z" fill="#fde68a"/><circle class="tw2" cx="4" cy="4.5" r=".9" fill="#e9d5ff"/></svg><span>تفکر عمیق</span></button>
@@ -382,7 +420,9 @@ a.cite{display:inline-grid;place-items:center;min-width:18px;height:18px;padding
     <div class="state" id="liveState">در حال وصل شدن...</div>
     <div class="caption" id="liveCaption"></div>
     <div class="hint" id="liveHint">هر وقت خواستی وسط حرفش بپری، روی دایره بزن</div>
+    <button class="pill hidden" id="liveConnect" style="margin-top:10px">👁 برای دیدن تصویر، اتصال رایگان (یک بار)</button>
   </div>
+  <div class="zoomlbl" id="liveZoom"></div>
   <div class="livebar">
     <button class="lbtn" id="liveMute" title="میکروفون">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2M12 19v4"/></svg>
@@ -393,6 +433,34 @@ a.cite{display:inline-grid;place-items:center;min-width:18px;height:18px;padding
     <button class="lbtn off" id="liveCam" title="دوربین">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 7l-7 5 7 5V7z"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg>
     </button>
+  </div>
+</div>
+
+<!-- IN-APP PHOTO CAMERA -->
+<div id="shotCam">
+  <video id="shotVideo" autoplay playsinline muted></video>
+  <img id="shotPreview" class="hidden" alt="">
+  <div class="flash" id="shotFlash"></div>
+  <div class="shtop">
+    <button class="pill" id="shotClose"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 6L6 18M6 6l12 12"/></svg>بستن</button>
+    <span class="pill" id="shotRes">در حال روشن کردن دوربین...</span>
+  </div>
+  <div class="zoomlbl" id="shotZoom"></div>
+  <div class="shbar" id="shotBar">
+    <div class="zchips" id="shotChips"><button data-z="1">۱×</button><button data-z="2">۲×</button><button data-z="5">۵×</button></div>
+    <label class="pill savetg"><input type="checkbox" id="shotSave"> ذخیره در گالری گوشی</label>
+    <div class="shrow">
+      <button class="pill" id="shotFlip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 4v6h6M23 20v-6h-6"/><path d="M20.5 9A9 9 0 0 0 5.6 5.6L1 10m22 4l-4.6 4.4A9 9 0 0 1 3.5 15"/></svg>جلو/عقب</button>
+      <button class="shutter" id="shotTake" title="عکس بگیر"></button>
+      <button class="pill" id="shotGal">🖼️ گالری</button>
+    </div>
+  </div>
+  <div class="shbar hidden" id="shotAfter">
+    <input id="shotAsk" placeholder="درباره‌ی این عکس چی بپرسم؟ (اختیاری)">
+    <div class="shrow">
+      <button class="pill" id="shotRetake">↺ دوباره بگیر</button>
+      <button class="send" id="shotSend" title="بفرست برای آوا"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#fff" stroke-width="2.4" style="transform:scaleX(-1)"><path d="M22 2L11 13M22 2l-7 20-4-9-9-4 20-7z"/></svg></button>
+    </div>
   </div>
 </div>
 
@@ -441,6 +509,7 @@ a.cite{display:inline-grid;place-items:center;min-width:18px;height:18px;padding
     <h4>دسترسی‌ها (اجازه‌های واقعی)</h4>
     <div class="perm"><span class="n">🎤 میکروفون</span><span class="st" id="pMic">نامشخص</span><button class="btn" id="pMicBtn">اجازه بده</button></div>
     <div class="perm"><span class="n">📷 دوربین</span><span class="st" id="pCam">نامشخص</span><button class="btn" id="pCamBtn">اجازه بده</button></div>
+    <div class="perm" id="pGalRow"><span class="n">🖼️ گالری (عکس و ویدیو)</span><span class="st" id="pGal">نامشخص</span><button class="btn" id="pGalBtn">اجازه بده</button></div>
     <div class="row" id="appSettingsRow"><div><label>تنظیمات برنامه در گوشی</label><small>اگه قبلاً «اجازه نده» زدی، از اینجا دستی روشنش کن</small></div><button class="btn ghost" id="openAppSettings">باز کن</button></div>
   </div>
 
@@ -530,7 +599,7 @@ function saveS(){ localStorage.setItem('ava.s', JSON.stringify(S)); }
 function saveH(){
   // keep the last 60 messages, drop big images from storage
   history = history.slice(-60);
-  const slim = history.map(m => ({role:m.role, text:m.text, thumb:m.thumb||null, t:m.t, steps:m.steps, summary:m.summary, sources:m.sources, modes:m.modes, cut:m.cut}));
+  const slim = history.map(m => ({role:m.role, text:m.text, thumb:m.thumb||null, thumbs:m.thumbs||null, mediaNote:m.mediaNote||null, t:m.t, steps:m.steps, summary:m.summary, sources:m.sources, modes:m.modes, cut:m.cut}));
   try{ localStorage.setItem('ava.h', JSON.stringify(slim)); }
   catch(e){ localStorage.setItem('ava.h', JSON.stringify(slim.map(m=>({...m, thumb:null})))); }
 }
@@ -572,14 +641,15 @@ function buildMessages(live, sys){
   const recent = history.slice(-24);
   recent.forEach((m, i) => {
     const isLast = i === recent.length - 1;
-    if (m.role === 'user' && m.img && isLast){
+    const imgs = m.imgs?.length ? m.imgs : m.img ? [m.img] : null;
+    if (m.role === 'user' && imgs && isLast){
       msgs.push({role:'user', content:[
-        {type:'text', text:m.text || 'این چیه؟ نگاه کن ببین چی می‌بینی.'},
-        {type:'image_url', image_url:{url:m.img}}
+        {type:'text', text:(m.mediaNote ? m.mediaNote + '\n' : '') + (m.text || (m.mediaNote ? 'ببین چی فرستادم و درباره‌ش بگو.' : 'این چیه؟ نگاه کن ببین چی می‌بینی.'))},
+        ...imgs.map(u => ({type:'image_url', image_url:{url:u}}))
       ]});
     } else {
       let t = m.text || '';
-      if (m.role === 'user' && (m.img || m.thumb) && !isLast) t = '[یه عکس با دوربین نشون دادم] ' + t;
+      if (m.role === 'user' && (m.img || m.thumb || m.thumbs) && !isLast) t = (m.mediaNote || '[یه عکس با دوربین نشون دادم]') + ' ' + t;
       if (t) msgs.push({role:m.role === 'ai' ? 'assistant' : 'user', content:t});
     }
   });
@@ -593,7 +663,7 @@ function hasImage(msgs){ return msgs.some(m => Array.isArray(m.content)); }
 function stripImages(msgs){
   return msgs.map(m => Array.isArray(m.content)
     ? {role:m.role, content:(m.content.find(c => c.type === 'text')?.text || '') +
-        '\n\n(یادداشت سیستم: کاربر یه تصویر از دوربین فرستاد ولی مدل فعلی نمی‌تونه تصویر ببینه. صادقانه و کوتاه بگو که این مدل الان تصویر رو نمی‌بینه و ازش بخواه توضیح بده چی نشون میده. چیزی رو از خودت حدس نزن.)'}
+        '\n\n(یادداشت سیستم: کاربر تصویر فرستاد ولی مدل فعلی نمی‌تونه تصویر ببینه. صادقانه و کوتاه بگو که این مدل الان تصویر رو نمی‌بینه و ازش بخواه توضیح بده چی نشون میده. چیزی رو از خودت حدس نزن.)'}
     : m);
 }
 
@@ -610,10 +680,13 @@ let aiStatus = null;                 // the running chat shows waits/reconnects 
 const aiSay = t => { try{ aiStatus ? aiStatus(t) : setStatus(t); }catch(e){} };
 let freeChain = Promise.resolve();
 let freeLastStart = 0, freeGap = 0;   // learned from the server's Retry-After, so we don't knock too early
-function freeSlot(){
+function freeSlot(maxWait){
   let release; const mine = new Promise(r => release = r);
   const prev = freeChain; freeChain = prev.then(() => mine);
-  return prev.then(() => release);
+  const got = prev.then(() => release);
+  if (maxWait == null) return got;
+  // waited too long for the previous request: go anyway (and free our place as soon as it comes)
+  return Promise.race([got, sleep(maxWait).then(() => { got.then(r => r()); return null; })]);
 }
 function isFreeCall(model){ return !isPuter(model || S.model) && !(S.apiKey && S.apiKey.trim()); }
 function retryAfterS(res, body){
@@ -670,7 +743,7 @@ async function askAI(opts = {}){
     try{ return await askPollinations(opts); }
     catch(e){
       // free daily quota used up: continue with a keyless Puter model if the user is signed in there
-      if (e.freeDaily && Puter.signedIn()){
+      if (e.freeDaily && !opts.noFallback && Puter.signedIn()){
         const alt = Models.puterList.find(m => m.fam === 'gemini-flash-lite') || Models.puterList[0];
         if (alt){ Puter.note('سهمیه‌ی امروز مدل رایگان تموم شد؛ ادامه با ' + alt.title); return askAI({...opts, model:alt.id}); }
       }
@@ -680,7 +753,7 @@ async function askAI(opts = {}){
   if (isPuter(mdl0)){
     try{ return await askPuter({...opts, model:mdl0}); }
     catch(e){
-      if (e.name === 'AbortError' || !e.puterFallback) throw e;
+      if (e.name === 'AbortError' || !e.puterFallback || opts.noFallback) throw e;
       // Puter not reachable / not signed in / free quota used up: answer with the free model instead of failing
       Puter.note(e.userMsg);
       return askAI({...opts, model:'openai'});
@@ -688,7 +761,12 @@ async function askAI(opts = {}){
   }
   return askPollinations(opts);
 }
-async function askPollinations({live=false, onToken=null, onReason=null, signal=null, messages=null, effort=null, model=null, json=false, maxTokens=null, meta=null} = {}){
+/* Time limits. A request that has not started answering by `firstBy` is given up (the caller races
+   another server or reports it) instead of waiting minutes. Once text is flowing, only silence ends it. */
+const FREE_ATTEMPT_MS = 12000;     // the free model normally starts answering in ~1-5 s
+const FREE_IDLE_MS = 25000;
+function timeoutErr(){ return Object.assign(new Error('timeout'), {timeout:true, userMsg:'سرور به‌موقع جواب نداد. یه بار دیگه بفرست.'}); }
+async function askPollinations({live=false, onToken=null, onReason=null, signal=null, messages=null, effort=null, model=null, json=false, maxTokens=null, meta=null, firstBy=null} = {}){
   const useKey = !!(S.apiKey && S.apiKey.trim());
   const url = useKey ? KEY_URL : (S.endpoint || FREE_URL);
   const headers = {'Content-Type':'application/json'};
@@ -708,51 +786,40 @@ async function askPollinations({live=false, onToken=null, onReason=null, signal=
   if (json) body.response_format = {type:'json_object'};
   meta = meta || {};
   meta.truncated = false; meta.finish = null;
-  let lastErr, waited = 0;
-  for (let attempt = 0; attempt < 6; attempt++){
+  const limit = firstBy || (Date.now() + (free ? 40000 : 150000));
+  const left = () => limit - Date.now();
+  let lastErr;
+  for (let attempt = 0; attempt < 8 && left() > 800; attempt++){
     if (signal?.aborted) throw new DOMException('aborted', 'AbortError');
-    await waitOnline(signal);
-    const release = free ? await freeSlot() : null;     // one request at a time, as the free server requires
+    if (navigator.onLine === false){ await sleep(Math.min(1000, Math.max(0, left()))); continue; }
+    const release = free ? await freeSlot(Math.max(0, left() - 1500)) : null;   // one request at a time on the free server
     if (signal?.aborted){ release && release(); throw new DOMException('aborted', 'AbortError'); }
-    if (free && freeGap){
-      const wait = freeLastStart + freeGap - Date.now();
-      if (wait > 800){ try{ await waitCountdown(Math.ceil(wait / 1000), signal, '⏳ سرور رایگان هر چند ثانیه فقط یه درخواست قبول می‌کنه؛ نوبت بعدی'); }catch(e){ release && release(); throw e; } }
-    }
-    if (free) freeLastStart = Date.now();
-    // our own controller: aborts on user cancel OR when the connection goes silent
+    if (left() < 800){ release && release(); break; }
     const ac = new AbortController();
     const onUserAbort = () => ac.abort();
     signal?.addEventListener('abort', onUserAbort);
-    let dog = setTimeout(() => ac.abort(), AI_FIRST_BYTE_MS);
-    const feed = () => { clearTimeout(dog); dog = setTimeout(() => ac.abort(), AI_IDLE_MS); };
+    // until the first text arrives: this attempt's own short limit, never past the overall limit
+    let dog = setTimeout(() => ac.abort(), Math.max(500, Math.min(free ? FREE_ATTEMPT_MS : 90000, left())));
+    let started = false;
+    const feed = () => { if (!started) return; clearTimeout(dog); dog = setTimeout(() => ac.abort(), free ? FREE_IDLE_MS : AI_IDLE_MS); };
     let partial = '';
     try{
       const res = await fetch(url, {method:'POST', headers, body:JSON.stringify(body), signal:ac.signal});
-      clearTimeout(dog); dog = setTimeout(() => ac.abort(), AI_FIRST_BYTE_MS);   // headers came; the text may still be queued
       if (free && (res.status === 402 || res.status === 429)){
-        // not a broken connection: the free server says when the next slot is free
         const secs = retryAfterS(res, await res.text().catch(() => ''));
         if (secs > 900) throw Object.assign(new Error('free-daily'), {freeDaily:true, fatal:true, userMsg:freeDailyMsg(secs)});
-        if (freeLastStart) freeGap = Math.min(90000, Math.max(freeGap, Date.now() + secs * 1000 - freeLastStart + 500));
-        waited += secs;
-        if (waited > FREE_MAX_WAIT_S) throw Object.assign(new Error('free-busy'), {userMsg:'سرور رایگان الان خیلی شلوغه. چند دقیقه‌ی دیگه دوباره بفرست، یا از بالای صفحه Claude یا Gemini رو انتخاب کن (بدون کلید).'});
+        if (secs * 1000 > left() - 1000){ lastErr = Object.assign(new Error('free-busy'), {userMsg:'سرور رایگان همین الان شلوغ بود. یه بار دیگه بفرست، یا از بالای صفحه Gemini یا Claude رو انتخاب کن (بدون کلید و سریع‌تر).'}); break; }
         release && release();
-        await waitCountdown(secs + 1, signal, '⏳ سرور رایگان هر چند ثانیه فقط یه درخواست قبول می‌کنه؛ نوبت بعدی');
-        attempt--; continue;
+        await waitCountdown(secs, signal, '⏳ سرور رایگان نوبت میده');
+        continue;
       }
       if (free && res.status === 413){
         promptLimit = Math.floor(promptLimit * 0.65);
         body.messages = fitFree(body.messages, promptLimit);
-        if (promptLimit < 3000) throw Object.assign(new Error('too long'), {fatal:true, userMsg:'این درخواست برای مدل رایگان خیلی طولانیه. یه گفتگوی جدید شروع کن یا Claude / Gemini رو انتخاب کن.'});
+        if (promptLimit < 3000) throw Object.assign(new Error('too long'), {fatal:true, userMsg:'این درخواست برای مدل رایگان خیلی طولانیه. یه گفتگوی جدید شروع کن یا Gemini / Claude رو انتخاب کن.'});
         continue;
       }
-      if (res.status === 429 || res.status >= 500){
-        lastErr = new Error('busy '+res.status);
-        const secs = Math.min(30, retryAfterS(res, ''));
-        release && release();
-        await waitCountdown(Math.max(3, Math.min(secs, 3 * (attempt + 1))), signal, '🔄 سرور شلوغه؛ دوباره امتحان می‌کنم');
-        continue;
-      }
+      if (res.status === 429 || res.status >= 500){ lastErr = new Error('busy ' + res.status); release && release(); await sleep(Math.min(1500, Math.max(0, left() - 800))); continue; }
       if (!res.ok){
         const errText = (await res.text().catch(()=>'')).slice(0, 300);
         console.warn('AI http', res.status, errText);
@@ -769,7 +836,10 @@ async function askPollinations({live=false, onToken=null, onReason=null, signal=
       }
       const ct = res.headers.get('content-type') || '';
       if (ct.includes('event-stream') && res.body){
-        const out = await readStream(res, (d, full) => { partial = full; onToken && onToken(d, full); }, onReason, feed);
+        const out = await readStream(res, (d, full) => {
+          if (!started){ started = true; feed(); }
+          partial = full; onToken && onToken(d, full);
+        }, (r) => { if (!started){ started = true; } feed(); onReason && onReason(r); }, feed);
         meta.finish = out.finish;
         meta.truncated = out.finish === 'length' || !out.done;
         return out.text;
@@ -792,15 +862,15 @@ async function askPollinations({live=false, onToken=null, onReason=null, signal=
       if (partial.trim().length > 20){ meta.truncated = true; meta.finish = 'cut'; return cleanReply(partial); }
       lastErr = e;
       release && release();
-      await waitOnline(signal);
-      await waitCountdown(Math.min(20, 2 * (attempt + 1)), signal, '🔄 ارتباط یه لحظه قطع شد؛ دوباره وصل میشم');
+      await sleep(Math.min(1000, Math.max(0, left() - 800)));
     }finally{
       clearTimeout(dog);
       signal?.removeEventListener('abort', onUserAbort);
       release && release();
     }
   }
-  throw Object.assign(lastErr || new Error('failed'), {userMsg:'چند بار پشت سر هم نتونستم به سرور وصل بشم. اینترنتت رو چک کن و دوباره بفرست.'});
+  if (lastErr?.userMsg) throw lastErr;
+  throw timeoutErr();
 }
 
 /* ---------------- Puter: Claude / Gemini / GPT ... with no API key ----------------
@@ -821,14 +891,21 @@ const Puter = {
     }).catch(e => { this.loading = null; throw e; });
     return this.loading;
   },
-  signedIn(){ try{ return !!window.puter?.auth?.isSignedIn(); }catch(e){ return false; } },
+  signedIn(){
+    let on = false;
+    try{ on = !!window.puter?.auth?.isSignedIn(); }catch(e){}
+    if (on) localStorage.setItem('ava.puterOn', '1');
+    return on;
+  },
+  // connected before on this phone (so it is worth loading at start)
+  wasOn(){ return !!localStorage.getItem('ava.puterOn') || Object.keys(localStorage).some(k => /^puter\.auth\.token|^auth_token$/.test(k)); },
   async signIn(){
     const p = await this.load();
     if (this.signedIn()) return true;
     await p.auth.signIn({attempt_temp_user_creation:true});
     return this.signedIn();
   },
-  async signOut(){ try{ (await this.load()).auth.signOut(); }catch(e){} },
+  async signOut(){ localStorage.removeItem('ava.puterOn'); try{ (await this.load()).auth.signOut(); }catch(e){} },
   async user(){ try{ return await (await this.load()).auth.getUser(); }catch(e){ return null; } },
   note(msg){ if (msg && Date.now() - this.noted > 60000){ this.noted = Date.now(); toast(msg, 6000); } },
   async catalog(){
@@ -854,7 +931,7 @@ function puterErr(e){
   const msg = String(err?.message || err?.msg || (typeof err === 'string' ? err : '') || e?.message || '');
   return {code, msg, text:(code + ' ' + msg).toLowerCase()};
 }
-async function askPuter({live=false, onToken=null, onReason=null, signal=null, messages=null, effort=null, model, maxTokens=null, meta=null}){
+async function askPuter({live=false, onToken=null, onReason=null, signal=null, messages=null, effort=null, model, maxTokens=null, meta=null, firstBy=null}){
   let p;
   try{ p = await Puter.load(); }
   catch(e){ throw Object.assign(new Error('puter-load'), {puterFallback:true, userMsg:'به Puter وصل نشدم؛ این جواب رو مدل رایگان داد.'}); }
@@ -867,14 +944,17 @@ async function askPuter({live=false, onToken=null, onReason=null, signal=null, m
   if (effort && /claude|gpt-5|o\d|gemini-(2\.5|3)|grok-[34]|deepseek-r|reason|think/i.test(id)) opts.reasoning_effort = effort === 'low' ? 'low' : effort;
   meta = meta || {};
   meta.truncated = false; meta.finish = null;
+  const limit = firstBy || (Date.now() + 120000);
+  const left = () => limit - Date.now();
   let lastErr;
-  for (let attempt = 0; attempt < 5; attempt++){
+  for (let attempt = 0; attempt < 5 && left() > 800; attempt++){
     if (signal?.aborted) throw new DOMException('aborted', 'AbortError');
     const ac = new AbortController();
     const onUserAbort = () => ac.abort();
     signal?.addEventListener('abort', onUserAbort);
-    let dog = setTimeout(() => ac.abort(), AI_FIRST_BYTE_MS);
-    const feed = () => { clearTimeout(dog); dog = setTimeout(() => ac.abort(), AI_IDLE_MS); };
+    let dog = setTimeout(() => ac.abort(), Math.max(500, Math.min(60000, left())));
+    let started = false;
+    const feed = () => { if (!started) return; clearTimeout(dog); dog = setTimeout(() => ac.abort(), AI_IDLE_MS); };
     const aborted = new Promise((_, rej) => ac.signal.addEventListener('abort', () => rej(new DOMException('aborted', 'AbortError')), {once:true}));
     aborted.catch(() => {});
     let full = '', reason = '';
@@ -891,6 +971,7 @@ async function askPuter({live=false, onToken=null, onReason=null, signal=null, m
             feed();
             const part = r.value || {};
             if (part.type === 'error') throw part.error || part;
+            if ((part.type === 'reasoning' && part.reasoning) || (part.type === 'text' && part.text)){ if (!started){ started = true; feed(); } }
             if (part.type === 'reasoning' && part.reasoning){ reason += part.reasoning; onReason && onReason(reason); }
             else if (part.type === 'usage'){ meta.finish = part.finish_reason || part.stopReason || 'stop'; }
             else if (typeof part.text === 'string' && part.text && (!part.type || part.type === 'text')){ full += part.text; onToken && onToken(part.text, full); }
@@ -925,7 +1006,7 @@ async function askPuter({live=false, onToken=null, onReason=null, signal=null, m
       if (/model|not.?found|unknown|unavailable|404/.test(pe.text) && attempt >= 1)
         throw Object.assign(new Error('puter-model'), {puterFallback:true, userMsg:'این مدل الان در Puter در دسترس نیست؛ مدل رایگان جواب داد.'});
       lastErr = e;
-      await sleep(Math.min(12000, 1500 * (attempt + 1)));
+      await sleep(Math.min(1500 * (attempt + 1), Math.max(0, left() - 800)));
     }finally{
       clearTimeout(dog);
       signal?.removeEventListener('abort', onUserAbort);
@@ -981,26 +1062,30 @@ function joinCont(a, b){
 }
 async function askLong(opts){
   const base = opts.messages || buildMessages(!!opts.live);
-  let full = '';
+  let full = opts.startWith || '';
   const meta = {};
   const PARTS = 14;
   let fails = 0;
-  for (let part = 0; part < PARTS; part++){
-    const msgs = part ? [...base, {role:'assistant', content:full}, {role:'user', content:CONTINUE_MSG}] : base;
+  for (let part = full ? 1 : 0; part < PARTS; part++){
+    const msgs = full ? [...base, {role:'assistant', content:full}, {role:'user', content:CONTINUE_MSG}] : base;
     const prev = full;
     let text;
     try{
-      text = await askAI({...opts, messages:msgs, meta, onToken:opts.onToken ? (d, f) => opts.onToken(d, joinCont(prev, f)) : null});
+      text = await askAI({...opts, startWith:undefined, messages:msgs, meta, firstBy:full ? Date.now() + 30000 : opts.firstBy,
+        onToken:opts.onToken ? (d, f) => opts.onToken(d, joinCont(prev, f)) : null});
     }catch(e){
       if (e.name === 'AbortError') throw e;
-      if (e.fatal || ++fails > 5){
+      // past its start deadline: don't keep retrying, let the caller switch to a faster route
+      const late = !full && opts.firstBy && Date.now() > opts.firstBy - 1500;
+      if (e.fatal || late || ++fails > 3){
         if (!full) throw e;
         opts.onCut && opts.onCut(full);
         return full;   // give back what we have instead of losing it
       }
       console.warn('askLong retry', fails, e);
       await waitOnline(opts.signal);
-      await waitCountdown(Math.min(30, 4 * fails), opts.signal, full ? '🔄 ارتباط قطع شد؛ دوباره وصل میشم و از همون‌جا ادامه میدم' : '🔄 ارتباط قطع شد؛ دوباره وصل میشم');
+      aiSay(full ? '🔄 ارتباط قطع شد؛ دوباره وصل میشم و از همون‌جا ادامه میدم' : '🔄 دوباره وصل میشم');
+      await sleep(1000 * fails);
       part--; continue;
     }
     full = joinCont(prev, text);
@@ -1010,6 +1095,117 @@ async function askLong(opts){
     opts.onContinue && opts.onContinue(part + 1);
   }
   return full;
+}
+
+/* ---------------- speed: instant answers, simple-message fast path, racing two servers ---------------- */
+const QUICK_MS = 10000;            // every normal message must start answering within this
+function evalMath(src){
+  let i = 0; const s = src, pk = () => s[i];
+  const num = () => { const m = s.slice(i).match(/^\d+(\.\d+)?/); if (!m) throw 0; i += m[0].length; return parseFloat(m[0]); };
+  const factor = () => { if (pk() === '-'){ i++; return -factor(); } if (pk() === '+'){ i++; return factor(); }
+    if (pk() === '('){ i++; const v = expr(); if (s[i++] !== ')') throw 0; return v; } return num(); };
+  const power = () => { const b = factor(); if (pk() === '^'){ i++; return Math.pow(b, power()); } return b; };
+  const term = () => { let v = power(); while (pk() === '*' || pk() === '/'){ const o = s[i++], r = power(); v = o === '*' ? v * r : v / r; } return v; };
+  const expr = () => { let v = term(); while (pk() === '+' || pk() === '-'){ const o = s[i++], r = term(); v = o === '+' ? v + r : v - r; } return v; };
+  const v = expr(); if (i !== s.length) throw 0; return v;
+}
+// "۱+۱" / "2*(3+4)=?" / "حاصل ۱۲÷۴ چند میشه" are answered instantly on the phone
+function localAnswer(text){
+  if (!text || text.length > 80) return null;
+  const fa = /[؀-ۿ]/.test(text);
+  let t = text.replace(/[۰-۹]/g, d => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d))
+    .replace(/what\s+is|how\s+much\s+is|calculate|equals?|حاصل|چند\s*(می\s*‌?\s*شه|می‌شود|میشود)?|چنده|مساوی\s*(ه|است)?|برابر\s*(ه|است|با)?|میشه|می‌شه|است|هست|بگو|لطفا|لطفاً/gi, ' ')
+    .replace(/[×xX✕∗]/g, '*').replace(/[÷:]/g, '/').replace(/[−–—]/g, '-').replace(/٫/g, '.').replace(/[=؟?!\s،,]+/g, '');
+  if (!/^[\d.+\-*/^()]+$/.test(t) || !/\d\)?[+\-*/^]+\(?[\d.]/.test(t) || t.length > 60) return null;
+  let v; try{ v = evalMath(t); }catch(e){ return null; }
+  if (!isFinite(v)) return null;
+  const r = Math.round(v * 1e10) / 1e10;
+  const n = fa ? r.toLocaleString('fa-IR', {maximumFractionDigits:10, useGrouping:false}) : String(r);
+  const expr = text.replace(/[=؟?\s]+$/g, '').replace(/\s*(چند\s*(می\s*‌?\s*شه|میشه)?|چنده|حاصل|مساوی|برابر)\s*/g, '').trim();
+  return fa ? `${expr} میشه ${n}` : `${expr} = ${n}`;
+}
+const HEAVY_RE = /```|<\/?[a-z]+[\s>]|\b(code|write|build|create|make|explain|analy[sz]e|compare|essay|script|program|app|game|website|translate|summari[sz]e|list|table|plan|story|poem)\b|کد|برنامه|بساز|بنویس|طراحی|اپ|سایت|بازی|اسکریپت|مقاله|تحلیل|مقایسه|توضیح|کامل|دقیق|لیست|جدول|خلاصه|ترجمه|نقشه|پروژه|تحقیق|گزارش|انشا|داستان|شعر|متن|ایمیل|نامه/i;
+// short, ordinary messages skip deep/effort pipelines: "سلام"، "۱+۱"، "خوبی؟"، "پایتخت فرانسه کجاست؟"
+function isSimple(text){ const t = (text || '').trim(); return t.length > 0 && t.length <= 60 && !t.includes('\n') && !HEAVY_RE.test(t); }
+const CHIT_RE = /^(سلام|درود|هی|hi|hello|hey|مرسی|ممنون|merci|thanks|thank you|خوبی|چطوری|چه خبر|خداحافظ|بای|ok|okay|باشه|آره|نه|عالی|اوکی)[\s!؟?.،]*$/i;
+const DEEP_BOOST = '\n\n(قبل از جواب دادن، تو ذهنت با دقت و قدم‌به‌قدم فکر کن: منظور واقعی سوال، نکته‌های مهم، حالت‌های خاص و بهترین راه. بعد یه جواب دقیق، درست و خوش‌ساختار بده. فرایند فکر کردنت رو ننویس.)';
+const CHECK_BOOST = '\n\n(قبل از فرستادن، جوابت رو یه بار خودت دقیق چک کن و هر اشتباهی رو درست کن.)';
+
+const visionOK = id => isPuter(id) ? (Models.list.find(m => m.id === id)?.vision ?? true) : !!(S.apiKey && S.apiKey.trim());
+function fastPuter(){
+  if (!Puter.signedIn()) return null;
+  const L = Models.puterList;
+  return (L.find(m => m.fam === 'gemini-flash-lite') || L.find(m => m.fam === 'gpt') || L[0])?.id || null;
+}
+// the selected model first; a second, different server ready in case the first is slow or down
+function pickModels(hasImg){
+  let primary = S.model || 'openai';
+  const fp = fastPuter();
+  if (hasImg && !visionOK(primary) && fp) primary = fp;       // the free model can't see images: use one that can
+  return [...new Set([primary, fp, 'openai'].filter(Boolean))];
+}
+// Starts the first model; if it hasn't started answering after `hedgeMs` (or fails) the next one starts too.
+// Whichever starts answering first wins and the rest are cancelled.
+function raceAI(opts, models, hedgeMs = 3500){
+  return new Promise((resolve, reject) => {
+    const runs = []; let winner = null, done = false, next = 0, lastErr = null, hedge = null;
+    const finish = (fn, v) => {
+      if (done) return; done = true; clearTimeout(hedge);
+      runs.forEach(r => r !== winner && r.ac.abort());
+      opts.signal?.removeEventListener('abort', onAbort);
+      fn(v);
+    };
+    const onAbort = () => { runs.forEach(r => r.ac.abort()); finish(reject, new DOMException('aborted', 'AbortError')); };
+    if (opts.signal?.aborted) return onAbort();
+    opts.signal?.addEventListener('abort', onAbort);
+    const claim = r => {
+      if (!winner){ winner = r; clearTimeout(hedge); runs.forEach(x => x !== r && x.ac.abort()); if (opts.meta) opts.meta.model = r.model; }
+      return winner === r;
+    };
+    const launch = () => {
+      if (done || winner || next >= models.length) return false;
+      const r = {model:models[next++], ac:new AbortController(), meta:{}, settled:false};
+      runs.push(r);
+      askAI({...opts, model:r.model, signal:r.ac.signal, meta:r.meta, noFallback:true,
+        onToken:(d, full) => { if (claim(r)) opts.onToken && opts.onToken(d, full); },
+        onReason:x => { if (claim(r)) opts.onReason && opts.onReason(x); }})
+      .then(t => {
+        r.settled = true;
+        if (done || (winner && winner !== r)) return;
+        if (!t || !String(t).trim()){ lastErr = new Error('empty'); if (!launch() && runs.every(x => x.settled)) finish(reject, lastErr); return; }
+        winner = r; if (opts.meta) Object.assign(opts.meta, r.meta, {model:r.model});
+        finish(resolve, t);
+      }, e => {
+        r.settled = true;
+        if (done) return;
+        if (winner === r){ if (opts.meta) Object.assign(opts.meta, r.meta, {model:r.model}); finish(reject, e); return; }
+        if (winner) return;                                     // lost the race: ignore
+        if (!lastErr || e.userMsg || e.fatal) lastErr = e;
+        if (!launch() && runs.every(x => x.settled)) finish(reject, lastErr);
+      });
+      return true;
+    };
+    launch();
+    const tick = () => { if (!winner && !done && launch()) hedge = setTimeout(tick, hedgeMs); };
+    hedge = setTimeout(tick, hedgeMs);
+  });
+}
+function lastUserHasImg(){ const u = history.filter(m => m.role === 'user').slice(-1)[0]; return !!(u && (u.img || u.imgs?.length)); }
+// one fast request (racing a second server), continued if the answer is long
+async function runQuick(ctx, sysExtra, {firstBy, effort, hedge} = {}){
+  const hasImg = lastUserHasImg();
+  const msgs = buildMessages(false, sysFor(sysExtra || ''));
+  const models = pickModels(hasImg);
+  if (hasImg && !visionOK(models[0])) ctx.am.connectHint = true;
+  const meta = {};
+  let text = await raceAI({messages:msgs, signal:ctx.signal, firstBy:firstBy || ((ctx.t0 || Date.now()) + QUICK_MS), meta, effort:effort || null,
+    maxTokens:ctx.maxTokens, onToken:ctx.onToken, onReason:ctx.onReason}, models, hedge || 3500);
+  if (meta.model && meta.model !== (S.model || 'openai') && isPuter(meta.model)) ctx.am.via = (Models.list.find(m => m.id === meta.model)?.title || '');
+  if (meta.truncated || ((text.match(/```/g) || []).length % 2)){
+    text = await askLong({messages:msgs, model:meta.model, startWith:text, signal:ctx.signal, maxTokens:ctx.maxTokens,
+      onToken:ctx.onToken, onContinue:ctx.onContinue, onCut:ctx.onCut});
+  }
+  return text;
 }
 
 function cleanReply(t){
@@ -1080,10 +1276,10 @@ const TTS = {
   onNoVoice(){ toast('صدا پخش نشد؛ اینترنت رو چک کن یا از تنظیمات ← صدا، موتور صدا رو عوض کن', 4500); },
   langOf(t){ return /[؀-ۿ]/.test(t) ? (/[پچژگکی]/.test(t) || S.lang.startsWith('fa') ? 'fa' : 'ar') : (S.lang.startsWith('fa') ? 'en' : S.lang.split('-')[0]); },
   providers:[
-    { name:'google', max:190, timeout:9000,
+    { name:'google', max:190, timeout:4500,
       url:(t, lang) => 'https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=' + lang +
         '&total=1&idx=0&textlen=' + t.length + '&q=' + encodeURIComponent(t) },
-    { name:'pollinations', max:380, timeout:14000,
+    { name:'pollinations', max:380, timeout:8000,
       url:t => 'https://text.pollinations.ai/' + encodeURIComponent('Read this text aloud exactly as written, word for word, in a natural, warm, human tone. Do not add or answer anything: ' + t) +
         '?model=openai-audio&voice=' + encodeURIComponent(S.voice) + '&referrer=ava-app&seed=' + Math.floor(Math.random()*1e6) }
   ],
@@ -1193,23 +1389,102 @@ window.nativeSpeech = {
 window.nativeTts = { done(id){ const cb = TTS.nativeCb[id]; delete TTS.nativeCb[id]; cb && cb(); } };
 
 /* ---------------- camera ---------------- */
+// tries the camera settings in order (zoom permission first, then plain) and returns the first that works
+async function getCam(list){
+  let last;
+  for (const video of list){
+    try{ return await navigator.mediaDevices.getUserMedia({audio:false, video}); }catch(e){ last = e; }
+  }
+  throw last;
+}
+const faNum = (n, d = 1) => (Math.round(n * 10 ** d) / 10 ** d).toLocaleString('fa-IR');
+/* Zoom: the camera's own (sensor) zoom first, then a digital crop on top of it, so the picture stays as sharp as the phone allows. */
+function makeZoom({track, videos, max, label, mirror, onChange}){
+  const Z = {z:1, hw:1, dig:1, max, noHw:false, busy:false, want:null, hideT:null,
+    caps(){
+      if (this.noHw) return null;
+      try{ const c = track()?.getCapabilities?.().zoom; return c && c.max > c.min ? c : null; }catch(e){ return null; }
+    },
+    view(){
+      videos().forEach(v => { v.style.transform = (mirror() ? 'scaleX(-1) ' : '') + (this.dig > 1.001 ? `scale(${this.dig})` : ''); });
+      const el = label && $(label);
+      if (el){
+        el.textContent = faNum(this.z) + '×' + (this.hw > 1.01 && this.dig > 1.01 ? ' (زوم دوربین ' + faNum(this.hw) + '×)' : '');
+        el.classList.add('on'); clearTimeout(this.hideT);
+        if (this.z <= 1.001) this.hideT = setTimeout(() => el.classList.remove('on'), 900);
+      }
+      onChange && onChange(this);
+    },
+    async pushHw(v){
+      this.want = v;
+      if (this.busy) return;
+      this.busy = true;
+      while (this.want !== null){
+        const w = this.want; this.want = null;
+        try{ await track()?.applyConstraints({advanced:[{zoom:w}]}); }
+        catch(e){ this.noHw = true; this.hw = 1; this.dig = this.z; this.view(); break; }
+      }
+      this.busy = false;
+    },
+    set(z){
+      z = Math.max(1, Math.min(this.max, z || 1));
+      this.z = z;
+      const c = this.caps();
+      let hw = 1;
+      if (c){
+        hw = Math.max(c.min, Math.min(c.max, z));
+        if (c.step) hw = Math.round(hw / c.step) * c.step;
+        if (Math.abs(hw - this.hw) > 0.004) this.pushHw(hw);
+      }
+      this.hw = hw;
+      this.dig = Math.max(1, z / Math.max(hw, 0.0001));
+      this.view();
+    },
+    reset(){ this.noHw = false; this.hw = 1; this.dig = 1; this.z = 1; const c = this.caps(); if (c && c.min <= 1 && c.max >= 1) this.pushHw(1); this.view(); }
+  };
+  return Z;
+}
+// two-finger pinch (and ctrl+wheel on a computer) changes the zoom; double tap goes back to 1×
+function pinchZoom(el, getZ, enabled = () => true){
+  const pts = new Map(); let d0 = 0, z0 = 1, lastTap = 0;
+  const dist = () => { const [a, b] = [...pts.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
+  el.addEventListener('pointerdown', e => {
+    if (!enabled()) return;
+    pts.set(e.pointerId, {x:e.clientX, y:e.clientY});
+    if (pts.size === 2){ d0 = dist(); z0 = getZ().z; lastTap = 0; }
+    else if (pts.size === 1 && !e.target.closest('button,input,label,.orb')){
+      const now = Date.now();
+      if (now - lastTap < 320 && getZ().z > 1){ getZ().set(1); lastTap = 0; } else lastTap = now;
+    }
+  });
+  el.addEventListener('pointermove', e => {
+    if (!pts.has(e.pointerId)) return;
+    pts.set(e.pointerId, {x:e.clientX, y:e.clientY});
+    if (pts.size >= 2 && d0 > 8){ e.preventDefault(); getZ().set(z0 * dist() / d0); }
+  });
+  const up = e => { pts.delete(e.pointerId); if (pts.size < 2) d0 = 0; };
+  ['pointerup', 'pointercancel', 'pointerleave'].forEach(t => el.addEventListener(t, up));
+  el.addEventListener('wheel', e => {
+    if (!enabled() || !(e.ctrlKey || e.metaKey || e.shiftKey)) return;
+    e.preventDefault(); getZ().set(getZ().z * Math.exp(-e.deltaY / 250));
+  }, {passive:false});
+}
 const Cam = {
-  stream:null, facing:S.facing, targets:[],
+  stream:null, facing:S.facing, targets:[], zoom:null, hiRes:false,
   async start(video){
     if (!navigator.mediaDevices?.getUserMedia) throw new Error('no camera api');
     this.stopStream();
-    try{
-      this.stream = await navigator.mediaDevices.getUserMedia({audio:false,
-        video:{facingMode:{ideal:this.facing}, width:{ideal:1280}, height:{ideal:720}}});
-    }catch(e){
-      this.stream = await navigator.mediaDevices.getUserMedia({video:true, audio:false});
-    }
+    const base = {facingMode:{ideal:this.facing}, width:{ideal:1920}, height:{ideal:1080}};
+    this.stream = await getCam([{...base, zoom:true}, base, {facingMode:{ideal:this.facing}}, true]);
+    this.hiRes = false;
     this.attach(video);
+    this.zoom.reset();
     refreshPerms();
   },
   attach(video){
     if (video && !this.targets.includes(video)) this.targets.push(video);
-    this.targets.forEach(v => { v.srcObject = this.stream; v.classList.toggle('mirror', this.facing === 'user'); v.play().catch(()=>{}); });
+    this.targets.forEach(v => { v.srcObject = this.stream; v.classList.remove('mirror'); v.play().catch(()=>{}); });
+    this.zoom.view();
   },
   async flip(){
     this.facing = this.facing === 'user' ? 'environment' : 'user';
@@ -1222,18 +1497,32 @@ const Cam = {
     if (!this.targets.length) this.stopStream();
   },
   get on(){ return !!this.stream; },
+  // the picture Ava sees: exactly the zoomed-in part that is on the screen
   capture(max=768){
-    const v = this.targets.find(v => v.videoWidth) ;
+    const v = this.targets.find(v => v.videoWidth);
     if (!v) return null;
-    const scale = Math.min(1, max / Math.max(v.videoWidth, v.videoHeight));
+    const d = this.zoom.dig, vw = v.videoWidth, vh = v.videoHeight;
+    const sw = vw / d, sh = vh / d, sx = (vw - sw) / 2, sy = (vh - sh) / 2;
+    const scale = Math.min(Math.max(1, 512 / Math.max(sw, sh)), max / Math.max(sw, sh));
     const c = document.createElement('canvas');
-    c.width = Math.round(v.videoWidth * scale); c.height = Math.round(v.videoHeight * scale);
+    c.width = Math.round(sw * scale); c.height = Math.round(sh * scale);
     const g = c.getContext('2d');
+    g.imageSmoothingQuality = 'high';
     if (this.facing === 'user'){ g.translate(c.width, 0); g.scale(-1, 1); }
-    g.drawImage(v, 0, 0, c.width, c.height);
-    return c.toDataURL('image/jpeg', 0.75);
+    g.drawImage(v, sx, sy, sw, sh, 0, 0, c.width, c.height);
+    return c.toDataURL('image/jpeg', d > 1.5 ? 0.88 : 0.8);
   }
 };
+Cam.zoom = makeZoom({max:15, track:() => Cam.stream?.getVideoTracks()[0], videos:() => Cam.targets, mirror:() => Cam.facing === 'user',
+  label:null, onChange:z => {
+    ['camZoom', 'liveZoom'].forEach(id => { const el = $(id); if (!el) return;
+      el.textContent = faNum(z.z) + '×'; el.classList.toggle('on', z.z > 1.001); });
+    // a lot of digital zoom: ask the camera for its sharpest stream once, so far things stay readable
+    if (z.dig > 2 && !Cam.hiRes && Cam.stream){
+      Cam.hiRes = true;
+      Cam.stream.getVideoTracks()[0]?.applyConstraints({width:{ideal:3840}, height:{ideal:2160}}).catch(() => {});
+    }
+  }});
 function thumbOf(dataUrl){
   return new Promise(res => {
     const im = new Image();
@@ -1316,8 +1605,12 @@ function addBubble(m){
 }
 function fillBubble(b, m){
   let html = '';
+  const tail = () => (m.role === 'ai' && m.connectHint && !Puter.signedIn() && !m.thinking)
+    ? '<div class="cutnote">👁 مدل رایگان تصویر رو نمی‌بینه. یه بار بزن تا آوا با Gemini تصویر و ویدیو رو ببینه (رایگان، بدون کلید): <button data-connect>اتصال رایگان</button></div>' : '';
   const pic = m.thumb || m.img;
-  if (pic) html += `<img class="shot" src="${pic}" alt="">`;
+  if (m.thumbs?.length) html += '<div class="shots">' + m.thumbs.map(t => `<span class="sh"><img src="${t.src}" alt="">` +
+    (t.kind === 'video' ? `<i class="mtag">▶ ${fmtDur(t.dur)}</i>` : t.kind === 'gif' ? '<i class="mtag">GIF</i>' : '') + '</span>').join('') + '</div>';
+  else if (pic) html += `<img class="shot" src="${pic}" alt="">`;
   if (m.role === 'ai'){
     const wasOpen = b.querySelector('details.think')?.open;
     if (m.steps?.length || m.thinking){
@@ -1337,13 +1630,15 @@ function fillBubble(b, m){
       html += `<div class="srcs">` + m.sources.map((s, i) => `<a class="src" href="${esc(s.url)}" target="_blank" rel="noopener"><b>${i+1}</b><span>${esc(s.title || domainOf(s.url))}</span><small>${esc(domainOf(s.url))}</small></a>`).join('') + `</div>`;
     }
     if (m.cut && !m.thinking) html += `<div class="cutnote">⚠️ این جواب کامل نشد (ارتباط قطع شد). <button data-a="cont">▶ ادامه بده</button></div>`;
+    html += tail();
     if (m.text && !m.thinking) html += `<div class="tools"><button data-a="say">🔊 بخون</button><button data-a="copy">📋 کپی</button></div>`;
   } else {
     if (m.modes) html += `<div class="umodes">${esc(m.modes)}</div>`;
     html += '<p>' + esc(m.text || '').replace(/\n/g,'<br>') + '</p>';
   }
   b.innerHTML = html;
-  b.querySelectorAll('.tools button, .cutnote button').forEach(btn => btn.onclick = () => {
+  b.querySelectorAll('[data-connect]').forEach(btn => btn.onclick = () => connectPuter(btn));
+  b.querySelectorAll('.tools button, .cutnote button:not([data-connect])').forEach(btn => btn.onclick = () => {
     if (btn.dataset.a === 'say') TTS.speak(m.text);
     else if (btn.dataset.a === 'cont') window.__continue();
     else copyText(m.text);
@@ -1702,7 +1997,7 @@ const REVIEW_INSTR = `حالا مثل یه متخصص سخت‌گیر، جواب
 function todayStr(){ return new Date().toLocaleDateString('fa-IR', {year:'numeric', month:'long', day:'numeric'}) + ' (' + new Date().toISOString().slice(0,10) + ')'; }
 
 /* ---------------- chat flow ---------------- */
-let pendingImg = null, busy = false, chatAbort = null;
+let busy = false, chatAbort = null;
 function modeLabel(){
   const m = [];
   if (S.deep) m.push('🪐 تفکر عمیق');
@@ -1726,16 +2021,22 @@ const CRITIQUE_SYS = `You are a strict expert reviewer. List concrete problems i
 async function send(textArg, spoken){
   const input = $('input');
   const text = (textArg ?? input.value).trim();
-  let img = pendingImg;
-  if (!img && Cam.on && S.autoCam && !live.on) img = Cam.capture();
-  if (!text && !img) return;
+  const media = pendingMedia.slice();
+  let img = null;
+  if (!media.length && Cam.on && S.autoCam && !live.on) img = Cam.capture(1024);
+  if (!text && !img && !media.length) return;
   if (busy){ chatAbort?.abort(); }
   input.value = ''; autoGrow();
   clearAttach(); closePops();
   TTS.stop();
   const extra = S.search || S.deep || S.code || S.effort !== 'medium';
-  const um = {role:'user', text, img, t:Date.now(), modes: extra ? modeLabel() : null};
-  if (img) um.thumb = await thumbOf(img);
+  const t0 = Date.now();
+  const um = {role:'user', text, t:Date.now(), modes: extra ? modeLabel() : null};
+  if (media.length){
+    um.imgs = media.flatMap(m => m.imgs);
+    um.thumbs = media.map(m => ({src:m.thumb, kind:m.kind, dur:m.dur || 0}));
+    um.mediaNote = mediaNote(media);
+  } else if (img){ um.img = img; um.thumb = await thumbOf(img); }
   history.push(um);
   addBubble(um);
   const am = {role:'ai', text:'', t:Date.now(), steps:[], thinking:true};
@@ -1756,20 +2057,36 @@ async function send(textArg, spoken){
     onCut(){ am.cut = true; }
   };
   aiStatus = t => { setStatus(t); am.stage = t; ctx.paint(true); };
-  if (isFreeCall()){
-    // the free model answers one short reply at a time (max 100 a day): do the same quality steps with fewer requests
-    ctx.free = true;
-    const W0 = ctx.W;
-    ctx.W = {...W0, drafts:1, reviews:Math.min(W0.reviews, 1)};
-    if (W0.drafts > 1 || W0.reviews > 1)
-      ctx.step('ℹ️ با مدل رایگان، تلاش «' + E_().label + '» سبک‌تر انجام میشه (سرور رایگان در روز ۱۰۰ جواب و هر بار فقط یه درخواست قبول می‌کنه). برای قدرت کامل، Claude یا Gemini رو از بالای صفحه انتخاب کن — بدون کلید.');
-  }
+  ctx.t0 = t0;
+  const hasMedia = !!(um.img || um.imgs?.length);
+  const simple = !hasMedia && isSimple(text);
+  // how long this message may take: normal messages start answering within 10 s;
+  // only the explicitly heavy modes (deep thinking, high efforts, code, web search) get more
+  const heavy = !simple && (S.deep || S.search || S.code || E_().review);
+  const budget = !heavy ? QUICK_MS : ({fast:20000, medium:25000, high:40000, vhigh:55000, max:70000, ultra:90000}[S.effort] || 30000)
+    + (S.deep ? 15000 : 0) + (S.code ? 60000 : 0) + (S.search ? 15000 : 0);
+  ctx.budgetEnd = t0 + budget;
+  ctx.left = () => ctx.budgetEnd - Date.now();
+  // the free model: one request per message (deep thinking and checking happen inside that one answer)
+  ctx.free = isFreeCall() && !(lastUserHasImg() && fastPuter());
   try{
     let reply;
-    if (S.search) reply = await runResearch(text, ctx, S.deep);
-    else if (S.deep) reply = await runDeep(ctx);
-    else reply = await runChat(ctx);
-    if (S.code){
+    const instant = !hasMedia && localAnswer(text);
+    if (instant){ reply = instant; am.text = reply; }
+    else if (S.search && !CHIT_RE.test(text) && !(simple && !/[؟?]|چی|کی|کجا|چند|قیمت|خبر|امروز|what|who|when|where|price|news|today/i.test(text)))
+      reply = await runResearch(text, ctx, S.deep);
+    else if (simple || !heavy || ctx.free)
+      reply = await runQuick(ctx, simple ? '' : (S.deep ? DEEP_BOOST : '') + (E_().review ? CHECK_BOOST : ''), {effort:simple ? 'low' : E_().reasoning});
+    else{
+      try{ reply = S.deep ? await runDeep(ctx) : await runChat(ctx); }
+      catch(e){
+        // the strong model did not start in time: answer at once on the fastest route instead of waiting
+        if (e.name === 'AbortError' || e.fatal || ctx.signal.aborted) throw e;
+        ctx.step('⚡ مدل اصلی دیر جواب داد؛ از سریع‌ترین مسیر جواب میدم');
+        reply = await runQuick(ctx, (S.deep ? DEEP_BOOST : '') + (E_().review ? CHECK_BOOST : ''), {effort:E_().reasoning, firstBy:Date.now() + QUICK_MS});
+      }
+    }
+    if (S.code && !instant){
       try{ reply = await runCodeCheck(reply, ctx); }
       catch(e){ if (e.name === 'AbortError') throw e; console.warn(e); ctx.step('⚠️ تست خودکار کد انجام نشد (' + errDetail(e) + ')؛ کد کامله و تو بوم قابل اجراست'); }
     }
@@ -1777,7 +2094,7 @@ async function send(textArg, spoken){
     am.thinking = false;
     const secs = Math.max(1, Math.round((Date.now() - started) / 1000));
     const dur = secs >= 60 ? `${Math.floor(secs / 60)} دقیقه و ${secs % 60} ثانیه` : `${secs} ثانیه`;
-    am.summary = `${dur} فکر کرد` + (am.sources?.length ? ` · ${am.sources.length} منبع` : '') + (am.steps.length ? ` · ${am.steps.length} مرحله` : '');
+    am.summary = (instant ? 'فوری' : `${dur} فکر کرد`) + (am.via ? ` · با ${am.via}` : '') + (am.sources?.length ? ` · ${am.sources.length} منبع` : '') + (am.steps.length ? ` · ${am.steps.length} مرحله` : '');
     if (!am.steps.length && !am.reason) delete am.steps;
     fillBubble(b, am);
     history.push(am);
@@ -1793,7 +2110,7 @@ async function send(textArg, spoken){
       fillBubble(b, am); history.push(am);
     }
   }finally{
-    delete um.img;   // keep only the thumbnail in memory
+    delete um.img; delete um.imgs;   // keep only the thumbnails in memory
     aiStatus = null;
     busy = false; setStatus('آنلاین'); saveH(); scrollDown();
     if (!live.on) NATIVE?.keepScreenOn?.(false);
@@ -1813,6 +2130,7 @@ function draftWatcher(ctx, label){
   };
 }
 async function reviewPass(ctx, msgs, draft, effort, extraInstr){
+  if (ctx.left && ctx.left() < 15000) return draft;
   if (ctx.free && draft.length > 9000){
     ctx.step('ℹ️ این جواب برای بازبینی با مدل رایگان خیلی بزرگه (سرور رایگان متن طولانی قبول نمی‌کنه)؛ همین نسخه می‌مونه.');
     return draft;
@@ -1821,7 +2139,7 @@ async function reviewPass(ctx, msgs, draft, effort, extraInstr){
   let critique = '';
   if (ctx.E.review){
     try{
-      critique = await askAI({signal:ctx.signal, effort:'medium', messages:[
+      critique = await askAI({signal:ctx.signal, effort:'medium', firstBy:Date.now() + 20000, messages:[
         {role:'system', content:CRITIQUE_SYS},
         {role:'user', content:'User request:\n' + (history.filter(m => m.role === 'user').slice(-1)[0]?.text || '') + '\n\nDraft answer:\n' + draft}]});
       if (critique && !/^\s*ok\.?\s*$/i.test(critique)) ctx.step('📝 ایرادهایی که پیدا کردم:\n' + critique.trim().slice(0, 700));
@@ -1830,7 +2148,7 @@ async function reviewPass(ctx, msgs, draft, effort, extraInstr){
   const instr = REVIEW_INSTR + (critique ? '\n\nاین ایرادها پیدا شده، همه رو برطرف کن:\n' + critique : '') + (extraInstr || '');
   let final = '';
   try{
-    final = await askLong({messages:[...msgs, {role:'assistant', content:draft}, {role:'user', content:instr}],
+    final = await askLong({firstBy:Date.now() + 20000, messages:[...msgs, {role:'assistant', content:draft}, {role:'user', content:instr}],
       effort, signal:ctx.signal, maxTokens:ctx.maxTokens, onToken:ctx.onToken, onContinue:ctx.onContinue, onCut:() => {}});
   }catch(e){ if (e.name === 'AbortError') throw e; ctx.step('⚠️ بازبینی کامل نشد؛ نسخه‌ی سالم قبلی نگه داشته شد'); }
   if (!final || final.length < draft.length * 0.3 || ((final.match(/```/g) || []).length % 2)){ ctx.am.text = draft; return draft; }
@@ -1843,12 +2161,12 @@ async function runChat(ctx){
   const msgs = buildMessages(false, sysFor());
   if (!E.review){
     if (E.reasoning !== 'low') ctx.stage(S.code ? 'دارم کد رو طراحی می‌کنم...' : 'دارم فکر می‌کنم...');
-    return askLong({messages:msgs, effort:E.reasoning, signal:ctx.signal, maxTokens:ctx.maxTokens,
-      onToken:ctx.onToken, onReason:ctx.onReason, onContinue:ctx.onContinue, onCut:ctx.onCut});
+    // the chosen model, with a second server ready if it is slow to start
+    return runQuick(ctx, '', {effort:E.reasoning, firstBy:Date.now() + 20000, hedge:S.code ? 8000 : 5000});
   }
   if (ctx.W.drafts === 1 && ctx.W.reviews === 1){
     ctx.step(S.code ? '✍️ نوشتن نسخه‌ی اول کد' : '✍️ نوشتن جواب اولیه');
-    const draft = await askLong({messages:msgs, effort:'high', signal:ctx.signal, maxTokens:ctx.maxTokens, onReason:ctx.onReason,
+    const draft = await askLong({messages:msgs, effort:'high', signal:ctx.signal, maxTokens:ctx.maxTokens, onReason:ctx.onReason, firstBy:Date.now() + 15000,
       onToken:draftWatcher(ctx, 'نسخه‌ی اول'), onContinue:ctx.onContinue, onCut:ctx.onCut});
     return reviewPass(ctx, msgs, draft, 'high');
   }
@@ -1856,16 +2174,17 @@ async function runChat(ctx){
 }
 // several drafts (from different angles) -> judge -> critique/improve rounds
 async function writeAndPolish(ctx, msgs, planPart, common, rounds){
-  const W = ctx.W, drafts = [];
-  for (let i = 0; i < W.drafts; i++){
-    ctx.step(W.drafts > 1 ? `✍️ نوشتن نسخه‌ی ${i + 1} از ${W.drafts}${i ? ' (از یه زاویه‌ی دیگه)' : ''}` : (planPart ? '✍️ نوشتن جواب بر اساس نقشه' : S.code ? '✍️ نوشتن نسخه‌ی اول کد' : '✍️ نوشتن جواب اولیه'));
-    try{
-      const m = i ? buildMessages(false, sysFor(planPart + ANGLES[i % ANGLES.length])) : msgs;
-      const d = await askLong({...common, messages:m, onReason:ctx.onReason, onToken:draftWatcher(ctx, W.drafts > 1 ? `نسخه‌ی ${i + 1}` : 'نسخه‌ی اول')});
-      if (d && d.trim()) drafts.push(d);
-    }catch(e){ if (e.name === 'AbortError' || !drafts.length) throw e; ctx.step('⚠️ این نسخه کامل نشد؛ با نسخه‌های قبلی ادامه میدم'); break; }
-  }
-  const best = drafts.length > 1 ? await judgeDrafts(ctx, msgs, drafts, common) : drafts[0];
+  const W = ctx.W;
+  // several drafts are written at the same time, not one after another
+  ctx.step(W.drafts > 1 ? `✍️ نوشتن ${W.drafts} نسخه همزمان، از زاویه‌های مختلف` : (planPart ? '✍️ نوشتن جواب بر اساس نقشه' : S.code ? '✍️ نوشتن نسخه‌ی اول کد' : '✍️ نوشتن جواب اولیه'));
+  const results = await Promise.all(Array.from({length:W.drafts}, (_, i) => {
+    const m = i ? buildMessages(false, sysFor(planPart + ANGLES[i % ANGLES.length])) : msgs;
+    return askLong({...common, messages:m, firstBy:Date.now() + 15000, onReason:i ? null : ctx.onReason,
+      onToken:i ? null : draftWatcher(ctx, W.drafts > 1 ? 'نسخه‌ی ۱' : 'نسخه‌ی اول')})
+      .catch(e => { if (e.name === 'AbortError') throw e; if (!i) throw e; return null; });
+  }));
+  const drafts = results.filter(d => d && d.trim());
+  const best = drafts.length > 1 && (!ctx.left || ctx.left() > 15000) ? await judgeDrafts(ctx, msgs, drafts, common) : drafts[0];
   return deepReview(ctx, msgs, best, common, rounds);
 }
 
@@ -1874,18 +2193,18 @@ async function runDeep(ctx){
   const E = ctx.E, W = ctx.W;
   ctx.step('🪐 تفکر عمیق: تحلیل سوال و نقشه کشیدن برای بهترین جواب');
   let plan = '';
-  try{
-    plan = await askAI({signal:ctx.signal, effort:'high', messages:buildMessages(false, planSys(W) + (S.code ? '\nThe user wants code that will be executed for real.' : '')),
+  if (!ctx.left || ctx.left() > 30000) try{
+    plan = await askAI({signal:ctx.signal, effort:'medium', firstBy:Date.now() + 12000, messages:buildMessages(false, planSys(W) + (S.code ? '\nThe user wants code that will be executed for real.' : '')),
       onToken:(d, full) => { ctx.am.reason = full; ctx.paint(); }, onReason:ctx.onReason});
     ctx.am.reason = plan;
-  }catch(e){ if (e.name === 'AbortError') throw e; }
+  }catch(e){ if (e.name === 'AbortError' || e.timeout) throw e; }   // the model is not answering: go to the fast route now
   const planPart = plan ? `\n\n(نقشه‌ای که قبل از جواب دادن با فکر عمیق کشیدی — ازش استفاده کن ولی اسمی ازش نیار:)\n${plan}` : '';
   const msgs = buildMessages(false, sysFor(planPart));
   const effort = E === EFFORT.fast ? 'medium' : 'high';
   const common = {effort, signal:ctx.signal, maxTokens:ctx.maxTokens, onContinue:ctx.onContinue, onCut:ctx.onCut};
   if (E === EFFORT.fast){
     ctx.step('✍️ نوشتن جواب بر اساس نقشه');
-    return askLong({...common, messages:msgs, onToken:ctx.onToken});
+    return askLong({...common, messages:msgs, firstBy:Date.now() + 15000, onToken:ctx.onToken});
   }
   return writeAndPolish(ctx, msgs, planPart, common, Math.max(1, W.reviews));
 }
@@ -1895,7 +2214,7 @@ async function judgeDrafts(ctx, msgs, drafts, common){
   if (S.code){
     ctx.step('⚖️ داوری: مقایسه‌ی نسخه‌ها و انتخاب بهترین');
     try{
-      const out = await askAI({signal:ctx.signal, effort:'medium', json:true, messages:[
+      const out = await askAI({signal:ctx.signal, effort:'medium', firstBy:Date.now() + 20000, json:true, messages:[
         {role:'system', content:'You are a strict senior reviewer. Compare the candidate solutions for the user request: correctness, completeness, will it run on the first try, design and quality. Reply ONLY with JSON: {"best": <1-based index>, "why": "short reason in the user\'s language", "borrow": "concrete good ideas from the other candidates worth adding to the best one (short, user\'s language)"}'},
         {role:'user', content:`Request:\n${req}\n\n` + drafts.map((d, i) => `### Candidate ${i + 1}\n${d.slice(0, 14000)}`).join('\n\n')}]});
       const j = parseJSONLoose(out);
@@ -1907,7 +2226,7 @@ async function judgeDrafts(ctx, msgs, drafts, common){
   }
   ctx.step('⚖️ داوری و ترکیب بهترین بخش‌های نسخه‌ها');
   try{
-    const merged = await askLong({...common, messages:[...msgs, {role:'assistant', content:drafts[0]}, {role:'user', content:
+    const merged = await askLong({firstBy:Date.now() + 20000, ...common, messages:[...msgs, {role:'assistant', content:drafts[0]}, {role:'user', content:
       `تو ${drafts.length} نسخه‌ی مستقل برای جواب همین درخواست نوشتی (پایین). مثل یه داور سخت‌گیر مقایسه‌شون کن، بهترین نسخه رو پایه بذار، نقاط قوت بقیه رو هم بهش اضافه کن و هر اشتباهی رو درست کن. فقط «جواب نهایی» رو برای کاربر بنویس؛ هیچ اشاره‌ای به نسخه‌ها، داوری یا مقایسه نکن.\n\n` +
       drafts.map((d, i) => `--- نسخه ${i + 1} ---\n${d.slice(0, 12000)}`).join('\n\n')}],
       onToken:draftWatcher(ctx, 'ترکیب نسخه‌ها')});
@@ -1922,10 +2241,11 @@ async function deepReview(ctx, msgs, draft, common, rounds, extraInstr){
   }
   let cur = draft;
   for (let i = 0; i < rounds; i++){
+    if (ctx.left && ctx.left() < 15000){ if (i) ctx.step('✅ آماده شد'); break; }
     ctx.step(rounds > 1 ? `🔁 دور ${i + 1} از ${rounds}: نقد سخت‌گیرانه و اصلاح` : (S.code ? '🧐 بازبینی دقیق کد، پیدا کردن باگ‌ها و بهتر کردنش' : '🧐 بازبینی جواب، پیدا کردن اشتباه‌ها و کامل‌تر کردنش'));
     let critique = '';
     try{
-      critique = (await askAI({signal:ctx.signal, effort:'medium', messages:[
+      critique = (await askAI({signal:ctx.signal, effort:'medium', firstBy:Date.now() + 20000, messages:[
         {role:'system', content:CRITIQUE_SYS},
         {role:'user', content:'User request:\n' + lastUserText() + '\n\nDraft answer:\n' + cur.slice(0, 30000)}]})).trim();
     }catch(e){ if (e.name === 'AbortError') throw e; }
@@ -1936,7 +2256,7 @@ async function deepReview(ctx, msgs, draft, common, rounds, extraInstr){
       + (i === 0 && ctx.borrow ? '\n\nاین ایده‌های خوب رو هم اضافه کن:\n' + ctx.borrow : '') + (extraInstr || '');
     let next = '';
     try{
-      next = await askLong({...common, messages:[...msgs, {role:'assistant', content:cur}, {role:'user', content:instr}],
+      next = await askLong({firstBy:Date.now() + 20000, ...common, messages:[...msgs, {role:'assistant', content:cur}, {role:'user', content:instr}],
         onToken:i < rounds - 1 ? draftWatcher(ctx, `نسخه‌ی بهترشده ${i + 1}`) : ctx.onToken});
     }catch(e){ if (e.name === 'AbortError') throw e; ctx.step('⚠️ این دور کامل نشد؛ بهترین نسخه‌ی قبلی نگه داشته شد'); ctx.am.text = cur; break; }
     if (next && next.length > cur.length * 0.3) cur = next;
@@ -1952,10 +2272,10 @@ async function runResearch(question, ctx, deep){
   // 1) plan the searches
   let queries = [question.slice(0, 200)];
   const nq = Math.min(6, deep ? E.queries + 1 : E.queries);
-  if (nq > 1 || recentCtx){
+  if ((nq > 1 || recentCtx) && !ctx.free && ctx.left() > 25000){
     ctx.step('🧭 برنامه‌ریزی: چی رو باید جستجو کنم؟');
     try{
-      const out = await askAI({signal, effort:'low', json:true, messages:[
+      const out = await askAI({signal, effort:'low', json:true, firstBy:Date.now() + 8000, messages:[
         {role:'system', content:`You plan web searches. Today is ${new Date().toISOString().slice(0,10)}. Reply ONLY with JSON: {"queries":["..."]} containing ${nq} short, diverse, effective search-engine queries that together answer the user's question. Use the user's language; add an English query when English sources would be better. Resolve references to earlier conversation.`},
         {role:'user', content:(recentCtx ? 'Conversation so far:\n' + recentCtx + '\n\n' : '') + 'Question: ' + question}]});
       const j = parseJSONLoose(out);
@@ -1963,26 +2283,25 @@ async function runResearch(question, ctx, deep){
       if (qs.length) queries = qs.slice(0, nq);
     }catch(e){ if (e.name === 'AbortError') throw e; }
   }
-  const rounds = deep ? E.rounds : 1;
+  const rounds = deep && !ctx.free ? E.rounds : 1;
+  const within = (p, ms, dflt) => Promise.race([p, sleep(ms).then(() => dflt)]);
   for (let r = 0; r < rounds; r++){
     // 2) search for real
-    for (const q of queries){
-      if (signal.aborted) throw new DOMException('aborted', 'AbortError');
-      ctx.step(`🔍 جستجو: «${q}»`);
-      const res = await Web.search(q);
-      res.forEach(x => { const k = x.url.replace(/[#?].*$/,''); if (!seen.has(k)){ seen.add(k); pool.push(x); } });
-      am_note(ctx, `   ${res.length ? res.length + ' نتیجه پیدا شد' : 'نتیجه‌ای نیومد'}`);
-    }
+    if (signal.aborted) throw new DOMException('aborted', 'AbortError');
+    queries.forEach(q => ctx.step(`🔍 جستجو: «${q}»`));
+    const found = await Promise.all(queries.map(q => within(Web.search(q).catch(() => []), 7000, [])));
+    found.forEach(res => res.forEach(x => { const k = x.url.replace(/[#?].*$/,''); if (!seen.has(k)){ seen.add(k); pool.push(x); } }));
+    am_note(ctx, `   ${pool.length ? pool.length + ' نتیجه پیدا شد' : 'نتیجه‌ای نیومد'}`);
     // 3) open and read the best pages
     const want = deep ? E.pages + 2 : E.pages;
     const toRead = pool.filter(x => !x.tried).slice(0, want);
     await Promise.all(toRead.map(async x => {
       x.tried = true;
-      const t = await Web.read(x).catch(() => '');
+      const t = await within(Web.read(x).catch(() => ''), 6000, '');
       if (t && t.length > 200){ x.content = t; sources.push(x); ctx.step(`📄 خوندم: ${domainOf(x.url)} — ${x.title.slice(0, 50)}`); }
     }));
     // 4) deep thinking: is anything missing?
-    if (deep && r < rounds - 1){
+    if (deep && r < rounds - 1 && ctx.left() > 30000){
       ctx.step('🤔 بررسی: اطلاعات کافیه یا باید بیشتر بگردم؟');
       try{
         const notes = sources.map((s, i) => `[${i+1}] ${s.title}: ${s.content.slice(0, 500)}`).join('\n') ||
@@ -2016,8 +2335,14 @@ async function runResearch(question, ctx, deep){
   const add = `\n\n---\nنتایج جستجوی وب (همین الان):\n${srcBlock}`;
   if (Array.isArray(last.content)) last.content[0].text += add; else last.content += add;
   const effort = deep ? 'high' : E.reasoning;
-  if (!E.review && !deep) return askLong({messages:msgs, effort, signal, maxTokens:ctx.maxTokens, onToken:ctx.onToken, onReason:ctx.onReason, onContinue:ctx.onContinue, onCut:ctx.onCut});
-  const draft = await askLong({messages:msgs, effort, signal, maxTokens:ctx.maxTokens, onReason:ctx.onReason,
+  if ((!E.review && !deep) || ctx.free){
+    // one fast answer from the sources (racing a second server)
+    const meta = {};
+    let text = await raceAI({messages:msgs, signal, firstBy:Date.now() + QUICK_MS, meta, effort:ctx.free ? null : effort, maxTokens:ctx.maxTokens, onToken:ctx.onToken, onReason:ctx.onReason}, pickModels(false));
+    if (meta.truncated) text = await askLong({messages:msgs, model:meta.model, startWith:text, signal, maxTokens:ctx.maxTokens, onToken:ctx.onToken, onContinue:ctx.onContinue, onCut:ctx.onCut});
+    return text;
+  }
+  const draft = await askLong({messages:msgs, effort, signal, maxTokens:ctx.maxTokens, onReason:ctx.onReason, firstBy:Date.now() + 15000,
     onToken:draftWatcher(ctx, 'نسخه‌ی اول'), onContinue:ctx.onContinue, onCut:ctx.onCut});
   const srcInstr = '\nهر ادعا رو با منابع چک کن و شماره‌ی منبع‌ها رو نگه دار.';
   if (deep || ctx.W.reviews > 1){
@@ -2045,7 +2370,7 @@ async function runCodeCheck(reply, ctx){
   ctx.step(`🧪 اجرای واقعی کد (${label}) برای تست...`);
   let r = await Runner.test(main.code, lang, s => ctx.stage(s));
   let n = 0;
-  while (!r.ok && !r.infra && n < maxFix){
+  while (!r.ok && !r.infra && n < maxFix && (!ctx.left || ctx.left() > 20000 || (ctx.free && n === 0))){
     if (ctx.signal.aborted) throw new DOMException('aborted', 'AbortError');
     const errs = (r.errors || [r.error]).filter(Boolean);
     ctx.step('🐞 خطا پیدا شد: ' + String(errs[0]).split('\n').filter(Boolean).slice(-1)[0].slice(0, 140));
@@ -2121,6 +2446,7 @@ document.querySelectorAll('#plusPop [data-effort]').forEach(b => b.onclick = e =
 });
 document.addEventListener('click', e => { if (!e.target.closest('.pop')) closePops(); });
 $('pPhoto').onclick = () => { closePops(); $('fileIn').click(); };
+$('pShot').onclick = () => { closePops(); Shot.open(); };
 $('pCamera').onclick = () => { closePops(); $('btnCam').click(); };
 $('pCanvas').onclick = () => { closePops(); Canvas.open({lang:'html', code:'<!DOCTYPE html>\n<html>\n<body>\n  <h1>سلام دنیا!</h1>\n  <script>\n    console.log("Hello from Ava canvas");\n  <\/script>\n</body>\n</html>'}, {run:false}); Canvas.tab('code'); };
 
@@ -2262,6 +2588,19 @@ $('puterIn').onclick = async () => {
   toast(ok ? '✅ وصل شدی! حالا Claude و Gemini رو بدون کلید انتخاب کن' : 'ورود انجام نشد؛ دوباره امتحان کن', 4500);
   if (ok){ localStorage.removeItem('ava.puterModels'); await Models.load(); Models.render(); }
 };
+// one tap: a free Puter account so Ava can also see photos, videos and the camera (no key)
+async function connectPuter(btn){
+  if (btn) btn.disabled = true;
+  toast('⏳ در حال اتصال رایگان...', 2500);
+  const ok = await Puter.signIn().catch(e => { console.warn(e); return false; });
+  await Models.syncPuter();
+  if (ok){ localStorage.removeItem('ava.puterModels'); await Models.load(); Models.render(); }
+  toast(ok ? '✅ وصل شد! از این به بعد آوا عکس، ویدیو و دوربین رو هم می‌بینه' : 'اتصال انجام نشد؛ دوباره امتحان کن', 4000);
+  if (btn) btn.disabled = false;
+  if (ok){ document.querySelectorAll('[data-connect]').forEach(b => b.closest('.cutnote')?.remove()); $('liveConnect').classList.add('hidden'); }
+  return ok;
+}
+$('liveConnect').onclick = () => connectPuter($('liveConnect'));
 $('puterOut').onclick = async () => {
   await Puter.signOut(); if (isPuter(S.model)){ S.model = 'openai'; saveS(); }
   Models.label(); Models.syncPuter(); Models.render(); toast('از Puter خارج شدی');
@@ -2272,26 +2611,272 @@ $('saveKey').onclick = async () => {
   toast(S.apiKey ? 'کلید ثبت شد' : 'کلید پاک شد');
   await Models.load(); Models.render();
 };
+// Puter is loaded in the background: if the user connected it once, it is the fast second server
+// that answers when the free one is slow, and the one that can see photos and videos
 if (isPuter(S.model)) Puter.load().catch(() => {});
+else if (Puter.wasOn()) setTimeout(() => Puter.load().then(() => { if (Puter.signedIn() && !Models.puterList.length) Models.load().then(() => Models.render()); }).catch(() => {}), 1200);
 Models.load();
 syncPops();
 
-/* photo attach */
-$('fileIn').onchange = async e => {
-  const f = e.target.files[0]; if (!f) return;
-  const url = await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(f); });
-  pendingImg = await shrink(url, 900);
-  $('attachImg').src = pendingImg; $('attachPrev').classList.add('on');
-  e.target.value = '';
-};
-function shrink(url, max){
-  return new Promise(res => { const im = new Image(); im.onload = () => {
-    const s = Math.min(1, max/Math.max(im.width, im.height)); const c = document.createElement('canvas');
-    c.width = im.width*s; c.height = im.height*s; c.getContext('2d').drawImage(im,0,0,c.width,c.height);
-    res(c.toDataURL('image/jpeg', .8)); }; im.onerror = () => res(url); im.src = url; });
+/* ---------------- attachments: real photos, videos and GIFs from the phone's gallery ---------------- */
+const MAX_MEDIA_IMGS = 12;
+function canvasOf(src, sw, sh, max, crop){
+  const [cx, cy, cw, ch] = crop || [0, 0, sw, sh];
+  const s = Math.min(1, max / Math.max(cw, ch));
+  const c = document.createElement('canvas');
+  c.width = Math.max(1, Math.round(cw * s)); c.height = Math.max(1, Math.round(ch * s));
+  const g = c.getContext('2d');
+  g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);      // transparent GIF/PNG on white, not black
+  g.imageSmoothingQuality = 'high';
+  g.drawImage(src, cx, cy, cw, ch, 0, 0, c.width, c.height);
+  return c;
 }
-function clearAttach(){ pendingImg = null; $('attachPrev').classList.remove('on'); }
-$('attachDel').onclick = clearAttach;
+function loadImg(url){ return new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = rej; im.src = url; }); }
+const fmtDur = s => { s = Math.round(s || 0); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+async function imageMedia(f){
+  const u = URL.createObjectURL(f);
+  try{
+    const im = await loadImg(u);
+    const url = canvasOf(im, im.naturalWidth, im.naturalHeight, 1280).toDataURL('image/jpeg', 0.85);
+    return {kind:'image', imgs:[url], thumb:await thumbOf(url)};
+  }finally{ URL.revokeObjectURL(u); }
+}
+// a GIF is sent as its frames, in order, so Ava sees the motion
+async function gifMedia(f){
+  const frames = [];
+  if ('ImageDecoder' in window){
+    try{
+      const dec = new ImageDecoder({data:await f.arrayBuffer(), type:'image/gif'});
+      await dec.tracks.ready;
+      const n = Math.max(1, dec.tracks.selectedTrack?.frameCount || 1), k = Math.min(6, n);
+      for (let i = 0; i < k; i++){
+        const {image} = await dec.decode({frameIndex:Math.floor(i * n / k)});
+        frames.push(canvasOf(image, image.displayWidth, image.displayHeight, 768).toDataURL('image/jpeg', 0.85));
+        image.close();
+      }
+      dec.close();
+    }catch(e){ frames.length = 0; }
+  }
+  if (!frames.length){ const m = await imageMedia(f); return {...m, kind:'gif'}; }
+  return {kind:'gif', imgs:frames, thumb:await thumbOf(frames[0])};
+}
+// a video is sent as frames spread over its whole length
+async function videoMedia(f){
+  const u = URL.createObjectURL(f);
+  const v = document.createElement('video');
+  v.muted = true; v.playsInline = true; v.preload = 'auto'; v.src = u;
+  const once = (ev, ms) => new Promise((res, rej) => {
+    const t = setTimeout(() => rej(new Error('video ' + ev)), ms);
+    v.addEventListener(ev, () => { clearTimeout(t); res(); }, {once:true});
+    v.addEventListener('error', () => { clearTimeout(t); rej(new Error('video error')); }, {once:true});
+  });
+  try{
+    await once('loadedmetadata', 15000);
+    let dur = v.duration;
+    if (!isFinite(dur)){ v.currentTime = 1e7; await once('seeked', 8000).catch(() => {}); dur = v.duration; }
+    if (!isFinite(dur) || dur < 0) dur = 0;
+    if (v.readyState < 2) await once('loadeddata', 10000);
+    if (!v.videoWidth) throw new Error('video codec');
+    const n = dur < 2 ? 1 : dur < 6 ? 3 : 6, frames = [], times = [];
+    for (let i = 0; i < n; i++){
+      const t = n === 1 ? Math.min(dur / 2, 0.5) : Math.min(Math.max(0, dur - 0.1), dur * (i + 0.5) / n);
+      if (Math.abs(v.currentTime - t) > 0.02){ v.currentTime = t; await once('seeked', 8000); }
+      frames.push(canvasOf(v, v.videoWidth, v.videoHeight, 768).toDataURL('image/jpeg', 0.8));
+      times.push(t);
+    }
+    return {kind:'video', imgs:frames, thumb:await thumbOf(frames[0]), dur, times};
+  }finally{ v.removeAttribute('src'); try{ v.load(); }catch(e){} URL.revokeObjectURL(u); }
+}
+// what the AI is told about the attachments (it sees only pictures)
+function mediaNote(list){
+  if (!list.length) return '';
+  let k = 0;
+  const parts = list.map(m => {
+    const a = k + 1, b = k + m.imgs.length; k = b;
+    const at = m.imgs.length > 1 ? `تصویرهای ${a.toLocaleString('fa-IR')} تا ${b.toLocaleString('fa-IR')}` : `تصویر ${a.toLocaleString('fa-IR')}`;
+    if (m.kind === 'video') return `${at}: فریم‌های یه ویدیوی ${faNum(m.dur || 0, 0)} ثانیه‌ای به ترتیب زمان (ثانیه‌های ${(m.times || []).map(t => faNum(t, 1)).join('، ')}؛ صدای ویدیو در دسترس نیست)`;
+    if (m.kind === 'gif') return m.imgs.length > 1 ? `${at}: فریم‌های یه گیف متحرک به ترتیب` : `${at}: یه گیف`;
+    if (m.kind === 'photo') return `${at}: عکسی که همین الان با دوربین گوشی گرفتم`;
+    return `${at}: یه عکس از گالری`;
+  });
+  return '[پیوست‌ها — ' + parts.join(' | ') + ']';
+}
+let pendingMedia = [];
+function renderAttach(){
+  const el = $('attachPrev');
+  el.innerHTML = pendingMedia.map((m, i) => `<div class="it"><img src="${m.thumb || m.imgs[0]}" alt="">` +
+    (m.kind === 'video' ? `<i class="mtag">▶ ${fmtDur(m.dur)}</i>` : m.kind === 'gif' ? '<i class="mtag">GIF</i>' : '') +
+    `<button data-del="${i}" aria-label="حذف">✕</button></div>`).join('');
+  el.classList.toggle('on', pendingMedia.length > 0);
+  el.querySelectorAll('[data-del]').forEach(b => b.onclick = () => { pendingMedia.splice(+b.dataset.del, 1); renderAttach(); });
+}
+function clearAttach(){ pendingMedia = []; renderAttach(); }
+function addMedia(m){
+  const used = pendingMedia.reduce((a, x) => a + x.imgs.length, 0);
+  if (used + m.imgs.length > MAX_MEDIA_IMGS){
+    if (used >= MAX_MEDIA_IMGS){ toast('توی هر پیام حداکثر ۱۲ تصویر/فریم جا میشه'); return false; }
+    m = {...m, imgs:m.imgs.slice(0, MAX_MEDIA_IMGS - used), times:m.times?.slice(0, MAX_MEDIA_IMGS - used)};
+  }
+  pendingMedia.push(m); renderAttach();
+  return true;
+}
+$('fileIn').onchange = async e => {
+  const files = [...e.target.files]; e.target.value = '';
+  if (!files.length) return;
+  toast(files.length > 1 ? `دارم ${files.length.toLocaleString('fa-IR')} فایل رو آماده می‌کنم...` : 'دارم آماده‌ش می‌کنم...', 1500);
+  for (const f of files){
+    const isVid = /^video\//.test(f.type) || /\.(mp4|webm|mov|3gp|mkv|m4v|avi)$/i.test(f.name);
+    const isGif = /gif/i.test(f.type) || /\.gif$/i.test(f.name);
+    try{
+      const m = isVid ? await videoMedia(f) : isGif ? await gifMedia(f) : await imageMedia(f);
+      if (!addMedia(m)) break;
+    }catch(err){
+      toast(`«${f.name || 'فایل'}» باز نشد؛ ${isVid ? 'این فرمت ویدیو روی این گوشی پخش نمیشه' : 'فرمتش پشتیبانی نمیشه'}`, 3500);
+    }
+  }
+};
+
+/* ---------------- in-app camera: a real photo with the phone's best quality, zoom up to 5× ---------------- */
+function toBlob(c, q){ return new Promise(r => c.toBlob(r, 'image/jpeg', q)); }
+window.nativeSave = {wait:{}, done(id, ok){ const f = this.wait[id]; delete this.wait[id]; f && f(ok); }};
+async function savePhoto(blob, name){
+  if (!NATIVE?.saveBegin){
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    return true;
+  }
+  const b64 = (await readURL(blob)).split(',')[1];
+  const id = 's' + Date.now();
+  const done = new Promise(r => { nativeSave.wait[id] = r; setTimeout(() => r(false), 30000); });
+  NATIVE.saveBegin();
+  for (let i = 0; i < b64.length; i += 393216) NATIVE.saveChunk(b64.slice(i, i + 393216));   // multiples of 4 characters
+  NATIVE.saveEnd(name, 'image/jpeg', id);
+  return done;
+}
+function readURL(blob){ return new Promise((res, rej) => { const fr = new FileReader(); fr.onload = () => res(fr.result); fr.onerror = rej; fr.readAsDataURL(blob); }); }
+const Shot = {
+  stream:null, facing:'environment', ic:null, caps:null, blob:null, busy:false, zoom:null, prevUrl:null,
+  track(){ return this.stream?.getVideoTracks()[0]; },
+  async open(){
+    if (!navigator.mediaDevices?.getUserMedia) return toast('این دستگاه دوربین در دسترس نداره');
+    if (NATIVE && (await permState('camera')) !== 'granted'){
+      Shot.wantOpen = true; NATIVE.requestPermissions('camera'); return;
+    }
+    if ($('camDock').classList.contains('on')) closeDock();       // one camera at a time
+    $('shotSave').checked = !!S.savePhotos;
+    $('shotCam').classList.add('on'); this.view(false);
+    try{ await this.start(); }catch(e){ this.close(); camDenied(); }
+  },
+  async start(){
+    this.stopStream();
+    $('shotRes').textContent = 'در حال روشن کردن دوربین...';
+    const hasIC = 'ImageCapture' in window;
+    // with ImageCapture the photo comes from the camera's full sensor; the preview can stay light
+    const base = {facingMode:{ideal:this.facing}, width:{ideal:hasIC ? 1920 : 3840}, height:{ideal:hasIC ? 1080 : 2160}};
+    this.stream = await getCam([{...base, zoom:true}, base, {facingMode:{ideal:this.facing}}, true]);
+    const v = $('shotVideo'); v.srcObject = this.stream; v.play().catch(() => {});
+    this.ic = null; this.caps = null;
+    if (hasIC){
+      try{ this.ic = new ImageCapture(this.track()); this.caps = await Promise.race([this.ic.getPhotoCapabilities(), sleep(4000).then(() => null)]); }
+      catch(e){ this.ic = null; this.caps = null; }
+    }
+    this.zoom.reset();
+    await new Promise(r => v.videoWidth ? r() : (v.onloadedmetadata = r, setTimeout(r, 2500)));
+    this.showRes();
+  },
+  maxSize(){
+    const c = this.caps, st = this.track()?.getSettings?.() || {};
+    if (c?.imageWidth?.max && c?.imageHeight?.max) return [c.imageWidth.max, c.imageHeight.max, true];
+    return [st.width || $('shotVideo').videoWidth || 0, st.height || $('shotVideo').videoHeight || 0, false];
+  },
+  showRes(){
+    const [w, h] = this.maxSize(), big = Math.max(w, h), mp = w * h / 1e6;
+    const tag = big >= 7680 ? '8K' : big >= 5760 ? '6K' : big >= 3840 ? '4K' : big >= 2560 ? '2K' : big >= 1920 ? 'Full HD' : 'HD';
+    $('shotRes').textContent = w ? `کیفیت: ${tag} · ${faNum(mp, mp >= 10 ? 0 : 1)} مگاپیکسل` : 'دوربین آماده‌ست';
+  },
+  view(after){
+    $('shotBar').classList.toggle('hidden', after); $('shotAfter').classList.toggle('hidden', !after);
+    $('shotPreview').classList.toggle('hidden', !after);
+  },
+  async take(){
+    if (this.busy || !this.stream) return;
+    this.busy = true; $('shotTake').disabled = true;
+    const fl = $('shotFlash'); fl.classList.remove('go'); void fl.offsetWidth; fl.classList.add('go');
+    try{
+      let blob = null;
+      if (this.ic){
+        const [w, h] = this.maxSize();
+        const set = w ? {imageWidth:w, imageHeight:h} : {};
+        blob = await Promise.race([this.ic.takePhoto(set).catch(() => this.ic.takePhoto().catch(() => null)), sleep(9000).then(() => null)]);
+      }
+      let bmp = null;
+      const d = this.zoom.dig;
+      // a 50-megapixel photo is only decoded when it has to be cropped (keeps phones with little memory safe)
+      if (blob && d > 1.01){ try{ bmp = await createImageBitmap(blob); }catch(e){ bmp = null; blob = null; } }
+      if (!blob){
+        // no photo API here: take the sharpest frame of the camera stream
+        const v = $('shotVideo');
+        const cw = v.videoWidth / d, ch = v.videoHeight / d;
+        blob = await toBlob(canvasOf(v, v.videoWidth, v.videoHeight, 99999, [(v.videoWidth - cw) / 2, (v.videoHeight - ch) / 2, cw, ch]), 0.95);
+      } else if (d > 1.01){
+        // the part beyond the camera's own zoom: crop the full-size photo (no upscaling, so no fake detail)
+        const cw = bmp.width / d, ch = bmp.height / d;
+        blob = await toBlob(canvasOf(bmp, bmp.width, bmp.height, 99999, [(bmp.width - cw) / 2, (bmp.height - ch) / 2, cw, ch]), 0.95);
+      }
+      bmp && bmp.close && bmp.close();
+      if (!blob) throw new Error('no photo');
+      this.blob = blob;
+      if (this.prevUrl) URL.revokeObjectURL(this.prevUrl);
+      this.prevUrl = URL.createObjectURL(blob);
+      $('shotPreview').src = this.prevUrl;
+      $('shotAsk').value = '';
+      this.view(true);
+    }catch(e){ toast('عکس گرفته نشد؛ دوباره امتحان کن'); }
+    finally{ this.busy = false; $('shotTake').disabled = false; }
+  },
+  async send(){
+    const blob = this.blob; if (!blob) return;
+    const q = $('shotAsk').value.trim();
+    $('shotSend').disabled = true;
+    try{
+      if ($('shotSave').checked){
+        const name = 'Ava_' + new Date().toISOString().replace(/[-:T]/g, '').slice(0, 14) + '.jpg';
+        savePhoto(blob, name).then(ok => toast(ok ? 'عکس در گالری ذخیره شد (Pictures/Ava) ✓' : 'ذخیره در گالری نشد؛ اجازه‌ی حافظه رو چک کن', 3000));
+      }
+      const im = $('shotPreview');
+      if (!im.naturalWidth) await new Promise(r => { im.onload = r; im.onerror = r; setTimeout(r, 4000); });
+      const w = im.naturalWidth || 1600, h = im.naturalHeight || 1200, k = Math.min(1, 1600 / Math.max(w, h));
+      // a sharp copy, small enough to send fast (decoded straight at the smaller size)
+      const bmp = await createImageBitmap(blob, {resizeWidth:Math.max(1, Math.round(w * k)), resizeHeight:Math.max(1, Math.round(h * k)), resizeQuality:'high'})
+        .catch(() => createImageBitmap(blob));
+      const url = canvasOf(bmp, bmp.width, bmp.height, 1600).toDataURL('image/jpeg', 0.87);
+      bmp.close && bmp.close();
+      this.close();
+      addMedia({kind:'photo', imgs:[url], thumb:await thumbOf(url)});
+      send(q || undefined);
+    }catch(e){ toast('عکس آماده‌ی ارسال نشد؛ دوباره بگیر'); }
+    finally{ $('shotSend').disabled = false; }
+  },
+  async flip(){ this.facing = this.facing === 'user' ? 'environment' : 'user'; try{ await this.start(); }catch(e){ camDenied(); } },
+  stopStream(){ if (this.stream){ this.stream.getTracks().forEach(t => t.stop()); this.stream = null; } $('shotVideo').srcObject = null; },
+  close(){ this.stopStream(); this.blob = null; this.view(false); $('shotCam').classList.remove('on'); }
+};
+Shot.zoom = makeZoom({max:5, track:() => Shot.track(), videos:() => [$('shotVideo')], mirror:() => Shot.facing === 'user', label:'shotZoom',
+  onChange:z => $('shotChips').querySelectorAll('button').forEach(b => b.classList.toggle('on', Math.abs(+b.dataset.z - z.z) < 0.05))});
+pinchZoom($('shotCam'), () => Shot.zoom, () => !!Shot.stream && $('shotAfter').classList.contains('hidden'));
+$('shotChips').querySelectorAll('button').forEach(b => b.onclick = () => Shot.zoom.set(+b.dataset.z));
+$('shotTake').onclick = () => Shot.take();
+$('shotRetake').onclick = () => { Shot.blob = null; Shot.view(false); };
+$('shotSend').onclick = () => Shot.send();
+$('shotAsk').onkeydown = e => { if (e.key === 'Enter'){ e.preventDefault(); Shot.send(); } };
+$('shotFlip').onclick = () => Shot.flip();
+$('shotClose').onclick = () => Shot.close();
+$('shotGal').onclick = () => { Shot.close(); $('fileIn').click(); };
+$('shotSave').onchange = () => {
+  S.savePhotos = $('shotSave').checked; saveS();
+  if (S.savePhotos && NATIVE){ const p = safeJSON(NATIVE.getPermissions()) || {}; if (p.storage === false) NATIVE.requestPermissions('storage'); }
+  toast(S.savePhotos ? 'عکس‌هایی که می‌فرستی توی گالری گوشی هم ذخیره میشن' : 'عکس‌ها فقط برای آوا فرستاده میشن و توی گوشی ذخیره نمیشن', 2600);
+};
 
 /* voice typing (dictation) */
 let dictating = false;
@@ -2315,22 +2900,25 @@ $('btnCam').onclick = async () => {
   try{
     $('camDock').classList.add('on');
     await Cam.start($('camVideo'));
-    toast('دوربین روشنه. هرچی بنویسی، آوا همون لحظه رو هم می‌بینه');
+    toast('دوربین روشنه. هرچی بنویسی، آوا همون لحظه رو هم می‌بینه · با دو انگشت تا ۱۵× زوم کن', 3500);
   }catch(e){ $('camDock').classList.remove('on'); camDenied(); }
 };
 function closeDock(){ $('camDock').classList.remove('on'); Cam.stop($('camVideo')); }
 $('camClose').onclick = closeDock;
 $('camFlip').onclick = () => Cam.flip().catch(camDenied);
-$('camAsk').onclick = () => { const t = input.value.trim(); send(t || 'این چیه؟ ببین چی می‌بینی.'); };
+pinchZoom($('camDock'), () => Cam.zoom, () => Cam.on);
+pinchZoom($('live'), () => Cam.zoom, () => Cam.on && $('live').classList.contains('cam'));
 function camDenied(){ toast('اجازه دوربین داده نشده. از تنظیمات ← دسترسی‌ها روشنش کن', 3500); refreshPerms(); }
 
 /* ---------------- permissions ---------------- */
 async function permState(name){
-  if (NATIVE){ const p = safeJSON(NATIVE.getPermissions()) || {}; return p[name === 'microphone' ? 'mic' : 'camera'] ? 'granted' : 'prompt'; }
+  if (NATIVE){ const p = safeJSON(NATIVE.getPermissions()) || {}; return p[name === 'microphone' ? 'mic' : name === 'gallery' ? 'gallery' : 'camera'] ? 'granted' : 'prompt'; }
+  if (name === 'gallery') return 'granted';
   try{ const r = await navigator.permissions.query({name}); return r.state; }catch(e){ return 'prompt'; }
 }
 async function refreshPerms(){
-  for (const [name, el, btn] of [['microphone', $('pMic'), $('pMicBtn')], ['camera', $('pCam'), $('pCamBtn')]]){
+  $('pGalRow').classList.toggle('hidden', !NATIVE);
+  for (const [name, el, btn] of [['microphone', $('pMic'), $('pMicBtn')], ['camera', $('pCam'), $('pCamBtn')], ['gallery', $('pGal'), $('pGalBtn')]]){
     const st = await permState(name);
     el.className = 'st ' + (st === 'granted' ? 'ok' : st === 'denied' ? 'no' : '');
     el.textContent = st === 'granted' ? 'داده شده ✓' : st === 'denied' ? 'رد شده' : 'هنوز نه';
@@ -2358,6 +2946,7 @@ async function ensureMic(){
 }
 $('pMicBtn').onclick = () => requestMedia('mic');
 $('pCamBtn').onclick = () => requestMedia('camera');
+$('pGalBtn').onclick = () => NATIVE && NATIVE.requestPermissions('gallery');
 $('openAppSettings').onclick = () => { if (NATIVE) NATIVE.openAppSettings(); else toast('توی مرورگر: روی آیکون قفل کنار آدرس بزن ← مجوزها', 4000); };
 
 /* ---------------- LIVE MODE ---------------- */
@@ -2412,7 +3001,7 @@ function endLive(){
   STT.stop(true); TTS.stop();
   NATIVE?.setQuietListening?.(false);
   clearInterval(live.timer);
-  $('live').classList.remove('on','cam');
+  $('live').classList.remove('on','cam'); $('liveConnect').classList.add('hidden');
   Cam.stop($('liveVideo')); $('liveFlip').classList.add('hidden'); $('liveCam').classList.add('off');
   NATIVE?.keepScreenOn?.(false);
   saveH();
@@ -2446,7 +3035,7 @@ async function liveTurn(text){
   const turn = ++live.turn;
   STT.stop(true);
   let img = null;
-  if (Cam.on) img = Cam.capture(640);
+  if (Cam.on) img = Cam.capture(768);
   const um = {role:'user', text, img, t:Date.now()};
   if (img) um.thumb = await thumbOf(img);
   history.push(um); addBubble(um);
@@ -2454,11 +3043,13 @@ async function liveTurn(text){
   setLiveState('thinking', img ? 'دارم نگاه می‌کنم...' : 'یه لحظه...');
   live.abort = new AbortController();
   let reply;
+  const models = pickModels(!!img);
+  $('liveConnect').classList.toggle('hidden', !(img && !visionOK(models[0])));
   try{
-    reply = await askAI({live:true, signal:live.abort.signal});
+    reply = await raceAI({live:true, messages:buildMessages(true), signal:live.abort.signal, firstBy:Date.now() + 9000, effort:'low', maxTokens:400}, models, 3000);
   }catch(e){
     if (e.name === 'AbortError' || turn !== live.turn) return;
-    reply = pickErr();
+    reply = 'ببخشید، این بار جوابم به موقع نرسید. یه بار دیگه بگو.';
   }finally{ delete um.img; }
   if (turn !== live.turn || !live.on) return;
   const am = {role:'ai', text:reply, t:Date.now()};
@@ -2497,12 +3088,14 @@ async function liveCamOn(){
   try{
     await Cam.start($('liveVideo'));
     $('live').classList.add('cam'); $('liveFlip').classList.remove('hidden'); $('liveCam').classList.remove('off');
-    $('liveHint').textContent = 'دوربین روشنه؛ نشونش بده و بپرس «این چیه؟»';
+    $('liveHint').textContent = 'دوربین روشنه؛ نشونش بده و هرچی خواستی بپرس · با دو انگشت زوم کن (تا ۱۵×)';
+    $('liveConnect').classList.toggle('hidden', visionOK(pickModels(true)[0]));
   }catch(e){ camDenied(); }
 }
 $('liveCam').onclick = async () => {
   if ($('live').classList.contains('cam')){
     Cam.stop($('liveVideo')); $('live').classList.remove('cam'); $('liveFlip').classList.add('hidden'); $('liveCam').classList.add('off');
+    $('liveConnect').classList.add('hidden');
     $('liveHint').textContent = 'هر وقت خواستی وسط حرفش بپری، روی دایره بزن';
   } else await liveCamOn();
 };
@@ -2544,16 +3137,19 @@ window.handleBack = () => {
   if ($('modelSheet').classList.contains('on')){ closeModels(); return true; }
   if ($('sheet').classList.contains('on')){ closeSheet(); return true; }
   if (live.on){ endLive(); return true; }
+  if ($('shotCam').classList.contains('on')){ Shot.close(); return true; }
   if ($('camDock').classList.contains('on')){ closeDock(); return true; }
   return false;
 };
-window.onAppPause = () => { if (live.on) endLive(); TTS.stop(); };
+window.onAppPause = () => { if (live.on) endLive(); TTS.stop(); if ($('shotCam').classList.contains('on')) Shot.close(); };
 window.onNativePermissions = () => {
   refreshPerms();
+  if (Shot.wantOpen){ Shot.wantOpen = false; permState('camera').then(s => s === 'granted' ? Shot.open() : camDenied()); }
   if (live.wantStart){ live.wantStart = false; permState('microphone').then(s => { if (s === 'granted') startLive(); }); }
 };
 
 /* init */
+window.__ava = {Cam, Shot, Puter, Models, localAnswer, isSimple};   // for automated tests
 $('aiName').textContent = S.name;
 renderAll();
 refreshPerms();

@@ -3,10 +3,18 @@ package ir.ava.ai;
 import android.Manifest;
 import android.app.Activity;
 import android.app.Dialog;
+import android.content.ClipData;
+import android.content.ContentResolver;
+import android.content.ContentValues;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
 import android.media.AudioManager;
+import android.media.MediaScannerConnection;
+import android.os.Environment;
+import android.provider.MediaStore;
+import android.util.Base64;
+import android.webkit.ValueCallback;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.Build;
@@ -39,6 +47,9 @@ import org.json.JSONObject;
 
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.io.IOException;
@@ -58,6 +69,107 @@ public class MainActivity extends Activity {
 
     private static final String HOST = "appassets.androidplatform.net";
     private static final int REQ_PERMS = 41;
+    private static final int REQ_MEDIA = 42;
+    private static final int REQ_FILE = 43;
+    private static final String P_IMAGES = "android.permission.READ_MEDIA_IMAGES";
+    private static final String P_VIDEO = "android.permission.READ_MEDIA_VIDEO";
+    private static final String P_SELECTED = "android.permission.READ_MEDIA_VISUAL_USER_SELECTED";
+
+    /* ---------- gallery: real permission + the system photo/video picker ---------- */
+    private ValueCallback<Uri[]> fileCallback;
+    private boolean fileMulti = true;
+
+    private String[] galleryPerms() {
+        if (Build.VERSION.SDK_INT >= 34) return new String[]{P_IMAGES, P_VIDEO, P_SELECTED};
+        if (Build.VERSION.SDK_INT >= 33) return new String[]{P_IMAGES, P_VIDEO};
+        return new String[]{Manifest.permission.READ_EXTERNAL_STORAGE};
+    }
+
+    private boolean hasGallery() {
+        if (Build.VERSION.SDK_INT >= 34 && has(P_SELECTED)) return true;   // "select photos" access
+        if (Build.VERSION.SDK_INT >= 33) return has(P_IMAGES) && has(P_VIDEO);
+        return has(Manifest.permission.READ_EXTERNAL_STORAGE);
+    }
+
+    private void launchPicker() {
+        Intent i = null;
+        if (Build.VERSION.SDK_INT >= 33) {
+            i = new Intent(MediaStore.ACTION_PICK_IMAGES);          // photos, videos and GIFs
+            if (fileMulti) {
+                int max = 10;
+                try { max = Math.min(10, MediaStore.getPickImagesMaxLimit()); } catch (Throwable ignored) { }
+                if (max > 1) i.putExtra(MediaStore.EXTRA_PICK_IMAGES_MAX, max);
+            }
+        }
+        try {
+            if (i == null) throw new Exception("old");
+            startActivityForResult(i, REQ_FILE);
+        } catch (Exception e) {
+            Intent g = new Intent(Intent.ACTION_GET_CONTENT);
+            g.addCategory(Intent.CATEGORY_OPENABLE);
+            g.setType("*/*");
+            g.putExtra(Intent.EXTRA_MIME_TYPES, new String[]{"image/*", "video/*"});
+            g.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, fileMulti);
+            try { startActivityForResult(Intent.createChooser(g, "انتخاب عکس یا ویدیو"), REQ_FILE); }
+            catch (Exception e2) { finishFile(null); }
+        }
+    }
+
+    private void finishFile(Uri[] res) {
+        if (fileCallback != null) { fileCallback.onReceiveValue(res); fileCallback = null; }
+    }
+
+    @Override
+    protected void onActivityResult(int code, int result, Intent data) {
+        super.onActivityResult(code, result, data);
+        if (code != REQ_FILE) return;
+        Uri[] res = null;
+        if (result == RESULT_OK && data != null) {
+            ClipData cd = data.getClipData();
+            if (cd != null && cd.getItemCount() > 0) {
+                res = new Uri[cd.getItemCount()];
+                for (int k = 0; k < res.length; k++) res[k] = cd.getItemAt(k).getUri();
+            } else if (data.getData() != null) {
+                res = new Uri[]{data.getData()};
+            }
+        }
+        finishFile(res);
+    }
+
+    /* ---------- save a photo taken in the app to the phone's gallery (Pictures/Ava) ---------- */
+    private ByteArrayOutputStream saveBuf;
+
+    private boolean writeToGallery(byte[] bytes, String name, String mime) {
+        try {
+            if (Build.VERSION.SDK_INT >= 29) {
+                ContentResolver cr = getContentResolver();
+                ContentValues v = new ContentValues();
+                v.put(MediaStore.Images.Media.DISPLAY_NAME, name);
+                v.put(MediaStore.Images.Media.MIME_TYPE, mime);
+                v.put(MediaStore.Images.Media.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/Ava");
+                v.put(MediaStore.Images.Media.IS_PENDING, 1);
+                Uri uri = cr.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, v);
+                if (uri == null) return false;
+                OutputStream os = cr.openOutputStream(uri);
+                if (os == null) return false;
+                os.write(bytes); os.close();
+                v.clear();
+                v.put(MediaStore.Images.Media.IS_PENDING, 0);
+                cr.update(uri, v, null, null);
+                return true;
+            }
+            if (!has(Manifest.permission.WRITE_EXTERNAL_STORAGE)) return false;
+            File dir = new File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES), "Ava");
+            if (!dir.exists() && !dir.mkdirs()) return false;
+            File f = new File(dir, name);
+            FileOutputStream fo = new FileOutputStream(f);
+            fo.write(bytes); fo.close();
+            MediaScannerConnection.scanFile(this, new String[]{f.getPath()}, new String[]{mime}, null);
+            return true;
+        } catch (Exception e) {
+            return false;
+        }
+    }
 
     private WebView web;
     private final Handler ui = new Handler(Looper.getMainLooper());
@@ -120,6 +232,16 @@ public class MainActivity extends Activity {
             @Override
             public void onPermissionRequest(final PermissionRequest request) {
                 ui.post(() -> handleWebPermission(request));
+            }
+
+            @Override
+            public boolean onShowFileChooser(WebView view, ValueCallback<Uri[]> cb, FileChooserParams params) {
+                finishFile(null);
+                fileCallback = cb;
+                fileMulti = params.getMode() == FileChooserParams.MODE_OPEN_MULTIPLE;
+                if (hasGallery()) launchPicker();
+                else requestPermissions(galleryPerms(), REQ_MEDIA);   // the real Android "photos and videos" permission
+                return true;
             }
 
             @Override
@@ -308,6 +430,17 @@ public class MainActivity extends Activity {
     @Override
     public void onRequestPermissionsResult(int code, String[] perms, int[] results) {
         super.onRequestPermissionsResult(code, perms, results);
+        if (code == REQ_MEDIA) {
+            if (fileCallback != null) {
+                if (hasGallery()) launchPicker();
+                else {
+                    finishFile(null);
+                    Toast.makeText(this, "برای فرستادن عکس و ویدیو، اجازه‌ی گالری لازمه. از تنظیمات ← دسترسی‌ها روشنش کن", Toast.LENGTH_LONG).show();
+                }
+            }
+            js("window.onNativePermissions&&onNativePermissions()");
+            return;
+        }
         if (pendingWebRequest != null) {
             List<String> ok = new ArrayList<>();
             for (String r : pendingWebRequest.getResources()) {
@@ -398,11 +531,22 @@ public class MainActivity extends Activity {
         @JavascriptInterface public boolean isNative() { return true; }
 
         @JavascriptInterface public String getPermissions() {
-            return "{\"mic\":" + has(Manifest.permission.RECORD_AUDIO) + ",\"camera\":" + has(Manifest.permission.CAMERA) + "}";
+            return "{\"mic\":" + has(Manifest.permission.RECORD_AUDIO) + ",\"camera\":" + has(Manifest.permission.CAMERA)
+                    + ",\"gallery\":" + hasGallery() + ",\"storage\":" + (Build.VERSION.SDK_INT >= 29 || has(Manifest.permission.WRITE_EXTERNAL_STORAGE)) + "}";
         }
 
         @JavascriptInterface public void requestPermissions(String kind) {
             ui.post(() -> {
+                if ("gallery".equals(kind)) {
+                    if (hasGallery()) js("window.onNativePermissions&&onNativePermissions()");
+                    else MainActivity.this.requestPermissions(galleryPerms(), REQ_MEDIA);
+                    return;
+                }
+                if ("storage".equals(kind)) {
+                    if (Build.VERSION.SDK_INT >= 29 || has(Manifest.permission.WRITE_EXTERNAL_STORAGE)) js("window.onNativePermissions&&onNativePermissions()");
+                    else askPermissions(new String[]{Manifest.permission.WRITE_EXTERNAL_STORAGE});
+                    return;
+                }
                 String p = "camera".equals(kind) ? Manifest.permission.CAMERA : Manifest.permission.RECORD_AUDIO;
                 if (has(p)) { js("window.onNativePermissions&&onNativePermissions()"); return; }
                 askPermissions(new String[]{p});
@@ -491,6 +635,24 @@ public class MainActivity extends Activity {
                     if (c != null) c.disconnect();
                 }
                 js("window.nativeFetch&&nativeFetch.done(" + JSONObject.quote(id) + "," + status + "," + JSONObject.quote(body) + "," + JSONObject.quote(finalUrl) + ")");
+            }).start();
+        }
+
+        /** Saving a photo: the page sends the JPEG in base64 pieces, then saveEnd writes it to Pictures/Ava. */
+        @JavascriptInterface public void saveBegin() { saveBuf = new ByteArrayOutputStream(); }
+
+        @JavascriptInterface public void saveChunk(String b64) {
+            if (saveBuf == null) saveBuf = new ByteArrayOutputStream();
+            byte[] b = Base64.decode(b64, Base64.DEFAULT);
+            saveBuf.write(b, 0, b.length);
+        }
+
+        @JavascriptInterface public void saveEnd(final String name, final String mime, final String id) {
+            final byte[] bytes = saveBuf == null ? new byte[0] : saveBuf.toByteArray();
+            saveBuf = null;
+            new Thread(() -> {
+                boolean ok = bytes.length > 0 && writeToGallery(bytes, name, mime);
+                js("window.nativeSave&&nativeSave.done(" + JSONObject.quote(id) + "," + ok + ")");
             }).start();
         }
 
