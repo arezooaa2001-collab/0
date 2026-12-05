@@ -4,7 +4,9 @@ import android.Manifest;
 import android.app.Activity;
 import android.app.Dialog;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
+import android.media.AudioManager;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.Build;
@@ -65,11 +67,35 @@ public class MainActivity extends Activity {
     private PermissionRequest pendingWebRequest;
     private long lastLevelSent = 0;
 
+    /* ---------- live mode: no "ding" every time the recognizer restarts ----------
+       Android's speech recognizer plays a beep on every start/stop. In a live call it restarts after each
+       silence, so the phone would beep again and again. While the call listens we mute those streams,
+       and give the sound back before Ava speaks, when the call ends, or when the app goes away. */
+    private boolean quietListening = false;
+    private boolean beepMuted = false;
+    private AudioManager audio;
+    private static final int[] BEEP_STREAMS = {AudioManager.STREAM_MUSIC, AudioManager.STREAM_NOTIFICATION, AudioManager.STREAM_SYSTEM};
+    private final Runnable unmuteLater = () -> muteBeep(false);
+
+    private void muteBeep(boolean mute) {
+        ui.removeCallbacks(unmuteLater);
+        if (mute == beepMuted) return;
+        if (audio == null) audio = (AudioManager) getSystemService(AUDIO_SERVICE);
+        for (int st : BEEP_STREAMS) {
+            try { audio.adjustStreamVolume(st, mute ? AudioManager.ADJUST_MUTE : AudioManager.ADJUST_UNMUTE, 0); }
+            catch (Exception ignored) { }   // e.g. Do Not Disturb: just skip that stream
+        }
+        beepMuted = mute;
+        getSharedPreferences("ava", MODE_PRIVATE).edit().putBoolean("beepMuted", mute).apply();
+    }
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         getWindow().setStatusBarColor(Color.parseColor("#0b0f1a"));
         getWindow().setNavigationBarColor(Color.parseColor("#0b0f1a"));
+
+        if (getSharedPreferences("ava", MODE_PRIVATE).getBoolean("beepMuted", false)) { beepMuted = true; muteBeep(false); }
 
         web = new WebView(this);
         web.setBackgroundColor(Color.parseColor("#0b0f1a"));
@@ -315,6 +341,7 @@ public class MainActivity extends Activity {
             return;
         }
         destroyRecognizer();
+        if (quietListening) muteBeep(true);
         recognizer = SpeechRecognizer.createSpeechRecognizer(this);
         recognizer.setRecognitionListener(new RecognitionListener() {
             @Override public void onReadyForSpeech(Bundle b) { js("window.nativeSpeech&&nativeSpeech.ready()"); }
@@ -325,8 +352,13 @@ public class MainActivity extends Activity {
             }
             @Override public void onBufferReceived(byte[] buffer) { }
             @Override public void onEndOfSpeech() { }
-            @Override public void onError(int error) { js("window.nativeSpeech&&nativeSpeech.error('" + error + "')"); }
+            @Override public void onError(int error) {
+                // silence timeout: the page restarts listening right away; stay quiet unless it doesn't
+                if (quietListening) ui.postDelayed(unmuteLater, 2500);
+                js("window.nativeSpeech&&nativeSpeech.error('" + error + "')");
+            }
             @Override public void onResults(Bundle results) {
+                if (quietListening) ui.postDelayed(unmuteLater, 700);   // after the end beep, before Ava answers
                 ArrayList<String> list = results.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
                 String t = (list != null && !list.isEmpty()) ? list.get(0) : "";
                 js("window.nativeSpeech&&nativeSpeech.final(" + JSONObject.quote(t) + ")");
@@ -387,7 +419,15 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface public void startListening(String lang) { ui.post(() -> MainActivity.this.startListening(lang)); }
 
-        @JavascriptInterface public void stopListening() { ui.post(() -> destroyRecognizer()); }
+        @JavascriptInterface public void stopListening() { ui.post(() -> { destroyRecognizer(); if (beepMuted) ui.postDelayed(unmuteLater, 500); }); }
+
+        /** Live call on/off: listen without the system beep on every restart. */
+        @JavascriptInterface public void setQuietListening(boolean on) {
+            ui.post(() -> { quietListening = on; if (!on) muteBeep(false); });
+        }
+
+        /** Ava is about to talk: give the sound back now. */
+        @JavascriptInterface public void soundOn() { ui.post(() -> muteBeep(false)); }
 
         @JavascriptInterface public boolean ttsSupports(String lang) {
             if (!ttsReady) return false;
@@ -399,6 +439,7 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface public void speak(String text, String lang, float rate, String id) {
             ui.post(() -> {
+                muteBeep(false);
                 if (!ttsReady) { js("window.nativeTts&&nativeTts.done(" + JSONObject.quote(id) + ")"); return; }
                 tts.setLanguage(Locale.forLanguageTag(lang));
                 tts.setSpeechRate(rate);
@@ -481,6 +522,8 @@ public class MainActivity extends Activity {
         super.onPause();
         js("window.onAppPause&&onAppPause()");
         destroyRecognizer();
+        quietListening = false;
+        muteBeep(false);
     }
 
     @Override
@@ -498,6 +541,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onDestroy() {
         destroyRecognizer();
+        muteBeep(false);
         if (tts != null) tts.shutdown();
         if (web != null) { web.destroy(); web = null; }
         super.onDestroy();

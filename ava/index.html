@@ -732,7 +732,7 @@ async function askPollinations({live=false, onToken=null, onReason=null, signal=
       if (free && (res.status === 402 || res.status === 429)){
         // not a broken connection: the free server says when the next slot is free
         const secs = retryAfterS(res, await res.text().catch(() => ''));
-        if (secs > 900) throw Object.assign(new Error('free-daily'), {freeDaily:true, userMsg:freeDailyMsg(secs)});
+        if (secs > 900) throw Object.assign(new Error('free-daily'), {freeDaily:true, fatal:true, userMsg:freeDailyMsg(secs)});
         if (freeLastStart) freeGap = Math.min(90000, Math.max(freeGap, Date.now() + secs * 1000 - freeLastStart + 500));
         waited += secs;
         if (waited > FREE_MAX_WAIT_S) throw Object.assign(new Error('free-busy'), {userMsg:'سرور رایگان الان خیلی شلوغه. چند دقیقه‌ی دیگه دوباره بفرست، یا از بالای صفحه Claude یا Gemini رو انتخاب کن (بدون کلید).'});
@@ -743,7 +743,7 @@ async function askPollinations({live=false, onToken=null, onReason=null, signal=
       if (free && res.status === 413){
         promptLimit = Math.floor(promptLimit * 0.65);
         body.messages = fitFree(body.messages, promptLimit);
-        if (promptLimit < 3000) throw Object.assign(new Error('too long'), {userMsg:'این درخواست برای مدل رایگان خیلی طولانیه. یه گفتگوی جدید شروع کن یا Claude / Gemini رو انتخاب کن.'});
+        if (promptLimit < 3000) throw Object.assign(new Error('too long'), {fatal:true, userMsg:'این درخواست برای مدل رایگان خیلی طولانیه. یه گفتگوی جدید شروع کن یا Claude / Gemini رو انتخاب کن.'});
         continue;
       }
       if (res.status === 429 || res.status >= 500){
@@ -763,7 +763,7 @@ async function askPollinations({live=false, onToken=null, onReason=null, signal=
         if (hasImage(body.messages)){ body.messages = stripImages(body.messages); continue; }
         if (body.model !== 'openai' && !useKey){ body.model = 'openai'; continue; }
         if (res.status === 401 || res.status === 402 || res.status === 403){
-          throw Object.assign(new Error('auth'), {userMsg: useKey ? 'کلید Pollinations قبول نشد یا اعتبارش برای این مدل کافی نیست. یه مدل دیگه انتخاب کن یا کلید رو از بخش مدل‌ها پاک کن تا مدل رایگان استفاده بشه.' : null});
+          throw Object.assign(new Error('auth'), {fatal:true, userMsg: useKey ? 'کلید Pollinations قبول نشد یا اعتبارش برای این مدل کافی نیست. یه مدل دیگه انتخاب کن یا کلید رو از بخش مدل‌ها پاک کن تا مدل رایگان استفاده بشه.' : null});
         }
         throw new Error('http ' + res.status);
       }
@@ -984,6 +984,7 @@ async function askLong(opts){
   let full = '';
   const meta = {};
   const PARTS = 14;
+  let fails = 0;
   for (let part = 0; part < PARTS; part++){
     const msgs = part ? [...base, {role:'assistant', content:full}, {role:'user', content:CONTINUE_MSG}] : base;
     const prev = full;
@@ -991,9 +992,16 @@ async function askLong(opts){
     try{
       text = await askAI({...opts, messages:msgs, meta, onToken:opts.onToken ? (d, f) => opts.onToken(d, joinCont(prev, f)) : null});
     }catch(e){
-      if (e.name === 'AbortError' || !full) throw e;
-      opts.onCut && opts.onCut(full);
-      return full;   // give back what we have instead of losing it
+      if (e.name === 'AbortError') throw e;
+      if (e.fatal || ++fails > 5){
+        if (!full) throw e;
+        opts.onCut && opts.onCut(full);
+        return full;   // give back what we have instead of losing it
+      }
+      console.warn('askLong retry', fails, e);
+      await waitOnline(opts.signal);
+      await waitCountdown(Math.min(30, 4 * fails), opts.signal, full ? '🔄 ارتباط قطع شد؛ دوباره وصل میشم و از همون‌جا ادامه میدم' : '🔄 ارتباط قطع شد؛ دوباره وصل میشم');
+      part--; continue;
     }
     full = joinCont(prev, text);
     const openFence = ((full.match(/```/g) || []).length % 2) === 1;
@@ -1144,7 +1152,7 @@ const STT = {
     const R = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!R){ handlers.onError && handlers.onError('unsupported'); return; }
     const r = new R(); this.rec = r;
-    r.lang = S.lang; r.interimResults = true; r.continuous = false; r.maxAlternatives = 1;
+    r.lang = S.lang; r.interimResults = true; r.continuous = !!handlers.live; r.maxAlternatives = 1;
     let finalText = '';
     r.onstart = () => handlers.onReady && handlers.onReady();
     r.onresult = e => {
@@ -1154,6 +1162,7 @@ const STT = {
         if (e.results[i].isFinal) finalText += t; else interim += t;
       }
       handlers.onPartial && handlers.onPartial((finalText + ' ' + interim).trim());
+      if (handlers.live && finalText.trim()){ try{ r.stop(); }catch(_){} }   // sentence done: hand it over
     };
     r.onerror = e => { this.lastErr = e.error; };
     r.onend = () => {
@@ -1366,6 +1375,7 @@ const FRIENDLY_ERR = [
   'ببخشید، الان یکم شلوغه و صدات نرسید. یه بار دیگه امتحان کن.'
 ];
 const pickErr = () => FRIENDLY_ERR[Math.floor(Math.random()*FRIENDLY_ERR.length)];
+const errDetail = e => String(e?.message || e?.error?.message || e || 'unknown').slice(0, 120);
 
 /* ---------------- effort levels ---------------- */
 const EFFORT = {
@@ -1759,7 +1769,10 @@ async function send(textArg, spoken){
     if (S.search) reply = await runResearch(text, ctx, S.deep);
     else if (S.deep) reply = await runDeep(ctx);
     else reply = await runChat(ctx);
-    if (S.code) reply = await runCodeCheck(reply, ctx);
+    if (S.code){
+      try{ reply = await runCodeCheck(reply, ctx); }
+      catch(e){ if (e.name === 'AbortError') throw e; console.warn(e); ctx.step('⚠️ تست خودکار کد انجام نشد (' + errDetail(e) + ')؛ کد کامله و تو بوم قابل اجراست'); }
+    }
     am.text = reply;
     am.thinking = false;
     const secs = Math.max(1, Math.round((Date.now() - started) / 1000));
@@ -1769,14 +1782,14 @@ async function send(textArg, spoken){
     fillBubble(b, am);
     history.push(am);
     if ((S.readAloud || spoken) && !S.code) TTS.speak(reply);
-    if (S.code && ctx.codeToOpen) Canvas.open(ctx.codeToOpen);
+    if (S.code && ctx.codeToOpen){ try{ Canvas.open(ctx.codeToOpen); }catch(e){ console.warn(e); } }
   }catch(e){
     if (e.name === 'AbortError'){ if (am.text) { am.thinking = false; am.cut = true; fillBubble(b, am); history.push(am); } else b.parentElement.remove(); }
     else {
       console.warn(e);
       am.thinking = false;
       if (am.text && am.text.length > 40){ am.cut = true; }      // keep the partial answer, offer to continue
-      else am.text = e.userMsg || pickErr();
+      else am.text = e.userMsg || (pickErr() + '\n\n(جزئیات خطا: ' + errDetail(e) + ')');
       fillBubble(b, am); history.push(am);
     }
   }finally{
@@ -1815,9 +1828,13 @@ async function reviewPass(ctx, msgs, draft, effort, extraInstr){
     }catch(e){ if (e.name === 'AbortError') throw e; }
   }
   const instr = REVIEW_INSTR + (critique ? '\n\nاین ایرادها پیدا شده، همه رو برطرف کن:\n' + critique : '') + (extraInstr || '');
-  const final = await askLong({messages:[...msgs, {role:'assistant', content:draft}, {role:'user', content:instr}],
-    effort, signal:ctx.signal, maxTokens:ctx.maxTokens, onToken:ctx.onToken, onContinue:ctx.onContinue, onCut:ctx.onCut});
-  return final && final.length > draft.length * 0.3 ? final : draft;
+  let final = '';
+  try{
+    final = await askLong({messages:[...msgs, {role:'assistant', content:draft}, {role:'user', content:instr}],
+      effort, signal:ctx.signal, maxTokens:ctx.maxTokens, onToken:ctx.onToken, onContinue:ctx.onContinue, onCut:() => {}});
+  }catch(e){ if (e.name === 'AbortError') throw e; ctx.step('⚠️ بازبینی کامل نشد؛ نسخه‌ی سالم قبلی نگه داشته شد'); }
+  if (!final || final.length < draft.length * 0.3 || ((final.match(/```/g) || []).length % 2)){ ctx.am.text = draft; return draft; }
+  return final;
 }
 
 // normal mode: the effort level decides how much work is done
@@ -2371,6 +2388,7 @@ async function startLive(){
     $('liveTimer').textContent = String(Math.floor(s/60)).padStart(2,'0') + ':' + String(s%60).padStart(2,'0');
   }, 1000);
   NATIVE?.keepScreenOn?.(true);
+  NATIVE?.setQuietListening?.(true);       // no system "ding" each time listening restarts
   // if camera dock is on, carry it into the call
   if (Cam.on){ $('camDock').classList.remove('on'); Cam.stop($('camVideo')); await liveCamOn(); }
   liveCaption('', '');
@@ -2392,6 +2410,7 @@ function endLive(){
   live.on = false; live.turn++;
   live.abort?.abort();
   STT.stop(true); TTS.stop();
+  NATIVE?.setQuietListening?.(false);
   clearInterval(live.timer);
   $('live').classList.remove('on','cam');
   Cam.stop($('liveVideo')); $('liveFlip').classList.add('hidden'); $('liveCam').classList.add('off');
@@ -2402,8 +2421,9 @@ function liveListen(){
   if (!live.on) return;
   if (live.muted){ setLiveState('', 'میکروفون خاموشه'); return; }
   const turn = live.turn;
-  setLiveState('listening', 'دارم گوش می‌دم...');
+  if (live.state !== 'listening') setLiveState('listening', 'دارم گوش می‌دم...');
   STT.start({
+    live:true,
     onReady(){},
     onLevel(v){ if (live.state === 'listening') orb.style.transform = `scale(${1 + Math.min(Math.max(v,0),10)/40})`; },
     onPartial(t){ if (turn === live.turn) liveCaption(t, ''); },
@@ -2416,8 +2436,9 @@ function liveListen(){
         setLiveState('', 'اجازه میکروفون نیست'); toast('اجازه میکروفون رو از تنظیمات بده', 4000); return;
       }
       if (c === 'unsupported' || c === 'native-unavailable'){ setLiveState('', 'تشخیص گفتار روی این گوشی نیست'); return; }
-      // no speech / timeout: keep listening quietly
-      setTimeout(() => { if (turn === live.turn && live.on && live.state === 'listening') liveListen(); }, c === '8' ? 600 : 250);
+      // no speech / timeout: keep listening quietly (the mic stays on until you end the call)
+      live.silent = (live.silent || 0) + 1;
+      setTimeout(() => { if (turn === live.turn && live.on && live.state === 'listening') liveListen(); }, c === '8' ? 500 : 60);
     }
   });
 }
@@ -2447,6 +2468,7 @@ async function liveTurn(text){
 }
 async function liveSpeak(text, turn){
   setLiveState('thinking', 'یه لحظه...');
+  NATIVE?.soundOn?.();
   let started = false;
   await TTS.speak(text, {onStart:() => {
     if (turn !== live.turn) return;
