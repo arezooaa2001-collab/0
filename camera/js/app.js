@@ -63,6 +63,11 @@ const state = {
   torchSupported: false,
   focusSupported: false,
   cameraCount: -1,
+  // Ultra-wide: either the main camera's own zoom goes below 1x, or it is a separate camera.
+  ultraId: null,     // deviceId of a separate ultra-wide camera, when the phone names one
+  backIds: [],       // all back cameras, for the manual lens switch when none is named
+  lens: 'main',      // 'main' | 'ultra'
+  deviceId: null,    // the camera opened explicitly (ultra-wide or a chosen lens)
   trackFps: 30,
   rec: null,
   locked: null,
@@ -182,14 +187,27 @@ function openCamera() {
     const long = low ? Math.min(1920, q.long) : q.long;
     const short = low ? Math.min(1080, q.short) : q.short;
     const base = {
-      facingMode: { ideal: state.facing },
+      ...(state.deviceId ? { deviceId: { exact: state.deviceId } } : { facingMode: { ideal: state.facing } }),
       width: { ideal: long },
       height: { ideal: short },
       // 30 fps is all a camera app needs; more only heats the phone (slow motion asks for the most).
       frameRate: profile === 'slow' ? { ideal: 240 } : { ideal: 30, max: 30 },
     };
     stopVideoStream();
-    const stream = await getStream([
+    let stream;
+    if (state.deviceId) {
+      try {
+        stream = await getStream([base]);
+      } catch (err) {
+        if (err && FATAL.has(err.name) && err.name !== 'NotReadableError') throw err;
+        // That lens could not be opened: go back to the normal camera.
+        state.deviceId = null;
+        state.lens = 'main';
+        delete base.deviceId;
+        base.facingMode = { ideal: state.facing };
+      }
+    }
+    if (!stream) stream = await getStream([
       { ...base, zoom: true },
       base,
       { facingMode: { ideal: state.facing }, width: { ideal: long } },
@@ -269,12 +287,61 @@ function readCapabilities() {
 
 async function countCameras() {
   try {
-    const list = await navigator.mediaDevices.enumerateDevices();
-    state.cameraCount = list.filter((d) => d.kind === 'videoinput').length;
+    const list = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === 'videoinput');
+    state.cameraCount = list.length;
+    const back = list.filter((d) => /back|rear|environment|عقب|پشت/i.test(d.label) && !/front|user|جلو/i.test(d.label));
+    state.backIds = back.map((d) => d.deviceId).filter(Boolean);
+    const ultra = back.find((d) => /ultra[\s-]?wide|ultrawide|\buw\b|0[.,]5x?/i.test(d.label) && !/dual|triple/i.test(d.label));
+    state.ultraId = ultra ? ultra.deviceId : null;
   } catch {
     state.cameraCount = -1;
   }
   $('flipBtn').hidden = state.cameraCount === 1;
+  buildZoomPresets();
+  updateLensButton();
+}
+
+// Without a named ultra-wide (common on Android), the back lenses can be switched by hand.
+function updateLensButton() {
+  const manual = state.facing === 'environment' && !state.ultraId && !(state.hw.supported && state.hw.min < 1) && state.backIds.length > 1;
+  $('lensBtn').hidden = !manual;
+  if (manual) {
+    const i = state.deviceId ? state.backIds.indexOf(state.deviceId) : 0;
+    $('lensBtn').textContent = `لنز ${faNum(Math.max(0, i) + 1)}/${faNum(state.backIds.length)}`;
+  }
+}
+
+async function cycleLens() {
+  if (state.rec || state.busy || state.backIds.length < 2) return;
+  const i = state.deviceId ? state.backIds.indexOf(state.deviceId) : 0;
+  const next = (Math.max(0, i) + 1) % state.backIds.length;
+  state.deviceId = next === 0 ? null : state.backIds[next];
+  state.lens = 'main';
+  state.zoom = 1;
+  state.busy = true;
+  try { await reopenCamera(); } finally { state.busy = false; }
+  toast(`لنز ${faNum(next + 1)} از ${faNum(state.backIds.length)} (اگر تصویر بازتر شد، این لنز اولترا واید است)`, 3500);
+}
+
+const lensFactor = () => (state.lens === 'ultra' ? 0.5 : 1);
+const hasSeparateUltra = () => state.facing === 'environment' && !!state.ultraId && !(state.hw.supported && state.hw.min < 1);
+
+let lensTimer = 0;
+function syncLens() {
+  if (!hasSeparateUltra() || state.rec) return;
+  const want = state.zoom < 0.999 ? 'ultra' : 'main';
+  if (want === state.lens) return;
+  clearTimeout(lensTimer);
+  // Wait until the pinch settles, then open the other lens.
+  lensTimer = setTimeout(async () => {
+    if (state.rec || state.busy) return;
+    const now = state.zoom < 0.999 ? 'ultra' : 'main';
+    if (now === state.lens) return;
+    state.lens = now;
+    state.deviceId = now === 'ultra' ? state.ultraId : null;
+    state.busy = true;
+    try { await reopenCamera(); } finally { state.busy = false; }
+  }, 250);
 }
 
 function onTrackEnded() {
@@ -296,7 +363,11 @@ async function reopenCamera() {
   }
 }
 
-function zoomMin() { return state.hw.supported && state.hw.min < 1 && state.facing === 'environment' ? state.hw.min : 1; }
+function zoomMin() {
+  if (state.facing !== 'environment') return 1;
+  if (state.hw.supported && state.hw.min < 1) return state.hw.min;
+  return state.ultraId ? 0.5 : 1;
+}
 function zoomMax() { return MAX_ZOOM[state.facing] || 250; }
 
 function updateMirror() {
@@ -307,10 +378,13 @@ function updateMirror() {
 }
 
 // ---------------------------------------------------------------- zoom
-function hwPart(z) { return state.hw.supported ? clamp(z, state.hw.min, state.hw.max) : 1; }
+function hwPart(z) { return state.hw.supported && state.lens === 'main' ? clamp(z, state.hw.min, state.hw.max) : 1; }
 
 function setZoom(z) {
   state.zoom = clamp(z, zoomMin(), zoomMax());
+  // While recording the lens cannot change: stay within the open lens's range.
+  if (state.rec && hasSeparateUltra()) state.zoom = state.lens === 'ultra' ? Math.min(state.zoom, 0.999) : Math.max(state.zoom, 1);
+  syncLens();
   requestHardwareZoom(hwPart(state.zoom));
   updateZoomUI();
 }
@@ -364,7 +438,7 @@ function buildZoomPresets() {
   const box = $('zoomPresets');
   box.textContent = '';
   const list = PRESETS[state.facing].filter((p) => p <= zoomMax());
-  if (zoomMin() < 1) list.unshift(Math.round(zoomMin() * 10) / 10);
+  if (zoomMin() < 1) list.unshift(Math.round(zoomMin() * 10) / 10); // ultra-wide
   for (const p of list) {
     const b = document.createElement('button');
     b.type = 'button';
@@ -386,7 +460,7 @@ function updateZoomUI() {
 
 function updateZoomInfo() {
   const hw = state.hw;
-  const digital = Math.max(1, state.zoom / (hw.supported ? hw.applied : 1));
+  const digital = Math.max(1, state.zoom / ((hw.supported && state.lens === 'main' ? hw.applied : 1) * lensFactor()));
   const parts = [];
   if (hw.supported) parts.push(`زوم سخت‌افزاری دوربین ${ltr(`${fmtZoom(hw.applied)}×`)}`);
   parts.push(`زوم دیجیتال ${ltr(`${fmtZoom(digital)}×`)}`);
@@ -570,8 +644,8 @@ function drawCurrent() {
   const vw = renderer.sourceW;
   const vh = renderer.sourceH;
   if (!vw || !vh) return null;
-  const hwApplied = state.hw.supported ? state.hw.applied : 1;
-  state.digital = Math.max(1, state.zoom / hwApplied);
+  const hwApplied = state.hw.supported && state.lens === 'main' ? state.hw.applied : 1;
+  state.digital = Math.max(1, state.zoom / (hwApplied * lensFactor()));
   const crop = computeCrop(vw, vh, canvas.width, canvas.height, state.digital);
   state.crop = crop;
   const sharp = sharpFor(canvas.width / (crop.w * vw));
@@ -898,6 +972,8 @@ async function flipCamera() {
   state.busy = true;
   const old = state.facing;
   state.facing = old === 'user' ? 'environment' : 'user';
+  state.deviceId = null;
+  state.lens = 'main';
   state.zoom = 1;
   state.panX = 0.5;
   state.panY = 0.5;
@@ -1551,6 +1627,7 @@ function bindUI() {
   $('micBtn').addEventListener('click', toggleMic);
   $('torchBtn').addEventListener('click', () => setTorch(!state.torch));
   $('resBtn').addEventListener('click', showQualityInfo);
+  $('lensBtn').addEventListener('click', cycleLens);
   $('galleryBtn').addEventListener('click', () => openPage('galleryScreen'));
   $('enhanceBtn').addEventListener('click', () => openPage('enhanceScreen'));
   $('helpBtn').addEventListener('click', () => { $('helpDlg').hidden = false; });
