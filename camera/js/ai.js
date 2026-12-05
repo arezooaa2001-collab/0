@@ -46,7 +46,7 @@ async function getModel(name) {
 }
 
 // Upscales `src` (canvas/image, sw x sh) by `scale` (2 or 4) with the AI model, tile by tile.
-export async function superResolve(src, sw, sh, { scale = 4, size = 'slim', onProgress = () => {} } = {}) {
+export async function superResolve(src, sw, sh, { scale = 4, size = 'slim', onProgress = () => {}, pace = 0 } = {}) {
   const fa = await loadAI();
   const tf = fa.tf;
   const model = await getModel(`${size}-x${scale}`);
@@ -84,7 +84,7 @@ export async function superResolve(src, sw, sh, { scale = 4, size = 'slim', onPr
       const ih = (Math.min(sh, y + P) - y) * scale;
       octx.putImageData(img, x0 * scale, y0 * scale, ix, iy, iw, ih);
       onProgress(++done / total);
-      await new Promise((r) => setTimeout(r, 0));
+      await new Promise((r) => setTimeout(r, pace));
     }
   }
   return out;
@@ -105,6 +105,7 @@ export class FaceTracker {
     this.running = false;
     this.missed = 0;
     this.gen = 0;
+    this.interval = 100;
     this.canvas = document.createElement('canvas');
     this.ctx = this.canvas.getContext('2d', { willReadFrequently: true });
     this.eyeCanvas = document.createElement('canvas');
@@ -139,7 +140,7 @@ export class FaceTracker {
         console.warn('face detection', err);
       }
       // About 10 detections a second: smooth enough, and leaves the GPU to the camera.
-      const wait = Math.max(30, 100 - (performance.now() - t0));
+      const wait = Math.max(30, this.interval - (performance.now() - t0));
       await new Promise((r) => setTimeout(r, wait));
     }
   }

@@ -1,5 +1,5 @@
 // Camera — uses the real camera of this phone/tablet through the browser.
-// Live preview, zoom up to 250x (back) / 50x (front), photo, video with optional microphone,
+// Live preview, zoom up to 15x (back) / 6x (front), photo, video with optional microphone,
 // fast (time-lapse) and slow-motion video, in-app gallery and photo enhancement.
 import { Renderer } from './renderer.js';
 import { store } from './storage.js';
@@ -11,14 +11,19 @@ import {
   canvasToBlob, thumbFromSource, thumbFromVideoBlob, clamp, faNum, ltr, inApp, saveToDevice, deviceSaveError,
 } from './ui.js';
 
-const MAX_ZOOM = { environment: 250, user: 50 };
-const PRESETS = { environment: [1, 2, 5, 10, 25, 50, 100, 250], user: [1, 2, 5, 10, 20, 50] };
+const MAX_ZOOM = { environment: 15, user: 6 };
+const PRESETS = { environment: [1, 2, 5, 10, 15], user: [1, 2, 3, 6] };
+// Photo resolution by zoom: back camera 8K up to 5x, 4K up to 15x; front camera 8K up to 3x, 5K up to 6x.
+const PHOTO_RES = {
+  '8K': { long: 7680, short: 4320 },
+  '5K': { long: 5120, short: 2880 },
+  '4K': { long: 3840, short: 2160 },
+};
 const QUALITIES = {
   '4k': { label: '4K', long: 3840, short: 2160 },
   1080: { label: '1080p', long: 1920, short: 1080 },
   720: { label: '720p', long: 1280, short: 720 },
 };
-const QUALITY_ORDER = ['4k', '1080', '720'];
 const TL_INTERVALS = [0.5, 1, 2, 5, 10];
 const SLOW_FACTORS = [2, 4, 8];
 const OUT_FPS = 30;
@@ -35,7 +40,7 @@ const saved = loadSettings();
 const state = {
   facing: saved.facing === 'user' ? 'user' : 'environment',
   mode: ['photo', 'video', 'fast', 'slow'].includes(saved.mode) ? saved.mode : 'video',
-  quality: QUALITIES[saved.quality] ? saved.quality : '4k',
+  quality: '4k',
   tlInterval: TL_INTERVALS.includes(saved.tlInterval) ? saved.tlInterval : 1,
   slowFactor: SLOW_FACTORS.includes(saved.slowFactor) ? saved.slowFactor : 4,
   micWanted: !!saved.mic,
@@ -173,14 +178,15 @@ function openCamera() {
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) throw new Error('insecure');
     const profile = profileFor(state.mode);
     const q = QUALITIES[state.quality];
-    const low = profile === 'slow' || perf.lowStream;
+    const low = profile === 'slow' || perf.level >= 1;
     const long = low ? Math.min(1920, q.long) : q.long;
     const short = low ? Math.min(1080, q.short) : q.short;
     const base = {
       facingMode: { ideal: state.facing },
       width: { ideal: long },
       height: { ideal: short },
-      frameRate: { ideal: profile === 'slow' ? 240 : 30 },
+      // 30 fps is all a camera app needs; more only heats the phone (slow motion asks for the most).
+      frameRate: profile === 'slow' ? { ideal: 240 } : { ideal: 30, max: 30 },
     };
     stopVideoStream();
     const stream = await getStream([
@@ -227,7 +233,7 @@ async function maximizeResolution(profile, long, short) {
     if (curLong >= wantLong - 8) return;
     const w = portrait ? wantShort : wantLong;
     const h = portrait ? wantLong : wantShort;
-    const fps = profile === 'slow' ? { ideal: 240 } : { ideal: 30 };
+    const fps = profile === 'slow' ? { ideal: 240 } : { ideal: 30, max: 30 };
     for (const c of [{ width: { exact: w }, height: { exact: h }, frameRate: fps }, { width: { ideal: w }, height: { ideal: h }, frameRate: fps }]) {
       try {
         await t.applyConstraints(c);
@@ -371,6 +377,7 @@ function buildZoomPresets() {
 function updateZoomUI() {
   const z = state.zoom;
   $('zoomValue').textContent = `${fmtZoom(z)}×`;
+  if (state.mode === 'photo') $('resBtn').textContent = photoTier();
   const slider = $('zoomSlider');
   if (document.activeElement !== slider) slider.value = zoomToSlider(z);
   for (const b of $('zoomPresets').children) b.classList.toggle('active', Math.abs(Number(b.dataset.z) - z) / z < 0.03);
@@ -401,15 +408,22 @@ function updateZoomInfo() {
 // ---------------------------------------------------------------- rendering
 const even = (n) => Math.max(2, Math.floor(n / 2) * 2);
 
-function outputSize(vw, vh) {
-  // Slow motion writes several frames per camera frame, which phone encoders can only do up to 1080p.
-  const q = state.mode === 'slow' && state.quality === '4k' ? QUALITIES[1080] : QUALITIES[state.quality];
+function fitBox(vw, vh, box) {
   const landscape = vw >= vh;
-  const maxW = landscape ? q.long : q.short;
-  const maxH = landscape ? q.short : q.long;
-  // Always the chosen quality (4K by default): a smaller camera stream is upscaled on the GPU.
-  const s = Math.min(maxW / vw, maxH / vh);
+  const s = Math.min((landscape ? box.long : box.short) / vw, (landscape ? box.short : box.long) / vh);
   return { w: even(vw * s), h: even(vh * s) };
+}
+
+function photoTier() {
+  if (state.facing === 'user') return state.zoom <= 3.001 ? '8K' : '5K';
+  return state.zoom <= 5.001 ? '8K' : '4K';
+}
+
+function photoSize(vw, vh) { return fitBox(vw, vh, PHOTO_RES[photoTier()]); }
+
+// Video resolution: 4K, or 1080p for slow motion and on phones that cannot keep up with 4K.
+function videoSize(vw, vh) {
+  return fitBox(vw, vh, state.mode === 'slow' || perf.level >= 1 ? QUALITIES[1080] : QUALITIES['4k']);
 }
 
 function computeCrop(vw, vh, W, H, digital) {
@@ -494,7 +508,7 @@ function tick(now, meta) {
 let stageSize = { w: 0, h: 0 };
 function measureStage() {
   const r = stage.getBoundingClientRect();
-  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  const dpr = Math.min(window.devicePixelRatio || 1, perf.level >= 2 ? 1 : 2);
   // A hidden stage measures 0x0: never keep that, measure again on the next frame.
   stageSize = r.width > 0 && r.height > 0 ? { w: r.width * dpr, h: r.height * dpr } : { w: 0, h: 0 };
 }
@@ -502,25 +516,46 @@ window.addEventListener('resize', measureStage);
 window.addEventListener('orientationchange', () => setTimeout(measureStage, 300));
 
 // The preview is drawn at the screen's own pixel resolution: a phone screen cannot show more,
-// so it looks the same as 4K while costing a fraction of the work. Photos and recordings still
-// switch the canvas to the full output resolution (4K).
-// If a phone still cannot keep up with a 4K camera stream, the stream drops to 1080p.
-const perf = { frames: 0, since: 0, slowRuns: 0, lowStream: false };
+// so it looks the same as 4K/8K while costing a fraction of the work. Photos and recordings
+// switch the canvas to their full resolution only for that photo or recording.
+//
+// Performance ladder, so the app never stays laggy or overheats a phone:
+//   level 0: 4K camera stream, preview at up to 2x device pixels
+//   level 1: 1080p camera stream and 1080p video
+//   level 2: also a 1x-density preview and slower face tracking
+// A level is chosen when the frame rate stays low, and is remembered for 3 days so a slower
+// phone starts smooth next time.
+const PERF_KEY = 'camera.perf';
+const perf = { frames: 0, since: 0, slowRuns: 0, level: 0, downAfterRec: false };
+try {
+  const p = JSON.parse(localStorage.getItem(PERF_KEY) || 'null');
+  if (p && Date.now() - p.at < 3 * 864e5) perf.level = Math.min(2, Math.max(0, p.level | 0));
+} catch { /* no saved level */ }
+
+function stepDown() {
+  if (perf.level >= 2) return;
+  perf.level++;
+  try { localStorage.setItem(PERF_KEY, JSON.stringify({ level: perf.level, at: Date.now() })); } catch { /* ignore */ }
+  measureStage();
+  if (perf.level === 1 && !state.busy && !state.rec) reopenCamera();
+  updateTopbar();
+}
+
 function checkSpeed(now) {
-  if (state.rec || document.hidden || perf.lowStream || state.quality !== '4k' || state.mode === 'slow') { perf.since = 0; return; }
+  if (document.hidden || state.mode === 'slow' || perf.level >= 2) { perf.since = 0; return; }
   if (!perf.since) { perf.since = now; perf.frames = 0; return; }
   perf.frames++;
   const elapsed = now - perf.since;
   if (elapsed < 2500) return;
   const fps = (perf.frames * 1000) / elapsed;
-  const streamLong = Math.max(video.videoWidth, video.videoHeight);
-  perf.slowRuns = fps < Math.min(24, (state.trackFps || 30) * 0.8) && streamLong > 1920 ? perf.slowRuns + 1 : 0;
+  perf.slowRuns = fps < Math.min(24, (state.trackFps || 30) * 0.8) ? perf.slowRuns + 1 : 0;
   perf.since = now;
   perf.frames = 0;
   if (perf.slowRuns >= 2) {
-    perf.lowStream = true;
-    toast('برای روان‌تر شدن، تصویر دوربین روی 1080p رفت (عکس و فیلم با بزرگ‌نمایی 4K ذخیره می‌شوند).', 4500);
-    if (!state.busy) reopenCamera();
+    perf.slowRuns = 0;
+    // Never change resolution in the middle of a recording: do it when it stops.
+    if (state.rec) perf.downAfterRec = true;
+    else stepDown();
   }
 }
 
@@ -548,13 +583,19 @@ function processFrame(now, meta) {
   const vw = video.videoWidth;
   const vh = video.videoHeight;
   if (!vw || !vh || video.readyState < 2) return;
-  const out = outputSize(vw, vh);
+  const out = videoSize(vw, vh);
   if (out.w !== state.out.w || out.h !== state.out.h) {
     state.out = out;
     updateTopbar();
   }
-  const target = state.locked || (state.photoRequest ? out : previewSize(out));
-  if (target.w !== canvas.width || target.h !== canvas.height) renderer.setSize(target.w, target.h);
+  let target = state.locked || (state.photoRequest ? photoSize(vw, vh) : previewSize(out));
+  if (target.w !== canvas.width || target.h !== canvas.height) {
+    // A phone whose GPU cannot hold an 8K/5K picture gets the photo in 4K instead.
+    if (!renderer.setSize(target.w, target.h) && state.photoRequest) {
+      target = fitBox(vw, vh, PHOTO_RES['4K']);
+      renderer.setSize(target.w, target.h);
+    }
+  }
   if (!renderer.upload(video, vw, vh)) return;
   const { crop, sharp } = drawCurrent();
   const rec = state.rec;
@@ -738,7 +779,7 @@ function qualityLabel(w, h) {
 }
 
 function updateTopbar() {
-  $('resBtn').textContent = state.out.w > 2 ? qualityLabel(state.out.w, state.out.h) : QUALITIES[state.quality].label;
+  $('resBtn').textContent = state.mode === 'photo' ? photoTier() : (state.out.w > 2 ? qualityLabel(state.out.w, state.out.h) : '4K');
   $('torchBtn').hidden = !state.torchSupported;
   $('torchBtn').classList.toggle('on', state.torch);
   $('micBtn').classList.toggle('on', state.micOn);
@@ -872,19 +913,11 @@ async function flipCamera() {
   }
 }
 
-async function cycleQuality() {
-  if (state.rec || state.busy) return;
-  const i = QUALITY_ORDER.indexOf(state.quality);
-  state.quality = QUALITY_ORDER[(i + 1) % QUALITY_ORDER.length];
-  saveSettings();
-  state.busy = true;
-  try { await reopenCamera(); } finally { state.busy = false; }
-  await new Promise((r) => setTimeout(r, 300));
-  const wanted = QUALITIES[state.quality].label;
-  const got = qualityLabel(state.out.w, state.out.h);
-  updateTopbar();
-  if (wanted !== got && state.mode !== 'slow') toast(`حداکثر کیفیت این دوربین در مرورگر ${got} است.`);
-  else toast(`کیفیت: ${got}`);
+function showQualityInfo() {
+  const back = 'دوربین عقب: تا ۵× عکس 8K، تا ۱۵× عکس 4K';
+  const front = 'دوربین جلو: تا ۳× عکس 8K، تا ۶× عکس 5K';
+  const vid = perf.level >= 1 ? 'ویدیو: 1080p (برای روان ماندن این گوشی)' : 'ویدیو: 4K';
+  toast(`${state.facing === 'user' ? front : back} · ${vid}`, 4500);
 }
 
 // ---------------------------------------------------------------- capture
@@ -960,7 +993,9 @@ async function aiUpgradePhoto(item, raw, W, H) {
       ctx.imageSmoothingQuality = 'high';
       ctx.drawImage(raw, 0, 0, src.width, src.height);
     }
-    const up = await superResolve(src, src.width, src.height, { scale, size: 'slim' });
+    // Wait while recording, and give the preview room between AI tiles.
+    while (state.rec) await new Promise((r) => setTimeout(r, 500));
+    const up = await superResolve(src, src.width, src.height, { scale, size: 'slim', pace: perf.level ? 80 : 40 });
     const final = fitCanvas(up, W, H);
     const thumb = await thumbFromSource(final, W, H).catch(() => item.thumb);
     const blob = await canvasToBlob(final, 'image/jpeg', 0.95);
@@ -995,7 +1030,8 @@ async function takePhoto() {
       const raw = shot.raw;
       aiQueue = aiQueue.then(() => aiUpgradePhoto(item, raw, W, H));
     } else {
-      toast(`عکس ذخیره شد (${ltr(`${qualityLabel(W, H)} · ${W}×${H}`)})`, 1500);
+      const tier = W >= 7000 ? '8K' : W >= 5000 ? '5K' : qualityLabel(W, H);
+      toast(`عکس ذخیره شد (${ltr(`${tier} · ${W}×${H}`)})`, 1500);
     }
   } catch (err) {
     console.error(err);
@@ -1212,6 +1248,7 @@ async function stopRecording(reason = 'user') {
   } finally {
     hideBusy();
     state.locked = null;
+    if (perf.downAfterRec) { perf.downAfterRec = false; stepDown(); }
     releaseWakeLock();
     if (state.screen === 'camScreen') acquireWakeLock();
   }
@@ -1403,6 +1440,7 @@ async function startTracker() {
   if (!state.beauty.on || state.screen !== 'camScreen') return;
   if (renderer.kind !== 'webgl') { $('beautyStatus').textContent = 'آرایش روی این دستگاه پشتیبانی نمی‌شود (WebGL ندارد).'; return; }
   if (!tracker) tracker = new FaceTracker(video);
+  tracker.interval = [100, 160, 220][perf.level];
   try {
     await tracker.start();
   } catch (err) {
@@ -1512,7 +1550,7 @@ function bindUI() {
   $('flipBtn').addEventListener('click', flipCamera);
   $('micBtn').addEventListener('click', toggleMic);
   $('torchBtn').addEventListener('click', () => setTorch(!state.torch));
-  $('resBtn').addEventListener('click', cycleQuality);
+  $('resBtn').addEventListener('click', showQualityInfo);
   $('galleryBtn').addEventListener('click', () => openPage('galleryScreen'));
   $('enhanceBtn').addEventListener('click', () => openPage('enhanceScreen'));
   $('helpBtn').addEventListener('click', () => { $('helpDlg').hidden = false; });

@@ -300,11 +300,15 @@ export class Renderer {
     this.ready = !!ctx;
   }
 
+  // Returns false when the GPU could not give the full size (browsers silently shrink canvases
+  // that exceed the device's limits, e.g. 8K on older phones).
   setSize(w, h) {
     if (this.canvas.width !== w || this.canvas.height !== h) {
       this.canvas.width = w;
       this.canvas.height = h;
     }
+    if (this.kind === 'webgl' && this.gl) return this.gl.drawingBufferWidth === w && this.gl.drawingBufferHeight === h;
+    return true;
   }
 
   // Upload a new camera frame. The previously uploaded frame stays available for blending.
