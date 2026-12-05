@@ -632,6 +632,8 @@ try {
   const p = JSON.parse(localStorage.getItem(PERF_KEY) || 'null');
   if (p && Date.now() - p.at < 3 * 864e5) perf.level = Math.min(2, Math.max(0, p.level | 0));
 } catch { /* no saved level */ }
+// Builds made for a mid-range phone (e.g. Camera-A71.apk) start in the lighter level right away.
+if (window.__CAMERA_PROFILE === 'a71') perf.level = Math.max(perf.level, 1);
 
 function stepDown() {
   if (perf.level >= 2) return;

@@ -1,8 +1,11 @@
 #!/usr/bin/env bash
 # Builds Camera.apk with the Android tools from Ubuntu's repositories:
 #   sudo apt-get install aapt dalvik-exchange apksigner zipalign android-sdk-platform-23
-#   bash android/build.sh
+#   bash android/build.sh          -> Camera.apk
+#   bash android/build.sh a71      -> Camera-A71.apk (Samsung Galaxy A71 and similar mid-range phones:
+#                                     starts in the lighter performance level, separate app id)
 set -euo pipefail
+PROFILE="${1:-}"
 cd "$(dirname "$0")"
 SDK=/usr/lib/android-sdk
 JAR=$SDK/platforms/android-23/android.jar
@@ -12,6 +15,15 @@ rm -rf "$BUILD" && mkdir -p "$BUILD"/gen "$BUILD"/classes "$BUILD"/assets/www
 # The web app, bundled into one file.
 node ../camera/build-single.js > /dev/null
 cp ../camera/Camera.html "$BUILD"/assets/www/Camera.html
+if [ -n "$PROFILE" ]; then
+  sed -i "s#<script>window.__CAMERA_SINGLE_FILE = true;</script>#<script>window.__CAMERA_SINGLE_FILE = true; window.__CAMERA_PROFILE = '$PROFILE';</script>#" "$BUILD"/assets/www/Camera.html
+  grep -q "__CAMERA_PROFILE = '$PROFILE'" "$BUILD"/assets/www/Camera.html
+  RENAME="--rename-manifest-package com.camera250.app.$PROFILE"
+  OUT="Camera-$(echo "$PROFILE" | tr a-z A-Z).apk"
+else
+  RENAME=""
+  OUT="Camera.apk"
+fi
 cp -r ../camera/ai "$BUILD"/assets/www/ai
 
 aapt package -f -m -J "$BUILD"/gen -M AndroidManifest.xml -S res -I "$JAR"
@@ -19,7 +31,7 @@ javac -nowarn -Xlint:-options -source 8 -target 8 -encoding UTF-8 -bootclasspath
   -d "$BUILD"/classes "$BUILD"/gen/com/camera250/app/R.java src/com/camera250/app/*.java
 dalvik-exchange --dex --output="$BUILD"/classes.dex "$BUILD"/classes
 
-aapt package -f -M AndroidManifest.xml -S res -A "$BUILD"/assets -I "$JAR" -F "$BUILD"/unsigned.apk
+aapt package -f $RENAME -M AndroidManifest.xml -S res -A "$BUILD"/assets -I "$JAR" -F "$BUILD"/unsigned.apk
 (cd "$BUILD" && aapt add -f unsigned.apk classes.dex > /dev/null)
 zipalign -f -p 4 "$BUILD"/unsigned.apk "$BUILD"/aligned.apk
 
@@ -29,7 +41,7 @@ if [ ! -f camera.keystore ]; then
     -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Camera, O=Camera, C=IR" > /dev/null 2>&1
 fi
 apksigner sign --ks camera.keystore --ks-pass pass:camera250 --key-pass pass:camera250 --ks-key-alias camera \
-  --min-sdk-version 24 --out Camera.apk "$BUILD"/aligned.apk
-apksigner verify --min-sdk-version 24 Camera.apk
-rm -f Camera.apk.idsig
-echo "Built $(pwd)/Camera.apk ($(du -h Camera.apk | cut -f1))"
+  --min-sdk-version 24 --out "$OUT" "$BUILD"/aligned.apk
+apksigner verify --min-sdk-version 24 "$OUT"
+rm -f "$OUT".idsig
+echo "Built $(pwd)/$OUT ($(du -h "$OUT" | cut -f1))"
