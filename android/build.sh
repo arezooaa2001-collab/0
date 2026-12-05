@@ -26,12 +26,19 @@ else
 fi
 cp -r ../camera/ai "$BUILD"/assets/www/ai
 
-aapt package -f -m -J "$BUILD"/gen -M AndroidManifest.xml -S res -I "$JAR"
+# Older phones (e.g. the Galaxy A71 on Android 10-13) get a manifest that targets their own Android
+# version, so no installer has to deal with a newer target than it knows.
+MANIFEST=AndroidManifest.xml
+if [ "$PROFILE" = "a71" ]; then
+  sed 's/android:targetSdkVersion="34"/android:targetSdkVersion="33"/' AndroidManifest.xml > "$BUILD"/AndroidManifest.xml
+  MANIFEST="$BUILD"/AndroidManifest.xml
+fi
+aapt package -f -m -J "$BUILD"/gen -M "$MANIFEST" -S res -I "$JAR"
 javac -nowarn -Xlint:-options -source 8 -target 8 -encoding UTF-8 -bootclasspath "$JAR" \
   -d "$BUILD"/classes "$BUILD"/gen/com/camera250/app/R.java src/com/camera250/app/*.java
 dalvik-exchange --dex --output="$BUILD"/classes.dex "$BUILD"/classes
 
-aapt package -f $RENAME -M AndroidManifest.xml -S res -A "$BUILD"/assets -I "$JAR" -F "$BUILD"/unsigned.apk
+aapt package -f $RENAME -M "$MANIFEST" -S res -A "$BUILD"/assets -I "$JAR" -F "$BUILD"/unsigned.apk
 (cd "$BUILD" && aapt add -f unsigned.apk classes.dex > /dev/null)
 zipalign -f -p 4 "$BUILD"/unsigned.apk "$BUILD"/aligned.apk
 
@@ -41,7 +48,8 @@ if [ ! -f camera.keystore ]; then
     -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Camera, O=Camera, C=IR" > /dev/null 2>&1
 fi
 apksigner sign --ks camera.keystore --ks-pass pass:camera250 --key-pass pass:camera250 --ks-key-alias camera \
-  --min-sdk-version 24 --out "$OUT" "$BUILD"/aligned.apk
+  --min-sdk-version 24 --v1-signing-enabled true --v2-signing-enabled true --v3-signing-enabled false \
+  --out "$OUT" "$BUILD"/aligned.apk
 apksigner verify --min-sdk-version 24 "$OUT"
 rm -f "$OUT".idsig
 echo "Built $(pwd)/$OUT ($(du -h "$OUT" | cut -f1))"
