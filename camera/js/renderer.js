@@ -36,6 +36,10 @@ uniform vec4 u_nose;      // bridge top xy, tip zw
 uniform float u_noseW;
 uniform vec4 u_amt;       // skin smoothing, foundation, nose, eyes (0..1)
 uniform vec4 u_irisCol;   // rgb, amount
+// Portrait / cinematic.
+uniform sampler2D u_mask; // person mask, same framing as the camera frame
+uniform float u_bokeh;    // background blur radius in source pixels (0 = off)
+uniform float u_grade;    // 1 = cinematic film look
 varying vec2 v_uv;
 
 const vec3 LUMA = vec3(0.299, 0.587, 0.114);
@@ -192,6 +196,42 @@ vec3 beauty(vec2 uv, vec2 outUv, vec3 c) {
   return c;
 }
 
+float personAt(vec2 uv) { return smoothstep(0.3, 0.7, texture2D(u_mask, uv).r); }
+
+// Lens blur of the background: 36 taps on three rings, rotated per pixel; the person is
+// kept out of the blur so no halo bleeds around them; bright spots grow into bokeh balls.
+vec3 bokeh(vec2 uv, vec3 sharp) {
+  float bg = 1.0 - personAt(uv);
+  if (bg < 0.01) return sharp;
+  vec2 r = vec2(u_bokeh) / u_texSize;
+  float rot = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) * 6.2831;
+  vec3 acc = sharp * 0.5;
+  float wsum = 0.5;
+  for (int ring = 1; ring <= 3; ring++) {
+    float rr = float(ring) / 3.0;
+    for (int i = 0; i < 12; i++) {
+      float a = rot + float(i) * 0.5236 + float(ring) * 0.9;
+      vec2 o = vec2(cos(a), sin(a)) * r * rr;
+      vec3 s = texture2D(u_cur, uv + o).rgb;
+      float w = (1.0 - personAt(uv + o) * 0.97) * (1.0 + 3.0 * smoothstep(0.75, 0.95, dot(s, LUMA)));
+      acc += s * w;
+      wsum += w;
+    }
+  }
+  return mix(sharp, acc / wsum, bg);
+}
+
+// Cinematic look: filmic contrast curve, teal shadows / warm highlights, soft vignette.
+vec3 grade(vec3 c, vec2 outUv) {
+  float y = dot(c, LUMA);
+  c = mix(vec3(y), c, 0.9);
+  c = mix(c, c * c * (3.0 - 2.0 * c), 0.4);
+  c += mix(vec3(-0.015, 0.012, 0.035), vec3(0.035, 0.012, -0.025), smoothstep(0.2, 0.8, y));
+  float d = distance(outUv, vec2(0.5));
+  c *= 1.0 - 0.3 * smoothstep(0.45, 0.85, d);
+  return clamp(c, 0.0, 1.0);
+}
+
 void main() {
   vec2 uv0 = u_crop.xy + v_uv * u_crop.zw;
   vec2 uv = u_beauty > 0.5 ? beautyWarp(uv0) : uv0;
@@ -209,7 +249,9 @@ void main() {
     c = clamp(c + (c - blur) * u_sharp, lo - 0.01, hi + 0.01);
   }
   if (u_blend > 0.001) c = mix(c, sampleSource(u_prev, uv), u_blend);
+  if (u_bokeh > 0.5) c = bokeh(uv, c);
   if (u_beauty > 0.5) c = beauty(uv, uv0, c);
+  if (u_grade > 0.5) c = grade(c, v_uv);
   gl_FragColor = vec4(clamp(c, 0.0, 1.0), 1.0);
 }`;
 
@@ -269,9 +311,20 @@ export class Renderer {
 
       this.u = {};
       for (const name of ['u_cur', 'u_prev', 'u_texSize', 'u_crop', 'u_mag', 'u_sharp', 'u_blend', 'u_beauty', 'u_face', 'u_faceAng',
-        'u_eyeL', 'u_eyeR', 'u_irisL', 'u_irisR', 'u_nose', 'u_noseW', 'u_amt', 'u_irisCol']) this.u[name] = gl.getUniformLocation(prog, name);
+        'u_eyeL', 'u_eyeR', 'u_irisL', 'u_irisR', 'u_nose', 'u_noseW', 'u_amt', 'u_irisCol', 'u_mask', 'u_bokeh', 'u_grade']) this.u[name] = gl.getUniformLocation(prog, name);
       gl.uniform1i(this.u.u_cur, 0);
       gl.uniform1i(this.u.u_prev, 1);
+      gl.uniform1i(this.u.u_mask, 2);
+      this.maskTex = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D, this.maskTex);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 1, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array([0, 0, 0, 255]));
+      this.maskVersion = -1;
+      this.bokehRadius = 0;
+      this.gradeOn = false;
       this.gl = gl;
       this.kind = 'webgl';
       this.ready = true;
@@ -332,6 +385,22 @@ export class Renderer {
     return true;
   }
 
+  // Portrait / cinematic settings for the next draws. `mask` must have the camera frame's framing.
+  setPortrait(mask, version, radius, grade) {
+    this.gradeOn = !!grade;
+    this.bokehRadius = 0;
+    if (this.kind !== 'webgl' || !this.ready) return;
+    if (mask && radius > 0) {
+      if (version !== this.maskVersion) {
+        const gl = this.gl;
+        gl.activeTexture(gl.TEXTURE2);
+        gl.bindTexture(gl.TEXTURE_2D, this.maskTex);
+        try { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, mask); this.maskVersion = version; } catch { return; }
+      }
+      this.bokehRadius = radius;
+    }
+  }
+
   // Beauty settings for the next draws: null turns it off. `face` is in source-frame pixels.
   setBeauty(face, amounts, irisColor) {
     this.beautyFace = face && face.vw === this.sourceW && face.vh === this.sourceH ? face : null;
@@ -379,6 +448,10 @@ export class Renderer {
       gl.uniform1f(this.u.u_sharp, sharp);
       gl.uniform1f(this.u.u_blend, canBlend ? blend : 0);
       this.applyBeautyUniforms(gl);
+      gl.activeTexture(gl.TEXTURE2);
+      gl.bindTexture(gl.TEXTURE_2D, this.maskTex);
+      gl.uniform1f(this.u.u_bokeh, this.bokehRadius || 0);
+      gl.uniform1f(this.u.u_grade, this.gradeOn ? 1 : 0);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     } else if (this.kind === '2d' && this.source) {
       const ctx = this.ctx;

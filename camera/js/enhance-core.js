@@ -15,6 +15,9 @@
     low: { denoiseK: 1.6, sharp: 0.6, clarity: 0.1, sat: 1.04, overshoot: 2, deblur: 0.8, iters: 8 },
     medium: { denoiseK: 2.2, sharp: 0.95, clarity: 0.16, sat: 1.06, overshoot: 4, deblur: 1.0, iters: 12 },
     high: { denoiseK: 3.0, sharp: 1.3, clarity: 0.22, sat: 1.08, overshoot: 6, deblur: 1.25, iters: 18 },
+    promax: { denoiseK: 3.2, sharp: 1.45, clarity: 0.26, sat: 1.09, overshoot: 7, deblur: 1.4, iters: 22 },
+    ultra: { denoiseK: 3.5, sharp: 1.6, clarity: 0.3, sat: 1.1, overshoot: 8, deblur: 1.55, iters: 26 },
+    ultramax: { denoiseK: 3.8, sharp: 1.8, clarity: 0.34, sat: 1.11, overshoot: 9, deblur: 1.7, iters: 30 },
   };
 
   const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);

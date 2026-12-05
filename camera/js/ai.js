@@ -249,3 +249,71 @@ function blend(a, b, t) {
   }
   return b;
 }
+
+// ------------------------------------------------------------------ person segmentation
+// MediaPipe Selfie Segmentation (Apache-2.0), fully offline from ai/seg/. Gives a mask of the
+// person in the frame: portrait and cinematic modes blur everything else.
+let segLoading = null;
+function loadSegmentation() {
+  if (segLoading) return segLoading;
+  segLoading = new Promise((resolve, reject) => {
+    if (window.SelfieSegmentation) { resolve(window.SelfieSegmentation); return; }
+    const s = document.createElement('script');
+    s.src = aiUrl('seg/selfie_segmentation.js');
+    s.onload = () => (window.SelfieSegmentation ? resolve(window.SelfieSegmentation) : reject(new Error('seg')));
+    s.onerror = () => reject(new Error('seg-missing'));
+    document.head.appendChild(s);
+  });
+  segLoading.catch(() => { segLoading = null; });
+  return segLoading;
+}
+
+export class Segmenter {
+  constructor(video) {
+    this.video = video;
+    this.mask = null;      // latest mask (canvas/bitmap), same framing as the camera frame
+    this.version = 0;
+    this.running = false;
+    this.gen = 0;
+    this.interval = 66;
+    this.canvas = document.createElement('canvas');
+    this.ctx = this.canvas.getContext('2d');
+  }
+
+  async start() {
+    if (this.running) return;
+    this.running = true;
+    const gen = ++this.gen;
+    if (!this.seg) {
+      const SelfieSegmentation = await loadSegmentation();
+      const seg = new SelfieSegmentation({ locateFile: (f) => aiUrl(`seg/${f}`) });
+      seg.setOptions({ modelSelection: 1, selfieMode: false });
+      seg.onResults((r) => { this.mask = r.segmentationMask; this.version++; });
+      await seg.initialize();
+      this.seg = seg;
+    }
+    this.loop(gen);
+  }
+
+  stop() {
+    this.running = false;
+    this.gen++;
+    this.mask = null;
+  }
+
+  async loop(gen) {
+    while (this.running && gen === this.gen) {
+      const t0 = performance.now();
+      const v = this.video;
+      if (v.videoWidth && v.readyState >= 2) {
+        const s = 256 / Math.max(v.videoWidth, v.videoHeight);
+        const w = Math.round(v.videoWidth * s);
+        const h = Math.round(v.videoHeight * s);
+        if (this.canvas.width !== w || this.canvas.height !== h) { this.canvas.width = w; this.canvas.height = h; }
+        this.ctx.drawImage(v, 0, 0, w, h);
+        try { await this.seg.send({ image: this.canvas }); } catch (err) { console.warn('segmentation', err); }
+      }
+      await new Promise((r) => setTimeout(r, Math.max(15, this.interval - (performance.now() - t0))));
+    }
+  }
+}

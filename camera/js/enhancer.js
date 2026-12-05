@@ -220,7 +220,8 @@ async function run() {
           setProgress(0.4, 'هوش مصنوعی در حال واضح‌کردن عکس…');
           const up = await superResolve(out, out.width, out.height, {
             scale: aiScale,
-            size: out.width * out.height <= 0.4e6 ? 'medium' : 'slim',
+            // The stronger levels always use the larger, more detailed AI model.
+            size: ['promax', 'ultra', 'ultramax'].includes(strength) || out.width * out.height <= 0.4e6 ? 'medium' : 'slim',
             onProgress: (f) => setProgress(0.4 + 0.58 * f, 'هوش مصنوعی در حال واضح‌کردن عکس…'),
           });
           const fin = document.createElement('canvas');

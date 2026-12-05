@@ -5,7 +5,7 @@ import { Renderer } from './renderer.js';
 import { store } from './storage.js';
 import { createMp4Writer, webCodecsSupported } from './encoder.js';
 import { initEnhancer, loadFile as loadIntoEnhancer } from './enhancer.js';
-import { FaceTracker, superResolve } from './ai.js';
+import { FaceTracker, Segmenter, superResolve } from './ai.js';
 import {
   $, toast, showBusy, hideBusy, fmtTime, fmtBytes, fileNameFor, downloadBlob, shareBlob,
   canvasToBlob, thumbFromSource, thumbFromVideoBlob, clamp, faNum, ltr, inApp, saveToDevice, deviceSaveError,
@@ -27,7 +27,17 @@ const QUALITIES = {
 const TL_INTERVALS = [0.5, 1, 2, 5, 10];
 const SLOW_FACTORS = [2, 4, 8];
 const OUT_FPS = 30;
-const MODE_LABEL = { photo: 'عکس', video: 'ویدیو', fast: 'سریع', slow: 'آهسته', enhanced: 'HD' };
+const MODE_LABEL = { photo: 'عکس', portrait: 'پرتره', video: 'ویدیو', cinema: 'سینمایی', fast: 'سریع', slow: 'آهسته', enhanced: 'HD' };
+// Portrait and cinematic modes have their own zoom steps; values below 1x are ultra-wide and
+// appear wherever the phone's camera can actually go that wide.
+const MODE_ZOOM = {
+  portrait: { environment: [1, 2, 3, 4, 5], user: [1, 2] },
+  cinema: { environment: [1, 2], user: [1, 2] },
+};
+const WIDE_STEPS = [0.4, 0.5, 0.6, 0.7, 0.8, 0.9];
+const isPhotoMode = (m = state.mode) => m === 'photo' || m === 'portrait';
+const isMovieMode = (m = state.mode) => m === 'video' || m === 'cinema';
+const usesSegmentation = (m = state.mode) => m === 'portrait' || m === 'cinema';
 
 const video = $('video');
 const stage = $('stage');
@@ -39,7 +49,7 @@ let canvas = $('view');
 const saved = loadSettings();
 const state = {
   facing: saved.facing === 'user' ? 'user' : 'environment',
-  mode: ['photo', 'video', 'fast', 'slow'].includes(saved.mode) ? saved.mode : 'video',
+  mode: ['photo', 'portrait', 'video', 'cinema', 'fast', 'slow'].includes(saved.mode) ? saved.mode : 'video',
   quality: '4k',
   tlInterval: TL_INTERVALS.includes(saved.tlInterval) ? saved.tlInterval : 1,
   slowFactor: SLOW_FACTORS.includes(saved.slowFactor) ? saved.slowFactor : 4,
@@ -368,7 +378,10 @@ function zoomMin() {
   if (state.hw.supported && state.hw.min < 1) return state.hw.min;
   return state.ultraId ? 0.5 : 1;
 }
-function zoomMax() { return MAX_ZOOM[state.facing] || 250; }
+function zoomMax() {
+  const steps = MODE_ZOOM[state.mode];
+  return steps ? steps[state.facing][steps[state.facing].length - 1] : MAX_ZOOM[state.facing] || 15;
+}
 
 function updateMirror() {
   const mirror = state.facing === 'user';
@@ -437,8 +450,15 @@ function sliderToZoom(v) {
 function buildZoomPresets() {
   const box = $('zoomPresets');
   box.textContent = '';
-  const list = PRESETS[state.facing].filter((p) => p <= zoomMax());
-  if (zoomMin() < 1) list.unshift(Math.round(zoomMin() * 10) / 10); // ultra-wide
+  const steps = MODE_ZOOM[state.mode] ? MODE_ZOOM[state.mode][state.facing] : PRESETS[state.facing];
+  const list = steps.filter((p) => p <= zoomMax());
+  // Ultra-wide steps, as wide as this camera really goes.
+  const min = zoomMin();
+  if (min < 1) {
+    const wide = WIDE_STEPS.filter((z) => z >= min - 0.001);
+    if (!wide.length || wide[0] > min + 0.05) wide.unshift(Math.round(min * 10) / 10);
+    list.unshift(...wide);
+  }
   for (const p of list) {
     const b = document.createElement('button');
     b.type = 'button';
@@ -451,7 +471,7 @@ function buildZoomPresets() {
 function updateZoomUI() {
   const z = state.zoom;
   $('zoomValue').textContent = `${fmtZoom(z)}×`;
-  if (state.mode === 'photo') $('resBtn').textContent = photoTier();
+  if (isPhotoMode()) $('resBtn').textContent = photoTier();
   const slider = $('zoomSlider');
   if (document.activeElement !== slider) slider.value = zoomToSlider(z);
   for (const b of $('zoomPresets').children) b.classList.toggle('active', Math.abs(Number(b.dataset.z) - z) / z < 0.03);
@@ -497,7 +517,14 @@ function photoSize(vw, vh) { return fitBox(vw, vh, PHOTO_RES[photoTier()]); }
 
 // Video resolution: 4K, or 1080p for slow motion and on phones that cannot keep up with 4K.
 function videoSize(vw, vh) {
-  return fitBox(vw, vh, state.mode === 'slow' || perf.level >= 1 ? QUALITIES[1080] : QUALITIES['4k']);
+  const box = state.mode === 'slow' || perf.level >= 1 ? QUALITIES[1080] : QUALITIES['4k'];
+  if (state.mode === 'cinema') {
+    // Cinemascope 2.39:1 frame.
+    const long = box.long;
+    const short = even(long / 2.39);
+    return vw >= vh ? { w: long, h: short } : { w: short, h: long };
+  }
+  return fitBox(vw, vh, box);
 }
 
 function computeCrop(vw, vh, W, H, digital) {
@@ -720,6 +747,7 @@ function drawMinimap(vw, vh, crop) {
 function resumeCamera() {
   acquireWakeLock();
   if (state.beauty.on) startTracker();
+  syncSegmenter();
   if (state.track && state.track.readyState === 'live') {
     if (!loop.running) startLoop();
   } else if (state.stream || state.screen === 'camScreen') {
@@ -730,6 +758,7 @@ function resumeCamera() {
 function pauseCamera() {
   stopLoop();
   stopTracker();
+  if (segmenter) segmenter.stop();
   releaseWakeLock();
   if (state.torch) setTorch(false);
 }
@@ -853,7 +882,7 @@ function qualityLabel(w, h) {
 }
 
 function updateTopbar() {
-  $('resBtn').textContent = state.mode === 'photo' ? photoTier() : (state.out.w > 2 ? qualityLabel(state.out.w, state.out.h) : '4K');
+  $('resBtn').textContent = isPhotoMode() ? photoTier() : (state.out.w > 2 ? qualityLabel(state.out.w, state.out.h) : '4K');
   $('torchBtn').hidden = !state.torchSupported;
   $('torchBtn').classList.toggle('on', state.torch);
   $('micBtn').classList.toggle('on', state.micOn);
@@ -894,8 +923,8 @@ function renderModeOptions() {
 function updateModeUI() {
   for (const b of $('modes').children) b.classList.toggle('active', b.dataset.mode === state.mode);
   const sh = $('shutterBtn');
-  sh.className = `shutter ${state.mode === 'photo' ? '' : state.mode}`.trim();
-  sh.setAttribute('aria-label', state.mode === 'photo' ? 'گرفتن عکس' : 'شروع ضبط');
+  sh.className = `shutter ${isPhotoMode() ? '' : state.mode === 'cinema' ? 'video' : state.mode}`.trim();
+  sh.setAttribute('aria-label', isPhotoMode() ? 'گرفتن عکس' : 'شروع ضبط');
   renderModeOptions();
   updateTopbar();
 }
@@ -910,6 +939,9 @@ async function setMode(mode) {
   state.mode = mode;
   saveSettings();
   updateModeUI();
+  buildZoomPresets();
+  setZoom(state.zoom);
+  syncSegmenter();
   if (profileFor(mode) !== before && state.track) {
     state.busy = true;
     try { await reopenCamera(); } finally { state.busy = false; updateTopbar(); }
@@ -1091,7 +1123,7 @@ async function takePhoto() {
   if (!state.track || !loop.running) return;
   flash();
   try {
-    const wantAI = state.aiZoom && state.digital > 1.3 && !beautyActive();
+    const wantAI = state.aiZoom && state.mode === 'photo' && state.digital > 1.3 && !beautyActive();
     const shot = await new Promise((resolve, reject) => {
       state.photoRequest = { resolve, raw: wantAI };
       setTimeout(() => {
@@ -1100,7 +1132,7 @@ async function takePhoto() {
     });
     const { W, H } = shot;
     const [blob, thumb] = await Promise.all([shot.blob, shot.thumb]);
-    const item = await saveMedia({ kind: 'photo', mode: 'photo', mime: 'image/jpeg', blob, thumb, width: W, height: H }, { device: !shot.raw });
+    const item = await saveMedia({ kind: 'photo', mode: state.mode, mime: 'image/jpeg', blob, thumb, width: W, height: H }, { device: !shot.raw });
     if (shot.raw) {
       toast('عکس ذخیره شد · هوش مصنوعی در حال واضح‌کردن آن…', 2000);
       const raw = shot.raw;
@@ -1128,7 +1160,7 @@ async function startRecording() {
   if (first) renderer.draw(first);
   const thumb = await thumbFromSource(canvas, W, H).catch(() => null);
   try {
-    if (state.mode === 'video') await startVideoRecording(id, thumb, W, H);
+    if (isMovieMode()) await startVideoRecording(id, thumb, W, H);
     else await startFrameRecording(state.mode, id, thumb, W, H);
     enterRecordingUI();
   } catch (err) {
@@ -1151,7 +1183,8 @@ async function startVideoRecording(id, thumb, W, H) {
     audioTrack = await ensureMic();
     if (!audioTrack) toast('میکروفون در دسترس نیست؛ ویدیو بدون صدا ضبط می‌شود.');
   }
-  const fps = clamp(Math.round(state.trackFps || 30), 15, 60);
+  // Cinematic video is 24 frames per second, like film.
+  const fps = state.mode === 'cinema' ? 24 : clamp(Math.round(state.trackFps || 30), 15, 60);
   const vStream = canvas.captureStream(fps);
   const tracks = vStream.getVideoTracks();
   if (audioTrack) tracks.push(audioTrack);
@@ -1180,7 +1213,8 @@ async function startVideoRecording(id, thumb, W, H) {
   };
   mr.start(1000);
   rec.mime = mr.mimeType || mime || 'video/webm';
-  rec.writes = store.beginRecording({ id, mime: rec.mime, created: Date.now(), mode: 'video', width: W, height: H, thumb });
+  rec.mode = state.mode;
+  rec.writes = store.beginRecording({ id, mime: rec.mime, created: Date.now(), mode: state.mode, width: W, height: H, thumb });
   state.rec = rec;
 }
 
@@ -1304,7 +1338,7 @@ async function stopRecording(reason = 'user') {
       const blob = new Blob(rec.chunks, { type: rec.mime });
       if (!blob.size) throw new Error('no-frames');
       await saveMedia({
-        id: rec.id, kind: 'video', mode: 'video', mime: rec.mime, blob, thumb: rec.thumb,
+        id: rec.id, kind: 'video', mode: rec.mode || 'video', mime: rec.mime, blob, thumb: rec.thumb,
         width: rec.W, height: rec.H, duration: (performance.now() - rec.start) / 1000,
       });
       await store.endRecording(rec.id);
@@ -1333,7 +1367,7 @@ async function stopRecording(reason = 'user') {
 async function onShutter() {
   if (state.busy) return;
   if (state.rec) { await stopRecording('user'); return; }
-  if (state.mode === 'photo') { await takePhoto(); return; }
+  if (isPhotoMode()) { await takePhoto(); return; }
   await startRecording();
 }
 
@@ -1504,7 +1538,32 @@ const hexToRgb = (hex) => (hex ? [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 
 
 function beautyActive() { return !!(state.beauty.on && tracker && tracker.face); }
 
+// ---------------------------------------------------------------- portrait / cinematic
+let segmenter = null;
+
+function applyPortrait() {
+  const on = usesSegmentation() && segmenter && segmenter.mask && renderer.kind === 'webgl';
+  // Blur radius: about 1.8% (portrait) or 1.2% (cinematic) of the visible width, in camera pixels.
+  const radius = on ? state.crop.w * renderer.sourceW * (state.mode === 'portrait' ? 0.018 : 0.012) : 0;
+  renderer.setPortrait(on ? segmenter.mask : null, on ? segmenter.version : -1, radius, state.mode === 'cinema');
+}
+
+async function syncSegmenter() {
+  const want = usesSegmentation() && state.screen === 'camScreen' && renderer.kind === 'webgl';
+  if (!want) { if (segmenter) segmenter.stop(); return; }
+  if (!segmenter) segmenter = new Segmenter(video);
+  segmenter.interval = [66, 100, 150][perf.level];
+  try {
+    await segmenter.start();
+  } catch (err) {
+    console.warn('segmentation unavailable', err);
+    segmenter.stop();
+    toast('جدا کردن سوژه از پس‌زمینه روی این دستگاه بارگذاری نشد؛ تصویر بدون تار شدن پس‌زمینه گرفته می‌شود.', 4500);
+  }
+}
+
 function applyBeauty() {
+  applyPortrait();
   if (!beautyActive() || renderer.kind !== 'webgl') { renderer.setBeauty && renderer.setBeauty(null); return; }
   const b = state.beauty;
   renderer.setBeauty(tracker.face, {
