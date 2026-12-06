@@ -108,6 +108,18 @@ body.touch #subs{bottom:calc(10px + env(safe-area-inset-bottom));width:min(46vw,
 .stat{display:flex;justify-content:space-between;background:rgba(255,255,255,.07);border-radius:10px;padding:6px 12px;margin:5px 0;font-size:15px}
 .stat b{color:#ffd166}
 @media (max-height:520px){.clock{font-size:38px}.card{padding:10px 14px}.card h1{font-size:24px!important}.stat{padding:2px 10px;margin:3px 0;font-size:13px}.story{font-size:13px;line-height:1.8}.btn{padding:9px 14px;font-size:15px}.btn.big{font-size:17px;padding:10px 20px}.btns{margin-top:8px}}
+.lid{position:fixed;left:-5vw;width:110vw;height:52vh;background:#050505;z-index:72;pointer-events:none;transform:translateY(-100%)}
+#lidT{top:0;border-radius:0 0 50% 50%/0 0 30% 30%}
+#lidB{bottom:0;border-radius:50% 50% 0 0/30% 30% 0 0;transform:translateY(100%)}
+#dreamTitle{position:fixed;left:50%;top:38%;transform:translate(-50%,-50%);z-index:69;text-align:center;font-size:clamp(15px,3.6vw,20px);font-weight:800;color:#fff;text-shadow:0 0 14px #7b2cbf,0 2px 4px #000;pointer-events:none;opacity:0;width:92vw;line-height:1.8}
+#dreamTitle b{display:block;font-size:clamp(22px,6vw,40px);color:#ffd6ff}
+#dreamTitle small{display:block;font-size:clamp(13px,3.2vw,17px);color:#ffd166}
+#dreamTitle.show{animation:dreamIn 5s ease forwards}
+@keyframes dreamIn{0%{opacity:0;filter:blur(12px);transform:translate(-50%,-40%) scale(.9)}20%{opacity:1;filter:blur(0);transform:translate(-50%,-50%) scale(1)}75%{opacity:1}100%{opacity:0;transform:translate(-50%,-60%)}}
+#journal .stat{background:#fff3d6;color:#333;line-height:1.9}
+#journal .stat b{color:#e76f51}
+#houseHud{position:fixed;top:max(10px,env(safe-area-inset-top));right:max(10px,env(safe-area-inset-right));z-index:20;pointer-events:none}
+#hint{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(86px + env(safe-area-inset-bottom));z-index:24;background:rgba(255,183,3,.92);color:#222;font-weight:900;padding:7px 16px;border-radius:16px;font-size:clamp(13px,3.4vw,17px);box-shadow:0 4px 12px rgba(0,0,0,.35);white-space:nowrap;cursor:pointer}
 /* ---------- کنترل لمسی ---------- */
 #touchUI{position:fixed;inset:0;z-index:18;pointer-events:none}
 #joy{position:absolute;left:calc(24px + env(safe-area-inset-left));bottom:calc(24px + env(safe-area-inset-bottom));width:136px;height:136px;margin:0;border-radius:50%;background:rgba(255,255,255,.13);border:3px solid rgba(255,255,255,.5);box-shadow:0 0 20px rgba(0,0,0,.2)}
@@ -133,7 +145,7 @@ body.touch #subs{bottom:calc(10px + env(safe-area-inset-bottom));width:min(46vw,
 <div id="menu" class="screen hidden"><div class="card">
   <h1>🐔 فرار مرغ‌ها از امیر 🏃‍♂️</h1>
   <div class="sub">یک خواب عجیب، کمدی و سه‌بعدی</div>
-  <div class="story">امیر در یک دشت بزرگ و سرسبز می‌دود و یک عالمه مرغ جلوی او هستند! مرغ‌ها فارسی حرف می‌زنند، نقشه می‌کشند، پشت درخت‌ها قایم می‌شوند و با ضربه‌های کارتونی امیر بالا می‌پرند (هیچ مرغی آسیب نمی‌بیند 💛). اما بعد از مدتی... یک خبر عجیب پخش می‌شود: <b>«هشدار! موج عظیمی از سنگ در راه است!»</b> 🪨</div>
+  <div class="story">امیر خوابیده و خواب می‌بیند: در یک دشت بزرگ و سرسبز می‌دود و یک عالمه مرغ جلوی او هستند! مرغ‌ها فارسی حرف می‌زنند، نقشه می‌کشند، پشت درخت‌ها قایم می‌شوند و با ضربه‌های کارتونی امیر بالا می‌پرند (هیچ مرغی آسیب نمی‌بیند 💛). اما بعد از مدتی... یک خبر عجیب پخش می‌شود: <b>«هشدار! موج عظیمی از سنگ در راه است!»</b> 🪨<br>⏰ بعد از خواب، امیر در <b>تخت خودش، توی خانه</b> بیدار می‌شود؛ می‌تواند خانه را بگردد و دوباره بخوابد — و هر بار یک <b>خواب عجیب و متفاوت</b> می‌بیند! 🥚🌙🍬🔄🍿</div>
   <h2>حالت بازی</h2>
   <div class="modes">
     <div class="mode" data-mode="exact"><b>😴 شبیه‌سازی دقیق خواب</b><small>درست مثل خواب اصلی: امیر فقط خبر موج سنگی را می‌شنود و قبل از رسیدن موج، از خواب بیدار می‌شود!</small></div>
@@ -182,28 +194,21 @@ body.touch #subs{bottom:calc(10px + env(safe-area-inset-bottom));width:min(46vw,
   </div>
 </div></div>
 
-<div id="wake" class="screen hidden"><div class="card">
-  <div class="clock">⏰</div>
-  <h1>از خواب بیدار شدی!</h1>
-  <p style="text-align:center;margin:8px 0">امیر فقط <b>خبر</b> موج سنگی را شنید... و درست قبل از رسیدنش، زنگ ساعت به صدا درآمد. هیچ‌کس هرگز نفهمید آن موج واقعاً چه شکلی بود. 🪨❓</p>
-  <div id="wakeStats"></div>
-  <div class="btns">
-    <button class="btn big" id="btnWakeRestart">🔁 دوباره بخواب</button>
-    <button class="btn blue" id="btnWakeContinue">🌙 ادامه رؤیا (ببین بعدش چی شد)</button>
-    <button class="btn gray" id="btnWakeMenu">🏠 منو</button>
+<div id="journal" class="screen hidden"><div class="card">
+  <h1 style="font-size:30px">📔 دفترچه‌ی خواب‌های امیر</h1>
+  <div class="sub">هر بار که بخوابی، یک خواب عجیب و متفاوت می‌بینی...</div>
+  <div id="journalList" style="margin-top:10px"></div>
+  <div class="btns"><button class="btn green" id="btnJournalClose">✔️ بستن دفترچه</button></div>
+</div></div>
+<div id="sleepMenu" class="screen hidden" style="background:rgba(10,12,30,.55)"><div class="card">
+  <h1 style="font-size:30px">😴 دوباره بخوابی؟</h1>
+  <div class="sub">امیر خمیازه می‌کشد... این بار چه خوابی می‌بیند؟</div>
+  <div class="btns" style="flex-direction:column;align-items:stretch">
+    <button class="btn big" id="btnSleepNew">💭 بخواب و یک خواب عجیبِ جدید ببین</button>
+    <button class="btn blue" id="btnSleepCont">🌙 ادامه‌ی همان خواب</button>
+    <button class="btn gray" id="btnSleepNo">☕ نه، بیدار می‌مونم</button>
   </div>
 </div></div>
-
-<div id="end" class="screen hidden"><div class="card">
-  <h1>🌙 پایان رؤیا</h1>
-  <div id="endStats"></div>
-  <p id="endWake" style="text-align:center;font-size:20px;font-weight:900;margin-top:12px;opacity:0;transition:opacity 1.5s">... و ناگهان ⏰ از خواب بیدار شدی!</p>
-  <div class="btns">
-    <button class="btn big" id="btnEndRestart">🔁 خواب دوباره</button>
-    <button class="btn gray" id="btnEndMenu">🏠 منوی اصلی</button>
-  </div>
-</div></div>
-
 <div id="hud" class="hidden">
   <div class="pill" id="hEsc">🏃 فرار موفق مرغ‌ها: 0</div>
   <div class="pill" id="hKick">🦶 ضربه‌های کارتونی: 0</div>
@@ -222,6 +227,10 @@ body.touch #subs{bottom:calc(10px + env(safe-area-inset-bottom));width:min(46vw,
 <div id="safeArrow" class="hidden"><span class="ar" id="safeAr">⬆</span><div id="safeTxt">تپه امن</div></div>
 <div id="safeMark" class="hidden">⛰️ تپه‌ی امن</div>
 <div id="fade"></div>
+<div id="lidT" class="lid"></div><div id="lidB" class="lid"></div>
+<div id="dreamTitle"></div>
+<div id="houseHud" class="pill hidden"></div>
+<div id="hint" class="hidden"></div>
 
 <div id="touchUI" class="hidden">
   <div id="joy"><div id="knob"></div></div>
@@ -644,7 +653,7 @@ function applyDay(){
   dayK=smoothstep(-0.06,0.22,e);
   if(e>-0.04){ lightDir.copy(sunDir); sun.color.copy(sunLow).lerp(sunHigh,smoothstep(0,0.35,e)); sun.intensity=2.3*smoothstep(-0.04,0.15,e)+0.05; }
   else { lightDir.copy(sunDir).negate(); sun.color.copy(moonCol); sun.intensity=0.5*smoothstep(-0.04,-0.2,e); }
-  hemi.intensity=0.5+0.75*dayK; hemi.color.copy(_top).lerp(_white,0.55);
+  hemi.intensity=0.5+0.75*dayK+(curTheme&&curTheme.nightBoost||0)*(1-dayK); hemi.color.copy(_top).lerp(_white,0.55);
   stars.material.opacity=smoothstep(-0.02,-0.25,e);
   moon.visible=e<0.1;
   if(cloudMat) cloudMat.emissive.copy(_hor).multiplyScalar(0.45);
@@ -743,21 +752,24 @@ const LINES = {
   night:['خوابم میاد...','زززز... قد... ززز','شب بخیر مرغا'],
   bump:['هوی! جلوتو نگاه کن!','ببخشید! عجله داشتم!','مواظب باش!'],
   interact:['سلام امیر... داری گول‌مون می‌زنی؟','کاری نداری؟ مطمئنی؟','نزدیک نشو! بهت اعتماد ندارم!','سلام! خداحافظ!','دونه داری؟ نه؟ پس خداحافظ!'],
-  newsShock:['چی؟! موج سنگی؟!','سنگ؟! موج؟! با هم؟!','وضعیت قرمزه!','امیر رو ول کنید، موج داره میاد!','من هنوز وصیت‌نامه ننوشتم!','ما مرغیم، شنا هم بلد نیستیم!'],
+  newsShock:['چی؟! موج {W}؟!','{N}؟! موج؟! با هم؟!','وضعیت قرمزه!','امیر رو ول کنید، موج داره میاد!','من هنوز وصیت‌نامه ننوشتم!','ما مرغیم، شنا هم بلد نیستیم!'],
   newsPlan:['همه جمع شید! باید برای موج نقشه بکشیم!','آروم باشید! نقشه داریم!','بچه‌ها، باید نقشه بکشیم!'],
-  newsReply:['باید بریم بالای تپه!','سنگ‌ها که شنا بلد نیستن، ما هم نیستیم!','بیاید زیر بال من قایم شید!','امیر هم با ما بیاد؟','من قبلاً موج آب دیده بودم، ولی سنگ؟!'],
-  wavePlan:['همه به سمت تپه‌ی امن! جنوب!','از مسیر موج دور شید!','سنگ‌ها رو ببینید! بدوید!','امیر! این دفعه با ما بدو!'],
-  panic:['موج داره میاد!','تپه! تپه کجاست؟!','فقط بدوید!','سنگ‌ها دارن غلت می‌خورن!','کمک! کمک!'],
+  newsReply:['باید بریم بالای تپه!','{N}ها که شنا بلد نیستن، ما هم نیستیم!','بیاید زیر بال من قایم شید!','امیر هم با ما بیاد؟','من قبلاً موج آب دیده بودم، ولی {N}؟!'],
+  wavePlan:['همه به سمت تپه‌ی امن! جنوب!','از مسیر موج دور شید!','{N}ها رو ببینید! بدوید!','امیر! این دفعه با ما بدو!'],
+  panic:['موج داره میاد!','تپه! تپه کجاست؟!','فقط بدوید!','{N}ها دارن غلت می‌خورن!','کمک! کمک!'],
   safe:['نجات پیدا کردیم!','زنده‌ایم! قدقدااا!','تپه‌ی امن، عاشقتم!','از این بالا منظره‌ش قشنگه!'],
-  swept:['وااای! دارم موج‌سواری می‌کنم!','سنگ‌سواری! ووهو!','منو ببرید پایین!'],
+  swept:['وااای! دارم موج‌سواری می‌کنم!','{N}‌سواری! ووهو!','منو ببرید پایین!'],
   carried:['امیر... تو منو نجات دادی؟!','ببخشید که ازت فرار کردیم!','تو قهرمانی امیر!','بالاتر! بالاتر!'],
   saved:['مرسی امیر! تو بهترینی!','دیگه هیچ‌وقت ازت فرار نمی‌کنم... شاید!'],
   crow:['قوقولی‌قوقو! صبح شد!'],
+  hunt:['بگیریدش!','امیر داره فرار می‌کنه! دنبالش!','امروز نوبت ماست!','دورش کنید!'],
+  peck:['نوک! هاها!','گرفتمت امیر!','تلافی اون همه ضربه!','نوک کوچولو، بی‌درد!'],
 };
 const AMIR_LINES = {
   hello:['سلام مرغا! کاری‌تون ندارم!','بیاید اینجا! فقط می‌خوام بازی کنیم!','چرا فرار می‌کنید؟!','قدقد! (امیر ادای مرغ درمیاره)'],
   miss:['اِ... خطا رفت!','این ضربه حساب نبود!'],
-  news:['چی؟! موج سنگی؟!','موج... از سنگ؟! این دیگه چه خوابیه؟!'],
+  news:['چی؟! موج {W}؟!','موج... از {N}؟! این دیگه چه خوابیه؟!'],
+  pecked:['آخ! چرا من؟!','باشه باشه! تسلیم!','این خواب دیگه خیلی عجیبه!'],
   pick:['بیا بغلم! بریم تپه!','نترس، نجاتت میدم!'],
   surf:['ووووهووو! موج‌سواری!','کمک! نه... صبر کن... باحاله!'],
 };
@@ -789,7 +801,7 @@ const amir = (() => {
   const head=new THREE.Group(); head.position.y=0.88; torso.add(head);
   mesh(new THREE.SphereGeometry(0.23,22,16),M.skin,0,0,0,head).scale.set(1,1.06,1);
   mesh(new THREE.SphereGeometry(0.238,20,12,0,Math.PI*2,0,Math.PI*0.5),M.hair,0,0.02,-0.012,head);
-  mesh(new THREE.SphereGeometry(0.247,20,12,0,Math.PI*2,0,Math.PI*0.36),M.cap,0,0.035,0,head);
+  const capM=mesh(new THREE.SphereGeometry(0.247,20,12,0,Math.PI*2,0,Math.PI*0.36),M.cap,0,0.035,0,head);
   const brim=mesh(new THREE.CylinderGeometry(0.16,0.16,0.025,18),M.cap,0,0.11,0.2,head); brim.scale.set(1,1,1.25); brim.rotation.x=0.18;
   for(const s of [-1,1]){
     mesh(new THREE.SphereGeometry(0.058,14,10),M.white,s*0.085,0.03,0.185,head).scale.z=0.65;
@@ -805,7 +817,7 @@ const amir = (() => {
     const kn=new THREE.Group(); kn.position.y=-0.42; th.add(kn); mesh(new THREE.CapsuleGeometry(0.085,0.26,4,10),M.pants,0,-0.2,0,kn); mesh(new THREE.BoxGeometry(0.15,0.09,0.3),M.shoe,0,-0.43,0.06,kn); return {th,kn}; };
   const L=leg(1), Rl=leg(-1), AL=arm(1), AR=arm(-1);
   scene.add(root);
-  return { root, hips, torso, head, L, R:Rl, AL, AR, phase:0, swing:0 };
+  return { root, hips, torso, head, L, R:Rl, AL, AR, phase:0, swing:0, M, cap:[capM,brim] };
 })();
 
 // ═══════════════════════ وضعیت بازیکن ═══════════════════════
@@ -833,8 +845,8 @@ function animateAmir(dt, time){
   jsm(A.AL.sh.rotation,'x',shLx,k); jsm(A.AR.sh.rotation,'x',shRx,k); jsm(A.AL.sh.rotation,'z',shLz,k); jsm(A.AR.sh.rotation,'z',shRz,k);
   jsm(A.AL.el.rotation,'x',elL,k); jsm(A.AR.el.rotation,'x',elR,k);
   jsm(A.torso.rotation,'x',lean,k); jsm(A.head.rotation,'x',headX,k); A.hips.position.y=0.92+bob;
-  A.root.position.copy(P.pos); A.root.rotation.y=P.yaw;
-  if(P.onGround && sw>0.3){ const sg=Math.sign(Math.sin(A.phase)); if(sg!==P.stepSign){ P.stepSign=sg; AudioSys.step(P.sprinting?0.16:0.1); if(P.sprinting && Math.random()<0.6) dustPuff(P.pos.x,P.pos.y+0.1,P.pos.z,1,0.6); } }
+  A.root.position.copy(P.pos); A.root.rotation.set(0,P.yaw,0);
+  if(P.onGround && sw>0.3 && where==='dream'){ const sg=Math.sign(Math.sin(A.phase)); if(sg!==P.stepSign){ P.stepSign=sg; AudioSys.step(P.sprinting?0.16:0.1); if(P.sprinting && Math.random()<0.6) dustPuff(P.pos.x,P.pos.y+0.1,P.pos.z,1,0.6); } }
 }
 
 // ═══════════════════════ مرغ‌ها: رندر Instanced (چند draw call برای همه‌ی مرغ‌ها) ═══════════════════════
@@ -856,12 +868,12 @@ class Chicken{
     this.name = type==='rooster' ? 'آقا خروسه' : NAMES[(i-1+NAMES.length)%NAMES.length] + (i>NAMES.length?' '+faNum(Math.ceil(i/NAMES.length)):'');
     this.label='🐔 '+this.name+' ('+this.T.title+')';
     this.rooster=type==='rooster';
-    this.scale=this.rooster?1.18:rnd(0.88,1.08)*(type==='tired'?1.08:1);
-    this.pitch=this.rooster?0.8:rnd(0.85,1.3)*(type==='fast'?1.1:1);
-    this.color=new Color(this.rooster?0xb3471d:pick(CH_COLORS));
+    this.scale=(this.rooster?1.18:rnd(0.88,1.08)*(type==='tired'?1.08:1))*(curTheme.chickenScale||1);
+    this.pitch=(this.rooster?0.8:rnd(0.85,1.3)*(type==='fast'?1.1:1))*(curTheme.pitchMul||1)/Math.sqrt(curTheme.chickenScale||1);
+    this.color=new Color(this.rooster&&!curTheme.chickenColors?0xb3471d:pick(curTheme.chickenColors||CH_COLORS));
     this.wingColor=this.rooster?new Color(0x7a2e12):this.color.clone().multiplyScalar(0.88);
     this.tailColor=this.rooster?new Color(0x1f4d48):this.color.clone().multiplyScalar(0.8);
-    const a=Math.random()*6.283, d=rnd(5,30);
+    const a=Math.random()*6.283, d=rnd(5,30)*Math.max(1,Math.sqrt(curTheme.chickenScale||1));
     this.pos=new Vector3(Math.sin(a)*d, 0, -4+Math.cos(a)*d*0.8); this.pos.y=getHeight(this.pos.x,this.pos.z);
     this.vel=new Vector3(); this.yaw=Math.random()*6.283; this.vy=0; this.onGround=true;
     this.state='idle'; this.t=Math.random()*3; this.stamina=1; this.talkCD=rnd(0,4); this.planCD=rnd(5,15); this.boostT=0; this.alertDelay=0;
@@ -965,7 +977,7 @@ function speak(owner,text,opts={}){
   else { const vol=Math.pow(clamp(1-d/65,0,1),1.2); if(text.startsWith('قوقولی')) AudioSys.crow(vol,panOf(owner.pos)); else AudioSys.chicken(text,owner.pitch,vol,panOf(owner.pos),/[!؟]/.test(text)); }
   return true;
 }
-function say(c,cat,opts){ const pool=(c===P?AMIR_LINES:LINES)[cat]; if(!pool) return false; let line=pick(pool); if(line===c.lastLine && pool.length>1) line=pick(pool); const ok=speak(c,line,opts); if(ok) c.lastLine=line; return ok; }
+function say(c,cat,opts){ let pool=(c===P?AMIR_LINES:LINES)[cat]; const tl=c!==P&&curTheme.lines&&curTheme.lines[cat]; if(tl && (!pool||Math.random()<0.6)) pool=tl; if(!pool) return false; let line=pick(pool); if(line===c.lastLine && pool.length>1) line=pick(pool); line=line.replace(/\{W\}/g,curTheme.wW).replace(/\{N\}/g,curTheme.wN); const ok=speak(c,line,opts); if(ok) c.lastLine=line; return ok; }
 function addSub(owner,text){
   if(!settings.subs) return; const box=$('subs'); const el=document.createElement('div');
   el.innerHTML='<span class="'+(owner===P?'a':'n')+'">'+esc(owner===P?'🧑 امیر':'🐔 '+owner.name)+':</span> «'+esc(text)+'»';
@@ -980,7 +992,7 @@ function updateBubbles(){
     if(now>b.until){ b.owner=null; b.el.style.display='none'; continue; }
     const o=b.owner;
     if(o===P && cam.mode===2){ b.el.style.display='none'; continue; }
-    _bv.set(o.pos.x, o.pos.y+(o===P?2.4:0.95*o.scale+(o.anim?o.anim.hop:0)), o.pos.z);
+    _bv.set(o.pos.x, o.pos.y+(o===P?2.4:(o.bubbleH||0.95*o.scale)+(o.anim?o.anim.hop:0)), o.pos.z);
     const dc=_bv.distanceTo(camera.position); _bv.project(camera);
     if(_bv.z>1||Math.abs(_bv.x)>1.15||Math.abs(_bv.y)>1.15){ b.el.style.display='none'; continue; }
     b.el.style.display='block';
@@ -993,7 +1005,7 @@ function updateBubbles(){
 // ═══════════════════════ هوش مصنوعی مرغ‌ها ═══════════════════════
 function setState(c,s){ c.state=s; c.t=0; }
 function makeChickens(n){
-  chickens.length=0;
+  n=Math.min(MAXC,Math.max(30,curTheme.count||n)); chickens.length=0;
   const types=['rooster']; for(let i=1;i<n;i++) types.push(TYPE_PLAN[i-1] || pick(['normal','normal','normal','fast','hider','confused','tired','brave','drama']));
   for(let i=0;i<n;i++) chickens.push(new Chicken(i,types[i]));
   setChickenCount(n); initChickenColors();
@@ -1008,6 +1020,7 @@ function findHideSpot(c){
   return { x:best.x+px/dp*(best.r+0.6), z:best.z+pz/dp*(best.r+0.6), spot:best };
 }
 function react(c){
+  if(curTheme.reverse){ setState(c,'hunt'); if(Math.random()<0.5) say(c,'hunt'); return; }
   if(c.type==='brave'||c.type==='rooster'){ setState(c,'brave'); }
   else if(c.type==='hider' && (c.hide=findHideSpot(c))){ setState(c,'hide'); say(c,'warn'); }
   else { setState(c,'alert'); if(Math.random()<0.55) say(c,'warn'); }
@@ -1057,6 +1070,7 @@ function knock(c,dx,dz,power=1){
 function afterDizzy(c){
   if(phase==='wave'){ if(Math.hypot(c.pos.x-SAFE.x,c.pos.z-SAFE.z)<SAFE.r-2) setState(c,'safe'); else setState(c,'panic'); }
   else if(phase==='after') setState(c,'idle');
+  else if(curTheme.reverse && phase==='chase') setState(c,'hunt');
   else if(phase==='news') setState(c,'newsRun');
   else { setState(c,'flee'); c.boostT=1; }
 }
@@ -1075,7 +1089,7 @@ function updateChickens(dt,time){
     c.t+=dt; c.talkCD-=dt; if(c.planCD>0) c.planCD-=dt; if(c.boostT>0) c.boostT-=dt;
     const dx=c.pos.x-px, dz=c.pos.z-pz, dist=Math.hypot(dx,dz)+1e-4, ax=dx/dist, az=dz/dist; c.dist=dist;
     let mx=0, mz=0, sp=0, physics=true;
-    const base=c.T.speed*settings.chickenSpeed*(night?0.85:1);
+    const base=c.T.speed*settings.chickenSpeed*(night?0.85:1)*(curTheme.speedMul||1)*(c.scale>1.5?1.35:1);
     c.flapT=0; c.pitchT=0; c.rollT=0; c.squashT=0; c.pecking=false; c.legTuck=0; c.eyeT=0; c.face=null;
     const alertR=c.T.alert*(P.sprinting?1.35:1)*(P.onGround?1:1.2);
     switch(c.state){
@@ -1093,6 +1107,7 @@ function updateChickens(dt,time){
       case 'calm': { mx=ax; mz=az; sp=1.6; c.stamina=Math.min(1,c.stamina+dt*0.12); if(c.t>2.5) setState(c,'idle'); if(dist<alertR*0.8) setState(c,'flee'); break; }
       case 'alert': { c.face=Math.atan2(-dx,-dz); c.eyeT=1; c.flapT=0.8; c.pitchT=-0.25; if(c.t<0.05 && c.onGround){ c.vy=3.2; c.onGround=false; } if(c.t>0.5) setState(c,'flee'); break; }
       case 'flee': {
+        if(curTheme.reverse && phase==='chase' && c.scT<=0){ setState(c,'hunt'); break; }
         let fx=ax, fz=az;
         if(c.type==='confused'){ if(c.t>c.zigT){ c.zigT=c.t+rnd(0.35,1.0); c.zigA=rnd(-2.8,2.8); if(Math.random()<0.3) say(c,'confused'); if(Math.random()<0.15) c.spinT=0.7; } const ca=Math.cos(c.zigA), sa=Math.sin(c.zigA); [fx,fz]=[fx*ca-fz*sa, fx*sa+fz*ca]; }
         else { const w=Math.sin(c.t*2.3+c.i)*0.4, ca=Math.cos(w), sa=Math.sin(w); [fx,fz]=[fx*ca-fz*sa, fx*sa+fz*ca]; }
@@ -1138,9 +1153,20 @@ function updateChickens(dt,time){
         if(phase==='chase' && dist<6) L.planAbort=true;
         break; }
       case 'plan': updatePlan(c,dt); break;
+      case 'hunt': { if(phase!=='chase'){ afterDizzy(c); break; }
+        mx=-ax; mz=-az; sp=base*0.8*(0.5+0.5*c.stamina)*(c.boostT>0?1.2:1); c.flapT=1; c.eyeT=0.8; c.pitchT=0.25;
+        c.stamina=Math.max(0,c.stamina-dt*c.T.drain*0.6); if(dist>14) c.stamina=Math.min(1,c.stamina+dt*0.1);
+        if(c.type==='tired' && c.stamina<0.15){ setState(c,'rest'); say(c,'tired',{force:true}); break; }
+        if(Math.random()<dt*0.15) say(c,'hunt');
+        if(dist<0.5+0.3*c.scale && !P.swept && P.bumpCD<=0 && gameState==='playing'){
+          P.vel.x=-ax*7; P.vel.z=-az*7; P.vel.y=5; P.onGround=false; P.bumpCD=0.9; escapes++;
+          AudioSys.boing(1,panOf(c.pos)); featherBurst(c.pos.x,c.pos.y+0.5,c.pos.z,5); say(c,'peck',{force:true}); if(Math.random()<0.4) later(0.7,()=>say(P,'pecked',{force:true})); setState(c,'gloat'); }
+        if(dist>alertR*2.4) setState(c,'idle');
+        break; }
+      case 'gloat': { c.face=Math.atan2(-dx,-dz); c.flapT=1; if(c.onGround && Math.random()<dt*3){ c.vy=2.6; c.onGround=false; } if(c.t>2.2) setState(c, phase==='chase'?'hunt':'idle'); break; }
       case 'knocked': { physics=false; c.flapT=1; c.eyeT=1;
-        c.vy-=20*dt; c.pos.x+=c.vel.x*dt; c.pos.z+=c.vel.z*dt; c.pos.y+=c.vy*dt; c.spin+=c.spinRate*dt; c.anim.roll+=c.rollRate*dt*0.3;
-        collide(c.pos,0.25); c.pos.x=clamp(c.pos.x,-PLAY,PLAY); c.pos.z=clamp(c.pos.z,-PLAY,PLAY);
+        c.vy-=20*G*dt; c.pos.x+=c.vel.x*dt; c.pos.z+=c.vel.z*dt; c.pos.y+=c.vy*dt; c.spin+=c.spinRate*dt; c.anim.roll+=c.rollRate*dt*0.3;
+        collide(c.pos,0.25*c.scale); c.pos.x=clamp(c.pos.x,-PLAY,PLAY); c.pos.z=clamp(c.pos.z,-PLAY,PLAY);
         c.anim.pitch=wrapAng(c.spin);
         const g=getHeight(c.pos.x,c.pos.z);
         if(c.pos.y<=g && c.vy<0){ c.pos.y=g;
@@ -1176,19 +1202,19 @@ function updateChickens(dt,time){
       const tvx=mx*sp, tvz=mz*sp, kk=1-Math.exp(-dt*(c.onGround?7:1.5));
       c.vel.x+=(tvx-c.vel.x)*kk; c.vel.z+=(tvz-c.vel.z)*kk;
       c.pos.x+=c.vel.x*dt; c.pos.z+=c.vel.z*dt;
-      collide(c.pos,0.25);
+      collide(c.pos,0.25*Math.min(c.scale,2));
       if(Math.abs(c.pos.x)>PLAY){ c.pos.x=Math.sign(c.pos.x)*PLAY; c.vel.x*=-0.3; }
       if(Math.abs(c.pos.z)>PLAY){ c.pos.z=Math.sign(c.pos.z)*PLAY; c.vel.z*=-0.3; }
       const g=getHeight(c.pos.x,c.pos.z);
-      if(!c.onGround){ c.vy-=20*dt; c.pos.y+=c.vy*dt; if(c.pos.y<=g){ c.pos.y=g; c.vy=0; c.onGround=true; } } else c.pos.y=g;
+      if(!c.onGround){ c.vy-=20*G*dt; c.pos.y+=c.vy*dt; if(c.pos.y<=g){ c.pos.y=g; c.vy=0; c.onGround=true; } } else c.pos.y=g;
       c.hs=Math.hypot(c.vel.x,c.vel.z);
       if(c.face!==null) c.yaw+=angDiff(c.yaw,c.face)*Math.min(1,dt*8);
       else if(c.hs>0.3) c.yaw+=angDiff(c.yaw,Math.atan2(c.vel.x,c.vel.z))*Math.min(1,dt*10);
       // برخورد کارتونی با امیر (بدون آسیب)
       const pd=Math.hypot(c.pos.x-P.pos.x,c.pos.z-P.pos.z);
-      if(pd<0.65 && c.onGround && !P.swept && c.state!=='carried'){ const ux=(c.pos.x-P.pos.x)/(pd||1), uz=(c.pos.z-P.pos.z)/(pd||1);
-        if(pSpeed>6.5 && gameState==='playing'){ knock(c,ux,uz,0.6); }
-        else { c.pos.x=P.pos.x+ux*0.65; c.pos.z=P.pos.z+uz*0.65; } }
+      const br=0.4+0.25*c.scale; if(pd<br && c.onGround && !P.swept && c.state!=='carried'){ const ux=(c.pos.x-P.pos.x)/(pd||1), uz=(c.pos.z-P.pos.z)/(pd||1);
+        if(pSpeed>6.5 && gameState==='playing' && c.scale<1.6){ knock(c,ux,uz,0.6); }
+        else if(c.scale>=1.6){ P.pos.x-=ux*(br-pd); P.pos.z-=uz*(br-pd); } else { c.pos.x=P.pos.x+ux*br; c.pos.z=P.pos.z+uz*br; } }
     } else c.hs=Math.hypot(c.vel.x,c.vel.z);
     // انیمیشن
     const a=c.anim, k=Math.min(1,dt*8);
@@ -1205,14 +1231,14 @@ function updateChickens(dt,time){
   const n=chickens.length;
   for(let i=0;i<n;i++){ const a=chickens[i]; if(!a.onGround||a.state==='carried'||a.state==='swept') continue;
     for(let j=i+1;j<n;j++){ const b=chickens[j]; if(!b.onGround||b.state==='carried'||b.state==='swept') continue;
-      const dx=b.pos.x-a.pos.x, dz=b.pos.z-a.pos.z, d2=dx*dx+dz*dz; if(d2<0.36 && d2>1e-6){ const d=Math.sqrt(d2), push=(0.6-d)*0.5, ux=dx/d, uz=dz/d;
+      const dx=b.pos.x-a.pos.x, dz=b.pos.z-a.pos.z, d2=dx*dx+dz*dz, sr=(a.scale+b.scale)*0.3; if(d2<sr*sr && d2>1e-6){ const d=Math.sqrt(d2), push=(sr-d)*0.5, ux=dx/d, uz=dz/d;
         a.pos.x-=ux*push; a.pos.z-=uz*push; b.pos.x+=ux*push; b.pos.z+=uz*push;
         if(a.hs>3 && b.hs>3 && Math.random()<0.03) say(b,'bump'); } } }
 }
 
 // ═══════════════════════ موج عظیم سنگی (فانتزی، بدون خشونت) ═══════════════════════
 const WAVE_MAX=2600, WNX=72, WNV=22;
-const wave={ active:false, z:WAVE_START_Z, rise:0, speed:0, H:0, t:0, stopped:false, crumbleT:0, count:900, sizeK:1, ended:false };
+const wave={ sx:[1,0.85,1.1], active:false, z:WAVE_START_Z, rise:0, speed:0, H:0, t:0, stopped:false, crumbleT:0, count:900, sizeK:1, ended:false };
 const wr={ u:new Float32Array(WAVE_MAX), v:new Float32Array(WAVE_MAX), s:new Float32Array(WAVE_MAX), ax:new Float32Array(WAVE_MAX*3), rs:new Float32Array(WAVE_MAX), ph:new Float32Array(WAVE_MAX), off:new Float32Array(WAVE_MAX),
   cp:new Float32Array(WAVE_MAX*3), cv:new Float32Array(WAVE_MAX*3), settled:new Uint8Array(WAVE_MAX) };
 let waveRocks, waveBody;
@@ -1227,7 +1253,7 @@ function buildWave(){
   scene.add(waveRocks);
   const g=new THREE.PlaneGeometry(1,1,WNX-1,WNV-1); const uv=g.attributes.uv; for(let i=0;i<uv.count;i++) uv.setXY(i,uv.getX(i)*30,uv.getY(i)*4);
   const t2=rockTex.clone(); t2.needsUpdate=true;
-  waveBody=new THREE.Mesh(g,lam(0x8d8378,{flatShading:true,map:t2,side:THREE.DoubleSide,fog:false}));
+  waveBodyTex=t2; waveBody=new THREE.Mesh(g,lam(0x8d8378,{flatShading:true,map:t2,side:THREE.DoubleSide,fog:false}));
   waveBody.frustumCulled=false; waveBody.visible=false; waveBody.castShadow=true; scene.add(waveBody);
 }
 const PROF=[0,0];
@@ -1247,12 +1273,12 @@ function startWave(){
   initWaveRocks(); waveRocks.visible=true; waveBody.visible=true; flagGroup.visible=true;
   $('hWave').classList.remove('hidden'); $('hSafe').classList.remove('hidden'); $('safeArrow').classList.remove('hidden');
   $('banner').classList.remove('hidden'); $('banner').classList.add('small');
-  toast('🪨 موج سنگی در شمال ظاهر شد!<br>⛰️ به «تپه‌ی امن» در جنوب فرار کن! (مرغ خسته را با 👋 بردار)',5);
+  toast(curTheme.icon+' موج '+curTheme.wW+' در شمال ظاهر شد!<br>⛰️ به «تپه‌ی امن» در جنوب فرار کن! (مرغ خسته را با 👋 بردار)',5);
   later(1.2,()=>say(P,'news',{force:true}));
 }
 function crumbleWave(){
   wave.stopped=true; wave.crumbleT=0; AudioSys.crash(); AudioSys.setRumble(0.25); later(3,()=>AudioSys.setRumble(0));
-  toast('💥 موج سنگی درست پای تپه فروریخت!',3.5);
+  toast('💥 موج '+curTheme.wW+' درست پای تپه فروریخت!',3.5);
   for(let i=0;i<wave.count;i++){ wr.cv[i*3]=rnd(-2,2); wr.cv[i*3+1]=rnd(-1,6); wr.cv[i*3+2]=rnd(3,13); wr.settled[i]=0; }
   for(let k=0;k<40;k++) dustPuff(P.pos.x+rnd(-60,60),getHeight(P.pos.x,wave.z)+2,wave.z+rnd(0,10),2,6,0,4,2);
   for(const c of chickens) if(c.state==='swept'){ c.onGround=false; knock(c,0,1,1.05); c.pos.y+=1; }
@@ -1282,7 +1308,7 @@ function updateWave(dt,time){
         wr.ph[i]+=wr.rs[i]*dt*2; }
       x=wr.cp[i*3]; y=wr.cp[i*3+1]; zz=wr.cp[i*3+2];
     }
-    _v3.set(wr.ax[i*3],wr.ax[i*3+1],wr.ax[i*3+2]); _q4.setFromAxisAngle(_v3,wr.ph[i]); _v3.set(x,y,zz); _s3.set(s,s*0.85,s*1.1); _m4.compose(_v3,_q4,_s3); waveRocks.setMatrixAt(i,_m4);
+    _v3.set(wr.ax[i*3],wr.ax[i*3+1],wr.ax[i*3+2]); _q4.setFromAxisAngle(_v3,wr.ph[i]); _v3.set(x,y,zz); _s3.set(s*wave.sx[0],s*wave.sx[1],s*wave.sx[2]); _m4.compose(_v3,_q4,_s3); waveRocks.setMatrixAt(i,_m4);
   }
   waveRocks.count=n; waveRocks.instanceMatrix.needsUpdate=true;
   // بدنه‌ی موج
@@ -1310,7 +1336,7 @@ const keys={}; const pressed={jump:false,kick:false,interact:false};
 let touchSprint=false;
 const joy={id:null,ox:0,oy:0,x:0,y:0};
 function updatePlayer(dt,time){
-  P.talkCD-=dt;
+  P.talkCD-=dt; if(P.bumpCD>0) P.bumpCD-=dt; const inH=where==='house';
   if(P.swept){ P.pos.z=wave.z+P.sweptOff; P.pos.y=waveSurfaceY(P.pos.x)+0.2+Math.abs(Math.sin(time*3))*0.3; P.vel.set(0,0,wave.speed); P.yaw=Math.PI*0.5+Math.sin(time*1.5)*0.4; P.onGround=true; pressed.jump=pressed.kick=pressed.interact=false; return; }
   let mx=0, mz=0;
   if(keys.KeyW||keys.ArrowUp) mz+=1; if(keys.KeyS||keys.ArrowDown) mz-=1; if(keys.KeyD||keys.ArrowRight) mx+=1; if(keys.KeyA||keys.ArrowLeft) mx-=1;
@@ -1321,14 +1347,14 @@ function updatePlayer(dt,time){
   const wantSprint=(keys.ShiftLeft||keys.ShiftRight||touchSprint) && m>0.1;
   P.sprinting=wantSprint && P.stamina>0.05;
   P.stamina=clamp(P.stamina+(P.sprinting?-0.16:0.22)*dt,0,1);
-  let maxSp=(P.sprinting?10.5:6.4)*(P.carry?0.85:1); if(P.kickT>=0) maxSp*=0.35;
+  let maxSp=(P.sprinting?10.5:6.4)*(P.carry?0.85:1)*(inH?0.55:1); if(P.kickT>=0) maxSp*=0.35;
   const tvx=wx*maxSp*m, tvz=wz*maxSp*m, k=1-Math.exp(-dt*(P.onGround?10:3));
   P.vel.x+=(tvx-P.vel.x)*k; P.vel.z+=(tvz-P.vel.z)*k;
   P.pos.x+=P.vel.x*dt; P.pos.z+=P.vel.z*dt;
-  collide(P.pos,0.38); P.pos.x=clamp(P.pos.x,-PLAY,PLAY); P.pos.z=clamp(P.pos.z,-PLAY,PLAY);
-  const g=getHeight(P.pos.x,P.pos.z);
+  if(inH) houseCollide(P.pos,0.3); else { collide(P.pos,0.38); P.pos.x=clamp(P.pos.x,-PLAY,PLAY); P.pos.z=clamp(P.pos.z,-PLAY,PLAY); }
+  const g=inH?0:getHeight(P.pos.x,P.pos.z);
   if(P.onGround){ P.pos.y=g; if(pressed.jump){ P.vel.y=8.2; P.onGround=false; AudioSys.jump(); } }
-  else { P.vel.y-=24*dt; P.pos.y+=P.vel.y*dt; if(P.pos.y<=g){ P.pos.y=g; P.vel.y=0; P.onGround=true; AudioSys.land(); dustPuff(P.pos.x,g+0.1,P.pos.z,6,0.9); } }
+  else { P.vel.y-=24*G*dt; P.pos.y+=P.vel.y*dt; if(inH && P.pos.y>0.85){ P.pos.y=0.85; P.vel.y=Math.min(P.vel.y,0); } if(P.pos.y<=g){ P.pos.y=g; P.vel.y=0; P.onGround=true; AudioSys.land(); if(!inH) dustPuff(P.pos.x,g+0.1,P.pos.z,6,0.9); } }
   if(cam.mode===2) P.yaw=cam.yaw;
   else if(Math.hypot(P.vel.x,P.vel.z)>0.4) P.yaw+=angDiff(P.yaw,Math.atan2(P.vel.x,P.vel.z))*Math.min(1,dt*12);
   if(pressed.kick && P.kickT<0){ P.kickT=0; AudioSys.whoosh(); P.kickHit=false; }
@@ -1337,16 +1363,18 @@ function updatePlayer(dt,time){
   if(pressed.interact) doInteract();
   pressed.jump=pressed.kick=pressed.interact=false;
   // تحویل مرغ در تپه‌ی امن
-  if(P.carry && Math.hypot(P.pos.x-SAFE.x,P.pos.z-SAFE.z)<SAFE.r-2){ const c=P.carry; P.carry=null; c.pos.set(P.pos.x+Math.sin(P.yaw)*0.8,P.pos.y,P.pos.z+Math.cos(P.yaw)*0.8); setState(c,'safe'); c.rescued=true; rescues++; say(c,'saved',{force:true}); featherBurst(c.pos.x,c.pos.y+0.5,c.pos.z,8); AudioSys.pop(); }
+  if(!inH && P.carry && Math.hypot(P.pos.x-SAFE.x,P.pos.z-SAFE.z)<SAFE.r-2){ const c=P.carry; P.carry=null; c.pos.set(P.pos.x+Math.sin(P.yaw)*0.8,P.pos.y,P.pos.z+Math.cos(P.yaw)*0.8); setState(c,'safe'); c.rescued=true; rescues++; say(c,'saved',{force:true}); featherBurst(c.pos.x,c.pos.y+0.5,c.pos.z,8); AudioSys.pop(); }
 }
 function doKick(){
+  if(where==='house') return houseKick();
   const fx=Math.sin(P.yaw), fz=Math.cos(P.yaw); let hit=0;
   for(const c of chickens){ if(['carried','swept'].includes(c.state)) continue; if(c.state==='knocked' && c.pos.y-getHeight(c.pos.x,c.pos.z)>1.2) continue;
-    const dx=c.pos.x-P.pos.x, dz=c.pos.z-P.pos.z, d=Math.hypot(dx,dz); if(d>2.4) continue; const dot=(dx*fx+dz*fz)/(d||1);
-    if(dot>0.3 || d<0.9){ const ux=fx*0.7+dx/(d||1)*0.3, uz=fz*0.7+dz/(d||1)*0.3, ul=Math.hypot(ux,uz); knock(c,ux/ul,uz/ul,1); hit++; } }
+    const dx=c.pos.x-P.pos.x, dz=c.pos.z-P.pos.z, d=Math.hypot(dx,dz); if(d>1.9+0.5*c.scale) continue; const dot=(dx*fx+dz*fz)/(d||1);
+    if(dot>0.3 || d<0.5+0.4*c.scale){ const ux=fx*0.7+dx/(d||1)*0.3, uz=fz*0.7+dz/(d||1)*0.3, ul=Math.hypot(ux,uz); knock(c,ux/ul,uz/ul,c.scale>1.6?0.75:1); hit++; } }
   if(hit){ kicks+=hit; } else if(Math.random()<0.25) say(P,'miss');
 }
 function doInteract(){
+  if(where==='house'){ if(H.near) H.near.fn(); else { P.waveT=0; speak(P,pick(['کسی خونه نیست؟','سلام خونه‌ی عزیز!','مرغ‌ها؟ ...نه، این‌جا خونه‌ست.']),{force:true}); } return; }
   if(P.carry){ const c=P.carry; P.carry=null; c.pos.set(P.pos.x+Math.sin(P.yaw)*0.9,P.pos.y,P.pos.z+Math.cos(P.yaw)*0.9); c.onGround=true; afterDizzy(c); return; }
   let best=null, bd=1e9; for(const c of chickens){ if(['swept','carried'].includes(c.state)) continue; const d=Math.hypot(c.pos.x-P.pos.x,c.pos.z-P.pos.z); if(d<bd){ bd=d; best=c; } }
   if(phase==='wave' && best && bd<2.6 && best.state!=='safe'){ P.carry=best; setState(best,'carried'); best.leader=null; say(P,'pick',{force:true}); later(0.9,()=>say(best,'carried',{force:true})); AudioSys.pop(); return; }
@@ -1369,30 +1397,320 @@ function triggerNews(){
 }
 function wakeUp(){
   if(gameState!=='playing') return; gameState='waking';
-  $('fade').classList.add('on'); AudioSys.setRumble(0.9);
-  setTimeout(()=>{ AudioSys.setRumble(0); gameState='wake'; showOnly('wake'); hideGameUI();
-    $('wakeStats').innerHTML=statsHTML(false); AudioSys.alarmClock(); }, 2600);
-}
-function continueDream(){
-  $('wake').classList.add('hidden'); $('fade').classList.add('out'); $('fade').classList.remove('on'); setTimeout(()=>$('fade').classList.remove('out'),1000); showGameUI(); gameState='playing'; runMode='continue';
-  startWave();
-}
-function statsHTML(end){
-  const saved=chickens.filter(c=>c.state==='safe'||Math.hypot(c.pos.x-SAFE.x,c.pos.z-SAFE.z)<SAFE.r).length;
-  const amirSafe=Math.hypot(P.pos.x-SAFE.x,P.pos.z-SAFE.z)<SAFE.r+2;
-  let h='';
-  if(end){ h+=`<div class="stat">🐔 مرغ‌های در امان<b>${faNum(saved)} از ${faNum(chickens.length)}</b></div>`;
-    h+=`<div class="stat">🦸 مرغ‌هایی که امیر بغل کرد و نجات داد<b>${faNum(rescues)}</b></div>`;
-    h+=`<div class="stat">🧑 وضعیت امیر<b>${P.surfed?'🏄 روی موج سنگ‌سواری کرد!':(amirSafe?'⛰️ به تپه‌ی امن رسید':'😅 یه جای امن پیدا کرد... تقریباً')}</b></div>`; }
-  h+=`<div class="stat">🏃 فرارهای موفق مرغ‌ها<b>${faNum(escapes)}</b></div>`;
-  h+=`<div class="stat">🦶 ضربه‌های کارتونی (بی‌آزار!)<b>${faNum(kicks)}</b></div>`;
-  h+=`<div class="stat">⏱️ مدت خواب<b>${faNum(Math.floor(runTime/60))}:${faNum(String(Math.floor(runTime%60)).padStart(2,'0'))}</b></div>`;
-  return h;
+  $('fade').classList.add('on'); AudioSys.setRumble(0.9); recordDream('woke');
+  setTimeout(()=>{ AudioSys.setRumble(0); enterHouse(journal[journal.length-1]); }, 2600);
 }
 function endDream(){
-  if(gameState!=='playing') return; gameState='end'; phase='after';
-  $('endStats').innerHTML=statsHTML(true); showOnly('end'); hideGameUI(); $('endWake').style.opacity=0;
-  setTimeout(()=>{ $('endWake').style.opacity=1; AudioSys.alarmClock(); },2200);
+  if(gameState!=='playing') return; gameState='waking'; phase='after';
+  const e=recordDream('wave'); $('fade').classList.add('on');
+  setTimeout(()=>enterHouse(e),2600);
+}
+
+
+// ═══════════════════════ خواب‌های متفاوت و عجیب ═══════════════════════
+const THEMES=[
+  { id:'stone', icon:'🪨', title:'مرغ‌ها و موج سنگی', wave:'rock', wW:'سنگی', wN:'سنگ', time:8.5 },
+  { id:'giant', icon:'🥚', title:'مرغ‌های غول‌پیکر و موج تخم‌مرغ', wave:'egg', wW:'تخم‌مرغی', wN:'تخم‌مرغ', chickenScale:3, time:16.8,
+    lines:{ idle:['من خیلی بزرگم یا تو خیلی کوچیکی امیر؟','از این بالا امیر شبیه مورچه‌ست!'], warn:['یه امیر کوچولو داره میاد! وای چه بامزه!','مواظب باشید لهش نکنید! ولی فرار کنید!'], flee:['چرا ما غول‌ها از یه امیر کوچولو فرار می‌کنیم؟!','من با این هیکل از امیر می‌ترسم!'] } },
+  { id:'moon', icon:'🌙', title:'شب بی‌وزن و موج بالش', wave:'pillow', wW:'بالشی', wN:'بالش', gravity:0.33, time:23.2, nightBoost:0.9,
+    pal:{ n0:0x1d0d45, n1:0x52307f }, ground:{ grassA:0x4a6fb0, grassB:0x7d95e0, dark:0x2c3f80, dry:0xb0b8ff, dirt:0x9585c8, edge:0x3c4f90 }, grass:[0x24306b,0x9fb4ff],
+    fol:[0.62,0.78,0.4,0.65,0.35,0.55], pine:[0.68,0.75,0.35,0.5,0.25,0.35], chickenColors:[0xffffff,0xe6dcff,0xcdf0ff,0xffe0f2], cloud:0xd9c8ff,
+    lines:{ idle:['چرا من دارم شناور میشم؟!','این‌جا جاذبه تعطیله!','بالش! بالش نرم!'], kicked:['تا ماه رفتم و برگشتم!','من فضانورد شدم!','هنوز دارم میرم بالا...'] } },
+  { id:'candy', icon:'🍬', title:'سرزمین آب‌نباتی و موج ژله', wave:'jelly', wW:'ژله‌ای', wN:'ژله', time:11,
+    pal:{ d0:0x9b7dff, d1:0xffd6f0, t0:0xb070ff, t1:0xffa0c8 }, ground:{ grassA:0xff9ec7, grassB:0xffc8e2, dark:0xdc6fa5, dry:0xfff0a8, dirt:0x9fe3ff, edge:0xe080b0 }, grass:[0xd8569a,0xffd0ea],
+    fol:[0.78,1.02,0.6,0.85,0.62,0.75], pine:[0.42,0.52,0.5,0.7,0.6,0.72], chickenColors:[0xffffff,0xffd1e8,0xd1f0ff,0xfff3b0,0xe0d0ff], cloud:0xffe0f0,
+    lines:{ idle:['این چمن‌ها مزه‌ی آدامس میدن!','درخت‌ها از پشمک ساخته شدن!','من الان یه آب‌نبات خوردم... اون تخم خودم بود؟!'] } },
+  { id:'reverse', icon:'🔄', title:'دنیای برعکس: مرغ‌ها دنبال امیرن!', wave:'melon', wW:'هندوانه‌ای', wN:'هندوانه', reverse:true, time:13 },
+  { id:'chicks', icon:'🍿', title:'هجوم شصت جوجه‌ی زرد و موج پاپ‌کورن', wave:'popcorn', wW:'پاپ‌کورنی', wN:'پاپ‌کورن', chickenScale:0.55, count:60, pitchMul:1.6, speedMul:1.15, time:9.5,
+    chickenColors:[0xffe14d,0xffd21f,0xfff07a,0xffe680], lines:{ idle:['جیک جیک!','مامانم کجاست؟','من هنوز بلد نیستم قدقد کنم!'], warn:['جیییک! امیر!','جیک جیک! خطر!'] } },
+];
+const TWISTS=[ null, null, { name:'جاذبه‌ی کم 🎈', gravity:0.6 }, { name:'مرغ‌های پرانرژی ⚡', speedMul:1.35 }, { name:'غروب نارنجی 🌇', time:17.9 }, { name:'نیمه‌شب پرستاره 🌌', time:0.6, nightBoost:0.7 } ];
+let curTheme=THEMES[0], dreamNo=0, themeBag=[], journal=[], G=1, lastTheme=null;
+const BASE_C={}, BASE_PAL={}; for(const k in C) BASE_C[k]=C[k].clone(); for(const k in PAL) BASE_PAL[k]=PAL[k].clone();
+function nextTheme(){
+  if(dreamNo===0) return THEMES[0];
+  if(!themeBag.length){ themeBag=THEMES.slice(); for(let i=themeBag.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [themeBag[i],themeBag[j]]=[themeBag[j],themeBag[i]]; } }
+  let t=themeBag.pop(); if(lastTheme && t.id===lastTheme.id && themeBag.length){ themeBag.unshift(t); t=themeBag.pop(); }
+  const tw=pick(TWISTS); const out=Object.assign({},t); out.base=t;
+  if(tw){ out.twist=tw.name; if(tw.gravity) out.gravity=(t.gravity||1)*tw.gravity; if(tw.speedMul) out.speedMul=(t.speedMul||1)*tw.speedMul; if(tw.time!==undefined) out.time=tw.time; if(tw.nightBoost) out.nightBoost=Math.max(t.nightBoost||0,tw.nightBoost); }
+  return out;
+}
+// موج‌های مختلف: سنگ، تخم‌مرغ، بالش، هندوانه، ژله، پاپ‌کورن
+const WAVE_KINDS={}; let waveBodyTex=null;
+function buildWaveKinds(){
+  const stripe=makeCanvasTex(128,(g,s)=>{ g.fillStyle='#3da34a'; g.fillRect(0,0,s,s); g.fillStyle='#145a22'; for(let i=0;i<8;i++){ const x=i*s/8; g.beginPath(); g.moveTo(x,0); for(let y=0;y<=s;y+=8) g.lineTo(x+Math.sin(y*0.15)*4+6,y); for(let y=s;y>=0;y-=8) g.lineTo(x+Math.sin(y*0.15)*4,y); g.fill(); } });
+  const pop=[]; for(let i=0;i<4;i++) pop.push(new THREE.IcosahedronGeometry(rnd(0.45,0.62),0).translate(rnd(-0.35,0.35),rnd(-0.3,0.3),rnd(-0.35,0.35)));
+  WAVE_KINDS.rock={ geo:rockGeo, mat:waveRocks.material, body:{color:0x8d8378,map:true}, cols:()=>{ const g=rnd(0.35,0.62); return _c3.setRGB(g*1.05,g,g*0.9,THREE.SRGBColorSpace); }, sx:[1,0.85,1.1] };
+  WAVE_KINDS.egg={ geo:new THREE.SphereGeometry(1,14,10), mat:lam(0xffffff,{fog:false}), body:{color:0xf3e6c8}, cols:()=>_c3.set(pick([0xfff8ec,0xf6e2c0,0xe8c9a0,0xffffff])), sx:[0.8,1.05,0.8] };
+  WAVE_KINDS.pillow={ geo:new THREE.SphereGeometry(1,12,8), mat:lam(0xffffff,{fog:false}), body:{color:0xdfe8f7}, cols:()=>_c3.set(pick([0xffffff,0xd6e6ff,0xffd6ec,0xfff3c4,0xd9ffe3])), sx:[1.35,0.45,0.95] };
+  WAVE_KINDS.melon={ geo:new THREE.SphereGeometry(1,16,12), mat:lam(0xffffff,{map:stripe,fog:false}), body:{color:0x2f7a35}, cols:()=>_c3.set(pick([0xffffff,0xd8ffd0,0xc8f0b8])), sx:[1.2,1,1] };
+  WAVE_KINDS.jelly={ geo:new THREE.IcosahedronGeometry(1,2), mat:lam(0xffffff,{transparent:true,opacity:0.82,emissive:0x331122,fog:false}), body:{color:0xff4f8b,transparent:true}, cols:()=>_c3.set(pick([0xff4f8b,0xff8fb1,0xb05cff,0x6bff9e,0xffd23f])), sx:[1,0.9,1] };
+  WAVE_KINDS.popcorn={ geo:mergeGeos(pop), mat:lam(0xffffff,{flatShading:true,fog:false}), body:{color:0xf5e3a1}, cols:()=>_c3.set(pick([0xfffbe8,0xfff2b8,0xffe58a,0xffffff])), sx:[1,1,1] };
+}
+function setWaveKind(k){
+  const W=WAVE_KINDS[k]||WAVE_KINDS.rock; waveRocks.geometry=W.geo; waveRocks.material=W.mat;
+  for(let i=0;i<WAVE_MAX;i++) waveRocks.setColorAt(i,W.cols()); waveRocks.instanceColor.needsUpdate=true;
+  const bm=waveBody.material; bm.color.set(W.body.color); bm.map=W.body.map?waveBodyTex:null; bm.transparent=!!W.body.transparent; bm.opacity=W.body.transparent?0.85:1; bm.needsUpdate=true; wave.sx=W.sx;
+}
+function applyTheme(t){
+  for(const k in BASE_C) C[k].copy(t.ground&&t.ground[k]!==undefined?_c3.set(t.ground[k]):BASE_C[k]);
+  for(const k in BASE_PAL) PAL[k].copy(t.pal&&t.pal[k]!==undefined?_c3.set(t.pal[k]):BASE_PAL[k]);
+  const gc=grassGeo.attributes.color, a=new Color(t.grass?t.grass[0]:0x2f6b1f), b=new Color(t.grass?t.grass[1]:0xa8d65a), m=a.clone().lerp(b,0.55);
+  [a,a,m,m,b].forEach((c,i)=>gc.setXYZ(i,c.r,c.g,c.b)); gc.needsUpdate=true;
+  const fh=t.fol||[0.22,0.31,0.45,0.6,0.3,0.42], ph=t.pine||[0.34,0.4,0.4,0.55,0.2,0.29], r2=mulberry32(dreamNo*31+7);
+  const hsl=h=>_c3.setHSL(lerp(h[0],h[1],r2())%1,lerp(h[2],h[3],r2()),lerp(h[4],h[5],r2()),THREE.SRGBColorSpace);
+  let ri=0, pi=0; treeData.forEach(tr=>{ if(tr.type===0) roundMesh.setColorAt(ri++,hsl(fh)); else pineMesh.setColorAt(pi++,hsl(ph)); });
+  bushData.forEach((b,i)=>bushMesh.setColorAt(i,hsl([fh[0],fh[1],fh[2],fh[3],fh[4]*0.85,fh[5]*0.85])));
+  for(const mm of [roundMesh,pineMesh,bushMesh]) mm.instanceColor.needsUpdate=true;
+  if(curQ>=0) buildTerrain(QUALITY[curQ].seg); renderMinimapBg();
+  G=t.gravity||1; if(cloudMat) cloudMat.color.set(t.cloud||0xffffff);
+  setWaveKind(t.wave);
+  $('banner').querySelector('.big').textContent='«هشدار! موج عظیمی از '+t.wN+' در راه است!»';
+  $('banner').querySelector('.tick span').textContent='⚠️ خبرگزاری مرغستان: یک موج عظیم '+t.wW+' به سمت دشت در حرکت است • به همه‌ی مرغ‌ها و امیرها توصیه می‌شود به ارتفاعات پناه ببرند • تپه‌ی امن در جنوب دشت است • لطفاً هول نکنید... خب باشه، هول کنید! ⚠️';
+}
+function startDream(theme,opts={}){
+  exitHouse();
+  if(!opts.same){ dreamNo++; lastTheme=theme.base||theme; }
+  curTheme=theme; applyTheme(theme);
+  restartGame();
+  const dt=$('dreamTitle'); dt.innerHTML='💭 خواب شماره‌ی '+faNum(dreamNo)+(opts.same?' (ادامه)':'')+'<b>'+theme.icon+' '+esc(theme.title)+'</b>'+(theme.twist?'<small>+ '+esc(theme.twist)+'</small>':'');
+  dt.classList.remove('show'); void dt.offsetWidth; dt.classList.add('show');
+  if(opts.continueWave){ runMode='continue'; later(2,()=>triggerNews()); }
+}
+function newGame(){ dreamNo=0; journal=[]; themeBag=[]; lastTheme=null; startDream(nextTheme()); }
+
+// ═══════════════════════ خانه‌ی امیر: جایی که از خواب بیدار می‌شوی ═══════════════════════
+let where='dream';
+const houseScene=new THREE.Scene();
+const houseCols=[], houseWalls=[], houseInter=[];
+const H_IN={minx:-5.88,maxx:6.88,minz:-2.38,maxz:2.38};
+const H={ built:false, cine:false, t:0, ev:{}, ringing:false, ringT:0, ringTime:0, near:null, info:null, tvOn:false };
+let clockGrp, tvMat, tvTex, plush, outsideChicken, sky2, lump;
+function hbox(w,h,d,x,y,z,mat,opt={}){
+  const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat); m.position.set(x,y,z); m.castShadow=opt.cast!==false; m.receiveShadow=true; (opt.parent||houseScene).add(m);
+  const bb={minx:x-w/2,maxx:x+w/2,miny:y-h/2,maxy:y+h/2,minz:z-d/2,maxz:z+d/2};
+  if(opt.wall){ houseWalls.push(bb); if(bb.miny<1.5) houseCols.push(bb); } else if(opt.col) houseCols.push(bb);
+  return m;
+}
+function canvasTex(w,h,draw,rep=[1,1]){ const c=document.createElement('canvas'); c.width=w; c.height=h; draw(c.getContext('2d'),w,h); const t=new THREE.CanvasTexture(c); t.colorSpace=THREE.SRGBColorSpace; t.wrapS=t.wrapT=THREE.RepeatWrapping; t.repeat.set(rep[0],rep[1]); t.anisotropy=Math.min(8,maxAniso); return t; }
+function makeChickenGroup(col,s=1){
+  const g=new THREE.Group(), bm=new THREE.MeshLambertMaterial({color:col,map:featherTex});
+  const add=(par,geo,mat,x,y,z,sx,sy,sz,rx=0)=>{ const m=new THREE.Mesh(geo,mat); m.position.set(x,y,z); m.scale.set(sx,sy,sz); m.rotation.x=rx; m.castShadow=true; par.add(m); return m; };
+  add(g,sphereGeo,bm,0,0.38,0,0.2,0.18,0.26); add(g,sphereGeo,bm,0,0.5,-0.22,0.11,0.16,0.06,-0.7);
+  const head=new THREE.Group(); head.position.set(0,0.62,0.2); g.add(head);
+  add(head,sphereGeo,bm,0,0,0,0.12,0.125,0.13); add(head,beakGeo,chMat.beak,0,-0.01,0.125,1,1,1); add(head,combGeo,chMat.red,0,0.115,0,1,1.2,1); add(head,sphereLo,chMat.red,0,-0.075,0.085,0.03,0.045,0.03);
+  for(const sd of [-1,1]){ add(head,sphereLo,chMat.eyeW,sd*0.068,0.03,0.085,0.038,0.038,0.038); add(head,sphereLo,chMat.pupil,sd*0.079,0.032,0.112,0.019,0.019,0.019);
+    const w=add(g,wingGeo,bm,sd*0.17,0.47,0,0.05,0.16,0.19); w.rotation.z=sd*0.15; add(g,legGeo,chMat.leg,sd*0.075,0.24,0.02,1,1,1); }
+  g.scale.setScalar(s); g.userData.head=head; return g;
+}
+function buildHouse(){
+  if(H.built) return; H.built=true;
+  // بافت‌ها
+  const wood=canvasTex(256,256,(g,w,h)=>{ for(let i=0;i<8;i++){ const v=150+Math.random()*40|0; g.fillStyle=`rgb(${v+40},${v},${v-50})`; g.fillRect(0,i*h/8,w,h/8); g.fillStyle='rgba(60,30,10,0.35)'; g.fillRect(0,i*h/8,w,2); g.fillRect((Math.random()*w)|0,i*h/8,2,h/8);
+    for(let k=0;k<30;k++){ g.fillStyle='rgba(90,50,20,0.12)'; g.fillRect(Math.random()*w,i*h/8+Math.random()*h/8,20+Math.random()*60,1); } } },[3,1.2]);
+  const paper=(base,dot)=>canvasTex(128,128,(g,w,h)=>{ g.fillStyle=base; g.fillRect(0,0,w,h); g.fillStyle=dot; for(let y=0;y<4;y++) for(let x=0;x<4;x++){ g.beginPath(); g.arc(x*32+16+(y%2)*16,y*32+16,3,0,7); g.fill(); } },[6,2]);
+  const blanketT=canvasTex(128,128,(g,w,h)=>{ const cs=['#ff8fab','#ffd166','#8ecae6','#b5e48c']; for(let y=0;y<4;y++) for(let x=0;x<4;x++){ g.fillStyle=cs[(x+y)%4]; g.fillRect(x*32,y*32,32,32); g.strokeStyle='rgba(255,255,255,.7)'; g.setLineDash([4,3]); g.strokeRect(x*32+3,y*32+3,26,26); } },[2,2]);
+  const posterT=canvasTex(256,320,(g,w,h)=>{ g.fillStyle='#fff3c4'; g.fillRect(0,0,w,h); g.fillStyle='#e76f51'; g.fillRect(0,0,w,46); g.fillStyle='#fff'; g.font='bold 26px Tahoma'; g.textAlign='center'; g.fillText('قهرمان دو میدانی',w/2,32);
+    g.font='150px serif'; g.fillText('🐔',w/2,215); g.fillStyle='#264653'; g.font='bold 22px Tahoma'; g.fillText('مرغ‌ها دوستان ما هستند',w/2,290); });
+  const clockT=canvasTex(128,128,(g,w,h)=>{ g.fillStyle='#fff'; g.beginPath(); g.arc(64,64,60,0,7); g.fill(); g.strokeStyle='#c1121f'; g.lineWidth=8; g.stroke(); g.fillStyle='#222'; g.font='bold 16px Tahoma'; g.textAlign='center'; g.textBaseline='middle';
+    for(let i=1;i<=12;i++){ const a=i/12*Math.PI*2; g.fillText(String(i),64+Math.sin(a)*44,64-Math.cos(a)*44); } g.lineWidth=5; g.beginPath(); g.moveTo(64,64); g.lineTo(64+Math.sin(7.5/12*6.283)*26,64-Math.cos(7.5/12*6.283)*26); g.stroke(); g.lineWidth=3; g.beginPath(); g.moveTo(64,64); g.lineTo(64,22); g.stroke(); });
+  tvTex=canvasTex(256,144,()=>{});
+  const M={ floor:lam(0xffffff,{map:wood}), wallB:lam(0xffffff,{map:paper('#cfe7ff','#a9cdf2')}), wallL:lam(0xffffff,{map:paper('#fff1d6','#f3d9a8')}), ceil:lam(0xfbfaf5), trim:lam(0xffffff), woodD:lam(0x8b5a2b), woodL:lam(0xc8925a), white:lam(0xffffff), sofa:lam(0x2a9d8f), red:lam(0xe63946), black:lam(0x1b1b1b), steel:lam(0xdfe6ec), glass:new THREE.MeshBasicMaterial({color:0xcfe9ff,transparent:true,opacity:0.12,depthWrite:false}) };
+  // کف و سقف
+  const floor=new THREE.Mesh(new THREE.PlaneGeometry(13,5),M.floor); floor.rotation.x=-Math.PI/2; floor.position.set(0.5,0,0); floor.receiveShadow=true; houseScene.add(floor);
+  hbox(13.4,0.1,5.4,0.5,2.85,0,M.ceil);
+  // دیوارها (با سوراخ پنجره و در)
+  hbox(13.4,2.8,0.2,0.5,1.4,2.5,M.wallB,{wall:true});
+  hbox(0.2,2.8,5.2,-6,1.4,0,M.wallB,{wall:true});
+  hbox(0.2,2.8,2.1,7,1.4,-1.55,M.wallL,{wall:true}); hbox(0.2,2.8,2.1,7,1.4,1.55,M.wallL,{wall:true}); hbox(0.2,0.7,1.0,7,2.45,0,M.wallL,{wall:true});
+  const nz=-2.5; [[-6.1,-4],[-2.4,4.6],[6.2,7.1]].forEach(([a,b])=>hbox(b-a,2.8,0.2,(a+b)/2,1.4,nz,a<0&&b<0?M.wallB:M.wallL,{wall:true}));
+  [[-4,-2.4,M.wallB],[4.6,6.2,M.wallL]].forEach(([a,b,mt])=>{ hbox(b-a,0.9,0.2,(a+b)/2,0.45,nz,mt,{wall:true}); hbox(b-a,0.7,0.2,(a+b)/2,2.45,nz,mt,{wall:true});
+    const gl=new THREE.Mesh(new THREE.PlaneGeometry(b-a,1.2),M.glass); gl.position.set((a+b)/2,1.5,nz); houseScene.add(gl);
+    hbox(b-a+0.1,0.07,0.28,(a+b)/2,0.9,nz,M.trim,{cast:false}); hbox(b-a+0.1,0.07,0.24,(a+b)/2,2.1,nz,M.trim,{cast:false}); hbox(0.06,1.2,0.24,(a+b)/2,1.5,nz,M.trim); });
+  hbox(0.2,2.8,1.9,0,1.4,-1.55,M.wallB,{wall:true}); hbox(0.2,2.8,1.9,0,1.4,1.55,M.wallB,{wall:true}); hbox(0.2,0.7,1.2,0,2.45,0,M.wallB,{wall:true});
+  // پرده‌ها
+  [-4.15,-2.25].forEach(x=>{ const c=new THREE.Mesh(new THREE.PlaneGeometry(0.45,1.6,1,6),lam(0xffb703,{side:THREE.DoubleSide})); c.position.set(x,1.55,-2.36); houseScene.add(c); });
+  // در ورودی
+  hbox(0.08,2.1,1.0,6.88,1.05,0,M.woodD); const knob=new THREE.Mesh(new THREE.SphereGeometry(0.045,10,8),lam(0xffd166)); knob.position.set(6.82,1.0,0.35); houseScene.add(knob);
+  // ── اتاق خواب ──
+  hbox(1.5,0.35,2.2,-4.7,0.22,1.35,M.woodD,{col:true}); hbox(1.4,0.22,2.05,-4.7,0.5,1.38,M.white);
+  hbox(1.6,1.15,0.12,-4.7,0.58,2.42,M.woodD);
+  const pillow=new THREE.Mesh(new THREE.SphereGeometry(1,16,10),M.white); pillow.scale.set(0.52,0.12,0.25); pillow.position.set(-4.7,0.7,2.05); pillow.castShadow=true; houseScene.add(pillow);
+  hbox(1.48,0.1,1.45,-4.7,0.66,0.95,lam(0xffffff,{map:blanketT}));
+  lump=new THREE.Mesh(new THREE.CapsuleGeometry(0.28,1.0,4,10),lam(0xffffff,{map:blanketT})); lump.rotation.x=Math.PI/2; lump.position.set(-4.7,0.72,1.1); lump.scale.set(1,1,0.6); houseScene.add(lump);
+  hbox(0.55,0.55,0.5,-3.55,0.275,2.15,M.woodL,{col:true});
+  clockGrp=new THREE.Group(); clockGrp.position.set(-3.55,0.55,2.12);
+  const face=new THREE.Mesh(new THREE.CylinderGeometry(0.11,0.11,0.06,20),[lam(0xc1121f),lam(0xffffff,{map:clockT}),lam(0xc1121f)]); face.rotation.x=Math.PI/2; face.rotation.y=Math.PI; face.position.y=0.15;
+  // جهت صفحه به سمت اتاق
+  face.rotation.set(Math.PI/2,0,0); face.rotation.z=Math.PI; clockGrp.add(face);
+  for(const sd of [-1,1]){ const b=new THREE.Mesh(new THREE.SphereGeometry(0.05,10,8,0,Math.PI*2,0,Math.PI/2),lam(0xc1121f)); b.position.set(sd*0.07,0.25,0); b.rotation.z=-sd*0.5; clockGrp.add(b); const l=new THREE.Mesh(new THREE.CylinderGeometry(0.012,0.012,0.06,6),M.black); l.position.set(sd*0.06,0.03,0); clockGrp.add(l); }
+  clockGrp.rotation.y=Math.PI; houseScene.add(clockGrp);
+  hbox(0.6,2.1,1.2,-5.6,1.05,-1.5,M.woodL,{col:true}); hbox(0.02,1.9,0.02,-5.29,1.05,-1.5,M.woodD,{cast:false});
+  [-1.25,-1.75].forEach(z=>{ const k=new THREE.Mesh(new THREE.SphereGeometry(0.03,8,6),M.woodD); k.position.set(-5.28,1.1,z); houseScene.add(k); });
+  hbox(1.2,0.05,0.6,-1.3,0.75,-2.1,M.woodL,{col:true}); [[-1.85,-2.35],[-0.75,-2.35],[-1.85,-1.85],[-0.75,-1.85]].forEach(([x,z])=>hbox(0.05,0.75,0.05,x,0.375,z,M.woodD));
+  hbox(0.45,0.05,0.45,-1.3,0.45,-1.45,M.red,{col:true}); hbox(0.45,0.5,0.05,-1.3,0.7,-1.24,M.red);
+  hbox(0.32,0.05,0.24,-1.45,0.8,-2.05,lam(0x7b2cbf)); hbox(0.3,0.012,0.22,-1.45,0.83,-2.05,lam(0xfff3c4),{cast:false});
+  const lampB=new THREE.Mesh(new THREE.CylinderGeometry(0.02,0.06,0.35,8),M.black); lampB.position.set(-0.9,0.95,-2.25); houseScene.add(lampB);
+  const lampS=new THREE.Mesh(new THREE.ConeGeometry(0.12,0.14,12,1,true),lam(0xffd166,{emissive:0x664400,side:THREE.DoubleSide})); lampS.position.set(-0.9,1.15,-2.25); houseScene.add(lampS);
+  const rug=new THREE.Mesh(new THREE.CircleGeometry(1.1,32),lam(0xe76f51)); rug.rotation.x=-Math.PI/2; rug.position.set(-2.7,0.006,0.2); rug.receiveShadow=true; houseScene.add(rug);
+  const rug2=new THREE.Mesh(new THREE.RingGeometry(0.75,0.9,32),lam(0xffd166)); rug2.rotation.x=-Math.PI/2; rug2.position.set(-2.7,0.008,0.2); houseScene.add(rug2);
+  const poster=new THREE.Mesh(new THREE.PlaneGeometry(0.9,1.12),lam(0xffffff,{map:posterT})); poster.rotation.y=Math.PI/2; poster.position.set(-5.88,1.75,0.45); houseScene.add(poster);
+  plush={ g:makeChickenGroup(0xfff4e0,0.55), vel:new Vector3(), fly:false, spin:0 }; plush.g.position.set(-4.25,0.7,1.85); plush.g.rotation.y=-2.3; houseScene.add(plush.g);
+  // ── پذیرایی و آشپزخانه ──
+  hbox(2.0,0.45,0.85,3.0,0.225,2.0,M.sofa,{col:true}); hbox(2.0,0.65,0.2,3.0,0.65,2.38,M.sofa); hbox(0.2,0.6,0.85,2.0,0.4,2.0,M.sofa); hbox(0.2,0.6,0.85,4.0,0.4,2.0,M.sofa);
+  [[2.55,lam(0xffd166)],[3.45,lam(0xef476f)]].forEach(([x,mt])=>{ const c=new THREE.Mesh(new THREE.BoxGeometry(0.45,0.4,0.15),mt); c.position.set(x,0.68,2.2); c.rotation.x=-0.25; c.castShadow=true; houseScene.add(c); });
+  hbox(1.0,0.06,0.55,3.0,0.4,0.8,M.woodL,{col:true}); [[2.6,0.6],[3.4,0.6],[2.6,1.0],[3.4,1.0]].forEach(([x,z])=>hbox(0.05,0.4,0.05,x,0.2,z,M.woodD));
+  hbox(1.6,0.5,0.45,2.6,0.25,-2.2,M.woodD,{col:true}); hbox(1.4,0.82,0.08,2.6,1.0,-2.32,M.black);
+  tvMat=new THREE.MeshLambertMaterial({color:0x111111,emissive:0x000000}); const scr=new THREE.Mesh(new THREE.PlaneGeometry(1.3,0.72),tvMat); scr.position.set(2.6,1.0,-2.275); houseScene.add(scr);
+  hbox(0.75,1.8,0.7,6.45,0.9,1.98,M.steel,{col:true}); hbox(0.04,0.5,0.04,6.08,1.2,1.7,M.black,{cast:false});
+  hbox(1.6,0.9,0.6,5.15,0.45,2.15,M.woodL,{col:true}); hbox(1.64,0.05,0.64,5.15,0.92,2.15,lam(0xeeeeee));
+  const pan=new THREE.Mesh(new THREE.CylinderGeometry(0.18,0.16,0.05,18),M.black); pan.position.set(5.0,0.97,2.1); houseScene.add(pan);
+  hbox(0.3,0.03,0.04,5.32,0.97,2.1,M.black,{cast:false});
+  const table=new THREE.Mesh(new THREE.CylinderGeometry(0.6,0.6,0.05,24),M.woodL); table.position.set(5.0,0.75,-1.2); table.castShadow=true; houseScene.add(table);
+  const tleg=new THREE.Mesh(new THREE.CylinderGeometry(0.06,0.2,0.75,10),M.woodD); tleg.position.set(5.0,0.37,-1.2); houseScene.add(tleg); houseCols.push({minx:4.45,maxx:5.55,minz:-1.75,maxz:-0.65});
+  const bowl=new THREE.Mesh(new THREE.SphereGeometry(0.16,14,8,0,Math.PI*2,Math.PI/2,Math.PI/2),lam(0x8ecae6,{side:THREE.DoubleSide})); bowl.position.set(5,0.93,-1.2); houseScene.add(bowl);
+  [0xff595e,0xffca3a,0x8ac926].forEach((c,i)=>{ const f=new THREE.Mesh(new THREE.SphereGeometry(0.06,10,8),lam(c)); f.position.set(5+Math.cos(i*2)*0.06,0.86,-1.2+Math.sin(i*2)*0.06); houseScene.add(f); });
+  const pot=new THREE.Mesh(new THREE.CylinderGeometry(0.2,0.15,0.4,12),lam(0xbc6c25)); pot.position.set(0.5,0.2,2.15); houseScene.add(pot); houseCols.push({minx:0.28,maxx:0.72,minz:1.93,maxz:2.38});
+  const leaves=new THREE.Mesh(new THREE.IcosahedronGeometry(0.38,1),lam(0x52b788,{flatShading:true})); leaves.position.set(0.5,0.72,2.15); leaves.castShadow=true; houseScene.add(leaves);
+  // نور
+  houseScene.add(new THREE.HemisphereLight(0xfff4e6,0x8a6a50,0.85));
+  [[-2.8,0.3],[3.5,0.2]].forEach(([x,z])=>{ const cord=new THREE.Mesh(new THREE.CylinderGeometry(0.01,0.01,0.35,4),M.black); cord.position.set(x,2.65,z); houseScene.add(cord);
+    const sh=new THREE.Mesh(new THREE.ConeGeometry(0.25,0.22,16,1,true),lam(0xffffff,{side:THREE.DoubleSide,emissive:0x444444})); sh.position.set(x,2.4,z); houseScene.add(sh);
+    const bulb=new THREE.Mesh(new THREE.SphereGeometry(0.07,10,8),new THREE.MeshBasicMaterial({color:0xfff2c0})); bulb.position.set(x,2.3,z); houseScene.add(bulb);
+    const pl=new THREE.PointLight(0xffe2b0,4,9,1.6); pl.position.set(x,2.2,z); houseScene.add(pl); });
+  const hs=new THREE.DirectionalLight(0xfff1d6,2.6); hs.position.set(-1.5,9,-11); hs.target.position.set(-1,0,0); hs.castShadow=true;
+  const sc=hs.shadow.camera; sc.left=-9; sc.right=9; sc.top=6; sc.bottom=-6; sc.near=1; sc.far=30; hs.shadow.mapSize.set(1024,1024); hs.shadow.bias=-0.0008; hs.shadow.normalBias=0.03;
+  houseScene.add(hs,hs.target);
+  // بیرون خانه (از پنجره دیده می‌شود)
+  const yard=new THREE.Mesh(new THREE.PlaneGeometry(160,160),lam(0x6dbb45)); yard.rotation.x=-Math.PI/2; yard.position.y=-0.03; yard.receiveShadow=true; houseScene.add(yard);
+  for(let i=0;i<14;i++){ const x=rnd(-30,30), z=rnd(-40,-9); const tr=new THREE.Mesh(new THREE.CylinderGeometry(0.15,0.25,2.4,6),lam(0x7a5230)); tr.position.set(x,1.2,z);
+    const fo=new THREE.Mesh(new THREE.IcosahedronGeometry(rnd(1.2,1.9),1),lam(0x4f9d3a,{flatShading:true})); fo.position.set(x,3,z); houseScene.add(tr,fo); }
+  for(let x=-14;x<=14;x+=2){ hbox(0.12,1.0,0.12,x,0.5,-8,M.woodL,{cast:false}); } hbox(28,0.08,0.06,0,0.75,-8,M.woodL,{cast:false});
+  outsideChicken=makeChickenGroup(0xffffff,1.15); outsideChicken.position.set(-3.3,0,-5.4); houseScene.add(outsideChicken);
+  outsideChicken.pos=outsideChicken.position; outsideChicken.bubbleH=1.25; outsideChicken.label='🐔 مرغ همسایه'; outsideChicken.name='مرغ همسایه'; outsideChicken.scale1=1.15; outsideChicken.pitch=1; outsideChicken.talkCD=0;
+  sky2=new THREE.Mesh(sky.geometry,sky.material); sky2.frustumCulled=false; houseScene.add(sky2);
+  // نقاط تعامل
+  houseInter.push(
+    { x:-3.55,z:1.75,r:1.25, label:()=>H.ringing?'⏰ خاموش کردن ساعت زنگ‌دار':'⏰ ساعت', fn:()=>{ if(H.ringing){ H.ringing=false; AudioSys.pop(); speak(P,pick(['ساکت! بیدار شدم دیگه!','هیسسس... گوشم کر شد!','خب خب... خاموشت کردم!']),{force:true}); } else speak(P,'ساعت هفت و نیمه... امروز که تعطیله!',{force:true}); } },
+    { x:-3.85,z:0.9,r:1.15, label:()=>'😴 دوباره بخواب (خواب عجیب بعدی)', fn:()=>openSleepMenu() },
+    { x:-1.4,z:-1.65,r:1.15, label:()=>'📔 دفترچه‌ی خواب‌ها', fn:()=>openJournal() },
+    { x:-3.2,z:-1.95,r:1.2, label:()=>'🪟 نگاه به بیرون', fn:()=>{ speak(P,'اون مرغه چرا داره از پنجره نگام می‌کنه؟!',{force:true}); later(1.6,()=>{ speak(outsideChicken,pick(['امیر... ما هنوز یادمونه! 👀','قد... قد... دیشب خوش گذشت؟','بعدی نوبت ماست که خوابتو ببینیم!']),{force:true}); H.chHop=0.6; }); } },
+    { x:2.6,z:-1.55,r:1.3, label:()=>H.tvOn?'📺 خاموش کردن تلویزیون':'📺 روشن کردن تلویزیون', fn:()=>toggleTV() },
+    { x:5.95,z:1.45,r:1.1, label:()=>'🧊 یخچال', fn:()=>speak(P,pick(['تخم‌مرغ؟! نه... بعد از اون خواب، عمراً!','یه عالمه تخم‌مرغ... دارن نگام می‌کنن؟!']),{force:true}) },
+    { x:5.0,z:1.6,r:0.9, label:()=>'🍳 ماهیتابه', fn:()=>speak(P,'امروز صبحونه نیمرو نمی‌خوریم. نون و پنیر بهتره!',{force:true}) },
+    { x:6.3,z:0,r:1.2, label:()=>'🚪 در خانه', fn:()=>speak(P,pick(['با لباس خواب برم بیرون؟ مرغ‌ها مسخره‌م می‌کنن!','نه... بیرون ممکنه هنوز موج '+(H.info?H.info.theme.wN:'سنگ')+' باشه!']),{force:true}) },
+    { x:3.0,z:1.3,r:1.0, label:()=>'🛋️ مبل', fn:()=>speak(P,'این مبل هم راحته، ولی خواب‌های عجیب فقط توی تخت میان!',{force:true}) },
+    { x:-5.3,z:0.5,r:1.0, label:()=>'🖼️ پوستر مرغ', fn:()=>speak(P,'«مرغ‌ها دوستان ما هستند»... قبول دارم! ولی چرا فرار می‌کنن؟',{force:true}) }
+  );
+}
+function drawTV(){
+  const c=tvTex.image, g=c.getContext('2d'), w=c.width, h=c.height, t=H.info?H.info.theme:THEMES[0];
+  g.fillStyle='#14213d'; g.fillRect(0,0,w,h); g.fillStyle='#c1121f'; g.fillRect(0,0,w,30); g.fillStyle='#fff'; g.font='bold 17px Tahoma'; g.textAlign='center'; g.fillText('📺 اخبار صبحگاهی',w/2,21);
+  g.font='bold 15px Tahoma'; g.fillText('امروز هیچ موج '+t.wW+'ی در راه نیست!',w/2,66); g.fillText('هوا آفتابی • مرغ‌ها آرام هستند ☀️',w/2,94);
+  g.fillStyle='#ffd166'; g.fillRect(0,h-28,w,28); g.fillStyle='#300'; g.font='bold 13px Tahoma'; g.fillText('خبر فوری: امیر از خواب بیدار شد 🐔',w/2,h-9);
+  tvTex.needsUpdate=true;
+}
+function toggleTV(){ H.tvOn=!H.tvOn; if(H.tvOn){ drawTV(); tvMat.color.set(0xffffff); tvMat.emissive.set(0xffffff); tvMat.emissiveMap=tvTex; tvMat.map=tvTex; AudioSys.news && AudioSys.tone(AudioSys.ctx?AudioSys.ctx.currentTime:0,0.2,880,880,'triangle',0.2,AudioSys.master);
+    later(1.2,()=>speak(P,'خب... خبری از موج '+(H.info?H.info.theme.wN:'سنگ')+' نیست. خیالم راحت شد!',{force:true})); }
+  else { tvMat.color.set(0x111111); tvMat.emissive.set(0x000000); tvMat.emissiveMap=null; tvMat.map=null; } tvMat.needsUpdate=true; }
+function houseCollide(p,r){ for(const c of houseCols){ const cx=clamp(p.x,c.minx,c.maxx), cz=clamp(p.z,c.minz,c.maxz), dx=p.x-cx, dz=p.z-cz, d2=dx*dx+dz*dz;
+  if(d2<r*r){ if(d2>1e-8){ const d=Math.sqrt(d2); p.x=cx+dx/d*r; p.z=cz+dz/d*r; } else { const o=[p.x-c.minx,c.maxx-p.x,p.z-c.minz,c.maxz-p.z], m=Math.min(...o), i=o.indexOf(m); if(i===0) p.x=c.minx-r; else if(i===1) p.x=c.maxx+r; else if(i===2) p.z=c.minz-r; else p.z=c.maxz+r; } } }
+  p.x=clamp(p.x,H_IN.minx+r,H_IN.maxx-r); p.z=clamp(p.z,H_IN.minz+r,H_IN.maxz-r); }
+function inWall(x,y,z,m){ for(const w of houseWalls) if(x>w.minx-m&&x<w.maxx+m&&y>w.miny-m&&y<w.maxy+m&&z>w.minz-m&&z<w.maxz+m) return true; return false; }
+const lidT=()=>$('lidT'), lidB=()=>$('lidB');
+function lids(open,dur){ for(const [el,s] of [[lidT(),-1],[lidB(),1]]){ el.style.transition=`transform ${dur}s ease-in-out`; el.style.transform=`translateY(${s*open*100}%)`; } }
+function setPajamas(on){ const M=amir.M; if(on){ M.shirt.map=pjTex; M.shirt.color.set(0xffffff); M.pants.map=pjTex; M.pants.color.set(0xdde7ff); } else { M.shirt.map=null; M.shirt.color.set(0x2f80ed); M.pants.map=null; M.pants.color.set(0x2d3a5a); } M.shirt.needsUpdate=M.pants.needsUpdate=true; amir.cap.forEach(m=>m.visible=!on); }
+const pjTex=makeCanvasTex(64,(g,s)=>{ g.fillStyle='#bfd7ff'; g.fillRect(0,0,s,s); g.fillStyle='#ffffff'; for(let i=0;i<4;i++) g.fillRect(i*16,0,7,s); g.fillStyle='#ffd166'; g.font='14px serif'; g.fillText('★',20,40); },2);
+function enterHouse(info){
+  buildHouse(); timers.length=0; where='house'; H.info=info; H.cine=true; H.t=0; H.ev={}; H.ringing=false; H.ringTime=0; H.near=null; H.tvOn=false; tvMat.emissive.set(0); tvMat.emissiveMap=null; tvMat.map=null; tvMat.color.set(0x111111); tvMat.needsUpdate=true;
+  hideGameUI(); showOnly(null); $('fade').classList.remove('on','out'); lids(0,0);
+  houseScene.add(amir.root); amir.root.visible=false; lump.visible=true; setPajamas(true); G=1;
+  plush.g.position.set(-4.25,0.7,1.85); plush.g.rotation.set(0,-2.3,0); plush.fly=false;
+  P.pos.set(-3.45,0,0.75); P.vel.set(0,0,0); P.yaw=Math.PI*0.5; P.onGround=true; P.kickT=-1; P.waveT=-1; P.carry=null; P.swept=false; P.stamina=1;
+  dayTime=7.6; applyDay(); AudioSys.setRumble(0); cam.shake=0;
+  gameState='playing';
+}
+function exitHouse(){ if(where!=='house') return; where='dream'; scene.add(amir.root); amir.root.visible=true; setPajamas(false); lids(1,0); ['houseHud','hint'].forEach(i=>$(i).classList.add('hidden')); H.ringing=false; }
+const _ca=new Vector3(), _cb=new Vector3(), _la=new Vector3(), _lb=new Vector3();
+function updateCine(dt,time){
+  const t=H.t, e=H.ev, info=H.info||{theme:THEMES[0],ending:'woke'};
+  if(!e.ring && t>0.5){ e.ring=true; H.ringing=true; H.ringT=0; }
+  if(!e.l1 && t>1.0){ e.l1=1; lids(0.3,0.5); }
+  if(!e.l2 && t>1.7){ e.l2=1; lids(0.06,0.25); }
+  if(!e.l3 && t>2.2){ e.l3=1; lids(1,0.9); }
+  if(!e.s1 && t>2.7){ e.s1=1; speak(P, info.ending==='woke' ? pick(['هااا؟! موج '+info.theme.wN+'؟! ...کجام؟!','وای! موج '+info.theme.wW+'! ...آهان، این‌جا اتاق خودمه!']) : pick(['وای! من همین الان روی موج '+info.theme.wN+' بودم؟!','چی شد؟! '+faNum(info.saved||0)+' تا مرغ... تپه‌ی امن... آهان، اتاقمه!']),{force:true}); }
+  if(!e.s2 && t>5.4){ e.s2=1; speak(P, pick(['آخیش... فقط یه خواب بود! 😅','چه خواب عجیب غریبی! باید توی دفترچه‌م بنویسم.','دیگه شب‌ها پیتزا نمی‌خورم!']),{force:true}); }
+  const k=smoothstep(3.4,5.0,t);
+  _ca.set(-4.7,0.98,1.92); _cb.set(-4.15,1.32,1.05); _la.set(-4.6,2.9,0.9); _lb.set(-1.5,1.0,-0.6);
+  camera.position.lerpVectors(_ca,_cb,k); camera.position.y+=Math.sin(time*1.7)*0.01; _la.lerp(_lb,k); camera.lookAt(_la);
+  P.pos.set(-4.7,0,1.9);
+  if(!e.l4 && t>6.5){ e.l4=1; lids(0,0.22); }
+  if(!e.go && t>6.8){ e.go=1; H.cine=false; lids(1,0.4); lump.visible=false; amir.root.visible=true;
+    P.pos.set(-3.45,0,0.75); P.yaw=Math.PI*0.5; cam.mode=cam.mode===1?1:0; cam.yaw=Math.PI*0.5; cam.pitch=0.28; cam.target.set(P.pos.x,1.5,P.pos.z);
+    $('houseHud').classList.remove('hidden'); $('houseHud').textContent='🏠 خانه‌ی امیر • صبح ☀️ • 💭 خواب‌ها: '+faNum(journal.length);
+    $('topBtns').classList.remove('hidden'); if(usingTouch) $('touchUI').classList.remove('hidden');
+    toast('🏠 بیدار شدی! خونه رو بگرد<br>⏰ ساعت رو خاموش کن • 📔 دفترچه‌ی خواب‌ها • 😴 برو سراغ تخت تا یه خواب عجیب دیگه ببینی',6); }
+}
+function updateHouseInteract(){
+  let best=null, bd=1e9; for(const it of houseInter){ const d=Math.hypot(P.pos.x-it.x,P.pos.z-it.z); if(d<it.r && d<bd){ bd=d; best=it; } }
+  H.near=best; const el=$('hint');
+  if(best && gameState==='playing'){ el.classList.remove('hidden'); el.textContent=(usingTouch?'👋 ':'👋 E: ')+best.label(); } else el.classList.add('hidden');
+}
+function houseKick(){
+  const fx=Math.sin(P.yaw), fz=Math.cos(P.yaw), p=plush.g.position, dx=p.x-P.pos.x, dz=p.z-P.pos.z, d=Math.hypot(dx,dz);
+  if(d<1.7 && (dx*fx+dz*fz)/(d||1)>0.2){ plush.fly=true; plush.vel.set(fx*5+rnd(-1,1),5.5,fz*5+rnd(-1,1)); plush.spin=rnd(8,14); AudioSys.boing(1,0); featherBurst(p.x,p.y+0.2,p.z,6); speak(P,pick(['ببخشید عروسک‌مرغ! عادت کردم!','پرواز کن عروسک!']),{force:true}); kicks++; }
+  else if(Math.random()<0.35) speak(P,pick(['این‌جا که مرغی نیست...','آخ! پام خورد به هوا!']),{force:true});
+}
+function updatePlush(dt){
+  if(!plush.fly) return; const p=plush.g.position; plush.vel.y-=9.8*dt; p.addScaledVector(plush.vel,dt); plush.g.rotation.x+=plush.spin*dt;
+  if(p.x<H_IN.minx+0.2||p.x>H_IN.maxx-0.2){ plush.vel.x*=-0.6; p.x=clamp(p.x,H_IN.minx+0.2,H_IN.maxx-0.2); }
+  if(p.z<H_IN.minz+0.2||p.z>H_IN.maxz-0.2){ plush.vel.z*=-0.6; p.z=clamp(p.z,H_IN.minz+0.2,H_IN.maxz-0.2); }
+  if(Math.abs(p.x)<0.15 && Math.abs(p.z)>0.6){ plush.vel.x*=-0.6; p.x=Math.sign(p.x||1)*0.16; }
+  if(p.y>2.5){ p.y=2.5; plush.vel.y=-Math.abs(plush.vel.y)*0.5; }
+  const onBed=p.x>-5.45&&p.x<-3.95&&p.z>0.25&&p.z<2.45, floorY=onBed?0.6:0;
+  if(p.y<floorY){ p.y=floorY; if(Math.abs(plush.vel.y)>1.5){ plush.vel.y*=-0.4; plush.vel.x*=0.6; plush.vel.z*=0.6; } else { plush.fly=false; plush.g.rotation.x=0; plush.g.rotation.z=0; } }
+}
+function houseFrame(dt,time){
+  if(gameState==='playing'){
+    gameTime+=dt; H.t+=dt; updateTimers(dt);
+    if(H.cine) updateCine(dt,time); else { updatePlayer(dt,time); updateHouseInteract(); }
+    if(H.ringing){ H.ringT-=dt; H.ringTime+=dt; if(H.ringT<=0){ H.ringT=1.0; AudioSys.alarmShort(); } if(H.ringTime>25){ H.ringing=false; speak(P,'خودش خسته شد و خاموش شد!',{force:true}); } }
+    updatePlush(dt); updateFeathers(dt,time); AudioSys.ambient(dt);
+  }
+  clockGrp.rotation.z = H.ringing ? Math.sin(time*70)*0.18 : 0; clockGrp.position.y = 0.55+(H.ringing?Math.abs(Math.sin(time*35))*0.02:0);
+  const oc=outsideChicken; H.chHop=Math.max(0,(H.chHop||0)-dt); oc.position.y=H.chHop>0?Math.abs(Math.sin(H.chHop*12))*0.25:0;
+  oc.rotation.y=Math.atan2(P.pos.x-oc.position.x,P.pos.z-oc.position.z); oc.userData.head.rotation.x=Math.max(0,Math.sin(time*0.9))>0.95?0.8:Math.sin(time*2)*0.08;
+  if(!H.cine){ animateAmir(dt,time); updateCamera(dt,time); }
+  sky2.position.copy(camera.position);
+  updateBubbles();
+  HUD.sta.style.width=(P.stamina*100).toFixed(0)+'%';
+  renderer.render(houseScene,camera);
+}
+function openJournal(){
+  gameState='overlay';
+  const L=$('journalList'); L.innerHTML = journal.length ? journal.map(j=>`<div class="stat" style="display:block"><b>💭 خواب ${faNum(j.no)}: ${j.theme.icon} ${esc(j.theme.title)}</b>${j.theme.twist?' <small>+ '+esc(j.theme.twist)+'</small>':''}<br>`+
+    (j.ending==='woke' ? `⏰ درست قبل از رسیدن موج ${esc(j.theme.wN)} بیدار شدی. موج را هرگز ندیدی!` : `🌙 موج ${esc(j.theme.wN)} را دیدی • 🐔 ${faNum(j.saved)} از ${faNum(j.total)} مرغ در امان ماندند${j.rescues?' • 🦸 '+faNum(j.rescues)+' مرغ را خودت نجات دادی':''}${j.surfed?' • 🏄 موج‌سواری کردی!':''}`)+
+    `<br><small>🦶 ضربه‌ها: ${faNum(j.kicks)} • ${j.theme.reverse?'🐔 نوک‌ها':'🏃 فرارهای موفق'}: ${faNum(j.escapes)}</small></div>`).join('') : '<p>هنوز هیچ خوابی ننوشته‌ای!</p>';
+  showOnly('journal');
+}
+function openSleepMenu(){
+  gameState='overlay'; const last=journal[journal.length-1];
+  $('btnSleepCont').classList.toggle('hidden',!(last && last.ending==='woke'));
+  if(last) $('btnSleepCont').textContent='🌙 ادامه‌ی همان خواب («'+last.theme.title+'») — ببین بعدش چی شد';
+  showOnly('sleepMenu');
+}
+function closeOverlay(){ showOnly(null); gameState='playing'; }
+function goToSleep(cb){
+  showOnly(null); gameState='overlay'; $('hint').classList.add('hidden'); H.ringing=false;
+  speak(P,pick(['خب... یه چرت دیگه... زززز','شب بخیر خونه... زززز','این دفعه خواب خوب ببینم... زززز']),{force:true});
+  lids(0,1.6); setTimeout(()=>{ $('fade').classList.add('on'); setTimeout(()=>{ cb(); $('fade').classList.add('out'); $('fade').classList.remove('on'); setTimeout(()=>$('fade').classList.remove('out'),1000); },700); },1700);
+}
+AudioSys.alarmShort=function(){ if(!this.ok) return; let t=this.ctx.currentTime+0.02; for(let i=0;i<8;i++){ this.tone(t,0.045,2200,2200,'square',0.15,this.master,0.003); t+=0.06; } };
+function recordDream(ending){
+  const saved=chickens.filter(c=>c.state==='safe'||Math.hypot(c.pos.x-SAFE.x,c.pos.z-SAFE.z)<SAFE.r).length;
+  const e={ no:dreamNo, theme:curTheme, ending, saved, total:chickens.length, kicks, escapes, rescues, surfed:!!P.surfed };
+  const last=journal[journal.length-1]; if(last && last.no===dreamNo) journal[journal.length-1]=e; else journal.push(e);
+  return e;
 }
 
 // ═══════════════════════ دوربین: سوم‌شخص نزدیک / دور / اول‌شخص ═══════════════════════
@@ -1403,6 +1721,14 @@ const _tg=new Vector3(), _look=new Vector3();
 function updateCamera(dt,time){
   if(gameState==='menu'||gameState==='loading'){ cam.yaw+=dt*0.07; _tg.set(0,getHeight(0,8)+2,8); const d=26;
     camera.position.set(_tg.x-Math.sin(cam.yaw)*d,_tg.y+9,_tg.z-Math.cos(cam.yaw)*d); camera.lookAt(_tg); return; }
+  if(where==='house'){ amir.head.visible=cam.mode!==2;
+    if(cam.mode<2){ cam.pitch=clamp(cam.pitch,-0.2,1.1); _tg.set(P.pos.x,P.pos.y+1.45,P.pos.z); cam.target.lerp(_tg,1-Math.exp(-dt*14));
+      const d=(cam.mode===0?2.8:4.2)*Math.min(cam.zoom,1.4), dx=-Math.sin(cam.yaw)*Math.cos(cam.pitch), dy=Math.sin(cam.pitch), dz=-Math.cos(cam.yaw)*Math.cos(cam.pitch); let best=d;
+      for(let st=0.15;st<=d;st+=0.08){ const x=cam.target.x+dx*st, y=cam.target.y+dy*st, z=cam.target.z+dz*st; if(inWall(x,y,z,0.15)||y>2.62||y<0.2||x<H_IN.minx+0.1||x>H_IN.maxx-0.1||z<H_IN.minz+0.1||z>H_IN.maxz-0.1){ best=Math.max(0.25,st-0.1); break; } }
+      camera.position.set(cam.target.x+dx*best,cam.target.y+dy*best,cam.target.z+dz*best); camera.lookAt(cam.target);
+    } else { cam.pitch=clamp(cam.pitch,-1.2,1.25); const fx=Math.sin(cam.yaw), fz=Math.cos(cam.yaw);
+      camera.position.set(P.pos.x+fx*0.18,P.pos.y+1.68,P.pos.z+fz*0.18); _look.set(camera.position.x+fx*Math.cos(cam.pitch),camera.position.y-Math.sin(cam.pitch),camera.position.z+fz*Math.cos(cam.pitch)); camera.lookAt(_look); }
+    return; }
   const mode = (cam.forceThird && cam.mode===2) ? 1 : cam.mode;
   amir.head.visible = mode!==2;
   const sh=cam.shake; cam.shake=Math.max(0,cam.shake-dt*0.6);
@@ -1436,8 +1762,8 @@ addEventListener('keydown',e=>{
     case 'KeyE': press('interact'); break;
     case 'KeyC': case 'KeyV': press('camera'); break;
     case 'KeyP': case 'Escape': togglePause(); break;
-    case 'KeyR': if(gameState==='playing') restartGame(); break;
-    case 'KeyN': if(gameState==='playing' && phase==='chase') triggerNews(); break;
+    case 'KeyR': if(gameState==='playing') doRestart(); break;
+    case 'KeyN': if(gameState==='playing' && phase==='chase' && where==='dream') triggerNews(); break;
   }
 });
 addEventListener('keyup',e=>{ keys[e.code]=false; });
@@ -1473,7 +1799,7 @@ document.querySelectorAll('.tb').forEach(b=>{
   const up=()=>{ if(act!=='sprint') b.classList.remove('on'); };
   b.addEventListener('pointerup',up); b.addEventListener('pointercancel',up); b.addEventListener('lostpointercapture',up);
 });
-$('tbPause').onclick=()=>togglePause(); $('tbRestart').onclick=()=>{ if(gameState==='playing') restartGame(); }; $('tbCam').onclick=()=>press('camera');
+$('tbPause').onclick=()=>togglePause(); $('tbRestart').onclick=()=>{ if(gameState==='playing') doRestart(); }; $('tbCam').onclick=()=>press('camera');
 
 // ═══════════════════════ کیفیت گرافیک ═══════════════════════
 let dynScale=1, basePR=1, curQ=-1;
@@ -1521,11 +1847,11 @@ function drawMinimap(){
 }
 const HUD={ esc:$('hEsc'), kick:$('hKick'), time:$('hTime'), wave:$('hWave'), safe:$('hSafe'), sta:document.querySelector('#stamina i'), fps:$('fps') };
 function updateHUD(){
-  HUD.esc.textContent='🏃 فرار موفق مرغ‌ها: '+faNum(escapes);
+  HUD.esc.textContent=(curTheme.reverse?'🐔 نوک‌های مرغ‌ها به امیر: ':'🏃 فرار موفق مرغ‌ها: ')+faNum(escapes);
   HUD.kick.textContent='🦶 ضربه‌های کارتونی: '+faNum(kicks);
   const hh=Math.floor(dayTime), mn=Math.floor((dayTime-hh)*60), icon=sunDir.y>0.05?'☀️':(sunDir.y>-0.08?'🌅':'🌙');
   HUD.time.textContent='🕗 '+faNum(String(hh).padStart(2,'0')+':'+String(mn).padStart(2,'0'))+' '+icon;
-  if(wave.active){ const d=Math.max(0,P.pos.z-waveFront()); HUD.wave.textContent=wave.stopped?'🪨 موج متوقف شد!':'🪨 فاصله موج: '+faNum(Math.round(d))+' متر';
+  if(wave.active){ const d=Math.max(0,P.pos.z-waveFront()); HUD.wave.textContent=wave.stopped?curTheme.icon+' موج متوقف شد!':curTheme.icon+' فاصله موج: '+faNum(Math.round(d))+' متر';
     const saved=chickens.filter(c=>c.state==='safe').length; HUD.safe.textContent='🛡️ در امان: '+faNum(saved)+' از '+faNum(chickens.length)+(P.carry?' • 🐔 در بغل':''); }
 }
 function updateSafeUI(){
@@ -1537,27 +1863,29 @@ function updateSafeUI(){
 }
 
 // ═══════════════════════ صفحه‌ها و جریان بازی ═══════════════════════
-const SCREENS=['menu','settings','pauseMenu','wake','end','loading'];
+const SCREENS=['menu','settings','pauseMenu','journal','sleepMenu','loading'];
 function showOnly(id){ SCREENS.forEach(s=>$(s).classList.toggle('hidden',s!==id)); }
 function showGameUI(){ ['hud','minimap','topBtns'].forEach(i=>$(i).classList.remove('hidden')); if(usingTouch) $('touchUI').classList.remove('hidden'); $('fps').classList.toggle('hidden',!settings.fps); }
 function hideGameUI(){ ['hud','minimap','topBtns','touchUI','safeArrow','safeMark','banner'].forEach(i=>$(i).classList.add('hidden')); bubbles.forEach(b=>{b.owner=null;b.el.style.display='none';}); }
 function restartGame(){
+  exitHouse();
   timers.length=0; phase='chase'; runMode=settings.dreamMode; runTime=0; newsT=0; escapes=0; kicks=0; rescues=0; gameTime=0; lastSpeak=-10;
-  P.pos.set(0,0,26); P.pos.y=getHeight(0,26); P.vel.set(0,0,0); P.yaw=Math.PI; P.onGround=true; P.stamina=1; P.kickT=-1; P.waveT=-1; P.swept=false; P.carry=null; P.surfed=false; P.talkCD=0;
+  P.pos.set(0,0,26); P.pos.y=getHeight(0,26); P.vel.set(0,0,0); P.yaw=Math.PI; P.onGround=true; P.stamina=1; P.kickT=-1; P.waveT=-1; P.swept=false; P.carry=null; P.surfed=false; P.talkCD=0; P.bumpCD=0;
   cam.yaw=Math.PI; cam.pitch=0.3; cam.forceThird=false; cam.target.set(0,P.pos.y+1.5,26); cam.shake=0;
   wave.active=false; wave.stopped=false; waveRocks.visible=false; waveBody.visible=false; flagGroup.visible=false;
-  dayTime=8.5; applyDay();
+  dayTime=curTheme.time!==undefined?curTheme.time:8.5; G=curTheme.gravity||1; applyDay();
   makeChickens(settings.chickens);
   for(const d of dust.life.keys()) dust.life[d]=0; feathers.forEach(f=>f.life=0);
   ['banner','hWave','hSafe','safeArrow','safeMark'].forEach(i=>$(i).classList.add('hidden')); $('fade').classList.remove('on');
   $('subs').innerHTML=''; bubbles.forEach(b=>{b.owner=null;b.el.style.display='none';});
   AudioSys.setRumble(0); touchSprint=false; document.querySelector('.tb[data-act=sprint]').classList.remove('on');
   gameState='playing'; showOnly(null); showGameUI();
-  later(1.2,()=>toast(usingTouch?'🕹️ با جوی‌استیک بدو و به مرغ‌ها نزدیک شو! 🦶 ضربه‌ی کارتونی بزن':'🕹️ با WASD بدو، Shift سریع‌تر، F ضربه‌ی کارتونی، E تعامل',4));
+  later(5.2,()=>toast(usingTouch?'🕹️ با جوی‌استیک بدو و به مرغ‌ها نزدیک شو! 🦶 ضربه‌ی کارتونی بزن':'🕹️ با WASD بدو، Shift سریع‌تر، F ضربه‌ی کارتونی، E تعامل',4));
   later(3,()=>{ const c=chickens.slice().sort((a,b)=>a.dist-b.dist)[0]; if(c) say(c,'warn',{force:true}); });
 }
+function doRestart(){ if(where==='house'){ enterHouse(H.info); } else restartGame(); }
 function togglePause(){
-  if(gameState==='playing'){ gameState='paused'; showOnly('pauseMenu'); $('btnNewsNow').classList.toggle('hidden',phase!=='chase'); }
+  if(gameState==='playing' && !(where==='house'&&H.cine)){ gameState='paused'; showOnly('pauseMenu'); $('btnNewsNow').classList.toggle('hidden',phase!=='chase'||where==='house'); }
   else if(gameState==='paused'){ gameState='playing'; showOnly(null); }
 }
 let settingsReturn='menu';
@@ -1570,7 +1898,7 @@ function syncSettingsUI(){
 function bindUI(){
   for(const id of ['mQuality','sQuality']){ const s=$(id); QUALITY.forEach((q,i)=>{ const o=document.createElement('option'); o.value=i; o.textContent=q.name; s.appendChild(o); }); s.onchange=()=>applyQuality(+s.value); }
   document.querySelectorAll('.mode').forEach(m=>{ m.classList.toggle('sel',m.dataset.mode===settings.dreamMode); m.onclick=()=>{ settings.dreamMode=m.dataset.mode; saveSettings(); document.querySelectorAll('.mode').forEach(x=>x.classList.toggle('sel',x===m)); AudioSys.init(); AudioSys.pop(); }; });
-  $('btnStart').onclick=()=>{ AudioSys.init(); AudioSys.resume(); restartGame(); };
+  $('btnStart').onclick=()=>{ AudioSys.init(); AudioSys.resume(); newGame(); };
   $('btnMenuSettings').onclick=()=>openSettings('menu');
   $('btnSetBack').onclick=()=>{ document.querySelectorAll('.mode').forEach(x=>x.classList.toggle('sel',x.dataset.mode===settings.dreamMode)); showOnly(settingsReturn); };
   $('sChickens').onchange=e=>{ settings.chickens=+e.target.value; saveSettings(); };
@@ -1585,13 +1913,15 @@ function bindUI(){
   $('sDyn').onchange=e=>{ settings.dynRes=e.target.checked; if(!settings.dynRes){ dynScale=1; setPR(); } saveSettings(); };
   $('sFps').onchange=e=>{ settings.fps=e.target.checked; $('fps').classList.toggle('hidden',!settings.fps||gameState==='menu'); saveSettings(); };
   $('btnResume').onclick=()=>togglePause();
-  $('btnRestart').onclick=()=>restartGame();
+  $('btnRestart').onclick=()=>doRestart();
   $('btnPauseSettings').onclick=()=>openSettings('pauseMenu');
   $('btnNewsNow').onclick=()=>{ togglePause(); triggerNews(); };
-  const toMenu=()=>{ gameState='menu'; phase='chase'; hideGameUI(); $('fade').classList.remove('on'); AudioSys.setRumble(0); wave.active=false; waveRocks.visible=false; waveBody.visible=false; flagGroup.visible=false; showOnly('menu'); };
-  $('btnMainMenu').onclick=toMenu; $('btnWakeMenu').onclick=toMenu; $('btnEndMenu').onclick=toMenu;
-  $('btnWakeRestart').onclick=()=>restartGame(); $('btnEndRestart').onclick=()=>restartGame();
-  $('btnWakeContinue').onclick=()=>continueDream();
+  const toMenu=()=>{ exitHouse(); curTheme=THEMES[0]; applyTheme(curTheme); lids(1,0); gameState='menu'; phase='chase'; hideGameUI(); $('fade').classList.remove('on'); AudioSys.setRumble(0); wave.active=false; waveRocks.visible=false; waveBody.visible=false; flagGroup.visible=false; showOnly('menu'); };
+  $('btnMainMenu').onclick=toMenu;
+  $('btnJournalClose').onclick=()=>closeOverlay(); $('btnSleepNo').onclick=()=>{ closeOverlay(); speak(P,'باشه... فعلاً بیدار می‌مونم. ☕',{force:true}); };
+  $('btnSleepNew').onclick=()=>goToSleep(()=>startDream(nextTheme()));
+  $('btnSleepCont').onclick=()=>{ const last=journal[journal.length-1]; goToSleep(()=>startDream(last.theme,{same:true,continueWave:true})); };
+  $('hint').onclick=()=>{ AudioSys.resume(); press('interact'); };
 }
 addEventListener('resize',()=>{ camera.aspect=innerWidth/innerHeight; camera.updateProjectionMatrix(); setPR(); });
 document.addEventListener('visibilitychange',()=>{ if(document.hidden && gameState==='playing') togglePause(); });
@@ -1622,6 +1952,7 @@ function frame(now){
     if(settings.dynRes && gameState==='playing'){ const th=settings.fpsCap?settings.fpsCap*0.8:40;
       if(fps<th){ if(++lowCount>=2 && dynScale>0.55){ dynScale=Math.max(0.55,dynScale-0.1); setPR(); lowCount=0; } } else { lowCount=0; if(fps>th*1.4 && dynScale<1){ dynScale=Math.min(1,dynScale+0.05); setPR(); } } }
     fpsAcc=0; fpsFrames=0; }
+  if(where==='house'){ houseFrame(dt,time); return; }
   if(gameState==='playing'||gameState==='waking'){
     if(dt>1/30){ step(dt/2,time); step(dt/2,time); } else step(dt,time);
   } else if(gameState==='menu'){ gameTime+=dt; updateChickens(dt,time); P.vel.set(0,0,0); }
@@ -1653,16 +1984,16 @@ async function init(){
   lt.textContent='در حال ساختن تپه‌ها و مسیرها...'; await sleep(30);
   buildHeightData();
   lt.textContent='در حال کاشتن درخت‌ها و چمن‌ها...'; await sleep(30);
-  buildGrass(); placeObjects(); buildObjects(); buildFlags(); cloudMat=buildClouds(); buildWave();
+  buildGrass(); placeObjects(); buildObjects(); buildFlags(); cloudMat=buildClouds(); buildWave(); buildWaveKinds();
   lt.textContent='در حال بیدار کردن مرغ‌ها... 🐔'; await sleep(30);
-  bindUI(); applyQuality(settings.quality); applyDay();
+  bindUI(); applyQuality(settings.quality); applyTheme(curTheme); applyDay();
   makeChickens(settings.chickens);
   P.pos.y=getHeight(0,40); amir.root.position.copy(P.pos);
   window.__gameReady=true;
   gameState='menu'; showOnly('menu');
   requestAnimationFrame(frame);
 }
-window.__game={ sim(sec){ for(let i=0;i<sec*30;i++){ step(1/30,performance.now()/1000+i/30); } }, get runTime(){return runTime;}, get rescues(){return rescues;}, get state(){return gameState;}, get phase(){return phase;}, P, chickens, wave, triggerNews, restartGame, applyQuality, startWave, cam, settings, knock, get kicks(){return kicks;}, get escapes(){return escapes;}, pressed, keys };
+window.__game={ enterHouse, H, get where(){return where;}, startDream, nextTheme, THEMES, get journal(){return journal;}, get curTheme(){return curTheme;}, houseInter,  sim(sec){ for(let i=0;i<sec*30;i++){ step(1/30,performance.now()/1000+i/30); } }, get runTime(){return runTime;}, get rescues(){return rescues;}, get state(){return gameState;}, get phase(){return phase;}, P, chickens, wave, triggerNews, restartGame, applyQuality, startWave, cam, settings, knock, get kicks(){return kicks;}, get escapes(){return escapes;}, pressed, keys };
 init();
 
 </script>
