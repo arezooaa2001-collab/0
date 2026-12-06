@@ -296,6 +296,26 @@ public class MainActivity extends Activity {
             return true;
         }
 
+        // Real ultra-wide lens the WebView cannot open itself (see UltraWide), or "" if none.
+        @JavascriptInterface
+        public String ultraWide() {
+            UltraWide.Info info = UltraWide.detect(MainActivity.this);
+            if (info == null) return "";
+            return "{\"min\":" + info.minZoom + ",\"ratio\":" + info.zoomRatio + "}";
+        }
+
+        @JavascriptInterface
+        public void openUltraWide(final float zoom) {
+            runOnUiThread(new Runnable() {
+                @Override
+                public void run() {
+                    Intent i = new Intent(MainActivity.this, UltraWideActivity.class);
+                    i.putExtra(UltraWideActivity.EXTRA_ZOOM, zoom);
+                    startActivity(i);
+                }
+            });
+        }
+
         private void abort(String id) {
             SaveJob job = jobs.remove(id);
             if (job == null) return;

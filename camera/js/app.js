@@ -338,7 +338,15 @@ const hasSeparateUltra = () => state.facing === 'environment' && !!state.ultraId
 
 let lensTimer = 0;
 function syncLens() {
-  if (!hasSeparateUltra() || state.rec) return;
+  if (state.rec) return;
+  if (useNativeUltra()) {
+    clearTimeout(lensTimer);
+    if (state.zoom < 0.999) {
+      lensTimer = setTimeout(() => { if (!state.rec && state.zoom < 0.999) openNativeUltra(state.zoom); }, 250);
+    }
+    return;
+  }
+  if (!hasSeparateUltra()) return;
   const want = state.zoom < 0.999 ? 'ultra' : 'main';
   if (want === state.lens) return;
   clearTimeout(lensTimer);
@@ -373,10 +381,35 @@ async function reopenCamera() {
   }
 }
 
+// Android app only: a real ultra-wide lens the WebView cannot open, found natively from the
+// lens optics (e.g. Galaxy A71). Opened in the app's native ultra-wide screen.
+let nativeUltra;
+function getNativeUltra() {
+  if (nativeUltra === undefined) {
+    nativeUltra = null;
+    try {
+      const raw = window.CameraBridge && window.CameraBridge.ultraWide && window.CameraBridge.ultraWide();
+      if (raw) nativeUltra = JSON.parse(raw);
+    } catch { nativeUltra = null; }
+  }
+  return nativeUltra;
+}
+const useNativeUltra = () => state.facing === 'environment' && !(state.hw.supported && state.hw.min < 1) && !state.ultraId && !!getNativeUltra();
+
 function zoomMin() {
   if (state.facing !== 'environment') return 1;
   if (state.hw.supported && state.hw.min < 1) return state.hw.min;
-  return state.ultraId ? 0.5 : 1;
+  if (state.ultraId) return 0.5;
+  return useNativeUltra() ? Math.max(0.3, getNativeUltra().min) : 1;
+}
+
+function openNativeUltra(z) {
+  // Free the camera for the native screen; the page reopens it when the app comes back.
+  stopLoop();
+  stopVideoStream();
+  state.zoom = 1;
+  updateZoomUI();
+  window.CameraBridge.openUltraWide(z);
 }
 function zoomMax() {
   const steps = MODE_ZOOM[state.mode];
