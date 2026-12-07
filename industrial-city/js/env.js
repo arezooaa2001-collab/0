@@ -1,0 +1,120 @@
+import { THREE, G, clamp, lerp } from './core.js';
+import { updateNightMaterials } from './materials.js';
+import { fxFog } from './particles.js';
+
+const skyVS = `varying vec3 vDir; void main(){ vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`;
+const skyFS = `
+uniform vec3 uTop, uHor, uGround, uSun, uSunCol; uniform float uTime, uNight, uCloud;
+varying vec3 vDir;
+float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7)))*43758.5453); }
+float noise(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f); return mix(mix(hash(i),hash(i+vec2(1.,0.)),f.x), mix(hash(i+vec2(0.,1.)),hash(i+vec2(1.,1.)),f.x), f.y); }
+float fbm(vec2 p){ float v=0., a=.5; for(int i=0;i<5;i++){ v+=a*noise(p); p*=2.03; a*=.5; } return v; }
+void main(){
+  vec3 d = normalize(vDir);
+  float h = d.y;
+  vec3 col = mix(uHor, uTop, pow(clamp(h,0.,1.), 0.42));
+  col = mix(col, uGround, smoothstep(0.0, -0.25, h));
+  float sd = max(dot(d, uSun), 0.);
+  col += uSunCol * (pow(sd, 1400.)*40. + pow(sd, 60.)*0.5 + pow(sd, 6.)*0.18);
+  if(h > 0.){
+    vec2 uv = d.xz / (h + 0.12);
+    float c = fbm(uv*0.8 + vec2(uTime*0.006, uTime*0.002));
+    c = smoothstep(0.52 - uCloud*0.22, 0.86, c) * smoothstep(0.0, 0.2, h);
+    float shade = fbm(uv*0.8 + vec2(uTime*0.006+0.06, uTime*0.002+0.04));
+    vec3 cc = mix(vec3(1.0), uHor, 0.3) * (1.0 - uNight*0.88) * (0.82 + 0.25*(1.0-shade)) + uSunCol*pow(sd,3.)*0.5;
+    col = mix(col, cc, c*0.92);
+    vec3 sp = floor(d*240.);
+    float st = fract(sin(dot(sp, vec3(12.9898,78.233,45.164)))*43758.5453);
+    col += vec3(smoothstep(0.9972, 1.0, st)) * uNight * (1.0 - c) * 2.0;
+  }
+  gl_FragColor = vec4(col, 1.0);
+  #include <tonemapping_fragment>
+  #include <colorspace_fragment>
+}`;
+
+const C = (h) => new THREE.Color(h);
+const PAL = {
+  day: { top: C(0x2f6fd0), hor: C(0xb3d1ec), sun: C(0xfff0da), sunI: 3.4, hemiS: C(0xcfe3ff), hemiG: C(0x7a6a55), hemiI: 1.1, fog: C(0xb9d0e4) },
+  gold: { top: C(0x3a5c9c), hor: C(0xf0a46c), sun: C(0xffa25a), sunI: 2.4, hemiS: C(0xf2c9a8), hemiG: C(0x5a4636), hemiI: 0.9, fog: C(0xd9a98a) },
+  night: { top: C(0x040a1c), hor: C(0x1a2848), sun: C(0x9fb6ff), sunI: 0.55, hemiS: C(0x3b4f80), hemiG: C(0x141820), hemiI: 0.75, fog: C(0x18233a) },
+};
+
+export class Environment {
+  constructor(scene, renderer) {
+    this.scene = scene; this.renderer = renderer;
+    this.uni = { uTop: { value: new THREE.Color() }, uHor: { value: new THREE.Color() }, uGround: { value: new THREE.Color(0x3a3530) }, uSun: { value: new THREE.Vector3(0, 1, 0) }, uSunCol: { value: new THREE.Color() }, uTime: { value: 0 }, uNight: { value: 0 }, uCloud: { value: 0.5 } };
+    const mat = new THREE.ShaderMaterial({ vertexShader: skyVS, fragmentShader: skyFS, uniforms: this.uni, side: THREE.BackSide, depthWrite: false, fog: false });
+    this.sky = new THREE.Mesh(new THREE.SphereGeometry(1000, 32, 16), mat);
+    this.sky.renderOrder = -10; this.sky.frustumCulled = false;
+    scene.add(this.sky);
+    this.envScene = new THREE.Scene();
+    this.envScene.add(new THREE.Mesh(new THREE.SphereGeometry(100, 32, 16), mat));
+    this.pmrem = new THREE.PMREMGenerator(renderer);
+    this.envRT = null; this.lastEnvSun = -9;
+
+    this.sun = new THREE.DirectionalLight(0xffffff, 3);
+    this.sun.castShadow = true;
+    this.sun.shadow.bias = -0.0004; this.sun.shadow.normalBias = 0.03;
+    scene.add(this.sun); scene.add(this.sun.target);
+    this.hemi = new THREE.HemisphereLight(0xffffff, 0x444444, 1);
+    scene.add(this.hemi);
+    scene.fog = new THREE.Fog(0xb9d0e4, 90, 420);
+    this.setShadowQuality('high');
+    this.hours = 8.5; this.tmp = new THREE.Color(); this.sunDir = new THREE.Vector3();
+  }
+  setShadowQuality(q) {
+    const s = this.sun.shadow;
+    const size = q === 'high' ? 2048 : q === 'med' ? 1536 : 1024;
+    this.sun.castShadow = q !== 'low';
+    if (s.map) { s.map.dispose(); s.map = null; }
+    s.mapSize.set(size, size);
+    const r = q === 'high' ? 38 : 30;
+    const cam = s.camera; cam.left = -r; cam.right = r; cam.top = r; cam.bottom = -r; cam.near = 1; cam.far = 260; cam.updateProjectionMatrix();
+    this.shadowR = r; this.shadowTexel = (2 * r) / size;
+  }
+  setTime(h) {
+    this.hours = ((h % 24) + 24) % 24;
+    const dayT = (this.hours - 6) / 12; // 0 at 6am, 1 at 6pm
+    const el = Math.sin(dayT * Math.PI) * 1.08;
+    const az = dayT * Math.PI;
+    const s = Math.sin(el);
+    const night = clamp((0.06 - s) / 0.2, 0, 1);
+    const day = clamp((s - 0.12) / 0.3, 0, 1);
+    const gold = clamp(1 - night - day, 0, 1);
+    const mix = (k) => { const t = this.tmp.setRGB(0, 0, 0); t.r = PAL.day[k].r * day + PAL.gold[k].r * gold + PAL.night[k].r * night; t.g = PAL.day[k].g * day + PAL.gold[k].g * gold + PAL.night[k].g * night; t.b = PAL.day[k].b * day + PAL.gold[k].b * gold + PAL.night[k].b * night; return t; };
+    const num = (k) => PAL.day[k] * day + PAL.gold[k] * gold + PAL.night[k] * night;
+    // sun direction (east in the morning, high in the south at noon)
+    const sd = this.sunDir.set(Math.cos(az) * Math.cos(el), Math.sin(el), 0.35 + 0.4 * Math.cos(el)).normalize();
+    this.uni.uSun.value.copy(sd);
+    this.uni.uTop.value.copy(mix('top')); this.uni.uHor.value.copy(mix('hor'));
+    this.uni.uSunCol.value.copy(mix('sun')).multiplyScalar(1 - night * 0.9);
+    this.uni.uNight.value = night;
+    this.uni.uGround.value.copy(mix('fog')).multiplyScalar(0.55);
+    // light: sun by day, moon by night
+    if (s > -0.02) { this.lightDir = sd.clone(); if (this.lightDir.y < 0.12) this.lightDir.y = 0.12; this.lightDir.normalize(); }
+    else this.lightDir = new THREE.Vector3(-0.35, 0.8, 0.45).normalize();
+    this.sun.color.copy(mix('sun')); this.sun.intensity = num('sunI');
+    this.hemi.color.copy(mix('hemiS')); this.hemi.groundColor.copy(mix('hemiG')); this.hemi.intensity = num('hemiI');
+    this.scene.fog.color.copy(mix('fog'));
+    fxFog(this.scene.fog.color, this.scene.fog.near, this.scene.fog.far);
+    this.scene.environmentIntensity = 0.55 + day * 0.35 - night * 0.3;
+    G.night = night;
+    updateNightMaterials(night);
+    // refresh reflections when the sky changed enough
+    const key = Math.round(this.hours * 3);
+    if (key !== this.lastEnvSun) { this.lastEnvSun = key; this.refreshEnv(); }
+  }
+  refreshEnv() {
+    const rt = this.pmrem.fromScene(this.envScene, 0, 0.1, 500);
+    if (this.envRT) this.envRT.dispose();
+    this.envRT = rt; this.scene.environment = rt.texture;
+  }
+  update(dt, target, camPos) {
+    this.uni.uTime.value += dt;
+    this.sky.position.copy(camPos);
+    // shadow box follows the player, snapped to texels to avoid shimmering
+    const tx = Math.round(target.x / this.shadowTexel) * this.shadowTexel, tz = Math.round(target.z / this.shadowTexel) * this.shadowTexel;
+    this.sun.target.position.set(tx, 0, tz);
+    this.sun.position.set(tx + this.lightDir.x * 120, this.lightDir.y * 120, tz + this.lightDir.z * 120);
+  }
+}

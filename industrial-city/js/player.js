@@ -1,0 +1,196 @@
+import { THREE, G, clamp, damp, dampAngle, angDiff, smooth, lerp, PI } from './core.js';
+import { Humanoid } from './character.js';
+import { moveBody, GRAVITY } from './physics.js';
+import { Audio } from './audio.js';
+import { emit } from './particles.js';
+
+const WALK = 3.1, RUN = 6.8, JUMP = 8.2, FLIP_VY = 7.4, FLIP_FWD = 8.8, BACK_VY = 10.4, BACK_BWD = 2.8;
+const _v = new THREE.Vector3(), _w = new THREE.Vector3();
+
+export class Player {
+  constructor(look) {
+    this.hum = new Humanoid(look); this.root = this.hum.root;
+    this.pos = new THREE.Vector3(); this.vel = new THREE.Vector3();
+    this.r = 0.28; this.h = 1.8; this.grounded = true; this.groundY = 0;
+    this.facing = 0; this.running = false; this.action = null;
+    this.carry = { kind: null, n: 0 };
+    this.work = null; this.seq = null; this.seated = null; this.vehicle = null;
+    this.emote = null; this.emoteT = 0;
+    this.seqSpeed = 0; this.seatSit = 0; this.sway = 0;
+    this.visY = 0; this.stepAcc = 0; this.turnRate = 0; this.landed = 0;
+    this.airTime = 0;
+  }
+  setLook(look) {
+    const old = this.hum, parent = old.root.parent;
+    const h = new Humanoid(look);
+    h.root.position.copy(old.root.position); h.root.rotation.copy(old.root.rotation);
+    if (parent) parent.add(h.root);
+    old.dispose();
+    this.hum = h; this.root = h.root;
+    if (this.carry.n) h.setCarry(this.carry.kind, this.carry.n);
+  }
+  get busy() { return !!(this.seq || this.seated); }
+  place(x, y, z, yaw) {
+    if (this.root.parent !== G.scene) G.scene.attach(this.root);
+    this.pos.set(x, y, z); this.vel.set(0, 0, 0); this.facing = yaw; this.visY = y; this.grounded = true;
+    this.root.position.copy(this.pos); this.root.rotation.set(0, yaw, 0);
+  }
+  mods() {
+    const t = G.save.tools;
+    return { speed: 1 + 0.08 * (t.boots || 0), spring: 1 + 0.08 * (t.spring || 0), cap: 1 + (t.gloves || 0) };
+  }
+  jump() {
+    if (this.busy || this.action || !this.grounded) return false;
+    this.work = null; this.emote = null;
+    this.vel.y = JUMP * this.mods().spring; this.grounded = false;
+    Audio.play('jump'); emit.dust(this.pos.x, this.pos.y, this.pos.z, 5, 0.7);
+    return true;
+  }
+  flip(type) {
+    if (this.busy || this.action || !this.grounded) return false;
+    if (this.carry.n > 0) return false;
+    this.work = null; this.emote = null;
+    this.action = { type, t: 0, launched: false, air: 0, flight: 0.6 };
+    return true;
+  }
+  startWork(target, dur, anim) {
+    if (this.busy || this.action) return;
+    this.work = { target, t: 0, dur, anim };
+    this.emote = null; this.vel.x = this.vel.z = 0;
+    Audio.work(anim);
+  }
+  endFlip() {
+    const A = this.action; this.action = null; this.landed = 1; this.flipLandT = G.t;
+    const st = G.save.stats; if (A.type === 'flip') st.flips = (st.flips || 0) + 1; else st.backflips = (st.backflips || 0) + 1;
+    emit.dust(this.pos.x, this.pos.y, this.pos.z, 10, 1.2);
+  }
+  cancelWork() { if (this.work) { this.work = null; Audio.work(null); } }
+  doEmote(name) { if (this.busy || this.action || this.work) return; this.emote = name; this.emoteT = name === 'dance' ? 6 : 3; }
+
+  update(dt, input, camYaw, onWorkDone) {
+    const h = this.hum;
+    // ---------- scripted seat sequences ----------
+    if (this.seq) {
+      const done = this.seq.update(dt);
+      if (done) {
+        const mode = this.seq.mode, seat = this.seq.seat;
+        this.seq = null;
+        if (mode === 'sit') { this.seated = seat; }
+        else {
+          this.seated = null;
+          // back to the world: keep the exact world transform
+          this.root.getWorldPosition(_v);
+          const yaw = this.facing + this.vehicle.group.rotation.y;
+          G.scene.attach(this.root);
+          this.pos.copy(_v); this.vel.set(0, 0, 0); this.facing = yaw; this.visY = _v.y; this.grounded = true;
+          this.root.rotation.set(0, yaw, 0);
+        }
+      }
+    }
+    if (this.seq || this.seated) {
+      h.update(dt, { speed: this.seqSpeed, sit: this.seatSit, grounded: true, sway: this.sway, lookYaw: this.seated ? Math.sin(G.t * 0.3) * 0.4 : 0 });
+      return;
+    }
+    const m = this.mods();
+    let ix = input.x, iy = input.y;
+    const mag = Math.min(1, Math.hypot(ix, iy));
+    const fx = -Math.sin(camYaw), fz = -Math.cos(camYaw), rx = Math.cos(camYaw), rz = -Math.sin(camYaw);
+    let dx = fx * iy + rx * ix, dz = fz * iy + rz * ix;
+    const dl = Math.hypot(dx, dz); if (dl > 1e-4) { dx /= dl; dz /= dl; }
+    if (this.work && mag > 0.35) this.cancelWork();
+    if (this.emote && mag > 0.2) this.emote = null;
+    if (this.emote) { this.emoteT -= dt; if (this.emoteT <= 0) this.emote = null; }
+    let maxSp = (this.running ? RUN : WALK) * m.speed * (this.carry.n ? 0.86 : 1);
+    let lam = this.grounded ? 11 : 2.2;
+    let tx = dx * maxSp * mag, tz = dz * maxSp * mag;
+    let flipInfo = null;
+    // ---------- flips ----------
+    const A = this.action;
+    if (A) {
+      A.t += dt;
+      const crouchT = A.type === 'flip' ? 0.11 : 0.15;
+      if (!A.launched) {
+        tx *= 0.2; tz *= 0.2; lam = 14;
+        flipInfo = { dir: A.type === 'flip' ? 1 : -1, rot: 0, tuck: 0, crouch: smooth(Math.min(1, A.t / crouchT)), reach: 0 };
+        if (A.t >= crouchT) {
+          A.launched = true;
+          const f = A.type === 'flip';
+          const vy = (f ? FLIP_VY : BACK_VY) * m.spring;
+          this.vel.y = vy; this.grounded = false;
+          const sx = Math.sin(this.facing), sz = Math.cos(this.facing);
+          const hv = f ? FLIP_FWD * m.speed : -BACK_BWD;
+          this.vel.x = sx * hv; this.vel.z = sz * hv;
+          A.flight = (2 * vy) / GRAVITY;
+          Audio.play('flip'); emit.dust(this.pos.x, this.pos.y, this.pos.z, 8, 1);
+        }
+      } else {
+        A.air += dt;
+        const p = clamp(A.air / (A.flight * 0.9), 0, 1);
+        const rot = p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2;
+        const tuck = smooth(clamp(p * 3.2, 0, 1)) * smooth(clamp((1 - p) * 3.6, 0, 1));
+        const reach = clamp(1 - A.air / 0.16, 0, 1);
+        flipInfo = { dir: A.type === 'flip' ? 1 : -1, rot, tuck, crouch: 0, reach };
+        // keep the launch momentum, allow light steering
+        tx = this.vel.x + dx * mag * 1.5; tz = this.vel.z + dz * mag * 1.5; lam = 1.2;
+        if (G.quality !== 'low' && p > 0.1 && p < 0.9) { h.B.handR.getWorldPosition(_w); emit.trail(_w.x, _w.y, _w.z, 1, 0.8, 0.4); h.B.footL.getWorldPosition(_w); emit.trail(_w.x, _w.y, _w.z, 0.5, 0.8, 1); }
+        if (this.grounded && A.air > 0.1) { this.endFlip(); flipInfo = null; }
+        if (A.air > 3) this.action = null;
+      }
+    }
+    // ---------- velocity & facing ----------
+    if (this.work) { tx = 0; tz = 0; }
+    this.vel.x = damp(this.vel.x, tx, lam, dt); this.vel.z = damp(this.vel.z, tz, lam, dt);
+    const prevFacing = this.facing;
+    if (this.work) {
+      const L = this.work.target.look || this.work.target.pos;
+      this.facing = dampAngle(this.facing, Math.atan2(L.x - this.pos.x, L.z - this.pos.z), 10, dt);
+    } else if (mag > 0.1 && !(A && A.launched)) this.facing = dampAngle(this.facing, Math.atan2(dx, dz), A ? 6 : 12, dt);
+    this.turnRate = damp(this.turnRate, angDiff(prevFacing, this.facing) / Math.max(dt, 1e-3), 8, dt);
+    // ---------- physics ----------
+    const wasG = this.grounded;
+    this.landV = 0;
+    moveBody(this, dt, G.colliders, this.inVehicleSkip);
+    if (this.pos.y < -20) { this.pos.set(G.zone.spawn.x, 0, G.zone.spawn.z); this.vel.set(0, 0, 0); }
+    if (!wasG && this.grounded) {
+      const k = clamp(-(this.landV || -4) / 14, 0.25, 1);
+      if (this.airTime > 0.18) { this.landed = Math.max(this.landed, k); Audio.play('land', k); emit.dust(this.pos.x, this.pos.y, this.pos.z, Math.round(4 + k * 8), 0.6 + k); }
+      if (this.action && this.action.launched) { this.endFlip(); flipInfo = null; }
+    }
+    this.airTime = this.grounded ? 0 : this.airTime + dt;
+    // smooth visual height on steps, but not while jumping
+    if (this.grounded && Math.abs(this.pos.y - this.visY) < 0.5) this.visY = damp(this.visY, this.pos.y, 22, dt); else this.visY = this.pos.y;
+    this.root.position.set(this.pos.x, this.visY, this.pos.z);
+    this.root.rotation.y = this.facing;
+    // ---------- work progress ----------
+    if (this.work) {
+      const W = this.work, tool = G.save.tools;
+      let mul = 1 + 0.2 * (tool.wrench || 0);
+      if ((tool.drill || 0) && (W.anim === 'wrench' || W.anim === 'drill')) mul *= 1.8;
+      W.t += dt * mul;
+      W.target.busyWork = true;
+      h.B.handR.getWorldPosition(_w);
+      if (W.anim === 'weld' && Math.random() < 0.6) emit.weld(_w.x, _w.y, _w.z);
+      if (W.anim === 'spray') for (let i = 0; i < 3; i++) emit.water(_w.x, _w.y, _w.z, Math.sin(this.facing) * 6, Math.cos(this.facing) * 6, 0.25);
+      if (W.anim === 'drill' && Math.random() < 0.3) emit.sparks(_w.x, _w.y, _w.z, 1);
+      if (W.t >= W.dur) { W.target.busyWork = false; this.work = null; Audio.work(null); onWorkDone && onWorkDone(W.target); }
+    }
+    // ---------- footsteps ----------
+    const hs = Math.hypot(this.vel.x, this.vel.z);
+    if (this.grounded && hs > 0.6 && !this.action) {
+      this.stepAcc += hs * dt;
+      const stride = this.running ? 1.3 : 0.78;
+      if (this.stepAcc > stride) {
+        this.stepAcc = 0;
+        Audio.play(this.groundY > 0.3 ? 'stepMetal' : 'step', this.running ? 1 : 0.7);
+        if (this.running && G.quality !== 'low') emit.dust(this.pos.x, this.pos.y, this.pos.z, 2, 0.5);
+      }
+    }
+    const runBlend = clamp((hs - WALK * m.speed) / ((RUN - WALK) * m.speed), 0, 1);
+    h.update(dt, {
+      speed: hs, run: runBlend, grounded: this.grounded || (A && !A.launched), vy: this.vel.y,
+      flip: flipInfo, carry: this.carry.n > 0, work: this.work ? this.work.anim : null,
+      emote: this.emote, landed: this.landed, turn: this.turnRate,
+    });
+    this.landed = 0;
+  }
+}

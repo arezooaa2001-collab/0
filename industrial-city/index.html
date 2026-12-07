@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>صنعت‌شهر</title>
+<meta name="claude:search" content="یک بازی سه‌بعدی کارگری در یک شهرک صنعتی: ماموریت می‌گیری، در نیروگاه برق، پالایشگاه گاز، تصفیه‌خانه آب، انبار بنزین و گازوئیل و شهر کار می‌کنی و با اتوبوس یا کامیون به منطقه بعد می‌روی. A 3D industrial worker simulator with running, jumping, front flips and backflips, coworkers, a tool shop and a bus you can sit in.">
+<meta name="theme-color" content="#12161d">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;600;800;900&display=swap">
+<style>
+/* VOICE: a gritty but warm industrial shift: radio calls, safety orange, hard hats.
+   IDEA: the HUD behaves like a worker's rugged tablet and hazard-taped control panel.
+   PICTURE: the full-screen 3D plant itself; nothing covers its centre.
+   COLOUR and TYPE: graphite glass panels, safety orange #ff7a00, hazard yellow #ffc21a; Vazirmatn throughout.
+   LAYOUT: money and mission top-right, minimap top-left, joystick bottom-left, action pad bottom-right. */
+:root{color-scheme:dark;--ink:#f3f1ea;--muted:#aab3bf;--glass:rgba(16,20,27,.72);--glass2:rgba(24,30,40,.86);--line:rgba(255,255,255,.12);--orange:#ff7a00;--yellow:#ffc21a;--cyan:#38e1ff;--green:#3ddc84;--red:#ff4d4d}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:#0d1117;color:var(--ink);font:15px/1.5 Vazirmatn,Tahoma,"Segoe UI",sans-serif;user-select:none;-webkit-user-select:none;touch-action:none}
+#view{position:fixed;inset:0}
+#view canvas{display:block;width:100%;height:100%}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-action:manipulation}
+button:focus-visible{outline:3px solid var(--yellow);outline-offset:2px}
+.hidden{display:none!important}
+svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.panel{background:var(--glass);border:1px solid var(--line);border-radius:16px;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);box-shadow:0 10px 30px rgba(0,0,0,.35)}
+#hud{position:fixed;inset:0;pointer-events:none}
+#hud>*{pointer-events:auto}
+/* top right */
+#topR{position:absolute;top:max(10px,env(safe-area-inset-top));right:12px;display:flex;flex-direction:column;gap:8px;align-items:flex-start;width:min(330px,calc(100vw - 190px))}
+.money{display:flex;align-items:center;gap:8px;padding:6px 14px 6px 10px;font-weight:900;font-size:20px;letter-spacing:.3px}
+.money .coin{width:26px;height:26px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff3b0,#ffc21a 45%,#c27b00);box-shadow:inset 0 -2px 0 rgba(0,0,0,.25);display:grid;place-items:center;color:#7a4a00;font-size:13px;font-weight:900}
+.money.bump{animation:bump .5s}
+@keyframes bump{30%{transform:scale(1.15)}}
+.zoneTag{font-size:13px;color:var(--muted);padding:3px 12px}
+.zoneTag b{color:var(--ink)}
+#mission{width:100%;padding:12px 14px;border-inline-start:4px solid var(--orange)}
+#mission h3{margin:0 0 2px;font-size:16px;font-weight:800;line-height:1.35}
+#mission p{margin:0;color:var(--muted);font-size:13px;line-height:1.5}
+.bar{height:8px;border-radius:8px;background:rgba(255,255,255,.1);overflow:hidden;margin-top:8px}
+.bar>i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--orange),var(--yellow));border-radius:8px;transition:width .4s}
+.mrow{display:flex;justify-content:space-between;gap:8px;margin-top:6px;font-size:12.5px;color:var(--muted);flex-wrap:wrap}
+.mrow b{color:var(--yellow);font-weight:800}
+#reqBtn{margin-top:8px;font-size:12.5px;padding:6px 10px;border-radius:10px;background:rgba(255,122,0,.18);border:1px solid rgba(255,122,0,.45);width:100%}
+#side{width:100%;padding:8px 12px;font-size:12.5px}
+#side .t{color:var(--cyan);font-weight:800;margin-bottom:2px}
+#side li{color:var(--muted);list-style:none;display:flex;justify-content:space-between;gap:6px}
+#side ul{margin:0;padding:0}
+#zoneProg{width:100%;padding:8px 12px;font-size:12px;color:var(--muted)}
+#zoneProg .bar>i{background:linear-gradient(90deg,var(--cyan),var(--green))}
+/* top left */
+#topL{position:absolute;top:max(10px,env(safe-area-inset-top));left:12px;display:flex;flex-direction:column;gap:8px;align-items:flex-start}
+#mapWrap{width:150px;height:150px;border-radius:50%;overflow:hidden;position:relative;border:3px solid rgba(255,255,255,.18);box-shadow:0 8px 24px rgba(0,0,0,.4);background:#1b2129}
+#minimap{width:100%;height:100%;display:block}
+.clock{padding:4px 12px;font-weight:800;font-size:14px;display:flex;gap:8px;align-items:center;direction:ltr}
+.tools{display:flex;gap:6px}
+.tbtn{width:46px;height:46px;border-radius:14px;display:grid;place-items:center}
+.tbtn:active{transform:scale(.94)}
+/* toasts */
+#toasts{position:absolute;top:max(12px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);display:flex;flex-direction:column;gap:8px;align-items:center;pointer-events:none;width:min(440px,calc(100vw - 340px))}
+.toast{padding:10px 16px;border-radius:14px;background:var(--glass2);border:1px solid var(--line);font-size:14px;animation:tin .35s ease-out;text-align:center;box-shadow:0 8px 20px rgba(0,0,0,.35);display:flex;gap:10px;align-items:center}
+.toast.radio{border-color:rgba(255,194,26,.6)}
+.toast.good{border-color:rgba(61,220,132,.6)}
+.toast.out{animation:tout .4s forwards}
+.toast .tag{font-size:11px;font-weight:800;padding:2px 7px;border-radius:6px;background:var(--yellow);color:#231a00;white-space:nowrap}
+@keyframes tin{from{opacity:0;transform:translateY(-12px) scale(.96)}}
+@keyframes tout{to{opacity:0;transform:translateY(-10px)}}
+/* prompt */
+#prompt{position:absolute;bottom:calc(200px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);padding:8px 16px;border-radius:999px;font-weight:700;white-space:nowrap;display:flex;gap:10px;align-items:center}
+#prompt kbd{font:800 12px Vazirmatn,sans-serif;background:#fff;color:#111;border-radius:6px;padding:1px 7px;direction:ltr}
+#workRing{position:absolute;left:50%;top:44%;transform:translate(-50%,-50%);width:96px;height:96px;pointer-events:none}
+#workRing circle{fill:none;stroke-width:9}
+#workRing .bg{stroke:rgba(0,0,0,.35)}
+#workRing .fg{stroke:var(--yellow);stroke-linecap:round;transform:rotate(-90deg);transform-origin:50% 50%;filter:drop-shadow(0 0 6px rgba(255,194,26,.7))}
+#workRing text{fill:#fff;font:900 20px Vazirmatn,sans-serif;text-anchor:middle;dominant-baseline:central}
+/* controls */
+#pad{position:absolute;right:max(14px,env(safe-area-inset-right));bottom:max(14px,env(safe-area-inset-bottom));display:grid;grid-template-columns:repeat(3,auto);gap:10px;align-items:end;direction:ltr}
+.cbtn{width:64px;height:64px;border-radius:50%;display:grid;place-items:center;background:var(--glass2);border:2px solid rgba(255,255,255,.16);box-shadow:0 6px 16px rgba(0,0,0,.4);font-size:11px;font-weight:800;position:relative;transition:transform .08s}
+.cbtn span{position:absolute;bottom:-18px;white-space:nowrap;font-size:11.5px;text-shadow:0 1px 3px #000}
+.cbtn:active,.cbtn.down{transform:scale(.9)}
+.cbtn.big{width:84px;height:84px;background:linear-gradient(160deg,#ff9a2e,#e25a00);border-color:rgba(255,255,255,.35)}
+.cbtn.big.off{filter:grayscale(.8) brightness(.7)}
+.cbtn.jump{background:linear-gradient(160deg,#3a8bff,#1b4fd1)}
+.cbtn.flip{background:linear-gradient(160deg,#a35bff,#6a1fd6)}
+.cbtn.back{background:linear-gradient(160deg,#ff4fa3,#c8106b)}
+#runBtn.off{background:#ff7a00;border-color:#ffb36b}
+#runBtn.on{background:linear-gradient(90deg,#ff004c,#ff8a00,#ffe600,#2bff00,#00c8ff,#4a5cff,#c400ff,#ff004c);background-size:400% 100%;animation:rainbow 1.6s linear infinite;border-color:#fff;box-shadow:0 0 18px rgba(255,255,255,.55),0 0 36px rgba(255,0,200,.35)}
+@keyframes rainbow{to{background-position:400% 0}}
+#emoteBtn{width:52px;height:52px}
+#joy{position:absolute;left:0;bottom:0;width:45vw;height:55vh;pointer-events:auto}
+#joyBase{position:absolute;width:130px;height:130px;border-radius:50%;border:2px solid rgba(255,255,255,.25);background:radial-gradient(circle,rgba(255,255,255,.08),rgba(0,0,0,.25));left:40px;bottom:calc(40px + env(safe-area-inset-bottom));pointer-events:none;transition:opacity .2s}
+#joyKnob{position:absolute;width:58px;height:58px;border-radius:50%;left:36px;top:36px;background:radial-gradient(circle at 35% 30%,#fff,#c9cfd8);box-shadow:0 4px 12px rgba(0,0,0,.4)}
+#keys{position:absolute;bottom:14px;left:50%;transform:translateX(-50%);font-size:12px;color:var(--muted);padding:6px 12px;white-space:nowrap;direction:rtl}
+#keys kbd{font:700 11px Vazirmatn,sans-serif;background:rgba(255,255,255,.14);border-radius:5px;padding:0 5px;margin:0 2px;direction:ltr;display:inline-block}
+#emotes{position:absolute;right:max(14px,env(safe-area-inset-right));bottom:calc(250px + env(safe-area-inset-bottom));display:flex;gap:8px;padding:8px}
+#emotes button{padding:8px 12px;border-radius:12px;background:rgba(255,255,255,.08);font-size:13px;min-height:44px}
+/* edge arrow */
+#edge{position:absolute;width:44px;height:44px;margin:-22px 0 0 -22px;pointer-events:none;display:grid;place-items:center}
+#edge .ar{width:0;height:0;border-left:13px solid transparent;border-right:13px solid transparent;border-bottom:24px solid var(--yellow);filter:drop-shadow(0 0 6px rgba(0,0,0,.6))}
+#edgeD{position:absolute;padding:2px 8px;border-radius:8px;background:rgba(0,0,0,.55);font-size:12px;font-weight:800;pointer-events:none;transform:translate(-50%,-140%);white-space:nowrap;color:var(--yellow)}
+.float{position:absolute;font-weight:900;font-size:22px;color:var(--yellow);text-shadow:0 2px 0 #7a4a00,0 0 12px rgba(255,194,26,.6);pointer-events:none;animation:fl 1.4s ease-out forwards;transform:translate(-50%,-50%)}
+@keyframes fl{to{opacity:0;transform:translate(-50%,-180%) scale(1.25)}}
+/* modals */
+.modal{position:fixed;inset:0;display:grid;place-items:center;background:rgba(5,8,12,.55);z-index:20;padding:16px}
+.sheet{width:min(560px,100%);max-height:88vh;overflow:auto;padding:18px;border-radius:20px;background:var(--glass2);border:1px solid var(--line);box-shadow:0 20px 60px rgba(0,0,0,.5)}
+.sheet h2{margin:0 0 4px;font-size:22px;font-weight:900}
+.sheet .sub{color:var(--muted);margin:0 0 14px;font-size:13.5px}
+.shead{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.x{width:44px;height:44px;border-radius:12px;background:rgba(255,255,255,.08);font-size:22px}
+.items{display:grid;gap:10px}
+.item{display:grid;grid-template-columns:52px minmax(0,1fr) auto;gap:12px;align-items:center;padding:10px;border-radius:14px;background:rgba(255,255,255,.05);border:1px solid var(--line)}
+.item .ic{width:52px;height:52px;border-radius:12px;display:grid;place-items:center;background:linear-gradient(160deg,#2b3442,#1a2029);color:var(--yellow)}
+.item h4{margin:0;font-size:15px}
+.item p{margin:0;color:var(--muted);font-size:12.5px}
+.lv{display:flex;gap:3px;margin-top:4px}
+.lv i{width:16px;height:5px;border-radius:3px;background:rgba(255,255,255,.15)}
+.lv i.on{background:var(--yellow)}
+.buy{min-width:96px;min-height:44px;padding:6px 12px;border-radius:12px;background:var(--orange);color:#1a0e00;font-weight:900;white-space:nowrap}
+.buy:disabled{background:rgba(255,255,255,.12);color:var(--muted);cursor:default}
+.tabs{display:flex;gap:6px;margin-bottom:12px}
+.tabs button{flex:1;min-height:44px;border-radius:12px;background:rgba(255,255,255,.06);font-weight:700}
+.tabs button.on{background:rgba(255,122,0,.25);outline:1px solid var(--orange)}
+.sw{display:flex;gap:8px;flex-wrap:wrap}
+.sw button{width:44px;height:44px;border-radius:12px;border:2px solid rgba(255,255,255,.2);position:relative}
+.sw button.on{border-color:#fff;box-shadow:0 0 0 3px var(--orange)}
+.sw button small{position:absolute;bottom:-16px;left:50%;transform:translateX(-50%);font-size:10px;color:var(--yellow);white-space:nowrap}
+.row{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--line)}
+.seg{display:flex;gap:4px;background:rgba(255,255,255,.06);border-radius:12px;padding:3px}
+.seg button{padding:8px 12px;border-radius:10px;min-height:40px}
+.seg button.on{background:var(--orange);color:#1a0e00;font-weight:800}
+/* start */
+#start{position:fixed;inset:0;z-index:30;display:grid;align-items:end;justify-items:center;padding:20px;background:linear-gradient(180deg,rgba(8,10,14,.1) 0%,rgba(8,10,14,.25) 45%,rgba(8,10,14,.92) 100%)}
+.startCard{width:min(720px,100%);text-align:center;padding-bottom:max(10px,env(safe-area-inset-bottom))}
+.logo{font-size:clamp(44px,9vw,84px);font-weight:900;line-height:1.05;margin:0;letter-spacing:-1px;text-shadow:0 6px 30px rgba(0,0,0,.6)}
+.logo em{font-style:normal;color:var(--orange)}
+.tagline{margin:8px auto 18px;max-width:560px;color:#d5dbe3;font-size:15.5px}
+.cust{display:flex;gap:18px;justify-content:center;flex-wrap:wrap;margin-bottom:22px}
+.cust .grp{display:flex;flex-direction:column;gap:6px;align-items:center;font-size:12.5px;color:var(--muted)}
+.go{min-width:220px;min-height:60px;padding:12px 26px;border-radius:18px;font-size:20px;font-weight:900;color:#1a0e00;background:linear-gradient(160deg,#ffb13b,#ff7a00);box-shadow:0 10px 30px rgba(255,122,0,.4),inset 0 -3px 0 rgba(0,0,0,.2)}
+.go:active{transform:translateY(2px)}
+.go2{min-height:60px;padding:12px 22px;border-radius:18px;font-size:16px;font-weight:800;background:rgba(255,255,255,.1);border:1px solid var(--line);margin-inline-start:8px}
+#loadMsg{margin-top:12px;color:var(--muted);font-size:13px;min-height:20px}
+.hz{height:10px;margin:0 auto 18px;width:min(420px,80%);border-radius:4px;background:repeating-linear-gradient(-45deg,#ffc21a 0 14px,#1a1a1a 14px 28px);opacity:.9}
+/* travel */
+#travel{position:fixed;left:50%;top:max(14px,env(safe-area-inset-top));transform:translateX(-50%);z-index:15;padding:12px 18px;width:min(460px,92vw);text-align:center}
+#travel h3{margin:0;font-size:18px}
+#travel p{margin:2px 0 8px;color:var(--muted);font-size:13px}
+#travel .acts{display:flex;gap:8px;justify-content:center;margin-top:10px}
+#travel .acts button{min-height:44px;padding:6px 16px;border-radius:12px;background:rgba(255,255,255,.1);font-weight:700}
+#vehPrompt{position:absolute;left:50%;transform:translateX(-50%);top:calc(max(14px,env(safe-area-inset-top)) + 64px);padding:12px 16px;width:min(420px,calc(100vw - 340px));text-align:center;border:1px solid rgba(61,220,132,.6)}
+#vehPrompt h4{margin:0;font-size:16px}
+#vehPrompt p{margin:2px 0 8px;color:var(--muted);font-size:13px}
+#vehPrompt button{min-height:40px;padding:4px 14px;border-radius:10px;background:rgba(255,255,255,.1);font-weight:700}
+#fade{position:fixed;inset:0;background:#06080b;opacity:0;pointer-events:none;transition:opacity .6s;z-index:25}
+#fade.on{opacity:1}
+#bigMsg{position:fixed;inset:0;display:grid;place-items:center;pointer-events:none;z-index:18}
+#bigMsg div{padding:18px 28px;border-radius:22px;text-align:center;animation:pop .5s cubic-bezier(.2,1.6,.4,1)}
+#bigMsg h2{margin:0;font-size:clamp(26px,5vw,40px);font-weight:900;color:var(--yellow)}
+#bigMsg p{margin:4px 0 0;font-size:16px}
+@keyframes pop{from{transform:scale(.6);opacity:0}}
+#hud.trav #mission,#hud.trav #side,#hud.trav #zoneProg,#hud.trav #pad,#hud.trav #mapWrap,#hud.trav #keys,#hud.trav #joy,#hud.trav #emotes,#hud.trav #edge,#hud.trav #edgeD,#hud.trav #prompt{display:none!important}
+#fps{position:fixed;left:8px;bottom:4px;font:11px monospace;color:#7d8794;z-index:5;pointer-events:none;direction:ltr}
+@media (max-width:760px){
+  #topR{width:min(250px,calc(100vw - 130px))}
+  #mission{padding:9px 11px}#mission h3{font-size:14px}#mission p{font-size:12px}
+  #mapWrap{width:104px;height:104px}
+  .money{font-size:17px}
+  #toasts{top:auto;bottom:calc(205px + env(safe-area-inset-bottom));width:min(92vw,420px)}
+  .tools{flex-direction:column}
+  #vehPrompt{width:min(92vw,420px);top:auto;bottom:calc(240px + env(safe-area-inset-bottom))}
+  #prompt{bottom:calc(230px + env(safe-area-inset-bottom))}
+  .cbtn{width:56px;height:56px}.cbtn.big{width:74px;height:74px}
+  #side{display:none}
+  #keys{display:none}
+}
+@media (max-height:520px){#side,#zoneProg{display:none}#mapWrap{width:96px;height:96px}#mission p{display:none}
+  #topR{width:min(260px,calc(100vw - 150px))}#mission{padding:8px 11px}#mission h3{font-size:14px}
+  #toasts{top:auto;bottom:max(10px,env(safe-area-inset-bottom));width:min(360px,calc(100vw - 500px));min-width:220px}
+  .toast{font-size:12.5px;padding:6px 10px}
+  .cbtn{width:54px;height:54px}.cbtn.big{width:70px;height:70px}#emoteBtn{width:46px;height:46px}
+  #vehPrompt{top:auto;bottom:calc(84px + env(safe-area-inset-bottom));width:min(360px,calc(100vw - 500px));min-width:240px}
+  #prompt{bottom:calc(150px + env(safe-area-inset-bottom))}#keys{display:none}}
+@media (prefers-reduced-motion:reduce){#runBtn.on{animation-duration:6s}.toast,.float{animation-duration:.01s}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+ <symbol id="i-run" viewBox="0 0 24 24"><circle cx="14.5" cy="4" r="2.2"/><path d="M8 21l3-6 3 2 1 5M6 11l3-3 4 1 2 4 3 1M11 15l1-6"/></symbol>
+ <symbol id="i-jump" viewBox="0 0 24 24"><path d="M12 16V3M6 9l6-6 6 6M4 21h16"/></symbol>
+ <symbol id="i-flip" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-3-6.3"/><path d="M17 2v4h4"/><circle cx="12" cy="12" r="2"/></symbol>
+ <symbol id="i-back" viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 3-6.3"/><path d="M7 2v4H3"/><circle cx="12" cy="12" r="2"/></symbol>
+ <symbol id="i-hand" viewBox="0 0 24 24"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.2L3 17.8V21h3.2l6.3-6.3a4 4 0 0 0 5.2-5.4l-2.6 2.6-2.4-.6-.6-2.4z"/></symbol>
+ <symbol id="i-shop" viewBox="0 0 24 24"><rect x="3" y="8" width="18" height="12" rx="2"/><path d="M8 8V5h8v3M3 13h18M11 13v2h2v-2"/></symbol>
+ <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/></symbol>
+ <symbol id="i-map" viewBox="0 0 24 24"><path d="M3 6l6-2 6 2 6-2v14l-6 2-6-2-6 2zM9 4v14M15 6v14"/></symbol>
+ <symbol id="i-smile" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M8 14s1.5 2 4 2 4-2 4-2M9 9h.01M15 9h.01"/></symbol>
+ <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M5 19l1.5-1.5M17.5 6.5L19 5"/></symbol>
+ <symbol id="i-cam" viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="13" rx="2"/><circle cx="12" cy="13.5" r="3.5"/><path d="M8 7l2-3h4l2 3"/></symbol>
+ <symbol id="i-boot" viewBox="0 0 24 24"><path d="M6 3h6v8l7 3v5H4V3zM4 16h15"/></symbol>
+ <symbol id="i-glove" viewBox="0 0 24 24"><path d="M7 21v-7l-3-3 2-2 3 2V4h2v6V3h2v7V4h2v7l2-2 1 2-3 5v5z"/></symbol>
+ <symbol id="i-drill" viewBox="0 0 24 24"><path d="M4 7h11v6H4zM15 9h4M19 10h3M8 13l-1 8h4l1-8"/></symbol>
+ <symbol id="i-radio" viewBox="0 0 24 24"><rect x="6" y="8" width="12" height="14" rx="2"/><path d="M15 8V2M9 13h6M9 17h6"/></symbol>
+ <symbol id="i-spring" viewBox="0 0 24 24"><path d="M5 20h14M7 17l10-2-10-2 10-2-10-2 10-2M5 4h14"/></symbol>
+ <symbol id="i-scan" viewBox="0 0 24 24"><path d="M3 7V3h4M17 3h4v4M21 17v4h-4M7 21H3v-4M7 12h10M12 7v10"/></symbol>
+ <symbol id="i-helmet" viewBox="0 0 24 24"><path d="M3 17h18M5 17a7 7 0 0 1 14 0M12 6v5M9 7l1 4M15 7l-1 4"/></symbol>
+</svg>
+
+<div id="view"></div>
+<div id="fade"></div>
+
+<div id="hud" class="hidden">
+  <div id="joy"><div id="joyBase" class="hidden"><div id="joyKnob"></div></div></div>
+  <div id="topR">
+    <div class="money panel" id="money"><span class="coin">$</span><span id="moneyV">۰</span></div>
+    <div class="zoneTag panel">منطقه: <b id="zoneName">—</b></div>
+    <div id="mission" class="panel">
+      <h3 id="mTitle">در انتظار ماموریت</h3>
+      <p id="mDesc">بی‌سیم را گوش کن...</p>
+      <div class="bar"><i id="mBar"></i></div>
+      <div class="mrow"><span id="mSteps"></span><span>پاداش: <b id="mReward">—</b></span></div>
+      <div class="mrow"><span id="mNext"></span></div>
+      <button id="reqBtn" class="hidden">درخواست ماموریت فوری از سرکارگر (۴۰ سکه)</button>
+    </div>
+    <div id="side" class="panel"><div class="t">کارهای کوچک (پول سریع)</div><ul id="sideList"></ul></div>
+    <div id="zoneProg" class="panel"><span id="zpText">پیشرفت این بخش</span><div class="bar"><i id="zpBar"></i></div></div>
+  </div>
+  <div id="topL">
+    <div id="mapWrap"><canvas id="minimap" width="300" height="300"></canvas></div>
+    <div class="clock panel"><svg class="i" style="width:18px;height:18px"><use href="#i-sun"/></svg><span id="clock">08:00</span></div>
+    <div class="tools">
+      <button class="tbtn panel" id="shopBtn" aria-label="ابزارفروشی"><svg class="i"><use href="#i-shop"/></svg></button>
+      <button class="tbtn panel" id="mapBtn" aria-label="نقشه مناطق"><svg class="i"><use href="#i-map"/></svg></button>
+      <button class="tbtn panel" id="setBtn" aria-label="تنظیمات"><svg class="i"><use href="#i-gear"/></svg></button>
+    </div>
+  </div>
+  <div id="toasts"></div>
+  <div id="vehPrompt" class="panel hidden"><h4 id="vpTitle"></h4><p id="vpText"></p><button id="vpDecline">نمی‌آیم، همین‌جا می‌مانم</button></div>
+  <div id="prompt" class="panel hidden"><kbd>E</kbd><span id="promptT"></span></div>
+  <svg id="workRing" class="hidden" viewBox="0 0 100 100"><circle class="bg" cx="50" cy="50" r="40"/><circle class="fg" id="ringFg" cx="50" cy="50" r="40" stroke-dasharray="251.3" stroke-dashoffset="251.3"/><text x="50" y="50" id="ringT">۰٪</text></svg>
+  <div id="edge" class="hidden"><div class="ar"></div></div>
+  <div id="edgeD" class="hidden"></div>
+  <div id="emotes" class="panel hidden"><button data-emote="wave">دست تکان دادن</button><button data-emote="dance">رقص</button><button data-emote="cheer">هورا</button></div>
+  <div id="pad">
+    <button class="cbtn" id="emoteBtn" aria-label="حرکات"><svg class="i"><use href="#i-smile"/></svg></button>
+    <button class="cbtn back" id="backBtn" aria-label="پشتک"><svg class="i"><use href="#i-back"/></svg><span>پشتک</span></button>
+    <button class="cbtn flip" id="flipBtn" aria-label="ملق"><svg class="i"><use href="#i-flip"/></svg><span>ملق</span></button>
+    <button class="cbtn off" id="runBtn" aria-label="دویدن"><svg class="i"><use href="#i-run"/></svg><span>دویدن</span></button>
+    <button class="cbtn jump" id="jumpBtn" aria-label="پریدن"><svg class="i"><use href="#i-jump"/></svg><span>پرش</span></button>
+    <button class="cbtn big off" id="actBtn" aria-label="کار"><svg class="i" style="width:30px;height:30px"><use href="#i-hand"/></svg><span id="actLbl">کار</span></button>
+  </div>
+  <div id="keys" class="panel">حرکت <kbd>WASD</kbd> · دوربین: کشیدن موس · پرش <kbd>Space</kbd> · دویدن <kbd>Shift</kbd> · ملق <kbd>F</kbd> · پشتک <kbd>B</kbd> · کار/نشستن <kbd>E</kbd> · ابزار <kbd>T</kbd></div>
+</div>
+
+<div id="travel" class="panel hidden">
+  <h3 id="trTitle">در مسیر...</h3><p id="trText"></p>
+  <div class="bar"><i id="trBar"></i></div>
+  <div class="acts"><button id="trCam"><svg class="i" style="width:18px;height:18px;vertical-align:-4px"><use href="#i-cam"/></svg> تغییر دوربین</button><button id="trSkip">رسیدن سریع</button></div>
+</div>
+
+<div id="bigMsg" class="hidden"><div class="panel"><h2 id="bmT"></h2><p id="bmP"></p></div></div>
+
+<div id="shop" class="modal hidden"><div class="sheet">
+  <div class="shead"><div><h2>ابزارفروشی کارگاه</h2><p class="sub">با پول کارت ابزار بهتر بخر تا کارها سریع‌تر و راحت‌تر انجام شود.</p></div><button class="x" data-close="shop" aria-label="بستن">×</button></div>
+  <div class="tabs"><button class="on" data-tab="tools">ابزار</button><button data-tab="look">ظاهر کارگر</button></div>
+  <div id="shopTools" class="items"></div>
+  <div id="shopLook" class="hidden"></div>
+</div></div>
+
+<div id="zmap" class="modal hidden"><div class="sheet">
+  <div class="shead"><div><h2>مناطق صنعت‌شهر</h2><p class="sub">هر منطقه ماموریت‌ها و محیط خودش را دارد. وقتی کار یک بخش تمام شود، ماشین اعزام می‌آید.</p></div><button class="x" data-close="zmap" aria-label="بستن">×</button></div>
+  <div id="zlist" class="items"></div>
+</div></div>
+
+<div id="settings" class="modal hidden"><div class="sheet">
+  <div class="shead"><h2>تنظیمات</h2><button class="x" data-close="settings" aria-label="بستن">×</button></div>
+  <div class="row"><span>کیفیت گرافیک</span><div class="seg" id="qSeg"><button data-q="low">روان</button><button data-q="med">متوسط</button><button data-q="high">فوق‌العاده</button></div></div>
+  <div class="row"><span>صدا</span><div class="seg" id="sSeg"><button data-s="1">روشن</button><button data-s="0">خاموش</button></div></div>
+  <div class="row"><span>چرخه روز و شب</span><div class="seg" id="dSeg"><button data-d="1">فعال</button><button data-d="0">همیشه روز</button></div></div>
+  <div class="row"><span>نمایش FPS</span><div class="seg" id="fSeg"><button data-f="1">بله</button><button data-f="0">خیر</button></div></div>
+  <div class="row" style="border:0"><span>شروع دوباره از صفر</span><button class="buy" id="resetBtn" style="background:#ff4d4d">پاک کردن</button></div>
+</div></div>
+
+<div id="start">
+  <div class="startCard">
+    <div class="hz"></div>
+    <h1 class="logo">صنعت<em>‌شهر</em></h1>
+    <p class="tagline">کلاه ایمنی‌ات را سر کن. در نیروگاه برق، پالایشگاه گاز، تصفیه‌خانه آب، انبار بنزین و گازوئیل و خود شهر کار کن، ماموریت بگیر، پول دربیاور و ابزارت را ارتقا بده.</p>
+    <div class="cust">
+      <div class="grp">رنگ کلاه<div class="sw" id="cHelmet"></div></div>
+      <div class="grp">رنگ جلیقه<div class="sw" id="cVest"></div></div>
+      <div class="grp">رنگ پوست<div class="sw" id="cSkin"></div></div>
+    </div>
+    <button class="go" id="goBtn" disabled>در حال آماده‌سازی...</button><button class="go2 hidden" id="newBtn">شروع تازه</button>
+    <div id="loadMsg">بارگذاری موتور سه‌بعدی...</div>
+  </div>
+</div>
+<div id="fps" class="hidden"></div>
+
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<script>
+window.addEventListener('error',e=>{const m=document.getElementById('loadMsg');if(m&&!window.__ready)m.textContent='خطا در بارگذاری: '+(e.message||'اتصال به اینترنت را بررسی کن');});
+</script>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,480 @@
+import { THREE, G, PI, rand, randi, pick, clamp, damp, dampAngle, angDiff, shuffle, PERSIAN_NAMES, faNum } from './core.js';
+import { makeTextures } from './textures.js';
+import { initMaterials } from './materials.js';
+import { Environment } from './env.js';
+import { initFX, FX, fxScale, updateEmitters } from './particles.js';
+import { Audio } from './audio.js';
+import { ZONES, buildZone } from './zones.js';
+import { NavGrid } from './nav.js';
+import { Player } from './player.js';
+import { Worker } from './npc.js';
+import { Missions } from './missions.js';
+import { UI, SKINS, HELMETS, VESTS } from './ui.js';
+import { Trip } from './trip.js';
+import { Highway, SeatSeq } from './vehicles.js';
+import { rayCast } from './physics.js';
+
+const $ = (id) => document.getElementById(id);
+const SAVE_KEY = 'sanatshahr.save.v1';
+const coarse = matchMedia('(pointer: coarse)').matches;
+const loadMsg = $('loadMsg');
+
+// ------------------------------------------------------------------ save
+function defaultSave() {
+  return {
+    v: 1, money: 0, tools: {}, look: { helmet: '#ffc21a', vest: '#ff7a00', skin: '#d9a77c' }, owned: [],
+    zone: 0, visited: [0], nextDest: null, zp: null, hours: 8.3,
+    stats: { missions: 0, side: 0, flips: 0, backflips: 0, trips: 0, earned: 0, zonesDone: 0 },
+    settings: { quality: coarse || innerWidth < 900 ? 'med' : 'high', sound: true, daynight: true, fps: false },
+  };
+}
+function loadSave() {
+  let s = null;
+  try { s = JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); } catch (e) { s = null; }
+  const d = defaultSave();
+  if (!s || s.v !== 1) return { save: d, fresh: true };
+  const m = Object.assign(d, s);
+  m.tools = Object.assign({}, s.tools); m.look = Object.assign(d.look, s.look); m.stats = Object.assign(defaultSave().stats, s.stats); m.settings = Object.assign(defaultSave().settings, s.settings);
+  if (!Array.isArray(m.owned)) m.owned = []; if (!Array.isArray(m.visited)) m.visited = [m.zone || 0];
+  if (!(m.zone >= 0 && m.zone < ZONES.length)) m.zone = 0;
+  return { save: m, fresh: false };
+}
+G.saveNow = () => { if (G.state !== 'play') return; try { G.save.hours = env.hours; localStorage.setItem(SAVE_KEY, JSON.stringify(G.save)); } catch (e) { /* storage blocked */ } };
+
+const { save, fresh } = loadSave();
+G.save = save;
+G.quality = save.settings.quality;
+G.npcNames = shuffle(PERSIAN_NAMES.slice());
+
+// ------------------------------------------------------------------ renderer
+const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance', stencil: false });
+renderer.setSize(innerWidth, innerHeight);
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.0;
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+$('view').appendChild(renderer.domElement);
+G.renderer = renderer;
+G.maxAniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+const scene = new THREE.Scene(); G.scene = scene;
+const camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.15, 1600); G.camera = camera;
+camera.position.set(9, 6, -54);
+
+let env, highway, missions, trip, player;
+const game = {
+  cam: { yaw: PI, pitch: 0.3, dist: 6.2, travelMode: 0, target: new THREE.Vector3(), curDist: 6.2, lastDrag: -9 },
+  npcId: 0,
+  nextNpcId() { return this.npcId++; },
+};
+G.game = game;
+
+const PR_CAP = { low: 1, med: 1.5, high: 2 };
+let pixelRatio = Math.min(devicePixelRatio || 1, PR_CAP[G.quality]);
+function applyPR() { renderer.setPixelRatio(pixelRatio); if (FX.smoke) fxScale(innerHeight * pixelRatio, camera.fov); }
+game.setQuality = (q) => {
+  G.quality = q; G.save.settings.quality = q;
+  env.setShadowQuality(q);
+  pixelRatio = Math.min(devicePixelRatio || 1, PR_CAP[q]); applyPR();
+  scene.traverse((o) => { if (o.isMesh && o.material && o.material.isMeshStandardMaterial) o.material.needsUpdate = true; });
+  G.saveNow();
+};
+
+// ------------------------------------------------------------------ world loading
+game.assignJob = (w) => {
+  const jobs = G.zone.npcJobs;
+  if (!jobs || !jobs.length) { w.setJob(null); return; }
+  const count = new Map(jobs.map((j) => [j, 0]));
+  for (const o of G.npcs) if (o !== w && o.job && count.has(o.job) && !o.vehicle) count.set(o.job, count.get(o.job) + 1);
+  const sorted = shuffle(jobs.slice()).sort((a, b) => count.get(a) - count.get(b) + (a === w.job ? 0.5 : 0) - (b === w.job ? 0.5 : 0));
+  w.setJob(sorted[0]); w.spotI = randi(0, 5); w.state = 'idle'; w.timer = rand(0.2, 1.4); w.path = null; w.target = null;
+};
+function removeWorker(w) { const i = G.npcs.indexOf(w); if (i >= 0) G.npcs.splice(i, 1); w.dispose(); }
+function spawnWorkers(n) {
+  const K = G.zone, jobs = shuffle(K.npcJobs.slice());
+  for (let i = 0; i < n; i++) {
+    const w = new Worker(game.nextNpcId(), null, ZONES[G.zoneIndex].color);
+    G.npcs.push(w);
+    const job = jobs[i % jobs.length];
+    w.setJob(job);
+    const s = job.spots[i % job.spots.length];
+    w.place(s[0] + rand(-0.3, 0.3), s[1] + rand(-0.3, 0.3), rand(-PI, PI));
+    w.then = 'work'; w.anim = s[2]; w.target = [s[0], s[1]]; w.arrive(); w.timer = rand(2, 12);
+  }
+}
+game.leaveZone = () => {
+  const K = G.zone;
+  if (K) K.group.visible = false;
+  G.emitters.length = 0;
+  missions.clear();
+  for (const w of G.npcs.slice()) if (!w.vehicle) removeWorker(w);
+  FX.smoke.clear(); FX.add.clear();
+  UI.edge(null); UI.ring(null); UI.action(null);
+};
+game.enterZone = (index, opts = {}) => {
+  if (G.zone) { G.zone.dispose(); G.zone = null; }
+  for (const w of G.npcs.slice()) if (!w.vehicle) removeWorker(w);
+  FX.smoke.clear(); FX.add.clear();
+  G.zoneIndex = index; G.save.zone = index;
+  if (!G.save.visited.includes(index)) G.save.visited.push(index);
+  if (G.save.nextDest === index) G.save.nextDest = null;
+  const K = buildZone(index); G.zone = K; scene.add(K.group);
+  G.nav = new NavGrid();
+  UI.buildMap(K); UI.zone(ZONES[index].name);
+  const aboard = G.npcs.filter((w) => w.fromZone != null).length;
+  spawnWorkers(Math.max(2, (G.quality === 'low' ? 5 : 7) - aboard));
+  if (!opts.arriving) { player.place(K.spawn.x, 0, K.spawn.z, K.spawn.yaw); game.cam.yaw = K.spawn.yaw + PI; }
+  if (G.state === 'play') { missions.start(K, opts.arriving ? 16 : 5); Audio.ambient(K.def.id); }
+  game.newJobT = rand(50, 90);
+};
+
+// ------------------------------------------------------------------ fade
+game.fade = (on, cb) => {
+  const f = $('fade');
+  f.classList.toggle('on', on);
+  if (cb) setTimeout(cb, on ? 650 : 0);
+};
+
+// ------------------------------------------------------------------ look
+function playerLook() { const l = G.save.look; return { helmet: l.helmet, vest: l.vest, skin: l.skin, shirt: '#2f4a6d', pants: '#2c3440', hair: '#2a1d14', glasses: false }; }
+game.applyLook = () => player.setLook(playerLook());
+game.resetSave = () => { try { localStorage.removeItem(SAVE_KEY); } catch (e) { /* ignore */ } location.reload(); };
+
+// ------------------------------------------------------------------ input
+const keys = Object.create(null);
+const input = { x: 0, y: 0 };
+const joy = { id: null, x0: 0, y0: 0, x: 0, y: 0 };
+const camDrag = new Map();
+let pinch = null;
+
+function act() {
+  if (G.state !== 'play' || G.paused) return;
+  const a = currentAction();
+  if (a) { Audio.play('click'); a.go(); }
+}
+function setRun(on) {
+  player.running = on;
+  const b = $('runBtn'); b.classList.toggle('on', on); b.classList.toggle('off', !on);
+}
+function doFlip(type) {
+  if (G.state !== 'play' || G.paused) return;
+  if (player.carry.n > 0) { UI.toast('با بار در دست نمی‌شود ملق زد! اول بار را تحویل بده.', '', null, 2600); Audio.play('deny'); return; }
+  player.flip(type);
+}
+addEventListener('keydown', (e) => {
+  if (e.repeat) { keys[e.code] = true; return; }
+  keys[e.code] = true;
+  if (G.state !== 'play') return;
+  if (e.code === 'Escape') { for (const m of ['shop', 'zmap', 'settings']) UI.close(m); return; }
+  if (UI.anyOpen()) return;
+  switch (e.code) {
+    case 'Space': e.preventDefault(); player.jump(); break;
+    case 'KeyF': doFlip('flip'); break;
+    case 'KeyB': doFlip('back'); break;
+    case 'KeyE': case 'Enter': act(); break;
+    case 'ShiftLeft': case 'ShiftRight': setRun(!player.running); break;
+    case 'KeyT': UI.open('shop'); break;
+    case 'KeyM': UI.open('zmap'); break;
+    case 'KeyC': game.cam.travelMode = (game.cam.travelMode + 1) % 3; break;
+    case 'Digit1': player.doEmote('wave'); break;
+    case 'Digit2': player.doEmote('dance'); break;
+    case 'Digit3': player.doEmote('cheer'); break;
+  }
+});
+addEventListener('keyup', (e) => { keys[e.code] = false; });
+addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
+
+// joystick: anywhere in the lower-left area
+const joyEl = $('joy'), joyBase = $('joyBase'), joyKnob = $('joyKnob');
+joyEl.addEventListener('pointerdown', (e) => {
+  if (joy.id !== null) return;
+  joy.id = e.pointerId; joy.x0 = e.clientX; joy.y0 = e.clientY; joy.x = joy.y = 0;
+  joyEl.setPointerCapture(e.pointerId);
+  joyBase.classList.remove('hidden');
+  const r = joyEl.getBoundingClientRect();
+  joyBase.style.left = (e.clientX - r.left - 65) + 'px'; joyBase.style.top = (e.clientY - r.top - 65) + 'px'; joyBase.style.bottom = 'auto';
+  joyKnob.style.transform = 'translate(0,0)';
+  e.preventDefault();
+});
+joyEl.addEventListener('pointermove', (e) => {
+  if (e.pointerId !== joy.id) return;
+  let dx = e.clientX - joy.x0, dy = e.clientY - joy.y0;
+  const d = Math.hypot(dx, dy), m = 52;
+  if (d > m) { dx *= m / d; dy *= m / d; }
+  joy.x = dx / m; joy.y = -dy / m;
+  joyKnob.style.transform = `translate(${dx}px,${dy}px)`;
+});
+const joyEnd = (e) => { if (e.pointerId !== joy.id) return; joy.id = null; joy.x = joy.y = 0; joyBase.classList.add('hidden'); };
+joyEl.addEventListener('pointerup', joyEnd); joyEl.addEventListener('pointercancel', joyEnd);
+
+// camera drag on the 3D view
+const cv = renderer.domElement;
+cv.addEventListener('pointerdown', (e) => {
+  camDrag.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  cv.setPointerCapture(e.pointerId);
+  if (camDrag.size === 2) { const [a, b] = [...camDrag.values()]; pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), dist: game.cam.dist }; }
+});
+cv.addEventListener('pointermove', (e) => {
+  const p = camDrag.get(e.pointerId); if (!p) return;
+  const dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY;
+  if (camDrag.size >= 2 && pinch) { const [a, b] = [...camDrag.values()]; const d = Math.hypot(a.x - b.x, a.y - b.y); game.cam.dist = clamp(pinch.dist * pinch.d / Math.max(20, d), 2.6, 13); return; }
+  const k = e.pointerType === 'touch' ? 0.0062 : 0.0046;
+  game.cam.yaw -= dx * k; game.cam.pitch = clamp(game.cam.pitch + dy * k * 0.8, -0.12, 1.3);
+  game.cam.lastDrag = G.t;
+});
+const camEnd = (e) => { camDrag.delete(e.pointerId); if (camDrag.size < 2) pinch = null; };
+cv.addEventListener('pointerup', camEnd); cv.addEventListener('pointercancel', camEnd);
+cv.addEventListener('wheel', (e) => { e.preventDefault(); game.cam.dist = clamp(game.cam.dist * (1 + e.deltaY * 0.0012), 2.6, 13); }, { passive: false });
+cv.addEventListener('contextmenu', (e) => e.preventDefault());
+
+// action buttons react on press, not on release
+const press = (id, fn) => { const b = $(id); b.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); b.classList.add('down'); Audio.init(); fn(); }); const up = () => b.classList.remove('down'); b.addEventListener('pointerup', up); b.addEventListener('pointerleave', up); b.addEventListener('pointercancel', up); };
+press('jumpBtn', () => G.state === 'play' && !G.paused && player.jump());
+press('flipBtn', () => doFlip('flip'));
+press('backBtn', () => doFlip('back'));
+press('runBtn', () => { setRun(!player.running); Audio.play('click'); });
+press('actBtn', act);
+press('emoteBtn', () => $('emotes').classList.toggle('hidden'));
+document.querySelectorAll('#emotes button').forEach((b) => b.addEventListener('click', () => { player.doEmote(b.dataset.emote); $('emotes').classList.add('hidden'); }));
+if (coarse) $('keys').classList.add('hidden');
+
+function readInput() {
+  let x = 0, y = 0;
+  if (keys.KeyW || keys.ArrowUp) y += 1; if (keys.KeyS || keys.ArrowDown) y -= 1;
+  if (keys.KeyD || keys.ArrowRight) x += 1; if (keys.KeyA || keys.ArrowLeft) x -= 1;
+  if (joy.id !== null) { x = joy.x; y = joy.y; }
+  const m = Math.hypot(x, y); if (m > 1) { x /= m; y /= m; }
+  input.x = x; input.y = y;
+  return input;
+}
+
+// ------------------------------------------------------------------ interaction resolution
+function currentAction() {
+  const p = player, v = G.vehicle;
+  if (p.seq || trip.state === 'travel' || trip.state === 'travelFade') return null;
+  if (p.seated) {
+    if (v && v.parked && (trip.state === 'boarding' || trip.state === 'unload')) return { label: 'بلند شدن', go: standUp };
+    return null;
+  }
+  if (p.work || p.action) return null;
+  if (v && v.parked && v.contains(p.pos, 0)) {
+    const seat = v.nearestSeat(p.pos, 1.2);
+    if (seat) return { label: 'نشستن', go: () => sitDown(seat) };
+  }
+  return missions.findAction(p);
+}
+function sitDown(seat) {
+  const p = player, v = G.vehicle;
+  if (p.carry.n > 0) { UI.toast('اول بار دستت را تحویل بده.', '', null, 2500); return; }
+  p.cancelWork(); p.emote = null; p.vel.set(0, 0, 0);
+  p.vehicle = v;
+  p.seq = new SeatSeq(p, v, seat, 'sit');
+}
+function standUp() {
+  const p = player, v = G.vehicle, seat = p.seated;
+  p.seated = null;
+  p.seq = new SeatSeq(p, v, seat, 'stand');
+}
+
+// ------------------------------------------------------------------ camera
+const _t = new THREE.Vector3(), _d = new THREE.Vector3(), _l = new THREE.Vector3();
+function updateCamera(dt) {
+  const c = game.cam, v = G.vehicle;
+  if (game.freeCam) { camera.position.copy(game.freeCam.pos); camera.lookAt(game.freeCam.look); return; }
+  if (G.state === 'menu') {
+    const P = player.root.position, a = Math.sin(G.t * 0.12) * 0.75;
+    _t.set(P.x + Math.sin(a) * 5.2 - 1.2, 2.5, P.z - Math.cos(a) * 5.2);
+    if (camera.position.distanceTo(_t) > 20) camera.position.copy(_t); else camera.position.lerp(_t, 1 - Math.exp(-dt * 2));
+    camera.lookAt(P.x, 0.35, P.z + 1.5);
+    return;
+  }
+  const traveling = trip.state === 'travel' || (trip.state === 'travelFade' && trip.withPlayer) || (trip.state === 'arriving' && trip.mode === 'drop');
+  UI.el.hud.classList.toggle('trav', traveling);
+  if (traveling && v) {
+    v.roof.visible = true;
+    const m = trip.state === 'arriving' ? (c.travelMode === 2 ? 2 : 0) : c.travelMode;
+    if (m === 2) {
+      const hl = v.len / 2;
+      if (v.type === 'bus') { v.toWorld(0.35, v.floor + 1.95, -hl + 1.3, _t); v.toWorld(-0.2, v.floor + 1.1, hl, _l); }
+      else { v.toWorld(0, v.floor + 1.95, -4.9, _t); v.toWorld(0, v.floor + 0.7, 2.2, _l); }
+      camera.position.copy(_t); camera.lookAt(_l);
+    } else {
+      const s = m === 0 ? 1 : 0;
+      const a = G.t * 0.09;
+      const lx = m === 0 ? -5.5 + Math.sin(a) * 3.5 : -10.5, ly = m === 0 ? 4.6 : 2.0, lz = m === 0 ? -12 + Math.cos(a * 0.7) * 2 : 1.5 + Math.sin(a) * 3;
+      v.toWorld(lx, ly, lz, _t); v.toWorld(0, 1.4, 3 * s, _l);
+      camera.position.lerp(_t, 1 - Math.exp(-dt * 3)); camera.lookAt(_l);
+    }
+    return;
+  }
+  const p = player;
+  p.root.getWorldPosition(_t);
+  const inside = !!(v && (p.seated || p.seq || v.contains(p.pos, 0.3)));
+  if (v) v.roof.visible = !inside;
+  _t.y += inside ? 1.0 : 1.45;
+  if (c.target.distanceToSquared(_t) > 64) c.target.copy(_t); else c.target.lerp(_t, 1 - Math.exp(-dt * 14));
+  // behind the player when moving, unless the user is steering the camera
+  const mv = Math.hypot(p.vel.x, p.vel.z);
+  if (G.t - c.lastDrag > 2.2 && mv > 1.5 && !p.action && !p.work) {
+    const behind = p.facing + PI, diff = angDiff(c.yaw, behind);
+    if (Math.abs(diff) < 2.2) c.yaw += diff * (1 - Math.exp(-dt * 0.9));
+  }
+  const pitch = inside ? Math.max(c.pitch, 1.12) : c.pitch;
+  const want = inside ? clamp(c.dist, 3.6, 5.2) : c.dist;
+  _d.set(Math.sin(c.yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(c.yaw) * Math.cos(pitch));
+  let dist = want;
+  if (!inside) {
+    const hit = rayCast(c.target.x, c.target.y, c.target.z, _d.x, _d.y, _d.z, want + 0.3, G.colliders);
+    if (hit != null && hit < want + 0.3) dist = Math.max(0.9, hit - 0.3);
+  }
+  c.curDist = dist < c.curDist ? damp(c.curDist, dist, 22, dt) : damp(c.curDist, dist, 3.5, dt);
+  camera.position.set(c.target.x + _d.x * c.curDist, Math.max(0.35, c.target.y + _d.y * c.curDist), c.target.z + _d.z * c.curDist);
+  camera.lookAt(c.target);
+}
+
+// ------------------------------------------------------------------ start screen
+function swatches(id, list, key) {
+  const box = $(id); box.textContent = '';
+  for (const it of list) {
+    const hex = Array.isArray(it) ? it[0] : it, price = Array.isArray(it) ? it[1] : 0;
+    if (price > 0 && !G.save.owned.includes(key + hex)) continue;
+    const b = document.createElement('button'); b.style.background = hex; b.setAttribute('aria-label', hex);
+    b.classList.toggle('on', G.save.look[key] === hex);
+    b.addEventListener('click', () => { G.save.look[key] = hex; game.applyLook(); swatches(id, list, key); Audio.init(); Audio.play('click'); });
+    box.appendChild(b);
+  }
+}
+function startGame() {
+  Audio.init(); Audio.setEnabled(G.save.settings.sound);
+  $('start').classList.add('hidden'); $('hud').classList.remove('hidden');
+  G.state = 'play';
+  game.cam.yaw = player.facing + PI; game.cam.target.set(player.pos.x, 1.45, player.pos.z);
+  missions.start(G.zone, 4);
+  Audio.ambient(G.zone.def.id);
+  UI.setMoney(G.save.money);
+  UI.toast('به ' + ZONES[G.zoneIndex].name + ' خوش آمدی! بی‌سیم را گوش کن، ماموریت اول در راه است.', 'radio', 'سرکارگر', 6000);
+  if (!coarse) UI.toast('حرکت با WASD، چرخاندن دوربین با کشیدن موس. دکمه دویدن را بزن تا رنگین‌کمانی شود!', '', null, 8000);
+  else UI.toast('با انگشت چپ راه برو، با کشیدن صفحه دوربین را بچرخان. دکمه دویدن را بزن تا رنگین‌کمانی شود!', '', null, 8000);
+  UI.el.fps.classList.toggle('hidden', !G.save.settings.fps);
+  G.saveNow();
+}
+
+// ------------------------------------------------------------------ boot
+async function boot() {
+  loadMsg.textContent = 'ساخت بافت‌ها و مواد...';
+  try { await Promise.race([document.fonts.load('800 40px Vazirmatn'), new Promise((r) => setTimeout(r, 2500))]); } catch (e) { /* fallback font */ }
+  await new Promise((r) => setTimeout(r, 0));
+  makeTextures(); initMaterials();
+  env = new Environment(scene, renderer);
+  env.setShadowQuality(G.quality);
+  initFX(scene);
+  applyPR();
+  highway = new Highway(scene); game.highway = highway;
+  const keepLight = new THREE.PointLight(0xffffff, 0, 1); keepLight.position.set(0, -50, 0); highway.group.add(keepLight); // keeps the light count constant
+  UI.init(game);
+  missions = new Missions(UI); game.missions = missions;
+  trip = new Trip(game); G.trip = trip; game.trip = trip;
+  player = new Player(playerLook()); G.player = player;
+  scene.add(player.root);
+  loadMsg.textContent = 'ساخت ' + ZONES[G.save.zone].name + '...';
+  await new Promise((r) => setTimeout(r, 0));
+  game.enterZone(G.save.zone);
+  env.setTime(G.save.settings.daynight ? G.save.hours : 10);
+  UI.setMoney(G.save.money); UI.syncSettings();
+  swatches('cHelmet', HELMETS, 'helmet'); swatches('cVest', VESTS, 'vest'); swatches('cSkin', SKINS, 'skin');
+  // warm up shaders so the first frames are smooth
+  loadMsg.textContent = 'آماده‌سازی سایه‌ها و نورها...';
+  await new Promise((r) => setTimeout(r, 0));
+  updateCamera(0.016);
+  try { renderer.compile(scene, camera); } catch (e) { /* older drivers */ }
+  const go = $('goBtn');
+  go.disabled = false; go.textContent = fresh ? 'شروع کار' : 'ادامه کار';
+  if (!fresh) { $('newBtn').classList.remove('hidden'); loadMsg.textContent = 'پول: ' + faNum(G.save.money) + ' سکه · ' + faNum(G.save.stats.missions || 0) + ' ماموریت انجام شده'; }
+  else loadMsg.textContent = 'رنگ لباست را انتخاب کن و وارد صنعت‌شهر شو.';
+  go.addEventListener('click', startGame);
+  $('newBtn').addEventListener('click', () => { if (confirm('پیشرفت قبلی پاک شود و از اول شروع کنی؟')) game.resetSave(); });
+  window.__ready = true;
+  last = performance.now();
+  requestAnimationFrame(frame);
+}
+
+// ------------------------------------------------------------------ main loop
+let last = 0, fpsAcc = 0, fpsN = 0, fpsShow = 0, slowAcc = 0, fastAcc = 0, timeAcc = 0, saveAcc = 0, mapAcc = 0;
+function frame(now) {
+  requestAnimationFrame(frame);
+  let dt = (now - last) / 1000; last = now;
+  if (!(dt > 0)) dt = 0.016;
+  const rawDt = dt;
+  dt = Math.min(dt, 0.05);
+  G.dt = dt; G.frame++;
+  if (!G.paused) { G.t += dt; simulate(dt); }
+  updateCamera(dt);
+  const tgt = trip.state === 'travel' && G.vehicle ? G.vehicle.group.position : player.root.position;
+  env.update(dt, tgt, camera.position);
+  renderer.render(scene, camera);
+  // frame pacing: adapt resolution so motion stays smooth
+  fpsAcc += rawDt; fpsN++;
+  if (fpsAcc >= 1) {
+    const fps = fpsN / fpsAcc; fpsAcc = 0; fpsN = 0;
+    if (G.save.settings.fps) UI.el.fps.textContent = fps.toFixed(0) + ' fps · ' + pixelRatio.toFixed(2) + 'x · ' + renderer.info.render.calls + ' dc';
+    const cap = Math.min(devicePixelRatio || 1, PR_CAP[G.quality]);
+    if (fps < 48) { slowAcc++; fastAcc = 0; } else if (fps > 58) { fastAcc++; slowAcc = 0; } else { slowAcc = fastAcc = 0; }
+    if (slowAcc >= 2 && pixelRatio > 0.7) { pixelRatio = Math.max(0.7, pixelRatio - 0.15); applyPR(); slowAcc = 0; }
+    if (fastAcc >= 4 && pixelRatio < cap) { pixelRatio = Math.min(cap, pixelRatio + 0.1); applyPR(); fastAcc = 0; }
+  }
+}
+function simulate(dt) {
+  const p = player;
+  // ---- player
+  const inp = G.state === 'play' && !UI.anyOpen() ? readInput() : { x: 0, y: 0 };
+  p.update(dt, inp, game.cam.yaw, (t) => missions.workDone(t, p));
+  if (p.seq || p.seated) p.root.getWorldPosition(p.pos);
+  // ---- coworkers
+  for (let i = 0; i < G.npcs.length; i++) G.npcs[i].update(dt, p);
+  if (G.state === 'play') {
+    game.newJobT -= dt;
+    if (game.newJobT <= 0) {
+      game.newJobT = rand(50, 90);
+      const free = G.npcs.filter((w) => !w.vehicle && !w.seq && !w.seated && w.job);
+      if (free.length) { const w = pick(free); game.assignJob(w); w.say('ماموریت جدید: ' + w.job.title); }
+    }
+  }
+  // ---- transport
+  trip.update(dt);
+  // ---- zone animation and effects
+  const K = G.zone;
+  if (K && K.group.visible) for (const f of K.anim) f(dt, G.t);
+  updateEmitters(dt, p.pos.x, p.pos.z);
+  FX.smoke.update(dt); FX.add.update(dt);
+  // ---- day / night
+  timeAcc += dt;
+  if (timeAcc > 0.25) {
+    if (G.save.settings.daynight) G.save.hours = (G.save.hours + timeAcc / 60) % 24; else G.save.hours = 10;
+    env.setTime(G.save.hours); UI.clock(G.save.hours); timeAcc = 0;
+  }
+  if (G.state !== 'play') return;
+  // ---- missions + HUD
+  if (K && K.group.visible) missions.update(dt, p);
+  const a = currentAction();
+  UI.action(a ? a.label : null);
+  UI.ring(p.work ? clamp(p.work.t / p.work.dur, 0, 1) : null);
+  let tg = null;
+  const v = G.vehicle;
+  if (v && v.parked && trip.state === 'boarding' && !trip.declined && !trip.playerInside) { const e = v.entry[0]; v.toWorld(e[0], 1.2, e[2], _l); tg = { x: _l.x, y: 1.2, z: _l.z, d: Math.hypot(_l.x - p.pos.x, _l.z - p.pos.z) }; }
+  else if (K && K.group.visible && !p.seated) tg = missions.targets(p)[0] || null;
+  UI.edge(tg && tg.d > 2.5 ? tg : null, camera);
+  mapAcc += dt;
+  if (mapAcc > 1 / 30) { mapAcc = 0; if (K && K.group.visible) UI.drawMap(p, game.cam.yaw, missions, G.npcs, v); }
+  saveAcc += dt; if (saveAcc > 15) { saveAcc = 0; G.saveNow(); }
+}
+
+addEventListener('resize', () => {
+  renderer.setSize(innerWidth, innerHeight);
+  camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
+  applyPR();
+});
+addEventListener('pagehide', () => G.saveNow());
+document.addEventListener('visibilitychange', () => { if (document.hidden) G.saveNow(); last = performance.now(); });
+game.step = (n, dt = 1 / 30) => { for (let i = 0; i < n; i++) { G.t += dt; simulate(dt); } updateCamera(dt); };
+game.act = act; game.currentAction = () => currentAction();
+window.__game = { G, game, get player() { return player; }, get trip() { return trip; }, get missions() { return missions; } };
+
+boot().catch((e) => { console.error(e); loadMsg.textContent = 'خطا: ' + e.message; });

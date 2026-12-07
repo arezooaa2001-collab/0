@@ -1,0 +1,139 @@
+import { G } from './core.js';
+
+export const GRAVITY = 24;
+export const STEP = 0.45;
+
+// Kinematic character vs. static colliders (oriented boxes and cylinders).
+// body: {pos, vel, r, h, grounded}
+export function moveBody(body, dt, list = G.colliders, skipTag = null) {
+  const p = body.pos, v = body.vel;
+  const steps = Math.max(1, Math.ceil((Math.hypot(v.x, v.z) * dt) / 0.18));
+  const sdt = dt / steps;
+  for (let k = 0; k < steps; k++) {
+    v.y -= GRAVITY * sdt;
+    if (v.y < -40) v.y = -40;
+    p.x += v.x * sdt; p.z += v.z * sdt; p.y += v.y * sdt;
+    pushOut(body, list, skipTag);
+    ground(body, list, skipTag);
+  }
+}
+
+function pushOut(body, list, skipTag) {
+  const p = body.pos, v = body.vel, r = body.r;
+  for (let i = 0; i < list.length; i++) {
+    const c = list[i];
+    if (skipTag && c.tag === skipTag) continue;
+    const dx = p.x - c.x, dz = p.z - c.z;
+    if (Math.abs(dx) > c.br + r || Math.abs(dz) > c.br + r) continue;
+    if (p.y >= c.y1 - 0.02 || p.y + body.h <= c.y0) continue;
+    if (c.y1 - p.y <= STEP && (body.grounded || v.y <= 0)) continue; // step up handled by ground()
+    if (c.t === 1) {
+      const d = Math.hypot(dx, dz), m = c.r + r;
+      if (d < m && d > 1e-6) {
+        const nx = dx / d, nz = dz / d, push = m - d;
+        p.x += nx * push; p.z += nz * push;
+        const vn = v.x * nx + v.z * nz; if (vn < 0) { v.x -= vn * nx; v.z -= vn * nz; }
+      }
+    } else {
+      const lx = dx * c.c - dz * c.s, lz = dx * c.s + dz * c.c;
+      const qx = lx < -c.hx ? -c.hx : lx > c.hx ? c.hx : lx;
+      const qz = lz < -c.hz ? -c.hz : lz > c.hz ? c.hz : lz;
+      let ex = lx - qx, ez = lz - qz, d = Math.hypot(ex, ez), nx, nz, push;
+      if (d > 1e-6) {
+        if (d >= r) continue;
+        nx = ex / d; nz = ez / d; push = r - d;
+      } else {
+        // centre inside the box: leave by the nearest face
+        const px = c.hx - Math.abs(lx), pz = c.hz - Math.abs(lz);
+        if (px < pz) { nx = Math.sign(lx) || 1; nz = 0; push = px + r; } else { nx = 0; nz = Math.sign(lz) || 1; push = pz + r; }
+      }
+      // back to world
+      const wx = nx * c.c + nz * c.s, wz = -nx * c.s + nz * c.c;
+      p.x += wx * push; p.z += wz * push;
+      const vn = v.x * wx + v.z * wz; if (vn < 0) { v.x -= vn * wx; v.z -= vn * wz; }
+    }
+  }
+}
+
+function inside(c, x, z, m) {
+  const dx = x - c.x, dz = z - c.z;
+  if (c.t === 1) return dx * dx + dz * dz < (c.r + m) * (c.r + m);
+  const lx = dx * c.c - dz * c.s, lz = dx * c.s + dz * c.c;
+  return Math.abs(lx) < c.hx + m && Math.abs(lz) < c.hz + m;
+}
+
+export function groundHeight(x, y, z, r, list = G.colliders, skipTag = null) {
+  let g = 0;
+  for (let i = 0; i < list.length; i++) {
+    const c = list[i];
+    if (skipTag && c.tag === skipTag) continue;
+    if (c.y1 <= g || c.y1 > y + STEP + 0.01) continue;
+    if (Math.abs(x - c.x) > c.br + r || Math.abs(z - c.z) > c.br + r) continue;
+    if (inside(c, x, z, r * 0.45)) g = c.y1;
+  }
+  return g;
+}
+
+function ground(body, list, skipTag) {
+  const p = body.pos, v = body.vel;
+  const g = groundHeight(p.x, p.y, p.z, body.r, list, skipTag);
+  body.groundY = g;
+  if (p.y <= g) {
+    if (v.y <= 0 || g - p.y < STEP) {
+      if (!body.grounded && v.y < -2) body.landV = v.y;
+      p.y = g; if (v.y < 0) v.y = 0; body.grounded = true;
+    }
+  } else if (body.grounded && v.y <= 0 && p.y - g < 0.42) {
+    p.y = g; v.y = 0; // stick to stairs going down
+  } else {
+    body.grounded = false;
+  }
+  // ceiling
+  if (v.y > 0) {
+    for (let i = 0; i < list.length; i++) {
+      const c = list[i];
+      if (skipTag && c.tag === skipTag) continue;
+      if (c.y0 > p.y + 0.5 && c.y0 < p.y + body.h && inside(c, p.x, p.z, 0)) { p.y = c.y0 - body.h; v.y = 0; }
+    }
+  }
+}
+
+// ray (origin o, unit dir d, max len) vs colliders: returns hit distance
+export function rayCast(ox, oy, oz, dx, dy, dz, maxLen, list = G.colliders, skipTag = null) {
+  let best = maxLen;
+  for (let i = 0; i < list.length; i++) {
+    const c = list[i];
+    if (skipTag && c.tag === skipTag) continue;
+    if (c.y1 - c.y0 < 0.4) continue;
+    let tmin = 0, tmax = best;
+    if (c.t === 0) {
+      const lx = (ox - c.x) * c.c - (oz - c.z) * c.s, lz = (ox - c.x) * c.s + (oz - c.z) * c.c;
+      const ldx = dx * c.c - dz * c.s, ldz = dx * c.s + dz * c.c;
+      const sl = [[lx, ldx, c.hx], [lz, ldz, c.hz]];
+      let ok = true;
+      for (const [o, d, h] of sl) {
+        if (Math.abs(d) < 1e-8) { if (Math.abs(o) > h) { ok = false; break; } }
+        else { let t1 = (-h - o) / d, t2 = (h - o) / d; if (t1 > t2) [t1, t2] = [t2, t1]; tmin = Math.max(tmin, t1); tmax = Math.min(tmax, t2); if (tmin > tmax) { ok = false; break; } }
+      }
+      if (!ok) continue;
+    } else {
+      const fx = ox - c.x, fz = oz - c.z;
+      const a = dx * dx + dz * dz; if (a < 1e-8) continue;
+      const b = 2 * (fx * dx + fz * dz), cc = fx * fx + fz * fz - c.r * c.r, disc = b * b - 4 * a * cc;
+      if (disc < 0) continue;
+      const sq = Math.sqrt(disc); tmin = Math.max(tmin, (-b - sq) / (2 * a)); tmax = Math.min(tmax, (-b + sq) / (2 * a));
+      if (tmin > tmax) continue;
+    }
+    // vertical slab
+    if (Math.abs(dy) < 1e-8) { if (oy < c.y0 || oy > c.y1) continue; }
+    else { let t1 = (c.y0 - oy) / dy, t2 = (c.y1 - oy) / dy; if (t1 > t2) [t1, t2] = [t2, t1]; tmin = Math.max(tmin, t1); tmax = Math.min(tmax, t2); if (tmin > tmax) continue; }
+    if (tmin > 0.05 && tmin < best) best = tmin;
+  }
+  return best;
+}
+
+// is the point free of colliders (used to place things)
+export function isFree(x, z, m = 1, list = G.colliders) {
+  for (const c of list) if (c.y1 > 0.15 && inside(c, x, z, m)) return false;
+  return true;
+}
