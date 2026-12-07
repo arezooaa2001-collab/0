@@ -1,0 +1,43 @@
+package com.yadnegar.notes.util
+
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.os.Handler
+import android.os.Looper
+import android.util.LruCache
+import android.widget.ImageView
+import java.io.File
+import java.util.concurrent.Executors
+
+/** Small off-main-thread thumbnail loader with a memory cache. */
+object Thumbs {
+    private val cache = object : LruCache<String, Bitmap>((Runtime.getRuntime().maxMemory() / 8).toInt()) {
+        override fun sizeOf(key: String, value: Bitmap) = value.byteCount
+    }
+    private val pool = Executors.newFixedThreadPool(2)
+    private val main = Handler(Looper.getMainLooper())
+
+    fun load(view: ImageView, file: File, reqPx: Int) {
+        val key = "${file.path}@${file.lastModified()}#$reqPx"
+        view.tag = key
+        cache.get(key)?.let {
+            view.setImageBitmap(it)
+            return
+        }
+        view.setImageDrawable(null)
+        pool.execute {
+            val bmp = decode(file, reqPx)
+            if (bmp != null) cache.put(key, bmp)
+            main.post { if (view.tag == key) view.setImageBitmap(bmp) }
+        }
+    }
+
+    fun decode(file: File, reqPx: Int): Bitmap? {
+        if (!file.exists()) return null
+        val o = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(file.path, o)
+        var sample = 1
+        while (o.outWidth / (sample * 2) >= reqPx && o.outHeight / (sample * 2) >= reqPx) sample *= 2
+        return BitmapFactory.decodeFile(file.path, BitmapFactory.Options().apply { inSampleSize = sample })
+    }
+}
