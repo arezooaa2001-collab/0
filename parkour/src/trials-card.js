@@ -9,9 +9,10 @@ const CSS = `
 .tcard-ov .res-buttons{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;width:100%}
 .tcard-ov .res-buttons .btn{flex:1 1 40%;min-height:44px}
 @media (orientation:landscape) and (max-height:540px){
-.tcard-ov .card{width:min(640px,100%);grid-template-columns:auto 1fr;align-items:center}
-.tcard-ov img{height:min(78vh,420px)}
-.tcard-ov h3{grid-column:1/-1}
+.tcard-ov .card{width:min(640px,100%);grid-template-columns:auto 1fr;grid-template-areas:"img head" "img btns";align-items:center;padding:14px}
+.tcard-ov img{grid-area:img;height:min(calc(100vh - 64px),420px)}
+.tcard-ov h3{grid-area:head;align-self:end}
+.tcard-ov .res-buttons{grid-area:btns;align-self:start}
 }
 `;
 let cssDone = false;

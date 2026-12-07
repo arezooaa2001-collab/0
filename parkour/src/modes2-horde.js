@@ -470,7 +470,7 @@ export function zombieMode(g, opts, modes) {
         }
       }
       this.hudT -= dt;
-      if (this.hudT <= 0) {
+      if (this.hudT <= 0 && !g.finished) {
         this.hudT = 0.1;
         modes.setHud(`🧟 ${faNum(Math.max(0, Math.round(this.gap)))} متر`, this.gap < 10);
       }
@@ -597,12 +597,14 @@ export function zombieMode(g, opts, modes) {
       ctx.rewardMul = 1.4;
       ctx.lines.push(`😰 نزدیک‌ترین فاصلهٔ زامبی‌ها: ${faNum(Math.round(close * 10) / 10)} متر`);
       const prev = st2.zombieBest || 0;
-      if (!prev || ctx.time < prev) { st2.zombieBest = +ctx.time.toFixed(2); if (prev) ctx.lines.push(`🏆 سریع‌ترین فرار: ${formatTime(ctx.time)}`); }
+      if (!prev || ctx.time < prev) { st2.zombieBest = ctx.time; if (prev) ctx.lines.push(`🏆 سریع‌ترین فرار: ${formatTime(ctx.time)}`); }
       modes.winStat('zombie');
     },
-    results() {
+    results(ctx) {
       this.stopGrabCam();
       this.setVig(0);
+      // باخت: مدال و ستارهٔ زمانی معنا ندارد (ثبت هم نمی‌شود)
+      if (ctx.lose) document.getElementById('resMedal').innerHTML = '';
       g.ui.resultButton('🧟 فرار تازه', () => modes.begin('zombie', { salt: newSalt() }), 'primary');
     },
     cleanupScene() {

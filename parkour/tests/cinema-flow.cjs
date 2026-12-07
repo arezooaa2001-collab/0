@@ -231,16 +231,25 @@ async function weatherChecks(p, tag, kind, opts = {}) {
     const chip = document.querySelector('.cinema-wx-chip'), r = chip.getBoundingClientRect();
     st.chipBox = { w: r.width, h: r.height, x: r.left, y: r.top };
     // هم‌پوشانی چیپ با بقیهٔ HUD سمت راست
-    st.overlap = [...document.querySelectorAll('#hud .hud-top > *, #hud .hud-bars > *:not(.cinema-wx-chip)')].filter((n) => {
+    // هم‌پوشانی چیپ و هشدار تندباد با بقیهٔ HUD و دکمه‌های لمسی (راهنمای موقت و نام‌ها حساب نیستند)
+    const others = [...document.querySelectorAll('#hud .hud-top > *, #hud .hud-bars > *:not(.cinema-wx-chip), #hud > *:not(.hud-top):not(.hud-bars):not(.hint):not(.trick-pop):not(.cinema-gust), #touch .tbtn, #socialEmote')];
+    const hits = (r, list) => list.filter((n) => {
       const q = n.getBoundingClientRect();
-      return q.width > 0 && q.height > 0 && q.left < r.right - 1 && q.right > r.left + 1 && q.top < r.bottom - 1 && q.bottom > r.top + 1;
+      return n.offsetParent !== null && q.width > 0 && q.height > 0 && q.left < r.right - 1 && q.right > r.left + 1 && q.top < r.bottom - 1 && q.bottom > r.top + 1;
     }).map((n) => n.id || n.className);
+    st.overlap = hits(r, others);
+    st.inView = r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight;
+    const ge = document.querySelector('.cinema-gust');
+    ge.classList.add('on');
+    st.gustOverlap = hits(ge.getBoundingClientRect(), [...others, chip]);
+    ge.classList.remove('on');
     st.mats = g.course.mats.top.roughness;
     return st;
   });
   check(s.on && s.kind === kind, `${tag} ${kind}: weather forced (k=${s.k}, bonus ${s.bonus})`);
   check(s.shared, `${tag} ${kind}: player, rivals and the rival planner share the weather env`);
-  check(!!s.chip && s.chipBox.w > 30 && !s.overlap.length, `${tag} ${kind}: HUD chip «${s.chip}» shown without overlap ${s.overlap.join(',')}`);
+  check(!!s.chip && s.chipBox.w > 30 && s.inView && !s.overlap.length, `${tag} ${kind}: HUD chip «${s.chip}» shown in view without overlap ${s.overlap.join(',')}`);
+  check(!s.gustOverlap.length, `${tag} ${kind}: gust warning box overlaps nothing ${s.gustOverlap.join(',')}`);
   const look = { rain: 'rain', storm: 'rain', snow: 'blizzard', fog: 'fog' }[kind] || null;
   if (look) check(s.dyn === look, `${tag} ${kind}: matching sky/particles (${s.dyn})`);
   if (kind === 'rain' || kind === 'storm') check(s.k === 0 || (s.env.accel < 1 && s.env.friction < 1), `${tag} ${kind}: slippery ground env (${JSON.stringify(s.env)})`);

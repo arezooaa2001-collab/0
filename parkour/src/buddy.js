@@ -79,6 +79,7 @@ export function install(g) {
     if (B.scarf) removeScarf(B.scarf);
     if (B.mgr) B.mgr.removeFrom(g.scene);
     Object.assign(B, { mgr: null, bot: null, pilot: null, rt: null, vis: null, scarf: null, bag: null, holdT: 0, behindT: 0 });
+    ui.placeTag(ARASH.id, 0, 0, 1, false);
     showPass(false);
   }
   function spawn(kind) {
@@ -163,23 +164,26 @@ export function install(g) {
     }
     if (passBtn) {
       passBtn.hidden = !on;
-      if (on) placePass();
+      B.placed = on && placePass();
     }
   }
+  // جای دکمه: کنار دکمهٔ پرش، جایی که با هیچ دکمه/نواری هم‌پوشانی ندارد (وقتی دکمه‌های لمسی دیده می‌شوند)
   function placePass() {
     const b = passBtn;
-    if (!b || b.hidden || !g.isTouch) return;
+    if (!b || b.hidden || !g.isTouch) return true;
+    const jb = document.getElementById('tJump');
+    const J = jb && jb.getBoundingClientRect();
+    if (!J || !J.width) return false;
     b.style.left = b.style.top = '';
     const r = b.offsetWidth / 2 || 31, W = innerWidth, Bd = bounds(), GAP = 12;
     const obs = [];
     for (const el of document.querySelectorAll('#touch .tbtn, #socialEmote, #hud .hud-top button, #hud .hud-bars, #skipSec, .items-slot')) {
       if (el === b || el.hidden || el.closest('[hidden]') || (!el.offsetParent && getComputedStyle(el).position !== 'fixed')) continue;
       const R = el.getBoundingClientRect();
-      if (R.width && R.height) obs.push(R);
+      // نوارهای بالا در طول مسابقه بلندتر می‌شوند (قدرتی‌ها، هدف مدال)
+      if (R.width && R.height) obs.push(el.classList.contains('hud-bars') ? { left: R.left, right: R.right, top: R.top, bottom: R.bottom + 64 } : R);
     }
-    const jb = document.getElementById('tJump');
-    if (!jb) return;
-    const J = jb.getBoundingClientRect(), jx = J.left + J.width / 2, jy = J.top + J.height / 2, jr = J.width / 2;
+    const jx = J.left + J.width / 2, jy = J.top + J.height / 2, jr = J.width / 2;
     const lefty = !!save.s.leftHanded, s = lefty ? -1 : 1;
     const free = (x, y) => {
       if (x - r < Bd.x0 || x + r > Bd.x1 || y - r < Bd.y0 || y + r > Bd.y1) return false;
@@ -201,6 +205,7 @@ export function install(g) {
     if (!best) best = [lefty ? Bd.x0 + r : Bd.x1 - r, Bd.y0 + r];
     b.style.left = `${Math.round(best[0] - r)}px`;
     b.style.top = `${Math.round(best[1] - r)}px`;
+    return true;
   }
   const onResize = () => { clearTimeout(B._rt); B._rt = setTimeout(placePass, 80); };
   addEventListener('resize', onResize);
@@ -283,6 +288,7 @@ export function install(g) {
       B.rt.update(dt);
     }
     if (B.vis) B.vis.update(B.rt, dt, g.t);
+    if (passBtn && !passBtn.hidden && !B.placed && (st === 'play' || st === 'countdown')) B.placed = placePass();
     if (st !== 'play') return;
     if (B.kind === 'team') teamFrame(dt, prog);
     else coopFrame(dt, prog);
@@ -345,7 +351,7 @@ export function install(g) {
       B.hudT = 0.3;
       updatePass();
       const sc = liveTeam();
-      const t = `🤝 تیم ما: ${fa(sc.us)} امتیاز · رتبهٔ تیم ${fa(sc.rank)} از ${fa(sc.n)}${B.bag ? ` · 🎒 آرش: ${PU(B.bag) ? PU(B.bag).icon : ''}` : ''}`;
+      const t = `🤝 ${fa(sc.us)} امتیاز · رتبهٔ تیم ${fa(sc.rank)} از ${fa(sc.n)}${B.bag && PU(B.bag) ? ` · 🎒${PU(B.bag).icon}` : ''}`;
       if (t !== B.hud) { B.hud = t; modes.setHud(t); }
     }
   }

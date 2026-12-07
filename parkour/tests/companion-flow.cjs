@@ -90,7 +90,7 @@ const DEVS = [
   const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
   const allErr = [];
   try {
-    for (const dev of DEVS) {
+    for (const dev of DEVS.filter((d) => !process.env.ONLY || process.env.ONLY.split(',').includes(d.name))) {
       console.log(`\n== ${dev.name}`);
       const { ctx, page, errors } = await open(browser, dev);
       const shot = async (nm) => { if (!SHOTS) return; await page.evaluate(() => window.__rr(1 / 60)); await page.screenshot({ path: path.join(SHOTS, `companion-${dev.name}-${nm}.png`) }); };
@@ -121,7 +121,7 @@ const DEVS = [
         const g = window.__game;
         window.__toPlay();
         const B = g.buddy;
-        return { state: g.state, kind: g.kind, coop: g.L.coop ? g.L.coop.map((e) => e.type) : [], rt: !!B.rt, bot: !!B.bot, rivals: g.bots.active.length, tag: !!document.querySelector('#ui .tag') };
+        return { state: g.state, kind: g.buddy.kind, coop: g.L.coop ? g.L.coop.map((e) => e.type) : [], rt: !!B.rt, bot: !!B.bot, rivals: g.bots.active.length, tag: !!document.querySelector('#ui .tag') };
       });
       ok(c0.state === 'play' && c0.kind === 'coop' && c0.rt && c0.bot, `co-op started (${c0.coop.join(',')})`);
       ok(c0.coop.length === 4 && c0.coop[3] === 'team', 'course has boost/gate/bridge + final team gate');
@@ -165,8 +165,10 @@ const DEVS = [
           const r = await page.evaluate((ci) => {
             const g = window.__game, B = g.buddy, el = g.L.coop[ci], S = B.rt.S[ci];
             window.__put(el.a, 0, el.zD - 4);
+            window.__step(3);
+            const closed0 = !S.open && S.solid;
             window.__walk(el.a, el.p1.lx, el.p1.lz, 0.3);
-            const closed0 = !S.open;
+            const open1 = S.open;
             window.__arashTo(ci);
             let k = 0;
             while (!(S.passed[1] && S.p2) && k++ < 1500) g.frame();
@@ -174,9 +176,9 @@ const DEVS = [
             const d = window.__walk(el.a, 0, el.zD + 2.5, 0.4);
             k = 0;
             while (!S.latched && k++ < 300) g.frame();
-            return { closed0, arashHolds, passed: S.passed.slice(), latched: S.latched, fs: S.fs, d, open: S.open };
+            return { closed0, open1, arashHolds, passed: S.passed.slice(), latched: S.latched, fs: S.fs, d, open: S.open };
           }, ci);
-          ok(r.closed0, 'gate: closed before anyone stands on a plate');
+          ok(r.closed0 && r.open1, 'gate: closed until you stand on the near plate');
           ok(r.arashHolds, 'gate: Arash passed and holds the far plate for you');
           ok(r.passed[0] && r.passed[1] && r.latched && !r.fs && r.open, 'gate: both through, gate stays open, no fail-safe');
           await shot('coop-gate');
@@ -219,6 +221,7 @@ const DEVS = [
       const fin = await page.evaluate(() => {
         const g = window.__game, L = g.L, F = L.platforms[L.finish.plat];
         const el = L.coop[L.coop.length - 1];
+        window.__walk(el.a, 0, el.zD - 1, 0.4);
         window.__walk(el.a, 0, L.platforms[el.a].sz / 2 - 0.6, 0.4);
         Object.assign(window.__inp, { x: Math.sin(F.yaw), z: Math.cos(F.yaw), mag: 1 });
         g.player.jumpBuf = 0.12;
@@ -247,7 +250,7 @@ const DEVS = [
         window.__toPlay();
         window.__step(30);
         const b = document.getElementById('buddyPass');
-        return { state: g.state, kind: g.kind, rivals: g.bots.active.length, btn: !!b && !b.hidden, teams: (g.buddy.teams || []).length };
+        return { state: g.state, kind: g.buddy.kind, rivals: g.bots.active.length, btn: !!b && !b.hidden, teams: (g.buddy.teams || []).length };
       });
       ok(t0.state === 'play' && t0.kind === 'team' && t0.rivals === 4 && t0.teams === 3, `team race started (rivals ${t0.rivals}, teams ${t0.teams})`);
       ok(t0.btn, 'pass button shown');
@@ -261,7 +264,7 @@ const DEVS = [
           if (o === b || o.hidden || !o.offsetParent) continue;
           const q = o.getBoundingClientRect();
           if (!q.width || !q.height) continue;
-          if (r.left < q.right && q.left < r.right && r.top < q.bottom && q.top < r.bottom) over.push(o.id || o.className);
+          if (r.left < q.right && q.left < r.right && r.top < q.bottom && q.top < r.bottom) over.push(`${o.id || o.className}@${[q.x, q.y, q.width, q.height].map(Math.round)}`);
         }
         return { hit: !!el && (el === b || b.contains(el)), over, r: [Math.round(r.x), Math.round(r.y), Math.round(r.width)], inView: r.right <= innerWidth && r.bottom <= innerHeight && r.left >= 0 && r.top >= 0 };
       });
@@ -283,9 +286,8 @@ const DEVS = [
       const wait = await page.evaluate(() => {
         const g = window.__game, B = g.buddy;
         B.holdCd = 0;
-        B.bot.entry = 20;
         let k = 0;
-        while (!B.pilot.hold && k++ < 120) g.frame();
+        while (!B.pilot.hold && k++ < 240) { B.bot.entry = Math.max(B.bot.entry || 0, 20); g.frame(); }
         return B.pilot.hold;
       });
       ok(wait, 'Arash waits when you fall far behind');
@@ -303,8 +305,8 @@ const DEVS = [
       ok(tr.passHidden, 'pass button hidden on results');
       await shot('team-results');
       await page.evaluate(() => { window.__game.toMenu(); window.__step(2); });
-      const after = await page.evaluate(() => ({ bot: !!window.__game.buddy.bot, tags: !!document.querySelector('#ui .tag') && [...document.querySelectorAll('#ui .tag')].some((t) => t.textContent.includes('آرش')) }));
-      ok(!after.bot && !after.tags, 'Arash removed after leaving to the menu');
+      const after = await page.evaluate(() => { const g = window.__game, t = g.ui.tags.get('arash'); return { bot: !!g.buddy.bot, kind: g.buddy.kind, tag: !!t && t.el.isConnected && t.el.style.display !== 'none', pass: !document.getElementById('buddyPass').hidden }; });
+      ok(!after.bot && !after.kind && !after.tag && !after.pass, `Arash removed after leaving to the menu ${JSON.stringify(after)}`);
       ok(!errors.length, `${dev.name}: no page errors`);
       allErr.push(...errors);
       await ctx.close();

@@ -279,6 +279,14 @@ export class CoPilot extends PhysPilot {
       return;
     }
     super.routeStep(t, input);
+    this.unstick(t, input);
+  }
+  // نگهبان گیر کردن: روی سکوی مانع‌دار، اگر برنامهٔ جهش پیدا نشود خلبان بی‌پایان می‌ایستد → بعد از چند ثانیه با کمک رد شو
+  unstick(t, input) {
+    const pl = this.pl, e = this.phase === 'route' && !this.detour ? this.L.route[this.i] : null;
+    if (!e || e.type !== 'run' || !pl.grounded || input.mag > 0.05 || pl.vel.x * pl.vel.x + pl.vel.z * pl.vel.z > 0.1) { this.stillT = 0; return; }
+    this.stillT = (this.stillT || 0) + BOT_H;
+    if (this.stillT > 6) { this.stillT = 0; this.startAssist(e, t, 0.3); }
   }
 
   // به نقطه‌ای روی سکو برو؛ true یعنی رسیدی (و ایستادی)

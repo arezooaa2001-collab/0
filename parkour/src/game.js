@@ -53,6 +53,7 @@ import { install as installItems } from './items.js';
 import { install as installCollect } from './collect.js';
 import { install as installShow } from './show.js';
 import { install as installMech, MECH_HINTS } from './mech.js';
+import { install as installBiomes } from './biomes.js';
 import { install as installPowers } from './powers.js';
 import { makeSurfaceSet, makeFacade, makeRock, makeStripes, makeConveyor, makeSprite } from './textures.js';
 import { clamp, damp, lerp, fa, faNum, isTouchDevice } from './util.js';
@@ -280,7 +281,7 @@ export class Game {
     window.__onAndroidBack = () => this.onBack();
 
     // ماژول‌های افزونه (هر کدام فقط از رویدادها و ابزار UI استفاده می‌کند)
-    for (const [name, inst] of [['modes', installModes], ['progression', installProgression], ['replay', installReplay], ['social', installSocial], ['editor', installEditor], ['records', installRecords], ['prestige', installPrestige], ['cosmetics', installCosmetics], ['story', installStory], ['season', installSeason], ['items', installItems], ['collect', installCollect], ['show', installShow], ['mech', installMech], ['powers', installPowers]]) {
+    for (const [name, inst] of [['modes', installModes], ['progression', installProgression], ['replay', installReplay], ['social', installSocial], ['editor', installEditor], ['records', installRecords], ['prestige', installPrestige], ['cosmetics', installCosmetics], ['story', installStory], ['season', installSeason], ['items', installItems], ['collect', installCollect], ['show', installShow], ['mech', installMech], ['powers', installPowers], ['biomes', installBiomes]]) {
       try { inst(this); } catch (e) { console.error(e); this.save.logError(`install ${name}: ${e && e.message}`); }
     }
     this.ui.setLoading(0.6, 'تولید اولین پارکور…');
@@ -748,7 +749,7 @@ export class Game {
     if (c && c.kind === 'ice') return 'ice';
     if (c && (c.kind === 'mover' || c.kind === 'elevator' || c.kind === 'spinner' || c.kind === 'conveyor')) return 'metal';
     if (th === 'forest' || th === 'tropic') return c && c.kind === 'static' ? 'wood' : 'grass';
-    if (th === 'neon' || th === 'space' || th === 'synth') return 'metal';
+    if (th === 'neon' || th === 'space' || th === 'synth' || th === 'planets') return 'metal';
     if (th === 'frozen') return 'ice';
     return 'stone';
   }

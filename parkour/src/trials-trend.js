@@ -130,7 +130,8 @@ export class Trend {
     feat.appendChild(fb);
     body.appendChild(feat);
     const won = this.list.filter((c) => this.wins(c.id) > 0).length;
-    body.appendChild(h('p', 'note', `هر چالش یک قانون دارد. برد اول ${faNum(TREND_REWARD.first)} سکه، برد دوباره ${faNum(TREND_REWARD.again)} سکه. بعد از هر چالش کارت عمودی نتیجه‌ات را بساز و برای دوستانت بفرست. · ✅ ${fa(won)} از ${fa(this.list.length)}`));
+    body.appendChild(h('p', 'note', `هر چالش یک قانون دارد. برد اول ${faNum(TREND_REWARD.first)} سکه، برد دوباره ${faNum(TREND_REWARD.again)} سکه. بعد از هر چالش کارت عمودی نتیجه‌ات را بساز و برای دوستانت بفرست.`));
+    body.appendChild(h('p', 'tt-sec', `✅ ${fa(won)} از ${fa(this.list.length)} چالش انجام شده`));
     const grid = h('div', 'tr-grid');
     for (const c of this.list) {
       const w = this.wins(c.id);
@@ -220,7 +221,7 @@ export class Trend {
     const r = this.r;
     if (r.ok) return;
     r.ok = true;
-    if (r.rule === 'coins') { this.g.finishRace({ title: '🪙 باران سکه تمام شد!' }); return; }
+    if (r.rule === 'coins') { this.g.finishRace({ title: 'باران سکه تمام شد!' }); return; }
     this.g.ui.toast('✅ هدف چالش انجام شد! حالا تا خط پایان برو.', 'gold');
   }
   progress() {
@@ -236,20 +237,20 @@ export class Trend {
   }
   onFrame(dt) {
     const r = this.r, g = this.g, pl = g.player, t = g.raceTime;
-    if (r.lim && t > r.lim && !r.ok) return this.fail('⏰ وقت تمام شد!');
+    if (r.lim && t > r.lim && !r.ok) return this.fail('وقت تمام شد!');
     switch (r.rule) {
       case 'lava': {
         const y = r.lava.y0 + r.lava.rate * Math.max(0, t - 2);
         this.lava.position.y = y;
         this.lava.material.color.setHSL(0.04 + 0.02 * Math.sin(t * 3), 1, 0.52);
         r.gap = pl.pos.y - y;
-        if (r.gap < 0.1) return this.fail('🌋 گدازه گرفتت!');
+        if (r.gap < 0.1) return this.fail('گدازه گرفتت!');
         break;
       }
       case 'speed': {
         const hs = Math.hypot(pl.vel.x, pl.vel.z);
         r.speed = hs;
-        if (t > 2.5 && hs < r.n) { r.below += dt; if (r.below > 0.7) return this.fail('🐢 ترمز کردی!'); } else r.below = 0;
+        if (t > 2.5 && hs < r.n) { r.below += dt; if (r.below > 0.7) return this.fail('ترمز کردی!'); } else r.below = 0;
         break;
       }
       case 'blind': {
@@ -290,8 +291,8 @@ export class Trend {
   onFall() {
     const r = this.r;
     r.streak = 0;
-    if (r.rule === 'onelife') this.fail('💀 افتادی!');
-    else if (r.rule === 'rails') this.fail('🛤️ افتادی! این چالش بی‌خطاست.');
+    if (r.rule === 'onelife') this.fail('افتادی!');
+    else if (r.rule === 'rails') this.fail('افتادی! این چالش بی‌خطاست.');
   }
   onPlayer(name, a, b) {
     const r = this.r;
@@ -310,7 +311,7 @@ export class Trend {
       case 'onFan': if (r.rule === 'fans' && a) r.set.add(b); break;
       case 'onGrind': if (r.rule === 'rails' && a) r.set.add(b); break;
       case 'onJump':
-        if (r.rule === 'jumps' && a !== 'rail') { r.count++; if (r.count > r.n) this.fail('🌙 پرش‌هایت تمام شد!'); }
+        if (r.rule === 'jumps' && a !== 'rail') { r.count++; if (r.count > r.n) this.fail('پرش‌هایت تمام شد!'); }
         break;
       default:
         break;
@@ -330,7 +331,7 @@ export class Trend {
     if (!ctx.lose && GOALS[c.rule] && !r.ok && this.progress() < r.n) {
       ctx.lose = true;
       ctx.win = false;
-      r.fail = '❌ به خط پایان رسیدی ولی هدف چالش انجام نشد!';
+      r.fail = 'به خط پایان رسیدی ولی هدف چالش انجام نشد!';
     }
     const win = !ctx.lose;
     ctx.win = win;
@@ -345,11 +346,11 @@ export class Trend {
       if (feat) { sv.day = dayKey(); coins += TREND_REWARD.featured; lines.push(`⭐ جایزهٔ چالش امروز: +${faNum(TREND_REWARD.featured)} سکه`); }
       g.save.stat('trendWins', 1);
       g.save.stat('trendDistinct', this.list.filter((x) => this.wins(x.id) > 0).length, true);
-      ctx.title = `✅ چالش «${c.name}» انجام شد!`;
+      ctx.title = `چالش «${c.name}» انجام شد!`;
       lines.unshift(first ? `🎉 اولین برد این چالش: +${faNum(TREND_REWARD.first)} سکه` : `💰 برد دوباره: +${faNum(TREND_REWARD.again)} سکه`);
     } else {
       coins = TREND_REWARD.lose;
-      ctx.title = r.fail || ctx.title || '❌ این بار نشد!';
+      ctx.title = r.fail || ctx.title || 'این بار نشد!';
       lines.push(`💪 برای تلاش: +${faNum(coins)} سکه. دوباره امتحان کن!`);
     }
     const res = this.resultText(ctx, win);

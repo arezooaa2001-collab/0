@@ -45,6 +45,7 @@ export function vanishMode(g, opts, modes) {
       this.hudT = 0;
       this.bindCourse();
       this.buildGlow(L);
+      document.body.classList.add('m2-solo');
       this.hud();
     },
     // قلاب touchCrumble روی همین Course (با هر ساخت دوبارهٔ Course دوباره بسته می‌شود)
@@ -187,7 +188,7 @@ export function vanishMode(g, opts, modes) {
         g.ui.toast('🔷 سکوی امن — اگر بیفتی از اینجا ادامه می‌دهی', 'good');
       }
       this.hudT -= dt;
-      if (this.hudT <= 0 && !this.dead) { this.hudT = 0.1; this.hud(); }
+      if (this.hudT <= 0 && !this.dead && !g.finished) { this.hudT = 0.1; this.hud(); }
     },
     visual(dt, realDt, st) {
       if (g.course !== this.C && this.L === g.L) this.bindCourse(); // ساخت دوبارهٔ Course (تغییر ظاهر وسط مسابقه)
@@ -232,17 +233,19 @@ export function vanishMode(g, opts, modes) {
       ctx.rewardMul = 0.75 + (nofall ? 0.25 : 0);
       const prev = st2.vanishBest || 0;
       const rec = !prev || ctx.time < prev;
-      if (rec) st2.vanishBest = +ctx.time.toFixed(2);
+      if (rec) st2.vanishBest = ctx.time;
       ctx.title = rec && prev ? '🏆 رکورد تازهٔ شهر ناپدیدشونده!' : '🧱 از شهر ناپدیدشونده گذشتی!';
       ctx.lines.push(`⏱️ زمان: ${formatTime(ctx.time)} · بهترین: ${formatTime(st2.vanishBest)}`);
       if (nofall) ctx.lines.push('✨ بدون افتادن: جایزهٔ بیشتر!');
       else ctx.lines.push(`❤️ جان‌های مانده: ${fa(this.lives)} از ${fa(LIVES)}`);
       modes.winStat('vanish');
     },
-    results() {
+    results(ctx) {
+      if (ctx.lose) document.getElementById('resMedal').innerHTML = '';
       g.ui.resultButton('🧱 شهر تازه', () => modes.begin('vanish', { salt: newSalt() }), 'primary');
     },
     cleanup() {
+      document.body.classList.remove('m2-solo');
       this.unbindCourse();
       this.disposeGlow();
       this.armed = [];

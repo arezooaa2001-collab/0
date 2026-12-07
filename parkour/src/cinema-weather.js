@@ -280,13 +280,13 @@ export class WeatherFx {
           vec3 w = aS.xyz * BOX + uOff * (0.7 + 0.6 * aS.w);
           vec3 q = fract((w - uCam) / BOX + 0.5) - 0.5;
           vec3 c = uCam + q * BOX + vec3(0.0, 1.5, 0.0);
-          float len = 1.4 + 2.2 * aS.w;
+          float len = 0.9 + 1.5 * aS.w;
           vec4 h = viewMatrix * vec4(c, 1.0), t = viewMatrix * vec4(c - uDir * len, 1.0);
           vec2 d = h.xy - t.xy; d = length(d) > 1e-4 ? normalize(d) : vec2(1.0, 0.0);
           vec4 p = mix(h, t, position.x);
           p.xy += vec2(-d.y, d.x) * position.y * 0.035;
           float edge = 1.0 - smoothstep(0.32, 0.5, max(abs(q.x), max(abs(q.y), abs(q.z))));
-          vA = uA * edge * smoothstep(2.0, 5.0, -h.z);
+          vA = uA * edge * smoothstep(4.0, 9.0, -h.z); // نه خط‌های درشت جلوی دوربین
           vU = position.x;
           gl_Position = projectionMatrix * p;
         }`,

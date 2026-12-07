@@ -14,12 +14,15 @@ const CSS = `
 .m2-tools .btn{min-height:44px;min-width:44px;padding:6px 12px;font-size:14px;border-radius:999px;background:rgba(10,8,24,.72);border:1px solid rgba(255,255,255,.16);color:#fff}
 .m2-tools .btn.on{background:linear-gradient(135deg,#3d7bff,#3de1ff);color:#04121a;border-color:#fff}
 body.m2-practice .hud-coins,body.m2-practice .hud-rank,body.m2-practice #hudTime,body.m2-practice #medalTarget{display:none!important}
+body.m2-solo .hud-rank{display:none!important}
 body.m2-practice.touch .hint{top:118px}
 body.m2-practice #toasts{top:118px}
+@media (min-width:561px){body.m2-run .modes-hud{top:calc(env(safe-area-inset-top) + 76px)}body.m2-run #toasts{top:116px}}
 .m2-sec{margin:14px 0 6px;font-size:15px}
 .m2-drills{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:8px}
 .m2-drill{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:78px;padding:8px 6px;border-radius:14px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.12);color:#fff;font:inherit;font-size:13px;line-height:1.4;cursor:pointer;text-align:center}
 .m2-drill .ic{font-size:26px;line-height:1}
+.m2-drill span,.m2-sum b,body.m2-practice .hud-level b{text-transform:capitalize}
 .m2-drill.locked{opacity:.5}
 .m2-drill:active{transform:scale(.97)}
 .m2-lv{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px;margin:6px 0}
@@ -92,8 +95,11 @@ export function install(game) {
     });
   };
   // جلوه‌های زنده در همهٔ وضعیت‌ها (گروه زامبی‌ها در نتایج، درخشش سکوهای امن، نوار ابزار تمرین)
+  let run = false;
   game.on('frame', (dt, realDt, state) => {
     const M = modes.cur;
-    if (M && FACTORY[M.id] && M.visual) M.visual(dt, realDt, state);
+    const mine = !!(M && FACTORY[M.id]);
+    if (mine !== run) document.body.classList.toggle('m2-run', (run = mine));
+    if (mine && M.visual) M.visual(dt, realDt, state);
   });
 }

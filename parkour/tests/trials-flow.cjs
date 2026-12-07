@@ -151,16 +151,18 @@ async function runDevice(browser, name, opts, tr) {
   await collect('#trials');
 
   // ---------- ۲. اجرای تایم تریل تا خط پایان: طلا ----------
-  const coins0 = await sim(() => window.__game.save.data.coins);
+  // قدرت‌های جادهٔ ستاره باز باشند تا خاموش شدنشان در کیت استاندارد آزموده شود
+  const coins0 = await sim(() => { const g = window.__game; g.save.data.powers = { claimed: ['r2', 'r5', 'r8'] }; g.applyUpgrades(); return g.save.data.coins; });
+  ok(await sim(() => !!window.__game.player.powers), 'star-road powers are on outside the trials (test setup)');
   await press(page.locator('#trials .btn', { hasText: '▶️ شروع' }));
   ok((await toPlay()) === 'play', 'trial race reaches play');
   const run1 = await sim(() => {
     const g = window.__game, T = g.trials.cur;
     for (let i = 0; i < 120; i++) g.frame();
     const hud = document.querySelector('.trials-hud');
-    return { kind: g.kind, bots: g.bots.active.length, dj: g.player.canDouble, focus: g.player.hasFocus, speed: g.player.baseSpeed, hud: hud && !hud.hidden ? hud.textContent : '', times: T && T.times, moved: g.raceTime };
+    return { kind: g.kind, bots: g.bots.active.length, dj: g.player.canDouble, focus: g.player.hasFocus, speed: g.player.baseSpeed, powers: g.player.powers, hud: hud && !hud.hidden ? hud.textContent : '', times: T && T.times, moved: g.raceTime };
   });
-  ok(run1.kind === 'timetrial' && run1.bots === 0 && run1.dj && !run1.focus && Math.abs(run1.speed - 7.4) < 1e-6, `standard kit, no rivals (kind=${run1.kind} bots=${run1.bots} dj=${run1.dj} focus=${run1.focus} speed=${run1.speed})`);
+  ok(run1.kind === 'timetrial' && run1.bots === 0 && run1.dj && !run1.focus && Math.abs(run1.speed - 7.4) < 1e-6 && run1.powers === null, `standard kit, no rivals, no star-road powers (kind=${run1.kind} bots=${run1.bots} dj=${run1.dj} focus=${run1.focus} speed=${run1.speed} powers=${run1.powers})`);
   ok(/طلا|سازنده/.test(run1.hud), `trial HUD shows the medal target: "${run1.hud}"`);
   const f1 = await finishAt(run1.times[2] - 0.4);
   ok(f1.state === 'results' && f1.viaPad, `finished on the finish pad (state=${f1.state} viaPad=${f1.viaPad})`);
@@ -172,6 +174,10 @@ async function runDevice(browser, name, opts, tr) {
   const st1 = await sim(() => { const g = window.__game; return { pb: g.save.data.trials.pb.first, coins: g.save.data.coins, st: g.save.data.stats2.timetrialWins, g2: g.save.data.stats2.trialGolds }; });
   ok(st1.pb && st1.pb.m === 2 && Math.abs(st1.pb.t - (run1.times[2] - 0.4)) < 0.2 && st1.st === 1 && st1.g2 === 1, `PB saved ${JSON.stringify(st1.pb)} stats=${st1.st}/${st1.g2}`);
   ok(st1.coins - coins0 >= 80, `coins +${st1.coins - coins0} (medal reward plus any achievement)`);
+  // زمان صفحهٔ نتیجه همان زمان رسیدن به خط پایان است (نه ۱٫۴ ثانیه بعد)
+  const shown = await page.evaluate(() => document.getElementById('resTime').textContent);
+  const sec = ((m) => (m ? +m[1] * 60 + +m[2] : NaN))(shown.replace(/[۰-۹]/g, (d) => '۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace('٫', '.').match(/(\d+):(\d+(?:\.\d+)?)/));
+  ok(Math.abs(sec - st1.pb.t) < 0.02, `results time matches the finish time: ${shown} vs ${st1.pb.t.toFixed(3)}`);
   await shot('04-trial-results');
   await checkButtons(page, '#results .btn', 'trial results', ok);
   await collect('#results');
@@ -255,7 +261,7 @@ async function runDevice(browser, name, opts, tr) {
   await finishAt(12);
   r = await res();
   const featBonus = tl.want === 'speedrun';
-  ok(r.title.includes('✅') && r.detail.includes(featBonus ? '۱۱۰' : '۵۰') && r.extra.some((x) => x.includes('کارت اشتراک')) && r.extra.some((x) => x.includes('بازپخش')), `speedrun win: ${r.title} · ${r.detail} · [${r.extra.join(' / ')}]`);
+  ok(r.title.includes('انجام شد') && r.detail.includes(featBonus ? '۱۱۰' : '۵۰') && r.extra.some((x) => x.includes('کارت اشتراک')) && r.extra.some((x) => x.includes('بازپخش')), `speedrun win: ${r.title} · ${r.detail} · [${r.extra.join(' / ')}]`);
   await shot('07-trend-win');
   await checkButtons(page, '#results .btn', 'trend results', ok);
   await collect('#results');
@@ -303,7 +309,7 @@ async function runDevice(browser, name, opts, tr) {
   ok(tk.ok && tk.best === 5 && tk.hud.includes('✅'), `tricks streak (bad landing resets): best=${tk.best} hud="${tk.hud}"`);
   await finishAt(30);
   r = await res();
-  ok(r.title.includes('✅') && r.lines.some((l) => l.includes('۵ از ۵')), `tricks5 win: ${r.title} · ${r.lines[0]}`);
+  ok(r.title.includes('انجام شد') && r.lines.some((l) => l.includes('۵ از ۵')), `tricks5 win: ${r.title} · ${r.lines[0]}`);
 
   // باخت: یک جان (افتادن)
   await press(page.locator('#resExtra button', { hasText: 'چالش‌ها' }));

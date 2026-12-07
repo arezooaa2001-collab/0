@@ -2334,6 +2334,30 @@ export const EN = {
   "21dm7nc87xy": "⭐ Star road ({} stars):", // ⭐ جادهٔ ستاره ({#} ستاره):
   "1j3bxf7tyel": "✨ Code activated! Coins are now infinite and speed, jump and gear are fully upgraded.", // ✨ کد فعال شد! سکه‌ها بی‌نهایت شد و سرعت، پرش و تجهیزات تا آخر ارتقا پیدا کرد.
   "1wlg8iet1tx": "Star road powers (glide wings, ground pound, chain hop)", // قدرت‌های جادهٔ ستاره (بال‌پرواز، کوبش، جهش زنجیره‌ای)
+  "79hjalkglp": "Ruined City", // شهر ویران
+  "23ohon9jvp9": "Floating Castles", // قلعه‌های معلق
+  "123fzh9og8o": "Floating Planets", // سیاره‌های معلق
+  "pgoue3ikq6": "Auto (real clock)", // خودکار (ساعت واقعی)
+  "1adofk2sxid": "Always day", // همیشه روز
+  "m73ky1qpa7": "Always night", // همیشه شب
+  "15rhihpkkv0": "Cycle (day → dusk → night)", // چرخه (روز ← غروب ← شب)
+  "1jjt3ciqxb8": "🌙 Time of day", // 🌙 زمان روز
+  "1rjhnxs1p80": "Auto: between {1}:00 and {2}:00 every world is night-time and neon. Cycle: mid-race, day slowly turns to dusk and then night.", // خودکار: بین ساعت {#} و {#} همهٔ محیط‌ها شب و نئونی‌اند. چرخه: وسط مسابقه، روز کم‌کم غروب و بعد شب می‌شود.
+  "18wu54v5uce": "🌙 Night has fallen; the courses are lit up with neon! (Settings → Lighting → Time of day)", // 🌙 شب شده؛ مسیرها نئونی و چراغانی شدند! (تنظیمات ← نور ← زمان روز)
+  "1p68nnay9uw": "ruined", // ویران
+  "1g264erg2ti": "ruin", // ویرانه
+  "5bfkeb7st8": "wreckage", // خرابه
+  "2nlg3e4pa0": "apocalypse", // آخرالزمان
+  "9j1dgw886d": "apocalypse", // آخر الزمان
+  "fz57htc1s5": "abandoned", // متروکه
+  "agwut0mjff": "castle", // قلعه
+  "1lk5ahi36mm": "palace", // قصر
+  "6mrlpi8hd1": "fortress", // دژ
+  "1s34gpn1m2o": "fantasy", // فانتزی
+  "k4uuishjeh": "legend", // افسانه
+  "7pe2ntmfxy": "planet", // سیاره
+  "1lvn4wqe8ey": "asteroid", // سیارک
+  "2cr30roxlzp": "meteor", // شهاب
 };
 // الگوهای دارای متن متغیر: {} یا {name} = هر متن (خودش هم ترجمه می‌شود)، {#} یا {n} = عدد
 export const EN_PATTERNS = [

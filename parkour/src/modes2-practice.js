@@ -187,7 +187,7 @@ export function practiceMode(g, opts, modes) {
       const d = this.drill;
       const keys = g.isTouch ? '' : '<br><small><kbd>R</kbd> تکرار · <kbd>H</kbd> حرکت آهسته</small>';
       if (d && d.hint) g.ui.hint(`${d.icon} ${d.hint}${keys}`, 9);
-      else if (!d) g.ui.hint(`🎯 تمرین آزاد: هر جا بیفتی، روی آخرین سکو برمی‌گردی.${keys}`, 6);
+      else if (!d) g.ui.hint('🎯 تمرین آزاد: هر جا بیفتی، روی آخرین سکو برمی‌گردی.' + keys, 6);
     },
     frame() {
       const pl = g.player;

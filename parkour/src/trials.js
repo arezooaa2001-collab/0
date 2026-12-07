@@ -84,9 +84,14 @@ class Trials {
     this.trend = new Trend(g, this);
     this.registerHub();
     g.on('prepare', (L, extra) => this.onPrepare(L, extra));
-    g.on('raceStart', () => this.cur && this.updateHud(true));
-    g.on('frame', (dt, realDt, st) => { if (this.cur && st === 'play') this.updateHud(false); });
-    g.on('finishing', (ctx) => this.onFinishing(ctx));
+    g.on('raceStart', () => { if (this.kit) this.noPowers(); if (this.cur) this.updateHud(true); });
+    g.on('levelLoaded', () => { if (this.kit) this.noPowers(); });
+    // بازی تا ۱٫۴ ثانیه بعد از خط پایان هنوز زمان را می‌شمارد؛ در کیت استاندارد زمان روی لحظهٔ رسیدن می‌ماند
+    // تا عدد صفحهٔ نتیجه با رکورد و مدال یکی باشد
+    g.on('frame', (dt, realDt, st) => {
+      if (g.finished) { if (this.stopT != null) g.raceTime = this.stopT; } else if (this.cur && st === 'play') this.updateHud(false);
+    });
+    g.on('finishing', (ctx) => { this.stopT = this.kit ? ctx.time : null; this.onFinishing(ctx); });
     g.on('results', (ctx, res) => this.onResults(ctx, res));
     g.on('leave', () => this.onLeave());
     g.on('menu', () => this.onLeave());
@@ -195,12 +200,18 @@ class Trials {
     g.player.flags = { tricks: true, flow: true, moves: true, powerups: true };
     for (const b of g.bots.bots) g.bots.setOut(b, true);
     this.kit = true;
+    this.noPowers();
+  }
+  // قدرت‌های جادهٔ ستاره (بال، کوبش، پرش زنجیره‌ای) در کیت استاندارد خاموش‌اند تا زمان‌ها برای همه برابر باشد
+  noPowers() {
+    if (this.g.player) this.g.player.powers = null;
   }
 
   // ---------- رویدادهای مسابقه ----------
   onPrepare(L, extra) {
     const kind = extra && extra.kind;
     this.cur = null;
+    this.stopT = null;
     this.hud.hidden = true;
     if (kind !== 'timetrial' && kind !== 'trend') {
       if (this.kit) { this.kit = false; this.g.applyUpgrades(); }
@@ -250,7 +261,8 @@ class Trials {
     save.stat('timetrialWins', this.medalCount(0), true);
     save.stat('trialGolds', this.medalCount(2), true);
     save.stat('trialAuthors', this.medalCount(3), true);
-    ctx.title = k >= 0 ? `${TRIAL_MEDALS[k].icon} مدال ${TRIAL_MEDALS[k].name}!` : '⏱️ بدون مدال؛ دوباره تلاش کن!';
+    // عنوان نتیجه با رنگ گرادیان نوشته می‌شود؛ ایموجی در آن یک لکهٔ رنگی می‌شود، پس بدون ایموجی
+    ctx.title = k >= 0 ? `مدال ${TRIAL_MEDALS[k].name}!` : 'بدون مدال؛ دوباره تلاش کن!';
     if (newPb && prev) ctx.lines.push(`🎉 رکورد شخصی تازه! (${formatTime(prev.t)} ← ${formatTime(t)})`);
     else if (newPb) ctx.lines.push('🎉 اولین رکورد تو روی این مسیر!');
     else ctx.lines.push(`⏱️ رکورد تو: ${formatTime(prev.t)}`);

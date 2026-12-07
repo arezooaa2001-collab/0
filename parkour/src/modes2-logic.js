@@ -360,7 +360,7 @@ export const DRILLS = [
   { id: 'pillars', icon: '🏛️', name: 'ستون‌ها', seq: rep('pillars', 3), hint: 'روی ستون‌های گرد فرود بیا و بی‌درنگ بپر؛ نگاهت به ستون بعدی باشد.' },
   { id: 'beam', icon: '🪵', name: 'تیر باریک', seq: rep('beam', 3), hint: 'روی تیر باریک صاف بدو و جهت را آرام نگه دار؛ آخر تیر بپر.' },
   { id: 'slidebar', icon: '🛷', name: 'سُر خوردن', seq: rep('slidebar', 3) },
-  { id: 'vaults', icon: '🚧', name: 'پرش از مانع', seq: rep('vaults', 3), need: 'moves' },
+  { id: 'vaults', icon: '🚧', name: 'پرش از روی مانع', seq: rep('vaults', 3), need: 'moves' },
   { id: 'wallrun', icon: '🧱', name: 'دیواردوی', seq: rep('wallrun', 4) },
   { id: 'ledges', icon: '🧗', name: 'لبه‌گیری', seq: rep('ledges', 2), need: 'moves' },
   { id: 'swingbar', icon: '🤸', name: 'میلهٔ تاب', seq: rep('swingbar', 4), need: 'moves' },
@@ -385,7 +385,7 @@ export const DRILLS = [
 ];
 export const DRILL_DIFF = [
   { id: 'easy', name: 'آسان', d: 0.06 },
-  { id: 'normal', name: 'معمولی', d: 0.3 },
+  { id: 'normal', name: 'متوسط', d: 0.3 },
   { id: 'hard', name: 'سخت', d: 0.6 },
 ];
 // lab = { moves, mechanics } (پیش‌فرض روشن)
