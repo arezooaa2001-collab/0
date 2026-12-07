@@ -167,6 +167,14 @@ svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.2;stro
 .rank .bar i{background:linear-gradient(90deg,#ffc21a,#ff7a00)}
 /* driving */
 #pad .dbtn{display:none}
+.buy.wide{display:block;width:100%;margin:4px 0 12px;padding:12px;font-size:15px}
+#pad #putBtn{display:none}
+#hud.carrying #pad #putBtn{display:grid}
+#hud.carrying #pad #emoteBtn,#hud.carrying #emotes{display:none}
+.cbtn.put{background:linear-gradient(160deg,#2fc27a,#14864d)}
+#callBtn{color:#ffd21a}
+#callBtn.pulse{animation:callP 1.1s ease-in-out infinite;color:#231a00;background:linear-gradient(160deg,#ffd21a,#e8a300)}
+@keyframes callP{50%{transform:scale(1.12);box-shadow:0 0 0 6px rgba(255,210,26,.35)}}
 #hud.drive #pad .dbtn{display:grid}
 #hud.drive #pad #flipBtn,#hud.drive #pad #backBtn,#hud.drive #pad #runBtn,#hud.drive #pad #jumpBtn,#hud.drive #pad #emoteBtn,#hud.drive #emotes{display:none}
 #hud.drive:not(.fork) #pad .fbtn{display:none}
@@ -222,6 +230,8 @@ svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.2;stro
  <symbol id="i-radio" viewBox="0 0 24 24"><rect x="6" y="8" width="12" height="14" rx="2"/><path d="M15 8V2M9 13h6M9 17h6"/></symbol>
  <symbol id="i-spring" viewBox="0 0 24 24"><path d="M5 20h14M7 17l10-2-10-2 10-2-10-2 10-2M5 4h14"/></symbol>
  <symbol id="i-scan" viewBox="0 0 24 24"><path d="M3 7V3h4M17 3h4v4M21 17v4h-4M7 21H3v-4M7 12h10M12 7v10"/></symbol>
+ <symbol id="i-truck" viewBox="0 0 24 24"><path d="M2 6.5h11.5v9.5H2zM13.5 9.5h4.2l3.3 3.6V16h-7.5z"/><circle cx="6" cy="17.6" r="1.7"/><circle cx="17.2" cy="17.6" r="1.7"/></symbol>
+ <symbol id="i-putback" viewBox="0 0 24 24"><path d="M4.5 13h15v8h-15zM9.5 16.5h5"/><path d="M12 2.5v7.5M8.8 7l3.2 3.2L15.2 7"/></symbol>
  <symbol id="i-horn" viewBox="0 0 24 24"><path d="M3 10v4h3l6 4V6L6 10H3zM15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/></symbol>
  <symbol id="i-helmet" viewBox="0 0 24 24"><path d="M3 17h18M5 17a7 7 0 0 1 14 0M12 6v5M9 7l1 4M15 7l-1 4"/></symbol>
 </svg>
@@ -253,6 +263,7 @@ svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.2;stro
       <button class="tbtn panel" id="shopBtn" aria-label="ابزارفروشی"><svg class="i"><use href="#i-shop"/></svg></button>
       <button class="tbtn panel" id="mapBtn" aria-label="نقشه مناطق"><svg class="i"><use href="#i-map"/></svg></button>
       <button class="tbtn panel" id="setBtn" aria-label="تنظیمات"><svg class="i"><use href="#i-gear"/></svg></button>
+      <button class="tbtn panel" id="callBtn" aria-label="درخواست ماشین اعزام" title="درخواست ماشین اعزام"><svg class="i"><use href="#i-truck"/></svg></button>
     </div>
   </div>
   <div id="race" class="panel hidden"><b id="rcT">0:00.0</b><span id="rcC"></span><span id="rcB"></span></div>
@@ -264,6 +275,7 @@ svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.2;stro
   <div id="edgeD" class="hidden"></div>
   <div id="emotes" class="panel hidden"><button data-emote="wave">دست تکان دادن</button><button data-emote="dance">رقص</button><button data-emote="cheer">هورا</button></div>
   <div id="pad">
+    <button class="cbtn put" id="putBtn" aria-label="پس گذاشتن بار"><svg class="i"><use href="#i-putback"/></svg><span>پس گذاشتن</span></button>
     <button class="cbtn" id="emoteBtn" aria-label="حرکات"><svg class="i"><use href="#i-smile"/></svg></button>
     <button class="cbtn back" id="backBtn" aria-label="پشتک"><svg class="i"><use href="#i-back"/></svg><span>پشتک</span></button>
     <button class="cbtn flip" id="flipBtn" aria-label="ملق"><svg class="i"><use href="#i-flip"/></svg><span>ملق</span></button>
@@ -275,7 +287,7 @@ svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.2;stro
     <button class="cbtn dbtn brk" id="dBrake" aria-label="ترمز"><b class="big2">■</b><span>ترمز</span></button>
     <button class="cbtn big off" id="actBtn" aria-label="کار"><svg class="i" style="width:30px;height:30px"><use href="#i-hand"/></svg><span id="actLbl">کار</span></button>
   </div>
-  <div id="keys" class="panel">حرکت <kbd>WASD</kbd> · دوربین: کشیدن موس · پرش <kbd>Space</kbd> · دویدن <kbd>Shift</kbd> · ملق <kbd>F</kbd> · پشتک <kbd>B</kbd> · کار/نشستن <kbd>E</kbd> · ابزار <kbd>T</kbd></div>
+  <div id="keys" class="panel">حرکت <kbd>WASD</kbd> · دوربین: کشیدن موس · پرش <kbd>Space</kbd> · دویدن <kbd>Shift</kbd> · ملق <kbd>F</kbd> · پشتک <kbd>B</kbd> · کار/نشستن <kbd>E</kbd> · پس گذاشتن بار <kbd>G</kbd> · ابزار <kbd>T</kbd></div>
 </div>
 
 <div id="travel" class="panel hidden">
@@ -294,7 +306,8 @@ svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.2;stro
 </div></div>
 
 <div id="zmap" class="modal hidden"><div class="sheet">
-  <div class="shead"><div><h2>مناطق صنعت‌شهر</h2><p class="sub">هر منطقه ماموریت‌ها و محیط خودش را دارد. وقتی کار یک بخش تمام شود، ماشین اعزام می‌آید.</p></div><button class="x" data-close="zmap" aria-label="بستن">×</button></div>
+  <div class="shead"><div><h2>مناطق صنعت‌شهر</h2><p class="sub">هر منطقه ماموریت‌ها و محیط خودش را دارد. وقتی کار یک بخش تمام شود، ماشین اعزام می‌آید؛ هر وقت هم خواستی می‌توانی صدایش کنی.</p></div><button class="x" data-close="zmap" aria-label="بستن">×</button></div>
+  <button class="buy wide" id="zCall"><svg class="i" style="width:20px;height:20px;vertical-align:-5px"><use href="#i-truck"/></svg> صدا زدن ماشین اعزام</button>
   <div id="zlist" class="items"></div>
 </div></div>
 

@@ -25,6 +25,13 @@ export class Transport {
     this.group.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
   }
   lc(x, z, hx, hz, y0, y1) { this.local.push({ x, z, hx, hz, y0, y1 }); }
+  // repaint the destination sign (a vehicle sent on to somewhere else)
+  setDest(destName) {
+    const m = this.destMat; if (!m) return;
+    if (m.map) m.map.dispose();
+    m.map = this.type === 'bus' ? ledTexture('اعزام به ' + destName) : signTexture(['اعزام به ' + destName], { bg: '#0b4d2c', w: 512, h: 108 });
+    m.needsUpdate = true;
+  }
 
   // ------------------------------------------------------------------ bus
   buildBus(dest) {
@@ -111,7 +118,7 @@ export class Transport {
     box(R, paint(0xd8d8d4, 0.5, 0.3), 1.2, 0.2, 1.4, 0, 3.15, 2.5);
     // LED sign
     const led = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 0.3), new THREE.MeshBasicMaterial({ map: ledTexture('اعزام به ' + dest) })); led.material.userData.own = true;
-    led.position.set(0, 2.86, hl + 0.005); this.body.add(led); this.led = led;
+    led.position.set(0, 2.86, hl + 0.005); this.body.add(led); this.led = led; this.destMat = led.material;
     const side = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 0.22), led.material); side.position.set(-hw - 0.005, 2.72, 3.0); side.rotation.y = -PI / 2; this.body.add(side);
     const plate = new THREE.Mesh(new THREE.PlaneGeometry(0.52, 0.13), new THREE.MeshBasicMaterial({ map: plateTexture('۱۲ ع ۳۴۵ - ۱۱') })); plate.material.userData.own = true; plate.position.set(0, 0.5, -hl - 0.04); plate.rotation.y = PI; this.body.add(plate);
     this.lights = [[-0.95, 0.62, hl + 0.1], [0.95, 0.62, hl + 0.1]];
@@ -192,7 +199,7 @@ export class Transport {
     for (const sx of [-1.0, 1.0]) box(B, M.redLight, 0.2, 0.15, 0.05, sx, 0.75, -6.05, 0, { cast: false });
     // side sign
     const sg = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 0.55), new THREE.MeshStandardMaterial({ map: signTexture(['اعزام به ' + dest], { bg: '#0b4d2c', w: 512, h: 108 }) })); sg.material.userData.own = true;
-    sg.position.set(-hw - 0.01, floor + 1.0, -2.2); sg.rotation.y = -PI / 2; this.body.add(sg);
+    sg.position.set(-hw - 0.01, floor + 1.0, -2.2); sg.rotation.y = -PI / 2; this.body.add(sg); this.destMat = sg.material;
     const sg2 = sg.clone(); sg2.position.x = hw + 0.01; sg2.rotation.y = PI / 2; this.body.add(sg2);
     this.lights = [[-0.9, 0.95, 4.85], [0.9, 0.95, 4.85]];
     B.build(this.body); R.build(this.roof);
@@ -268,9 +275,10 @@ export class Transport {
     // body sway from acceleration
     const acc = (this.speed - (this.lastSpeed || 0)) / Math.max(dt, 1e-3); this.lastSpeed = this.speed;
     this.body.rotation.x = damp(this.body.rotation.x, clamp(-acc * 0.004, -0.03, 0.03), 4, dt);
-    this.body.position.y = Math.sin(G.t * 9) * 0.008 * Math.min(1, this.speed / 5);
-    this.body.rotation.z = Math.sin(G.t * 1.3) * 0.006 * Math.min(1, this.speed / 5);
-    if (this.steerW) this.steerW.rotation.z = Math.sin(G.t * 0.6) * 0.35 * Math.min(1, this.speed / 4);
+    const sp = Math.abs(this.speed);
+    this.body.position.y = Math.sin(G.t * 9) * 0.008 * Math.min(1, sp / 5);
+    this.body.rotation.z = Math.sin(G.t * 1.3) * 0.006 * Math.min(1, sp / 5);
+    if (this.steerW) this.steerW.rotation.z = Math.sin(G.t * 0.6) * 0.35 * Math.min(1, sp / 4);
     this.driver.update(dt, { sit: 1, drive: true, grounded: true });
     for (const p of this.passengers) if (p.seated) p.sway = this.body.rotation.x * 10 + this.body.rotation.z * 20;
   }

@@ -35,6 +35,8 @@ export const UI = {
     $('shopBtn').addEventListener('click', () => this.open('shop'));
     $('mapBtn').addEventListener('click', () => this.open('zmap'));
     $('setBtn').addEventListener('click', () => this.open('settings'));
+    $('callBtn').addEventListener('click', () => { Audio.init(); Audio.play('click'); G.trip && G.trip.recall(); });
+    $('zCall').addEventListener('click', () => { Audio.play('click'); this.close('zmap'); G.trip && G.trip.recall(); });
     document.querySelectorAll('[data-close]').forEach((b) => b.addEventListener('click', () => this.close(b.dataset.close)));
     document.querySelectorAll('.modal').forEach((m) => m.addEventListener('pointerdown', (e) => { if (e.target === m) this.close(m.id); }));
     document.querySelectorAll('#shop .tabs button').forEach((b) => b.addEventListener('click', () => {
@@ -106,6 +108,8 @@ export const UI = {
       }, 1800);
     }
   },
+  // the transport button pulses after the transport left without the player
+  callHint(on) { $('callBtn').classList.toggle('pulse', !!on); },
   // driving controls in place of the walking ones
   driveHud(on, kind) {
     const h = this.el.hud;

@@ -20,6 +20,56 @@ export class Trip {
   call(delay = 20) {
     if (this.state !== 'none') return;
     this.state = 'called'; this.callT = delay;
+    UI.callHint(false);
+  }
+  // the player radios for the transport (the truck button): one pulling away without them stops
+  // and backs up to the stop, one already here waits for them, otherwise a new one comes at once
+  recall() {
+    const v = this.veh, say = (t, k = 'radio') => { Audio.play('radio'); UI.toast(t, k, 'بی‌سیم', 4200); };
+    if (G.state !== 'play') return;
+    UI.callHint(false);
+    switch (this.state) {
+      case 'none': this.state = 'called'; this.callT = 2.5; say('درخواست ماشین اعزام ثبت شد! چند ثانیه دیگر به ایستگاه کنار جاده می‌رسد.', 'good'); return;
+      case 'called': this.callT = Math.min(this.callT, 2.5); say('ماشین اعزام در راه است؛ به ایستگاه کنار جاده برو.'); return;
+      case 'arriving': this.retarget(); say('ماشین اعزام دارد به ایستگاه می‌رسد. برو کنار جاده!'); return;
+      case 'unload':
+        if (this.mode === 'drop') { this.recallQ = true; say('راننده صبر می‌کند تا کارگرها پیاده شوند؛ بعد می‌توانی دوباره سوار شوی.'); }
+        else { this.retarget(); say('ماشین اعزام در ایستگاه است. سوار شو!'); }
+        return;
+      case 'boarding':
+        this.reopen();
+        say(this.wasDeclined ? 'راننده منتظرت می‌ماند. سوار شو و روی صندلی بنشین!' : 'ماشین اعزام در ایستگاه منتظر است. سوار شو!', 'good');
+        return;
+      case 'closing':
+        if (this.withPlayer) return;
+        v.doorTarget = 1; Audio.play('door');
+        this.reopen();
+        say('راننده در را دوباره باز کرد. زود سوار شو!', 'good');
+        return;
+      case 'leaving':
+        if (this.withPlayer) return;
+        if (v.group.position.x > 95) { this.finish(); this.state = 'called'; this.callT = 2.5; say('ماشین قبلی دور شده بود؛ یک ماشین تازه فرستادیم. چند ثانیه دیگر می‌رسد.', 'good'); return; }
+        this.state = 'returning'; this.beepT = 0; Audio.play('horn');
+        say('راننده صدایت را شنید! دارد دنده‌عقب به ایستگاه برمی‌گردد.', 'good');
+        return;
+      case 'returning': say('ماشین اعزام دارد دنده‌عقب برمی‌گردد...'); return;
+      default: return; // already on the road
+    }
+  }
+  // back to waiting at the stop for the player; a vehicle that brought them here gets a new destination
+  reopen() {
+    const v = this.veh;
+    this.wasDeclined = !!this.declined;
+    this.state = 'boarding'; this.declined = false; this.warned = false; this.recallQ = false;
+    this.boardT = Math.max(this.boardT || 0, 60);
+    if (this.dest === G.zoneIndex || this.mode !== 'pickup') { this.dest = this.pickDest(); v.setDest(ZONES[this.dest].short); this.mode = 'pickup'; }
+    else this.retarget();
+  }
+  // the player picked another destination on the map after this vehicle was sent
+  retarget() {
+    const nd = G.save.nextDest, v = this.veh;
+    if (!v || this.mode !== 'pickup' || nd == null || nd === G.zoneIndex || nd === this.dest) return;
+    this.dest = nd; v.setDest(ZONES[nd].short);
   }
   pickDest() {
     const cur = G.zoneIndex;
@@ -41,7 +91,9 @@ export class Trip {
     // passengers already riding: some stay on, some start working here
     const free = shuffle(v.seats.slice());
     const nTravel = randi(3, type === 'bus' ? 7 : 5);
-    const nb = Math.min(4, Math.round(G.npcs.length * 0.5));
+    // workers who get off here: a few, but the zone never gets crowded however often it is called
+    const onFoot = G.npcs.filter((w) => !w.vehicle).length;
+    const nb = clamp(Math.min(4, Math.round(onFoot * 0.5), 12 - onFoot), 0, 4);
     this.exits = [];
     if (mode === 'pickup') {
       for (let i = 0; i < nTravel + nb && free.length; i++) {
@@ -114,7 +166,10 @@ export class Trip {
         if (allOut && this.exitI >= this.exits.length) {
           for (const w of this.exits) this.game.assignJob(w);
           if (this.mode === 'drop') {
-            if (!this.playerInside) { this.mode = 'empty'; this.state = 'boarding'; this.boardT = 6; UI.vehPrompt(null); this.declined = true; }
+            if (!this.playerInside) {
+              if (this.recallQ) this.reopen();
+              else { this.mode = 'empty'; this.state = 'boarding'; this.boardT = 6; UI.vehPrompt(null); this.declined = true; }
+            }
           } else {
             this.state = 'boarding'; this.boardT = 90; this.declined = false;
             this.callBoarders();
@@ -136,7 +191,27 @@ export class Trip {
             else if (inside) { if (!this.warned) { this.warned = true; UI.toast('برای حرکت روی یک صندلی بنشین یا پیاده شو.', 'radio', 'راننده'); } this.boardT = 0; }
             else this.depart();
           }
-        } else if (this.boardT <= 0 && (boardersDone || this.boardT < -40) && !this.playerInside) this.depart();
+        } else if (p.seated) { this.reopen(); } // said no, then got on and sat down after all
+        else if (this.boardT <= 0 && (boardersDone || this.boardT < -40) && !this.playerInside) this.depart();
+        break;
+      }
+      case 'returning': {
+        // brake, then back up to the stop (stopping for anyone standing behind)
+        if (v.speed > 0) { v.speed = Math.max(0, v.speed - 9 * dt); v.group.position.x += v.speed * dt; }
+        else {
+          const d = v.group.position.x - STOP_X;
+          let want = -Math.min(7, Math.sqrt(2 * 1.6 * Math.max(0, d)) + 0.12);
+          if (this.blocked(-1)) want = 0;
+          v.speed = want < v.speed ? Math.max(want, v.speed - 2.4 * dt) : Math.min(want, v.speed + 6 * dt);
+          v.group.position.x += v.speed * dt;
+          this.beepT -= dt;
+          if (this.beepT <= 0 && v.speed < -0.2) { this.beepT = 0.75; Audio.near('beep', v.group.position.x, v.group.position.z, 45); }
+          if (v.group.position.x <= STOP_X + 0.02) {
+            v.group.position.x = STOP_X; v.speed = 0; v.park(); v.doorTarget = 1; Audio.play('door'); Audio.engine(true, 0);
+            this.boardT = 0; this.reopen();
+          }
+        }
+        Audio.engine(true, Math.abs(v.speed) / 13);
         break;
       }
       case 'travelFade':
@@ -166,10 +241,10 @@ export class Trip {
     if (v) v.update(dt);
   }
   // someone standing in front of the moving vehicle
-  blocked() {
+  blocked(dir = 1) {
     const v = this.veh, p = G.player;
     if (this.playerAboard) return false;
-    const check = (pos) => { const lz = pos.x - v.group.position.x, lx = -(pos.z - v.group.position.z); return lz > v.len / 2 - 0.5 && lz < v.len / 2 + 9 && Math.abs(lx) < v.halfW + 0.7; };
+    const check = (pos) => { const lz = (pos.x - v.group.position.x) * dir, lx = -(pos.z - v.group.position.z); return lz > v.len / 2 - 0.5 && lz < v.len / 2 + (dir > 0 ? 9 : 6) && Math.abs(lx) < v.halfW + 0.7; };
     if (check(p.pos)) { if (G.t > (this.hornT || 0)) { this.hornT = G.t + 2.5; Audio.play('horn'); } return true; }
     return false;
   }
@@ -188,6 +263,10 @@ export class Trip {
     // workers still walking to the door give up
     for (const w of G.npcs) if (w.vehicle === v && !w.seated && !w.seq) { w.vehicle = null; w.state = 'idle'; w.timer = 1; w.setJob(w.job); w.fromZone = null; }
     this.state = 'closing'; this.t = 0;
+    if (!this.withPlayer && this.mode === 'pickup') {
+      UI.callHint(true);
+      setTimeout(() => { if (this.state === 'closing' || this.state === 'leaving') UI.toast('ماشین اعزام بدون تو رفت! اگر می‌خواهی برگردد، دکمهٔ کامیون (بالای صفحه) را بزن.', 'radio', 'بی‌سیم', 6500); }, 1800);
+    }
     if (!this.withPlayer) {
       const zp = G.save.zp;
       if (zp && zp.completed && zp.zone === G.zoneIndex && this.mode === 'pickup') { zp.completed = false; zp.need = zp.done + 2; UI.zoneProgress(zp); }
@@ -202,7 +281,7 @@ export class Trip {
     this.veh = null; G.vehicle = null; this.state = 'none';
     Audio.engine(false);
     UI.vehPrompt(null);
-    this.boarders = null; this.boardQueue = null; this.exits = []; this.warned = false; this.withPlayer = false;
+    this.boarders = null; this.boardQueue = null; this.exits = []; this.warned = false; this.withPlayer = false; this.recallQ = false;
   }
   // ---------------------------------------------------------------- travel between zones
   beginTravel() {

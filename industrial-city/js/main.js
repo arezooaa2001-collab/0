@@ -187,9 +187,14 @@ function setRun(on) {
   player.running = on;
   const b = $('runBtn'); b.classList.toggle('on', on); b.classList.toggle('off', !on);
 }
+// put the carried load back where it came from
+function putBack() {
+  if (G.state !== 'play' || G.paused || !player.carry.n) return;
+  if (!missions.putBack(player)) Audio.play('deny');
+}
 function doFlip(type) {
   if (G.state !== 'play' || G.paused) return;
-  if (player.carry.n > 0) { UI.toast('با بار در دست نمی‌شود ملق زد! اول بار را تحویل بده.', '', null, 2600); Audio.play('deny'); return; }
+  if (player.carry.n > 0) { UI.toast('با بار در دست نمی‌شود ملق زد! بار را تحویل بده یا با دکمهٔ «پس گذاشتن» سر جایش بگذار.', '', null, 3000); Audio.play('deny'); return; }
   player.flip(type);
 }
 addEventListener('keydown', (e) => {
@@ -214,6 +219,7 @@ addEventListener('keydown', (e) => {
     case 'ShiftLeft': case 'ShiftRight': setRun(!player.running); break;
     case 'KeyT': UI.open('shop'); break;
     case 'KeyM': UI.open('zmap'); break;
+    case 'KeyG': putBack(); break;
     case 'KeyC': game.cam.travelMode = (game.cam.travelMode + 1) % 3; break;
     case 'Digit1': player.doEmote('wave'); break;
     case 'Digit2': player.doEmote('dance'); break;
@@ -273,6 +279,7 @@ press('flipBtn', () => doFlip('flip'));
 press('backBtn', () => doFlip('back'));
 press('runBtn', () => { setRun(!player.running); Audio.play('click'); });
 press('actBtn', act);
+press('putBtn', putBack);
 const hold = { up: false, down: false, brake: false };
 const holdBtn = (id, key) => {
   const b = $(id);
@@ -318,7 +325,7 @@ function currentAction() {
 }
 function sitDown(seat) {
   const p = player, v = G.vehicle;
-  if (p.carry.n > 0) { UI.toast('اول بار دستت را تحویل بده.', '', null, 2500); return; }
+  if (p.carry.n > 0) { UI.toast('با بار در دست نمی‌شود نشست. با دکمهٔ «پس گذاشتن» (کلید G) بار را سر جایش بگذار.', '', null, 3200); Audio.play('deny'); return; }
   p.cancelWork(); p.emote = null; p.vel.set(0, 0, 0);
   p.vehicle = v;
   p.seq = new SeatSeq(p, v, seat, 'sit');
@@ -503,6 +510,9 @@ function simulate(dt) {
   if (p.drive) p.drive.ctl = { x: inp.x, y: inp.y, up: !!(keys.KeyR || hold.up), down: !!(keys.KeyF || hold.down), brake: !!(keys.Space || hold.brake) };
   else p.update(dt, inp, game.cam.yaw, (t) => (t.onDone ? t.onDone(p) : missions.workDone(t, p)));
   if (p.seq || p.seated) p.root.getWorldPosition(p.pos);
+  // the put-back button only while carrying on foot
+  const carrying = p.carry.n > 0 && !p.drive && !p.seated && !p.seq;
+  if (carrying !== game.carryUi) { game.carryUi = carrying; UI.el.hud.classList.toggle('carrying', carrying); }
   // ---- coworkers
   for (let i = 0; i < G.npcs.length; i++) G.npcs[i].update(dt, p);
   if (G.state === 'play') {

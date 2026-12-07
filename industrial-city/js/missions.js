@@ -229,7 +229,7 @@ export class Missions {
         if (d < s.radius && Math.abs(P.y - s.pos.y) < 1.3 && d < bd) { bd = d; best = s; }
       }
       if (best) {
-        if (p.carry.n > 0) return { label: 'اول بار دستت را تحویل بده', go: () => Audio.play('deny') };
+        if (p.carry.n > 0) return { label: 'اول بار دستت را تحویل بده', go: () => { Audio.play('deny'); this.ui.toast('بار دستت را تحویل بده، یا با دکمهٔ «پس گذاشتن» (کلید G) سر جایش برگردان.', '', null, 3200); } };
         return { label: best.label, go: () => this.beginWork(p, best) };
       }
     }
@@ -240,6 +240,24 @@ export class Missions {
       }
     }
     return null;
+  }
+  // put what the player carries back where it came from (picked up by mistake, or hands needed
+  // for something else): a short crouch, then the load is back at its source
+  putBack(p) {
+    if (!p.carry.n || p.work || p.action || p.seq || p.seated || p.drive) return false;
+    const fx = Math.sin(p.facing || 0), fz = Math.cos(p.facing || 0);
+    const t = { pos: p.pos.clone(), look: new THREE.Vector3(p.pos.x + fx * 0.75, p.pos.y + 0.3, p.pos.z + fz * 0.75), onDone: () => this.returnLoad(p) };
+    p.startWork(t, 0.45, 'crouch');
+    return true;
+  }
+  returnLoad(p) {
+    const n = p.carry.n; if (!n) return;
+    const m = this.cur, src = m && m.def.kind === 'carry' ? m.src : null;
+    if (src && src.item === p.carry.kind && src.onReturn) src.onReturn(n);
+    p.carry.n = 0; p.carry.kind = null; p.hum.setCarry(null, 0);
+    Audio.play('drop'); emit.dust(p.pos.x, p.pos.y + 0.3, p.pos.z, 5, 0.5);
+    this.ui.toast(faNum(n) + ' بار سر جایش برگشت. دستت آزاد شد.', 'good', null, 2400);
+    this.rebuildMarkers(); this.ui.mission(this.view());
   }
   beginWork(p, s) {
     const dur = s.side ? s.def.dur : s.dur;

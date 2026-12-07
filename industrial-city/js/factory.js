@@ -588,7 +588,12 @@ function missionSlots(K, L) {
   src.dynamic = true;
   src.ready = () => !!best();
   src.wait = 'پالت‌ها خالی‌اند؛ صبر کن لیفتراک پالت پر بیاورد';
-  src.onTake = (n) => { let k = 0; const s = best(); while (s && k < n && s.pallet.take()) k++; return k; };
+  src.onTake = (n) => { let k = 0; const s = best(); while (s && k < n && s.pallet.take()) k++; if (k) src.lastFrom = s; return k; };
+  // boxes put back go onto the pallet they came from, or any other one with room
+  src.onReturn = (n) => {
+    const ok = (s) => s && s.pallet && !s.busy;
+    for (let k = 0; k < n; k++) if (!(ok(src.lastFrom) && src.lastFrom.pallet.add()) && !S.some((s) => ok(s) && s.pallet.add())) break;
+  };
   src.refresh = () => { const s = best() || S[0]; src.pos.set(s.x, 0, s.z); src.look.set(s.x, 0.6, s.z); };
   const dst = K.slot('loadDst', TRUCK_AT.x, TRUCK_AT.z, TRUCK_AT.x, TRUCK_AT.z, { kind: 'drop', label: 'چیدن کارتن در کامیون', radius: 3 });
   dst.dynamic = true;
