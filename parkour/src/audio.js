@@ -125,6 +125,21 @@ const THEMES = {
   menu: { bpm: 84, root: 53, sc: 'maj', ch: 'sev', prog: [0,3,5,4], p2: [1,4,0,0], io: -.15,
     K: 'x.........x.....', P: '....-.......-...', B: 'x.......x.......',
     kit: 'soft', bass: 'sub', pad: 'warm', arp: { i: 'pluck', r: 2, m: 'ud', o: 2, pr: .85 }, lead: { i: 'flute' }, rev: .45, dly: .3 },
+  // زیست‌بوم‌های ۵.۰ — شهر ویران: فریژین تیره، کوبهٔ سنگین، بیس خش‌دار، زنگ دور و ترمین سرگردان
+  ruins: { bpm: 92, root: 50, sc: 'phr', prog: [0,1,5,0], p2: [3,1,6,0],
+    K: 'x.....x...x.....', S: '....x.......x...', H: '-.-.-.-.-.-.-.-.', P: '..........x...x.', B: 'x.....x...x..x..',
+    kit: 'heavy', bass: 'distB', pad: 'dark', arp: { i: 'sawArp', r: 2, m: 'rnd', o: 1, pr: .45 }, lead: { i: 'theremin', o: 0 },
+    low: { i: 'bell', m: 'comp', pat: '......x.......x.', o: 0, l: 3 }, rev: .45, dly: .3, dt: 6 },
+  // قلعه‌های معلق: لیدین جادویی، زنگ‌های چنگ‌مانند، فلوت و ماریمبا
+  skycastle: { bpm: 88, root: 62, sc: 'lyd', ch: 'sev', prog: [0,1,4,3], p2: [5,1,3,4], sw: .05,
+    K: 'x.......x.......', H: '....-.......-...', P: '..-...-...-...-.', B: 'x.......x...f...',
+    kit: 'soft', bass: 'woodB', pad: 'air', arp: { i: 'bell', r: 2, m: 'ud', o: 2, pr: .9, l: 2 }, lead: { i: 'flute' },
+    low: { i: 'marimba', m: 'comp', pat: 'x.....x.....x...', l: 1.5 }, rev: .55, dly: .35, dt: 6 },
+  // سیاره‌های معلق: دورین تپنده، آرپ مربعی، ترمین و پهپاد شیشه‌ای
+  planets: { bpm: 108, root: 57, sc: 'dor', prog: [0,6,5,3], p2: [3,4,6,0],
+    K: 'x.......x.x.....', S: '....x.......x...', H: '..o...o...o...o.', P: '......-.......-.', B: 'x.x...x.x.x...x.',
+    kit: 'synth', bass: 'synB', pad: 'air', arp: { i: 'sqArp', r: 1, m: 'up', o: 2, pr: .85, l: .7 }, lead: { i: 'theremin', o: 1 },
+    low: { i: 'glass', m: 'drone' }, rev: .55, dly: .4, dt: 3 },
 };
 const THEME_IDS = Object.keys(THEMES);
 const R16 = ['x...x...x.x.x...','x..x..x...x.x...','x.x.x...x...x...','x.....x.x.x.....','x..x..x.x..x..x.','x...x.x.x...x.x.','x.......x...x...','..x.x.x...x.x...'];
@@ -176,7 +191,7 @@ export class AudioFX {
     const conv = c.createConvolver(); conv.buffer = this._mkIR(1.5); (this.revIn = G(1)).connect(conv).connect(G(.9)).connect(this.world);
     (this.sfxSend = G(this.sfxVol)).connect(this.revIn);
     // mBus → mX (محو تعویض تم) → mOut؛ ریورب و اکو پیش از محو
-    this.mBus = G(1); this.mBus.connect((this.mX = G(1))).connect((this.mOut = this.music = G(this.musicVol * .38))).connect(this.world);
+    this.mBus = G(1); this.mBus.connect((this.mLP = this._f('l', this._top(), 0))).connect((this.mX = G(1))).connect((this.mOut = this.music = G(this.musicVol * .38))).connect(this.world);
     (this.mRev = G(.1)).connect(this.revIn); this._ml = this._mlS = true; this.mDly = G(.2); this.delay = c.createDelay(1.5);
     const dlp = this._f('l', 2800), fb = G(.32); this.mDly.connect(this.delay).connect(dlp).connect(fb).connect(this.delay);
     dlp.connect(this.mOut); this._mkWaves(); const n = 1024, cu = (this._dist = new Float32Array(n));
@@ -741,6 +756,14 @@ export class AudioFX {
   // id از THEMES (ناشناخته → sunset)
   setTheme(id) { this.themeId = THEMES[id] ? id : 'sunset'; }
   setIntensity(x) { this.iT = clamp(+x || 0, 0, 1); }
+  // موسیقی پویا (cinema-music.js): ضریب سرعت آهنگ (از میزان بعد) و باز بودن پایین‌گذر موسیقی (۰ تا ۱)
+  setDrive(tempo, open) {
+    this.tempo = clamp(+tempo || 1, .8, 1.3); const c = this.ctx; if (!c || !this.mLP) return;
+    const top = this._top(), f = min(top, 700 * pow(top / 700, clamp(+open, 0, 1)));
+    if (abs(f - (this._lpF || 0)) > 25) { this._lpF = f; tg(this.mLP.frequency, f, c.currentTime, .3); }
+  }
+  // هشدار تندباد (cinema-weather.js): هوهوی نرم یک ثانیه قبل از باد
+  gust(pan = 0) { if (!this._go(1.4)) return; this._out(.15, pan).W(this._t(), 1.25, 240, 1300, 380, .2, 1.1); }
   startMusic() {
     if (this.musicOn || !this.ctx) return; this.musicOn = true; this.timer = setInterval(() => this._tick(), 25);
   }
@@ -764,7 +787,7 @@ export class AudioFX {
     const ahead = typeof document !== 'undefined' && document.hidden ? 1.2 : clamp(this._jit * 2 + .08, .15, 1.2);
     for (let n = 0; this.nextT < now + ahead && n < 24; n++) {
       if (this.musicVol > .001) this._play(this.pos, max(this.nextT, now + .002));
-      this.nextT += sd; this.pos++;
+      this.nextT += this.sd; this.pos++;
     }
   }
   _applyTheme(id, t) {
@@ -852,6 +875,7 @@ export class AudioFX {
     else { this._arp(s, t, L); this._lead(s, pb, t, L); this._low(s, bar, t, L); }
   }
   _bar(bar, t, L) {
+    if (this.tempo) this.sd = 60 / (this.th.bpm * this.tempo) / 4; // موسیقی پویا: فقط سر میزان
     const th = this.th, prog = ((((bar / 8) | 0) % 2) && th.p2) || th.prog, p = this.pad, P = this.padP; this.cd = prog[bar % prog.length];
     this.cm = this._chord(this.cd);
     this.cm.forEach((m, k) => {

@@ -214,7 +214,9 @@ class ReplayHost {
       get recording() { return self.rec.on; },
       get ghost() { return self.ghost.shown ? { char: self.ghost.char, label: self.ghost.label, time: self.ghost.run.time } : null; },
       get mode() { return self.photo.active ? 'photo' : self.view.active ? 'replay' : null; },
-      courseKey: () => self.courseKey(),
+      courseKey: (L) => self.courseKey(L),
+      // روح آماده برای مسابقهٔ بعدی (مثل «مسابقه با روح»)؛ در prepare فقط اگر بذر مسیر یکی باشد اجرا می‌شود
+      primeGhost: (run, label, friend = true) => { self.pending = run ? { run, label, friend } : null; },
       openReplay: (run) => self.view.open(run || self.lastRun, run ? null : self.lastRun && self.lastRun.ghost),
       openPhoto: () => {
         if (self.view.active) return self.view.photo();
@@ -413,6 +415,8 @@ class ReplayHost {
     const obj = m && m[0].length < 400000 ? await unpackData('OUJG', m[0]) : null;
     const bad = { ok: false, msg: 'کد روح معتبر نیست.' };
     if (!obj || typeof obj !== 'object' || typeof obj.course !== 'string' || typeof obj.data !== 'string' || obj.data.length > MAX_GHOST_CHARS) return bad;
+    // روح مسیرهای تایم تریل (course = «T:شناسه») مال صفحهٔ تایم تریل است
+    if (obj.course.startsWith('T:') && this.game.trials) return this.game.trials.importFriendObj(obj);
     const c = decodeCourse(obj.course);
     const run = c && (await unpackRun(obj.data));
     if (!run || !(run.time > 0.5)) return bad;

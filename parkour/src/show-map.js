@@ -228,7 +228,7 @@ export class WorldMap {
       }
     }
     // خورشید/ماه و تپه‌های دور برای عمق
-    if (th.scenery !== 'planet' && th.sun) {
+    if (th.scenery !== 'planet' && th.scenery !== 'planets' && th.sun) {
       const sy = y0 + (y1 - y0) * (0.22 + rng() * 0.25), sr = 14 + (th.sun.size || 1) * 9, rx = this.xOf(sy);
       // دور از جاده، در سمت بازتر
       const sx = rx > W / 2 ? Math.max(sr + 8, rx - W * (0.28 + rng() * 0.12)) : Math.min(W - sr - 8, rx + W * (0.28 + rng() * 0.12));
@@ -747,6 +747,110 @@ const SCENES = {
     if (garden) {
       c.fillStyle = 'rgba(120,200,255,.35)';
       c.fillRect(W * 0.3, base - 3, W * 0.4, 4);
+    }
+  },
+  // زیست‌بوم‌های ۵.۰: برج‌های شکسته و ستون دود، جزیره‌های قلعه‌دار با آبشار، سیارک‌ها و حلقه
+  ruins(c, rng, W, y0, y1) {
+    const base = y1 - 4, sx = W * (0.15 + rng() * 0.7);
+    // ستون دود دور
+    for (let k = 0; k < 7; k++) {
+      c.fillStyle = `rgba(40,34,32,${0.5 - k * 0.05})`;
+      c.beginPath();
+      c.arc(sx + k * k * 1.6, base - 30 - k * 16, 8 + k * 4, 0, TAU);
+      c.fill();
+    }
+    for (let x = -10; x < W; ) {
+      const w = 16 + rng() * 26, h = 30 + rng() * (y1 - y0) * 0.38, cut = 6 + rng() * 18;
+      c.fillStyle = dark('#8b8681', 0.5);
+      // بام شکستهٔ مورب
+      c.beginPath();
+      c.moveTo(x, base);
+      c.lineTo(x, base - h + (rng() < 0.5 ? cut : 0));
+      c.lineTo(x + w * 0.45, base - h);
+      c.lineTo(x + w, base - h + cut);
+      c.lineTo(x + w, base);
+      c.closePath();
+      c.fill();
+      c.strokeStyle = 'rgba(90,50,34,.8)';
+      c.lineWidth = 1;
+      c.beginPath();
+      for (let k = 0; k < 3; k++) { const rx = x + w * (0.3 + k * 0.15); c.moveTo(rx, base - h + 2); c.lineTo(rx + 1, base - h - 5); }
+      c.stroke();
+      c.fillStyle = 'rgba(15,12,12,.55)';
+      for (let wy = base - h + 12; wy < base - 6; wy += 9) for (let wx = x + 4; wx < x + w - 4; wx += 7) c.fillRect(wx, wy, 3, 4);
+      if (rng() < 0.4) { c.fillStyle = 'rgba(255,150,70,.8)'; c.fillRect(x + 4 + Math.floor(rng() * (w - 8) / 7) * 7, base - 10 - rng() * (h - 20), 3, 4); }
+      if (rng() < 0.35) { c.fillStyle = dark('#4f6b33', 0.25); c.fillRect(x + w * 0.6, base - h + cut, 4, h * 0.35); }
+      x += w + 4 + rng() * 12;
+    }
+  },
+  skycastle(c, rng, W, y0, y1) {
+    for (let i = 0; i < 4; i++) {
+      const x = W * (0.12 + rng() * 0.76), y = y0 + 60 + rng() * (y1 - y0 - 120), w = 34 + rng() * 40;
+      if (rng() < 0.6) {
+        c.fillStyle = 'rgba(190,225,255,.45)';
+        c.fillRect(x + w * 0.3, y + 4, 4, y1 - y - 10);
+      }
+      c.fillStyle = dark('#8c7b6c', 0.3);
+      c.beginPath();
+      c.moveTo(x - w / 2, y);
+      c.lineTo(x + w / 2, y);
+      c.lineTo(x + w * 0.08, y + w * 0.6);
+      c.closePath();
+      c.fill();
+      c.fillStyle = dark('#7fd07a', 0.25);
+      c.fillRect(x - w / 2, y - 3, w, 4);
+      // قلعه: دیوار، دو برج با بام رنگی و پرچم
+      c.fillStyle = dark('#efe6d4', 0.2);
+      c.fillRect(x - w * 0.2, y - w * 0.32, w * 0.4, w * 0.32);
+      for (const k of [-1, 1]) {
+        const tx = x + k * w * 0.24;
+        c.fillStyle = dark('#efe6d4', 0.2);
+        c.fillRect(tx - 4, y - w * 0.5, 8, w * 0.5);
+        c.fillStyle = k < 0 ? '#5a7fe0' : '#e05a7a';
+        c.beginPath();
+        c.moveTo(tx - 6, y - w * 0.5);
+        c.lineTo(tx, y - w * 0.5 - 13);
+        c.lineTo(tx + 6, y - w * 0.5);
+        c.closePath();
+        c.fill();
+      }
+      c.fillStyle = '#ffd36a';
+      c.fillRect(x + w * 0.24, y - w * 0.5 - 22, 1.5, 10);
+      c.fillRect(x + w * 0.24 + 1.5, y - w * 0.5 - 22, 7, 4);
+    }
+    c.fillStyle = 'rgba(160,240,255,.85)';
+    for (let i = 0; i < 10; i++) { c.beginPath(); c.arc(rng() * W, y0 + 20 + rng() * (y1 - y0 - 30), 1.6, 0, TAU); c.fill(); }
+  },
+  planets(c, rng, W, y0, y1) {
+    const cols = [['#ffb37a', '#7a3a20'], ['#9fd8ff', '#22426a'], ['#b9a593', '#4a3c34'], ['#7fe0c8', '#1a5a6a']];
+    for (let i = 0; i < 3; i++) {
+      const x = W * (0.12 + rng() * 0.76), y = y0 + (y1 - y0) * (0.2 + rng() * 0.6), r = 10 + rng() * (i ? 18 : 30);
+      const [a, b] = cols[Math.floor(rng() * cols.length)];
+      const gr = c.createRadialGradient(x - r * 0.4, y - r * 0.4, r * 0.1, x, y, r);
+      gr.addColorStop(0, a);
+      gr.addColorStop(1, b);
+      c.fillStyle = gr;
+      c.beginPath();
+      c.arc(x, y, r, 0, TAU);
+      c.fill();
+      if (!i) {
+        c.strokeStyle = 'rgba(232,201,160,.55)';
+        c.lineWidth = 3;
+        c.beginPath();
+        c.ellipse(x, y, r * 1.8, r * 0.42, 0.3, 0, TAU);
+        c.stroke();
+      }
+    }
+    c.fillStyle = dark('#857a6e', 0.25);
+    for (let i = 0; i < 14; i++) {
+      const x = rng() * W, y = y0 + 20 + rng() * (y1 - y0 - 30), s = 2 + rng() * 5;
+      c.beginPath();
+      c.moveTo(x - s, y);
+      c.lineTo(x - s * 0.3, y - s * 0.8);
+      c.lineTo(x + s, y - s * 0.3);
+      c.lineTo(x + s * 0.5, y + s * 0.7);
+      c.closePath();
+      c.fill();
     }
   },
 };

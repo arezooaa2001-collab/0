@@ -20,6 +20,7 @@ export const STAT_KEYS = [
   'focusUses', 'mutatorRaces', 'missionsDone', 'wheelSpins',
   'itemsUsed', 'itemHits', 'itemBlocks', 'itemraceWins',
   'keysFound', 'keysGold', 'stickers', 'chestsOpened', 'splitRecords', 'tourWins', 'tourLeague',
+  'timetrialWins', 'trialGolds', 'trialAuthors', 'trialFriendWins', 'trendWins', 'trendDistinct',
 ];
 
 // ───────────────────────────── ۱. دستاوردها ─────────────────────────────
@@ -190,6 +191,16 @@ export const ACHIEVEMENTS = [
   { id: 'stk_50', name: 'کلکسیونر حرفه‌ای', desc: '۵۰ برچسب مختلف جمع کن.', icon: '📚', stat: 'stickers', gte: 50, reward: { coins: 1000, insight: 2 } },
   { id: 'split_10', name: 'ساعت‌ساز', desc: '۱۰ بار رکورد زمان‌های میانی یک مسیر را بشکن.', icon: '⏱️', stat: 'splitRecords', gte: 10, reward: { coins: 300 } },
   { id: 'tour_1', name: 'قهرمان هفته', desc: 'در تورنمنت هفتگی نفر اول شو.', icon: '🏆', stat: 'tourWins', gte: 1, reward: { coins: 600, insight: 2 } },
+
+  // تایم تریل و چالش‌های ترند (src/trials*.js)
+  { id: 'tt_1', name: 'اولین مدال', desc: 'در تایم تریل اولین مدالت را بگیر.', icon: '⏱️', stat: 'timetrialWins', gte: 1, reward: { coins: 60 } },
+  { id: 'tt_all', name: 'رکوردباز', desc: 'در همهٔ مسیرهای تایم تریل مدال بگیر.', icon: '🗂️', stat: 'timetrialWins', gte: 28, reward: { coins: 1200, insight: 3 } },
+  { id: 'tt_gold10', name: 'طلای ناب', desc: 'در ۱۰ مسیر تایم تریل مدال طلا بگیر.', icon: '🥇', stat: 'trialGolds', gte: 10, reward: { coins: 500, insight: 1 } },
+  { id: 'tt_author', name: 'هم‌پای سازنده', desc: 'در یک مسیر تایم تریل مدال سازنده بگیر.', icon: '🏅', stat: 'trialAuthors', gte: 1, reward: { coins: 300, insight: 1 } },
+  { id: 'tt_friend', name: 'رفیق رکوردشکن', desc: 'زمان یک دوست را در تایم تریل بشکن.', icon: '🤝', stat: 'trialFriendWins', gte: 1, reward: { coins: 120 } },
+  { id: 'trend_1', name: 'ترندباز', desc: 'اولین چالش ترند را انجام بده.', icon: '📱', stat: 'trendWins', gte: 1, reward: { coins: 60 } },
+  { id: 'trend_10', name: 'سلطان چالش', desc: '۱۰ چالش ترند مختلف را انجام بده.', icon: '🔥', stat: 'trendDistinct', gte: 10, reward: { coins: 400, insight: 1 } },
+  { id: 'trend_all', name: 'همه‌فن‌حریف', desc: 'همهٔ ۲۰ چالش ترند را انجام بده.', icon: '🌟', stat: 'trendDistinct', gte: 20, reward: { coins: 1000, insight: 2 } },
 ];
 
 // ───────────────────────────── ۲. مأموریت‌های روزانه ─────────────────────────────
@@ -283,6 +294,7 @@ export const ACH_CATEGORIES = [
   { id: 'daily', name: 'روزانه', icon: '📅', stats: ['dailyDone', 'loginStreak', 'missionsDone', 'wheelSpins'] },
   { id: 'social', name: 'اجتماعی و خلاقیت', icon: '🎨', stats: ['photos', 'levelsCreated', 'chatMessages', 'emotesUsed'] },
   { id: 'treasure', name: 'گنجینه', icon: '🎁', stats: ['keysFound', 'keysGold', 'stickers', 'chestsOpened', 'splitRecords', 'tourWins', 'tourLeague'] },
+  { id: 'trials', name: 'تایم تریل و چالش‌ها', icon: '⏱️', stats: ['timetrialWins', 'trialGolds', 'trialAuthors', 'trialFriendWins', 'trendWins', 'trendDistinct'] },
 ];
 
 // ───────────────────────────── ۵. فصل (Season Pass) ─────────────────────────────

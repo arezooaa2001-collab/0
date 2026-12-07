@@ -8,6 +8,7 @@ import { makeBanner } from './textures.js';
 import { PhysicsWorld } from './physics-world.js';
 import { persiaAssets, persiaColumnMaterial, persiaPlatformLook } from './persia.js';
 import { MechVisuals } from './mech-course.js';
+import { addNeon } from './biomes-night.js';
 
 const V3 = THREE.Vector3;
 const tmpColor = new THREE.Color();
@@ -99,6 +100,11 @@ export class Course {
     const list = pal.colors || theme.palette;
     return new THREE.Color(list[i % list.length]);
   }
+  // شب‌بودن مؤثر: شب خود محیط یا حالت «شب و نئون» (world.neon از biomes.js)
+  nightK() {
+    const w = this.ctx.world;
+    return Math.max(this.L.theme.night, (w && w.neon) || 0);
+  }
   trimColor() {
     const custom = this.ctx.customColor;
     if (custom && custom.enabled) return new THREE.Color(custom.trim);
@@ -112,7 +118,7 @@ export class Course {
     this.pw.hazards = this.hazards;
     const rng = mulberry32(L.seed ^ 0x5bd1);
     const trimCol = this.trimColor();
-    const trimBoost = (pal.trimBoost || 1.4) * (0.8 + L.theme.night * 0.9);
+    const trimBoost = (pal.trimBoost || 1.4) * (0.8 + this.nightK() * 0.9);
     const glassy = !!pal.glassy;
 
     this.mats = {
@@ -147,7 +153,7 @@ export class Course {
     this.mats.conveyor.emissiveMap = this.mats.conveyor.map;
 
     const staticTop = [], staticMetal = [], staticTrim = [], staticUnder = [], columns = [];
-    const colMat = this.columnMaterial();
+    const colMat = (this.colMat = this.columnMaterial());
 
     for (let i = 0; i < L.platforms.length; i++) {
       const p = L.platforms[i];
@@ -337,6 +343,8 @@ export class Course {
     this.buildPowerups();
     this.buildCoins();
     if (L.tower) this.buildTower();
+    // شب و نئون: نوار نورانی لبه‌های زیرین سکوها و چراغ‌های دیواری (biomes-night.js)
+    this.neon = addNeon(this);
   }
 
   // قطعه‌های ثابت یک مانع که مادهٔ یکسان دارند در یک مش ادغام می‌شوند (فراخوان رسم کمتر)
@@ -369,7 +377,7 @@ export class Course {
     const style = th.column;
     if (style === 'none') return null;
     if (style === 'building')
-      return new THREE.MeshStandardMaterial({ map: A.facade.map, emissiveMap: A.facade.emissiveMap, emissive: '#ffffff', emissiveIntensity: 0.18 + th.night * 0.75, roughness: 0.55, metalness: 0.35, color: th.id === 'neon' ? '#5a5878' : '#d7dbe3' });
+      return new THREE.MeshStandardMaterial({ map: A.facade.map, emissiveMap: A.facade.emissiveMap, emissive: '#ffffff', emissiveIntensity: (0.18 + this.nightK() * 0.75) * (th.lit ?? 1), roughness: 0.55, metalness: 0.35, color: th.columnTint || (th.id === 'neon' ? '#5a5878' : '#d7dbe3') });
     if (style === 'rock') return new THREE.MeshStandardMaterial({ map: A.rock.map, normalMap: A.rock.normalMap, color: th.id === 'desert' ? '#e0a072' : '#b8ab9c', roughness: 0.95 });
     if (style === 'basalt') return new THREE.MeshStandardMaterial({ map: A.rock.map, normalMap: A.rock.normalMap, color: '#3a3330', roughness: 0.9, emissive: '#ff3a0a', emissiveMap: A.crack, emissiveIntensity: 1.2 });
     if (style === 'ice') return new THREE.MeshStandardMaterial({ color: '#a8e4ff', roughness: 0.08, metalness: 0.15, envMapIntensity: 1.8, transparent: true, opacity: 0.88 });

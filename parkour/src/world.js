@@ -4,6 +4,8 @@ import { createSky, NOISE_GLSL } from './sky.js';
 import { mulberry32, clamp, lerp } from './util.js';
 import { makeSprite } from './textures.js';
 import { buildPersiaScenery, persiaAssets } from './persia.js';
+import { buildBiomeScenery } from './biomes-scenery.js';
+import { nightTheme } from './biomes-night.js';
 
 const V3 = THREE.Vector3;
 
@@ -77,6 +79,11 @@ export class World {
 
   // اعمال محیط + نورپردازی خریداری‌شده
   apply(theme, lighting, custom, bounds) {
+    // زمان روز (biomes.js تنظیمش می‌کند): 'night' = نسخهٔ شبانه با لبه‌های نئونی، 'cycle' = روز ← غروب ← شب وسط مسابقه
+    this.cycle = null;
+    this.tod = this.timeOfDay ? this.timeOfDay(theme) : 'day';
+    if (this.tod === 'night') theme = nightTheme(theme);
+    this.neon = this.tod === 'night' ? 1 : 0;
     this.theme = theme;
     const o = (lighting && lighting.o) || {};
     const c = (hex) => new THREE.Color(hex);
@@ -127,6 +134,9 @@ export class World {
     u.uStars.value = Math.max(theme.stars, o.stars ?? 0);
     u.uAurora.value = Math.max(theme.aurora || 0, o.aurora || 0);
     u.uNebula.value = theme.nebula || 0;
+    const nc = theme.nebulaColors;
+    if (nc) { u.uNebA.value.set(nc[0]); u.uNebB.value.set(nc[1]); u.uNebC.value.set(nc[2]); }
+    else { u.uNebA.value.setRGB(0.35, 0.05, 0.6); u.uNebB.value.setRGB(0, 0.5, 0.9); u.uNebC.value.setRGB(1, 0.25, 0.5); }
     u.uSynth.value = theme.id === 'synth' ? 1 : 0;
 
     this.sun.color.copy(sunColor);
@@ -170,7 +180,10 @@ export class World {
       this.ground.material.dispose();
       this.ground = null;
     }
-    if (theme.ground === 'none') return;
+    if (theme.ground === 'none') {
+      this.groundY = (bounds ? bounds.minY : 0) - 48; // صفحهٔ مرگ همان فاصلهٔ حل‌کننده (نه مقدار مرحلهٔ قبل)
+      return;
+    }
     const type = theme.ground.toUpperCase();
     const mat = new THREE.ShaderMaterial({
       defines: { [`G_${type}`]: 1 },
@@ -556,6 +569,10 @@ export class World {
       }
       tm.frustumCulled = false;
       this.sceneryGroup.add(tm);
+    } else {
+      // زیست‌بوم‌های ۵.۰: شهر ویران، قلعه‌های معلق، سیاره‌های معلق
+      const grp = buildBiomeScenery(this, theme, bounds, rng, this.quality);
+      if (grp) this.sceneryGroup.add(grp);
     }
   }
 
@@ -573,7 +590,7 @@ export class World {
     this.scene.add(this.weather);
   }
   makeWeatherPoints(kind) {
-    const count = Math.floor((kind === 'stars' ? 900 : kind === 'snow' ? 1800 : kind === 'rain' ? 1400 : kind === 'petals' ? 500 : 700) * this.quality.particles);
+    const count = Math.floor(({ stars: 900, snow: 1800, rain: 1400, petals: 500, motes: 420 }[kind] || 700) * this.quality.particles);
     const rng = mulberry32(99);
     const pos = new Float32Array(count * 3), rnd = new Float32Array(count);
     for (let i = 0; i < count; i++) {
@@ -593,6 +610,10 @@ export class World {
       stars: { color: '#cfe0ff', size: 0.08, vel: [0, 0, -0.6], add: true, alpha: 0.8 },
       rain: { color: '#c9dcff', size: 0.22, vel: [1.2, -16, 0.5], add: false, alpha: 0.55 },
       petals: { color: '#ffc4d8', size: 0.2, vel: [0.9, -0.8, 0.4], add: false, alpha: 0.95 },
+      // زیست‌بوم‌های ۵.۰: خاکستر شهر ویران، ذره‌های جادویی قلعه‌ها، غبار ستاره‌ای
+      ash: { color: '#c9c1b6', size: 0.11, vel: [0.35, -0.55, 0.15], add: false, alpha: 0.7 },
+      motes: { color: '#fff2ff', size: 0.17, vel: [0.05, 0.35, 0.05], add: true, alpha: 0.95 },
+      stardust: { color: '#d8e4ff', size: 0.1, vel: [0.1, 0.05, -0.25], add: true, alpha: 0.85 },
     }[kind];
     const mat = new THREE.ShaderMaterial({
       transparent: true,
@@ -607,36 +628,47 @@ export class World {
         uAlpha: { value: cfg.alpha },
         uMap: { value: this.sprites.soft },
         uPR: { value: this.renderer.getPixelRatio() },
-        uKind: { value: ['snow', 'embers', 'fireflies', 'dust', 'stars', 'rain', 'petals'].indexOf(kind) },
+        uKind: { value: ['snow', 'embers', 'fireflies', 'dust', 'stars', 'rain', 'petals', 'ash', 'motes', 'stardust'].indexOf(kind) },
       },
       vertexShader: /* glsl */ `
         attribute float aRnd;
         uniform float uTime, uSize, uPR, uKind;
         uniform vec3 uCam, uVel;
         varying float vA;
+        varying vec3 vTint;
         void main(){
           vec3 box = vec3(80.0, 50.0, 80.0);
           vec3 p = position + uVel * uTime * (0.6 + aRnd * 0.8);
-          float sway = uKind == 2.0 || uKind == 6.0 ? 1.5 : 0.6;
+          float sway = uKind == 2.0 || uKind == 6.0 || uKind == 8.0 ? 1.5 : uKind == 7.0 ? 1.0 : 0.6;
           p.x += sin(uTime * (0.5 + aRnd) + aRnd * 30.0) * sway;
           p.z += cos(uTime * (0.4 + aRnd) + aRnd * 17.0) * sway;
           p = mod(p - uCam + box * 0.5, box) - box * 0.5 + uCam;
           vec4 mv = modelViewMatrix * vec4(p, 1.0);
           gl_Position = projectionMatrix * mv;
           float tw = uKind == 2.0 ? smoothstep(0.2, 1.0, sin(uTime * (1.5 + aRnd * 2.0) + aRnd * 40.0)) : uKind == 1.0 ? 0.5 + 0.5 * sin(uTime * 6.0 + aRnd * 20.0) : 1.0;
+          // ذره‌های جادویی و غبار ستاره‌ای: چشمک و رنگ‌های جدا برای هر ذره
+          vTint = vec3(1.0);
+          if (uKind == 8.0) {
+            tw = 0.3 + 0.7 * smoothstep(-0.4, 1.0, sin(uTime * (1.2 + aRnd * 2.5) + aRnd * 40.0));
+            vTint = mix(mix(vec3(1.0, 0.6, 0.92), vec3(0.6, 0.9, 1.0), step(0.34, aRnd)), vec3(1.0, 0.86, 0.45), step(0.7, aRnd));
+          } else if (uKind == 9.0) {
+            tw = 0.35 + 0.65 * abs(sin(uTime * (0.8 + aRnd * 3.0) + aRnd * 70.0));
+            vTint = mix(vec3(0.75, 0.85, 1.0), mix(vec3(0.4, 1.0, 0.9), vec3(1.0, 0.7, 0.45), step(0.86, aRnd)), step(0.6, aRnd));
+          }
           vA = tw * smoothstep(40.0, 15.0, length(mv.xyz));
           gl_PointSize = uSize * (0.6 + aRnd * 0.8) * uPR * 600.0 / max(1.0, -mv.z);
         }`,
       fragmentShader: /* glsl */ `
         uniform sampler2D uMap; uniform vec3 uColor; uniform float uAlpha, uKind;
         varying float vA;
+        varying vec3 vTint;
         void main(){
           float a = texture2D(uMap, gl_PointCoord).a;
           // باران: خط باریک عمودی
           if (uKind == 5.0) a = smoothstep(0.09, 0.0, abs(gl_PointCoord.x - 0.5)) * smoothstep(0.0, 0.3, gl_PointCoord.y) * smoothstep(1.0, 0.7, gl_PointCoord.y);
           // گلبرگ: بیضی کج
           if (uKind == 6.0) { vec2 q = gl_PointCoord - 0.5; q = mat2(0.8, -0.6, 0.6, 0.8) * q; a = smoothstep(0.5, 0.38, length(q * vec2(1.0, 2.2))); }
-          gl_FragColor = vec4(uColor, a * vA * uAlpha);
+          gl_FragColor = vec4(uColor * vTint, a * vA * uAlpha);
         }`,
     });
     const pts = new THREE.Points(geo, mat);
@@ -654,12 +686,15 @@ export class World {
     if (!this.night) kinds.push('dusk', 'dusk');
     if (['sunset', 'morning', 'tropic', 'forest'].includes(th.id) && !this.night) kinds.push('rain', 'rain');
     if (th.id === 'frozen') kinds.push('blizzard', 'blizzard');
-    const kind = kinds[Math.floor(rng() * kinds.length)];
+    // آب‌وهوای اثرگذار (cinema-weather.js): dynForce = { kind, start?, dur?, fogAdd? } تا ظاهر هوا همان اثرش باشد
+    const f = this.dynForce, pick = kinds[Math.floor(rng() * kinds.length)], kind = f ? f.kind : pick;
+    if (!kind) return;
     const u = this.sky.material.uniforms;
     this.dyn = {
       kind, t: 0, k: -1, start: 10 + rng() * 22, dur: 22 + rng() * 10,
       base: { sunDir: this.sunDir.clone(), sunI: this.sun.intensity, sunCol: this.sun.color.clone(), fog: this.scene.fog.density, fogCol: this.scene.fog.color.clone(), top: u.uTop.value.clone(), hor: u.uHorizon.value.clone(), hemi: this.hemi.intensity, skySun: u.uSunColor.value.clone(), clouds: u.uClouds.value },
     };
+    if (f) Object.assign(this.dyn, f);
     if (kind === 'rain' || kind === 'blizzard') {
       this.dynFx = this.makeWeatherPoints(kind === 'rain' ? 'rain' : 'snow');
       this.dynFx.material.uniforms.uAlpha.value = 0;
@@ -723,7 +758,7 @@ export class World {
       u.uHorizon.value.lerp(c.b.set(gray), k * 0.75);
       this.scene.fog.color.lerp(c.b.set(gray), k * 0.6);
       u.uClouds.value = B.clouds + (1 - B.clouds) * k * (d.kind === 'fog' ? 0.3 : 0.8);
-      fog *= 1 + k * (d.kind === 'fog' ? 1.8 : d.kind === 'blizzard' ? 1.8 : 0.8);
+      fog *= 1 + k * (d.fogAdd ?? (d.kind === 'fog' ? 1.8 : d.kind === 'blizzard' ? 1.8 : 0.8));
       sunI *= 1 - (d.kind === 'fog' ? 0.25 : 0.55) * k;
       expo = 1 - (d.kind === 'rain' ? 0.12 : 0.04) * k;
     }

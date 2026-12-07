@@ -65,6 +65,10 @@ export const NIGHT_THEMES = ['neon', 'synth', 'space'];
 export const EXTRA_TEXT_KEYWORDS = [
   { keywords: ['ایرانی', 'گنبد', 'کاشی', 'فیروزه', 'اصفهان', 'persian', 'iran', 'isfahan'], params: { theme: 'persia1' } },
   { keywords: ['بادگیر', 'یزد', 'کاهگل', 'yazd'], params: { theme: 'persia2' } },
+  // زیست‌بوم‌های ۵.۰
+  { keywords: ['ویران', 'ویرانه', 'خرابه', 'آخرالزمان', 'آخر الزمان', 'متروکه', 'ruins', 'ruined', 'apocalypse', 'wasteland'], params: { theme: 'ruins' } },
+  { keywords: ['قلعه', 'قصر', 'دژ', 'فانتزی', 'افسانه', 'castle', 'fantasy', 'kingdom'], params: { theme: 'skycastle' } },
+  { keywords: ['سیاره', 'سیارک', 'شهاب', 'planets', 'asteroid'], params: { theme: 'planets' } },
 ];
 
 export const TEXT_EXAMPLES = [

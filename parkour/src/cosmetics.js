@@ -306,6 +306,7 @@ export function install(game) {
     grant: (id) => looks.byId[id] && looks.grant(looks.byId[id]),
     refresh: () => looks.refresh(),
     openShop: () => shop.open(),
+    shop, // زبانهٔ افزوده و پیش‌نمایش (addTab، refresh، studio)
     get drone() { return drone; },
     // برای آزمون‌ها و اشکال‌زدایی
     stats: () => ({ droneCoins: droneTaken, bots: botW.length, player: !!playerW, wearer: playerW, pool: ctx ? ctx.points.n : 0 }),

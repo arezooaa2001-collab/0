@@ -53,6 +53,7 @@ import { install as installItems } from './items.js';
 import { install as installCollect } from './collect.js';
 import { install as installShow } from './show.js';
 import { install as installMech, MECH_HINTS } from './mech.js';
+import { install as installPowers } from './powers.js';
 import { makeSurfaceSet, makeFacade, makeRock, makeStripes, makeConveyor, makeSprite } from './textures.js';
 import { clamp, damp, lerp, fa, faNum, isTouchDevice } from './util.js';
 
@@ -279,7 +280,7 @@ export class Game {
     window.__onAndroidBack = () => this.onBack();
 
     // ماژول‌های افزونه (هر کدام فقط از رویدادها و ابزار UI استفاده می‌کند)
-    for (const [name, inst] of [['modes', installModes], ['progression', installProgression], ['replay', installReplay], ['social', installSocial], ['editor', installEditor], ['records', installRecords], ['prestige', installPrestige], ['cosmetics', installCosmetics], ['story', installStory], ['season', installSeason], ['items', installItems], ['collect', installCollect], ['show', installShow], ['mech', installMech]]) {
+    for (const [name, inst] of [['modes', installModes], ['progression', installProgression], ['replay', installReplay], ['social', installSocial], ['editor', installEditor], ['records', installRecords], ['prestige', installPrestige], ['cosmetics', installCosmetics], ['story', installStory], ['season', installSeason], ['items', installItems], ['collect', installCollect], ['show', installShow], ['mech', installMech], ['powers', installPowers]]) {
       try { inst(this); } catch (e) { console.error(e); this.save.logError(`install ${name}: ${e && e.message}`); }
     }
     this.ui.setLoading(0.6, 'تولید اولین پارکور…');
@@ -793,7 +794,7 @@ export class Game {
         this.particles.zap(this.player.pos);
         this.ui.flash();
         this.haptic(80);
-        this.respawnPlayer(true, 0.35);
+        this.respawnPlayer(true, 0.35 * (this.player.armorK || 1));
       },
       onCrumbleTouch: (c) => this.course.touchCrumble(c),
       onPad: () => {},

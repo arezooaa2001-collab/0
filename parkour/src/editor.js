@@ -7,7 +7,7 @@ import { censorText } from './progression-data.js';
 import { fa, formatTime, escapeHtml } from './util.js';
 import {
   KINDS, PALETTE, ROT, MAX_ITEMS, NAME_MAX, isRoute, sanitizeDoc, newDoc, docToLevel, validateLevel, solveSteps,
-  levelIssues, suggestPlacement, findHost, sanitizeItemPos, cleanName, levelAbilities, snapYawSteps, localOf, worldOf,
+  levelIssues, suggestPlacement, findHost, sanitizeItemPos, cleanName, levelAbilities, snapYawSteps, localOf, worldOf, connFloorY,
 } from './editor-doc.js';
 import { EditorView } from './editor-view.js';
 import { injectEditorStyle } from './editor-style.js';
@@ -584,7 +584,7 @@ class Editor {
     const p = this.L.platforms[ref.plat], out = [];
     this.doc.items.forEach((it, j) => {
       const r = this.L.editor.itemRef[j] || {};
-      if (r.haz !== undefined && r.haz >= 0 && this.L.hazards[r.haz].p === p.id) out.push(j);
+      if ((r.haz !== undefined && r.haz >= 0 && this.L.hazards[r.haz].p === p.id) || (r.pad >= 0 && this.L.pads[r.pad].p === p.id)) out.push(j);
       else if (it.k === 'pu' || it.k === 'coins') {
         const [lx, lz] = p.shape === 'cyl' ? [Math.hypot(it.x - p.x, it.z - p.z), 0] : localOf(p, it.x, it.z);
         const hx = p.shape === 'cyl' ? p.r : p.sx / 2, hz = p.shape === 'cyl' ? p.r : p.sz / 2;
@@ -698,10 +698,7 @@ class Editor {
     let i = this.sel;
     if (i < 0 || this.doc.items[i].k === 'finish') i = E.seq[E.seq.length - 2];
     const it = this.doc.items[i], ref = E.itemRef[i] || {};
-    if (ref.grab !== undefined) {
-      const g = this.L.grabs[ref.grab];
-      return g.type === 'bar' ? g.y - 3.2 : g.type === 'zip' ? g.b.y - 3 : g.y - 6;
-    }
+    if (ref.conn) return connFloorY(ref.conn);
     return KINDS[it.k].cat === 'free' ? it.y - 1 : it.y;
   }
   // گذاشتن قطعهٔ آماده در نقطهٔ لمس‌شده (hit = قطعه‌ای که زیر انگشت بود)
@@ -714,7 +711,7 @@ class Editor {
     if (cat === 'haz' || cat === 'free') {
       if (hitP) { it.x = hit.point.x; it.z = hit.point.z; it.y = hitP.top; }
       if (cat === 'free') it.y += k === 'pu' ? 1.2 : 1;
-    } else if (cat === 'grab') it.y += k === 'swing' ? 3.2 : k === 'zip' ? 3 : 6;
+    } else if (cat === 'grab') it.y += KINDS[k].lift ?? (k === 'swing' ? 3.2 : k === 'zip' ? 3 : 6);
     // جهت: از قطعهٔ قبلی رو به جای تازه
     const fin = this.doc.items.length - 1;
     let prev = this.sel >= 0 && this.sel < fin && isRoute(this.doc.items[this.sel].k) ? this.sel : E.seq[E.seq.length - 2];

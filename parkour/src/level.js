@@ -197,10 +197,13 @@ export function generateLevel(level, mode, salt = 0, opts = {}) {
       r -= w;
       if (r <= 0) { seg = p; break; }
     }
-    if (opts.sequence && opts.sequence[s]) seg = SEGMENTS.find((x) => x.id === opts.sequence[s]) || seg;
+    // سگمنت بیرونی (فقط با opts.sequence + opts.ext؛ مثلاً همکاری با آرش در buddy-course.js) — مسابقهٔ معمولی دست نمی‌خورد
+    const xb = opts.ext && opts.sequence && Object.prototype.hasOwnProperty.call(opts.ext, opts.sequence[s]) ? opts.ext[opts.sequence[s]] : null;
+    if (opts.sequence && opts.sequence[s]) seg = SEGMENTS.find((x) => x.id === opts.sequence[s]) || (xb ? { id: opts.sequence[s] } : seg);
     lastSeg = seg.id;
     L.segments.push(seg.id);
-    BUILD[seg.id]();
+    if (xb) xb({ L, rng, cur, d, mode, sizeK, placeAhead, addPlat, exitOf, routeJump, routeRun, gapFor, rndDh, dir, right, anchor, entryZ, exitZ, coinsOn, coinArc, pos, B: BUILD });
+    else BUILD[seg.id]();
 
     sinceCheckpoint++;
     if (sinceCheckpoint >= cpEvery && s < segCount - 2) {

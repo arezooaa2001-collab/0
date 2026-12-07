@@ -53,7 +53,7 @@ test('themes: persia + event themes are complete theme objects and in rotation',
   for (const t of [...PERSIA_THEMES, ...EVENT_THEMES]) for (const k of keys) assert.ok(t[k] !== undefined, `${t.id}.${k}`);
   assert.equal(PERSIA_THEMES.length, 5);
   const seen = new Set();
-  for (let lv = 1; lv <= 120; lv++) seen.add(themeForLevel(lv, 'forward').id);
+  for (let lv = 1; lv <= 144; lv++) seen.add(themeForLevel(lv, 'forward').id);
   for (const t of THEMES) assert.ok(seen.has(t.id), `rotation misses ${t.id}`);
   themeOverride.fn = (lv) => (lv === 7 ? EVENT_THEMES[0] : null);
   assert.equal(themeForLevel(7, 'forward').id, EVENT_THEMES[0].id);

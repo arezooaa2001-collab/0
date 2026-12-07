@@ -27,6 +27,10 @@ export function createSkyMaterial() {
       uStars: { value: 0 },
       uAurora: { value: 0 },
       uNebula: { value: 0 },
+      // رنگ‌های سحابی (پیش‌فرض: بنفش، آبی، صورتی؛ محیط می‌تواند با nebulaColors عوضشان کند)
+      uNebA: { value: new THREE.Color(0.35, 0.05, 0.6) },
+      uNebB: { value: new THREE.Color(0.0, 0.5, 0.9) },
+      uNebC: { value: new THREE.Color(1.0, 0.25, 0.5) },
       uFlash: { value: 0 },
       uSynth: { value: 0 },
     },
@@ -38,7 +42,7 @@ export function createSkyMaterial() {
         gl_Position = p.xyww;
       }`,
     fragmentShader: /* glsl */ `
-      uniform vec3 uTop, uHorizon, uBottom, uSunDir, uSunColor;
+      uniform vec3 uTop, uHorizon, uBottom, uSunDir, uSunColor, uNebA, uNebB, uNebC;
       uniform float uSunSize, uTime, uClouds, uStars, uAurora, uNebula, uFlash, uSynth;
       varying vec3 vDir;
       ${NOISE_GLSL}
@@ -69,8 +73,8 @@ export function createSkyMaterial() {
           vec2 q = d.xz / (abs(d.y) + 0.6) * 1.4 + d.y;
           float n = fbm(q * 1.3 + 4.0);
           float n2 = fbm(q * 2.6 - 7.0);
-          vec3 neb = mix(vec3(0.35, 0.05, 0.6), vec3(0.0, 0.5, 0.9), n2) * pow(n, 3.0) * 1.6;
-          neb += vec3(1.0, 0.25, 0.5) * pow(fbm(q * 3.1 + 11.0), 5.0) * 1.2;
+          vec3 neb = mix(uNebA, uNebB, n2) * pow(n, 3.0) * 1.6;
+          neb += uNebC * pow(fbm(q * 3.1 + 11.0), 5.0) * 1.2;
           col += neb * uNebula;
         }
         // ستاره‌ها

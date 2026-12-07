@@ -1,8 +1,9 @@
 // مدل دادهٔ «سازندهٔ مرحله»: سند فشردهٔ ویرایشگر ← مرحلهٔ کامل بازی (سکوها، موانع، دستگیره‌ها و مسیر رقبا)
 // بدون وابستگی به DOM و three؛ هم ویرایشگر و هم آزمون‌های Node از همین استفاده می‌کنند.
-import { THEMES, MAX_LEVEL } from './config.js';
+import { THEMES, MAX_LEVEL, PHYS } from './config.js';
 import { POWERUPS } from './progression-data.js';
 import { Solver } from './solver.js';
+import { MECH, railCurve, prepRail, railEndSpeed } from './mech-phys.js';
 import { clamp, fa } from './util.js';
 
 export const DOC_VERSION = 1;
@@ -45,13 +46,32 @@ export const KINDS = {
   swing: { cat: 'grab', icon: '🤸', name: 'میلهٔ تاب', opts: [] },
   zip: { cat: 'grab', icon: '🚡', name: 'طناب', opts: [{ k: 's', label: 'طول', vals: [18, 12, 24], names: meters([18, 12, 24]) }] },
   hook: { cat: 'grab', icon: '⚓', name: 'قلاب', noRot: true, opts: [{ k: 't', label: 'نوع', vals: ['swing', 'pull'], names: ['تاب‌خوردن', 'کشیدن'] }] },
+  // سازوکارهای ۴.۰ (mech-phys.js). mech = پیوند مسیر بین دو سکو مثل دستگیره‌ها؛ lift = ارتفاع نسبت به سکوی قبلی هنگام گذاشتن
+  // ریل: نقطهٔ قطعه = ابتدای ریل · فن: نقطهٔ قطعه = دهانهٔ فن (پایین ستون) · دروازه: نقطهٔ قطعه = مرکز حلقهٔ ورود؛
+  // حلقهٔ خروج خودکار پشت سکوی بعدی است و رو به جهت همان سکو (با چرخاندن آن سکو جهت خروج عوض می‌شود).
+  rail: {
+    cat: 'grab', mech: 'rail', icon: '🛤️', name: 'ریل', lift: 0.4, opts: [
+      { k: 'l', label: 'طول', vals: [14, 10, 18], names: meters([14, 10, 18]) },
+      { k: 'd', label: 'شیب', vals: [1.5, 0, 3, -1], names: ['کمی پایین', 'صاف', 'تند', 'رو به بالا'] },
+      { k: 'b', label: 'خم', vals: [0, 1, -1], names: ['صاف', 'به چپ', 'به راست'] },
+    ],
+  },
+  pad: { cat: 'haz', icon: '⏩', name: 'پد سرعت', noRot: true, opts: [] },
+  fan: {
+    cat: 'grab', mech: 'fan', icon: '💨', name: 'فن هوا', noRot: true, lift: -3, opts: [
+      { k: 'h', label: 'ارتفاع ستون', vals: [9, 6, 13], names: meters([9, 6, 13]) },
+      { k: 's', label: 'پهنا', vals: [1.8, 1.5, 2.2], names: ['متوسط', 'باریک', 'پهن'] },
+    ],
+  },
+  portal: { cat: 'grab', mech: 'portal', icon: '🌀', name: 'دروازه', lift: 1.3, opts: [] },
   pu: { cat: 'free', icon: '🎁', name: 'قدرت', noRot: true, opts: [{ k: 't', label: 'نوع', vals: PU_TYPES, names: PU_TYPES.map(puLabel) }] },
   coins: { cat: 'free', icon: '🪙', name: 'سکه', opts: [{ k: 's', label: 'تعداد', vals: [5, 3, 8], names: [fa(5), fa(3), fa(8)] }] },
 };
 // ترتیب دکمه‌های نوار قطعه‌ها
-export const PALETTE = ['box', 'cyl', 'mover', 'crumble', 'blink', 'bounce', 'ice', 'checkpoint', 'laser', 'hammer', 'slide', 'vault', 'swing', 'zip', 'hook', 'pu', 'coins'];
+export const PALETTE = ['box', 'cyl', 'mover', 'crumble', 'blink', 'bounce', 'ice', 'checkpoint', 'laser', 'hammer', 'slide', 'vault', 'swing', 'zip', 'hook', 'rail', 'pad', 'fan', 'portal', 'pu', 'coins'];
 export const isRoute = (k) => KINDS[k] && (KINDS[k].cat === 'plat' || KINDS[k].cat === 'grab');
 const HOST_KINDS = new Set(['static', 'ice', 'start', 'finish', 'checkpoint', 'mover', 'elevator']);
+const PAD_HOSTS = new Set(['static', 'ice', 'start', 'checkpoint']); // پد ثابت است؛ روی سکوی متحرک نه
 const NO_RUN = new Set(['bounce', 'mover', 'elevator']);
 const CENTER_ENTRY = new Set(['bounce', 'mover', 'elevator', 'blink']);
 
@@ -126,13 +146,13 @@ export function worldOf(p, lx, lz) {
   return { x: p.x + c * lx + s * lz, z: p.z - s * lx + c * lz };
 }
 // نیم‌طول سکو در یک جهت جهانی (برای فاصله‌گذاری)
-function halfAlong(p, yaw) {
+export function halfAlong(p, yaw) {
   if (p.shape === 'cyl') return p.r;
   const d = fwd(yaw), [lx, lz] = [Math.cos(p.yaw) * d.x - Math.sin(p.yaw) * d.z, Math.sin(p.yaw) * d.x + Math.cos(p.yaw) * d.z];
   return Math.abs(lx) * p.sx / 2 + Math.abs(lz) * p.sz / 2;
 }
 
-function makePlat(it, id) {
+export function makePlat(it, id = 0) {
   const p = { id, order: id, seg: id, shape: 'box', kind: 'static', x: it.x, z: it.z, top: it.y, yaw: (it.r || 0) * ROT, sx: 3, sy: 0.9, sz: 3 };
   switch (it.k) {
     case 'start': Object.assign(p, { kind: 'start', sx: 16, sz: 14, sy: 2 }); break;
@@ -170,9 +190,52 @@ function makeGrab(it) {
   }
   return { type: 'hook', x: it.x, y: it.y, z: it.z, pull: optOf(it, 't') === 'pull' };
 }
+// سازوکار مسیر ← { data: دادهٔ L.rails/fans/portals، conn: توصیف پیوند برای مسیر و جای‌گذاری }
+// conn مثل دستگیره‌هاست: a/b = نقطهٔ ورود/خروج (یا خودش یک نقطه است)، yaw = جهت خروج
+function makeMech(it) {
+  const kind = KINDS[it.k].mech, yaw = (it.r || 0) * ROT;
+  if (kind === 'rail') {
+    const len = optOf(it, 'l'), drop = optOf(it, 'd'), f = fwd(yaw), rt = right(yaw);
+    const bend = optOf(it, 'b') * len * 0.12;
+    const S = { x: it.x, y: it.y, z: it.z };
+    const E = { x: S.x + f.x * len, y: S.y - drop, z: S.z + f.z * len };
+    const C = { x: (S.x + E.x) / 2 + rt.x * bend, y: (S.y + E.y) / 2 + (drop > 0 ? 0.25 : 0), z: (S.z + E.z) / 2 + rt.z * bend };
+    const data = { pts: railCurve(S, C, E, Math.max(6, Math.ceil(len / 1.4))) };
+    // طول پرواز بعد از پرتاب انتهای ریل تا سکویی ۰٫۴۵ متر پایین‌تر (مثل سازندهٔ رویه‌ای)؛ برای جای سکوی فرود
+    const up = MECH.railLaunchUp, G = PHYS.gravity;
+    const fly = railEndSpeed(prepRail(data, 0), 3.5) * (up / G + Math.sqrt((2 * (up * up / (2 * G) + 0.45)) / (G * PHYS.fallMult))) * 0.92;
+    return { data, conn: { type: 'rail', a: S, b: E, yaw: Math.atan2(E.x - C.x, E.z - C.z), fly } };
+  }
+  if (kind === 'fan') {
+    const r = optOf(it, 's'), y1 = it.y + optOf(it, 'h');
+    const data = { x: it.x, z: it.z, y0: it.y, y1, r };
+    return { data, conn: { type: 'fan', x: it.x, y: y1, z: it.z, y0: it.y, r, yaw } };
+  }
+  const a = { x: it.x, y: it.y, z: it.z, yaw };
+  const data = { a, b: null, r: MECH.portalR };
+  return { data, conn: { type: 'portal', a, b: null, yaw } };
+}
+const MECH_LIST = { rail: 'rails', fan: 'fans', portal: 'portals' };
+// پیوند مسیر یک قطعهٔ دستگیره/سازوکار (همان چیزی که docToLevel می‌سازد)
+export const connOfItem = (it) => (KINDS[it.k].mech ? makeMech(it).conn : makeGrab(it));
+// حلقهٔ خروج دروازه: پشت سکوی بعد از آن، رو به جهت سکو (ستون گرد: جهت خود دروازه)
+function portalExit(conn, p) {
+  const yaw = p.shape === 'box' ? p.yaw : conn.yaw, f = fwd(yaw);
+  const back = Math.max(0, halfAlong(p, yaw) - 1.2);
+  return { x: p.x - f.x * back, y: p.top + 1.3, z: p.z - f.z * back, yaw };
+}
+// ارتفاع کف قطعهٔ بعد از یک پیوند (برای جای‌گذاری و صفحهٔ کار ویرایشگر)
+export function connFloorY(g) {
+  if (g.type === 'bar') return g.y - 3.2;
+  if (g.type === 'zip') return g.b.y - 3;
+  if (g.type === 'rail') return g.b.y - 0.45;
+  if (g.type === 'fan') return g.y - 2.4;
+  if (g.type === 'portal') return g.a.y - 1.3;
+  return g.y - 6;
+}
 // نقطه‌ای که دونده برای گرفتن دستگیره به سمتش می‌رود / بعد از رها کردن از آن می‌آید
-const grabIn = (g) => (g.type === 'zip' ? g.a : g);
-const grabOut = (g) => (g.type === 'zip' ? g.b : g);
+const grabIn = (g) => g.a || g;
+const grabOut = (g) => (g.type === 'portal' ? g.b || g.a : g.b || g);
 const ROUTE_OF = { bar: 'swing', zip: 'zip', hook: 'grapple' };
 
 // لنگر روی سکو رو به یک نقطهٔ جهانی؛ entry = جای فرود، exit = جای پرش
@@ -190,16 +253,27 @@ function anchorToward(p, wx, wz, mode) {
   return { p: p.id, lx: lx * t, lz: lz * t };
 }
 // سکوی میزبان یک مانع: سکوی چهارگوشی که نقطه رویش است و بالایش به ارتفاع نزدیک‌تر است
-export function findHost(L, x, y, z, tolY = 1.2) {
+export function findHost(L, x, y, z, tolY = 1.2, kinds = HOST_KINDS) {
   let best = null, bestD = Infinity;
   for (const p of L.platforms) {
-    if (p.shape !== 'box' || !HOST_KINDS.has(p.kind)) continue;
+    if (p.shape !== 'box' || !kinds.has(p.kind)) continue;
     const [lx, lz] = localOf(p, x, z);
     if (Math.abs(lx) > p.sx / 2 + 0.3 || Math.abs(lz) > p.sz / 2 + 0.3) continue;
     const dy = Math.abs(p.top - y);
     if (dy <= tolY && dy < bestD) { best = p; bestD = dy; }
   }
   return best;
+}
+
+// پایان دویدن پیش از حلقهٔ دروازه‌ای که روی سکو ایستاده (null = حلقه بیرون از سکوست)
+function ringRunEnd(p, a, ring) {
+  const [lx, lz] = localOf(p, ring.x, ring.z);
+  const hx = p.shape === 'cyl' ? p.r : p.sx / 2, hz = p.shape === 'cyl' ? p.r : p.sz / 2;
+  if (Math.abs(lx) > hx || Math.abs(lz) > hz || ring.y - p.top > 2.6) return null;
+  const dx = lx - a.lx, dz = lz - a.lz, d = Math.hypot(dx, dz);
+  if (d < 1) return null;
+  const k = Math.min(2.6, d * 0.6) / d;
+  return { p: p.id, lx: lx - dx * k, lz: lz - dz * k };
 }
 
 // ---------- سند ← مرحلهٔ کامل ----------
@@ -213,6 +287,7 @@ export function docToLevel(doc) {
     level: levelForD(d), mode: 'forward', seed: hashStr(JSON.stringify(items)), salt: 0, d, theme, opts: { custom: true },
     custom: true, name: doc.name,
     platforms: [], hazards: [], coins: [], route: [], checkpoints: [], segments: [], grabs: [], powerups: [], shortcuts: [],
+    rails: [], pads: [], fans: [], portals: [],
     start: null, finish: null, tower: null, boss: null, killY: [], bounds: null,
   };
   const E = (L.editor = { platItem: [], grabItem: [], hazItem: [], itemRef: [], seq: [], routeTo: [], routeFrom: [], routeGrab: [], issues: [] });
@@ -228,10 +303,19 @@ export function docToLevel(doc) {
       E.itemRef[i] = { plat: p.id };
       seq.push({ i, p });
     } else if (cat === 'grab') {
-      const g = makeGrab(it);
-      L.grabs.push(g);
+      let g;
+      if (KINDS[it.k].mech) {
+        const m = makeMech(it), list = L[MECH_LIST[m.conn.type]];
+        list.push(m.data);
+        g = m.conn;
+        g.m = list.length - 1;
+        E.itemRef[i] = { conn: g };
+      } else {
+        g = makeGrab(it);
+        L.grabs.push(g);
+        E.itemRef[i] = { grab: L.grabs.length - 1, conn: g };
+      }
       E.grabItem.push(i);
-      E.itemRef[i] = { grab: L.grabs.length - 1 };
       if (seq.length && seq[seq.length - 1].g) {
         E.issues.push({ items: [i], msg: 'بین دو دستگیره باید یک سکو باشد؛ رقبا از این یکی رد نمی‌شوند.' });
         E.itemRef[i].skip = true;
@@ -240,11 +324,19 @@ export function docToLevel(doc) {
   });
   E.seq = seq.map((s) => s.i);
   const pointOf = (s, out) => (s.g ? (out ? grabOut(s.g) : grabIn(s.g)) : s.p);
+  // سکوی بعد از دروازه جهت خودش را نگه می‌دارد (حلقهٔ خروج رو به همان جهت است)
+  const afterPortal = (q) => q > 0 && seq[q - 1].g && seq[q - 1].g.type === 'portal';
+  for (let q = 0; q < seq.length - 1; q++) {
+    const g = seq[q].g;
+    if (g && g.type === 'portal' && seq[q + 1].p) g.b = L.portals[g.m].b = portalExit(g, seq[q + 1].p);
+  }
+  // دروازهٔ بیرون از مسیر (دو پیوند پشت سر هم): خروج جلوی خودش تا فیزیک سالم بماند
+  for (const q of L.portals) if (!q.b) { const f = fwd(q.a.yaw); q.b = { x: q.a.x + f.x * 4, y: q.a.y, z: q.a.z + f.z * 4, yaw: q.a.yaw }; }
 
   // ۲) جهت خودکار پایان و برگرداندن سکوهای قرینه تا مسیر در جهت +z محلی باشد (برای انتظار رقبا پشت موانع)
   for (let q = 1; q < seq.length; q++) {
     const p = seq[q].p;
-    if (!p) continue;
+    if (!p || afterPortal(q)) continue;
     const from = pointOf(seq[q - 1], true);
     if (p.kind === 'finish') {
       if (Math.hypot(p.x - from.x, p.z - from.z) > 0.5) p.yaw = snapYawSteps(Math.atan2(p.x - from.x, p.z - from.z)) * ROT;
@@ -256,11 +348,23 @@ export function docToLevel(doc) {
     if (b.lz < a.lz - 0.01) p.yaw = (p.yaw + Math.PI) % TAU;
   }
 
-  // ۳) موانع روی سکوی میزبان، قدرت‌ها و سکه‌ها
-  const hazOn = {};
+  // ۳) موانع روی سکوی میزبان، پدهای سرعت، قدرت‌ها و سکه‌ها
+  const hazOn = {}, padOn = {};
   items.forEach((it, i) => {
     const cat = KINDS[it.k].cat;
-    if (cat === 'haz') {
+    if (it.k === 'pad') {
+      const host = findHost(L, it.x, it.y, it.z, 1.2, PAD_HOSTS);
+      if (!host) {
+        E.itemRef[i] = { pad: -1 };
+        E.issues.push({ items: [i], msg: `«${KINDS.pad.name}» باید روی یک سکوی چهارگوش ثابت باشد.` });
+        return;
+      }
+      const w = Math.min(2, host.sx - 0.4), [lx, lz] = localOf(host, it.x, it.z);
+      const hw = Math.max(0, host.sx / 2 - w / 2 - 0.1), hl = Math.max(0, host.sz / 2 - 1);
+      E.itemRef[i] = { pad: L.pads.length };
+      padOn[host.id] = L.pads.length;
+      L.pads.push({ p: host.id, lx: clamp(lx, -hw, hw), lz: clamp(lz, -hl, hl), ry: 0, w, l: 1.8 });
+    } else if (cat === 'haz') {
       const host = findHost(L, it.x, it.y, it.z);
       if (!host) {
         E.itemRef[i] = { haz: -1 };
@@ -322,17 +426,34 @@ export function docToLevel(doc) {
     if (s.g) { pend = s; continue; }
     const p = s.p;
     const tgt = pend ? grabIn(pend.g) : p;
-    let from = cur;
+    const mech = pend && pend.g.m !== undefined ? pend.g : null;
+    let from = cur, padI;
     if (!NO_RUN.has(cur.kind)) {
-      const ex = anchorToward(cur, tgt.x, tgt.z, 'exit');
+      let ex = anchorToward(cur, tgt.x, tgt.z, 'exit');
+      // حلقهٔ دروازه روی همین سکو: دویدن تا کمی قبل از حلقه (عبور از حلقه بخشی از پیوند است، نه دویدن)
+      if (mech && mech.type === 'portal') ex = ringRunEnd(cur, curA, mech.a) || ex;
+      // پد سرعت جلوتر روی همین سکو: دویدن تا کمی بعد از پد، بعد پرش با دورخیز از رویش (مثل سازندهٔ رویه‌ای)
+      const pi = padOn[cur.id];
+      if (!pend && pi !== undefined && L.pads[pi].lz > curA.lz + 0.3) {
+        const pd = L.pads[pi];
+        padI = pi;
+        if (pd.lz + 1.1 < ex.lz) ex = { p: cur.id, lx: pd.lx, lz: pd.lz + 1.1 };
+      }
       addRuns(cur, curA, ex, curItem);
       from = worldOf(cur, ex.lx, ex.lz);
     }
     if (pend) from = grabOut(pend.g);
-    const b = anchorToward(p, from.x, from.z, 'entry');
-    if (pend) push({ type: ROUTE_OF[pend.g.type], grab: L.grabs.indexOf(pend.g), b, hard: pend.g.type === 'zip' ? 0.08 : 0.2 }, s.i, curItem, pend.i);
+    let b = anchorToward(p, from.x, from.z, 'entry');
+    // بعد از دروازه: کمی جلوتر از حلقهٔ خروج، در جهت سکو
+    if (mech && mech.type === 'portal' && p.shape === 'box' && p.kind !== 'bounce') b = { p: p.id, lx: 0, lz: Math.min(p.sz / 2 - 0.5, -p.sz / 2 + 2.4) };
+    if (mech) push({ type: mech.type, [mech.type]: mech.m, b, hard: mech.type === 'portal' ? 0.05 : mech.type === 'rail' ? 0.12 : 0.15 }, s.i, curItem, pend.i);
+    else if (pend) push({ type: ROUTE_OF[pend.g.type], grab: L.grabs.indexOf(pend.g), b, hard: pend.g.type === 'zip' ? 0.08 : 0.2 }, s.i, curItem, pend.i);
     else if (cur.kind === 'bounce') push({ type: 'bounce', b, hard: 0.1 }, s.i, curItem);
-    else push({ type: 'jump', b, h: 1, hard: p.kind === 'mover' || p.kind === 'elevator' ? 0.4 : 0.3, waitBlink: p.kind === 'blink' || undefined }, s.i, curItem);
+    else {
+      const e = { type: 'jump', b, h: 1, hard: p.kind === 'mover' || p.kind === 'elevator' ? 0.4 : 0.3, waitBlink: p.kind === 'blink' || undefined };
+      if (padI !== undefined) e.pad = padI;
+      push(e, s.i, curItem);
+    }
     if (p.kind === 'checkpoint') { push({ type: 'checkpoint', p: p.id }); L.checkpoints.push(p.id); }
     if (p.kind === 'mover' || p.kind === 'elevator') push({ type: 'ride', p: p.id, until: 'top', hard: 0.05 });
     if (p.kind === 'finish') {
@@ -370,6 +491,9 @@ export function docToLevel(doc) {
     points.push({ x: p.x, y: p.top, z: p.z });
   }
   for (const g of L.grabs) { const a = grabIn(g), b = grabOut(g); points.push({ x: a.x, y: a.y, z: a.z }); if (b !== a) points.push({ x: b.x, y: b.y, z: b.z }); }
+  for (const r of L.rails) for (const q of [r.pts[0], r.pts[r.pts.length - 1]]) points.push({ x: q[0], y: q[1], z: q[2] });
+  for (const f of L.fans) points.push({ x: f.x, y: f.y0, z: f.z }, { x: f.x, y: f.y1, z: f.z });
+  for (const q of L.portals) points.push({ x: q.a.x, y: q.a.y, z: q.a.z }, { x: q.b.x, y: q.b.y, z: q.b.z });
   const center = { x: sx / L.platforms.length, z: sz / L.platforms.length };
   let radius = 0;
   for (const p of points) radius = Math.max(radius, Math.hypot(p.x - center.x, p.z - center.z));
@@ -409,9 +533,10 @@ export function levelIssues(L, fails) {
   for (const i of fails || []) {
     const to = E.routeTo[i], from = E.routeFrom[i], grab = E.routeGrab[i];
     const e = L.route[i];
-    const what = e.type === 'swing' ? 'تاب با میله' : e.type === 'zip' ? 'سُر خوردن با طناب' : e.type === 'grapple' ? 'قلاب انداختن' : e.type === 'bounce' ? 'پرتاب' : 'پرش';
+    const what = { swing: 'تاب با میله', zip: 'سُر خوردن با طناب', grapple: 'قلاب انداختن', bounce: 'پرتاب', rail: 'سُر خوردن روی ریل', fan: 'پرواز با فن هوا', portal: 'عبور از دروازه' }[e.type] || 'پرش';
     const ids = [to, grab, from].filter((x) => x >= 0);
-    out.push({ items: ids, jump: true, msg: `${what} از ${pieceLabel(L, from)} به ${pieceLabel(L, to)} با فیزیک واقعی ممکن نیست؛ نزدیک‌ترش کن یا ارتفاع را کم کن.` });
+    const fix = e.pad !== undefined ? 'باید هم با پد سرعت و هم بدون آن شدنی باشد؛ سکوی فرود را بلندتر کن یا پد را جابه‌جا کن.' : 'نزدیک‌ترش کن یا ارتفاع را کم کن.';
+    out.push({ items: ids, jump: true, msg: `${what} از ${pieceLabel(L, from)} به ${pieceLabel(L, to)} با فیزیک واقعی ممکن نیست؛ ${fix}` });
   }
   return out;
 }
@@ -428,9 +553,10 @@ function pieceLabel(L, i) {
 function headingAt(L, i) {
   const E = L.editor, q = E.seq.indexOf(i);
   const ref = E.itemRef[i];
-  if (ref && ref.grab !== undefined) {
-    const g = L.grabs[ref.grab];
-    if (g.type === 'bar') return g.yaw;
+  if (ref && ref.conn) {
+    const g = ref.conn;
+    if (g.type === 'bar' || g.type === 'rail' || g.type === 'fan') return g.yaw;
+    if (g.type === 'portal') return g.a.yaw;
     if (g.type === 'zip') return Math.atan2(g.b.x - g.a.x, g.b.z - g.a.z);
   }
   const P = pointOfItem(L, i, false);
@@ -444,8 +570,7 @@ function headingAt(L, i) {
 function pointOfItem(L, i, out) {
   const ref = L.editor.itemRef[i];
   if (ref.plat !== undefined) return L.platforms[ref.plat];
-  const g = L.grabs[ref.grab];
-  return out ? grabOut(g) : grabIn(g);
+  return out ? grabOut(ref.conn) : grabIn(ref.conn);
 }
 const along = (pt, yaw, dist) => { const f = fwd(yaw); return { x: pt.x + f.x * dist, z: pt.z + f.z * dist }; };
 
@@ -469,11 +594,12 @@ export function suggestPlacement(doc, L, i, k) {
   const item = { k, x: 0, y: refIt.y, z: 0 };
   if (r) item.r = r;
   const refP = rr.plat !== undefined ? L.platforms[rr.plat] : null;
-  const refG = rr.grab !== undefined ? L.grabs[rr.grab] : null;
+  const refG = rr.conn || null;
 
   if (cat === 'plat') {
-    // فرود بعد از طناب سرعت زیادی دارد: سکوی چهارگوش بلند پیش‌فرض
-    if (refG && refG.type === 'zip' && (k === 'box' || k === 'ice')) item.s = k === 'box' ? 4 : 2;
+    // فرود بعد از طناب، ریل یا پد سرعت سرعت زیادی دارد: سکوی چهارگوش بلند پیش‌فرض
+    const fast = (refG && (refG.type === 'zip' || refG.type === 'rail')) || (refP && L.pads.some((d) => d.p === refP.id));
+    if (fast && (k === 'box' || k === 'ice')) item.s = k === 'box' ? 4 : 2;
     const nP = makePlat(item, 0);
     nP.yaw = (item.r || 0) * ROT;
     Object.assign(item, placeAfterPiece(L, rr, yaw, halfAlong(nP, yaw)));
@@ -482,17 +608,22 @@ export function suggestPlacement(doc, L, i, k) {
     if (refG) Object.assign(item, along(grabOut(refG), yaw, 8), { y: grabOut(refG).y });
     else {
       const h = halfAlong(refP, yaw);
-      if (k === 'swing') Object.assign(item, along(refP, yaw, h + 4), { y: refP.top + 3.2 });
+      if (k === 'rail') Object.assign(item, along(refP, yaw, h + 0.9), { y: refP.top + 0.4 });
+      else if (k === 'fan') Object.assign(item, along(refP, yaw, h + 2.6), { y: refP.top - 3 });
+      // حلقه روی سکوهای بلند (دویدن از وسطش)، وگرنه معلق بعد از لبه (پریدن از وسطش)
+      else if (k === 'portal') Object.assign(item, h >= 3 ? along(refP, yaw, h - 1.5) : along(refP, yaw, h + 2.4), { y: refP.top + (h >= 3 ? 1.3 : 2.1) });
+      else if (k === 'swing') Object.assign(item, along(refP, yaw, h + 4), { y: refP.top + 3.2 });
       else if (k === 'zip') Object.assign(item, along(refP, yaw, h - 1.2), { y: refP.top + 3 });
       else Object.assign(item, along(refP, yaw, h + 5), { y: refP.top + 6 });
     }
   } else if (cat === 'haz') {
     // روی سکوی مرجع (یا آخرین سکوی چهارگوش قبل از آن)، دور از موانع دیگرِ همان سکو
-    let host = refP && refP.shape === 'box' && HOST_KINDS.has(refP.kind) ? refP : null;
+    const kinds = k === 'pad' ? PAD_HOSTS : HOST_KINDS;
+    let host = refP && refP.shape === 'box' && kinds.has(refP.kind) ? refP : null;
     for (let q = E.seq.indexOf(ref); !host && q >= 0; q--) {
       const rf = E.itemRef[E.seq[q]];
       const P = rf.plat !== undefined ? L.platforms[rf.plat] : null;
-      if (P && P.shape === 'box' && HOST_KINDS.has(P.kind) && P.sz >= 2.5) host = P;
+      if (P && P.shape === 'box' && kinds.has(P.kind) && P.sz >= 2.5) host = P;
     }
     if (host) {
       const used = L.hazards.filter((h) => h.p === host.id).map((h) => h.lz);
@@ -518,16 +649,22 @@ export function suggestPlacement(doc, L, i, k) {
 }
 // مرکز و ارتفاع سکوی بعدی (با نیم‌طول hN در جهت yaw) بعد از قطعهٔ مسیر rr
 function placeAfterPiece(L, rr, yaw, hN) {
-  if (rr.grab !== undefined) {
-    const G = L.grabs[rr.grab];
-    if (G.type === 'bar') return { ...along(G, yaw, 4.2 + hN), y: G.y - 3.2 };
-    // دونده درست زیر انتهای طناب رها می‌شود و حداکثر ۲–۳ متر جلوتر فرود می‌آید
-    if (G.type === 'zip') return { ...along(G.b, yaw, Math.max(2, hN - 1)), y: G.b.y - 3 };
-    return { ...along(G, yaw, Math.max(4, hN + 2.5)), y: G.y - 6 };
-  }
+  if (rr.conn) return placeAfterConn(rr.conn, yaw, hN);
   const P = L.platforms[rr.plat];
   if (P.kind === 'bounce') return { ...along(P, yaw, halfAlong(P, yaw) + 4 + hN), y: P.top + 4 };
   return { ...along(P, yaw, halfAlong(P, yaw) + 3 + hN), y: P.top };
+}
+// مرکز و ارتفاع سکوی بعد از یک پیوند (دستگیره یا سازوکار). مسیرهای تایم تریل (trials-data.js) هم از همین استفاده می‌کنند.
+export function placeAfterConn(G, yaw, hN) {
+  if (G.type === 'bar') return { ...along(G, yaw, 4.2 + hN), y: G.y - 3.2 };
+  // ریل: لبهٔ سکوی فرود کمی قبل از انتهای ریل (پرتاب انتهای ریل رویش می‌نشاندت)
+  if (G.type === 'rail') return { ...along(G.b, G.yaw, Math.max(hN - 0.8, G.fly)), y: G.b.y - 0.45 };
+  if (G.type === 'fan') return { ...along(G, yaw, G.r + 0.6 + hN), y: connFloorY(G) };
+  // دروازه: سکوی خروج دور و بالاتر (حلقهٔ خروج خودش پشت این سکو می‌نشیند)
+  if (G.type === 'portal') return { ...along(G.a, G.a.yaw, 12 + hN), y: G.a.y - 1.3 + 2 };
+  // دونده درست زیر انتهای طناب رها می‌شود و حداکثر ۲–۳ متر جلوتر فرود می‌آید
+  if (G.type === 'zip') return { ...along(G.b, yaw, Math.max(2, hN - 1)), y: G.b.y - 3 };
+  return { ...along(G, yaw, Math.max(4, hN + 2.5)), y: G.y - 6 };
 }
 export function sanitizeItemPos(it) {
   it.x = snap(clamp(it.x, -LIM.xz, LIM.xz));

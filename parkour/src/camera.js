@@ -88,6 +88,8 @@ export class CameraRig {
       this.cam.fov = this.fov;
       this.cam.updateProjectionMatrix();
     }
+    // دوربین سینمایی (cinema-cam.js): بعد از دوربین تعقیب، فقط جای خود دوربین را عوض می‌کند (yaw کنترل دست‌نخورده)
+    if (this.post) this.post(dt, player, opts);
   }
 
   // پرتو از سر بازیکن تا دوربین؛ اگر به سکو یا دیوار خورد، دوربین جلوتر می‌آید

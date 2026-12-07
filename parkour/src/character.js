@@ -93,7 +93,14 @@ function arcMouth(up, r, arc) {
 
 // هندسهٔ ساخته‌شده برای هر ظاهر (رقبا در هر مرحله دوباره ساخته می‌شوند؛ هندسه فقط یک بار)
 const GEO_CACHE = new Map();
-const lookKey = (l) => [l.skin, l.shirt, l.pants, l.shoes, l.hair, l.accent, l.hairStyle || 'short', l.hat || 'none', l.backpack !== false].join('|');
+// افزونهٔ ظاهر (powers-look.js): مو، کلاه و عینک تازه و درخشش کفش؛ key بخشی از کلید هندسه، build قطعه‌ها را می‌افزاید
+export const LOOK_EXT = { key: null, build: null };
+const lookKey = (l) => [l.skin, l.shirt, l.pants, l.shoes, l.hair, l.accent, l.hairStyle || 'short', l.hat || 'none', l.backpack !== false].join('|') + (LOOK_EXT.key ? LOOK_EXT.key(l) : '');
+// هندسهٔ ظاهری که دیگر هیچ شخصیتی ندارد از حافظه پاک شود (رنگ‌های میانی سازندهٔ شخصیت)
+export function forgetLook(look) {
+  const k = lookKey(look), g = GEO_CACHE.get(k);
+  if (g && g.refs <= 0) GEO_CACHE.delete(k);
+}
 
 function buildGeometry(look, world) {
   const C = (h) => new THREE.Color(h);
@@ -164,6 +171,7 @@ function buildGeometry(look, world) {
     G('head', new THREE.TorusGeometry(0.035, 0.006, 6, 16), accent, T(0.142, 0.1, 0, 0, Math.PI / 2, 0));
     G('head', new THREE.TorusGeometry(0.035, 0.006, 6, 16), accent, T(-0.142, 0.1, 0, 0, Math.PI / 2, 0));
   }
+  if (LOOK_EXT.build) LOOK_EXT.build(look, { add, G, T, capsule, rbox, skin, shirt, pants, shoes, hair, accent, dark });
   // دست‌ها
   for (const s of ['L', 'R']) {
     const sg = s === 'L' ? 1 : -1;

@@ -122,12 +122,12 @@ export class UI {
     if (raw.length === 3 && hsh === 0x6733d49c) {
       const d = this.save.data;
       d.infiniteCoins = true;
-      for (const it of SHOP_ITEMS) if (it.id === 'speed' || it.id === 'jump') d.upgrades[it.id] = it.max;
+      for (const it of SHOP_ITEMS) if (it.id === 'speed' || it.id === 'jump' || it.gear) d.upgrades[it.id] = it.max;
       this.save.flush();
       this.game.applyUpgrades();
       this.game.audio.buy();
       this.closeCodeBox();
-      this.toast('✨ کد فعال شد! سکه‌ها بی‌نهایت شد و سرعت و پرش تا آخر ارتقا پیدا کرد.', 'gold');
+      this.toast('✨ کد فعال شد! سکه‌ها بی‌نهایت شد و سرعت، پرش و تجهیزات تا آخر ارتقا پیدا کرد.', 'gold');
       this.refreshMenu();
       if (this.screen === 'settings') this.buildSettings();
     } else {
@@ -519,7 +519,7 @@ export class UI {
       if (this.game.prestige) this.game.prestige.buildSaveTab(body, h);
     } else if (tab === 'lab') {
       body.appendChild(h('p', { class: 'note' }, 'هر قابلیت تازه را اینجا روشن یا خاموش کن. اگر جایی مشکل داشت، خاموشش کن تا بقیهٔ بازی سالم بماند.'));
-      const names = { tricks: 'حرکت‌های نمایشی', flow: 'نوار جریان و فوق‌سرعت', moves: 'حرکت‌های تازه (آویزان، تاب، طناب، قلاب، مانع، غلت)', powerups: 'جعبه‌های قدرت', shortcuts: 'میانبرهای مخفی', cinematic: 'صحنه‌های آهسته', ghost: 'روح بهترین اجرا', coach: 'مربی پارکور', boss: 'مرحلهٔ باس', physicsBots: 'رقبای فیزیکی', rivals: 'رقیب همیشگی', announcer: 'گزارشگر', weather: 'تغییر آب‌وهوا', drone: 'پهپاد همراه', emotes: 'شکلک‌ها', godrays: 'پرتوهای نور', mechanics: 'مانع‌های تازه (ریل، پد سرعت، فن، دروازهٔ جادویی)', keys: 'کلید و صندوقچهٔ گنج', minimap: 'نقشهٔ کوچک مسیر', podium: 'سکوی قهرمانی', crowd: 'تماشاچی‌های خط پایان' };
+      const names = { tricks: 'حرکت‌های نمایشی', flow: 'نوار جریان و فوق‌سرعت', moves: 'حرکت‌های تازه (آویزان، تاب، طناب، قلاب، مانع، غلت)', powerups: 'جعبه‌های قدرت', shortcuts: 'میانبرهای مخفی', cinematic: 'صحنه‌های آهسته', ghost: 'روح بهترین اجرا', coach: 'مربی پارکور', boss: 'مرحلهٔ باس', physicsBots: 'رقبای فیزیکی', rivals: 'رقیب همیشگی', announcer: 'گزارشگر', weather: 'تغییر آب‌وهوا', drone: 'پهپاد همراه', emotes: 'شکلک‌ها', godrays: 'پرتوهای نور', mechanics: 'مانع‌های تازه (ریل، پد سرعت، فن، دروازهٔ جادویی)', keys: 'کلید و صندوقچهٔ گنج', minimap: 'نقشهٔ کوچک مسیر', podium: 'سکوی قهرمانی', crowd: 'تماشاچی‌های خط پایان', powers: 'قدرت‌های جادهٔ ستاره (بال‌پرواز، کوبش، جهش زنجیره‌ای)' };
       const lab = s.lab;
       for (const k of Object.keys(LAB_DEFAULTS)) body.appendChild(this.switchRow(names[k] || k, lab[k] !== false, (v) => { lab[k] = v; this.save.save(); this.game.applyUpgrades(); }));
       const err = h('button', { class: 'btn ghost small' }, '🪲 گزارش خطا');

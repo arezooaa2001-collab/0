@@ -14,12 +14,19 @@ export function itemBox(doc, L, i) {
     if (p.shape === 'cyl') return { x: p.x, y: p.y, z: p.z, sx: p.r * 2, sy: p.sy, sz: p.r * 2, yaw: 0 };
     return { x: p.x, y: p.y, z: p.z, sx: p.sx, sy: p.sy, sz: p.sz, yaw: p.yaw };
   }
-  if (ref.grab !== undefined) {
-    const g = L.grabs[ref.grab];
+  if (ref.conn) {
+    const g = ref.conn;
     if (g.type === 'bar') return { x: g.x, y: g.y, z: g.z, sx: g.len, sy: 0.5, sz: 0.5, yaw: g.yaw };
     if (g.type === 'hook') return { x: g.x, y: g.y, z: g.z, sx: 1.4, sy: 1.4, sz: 1.4, yaw: 0 };
+    // فن: فقط دهانه (ستون بلند باد جلوی انتخاب قطعه‌های دیگر را نگیرد) · دروازه: حلقهٔ ورود
+    if (g.type === 'fan') return { x: g.x, y: g.y0 - 0.2, z: g.z, sx: g.r * 2, sy: 1.2, sz: g.r * 2, yaw: 0 };
+    if (g.type === 'portal') return { x: g.a.x, y: g.a.y, z: g.a.z, sx: 2.9, sy: 2.9, sz: 0.5, yaw: g.a.yaw };
     const dx = g.b.x - g.a.x, dy = g.b.y - g.a.y, dz = g.b.z - g.a.z, hl = Math.hypot(dx, dz);
     return { x: (g.a.x + g.b.x) / 2, y: (g.a.y + g.b.y) / 2, z: (g.a.z + g.b.z) / 2, sx: 0.7, sy: 0.7, sz: Math.hypot(hl, dy), yaw: Math.atan2(dx, dz), pitch: -Math.atan2(dy, hl) };
+  }
+  if (ref.pad >= 0) {
+    const d = L.pads[ref.pad], p = L.platforms[d.p], w = worldOf(p, d.lx, d.lz);
+    return { x: w.x, y: p.top + 0.1, z: w.z, sx: d.w, sy: 0.3, sz: d.l, yaw: p.yaw };
   }
   if (ref.haz !== undefined && ref.haz >= 0) {
     const h = L.hazards[ref.haz], p = L.platforms[h.p], w = worldOf(p, 0, h.lz);

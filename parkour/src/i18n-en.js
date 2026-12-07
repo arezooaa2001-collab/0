@@ -2256,6 +2256,84 @@ export const EN = {
   "1vwza1hibd6": "Minimap", // نقشهٔ کوچک
   "r7kys4mpwq": "Minimap (tap or M: bigger/smaller)", // نقشهٔ کوچک (لمس یا M: بزرگ/کوچک)
   "knukd5ojs8": "📋 Results", // 📋 نتایج
+  "i0n4qn1un4": "Tough suit", // لباس مقاوم
+  "23r77uqel39": "Each level makes dizziness, knockbacks, item hits and laser zaps 8% shorter.", // هر سطح ۸٪ گیجی، پرت شدن، ضربهٔ آیتم‌ها و برق لیزر کوتاه‌تر.
+  "19nym1ubg78": "Longer hook", // قلاب بلندتر
+  "z1v4mgpd5m": "Each level lets the grapple rope reach 10% farther.", // هر سطح طناب قلاب ۱۰٪ دورتر می‌رسد.
+  "2crydq69tft": "Sticky gloves", // دستکش چسبنده
+  "4zv3mthakv": "Each level lets you wall-run 8% longer.", // هر سطح ۸٪ بیشتر روی دیوار می‌دوی.
+  "1zl5frgsipw": "Glide wings", // بال‌پرواز
+  "wpvephwcvf": "In mid-air, press jump again and hold it to drift down gently on glowing wings.", // وسط هوا پرش را دوباره بزن و نگه دار تا با بال نورانی آرام سُر بخوری.
+  "18gmvw3zpew": "Touch: hold the jump button · Keyboard: Space · Gamepad: A", // لمسی: دکمهٔ پرش را نگه دار · صفحه‌کلید: Space · دسته: A
+  "1cnartojc5g": "Ground pound", // کوبش
+  "1y521t4n2ty": "Press slide near the top of a jump to slam into the ground: you bounce higher on bounce pads and cracked platforms break at once. (During a fast fall, slide is still the usual roll.)", // نزدیک اوج پرش سُر را بزن تا محکم به زمین بکوبی: روی فنر بلندتر می‌پری و سکوی ترک‌خورده فوری می‌شکند. (وسط سقوط تند، سُر همان غلت همیشگی است.)
+  "2dactom5asi": "Touch: slide button in mid-air · Keyboard: Shift or C · Gamepad: B", // لمسی: دکمهٔ سُر در هوا · صفحه‌کلید: Shift یا C · دسته: B
+  "86sdd223t3": "Chain hop", // جهش زنجیره‌ای
+  "19i9muvaz72": "Jump again right as you land: each hop in a row (up to 3) makes you a bit higher and faster.", // درست لحظهٔ فرود دوباره بپر: هر جهش پشت سر هم (تا ۳ تا) کمی بلندتر و تندترت می‌کند.
+  "2dz3izubte1": "Press jump just before you touch the ground", // پرش را درست پیش از رسیدن به زمین بزن
+  "me6gw3fuo0": "Plain", // ساده
+  "d68bsg90tt": "Bronze", // برنزی
+  "10vsecphid3": "Silver", // نقره‌ای
+  "4es4j6jym5": "Electric", // برقی
+  "1l8e21cyc8g": "Purple flame", // شعلهٔ ارغوانی
+  "1zk3y6x9bn": "Spiky", // سیخ‌سیخی
+  "25iwldrkjw": "Ponytail", // دم‌اسبی
+  "wqdq68cdu4": "Bun", // گوجه‌ای
+  "s87nm8wvn4": "Messy", // ژولیده
+  "13xdzofrhhw": "Curly", // فرفری
+  "d1klb6hkdg": "Mohawk", // کاکلی
+  "1847jnwi28f": "No hat", // بدون کلاه
+  "12rsevbyy3b": "Cap", // نقاب‌دار
+  "amd7s8eb4f": "Beanie", // بافتنی
+  "r5q0tawjp9": "Headphones", // هدفون
+  "1oaa0np7scl": "Headband", // هدبند
+  "1bk8gii033z": "Star crown", // تاج ستاره
+  "febne9joxd": "No glasses", // بدون عینک
+  "23b4trwk1uy": "Round", // گرد
+  "nyxstm31mg": "Sunglasses", // آفتابی
+  "26xmmc01qay": "Neon visor", // نقاب نئونی
+  "fp7z5e03py": "⭐ Star road", // ⭐ جادهٔ ستاره
+  "1th4lc3akud": "next tier at level {}", // ردهٔ بعد در سطح {#}
+  "t0rvmadq3t": "🔒 Buy the grapple first", // 🔒 اول قلاب را بخر
+  "1j39tshb794": "You've finished the whole road! 🎉", // همهٔ جاده را رفته‌ای! 🎉
+  "2c1y6u6zpxs": "You move along by earning stars in levels (gold time, all coins, no falls). Rewards are given automatically. Powers are optional; no level needs them.", // با ستاره گرفتن در مراحل (زمان طلایی، همهٔ سکه‌ها، بدون سقوط) جلو می‌روی. جایزه‌ها خودکار داده می‌شوند. قدرت‌ها اختیاری‌اند؛ هیچ مرحله‌ای به آن‌ها نیاز ندارد.
+  "2e0lcqhs33u": "✨ Powers", // ✨ قدرت‌ها
+  "jdnjo6k0tn": "On", // روشن
+  "1qn7emineai": "Powers are turned off in “Settings → Lab”.", // قدرت‌ها در «تنظیمات ← آزمایشگاه» خاموش شده‌اند.
+  "1htkd3o3krg": "{}% off coupon", // کوپن {#}٪ تخفیف
+  "1hcl6s33ych": "Buy one of these cheaper (one time only):", // یکی از این‌ها را ارزان‌تر بخر (فقط یک بار):
+  "m4gkx5yr3c": "🪙 Turn into {} coins", // 🪙 تبدیل به {#} سکه
+  "poz77lodag": "🪽 Gold wings for Glide wings", // 🪽 بال طلایی برای بال‌پرواز
+  "1gdyz0h5mak": "🛣️ Milestones", // 🛣️ نشانه‌ها
+  "1vjy3ra73a3": "{} to go", // {#} مانده
+  "14u7qul5bwn": "🎟️ {}% off coupon (double jump, grapple or focus)", // 🎟️ کوپن {#}٪ تخفیف (پرش دوبل، قلاب یا تمرکز)
+  "1qq59bagjew": "🕶️ “Neon visor” glasses for your character", // 🕶️ عینک «نقاب نئونی» برای شخصیت
+  "i2qcn1664y": "💇 “Mohawk” hair for your character", // 💇 موی «کاکلی» برای شخصیت
+  "2a3jh0ate4v": "👑 “Star crown” for your character", // 👑 «تاج ستاره» برای شخصیت
+  "1t93188fzxf": "Skin", // پوست
+  "50a6kz8t20": "Hair", // مو
+  "200fp5fag59": "Top", // بالاتنه
+  "1jouwzmcmnw": "Pants", // شلوار
+  "nrcp0g198": "Shoes", // کفش
+  "2669z5g650c": "Glow", // درخشش
+  "28ljcyt003y": "👤 Custom look turned on", // 👤 ظاهر سفارشی روشن شد
+  "u3obpw4tid": "💇 Hairstyle", // 💇 مدل مو
+  "1lsudbu6asj": "🧢 Hat", // 🧢 کلاه
+  "2e5rq9dyd2u": "👓 Glasses", // 👓 عینک
+  "1uwzzy813id": "Off (chosen outfit)", // خاموش (لباس انتخابی)
+  "ncrm1qs1w9": "👤 Custom look", // 👤 ظاهر سفارشی
+  "qh4njeromg": "Make your own skin, hair, clothes and hat; it shows in races, on the podium, in replays and photos too.", // پوست، مو، لباس و کلاه را خودت بساز؛ در مسابقه، سکوی قهرمانی، بازپخش و عکس هم همین دیده می‌شود.
+  "27zy9z76upb": "🎲 Random", // 🎲 تصادفی
+  "bisplvg5gc": "Character", // شخصیت
+  "evu4gfabzw": "🕶️ Neon visor", // 🕶️ نقاب نئونی
+  "1tw94xtx0as": "💇 Mohawk hair", // 💇 موی کاکلی
+  "2d163763tw6": "👑 Star crown", // 👑 تاج ستاره
+  "1m02zb174q4": "🪽 Gold wings", // 🪽 بال طلایی
+  "6ogyv3h1fc": "🎟️ {}% off coupon", // 🎟️ کوپن {#}٪ تخفیف
+  "26cslgwb1ia": "{} more rewards (Shop → Star road)", // {#} جایزهٔ دیگر (فروشگاه ← جادهٔ ستاره)
+  "21dm7nc87xy": "⭐ Star road ({} stars):", // ⭐ جادهٔ ستاره ({#} ستاره):
+  "1j3bxf7tyel": "✨ Code activated! Coins are now infinite and speed, jump and gear are fully upgraded.", // ✨ کد فعال شد! سکه‌ها بی‌نهایت شد و سرعت، پرش و تجهیزات تا آخر ارتقا پیدا کرد.
+  "1wlg8iet1tx": "Star road powers (glide wings, ground pound, chain hop)", // قدرت‌های جادهٔ ستاره (بال‌پرواز، کوبش، جهش زنجیره‌ای)
 };
 // الگوهای دارای متن متغیر: {} یا {name} = هر متن (خودش هم ترجمه می‌شود)، {#} یا {n} = عدد
 export const EN_PATTERNS = [
@@ -2525,4 +2603,12 @@ export const EN_PATTERNS = [
   ["🔥 مرحلهٔ {#} بقا · {}","🔥 Survival stage {} · {}"],
   ["{}{} · مرحلهٔ {#} · رکورد {#}","{}{} · Stage {} · Best {}"],
   ["جان‌ها: {} · مرحلهٔ بعد سخت‌تر است","Lives: {} · The next stage is harder"],
+  ["👟 کفش: {} · ردهٔ بعد در سطح {#}","👟 Shoes: {} · next tier at level {}"],
+  ["👟 کفش: {}","👟 Shoes: {}"],
+  ["رنگ {#} برای {}","colour {} for {}"],
+  ["جایزهٔ بعد در {#} ⭐: {}","Next reward at {} ⭐: {}"],
+  ["{} قدرت «{}»","{} “{}” power"],
+  ["{}: رنگ دلخواه","{}: custom colour"],
+  ["«{}» با {#} ستاره در جادهٔ ستاره باز می‌شود (الان {#}).","“{}” unlocks at {} stars on the star road (you have {})."],
+  ["⭐ جادهٔ ستاره: {}!","⭐ Star road: {}!"],
 ];

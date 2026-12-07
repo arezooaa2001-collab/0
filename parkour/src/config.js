@@ -58,6 +58,10 @@ export const SHOP_ITEMS = [
   { id: 'jump', name: 'قدرت پرش', desc: 'هر سطح پرشت بلندتر و دورتر می‌شود.', max: 10, icon: '🦘', price: (lv) => Math.round(60 * Math.pow(1.62, lv)) },
   { id: 'doubleJump', name: 'پرش دوبل', desc: 'وسط هوا یک بار دیگر بپر (با پشتک!).', max: 1, icon: '🌀', price: () => 900 },
   { id: 'magnet', name: 'آهنربای سکه', desc: 'سکه‌های اطراف خودشان به سمتت می‌آیند.', max: 5, icon: '🧲', price: (lv) => Math.round(120 * Math.pow(1.8, lv)) },
+  // تجهیزات ۵.۰ (اثر در Player.setAbilities)؛ gear = کد مخفی هم کاملشان می‌کند، needs = اول باید آن را داشته باشی
+  { id: 'armor', gear: true, name: 'لباس مقاوم', desc: 'هر سطح ۸٪ گیجی، پرت شدن، ضربهٔ آیتم‌ها و برق لیزر کوتاه‌تر.', max: 5, icon: '🦺', price: (lv) => Math.round(140 * Math.pow(1.75, lv)) },
+  { id: 'hookRange', gear: true, needs: 'grapple', name: 'قلاب بلندتر', desc: 'هر سطح طناب قلاب ۱۰٪ دورتر می‌رسد.', max: 5, icon: '🪝', price: (lv) => Math.round(160 * Math.pow(1.75, lv)) },
+  { id: 'grip', gear: true, name: 'دستکش چسبنده', desc: 'هر سطح ۸٪ بیشتر روی دیوار می‌دوی.', max: 5, icon: '🧤', price: (lv) => Math.round(120 * Math.pow(1.75, lv)) },
 ];
 
 export const OUTFITS = [
@@ -97,7 +101,7 @@ export const THEMES = [
     hemi: { sky: '#5d3dff', ground: '#ff2aa0', intensity: 0.55 },
     fog: 0.006, exposure: 1.15, bloom: [0.85, 0.55, 0.86],
     ground: 'grid', groundColor: ['#07040f', '#ff2ad4'], scenery: 'city', column: 'building', weather: 'none',
-    clouds: 0.15, stars: 1, night: 1, palette: ['#1d1a33', '#2a2347', '#191630'], trim: '#ff2ad4',
+    clouds: 0.15, stars: 1, night: 1, strips: 1, palette: ['#1d1a33', '#2a2347', '#191630'], trim: '#ff2ad4',
   },
   {
     id: 'morning', name: 'آسمان صبح',
@@ -169,7 +173,7 @@ export const THEMES = [
     hemi: { sky: '#ff3dd9', ground: '#3d1aff', intensity: 0.6 },
     fog: 0.005, exposure: 1.1, bloom: [0.9, 0.6, 0.82],
     ground: 'grid', groundColor: ['#0d0221', '#00f0ff'], scenery: 'mountainsWire', column: 'none', weather: 'none',
-    clouds: 0.1, stars: 1, night: 0.9, palette: ['#1a0b33', '#2a0f4a', '#140829'], trim: '#00f0ff',
+    clouds: 0.1, stars: 1, night: 0.9, strips: 1, palette: ['#1a0b33', '#2a0f4a', '#140829'], trim: '#00f0ff',
   },
   // شهرهای خیالی ایرانی (مناظر در persia.js؛ هیچ بنای واقعی کپی نشده)
   {
@@ -217,11 +221,41 @@ export const THEMES = [
     ground: 'sand', groundColor: ['#4b7638', '#679245'], scenery: 'persia', column: 'brick', weather: 'fireflies',
     clouds: 0.38, stars: 0.12, night: 0.15, palette: ['#f2ecd9', '#7fc6a4', '#e7a6a0'], trim: '#ffd36a',
   },
+  // زیست‌بوم‌های ۵.۰ (مناظر در biomes-scenery.js): شهر ویران، قلعه‌های معلق، سیاره‌های معلق
+  // columnTint/lit: رنگ و روشنی پنجرهٔ ستون‌های ساختمانی؛ nebulaColors: سه رنگ سحابی آسمان؛
+  // strips: نوار نورانی لبه‌های زیرین سکوها همیشه، نه فقط شب (biomes-night.js)؛ stripColor: رنگ نوار، وگرنه از رنگ لبه
+  {
+    id: 'ruins', name: 'شهر ویران',
+    sky: { top: '#525866', horizon: '#cf9b74', bottom: '#463a33' },
+    sun: { color: '#ffbe86', intensity: 2.7, elev: 14, azim: 230, size: 1.8 },
+    hemi: { sky: '#c4b3a4', ground: '#5c4a3c', intensity: 0.85 },
+    fog: 0.0042, exposure: 1.0, bloom: [0.5, 0.5, 0.88],
+    ground: 'sand', groundColor: ['#3b3430', '#5a4a3e'], scenery: 'ruins', column: 'building', weather: 'ash',
+    clouds: 0.55, stars: 0, night: 0.2, columnTint: '#8e847a', lit: 0.25, stripColor: '#ff6a3a', palette: ['#a39a8e', '#8d8377', '#b09a80'], trim: '#ff9a2e',
+  },
+  {
+    id: 'skycastle', name: 'قلعه‌های معلق',
+    sky: { top: '#2f52c8', horizon: '#f6c2dc', bottom: '#e4ecff' },
+    sun: { color: '#fff1d6', intensity: 3.1, elev: 26, azim: 130, size: 1.2 },
+    hemi: { sky: '#d6dcff', ground: '#e8c8f0', intensity: 0.9 },
+    fog: 0.0014, exposure: 0.92, bloom: [0.6, 0.55, 0.86],
+    ground: 'clouds', groundColor: ['#fff8fc', '#d6c6f2'], scenery: 'skycastle', column: 'none', weather: 'motes',
+    clouds: 0.5, stars: 0, night: 0.1, stripColor: '#a88cff', palette: ['#efe7d6', '#ddd0b8', '#cfc2ea'], trim: '#ffcf5a',
+  },
+  {
+    id: 'planets', name: 'سیاره‌های معلق',
+    sky: { top: '#04030f', horizon: '#1a1238', bottom: '#020109' },
+    sun: { color: '#fff3e0', intensity: 3.2, elev: 28, azim: 310, size: 0.75 },
+    hemi: { sky: '#8a7dff', ground: '#2a1840', intensity: 0.5 },
+    fog: 0.0011, exposure: 1.08, bloom: [0.72, 0.5, 0.85],
+    ground: 'none', groundColor: ['#000000', '#000000'], scenery: 'planets', column: 'none', weather: 'stardust',
+    clouds: 0, stars: 1, night: 1, strips: 1, nebula: 1, nebulaColors: ['#0a3f5c', '#1fb5a6', '#ff8a4a'], stripColor: '#57dcff', palette: ['#e3e8f2', '#c2cbdc', '#9aa6bd'], trim: '#ffa63d',
+  },
 ];
 export const PERSIA_THEMES = THEMES.filter((t) => t.scenery === 'persia');
 
-// چرخش محیط‌ها در مراحل عادی: هر ۸ مرحله یک محیط؛ شهرهای ایرانی لابه‌لای بقیه
-const ROTATION = ['sunset', 'neon', 'persia1', 'morning', 'desert', 'persia2', 'frozen', 'volcano', 'persia3', 'space', 'forest', 'persia4', 'tropic', 'synth', 'persia5'];
+// چرخش محیط‌ها در مراحل عادی: هر ۸ مرحله یک محیط؛ شهرهای ایرانی و زیست‌بوم‌های ۵.۰ لابه‌لای بقیه
+const ROTATION = ['sunset', 'neon', 'persia1', 'ruins', 'morning', 'skycastle', 'persia2', 'desert', 'planets', 'frozen', 'persia3', 'volcano', 'space', 'forest', 'persia4', 'tropic', 'synth', 'persia5'];
 const BY_ID = Object.fromEntries(THEMES.map((t) => [t.id, t]));
 // ماژول فصل می‌تواند محیط ویژهٔ فصل را روی بعضی مراحل بگذارد: fn(level, mode) → محیط یا null
 export const themeOverride = { fn: null };

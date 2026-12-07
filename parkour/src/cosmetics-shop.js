@@ -211,6 +211,16 @@ class Studio {
     this.char = null;
     document.body.classList.remove('cosmetics-on');
   }
+  // ظاهر بازیکن عوض شد (سازندهٔ شخصیت): شخصیت پیش‌نمایش از نو با g.outfitLook()؛ old برای پاک کردن هندسه برمی‌گردد
+  rebuild() {
+    if (!this.active) return null;
+    const old = this.char;
+    this.turn.remove(old.root);
+    old.dispose();
+    this.char = new Character(this.game.outfitLook(), {});
+    this.turn.add(this.char.root);
+    return old.look;
+  }
   drag(dx) {
     this.rotY += dx * 0.011;
     this.spin = dx * 0.011 * 60;
@@ -323,7 +333,11 @@ export function installShop(game, looks) {
   stage.addEventListener('pointerup', end);
   stage.addEventListener('pointercancel', end);
 
-  tabsEl.innerHTML = looks.types.map((t) => `<button class="tab" data-tab="${t.key}">${t.icon} ${t.label}</button>`).join('');
+  // زبانه‌های افزوده (مثلاً ساخت شخصیت در powers-ui.js): { key, icon, label, render(body, bar) } اول ردیف می‌آیند
+  const extra = [];
+  const isExtra = (k) => extra.some((x) => x.key === k);
+  const buildTabs = () => { tabsEl.innerHTML = [...extra, ...looks.types].map((t) => `<button class="tab" data-tab="${t.key}">${t.icon} ${t.label}</button>`).join(''); };
+  buildTabs();
   // چرخ موس زبانه‌ها را افقی جابه‌جا می‌کند (دسکتاپ)
   tabsEl.addEventListener('wheel', (e) => { if (Math.abs(e.deltaY) > Math.abs(e.deltaX)) { tabsEl.scrollLeft -= e.deltaY; e.preventDefault(); } }, { passive: false });
   tabsEl.onclick = (e) => {
@@ -331,7 +345,7 @@ export function installShop(game, looks) {
     if (!b || b.dataset.tab === tab) return;
     ui.click();
     tab = b.dataset.tab;
-    sel = looks.firstOf(tab);
+    sel = isExtra(tab) ? null : looks.firstOf(tab);
     hover = null;
     render();
   };
@@ -404,6 +418,8 @@ export function installShop(game, looks) {
       if (b.dataset.tab === tab) b.scrollIntoView({ block: 'nearest', inline: 'nearest' });
     });
     ui.refreshCoins();
+    const ext = extra.find((x) => x.key === tab);
+    if (ext) { body.innerHTML = ''; bar.innerHTML = ''; ext.render(body, bar); showPreview(); return; }
     const t = looks.types.find((x) => x.key === tab);
     body.innerHTML = '';
     const grid = h('div', 'cosmetics-grid');
@@ -422,7 +438,7 @@ export function installShop(game, looks) {
     if (game.state !== 'menu') return;
     ui.show('looks');
     studio.open();
-    sel = looks.firstOf(tab);
+    sel = isExtra(tab) ? null : looks.firstOf(tab);
     hint.style.opacity = '1';
     render();
   }
@@ -431,5 +447,8 @@ export function installShop(game, looks) {
     ui.back();
   }
   ui.menuButton('btnLooks', '🎨 ظاهر', open);
-  return { open, close, studio };
+  // زبانهٔ تازه؛ refresh = پیش‌نمایش با ظاهر تازه از نو ساخته شود
+  const addTab = (def) => { extra.push(def); buildTabs(); };
+  const refresh = () => { const old = studio.rebuild(); if (old) showPreview(); return old; };
+  return { open, close, studio, addTab, refresh, get tab() { return tab; } };
 }

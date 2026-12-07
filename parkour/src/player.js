@@ -13,6 +13,9 @@ const UP = new V3(0, 1, 0);
 export const TRICK_TIME = 0.5;
 const HANG_DROP = 2.02; // فاصلهٔ کف پا تا لبه هنگام آویزان بودن
 const SWING_L = 2.0;
+// آب‌وهوای اثرگذار (cinema-wx.js): ضریب شتاب و اصطکاک زمین، سقف سرعت و باد پهلو در هوا؛ پیش‌فرض بی‌اثر.
+// هر Player که باید هوا را حس کند (بازیکن، رقبا، حل‌کننده) یک env از cinema-wx می‌گیرد.
+export const CALM = Object.freeze({ accel: 1, friction: 1, topSpeed: 1, windX: 0, windZ: 0 });
 
 function stubChar() {
   return {
@@ -31,6 +34,7 @@ export class Player {
     this.yaw = 0;
     this.near = [];
     this.mods = { gravity: 1, speed: 1 };
+    this.env = CALM;
     this.flags = { tricks: true, flow: true, moves: true, powerups: true };
     this.setAbilities({ speed: 0, jump: 0, doubleJump: 0, magnet: 0 }, null);
     this.reset();
@@ -44,6 +48,10 @@ export class Player {
     this.tricksOwned = new Set((owned && owned.tricks) || ['front']);
     this.hasGrapple = !!(owned && owned.grapple);
     this.hasFocus = !!(owned && owned.focus);
+    // تجهیزات (powers-data.js): لباس مقاوم، قلاب بلندتر، دستکش چسبنده؛ بدون آن‌ها همان فیزیک قبلی (حل‌گر و رقبا)
+    this.armorK = 1 - 0.08 * (u.armor || 0);
+    this.hookRange = 16 * (1 + 0.1 * (u.hookRange || 0));
+    this.wallRunT = PHYS.wallRunTime * (1 + 0.08 * (u.grip || 0));
     this.maxSpeed = this.baseSpeed;
     this.jumpV = this.baseJump;
   }
@@ -161,6 +169,7 @@ export class Player {
     const pu = this.pu;
     pu.jet = Math.max(0, pu.jet - h); pu.coin2 = Math.max(0, pu.coin2 - h); pu.magnet = Math.max(0, pu.magnet - h); pu.spring = Math.max(0, pu.spring - h);
     this.maxSpeed = this.baseSpeed * this.mods.speed * (this.boostT > 0 ? 1.25 : 1) * (this.overT > 0 ? 1.4 : 1) * (this.hardT > 0 ? 0.45 : 1) * (this.stumbleT > 0 ? 0.5 : 1);
+    if (this.grounded) this.maxSpeed *= this.env.topSpeed; // برف: دویدن کندتر، برد پرش همان
     this.jumpV = this.baseJump * (pu.spring > 0 ? 1.4 : 1);
     const G = PHYS.gravity * this.mods.gravity;
 
@@ -264,12 +273,20 @@ export class Player {
       tz = this.padDir.z * this.padSpeed * k;
     }
     this.height = this.slideT > 0 || this.roll ? PHYS.slideHeight : PHYS.height;
+    // آب‌وهوا: باد پهلو فقط در هوا، فقط مؤلفهٔ عمود بر جهت حرکت و متناسب با سرعت (مسیر پرواز را چند درجه کج می‌کند؛
+    // هیچ‌وقت باد روبه‌رو که برد پرش را کم کند)
+    const E = this.env;
+    if (!this.grounded && (E.windX || E.windZ)) {
+      const hs = Math.hypot(Vv.x, Vv.z);
+      if (hs > 0.5) { const w = ((E.windX * Vv.z - E.windZ * Vv.x) / hs) * Math.min(1, hs / this.maxSpeed); tx += (Vv.z / hs) * w; tz -= (Vv.x / hs) * w; }
+    }
 
     // شتاب
     const ice = this.grounded && kind === 'ice';
     let acc;
     if (this.grounded) acc = ice ? PHYS.iceAccel : input.mag > 0.05 || this.slideT > 0 || this.roll ? PHYS.groundAccel : PHYS.groundDecel;
     else acc = knocked ? 0 : PHYS.airAccel * (this.grap ? 0.5 : 1);
+    if (this.grounded && !ice) acc *= input.mag > 0.05 || this.slideT > 0 || this.roll ? E.accel : E.friction; // زمین خیس
     if (this.wall) acc = 0;
     {
       const dx = tx - Vv.x, dz = tz - Vv.z;
@@ -377,7 +394,7 @@ export class Player {
       Vv.x = w.dir.x * along;
       Vv.z = w.dir.z * along;
       Vv.y -= G * PHYS.wallRunGravity * h;
-      if (w.t > PHYS.wallRunTime - 0.25) Vv.y = Math.max(Vv.y, 0.8);
+      if (w.t > this.wallRunT - 0.25) Vv.y = Math.max(Vv.y, 0.8);
       Vv.y = Math.max(Vv.y, -2);
       if (F.flow) this.flow += 0.12 * h;
       if (w.t <= 0 || Math.abs(lz) > c.hz + 0.2 || P.y > c.top - 0.3 || P.y < c.bottom - 0.6) {
@@ -400,7 +417,7 @@ export class Player {
         const va = Vv.x * axis.x + Vv.z * axis.z;
         if (Math.abs(va) < 2.5) continue;
         const side = Math.sign(lx) || 1;
-        this.wall = { col: c, side, t: PHYS.wallRunTime, dir: axis.multiplyScalar(Math.sign(va)), n: new V3(c.cos * side, 0, -c.sin * side), speed: Math.abs(va) };
+        this.wall = { col: c, side, t: this.wallRunT, dir: axis.multiplyScalar(Math.sign(va)), n: new V3(c.cos * side, 0, -c.sin * side), speed: Math.abs(va) };
         Vv.y = Math.max(Vv.y, 2.2);
         this.usedDouble = false;
         this.slideT = 0;
@@ -419,6 +436,8 @@ export class Player {
         Vv.y = Math.max(Vv.y - g * h, -PHYS.maxFall);
       }
     }
+    // قدرت‌های جادهٔ ستاره (powers-phys.js): بال‌پرواز، کوبش، جهش زنجیره‌ای؛ فقط بازیکن اصلی دارد
+    if (this.powers) this.powers.air(this, h, input, G);
     // فن هوا: ستون باد رو به بالا
     if (M && (M.fans.length || this.inFan >= 0) && !this.wall) this.fanStep(M, h, G);
 
@@ -974,7 +993,7 @@ export class Player {
       if (g.type !== 'hook') continue;
       const dx = g.x - P.x, dy = g.y - P.y, dz = g.z - P.z;
       const d = Math.hypot(dx, dy, dz);
-      if (d > 16 || dy < 0.5) continue;
+      if (d > this.hookRange || dy < 0.5) continue;
       const fwd = (dx * fx + dz * fz) / (fl * Math.max(0.1, Math.hypot(dx, dz)));
       if (fwd < 0.1) continue;
       const score = d - fwd * 4;
@@ -1054,9 +1073,10 @@ export class Player {
     this.padFly = false;
     if (this.grap) this.releaseGrapple(false);
     if (wasAir) {
+      const pk = this.powers ? this.powers.land(this, c, impact) : 1; // کوبش: ضریب فنر
       const drop = this.fallStartY - this.pos.y;
       if (c.kind === 'bounce') {
-        this.vel.y = PHYS.bounceV * (this.pu.spring > 0 ? 1.15 : 1);
+        this.vel.y = PHYS.bounceV * (this.pu.spring > 0 ? 1.15 : 1) * pk;
         this.vel.x *= 0.62;
         this.vel.z *= 0.62;
         this.grounded = false;
@@ -1070,7 +1090,7 @@ export class Player {
       // فرود حرکت نمایشی
       let good = false;
       if (this.trick && this.trick.t < 0.82) {
-        this.stumbleT = 0.6;
+        this.stumbleT = 0.6 * this.armorK;
         this.vel.x *= 0.35; this.vel.z *= 0.35;
         this.combo = 0;
         this.events.onTrickLand && this.events.onTrickLand(false, 0, 0);
@@ -1093,7 +1113,7 @@ export class Player {
           if (this.flags.flow) this.flow += 0.08;
           this.events.onRoll && this.events.onRoll();
         } else {
-          this.hardT = 0.55;
+          this.hardT = 0.55 * this.armorK;
           this.events.onHardLand && this.events.onHardLand();
         }
       }
@@ -1168,7 +1188,7 @@ export class Player {
     this.vel.copy(v);
     this.grounded = false;
     this.groundCol = null;
-    this.knockT = 0.7;
+    this.knockT = 0.7 * this.armorK;
     this.slideT = 0;
     this.padT = 0;
     this.padFly = false;
@@ -1223,7 +1243,7 @@ export class Player {
       grapple: !!this.grap,
       vault: this.vault ? this.vault.t : -1,
       roll: this.roll ? this.roll.t : -1,
-      jet: (this.pu.jet > 0 || this.inFan >= 0) && !this.grounded,
+      jet: (this.pu.jet > 0 || this.inFan >= 0 || !!(this.powers && this.powers.gliding)) && !this.grounded,
     }));
   }
 }
