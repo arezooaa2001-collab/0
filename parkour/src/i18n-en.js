@@ -2716,6 +2716,14 @@ export const EN = {
   "1tehnbqigq1": "🤝 Ghost code for a friend", // 🤝 کد روح برای دوست
   "26g7jcssfvb": "🏁 Race the ghost", // 🏁 مسابقه با روح
   "mvtfgh6ucr": "Your turn!", // تو هم امتحان کن!
+  "m1n99xo83k": "Big pack 5: new worlds, Arash, time trial, challenges and powers", // بستهٔ بزرگ ۵: محیط‌های تازه، آرش، تایم تریل، چالش‌ها و قدرت‌ها
+  "xdes08j48g": "Three new worlds: ruined city, sky castles and floating planets; plus “🌙 Time of day” with neon nights, your phone’s clock or a day-night cycle during the race.", // سه محیط تازه: شهر ویران، قلعه‌های معلق و سیاره‌های معلق؛ و «🌙 زمان روز» با شب نئونی، ساعت گوشی یا چرخهٔ روز و شب وسط مسابقه.
+  "26awl0kreeu": "“Arash”, your new teammate: team races with power-up passing, and co-op courses with hand boosts, pressure-plate gates, a moving bridge and team gates; with friendship levels and rewards.", // «آرش»، هم‌تیمی تازه: مسابقهٔ تیمی با پاس دادن قدرتی، و مسیرهای همکاری با پرتاب از روی دست، دروازهٔ صفحه‌دار، پل متحرک و دروازهٔ تیمی؛ با سطح دوستی و جایزه.
+  "ssnkpw876r": "New modes: vanishing city, escape the zombies to the rescue helicopter, and practice mode to learn every move with nothing to lose.", // حالت‌های تازه: شهر ناپدیدشونده، فرار از زامبی‌ها تا بالگرد نجات، و حالت تمرین برای یاد گرفتن هر حرکت بدون ضرر.
+  "9es0mcgivv": "“⏱️ Time trial”: 28 designed courses with medals, your best-run ghost and friend comparison by code; plus 20 “📱 trend challenges” with a daily challenge and a share card.", // «⏱️ تایم تریل»: ۲۸ مسیر طراحی‌شده با مدال، روح بهترین اجرا و مقایسه با دوستان با کد؛ و ۲۰ «📱 چالش ترند» با چالش روز و کارت اشتراک.
+  "dyh8p2jo47": "“⭐ Star road”: unlock glide, ground pound and chain hop with stars; new gear (tough outfit, longer hook, sticky gloves) and a “👤 character creator” with skin, hair, clothes, hats and glasses.", // «⭐ جادهٔ ستاره»: با ستاره‌ها بال‌پرواز، کوبش و جهش زنجیره‌ای باز کن؛ تجهیزات تازه (لباس مقاوم، قلاب بلندتر، دستکش چسبنده) و «👤 ساخت شخصیت» با پوست، مو، لباس، کلاه و عینک.
+  "17dt9p7ty4a": "Weather that matters: slippery rain, snow, fog and gusts change the course and pay more coins; music speeds up as you run faster and the “🎬 cinematic camera” films dramatic angles.", // آب‌وهوای اثرگذار: باران لغزنده، برف، مه و تندباد سختی مسیر را عوض می‌کنند و سکهٔ بیشتر می‌دهند؛ موسیقی با سرعت دویدنت تندتر می‌شود و «🎬 دوربین سینمایی» زاویه‌های نمایشی می‌گیرد.
+  "yrayn08lhl": "Rails, speed pads, updraft fans and portals in the level editor; the pause screen no longer sits under the top bar.", // ریل، پد سرعت، فن هوا و دروازه در سازندهٔ مرحله؛ صفحهٔ توقف دیگر زیر نوار بالای صفحه نمی‌رود.
 };
 // الگوهای دارای متن متغیر: {} یا {name} = هر متن (خودش هم ترجمه می‌شود)، {#} یا {n} = عدد
 export const EN_PATTERNS = [
