@@ -127,7 +127,16 @@ const DEVS = [
       ok(c0.coop.length === 4 && c0.coop[3] === 'team', 'course has boost/gate/bridge + final team gate');
       ok(c0.rivals === 0, 'no rivals in co-op');
       // Arash runs on his own for a few seconds
-      const run0 = await page.evaluate(() => { const g = window.__game, p0 = g.buddy.pilot.pl.pos.clone(); window.__step(240); return { moved: g.buddy.pilot.pl.pos.distanceTo(p0), hud: document.querySelector('.modes-hud') ? document.querySelector('.modes-hud').textContent : '' }; });
+      const run0 = await page.evaluate(() => {
+        const g = window.__game, P = g.buddy.pilot, p0 = P.pl.pos.clone();
+        window.__step(240);
+        const r = { moved: P.pl.pos.distanceTo(p0), hud: document.querySelector('.modes-hud') ? document.querySelector('.modes-hud').textContent : '' };
+        // آرش را به شروع برگردان تا اگر اولین عنصر دروازه/پرتاب بود، از قبل روی صفحه یا سکوی پرتاب نایستاده باشد
+        P.warp(g.L.start.plat, 0);
+        let k = 0;
+        while (P.phase === 'respawn' && k++ < 300) g.frame();
+        return r;
+      });
       ok(run0.moved > 4, `Arash runs the course (${run0.moved.toFixed(1)} m)`);
       ok(/همکاری|دوستی|🧩/.test(run0.hud) || run0.hud.length > 0, `co-op HUD: "${run0.hud}"`);
       await shot('coop-start');
@@ -141,6 +150,9 @@ const DEVS = [
             window.__arashTo(ci);
             window.__put(el.a, el.spot.lx, el.spot.lz - 3);
             let k = 0;
+            // پرچم «آماده» تا فریم بعد از جابه‌جایی آرش کهنه است
+            while (B.pilot.phase === 'respawn' && k++ < 300) g.frame();
+            k = 0;
             while (!S.ready && k++ < 1500) g.frame();
             const ready = S.ready, fs = S.auto;
             window.__walk(el.a, el.spot.lx, el.spot.lz - 0.6, 0.3);
@@ -178,7 +190,7 @@ const DEVS = [
             while (!S.latched && k++ < 300) g.frame();
             return { closed0, open1, arashHolds, passed: S.passed.slice(), latched: S.latched, fs: S.fs, d, open: S.open };
           }, ci);
-          ok(r.closed0 && r.open1, 'gate: closed until you stand on the near plate');
+          ok(r.closed0 && r.open1, `gate: closed until you stand on the near plate${r.closed0 && r.open1 ? '' : ' ' + JSON.stringify(r)}`);
           ok(r.arashHolds, 'gate: Arash passed and holds the far plate for you');
           ok(r.passed[0] && r.passed[1] && r.latched && !r.fs && r.open, 'gate: both through, gate stays open, no fail-safe');
           await shot('coop-gate');

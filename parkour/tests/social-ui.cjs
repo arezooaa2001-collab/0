@@ -157,7 +157,8 @@ async function run(browser, name, ctxOpts, { fake = false, full = true } = {}) {
   await tap('#btnChat');
   await page.waitForSelector('#chat:not([hidden])');
   // صبر تا انیمیشن ورود پنل چت تمام شود (روی ماشین شلوغ کند است)
-  await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished.catch(() => {}))));
+  // (انیمیشن‌های بی‌پایان، مثل تپش نشانه‌های HUD، هیچ‌وقت تمام نمی‌شوند)
+  await page.evaluate(() => Promise.all(document.getAnimations().filter((a) => a.effect && a.effect.getTiming().iterations !== Infinity).map((a) => a.finished.catch(() => {}))));
   await checkButtons(page, ['suggBtn', 'socialEmoteChat', 'socialMic', 'chatClose', 'socialTts'], 'chat panel');
   await page.fill('#chatText', 'تو احمقی آرشام');
   await page.press('#chatText', 'Enter');

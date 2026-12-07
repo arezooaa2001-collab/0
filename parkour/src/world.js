@@ -79,6 +79,8 @@ export class World {
 
   // اعمال محیط + نورپردازی خریداری‌شده
   apply(theme, lighting, custom, bounds) {
+    // تغییر هوای مرحلهٔ قبل باید پیش از رنگ‌های تازه برگردد؛ وگرنه stopDynamic (در buildWeather) آسمان و نور مرحلهٔ قبل را روی محیط تازه برمی‌گرداند
+    this.stopDynamic();
     // زمان روز (biomes.js تنظیمش می‌کند): 'night' = نسخهٔ شبانه با لبه‌های نئونی، 'cycle' = روز ← غروب ← شب وسط مسابقه
     this.cycle = null;
     this.tod = this.timeOfDay ? this.timeOfDay(theme) : 'day';

@@ -26,9 +26,12 @@ async function checkButtons(page, sel, label, ok) {
     const els = [...document.querySelectorAll(sel)].filter((e) => e.offsetParent !== null && getComputedStyle(e).visibility !== 'hidden');
     const bad = [], over = [];
     const boxes = els.map((e) => [e, e.getBoundingClientRect()]);
+    const pinned = (e) => { const f = e.closest('.res-buttons'); return f && getComputedStyle(f).position === 'sticky' ? f : null; };
     for (let i = 0; i < boxes.length; i++) for (let j = i + 1; j < boxes.length; j++) {
       const a = boxes[i][1], b = boxes[j][1];
       if (boxes[i][0].contains(boxes[j][0]) || boxes[j][0].contains(boxes[i][0])) continue;
+      // با سکوی قهرمانی، ردیف دکمه‌های نتیجه ته کارت می‌چسبد و بقیه عمداً زیرش اسکرول می‌شوند (لمس‌پذیری‌شان پایین‌تر بعد از اسکرول سنجیده می‌شود)
+      if (pinned(boxes[i][0]) !== pinned(boxes[j][0])) continue;
       if (a.left < b.right - 0.5 && b.left < a.right - 0.5 && a.top < b.bottom - 0.5 && b.top < a.bottom - 0.5) over.push(`${boxes[i][0].textContent.trim().slice(0, 12)} / ${boxes[j][0].textContent.trim().slice(0, 12)}`);
     }
     let wide = 0;
@@ -232,7 +235,9 @@ async function runDevice(browser, name, opts) {
   const salt2 = await sim(() => ({ salt: window.__game.L.salt, id: window.__game.modes.cur.id }));
   ok(salt2.id === 'vanish' && salt2.salt !== salt1, 'new city = new course');
   await onFinish(48.5);
-  ok((await toResults()) === 'results', 'reaching the finish → results');
+  const fin1 = await toResults();
+  const finDiag = fin1 === 'results' ? '' : ' ' + JSON.stringify(await sim(() => { const g = window.__game, f = g.L.platforms[g.L.finish.plat]; return { st: g.state, resp: !!g.respawning, lives: g.modes.cur && g.modes.cur.lives, pos: g.player.pos.toArray().map((v) => +v.toFixed(1)), fin: [f.x, f.top, f.z].map((v) => +v.toFixed(1)), gc: g.player.groundCol && g.player.groundCol.p ? g.player.groundCol.p.id : null, fp: g.L.finish.plat, salt: g.L.salt, overlay: !!g.overlay }; }));
+  ok(fin1 === 'results', 'reaching the finish → results' + finDiag);
   const rv2 = await res();
   const st2 = await sim(() => ({ ...(window.__game.save.data.stats2 || {}) }));
   ok(/از شهر ناپدیدشونده گذشتی|رکورد تازهٔ شهر/.test(rv2.title) && st2.vanishWins === (st0.vanishWins || 0) + 1 && st2.vanishBest > 0 && st2.vanishBest <= 48.6, `win: "${rv2.title}" | ${rv2.lines.join(' | ')} | wins ${st2.vanishWins}, best ${st2.vanishBest}`);
