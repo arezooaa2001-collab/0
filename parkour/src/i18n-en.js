@@ -858,7 +858,7 @@ export const EN = {
   "ms7kmpcuqb": "Wall-run {} times.", // ۱٬۰۰۰ بار روی دیوار بدو.
   "ryklz43g9d": "Urban ninja", // نینجای شهری
   "p88icn2jtx": "Anti-gravity", // ضدجاذبه
-  "3iz21mg9z1": "Hooker-upper", // قلاب‌انداز
+  "3iz21mg9z1": "Hook Thrower", // قلاب‌انداز
   "19ujfqabuqn": "Pull yourself up with the grapple {} times.", // ۱۰ بار با قلاب خودت را بالا بکش.
   "glvpclu4md": "City spider", // عنکبوت شهر
   "1a2b2df90t6": "Use the grapple {} times.", // ۵۰۰ بار از قلاب استفاده کن.
@@ -1085,7 +1085,7 @@ export const EN = {
   "j88yipq2ws": "Dust", // گرد و خاک
   "27w43tlwh87": "Landing sparks", // جرقهٔ فرود
   "14m3wfjifqq": "Shockwave", // موج ضربه
-  "1n40l0wymny": "Coin rain", // باران سکه
+  "1n40l0wymny": "Coin Rain", // باران سکه
   "pbpaz850xf": "Spring blossom", // شکوفهٔ بهاری
   "11upvsgm6fm": "Snow spray", // برف‌پاش
   "24e4sqho3u7": "Runner's backpack", // کولهٔ دونده
@@ -2470,7 +2470,7 @@ export const EN = {
   "282azp5fc19": "🤝 Friendship reward from Arash", // 🤝 جایزهٔ دوستی با آرش
   "h7rdygi6i0": "🔒 Friendship with Arash", // 🔒 دوستی با آرش
   "24gu9ry4yo9": "🤝 “Arash”, your new teammate: team races and co-op courses (hand boosts, pressure-plate gates, a moving bridge, team gates) with friendship levels and rewards", // 🤝 «آرش»، هم‌تیمی تازه: مسابقهٔ تیمی و مسیرهای همکاری (پرتاب از روی دست، دروازهٔ صفحه‌دار، پل متحرک، دروازهٔ تیمی) با سطح دوستی و جایزه
-  "kgy4f3gn7o": "Clear", // صاف
+  "kgy4f3gn7o": "Straight", // صاف
   "hjmlwa7rs9": "Rain", // باران
   "1qen1jsw572": "Snow", // برف
   "vl9ceill6c": "Fog", // مه
@@ -2506,6 +2506,216 @@ export const EN = {
   "1xxtx7yngqm": "Cinematic camera (automatic dramatic angles)", // دوربین سینمایی (زاویه‌های نمایشی خودکار)
   "v0hkvyb9xi": "Dynamic music (faster with speed and flow)", // موسیقی پویا (تندتر با سرعت و جریان)
   "1ab8m6f1fb0": "Weather that matters (rain, snow, fog, wind)", // آب‌وهوای اثرگذار (باران، برف، مه، باد)
+  "fyvlvqqlyf": "move it closer or lower the height.", // نزدیک‌ترش کن یا ارتفاع را کم کن.
+  "hoj2p7oktw": "it must work both with and without the speed pad; make the landing platform longer or move the pad.", // باید هم با پد سرعت و هم بدون آن شدنی باشد؛ سکوی فرود را بلندتر کن یا پد را جابه‌جا کن.
+  "1cb3zmflgzc": "Column height", // ارتفاع ستون
+  "1v0xif40g8b": "Right", // به راست
+  "d2i5248wnd": "Left", // به چپ
+  "2bk1fycwwed": "Bend", // خم
+  "lo3pj0eual": "Portal", // دروازه
+  "1aials5pnsk": "Uphill", // رو به بالا
+  "flir02f9z1": "Rail", // ریل
+  "xkj0k15wxu": "Grinding the rail", // سُر خوردن روی ریل
+  "1srsrhfodcp": "Slope", // شیب
+  "1qpkeh53zy2": "Going through the portal", // عبور از دروازه
+  "rvx2lp5u7y": "Updraft fan", // فن هوا
+  "zcyo6v6ibr": "Speed pad", // پد سرعت
+  "1v4o871w2vj": "Riding the updraft", // پرواز با فن هوا
+  "6hbl66ej0n": "Wide", // پهن
+  "19yznlmy4i3": "Width", // پهنا
+  "13qikjv1cff": "Slightly down", // کمی پایین
+  "1umk45enrqz": "First medal", // اولین مدال
+  "q0m2u00j63": "Complete your first trend challenge.", // اولین چالش ترند را انجام بده.
+  "7fqtrpg4hs": "Time trials & challenges", // تایم تریل و چالش‌ها
+  "1kfkju67aq2": "Trendsetter", // ترندباز
+  "1i2vhdmkisa": "Win your first time-trial medal.", // در تایم تریل اولین مدالت را بگیر.
+  "5alierjmo9": "Win a medal on every time-trial course.", // در همهٔ مسیرهای تایم تریل مدال بگیر.
+  "28zkfqolz23": "Win an author medal on a time-trial course.", // در یک مسیر تایم تریل مدال سازنده بگیر.
+  "e4hchqvy44": "Win gold on {} time-trial courses.", // در {#} مسیر تایم تریل مدال طلا بگیر.
+  "1f60r6vuiz7": "Record-breaking buddy", // رفیق رکوردشکن
+  "ona8hwc66n": "Record hunter", // رکوردباز
+  "2augrukmanc": "Beat a friend's time in a time trial.", // زمان یک دوست را در تایم تریل بشکن.
+  "a3veap2mlj": "Challenge champ", // سلطان چالش
+  "1iadzx1b5cr": "Pure gold", // طلای ناب
+  "1w98xoyxmnq": "Complete all {} trend challenges.", // همهٔ {#} چالش ترند را انجام بده.
+  "o3fyu9vmo6": "Jack of all trades", // همه‌فن‌حریف
+  "72u13wpzc3": "Neck and neck with the author", // هم‌پای سازنده
+  "1ccbi9eb826": "Complete {} different trend challenges.", // {#} چالش ترند مختلف را انجام بده.
+  "1cmsvpr1usm": "Sharing failed.", // اشتراک ممکن نشد.
+  "poenb874ox": "Your turn! · #OujParkour", // تو هم امتحان کن! · #پارکور_اوج
+  "1vheozv3w7s": "Saving failed.", // ذخیره ممکن نشد.
+  "qt5b5is7fb": "Couldn't make the card.", // ساختن کارت ممکن نشد.
+  "m5y7m4gxm2": "📤 Result text ready; save the card too and send it.", // 📤 متن نتیجه آماده شد؛ کارت را هم ذخیره کن و بفرست.
+  "1twi8j77eih": "🖼️ Share card", // 🖼️ کارت اشتراک
+  "27q8zt9s3it": "🖼️ Card saved to the gallery", // 🖼️ کارت در گالری ذخیره شد
+  "1hne83ryc4f": "🖼️ Card saved", // 🖼️ کارت ذخیره شد
+  "237kvqnbigz": "Result card", // کارت نتیجه
+  "1abdgf61okb": "First Record", // اولین رکورد
+  "1xrurv87cmm": "Golden Steps", // پله‌های طلایی
+  "ichcjbvbj7": "Alley Turns", // پیچ کوچه
+  "p395c1r5a4": "Salt Pillars", // ستون‌های نمکی
+  "1z9pyzbldan": "Flag to Flag", // پرچم‌به‌پرچم
+  "cv93itbfu6": "Rooftop Slide", // سرسرهٔ پشت‌بام
+  "2fqf8gsm9pe": "Spring Leap", // جهش فنری
+  "yjij2lpy08": "Rope Walker", // طناب‌باز
+  "29vfdz9cjnt": "Night Swing", // تاب شبانه
+  "1mzq54dbnm5": "Dancing Platforms", // سکوهای رقصان
+  "2d5drdnk3bf": "Shaky Ground", // زمین لرزان
+  "1zpbhop44es": "Traffic Lights", // چراغ راهنما
+  "xtgy24wzp6": "Lasers & Smiles", // لیزر و لبخند
+  "1mp9z0mydzh": "Bazaar Hammers", // پتک‌های بازار
+  "1h1p44ifpux": "Rail Rider", // ریل‌سوار
+  "10167oqwq5j": "Kite", // بادبادک
+  "q6th9cmghr": "Endless Gates", // دروازهٔ بی‌انتها
+  "1r8mokr2r9": "Rocket Feet", // موشک پایی
+  "20a13i6tycp": "Ice Glide", // یخ‌سُره
+  "1gl868bta19": "Wind & Rail", // باد و ریل
+  "nxmsd8bwlo": "Seven Trials", // هفت‌خوان
+  "ellfbcjejo": "Skyscraper", // آسمان‌خراش
+  "eolaaj2hi8": "Free Fall", // سقوط آزاد
+  "ie8oladnuj": "Hall of Mirrors", // دالان آینه
+  "1u44fd7uyn1": "Hammer Dance", // رقص با پتک
+  "14erkn9iuc": "Ouj Marathon", // ماراتن اوج
+  "14zd9floxd3": "Parkour Master", // استاد پارکور
+  "pxstfaorqg": "Rooftops", // پشت‌بام‌ها
+  "323xh3rz70": "Course Machines", // ماشین‌های مسیر
+  "2b4e620tdfp": "The Floor Is Lava!", // کف زمین گدازه‌ست!
+  "24uywbryyi2": "Lava is rising from below; don't stop for a moment and get to the top of the tower.", // گدازه از پایین بالا می‌آید؛ یک لحظه هم نایست و خودت را به نوک برج برسان.
+  "1bqlsi6lsch": "{} Rooftops, No Brakes", // {#} پشت‌بام، بی‌ترمز
+  "gqvj0p3hd7": "Ten rooftops in a row; your speed must never drop below the red line, not even for a moment!", // ده پشت‌بام پشت سر هم؛ سرعتت نباید زیر خط قرمز بیاید، حتی یک لحظه!
+  "ldsw0v0gcl": "Blind Jump", // پرش کور
+  "271xqo9hs74": "The screen goes black in the middle of every jump; memorize the course and trust your memory.", // وسط هر پرش صفحه سیاه می‌شود؛ مسیر را حفظ کن و به حافظه‌ات اعتماد کن.
+  "1dzpri5t81c": "Left Is Right!", // دست چپ، راست!
+  "1f4hus6ikvf": "The controls are flipped: press left to go right, right to go left!", // کنترل‌ها برعکس شده‌اند: چپ می‌روی راست، راست می‌روی چپ!
+  "2ds1etfi3gu": "Rooftop Giant", // غول پشت‌بام‌ها
+  "qt0v9d1uvx": "You're a giant and the platforms look tiny; get there before time runs out.", // غول‌پیکر شده‌ای و سکوها کوچک به نظر می‌رسند؛ قبل از تمام شدن وقت برس.
+  "aaolqi2iul": "Teeny Tiny", // فسقلی
+  "29rz3vjr8sw": "You're the size of an ant and the world is huge! Reach the finish within the time limit.", // اندازهٔ یک مورچه شده‌ای و دنیا غول‌آسا! زیر سقف زمان به خط پایان برس.
+  "4o73fbk559": "One Button", // یک‌دکمه‌ای
+  "1bnommp6p2h": "The runner runs on its own; you only have one button: jump. Timing is everything.", // دونده خودش می‌دود؛ تو فقط یک دکمه داری: پرش. زمان‌بندی همه‌چیز است.
+  "17dnvjgtwac": "Golden Five", // پنج‌تایی طلایی
+  "orlgnhrzgj": "Five tricks with perfect landings in a row! One bad landing and the count starts over.", // پنج حرکت نمایشی با فرود عالی، پشت سر هم! یک فرود بد و شمارش از صفر.
+  "20f9loqhkog": "Feather Landing", // فرود پَر
+  "1nbdhutnlb2": "Eight soft landings in a row; a hard landing or a fall resets the count. Slide before a big drop to roll.", // هشت فرود نرم پشت سر هم؛ فرود سخت یا افتادن شمارش را صفر می‌کند. قبل از فرود بلند سُر بزن تا غلت بزنی.
+  "1vt4i43m6ox": "{}-Second Speedrun", // اسپیدران {#} ثانیه‌ای
+  "2ewzbdfyu87": "You only have {} seconds to reach the finish. Don't stop running!", // فقط {#} ثانیه وقت داری تا خط پایان. بی‌وقفه بدو!
+  "1p8ccrpsynk": "One Life", // یک جان
+  "q5asnq5jf2": "No flags, no second chances: one fall and it's over.", // بدون پرچم، بدون شانس دوباره: یک سقوط یعنی پایان.
+  "vjaw37gmgp": "Upside Down", // دنیای وارونه
+  "602e837p1b": "The picture is upside down! Get used to the flipped world and make it.", // تصویر سر و ته شده! با دنیای وارونه کنار بیا و برس.
+  "27v5nx5ruk8": "Wall Runner", // دیوارنورد
+  "20lrix33frn": "Wallrun at least four times, then reach the finish.", // دست‌کم چهار بار روی دیوار بدو و بعد به خط پایان برس.
+  "13anpa1a50i": "Trust Fall", // سقوط اعتماد
+  "298pnz3zuyq": "Jump off the edge into the void; the wind has you. Trust the updraft three times.", // از لبه به دل خالی بپر؛ باد زیر پایت هست. سه بار به ستون باد اعتماد کن.
+  "fs52fvavqt": "Collect {2} coins in {1} seconds. Coins are all over the course!", // در {#} ثانیه {#} سکه جمع کن. سکه‌ها همه‌جای مسیرند!
+  "1ruila4mn12": "Stylish Slow-Mo", // اسلوموشن شیک
+  "146qj7gsfv8": "The world has slowed down; score at least {} style points with tricks and perfect landings.", // دنیا آهسته شده؛ با حرکت‌های نمایشی و فرودهای عالی دست‌کم {#} امتیاز نمایش بگیر.
+  "1ht28m7ed5y": "The Ground Is Crumbling!", // زمین می‌ریزه!
+  "2evpzwnjif8": "Every platform crumbles under your feet; don't stop!", // همهٔ سکوها زیر پایت فرو می‌ریزند؛ مکث نکن!
+  "h77152914o": "Moon Jump", // پرش ماه
+  "19slu26us5y": "Gravity is low and jumps are long; reach the finish with as few jumps as you can.", // جاذبه کم است و پرش‌ها بلند؛ با کمترین تعداد پرش به خط پایان برس.
+  "cz6souqfny": "Moonless Night", // شب بی‌ماه
+  "1cwj855ngzx": "It's dark everywhere and only your flashlight is on; make it within the time limit.", // همه‌جا تاریک است و فقط چراغ‌قوه‌ات روشن؛ زیر سقف زمان برس.
+  "2cmt5ifgi8h": "Flawless Rail Rider", // ریل‌سوار بی‌خطا
+  "yjb8vhnfaj": "Grind every rail and don't fall even once.", // روی همهٔ ریل‌ها سُر بخور و حتی یک بار نیفت.
+  "1lg2swsjmuj": "I did it!", // انجامش دادم!
+  "1oytq802o10": "So close!", // نزدیک بود!
+  "1rusurakznr": "· +{} bonus coins", // · +{#} سکهٔ ویژه
+  "13p69jpbtz0": "· ✅ Today's bonus claimed", // · ✅ جایزهٔ امروز گرفته شد
+  "28q9hh4q6az": "Best streak: {} of {}", // بهترین زنجیره: {#} از {#}
+  "acktf6yct8": "Every challenge has one rule. First win {} coins, repeat win {} coins. After each challenge make a vertical result card and send it to your friends.", // هر چالش یک قانون دارد. برد اول {#} سکه، برد دوباره {#} سکه. بعد از هر چالش کارت عمودی نتیجه‌ات را بساز و برای دوستانت بفرست.
+  "wuxgbzfcvj": "✅ {} of {} challenges done", // ✅ {#} از {#} چالش انجام شده
+  "1va9zaaz2hv": "Effort reward {}", // پاداش تلاش {#}
+  "6bxuhd8ro4": "Challenge reward {}", // پاداش چالش {#}
+  "11rn0071668": "Time's up!", // وقت تمام شد!
+  "2gh600zuqs3": "✅ Done!", // ✅ انجام شد!
+  "up2a19x9x6": "✅ Wins: {}", // ✅ برد: {#}
+  "1bz81ezy364": "✅ Challenge goal done! Now get to the finish.", // ✅ هدف چالش انجام شد! حالا تا خط پایان برو.
+  "213okvltef5": "✨ Streak {} · best {} of {}", // ✨ زنجیره {#} · بهترین {#} از {#}
+  "1h17fubm14f": "Not this time!", // این بار نشد!
+  "i1le1lfwkx": "You reached the finish but the challenge goal wasn't met!", // به خط پایان رسیدی ولی هدف چالش انجام نشد!
+  "2epqkgwli3h": "❌ So close!", // ❌ نزدیک بود!
+  "1ozwd14qvga": "⭐ Today's challenge bonus: +{} coins", // ⭐ جایزهٔ چالش امروز: +{#} سکه
+  "1tqv044xzeo": "⭐ Today's challenge", // ⭐ چالش امروز
+  "1h4025tcfe8": "Today's challenge", // چالش امروز
+  "1yknmcipz1y": "🌋 {} m above the lava", // 🌋 {#} متر بالای گدازه
+  "10jrblurcu1": "🌋 {} seconds above the lava", // 🌋 {#} ثانیه بالاتر از گدازه
+  "27gam8acfkp": "The lava got you!", // گدازه گرفتت!
+  "1meht2erfkj": "🌙 {} jumps", // 🌙 {#} پرش
+  "2qrxrzw8c1": "🌙 Jump {} of {}", // 🌙 پرش {#} از {#}
+  "157gb5vxgl0": "You're out of jumps!", // پرش‌هایت تمام شد!
+  "2ayn20snb4h": "🎉 First win of this challenge: +{} coins", // 🎉 اولین برد این چالش: +{#} سکه
+  "1bc7qfqbwpo": "🎬 Style score: {}", // 🎬 امتیاز نمایش: {#}
+  "1q8pa8e82qq": "🎬 {} of {}", // 🎬 {#} از {#}
+  "18wxkroxv1": "You hit the brakes!", // ترمز کردی!
+  "108lyecrlan": "👆 Jump only!", // 👆 فقط پرش!
+  "16cw9u1qe0y": "You fell!", // افتادی!
+  "2a0bakbmtjr": "💀 Only one life", // 💀 فقط یک جان
+  "1865cws7h2y": "💨 Speed {} of {}", // 💨 سرعت {#} از {#}
+  "23yekryu7kn": "💨 Fan {} of {}", // 💨 فن {#} از {#}
+  "1ijo3hdt38d": "💪 For trying: +{} coins. Give it another go!", // 💪 برای تلاش: +{#} سکه. دوباره امتحان کن!
+  "1sm1m69wtqz": "💰 Repeat win: +{} coins", // 💰 برد دوباره: +{#} سکه
+  "gbwm4q0qjw": "📱 Trend challenge", // 📱 چالش ترند
+  "wlhtp36iuq": "📱 Challenges", // 📱 چالش‌ها
+  "1l9edftlr06": "📱 Trend challenges", // 📱 چالش‌های ترند
+  "1lax4k09crn": "Trend challenges", // چالش‌های ترند
+  "7511o54wdm": "You fell! This challenge has to be flawless.", // افتادی! این چالش بی‌خطاست.
+  "25w1ix2mut0": "🛤️ Rail {} of {}", // 🛤️ ریل {#} از {#}
+  "hcnmgeqaqb": "🧱 Wall {} of {}", // 🧱 دیوار {#} از {#}
+  "18gftvqb7r": "🪙 {} of {}", // 🪙 {#} از {#}
+  "1o4pok7ifhe": "🪙 {} coins in {} seconds", // 🪙 {#} سکه در {#} ثانیه
+  "1ia117que1q": "Coin rain complete!", // باران سکه تمام شد!
+  "12m6jm4xjgx": "🪶 Soft landings {} · best {} of {}", // 🪶 فرود نرم {#} · بهترین {#} از {#}
+  "1uk9dr42qtx": "({} courses with a medal)", // ({#} مسیر با مدال)
+  "niapxopcts": "{} hand-made courses for setting records; win bronze up to author medals, race your own ghost and compare times with friends.", // {#} مسیر طراحی‌شده برای رکوردزنی؛ مدال برنز تا سازنده بگیر، با روح خودت مسابقه بده و زمانت را با دوستانت مقایسه کن.
+  "1z5vo3e2bfy": "{} short challenges with one strange rule each; a new “Today's challenge” every day with a bonus, and a vertical share card to show your friends.", // {#} چالش کوتاه با یک قانون عجیب؛ هر روز یک «چالش امروز» با جایزهٔ ویژه و کارت اشتراک عمودی برای نشان دادن به دوستانت.
+  "1ui4fimqo7f": "{} platforms", // {#} سکو
+  "3v55hz4cg6": "⚓ Grapple", // ⚓ قلاب
+  "1xqiltqj9xb": "Best {}", // رکورد {#}
+  "1kaggjrizc8": "Bronze: {}", // برنز: {#}
+  "1fkj2mycxpf": "Silver: {}", // نقره: {#}
+  "p03alhyi3z": "Gold: {}", // طلا: {#}
+  "gf1gge589y": "This ghost belongs to another version of this course.", // این روح مال نسخهٔ دیگری از این مسیر است.
+  "1g74frhe1zb": "This code is for a course that isn't in your version.", // این کد مال مسیری است که در نسخهٔ تو نیست.
+  "1qcb7jrirws": "No medal", // بدون مدال
+  "y7o5tsueh1": "Time trial", // تایم تریل
+  "2dwatfcve9r": "⏱️ Time trial", // ⏱️ تایم تریل
+  "1qmyng6g97n": "Reward ×{}", // جایزه ×{#}
+  "ea7t0b4smw": "The shared board is only in the Claude version; compare times here with a “friend ghost code”.", // جدول مشترک فقط در نسخهٔ Claude هست؛ اینجا با «کد روح دوست» زمان‌ها را مقایسه کن.
+  "1mpl2vjy26p": "Your friend taps “🤝 Ghost code for a friend” on their results and sends you the code; enter it here to see their time as “Friend: …” on the board and race their ghost.", // دوستت در نتیجهٔ مسابقه «🤝 کد روح برای دوست» را می‌زند و کد را برایت می‌فرستد؛ اینجا واردش کن تا زمانش با نام «دوست: …» در جدول بیاید و با روحش مسابقه بدهی.
+  "1vbhs8ajjz3": "This friend's ghost is broken.", // روح این دوست خراب است.
+  "71kfzgo85e": "The ghost for this course is broken; set a new record.", // روح این مسیر خراب است؛ دوباره رکورد بزن.
+  "1w5wpx3wari": "There's no ghost for this course; reach the finish once first.", // روحی برای این مسیر نیست؛ اول یک بار تا خط پایان برو.
+  "4p9u6vii8g": "Race your friend's ghost", // مسابقه با روح دوست
+  "ok4lam2862": "Run each course as fast as you can and win medals: 🥉 bronze {}, 🥈 silver {}, 🥇 gold {} and 🏅 author {} points. Later tiers unlock with medal points. Everyone runs with the same kit (no upgrades) so records are comparable.", // هر مسیر را تا جای ممکن سریع برو و مدال بگیر: 🥉 برنز {#}، 🥈 نقره {#}، 🥇 طلا {#} و 🏅 سازنده {#} امتیاز. رده‌های بعدی با امتیاز مدال باز می‌شوند. همه با کیت یکسان (بدون ارتقا) می‌دوند تا رکوردها قابل مقایسه باشند.
+  "1b8tjlipvmq": "You haven't run this course yet.", // هنوز این مسیر را نرفته‌ای.
+  "1fb77p8shu9": "No records yet; be the first!", // هنوز رکوردی نیست؛ اولین نفر باش!
+  "lejvfafycz": "Not run yet", // هنوز نرفته‌ای
+  "gybl1psch8": "You already got this medal's reward; a higher medal pays a new one.", // پاداش این مدال قبلاً گرفته شده؛ مدال بالاتر جایزهٔ تازه دارد.
+  "23zv9hg7043": "Medal reward {} · Tier ×{}", // پاداش مدال {#} · ضریب رده ×{#}
+  "wxsnbq6iv1": "Each medal's reward is paid only once", // پاداش هر مدال فقط یک بار داده می‌شود
+  "1hknt50aek9": "Friend ghost code", // کد روح دوست
+  "nquirxd7bg": "🤝 Friend ghost code", // 🤝 کد روح دوست
+  "2glvk5crk3q": "‹ All courses", // ‹ همهٔ مسیرها
+  "1yff9anil58": "⏱️ No medal", // ⏱️ بدون مدال
+  "fyni1084be": "No medal; try again!", // بدون مدال؛ دوباره تلاش کن!
+  "18k6p14qx7d": "⏱️ Your record: {}", // ⏱️ رکورد تو: {#}
+  "3th2960r9f": "⏱️ Challenges", // ⏱️ چالش‌ها
+  "l37kd71bdx": "⚓ This course has grapple hooks; the grapple is on for this course.", // ⚓ این مسیر قلاب دارد؛ قلاب برای همین مسیر فعال است.
+  "k8yj7p6xu1": "🌍 Everyone", // 🌍 جدول همه
+  "17bhlggl9k": "🎉 Your first record on this course!", // 🎉 اولین رکورد تو روی این مسیر!
+  "u7smv0cwgf": "🎉 New personal best! ({} → {})", // 🎉 رکورد شخصی تازه! ({#} ← {#})
+  "1ogw27tf7b3": "🏅 Your medal points: {}", // 🏅 امتیاز مدال تو: {#}
+  "15b06lja63n": "👻 Race my own ghost", // 👻 مسابقه با روح خودم
+  "1k6b2jvm65b": "💰 New medal reward: {} coins", // 💰 پاداش مدال تازه: {#} سکه
+  "1mqgajds8w9": "📋 This course's board", // 📋 جدول این مسیر
+  "1tu6imayzve": "📒 You & friends", // 📒 تو و دوستان
+  "2esi13kyb4c": "📥 Add to the board", // 📥 افزودن به جدول
+  "1pkavfoofbz": "🔒 {} medal points needed", // 🔒 {#} امتیاز مدال لازم است
+  "2e4sfpudi05": "🔒 This tier unlocks at {} medal points.", // 🔒 این رده با {#} امتیاز مدال باز می‌شود.
+  "1tehnbqigq1": "🤝 Ghost code for a friend", // 🤝 کد روح برای دوست
+  "26g7jcssfvb": "🏁 Race the ghost", // 🏁 مسابقه با روح
+  "mvtfgh6ucr": "Your turn!", // تو هم امتحان کن!
 };
 // الگوهای دارای متن متغیر: {} یا {name} = هر متن (خودش هم ترجمه می‌شود)، {#} یا {n} = عدد
 export const EN_PATTERNS = [
@@ -2794,4 +3004,25 @@ export const EN_PATTERNS = [
   ["· دوستی سطح {#} · لباس «{}»","· friendship level {} · outfit “{}”"],
   ["{} · مسابقه با هم: {#}","{} · races together: {}"],
   ["👕 آرش لباس «{}» را پوشید","👕 Arash put on the “{}” outfit"],
+  ["{} از {} به {} با فیزیک واقعی ممکن نیست؛ {}","{1} from {2} to {3} isn't possible with real physics; {4}"],
+  ["«{}» باید روی یک سکوی چهارگوش ثابت باشد.","“{}” must sit on a fixed square platform."],
+  ["{} چالش «{}» در پارکور اوج: {}","{1} “{2}” challenge in Ouj Parkour: {3}"],
+  ["✅ {} انجام شد!","✅ {} Done!"],
+  ["چالش «{}» انجام شد!","“{}” challenge complete!"],
+  ["❌ {} نشد!","❌ {} Not this time!"],
+  ["📱 چالش ترند · {}","📱 Trend challenge · {}"],
+  ["{#} مسیر طراحی‌شده برای رکوردزنی؛ مدال برنز تا سازنده بگیر، با روح خودت مسابقه بده و زمانت را با دوستانت مقایسه کن.{}","{} hand-made courses for setting records; win bronze up to author medals, race your own ghost and compare times with friends.{}"],
+  ["مدال {}!","{} medal!"],
+  ["دوست: {name}","Friend: {name}"],
+  ["مدال {}","{} medal"],
+  ["⏱️ بدون مدال{}","⏱️ No medal{}"],
+  ["⏱️ تایم تریل · {}","⏱️ Time trial · {}"],
+  ["⏱️ رکورد تو: {#}{}","⏱️ Your record: {}{}"],
+  ["⏱️ رکورد من در «{}» (پارکور اوج): {#} — بیا رکوردم را بشکن! (حالت‌ها ← تایم تریل ← کد روح دوست)","⏱️ My record on “{}” (Ouj Parkour): {} — come beat it! (Modes → Time trial → Friend ghost code)"],
+  ["✅ زمان {name} در «{}» به جدول اضافه شد.","✅ {name}'s time on “{}” was added to the board."],
+  ["🎯 مدال {}: {#} ({#} ثانیه کمتر)","🎯 {} medal: {} ({} seconds faster)"],
+  ["🔒 «{}» با {#} امتیاز مدال باز می‌شود (الان {#}).","🔒 “{}” unlocks at {} medal points (you have {})."],
+  ["🤝 از {name} جلو زدی!","🤝 You beat {name}!"],
+  ["⭐ چالش امروز {}","⭐ Today's challenge {}"],
+  ["{} {} · {#} سکو{}","{} {} · {} platforms{}"],
 ];

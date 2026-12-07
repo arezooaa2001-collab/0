@@ -49,7 +49,7 @@ export function install(game) {
   const kit = new PowerKit();
   const wing = new GlideWing();
   const syncKit = () => {
-    const ok = save.lab('powers') && !game.split && !game.tutorial;
+    const ok = save.lab('powers') && !game.split && !game.tutorial && !(game.trials && game.trials.kit);
     for (const id of ['glide', 'pound', 'chain']) kit.on[id] = ok && powerOn(save.data, id);
     const any = kit.on.glide || kit.on.pound || kit.on.chain;
     if (game.player) game.player.powers = any ? kit : null;

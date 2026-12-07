@@ -90,6 +90,7 @@ async function runDevice(browser, name, opts) {
     g.player.pos.set(f.x, f.top + 0.3, f.z);
     g.player.vel.set(0, -2, 0);
     g.player.grounded = false;
+    g.player.groundCol = null; // (as after a real jump; a stale conveyor collider would confuse the physics step)
   }, t);
   // دونده کمی بالای یک سکو (فرود واقعی، تا setGround صدا زده شود)
   const dropOn = (id, lx = 0, lz = 0) => sim(([id, lx, lz]) => {
