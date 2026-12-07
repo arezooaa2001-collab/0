@@ -2724,6 +2724,87 @@ export const EN = {
   "dyh8p2jo47": "“⭐ Star road”: unlock glide, ground pound and chain hop with stars; new gear (tough outfit, longer hook, sticky gloves) and a “👤 character creator” with skin, hair, clothes, hats and glasses.", // «⭐ جادهٔ ستاره»: با ستاره‌ها بال‌پرواز، کوبش و جهش زنجیره‌ای باز کن؛ تجهیزات تازه (لباس مقاوم، قلاب بلندتر، دستکش چسبنده) و «👤 ساخت شخصیت» با پوست، مو، لباس، کلاه و عینک.
   "17dt9p7ty4a": "Weather that matters: slippery rain, snow, fog and gusts change the course and pay more coins; music speeds up as you run faster and the “🎬 cinematic camera” films dramatic angles.", // آب‌وهوای اثرگذار: باران لغزنده، برف، مه و تندباد سختی مسیر را عوض می‌کنند و سکهٔ بیشتر می‌دهند؛ موسیقی با سرعت دویدنت تندتر می‌شود و «🎬 دوربین سینمایی» زاویه‌های نمایشی می‌گیرد.
   "yrayn08lhl": "Rails, speed pads, updraft fans and portals in the level editor; the pause screen no longer sits under the top bar.", // ریل، پد سرعت، فن هوا و دروازه در سازندهٔ مرحله؛ صفحهٔ توقف دیگر زیر نوار بالای صفحه نمی‌رود.
+  "q4t6bxjmqe": "Vanishing City", // شهر ناپدیدشونده
+  "a90vzx4nbu": "The city's platforms shake, crack and fall a moment after you land! Don't hang around. Only the glowing blue platforms are solid. You have {} lives; beat your best time.", // سکوهای شهر چند لحظه بعد از فرودت می‌لرزند، ترک می‌خورند و می‌ریزند! معطل نکن. فقط سکوهای آبیِ نورانی محکم‌اند. ۳ جان داری؛ رکورد زمانت را بشکن.
+  "ygsx241plu": "Zombie Escape", // فرار از زامبی‌ها
+  "ain7yefxq8": "A horde of shambling zombies is chasing you through the ruined city. Run to the rescue helicopter and don't let them catch you! Slow rivals get caught too.", // گروهی از زامبی‌های لنگان در شهر ویران دنبالت می‌کنند. تا بالگرد نجات بدو و نگذار بگیرندت! رقیب‌های کند هم گیر می‌افتند.
+  "eeit41gav4": "Practice Mode", // حالت تمرین
+  "15em9ey8frv": "Practise each move on its own or play any unlocked level stress-free: no rivals or timer, instant return to your last platform, and slow motion. No coins or records are saved.", // هر حرکت را جدا تمرین کن یا هر مرحلهٔ بازشده را بی‌دغدغه برو: بدون رقیب و زمان، با برگشت فوری به آخرین سکو و حرکت آهسته. سکه و رکوردی ثبت نمی‌شود.
+  "1mu53v1gwle": "Record: {}", // رکورد: {#}
+  "2au428maqkp": "🚁 Escapes: {}", // 🚁 فرار موفق: {#}
+  "ictwz5g1w2": "🧘 No coins, records or time pressure", // 🧘 بدون سکه، رکورد و فشار زمان
+  "12eckx6fpqi": "Choose a drill", // انتخاب تمرین
+  "qrh9piz9c": "🧱 Platforms fall soon after you land! Only the glowing blue ones are solid.", // 🧱 سکوها کمی بعد از فرود می‌ریزند! فقط سکوهای آبیِ نورانی محکم‌اند.
+  "qdmahzf8q4": "🔷 Safe platform — if you fall, you continue from here", // 🔷 سکوی امن — اگر بیفتی از اینجا ادامه می‌دهی
+  "291o9mz4o4h": "🧱 The platforms fell faster than you. Try again!", // 🧱 سکوها زودتر از تو ریختند. دوباره امتحان کن!
+  "7bp6kpyg2l": "🏆 New Vanishing City record!", // 🏆 رکورد تازهٔ شهر ناپدیدشونده!
+  "fy9iw1f5vh": "🧱 You made it through the Vanishing City!", // 🧱 از شهر ناپدیدشونده گذشتی!
+  "2076mk6jl9m": "⏱️ Time: {} · Best: {}", // ⏱️ زمان: {#} · بهترین: {#}
+  "2elu7s3n129": "✨ No falls: bigger reward!", // ✨ بدون افتادن: جایزهٔ بیشتر!
+  "1ng1fmyuxo3": "❤️ Lives left: {} of {}", // ❤️ جان‌های مانده: {#} از {#}
+  "2c15j37qs9a": "🧱 New city", // 🧱 شهر تازه
+  "1fjmoxm6oz7": "🧟 The zombies are right behind you! Run to the rescue helicopter on the last platform!", // 🧟 زامبی‌ها پشت سرت هستند! تا بالگرد نجات روی سکوی آخر بدو!
+  "7ok7tsuepe": "🧟 They got you!", // 🧟 گرفتندت!
+  "27uqtir0xau": "🧟 Rivals caught: {}", // 🧟 رقیب‌های گیرافتاده: {#}
+  "2dci3yihokk": "💡 Don't stall on hard platforms; the horde slowly speeds up.", // 💡 روی سکوهای سخت معطل نکن؛ گروه کم‌کم تندتر می‌شود.
+  "26u4t9frxny": "🚁 The rescue helicopter is here — you escaped!", // 🚁 بالگرد نجات رسید — فرار کردی!
+  "2fz6t663jhi": "😰 Closest the zombies got: {} m", // 😰 نزدیک‌ترین فاصلهٔ زامبی‌ها: {#} متر
+  "17ir8kzbpii": "🏆 Fastest escape: {}", // 🏆 سریع‌ترین فرار: {#}
+  "7fi11rsge8": "🧟 New escape", // 🧟 فرار تازه
+  "r5bandbl62": "Practice", // تمرین
+  "1jna231lyqu": "🎯 Practice", // 🎯 تمرین
+  "2fo28o3d3x6": "Practice without pressure: no rivals, timer, coins or records. Whenever you fall, you're instantly back on the last platform you stood on. You also get slow motion and “Loop”.", // تمرین بدون فشار: رقیب، زمان، سکه و رکورد ندارد. هر بار بیفتی، فوری روی آخرین سکویی که ایستاده بودی برمی‌گردی. حرکت آهسته و «تکرار» هم داری.
+  "xz9fb8wvgz": "⚙️ Move drill difficulty", // ⚙️ سختی تمرین حرکت‌ها
+  "9homhsfycj": "🤸 Move drills", // 🤸 تمرین حرکت‌ها
+  "2abrjbyx5be": "🪝 Buy the grapple in the shop first.", // 🪝 اول قلاب را از فروشگاه بخر.
+  "1za5iao6ij": "This drill opens with “New obstacles” in the settings lab.", // این تمرین با «مانع‌های تازه» در آزمایشگاه تنظیمات باز می‌شود.
+  "svuec0ockr": "This drill opens with “New moves” in the settings lab.", // این تمرین با «حرکت‌های تازه» در آزمایشگاه تنظیمات باز می‌شود.
+  "1vhpqubaq4u": "🗺️ Practise a level", // 🗺️ تمرین یک مرحله
+  "1zr7jspfjwq": "Practise any level you've unlocked ({}–{}); any platform you stand on becomes your respawn point.", // هر مرحله‌ای که باز کرده‌ای (۱ تا {#}) را تمرین کن؛ روی هر سکو که بایستی، همان‌جا جای برگشتن است.
+  "1huojpxlw16": "Level number", // شمارهٔ مرحله
+  "1ox44l2b4q6": "▶ Practise this level", // ▶ تمرین این مرحله
+  "8rtboxlw1f": "🔁 Last race's course (level {})", // 🔁 مسیر آخرین مسابقه (مرحلهٔ {#})
+  "2883ot6slwt": "Loop", // تکرار
+  "1wrlv2tqa1": "Slow motion", // حرکت آهسته
+  "1nn5q9c9123": "🎯 Free practice: wherever you fall, you return to the last platform.", // 🎯 تمرین آزاد: هر جا بیفتی، روی آخرین سکو برمی‌گردی.
+  "pozlsg0upf": "✅ Rep {} · {}", // ✅ تکرار {#} · {#}
+  "20p45d8e8zv": "🔁 From the start", // 🔁 از اول
+  "1po66hoz815": "🐢 Slow motion ({}×) on", // 🐢 حرکت آهسته (۰٫۵×) روشن شد
+  "2ayl3gfr6gj": "🐇 Normal speed", // 🐇 سرعت عادی
+  "264qrtxq8pt": "🔁 Loop", // 🔁 تکرار
+  "jif0ou05jl": "🐢 Slow", // 🐢 آهسته
+  "12uzqciohlt": "End practice", // پایان تمرین
+  "26ekgdv4ypo": "🔁 Restart practice", // 🔁 تکرار تمرین
+  "1b12pv0466x": "🐢 Slow motion (on/off)", // 🐢 حرکت آهسته (روشن/خاموش)
+  "9mec9iv6xa": "✖ End practice", // ✖ پایان تمرین
+  "j4ww9fnv4k": "🎯 Practice over", // 🎯 تمرین تمام شد
+  "ttq1296uwo": "⏱️ Best rep: {}", // ⏱️ بهترین تکرار: {#}
+  "dkqp6vx88m": "✅ Complete reps: {} · 💥 Falls: {}", // ✅ تکرارهای کامل: {#} · 💥 افتادن: {#}
+  "vddvttnn4c": "Practice doesn't record coins, stars or records.", // در تمرین سکه، ستاره و رکوردی ثبت نمی‌شود.
+  "2efxnhmj9xe": "🔁 Again", // 🔁 دوباره
+  "vw4su86bw0": "🎯 Another drill", // 🎯 تمرین دیگر
+  "fd51yjc5fc": "Narrow beam", // تیر باریک
+  "pu0100g3p": "Vaulting", // پرش از روی مانع
+  "1mr4crbb8xw": "Ledge grab", // لبه‌گیری
+  "six2pawlwk": "Zipline", // طناب سُرسُره
+  "ohp8dwcj2u": "Updraft", // ستون باد
+  "10naw5rob3": "Moving platform", // سکوی متحرک
+  "d1e1dj2l50": "Elevator", // آسانسور
+  "29j1bj30a4x": "Crumbling platform", // سکوی ریزان
+  "111726pubz5": "Spinning platform", // سکوی چرخان
+  "1qgchlaooh4": "Land on the round pillars and jump right away; keep your eyes on the next pillar.", // روی ستون‌های گرد فرود بیا و بی‌درنگ بپر؛ نگاهت به ستون بعدی باشد.
+  "rkcir3z5am": "Run straight along the narrow beam with gentle steering; jump at the end.", // روی تیر باریک صاف بدو و جهت را آرام نگه دار؛ آخر تیر بپر.
+  "18nwmcy5g0n": "or the “Trick” button; straighten out before landing so the trick counts. The green pad gives you a higher jump for several tricks in a row!", // یا دکمهٔ «نمایش» را بزن؛ قبل از فرود صاف شو تا حرکت درست حساب شود. از پد سبز پرش بلندتری برای چند حرکت پشت هم داری!
+  "seoyoli4q5": "Lasers switch on and off; blinking means one is about to turn on. Jump over low lasers and slide under high ones.", // لیزرها روشن و خاموش می‌شوند؛ چشمک زدن یعنی الان روشن می‌شود. لیزر پایین را با پرش و بالا را با سُر رد کن.
+  "16otssxelsc": "Wait for the platform to come close, then jump; ride the moving platform to the other side.", // صبر کن سکو نزدیک شود، بعد بپر؛ روی سکوی رفت‌وبرگشتی بمان تا به آن طرف برسی.
+  "1ogyzmew4f7": "Stand on the elevator to ride up or down; jump when you're near the next platform.", // روی آسانسور بایست تا بالا یا پایین ببردت؛ نزدیک سکوی بعدی بپر.
+  "16dz4z7v4oi": "A cracked platform falls soon after you land; don't wait, jump quickly.", // سکوی ترک‌خورده کمی بعد از فرود می‌ریزد؛ معطل نکن و زود بپر.
+  "1z7apv799y9": "Blinking platforms switch off and on; land while one is on and move on before it switches off.", // سکوی چشمک‌زن خاموش و روشن می‌شود؛ وقتی روشن است رویش فرود بیا و قبل از خاموش شدن برو.
+  "1282hb8c5hz": "Watch the hammers' rhythm and run right after they swing past.", // ریتم چکش‌ها را ببین و درست بعد از رد شدنشان بدو.
+  "gyjiq5ey54": "Jump over the spinning arm as it comes close.", // وقتی بازوی چرخان نزدیک شد از رویش بپر.
+  "1t6wadm6tc3": "Wait until the end of the spinning platform faces you, then jump on and ride the spin across.", // صبر کن سر سکوی چرخان رو به تو بیاید، بعد بپر و با چرخشش به آن طرف برو.
+  "p4hm1zwrjy": "You slide on ice; brake earlier and steer gradually.", // روی یخ سُر می‌خوری؛ زودتر ترمز کن و جهت را کم‌کم عوض کن.
+  "5u7npdvts3": "Conveyor belts push you; run harder against them.", // نوار نقاله هُلت می‌دهد؛ خلاف جهتش محکم‌تر بدو.
 };
 // الگوهای دارای متن متغیر: {} یا {name} = هر متن (خودش هم ترجمه می‌شود)، {#} یا {n} = عدد
 export const EN_PATTERNS = [
@@ -3033,4 +3114,5 @@ export const EN_PATTERNS = [
   ["🤝 از {name} جلو زدی!","🤝 You beat {name}!"],
   ["⭐ چالش امروز {}","⭐ Today's challenge {}"],
   ["{} {} · {#} سکو{}","{} {} · {} platforms{}"],
+  ["🧟 {} گیر افتاد!","🧟 {} got caught!"],
 ];

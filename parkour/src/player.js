@@ -479,7 +479,7 @@ export class Player {
     // حرکت افقی + برخورد با دیواره‌ها
     P.x += Vv.x * h;
     P.z += Vv.z * h;
-    if (this.grounded && kind === 'conveyor' && this.groundCol) {
+    if (this.grounded && kind === 'conveyor' && this.groundCol && this.groundCol.p && this.groundCol.p.belt) {
       const p = this.groundCol.p;
       const cs = this.groundCol.cos, sn = this.groundCol.sin;
       const bx = cs * p.belt.x + sn * p.belt.z, bz = -sn * p.belt.x + cs * p.belt.z;

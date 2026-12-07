@@ -53,6 +53,7 @@ import { install as installItems } from './items.js';
 import { install as installCollect } from './collect.js';
 import { install as installShow } from './show.js';
 import { install as installMech, MECH_HINTS } from './mech.js';
+import { install as installModes2 } from './modes2.js';
 import { install as installBuddy } from './buddy.js';
 import { install as installBiomes } from './biomes.js';
 import { install as installPowers } from './powers.js';
@@ -284,7 +285,7 @@ export class Game {
     window.__onAndroidBack = () => this.onBack();
 
     // ماژول‌های افزونه (هر کدام فقط از رویدادها و ابزار UI استفاده می‌کند)
-    for (const [name, inst] of [['modes', installModes], ['progression', installProgression], ['replay', installReplay], ['social', installSocial], ['editor', installEditor], ['records', installRecords], ['prestige', installPrestige], ['cosmetics', installCosmetics], ['story', installStory], ['season', installSeason], ['items', installItems], ['collect', installCollect], ['show', installShow], ['mech', installMech], ['buddy', installBuddy], ['powers', installPowers], ['cinema', installCinema], ['biomes', installBiomes], ['trials', installTrials]]) {
+    for (const [name, inst] of [['modes', installModes], ['progression', installProgression], ['replay', installReplay], ['social', installSocial], ['editor', installEditor], ['records', installRecords], ['prestige', installPrestige], ['cosmetics', installCosmetics], ['story', installStory], ['season', installSeason], ['items', installItems], ['collect', installCollect], ['show', installShow], ['mech', installMech], ['modes2', installModes2], ['buddy', installBuddy], ['powers', installPowers], ['cinema', installCinema], ['biomes', installBiomes], ['trials', installTrials]]) {
       try { inst(this); } catch (e) { console.error(e); this.save.logError(`install ${name}: ${e && e.message}`); }
     }
     this.ui.setLoading(0.6, 'تولید اولین پارکور…');
