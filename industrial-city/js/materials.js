@@ -38,10 +38,16 @@ export function initMaterials() {
   M.lineWhite = new THREE.MeshStandardMaterial({ color: 0xf4f4ef, roughness: 0.7 });
   M.lineYellow = new THREE.MeshStandardMaterial({ color: 0xf2b705, roughness: 0.7 });
   M.glass = new THREE.MeshStandardMaterial({ color: 0x23394d, roughness: 0.05, metalness: 0.6, transparent: true, opacity: 0.38, depthWrite: false, side: THREE.DoubleSide });
+  // see-through vehicle glass: the cabin, seats and driver show through it
+  M.carGlass = new THREE.MeshStandardMaterial({ color: 0x8fb4c8, roughness: 0.04, metalness: 0.35, transparent: true, opacity: 0.26, depthWrite: false, side: THREE.DoubleSide });
   M.glassDark = new THREE.MeshStandardMaterial({ color: 0x1a2733, roughness: 0.08, metalness: 0.7 });
   M.chain = new THREE.MeshStandardMaterial({ color: 0xb8bec4, metalness: 0.7, roughness: 0.4, alphaMap: T.chain, alphaTest: 0.45, side: THREE.DoubleSide, transparent: false });
   M.chain.map = null;
   M.fabric = std({ map: T.fabric, normalMap: T.fabricN, roughness: 0.95, tile: [0.5, 0.5] });
+  // vehicle seats: dark woven fabric
+  M.seatDark = std({ normalMap: T.fabricN, color: 0x3e4249, roughness: 0.95, tile: [0.5, 0.5] });
+  M.seatTan = std({ normalMap: T.fabricN, color: 0x8c7a62, roughness: 0.95, tile: [0.5, 0.5] });
+  M.crateBlue = new THREE.MeshStandardMaterial({ color: 0x2f6fc0, roughness: 0.55, metalness: 0.05 });
   M.tarp = std({ map: T.tarp, normalMap: T.tarpN, roughness: 0.95, side: THREE.DoubleSide, tile: [1.5, 1.5] });
   M.cardboard = new THREE.MeshStandardMaterial({ map: T.cardboard, roughness: 0.9 });
   M.solar = new THREE.MeshStandardMaterial({ map: T.solar, roughness: 0.15, metalness: 0.6 });

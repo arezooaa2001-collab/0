@@ -5,7 +5,8 @@ import { M, paint } from './materials.js';
 import { T } from './textures.js';
 
 // ---------------- procedural humanoid ----------------
-// Each bone carries one or two merged meshes (vertex coloured) so a whole worker costs ~20 draw calls.
+// Parts are modelled per bone, then merged into one skinned mesh per material (vertex coloured,
+// each vertex bound fully to its bone) so a whole worker costs two draw calls.
 const matMatte = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.78, metalness: 0.02 });
 const matGloss = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.28, metalness: 0.1 });
 
@@ -24,6 +25,7 @@ const helmetGeo = new THREE.SphereGeometry(0.138, 22, 12, 0, PI * 2, 0, PI / 2);
 
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _v = new THREE.Vector3(), _s = new THREE.Vector3(), _c = new THREE.Color();
 
+let COLLECT = null; // while a humanoid is built, parts gather here with their bone
 class Parts {
   constructor() { this.m = []; this.g = []; }
   add(geo, hex, x, y, z, o = {}) {
@@ -39,6 +41,7 @@ class Parts {
     (o.gloss ? this.g : this.m).push(g);
   }
   build(bone) {
+    if (COLLECT) { for (const g of this.m) COLLECT.m.push([g, bone]); for (const g of this.g) COLLECT.g.push([g, bone]); return; }
     const fix = (list) => (list.some((g) => !g.index) ? list.map((g) => (g.index ? g.toNonIndexed() : g)) : list);
     this.m = fix(this.m); this.g = fix(this.g);
     if (this.m.length) { const me = new THREE.Mesh(mergeGeometries(this.m), matMatte); me.castShadow = true; me.receiveShadow = true; bone.add(me); }
@@ -88,6 +91,8 @@ export function carryItemMesh(kind) {
   else if (kind === 'barrel') { m = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.5, 14), paint(0x1f5fa8, 0.4, 0.4)); }
   else if (kind === 'jerry') { m = new THREE.Mesh(boxGeo, paint(0xf2f2f2, 0.5, 0)); m.scale.set(0.3, 0.38, 0.16); }
   else if (kind === 'insul') { m = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.1, 0.42, 10), M.glassDark); }
+  else if (kind === 'sheet') { m = new THREE.Mesh(boxGeo, M.cardboard); m.scale.set(0.62, 0.09, 0.5); }
+  else if (kind === 'crate') { m = new THREE.Mesh(boxGeo, M.crateBlue); m.scale.set(0.44, 0.3, 0.36); }
   else if (kind === 'tools') { m = new THREE.Mesh(boxGeo, paint(0xd2261f, 0.4, 0.3)); m.scale.set(0.46, 0.22, 0.22); }
   else if (kind === 'trash') { m = new THREE.Mesh(new THREE.SphereGeometry(0.2, 10, 8), new THREE.MeshStandardMaterial({ color: 0x1b1b1b, roughness: 0.5 })); m.material.userData.carryOwn = true; m.scale.y = 0.85; }
   else { m = new THREE.Mesh(boxGeo, M.cardboard); m.scale.set(0.42, 0.32, 0.34); }
@@ -109,8 +114,39 @@ export class Humanoid {
   }
 
   build() {
+    COLLECT = { m: [], g: [] };
+    try { this.buildParts(); } finally { var parts = COLLECT; COLLECT = null; }
+    this.skin(parts);
+  }
+  // one skinned mesh per material: every part keeps its shape, its vertices follow its bone
+  skin(parts) {
+    this.root.updateMatrixWorld(true);
+    this.skeleton = new THREE.Skeleton(this.bones);
+    const inv = _m.copy(this.root.matrixWorld).invert().clone();
+    const make = (list, mat, receive) => {
+      if (!list.length) return;
+      let geos = list.map(([g, bone]) => {
+        g.applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, bone.matrixWorld));
+        const n = g.attributes.position.count, si = new Uint16Array(n * 4), sw = new Float32Array(n * 4), bi = this.bones.indexOf(bone);
+        for (let i = 0; i < n; i++) { si[i * 4] = bi; sw[i * 4] = 1; }
+        g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(si, 4));
+        g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(sw, 4));
+        return g;
+      });
+      if (geos.some((g) => !g.index)) geos = geos.map((g) => (g.index ? g.toNonIndexed() : g));
+      const mesh = new THREE.SkinnedMesh(mergeGeometries(geos), mat);
+      geos.forEach((g) => g.dispose());
+      mesh.castShadow = true; mesh.receiveShadow = receive;
+      this.root.add(mesh); this.root.updateMatrixWorld(true);
+      mesh.bind(this.skeleton);
+      mesh.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 0.95, 0), 1.35); // any pose fits in it
+    };
+    make(parts.m, matMatte, true); make(parts.g, matGloss, false);
+  }
+
+  buildParts() {
     const k = this.look, B = {};
-    const mk = (name, parent, x, y, z) => { const g = new THREE.Group(); g.position.set(x, y, z); parent.add(g); B[name] = g; this.bones[BI[name]] = g; return g; };
+    const mk = (name, parent, x, y, z) => { const g = new THREE.Bone(); g.position.set(x, y, z); parent.add(g); B[name] = g; this.bones[BI[name]] = g; return g; };
     const hips = mk('hips', this.pivot, 0, 0, 0);
     const spine = mk('spine', hips, 0, 0.06, 0);
     const chest = mk('chest', spine, 0, 0.16, 0);
@@ -171,11 +207,13 @@ export class Humanoid {
     if (k.female) P.add(sph(0.06, 10, 8), k.hair, 0, 0.08, -0.12, { sy: 1.4 });
     if (k.beard) P.add(rbox(0.152, 0.07, 0.12, 0.04), k.hair, 0, 0.04, 0.03);
     if (k.glasses) P.add(rbox(0.165, 0.032, 0.02, 0.01), '#2a3540', 0, 0.13, 0.108, { gloss: true });
-    P.add(helmetGeo, k.helmet, 0, 0.16, 0.0, { gloss: true, sy: 0.86, sz: 1.08 });
-    P.add(cylg(0.15, 0.155, 0.014, 24), k.helmet, 0, 0.162, 0.012, { gloss: true, sz: 1.12 });
-    P.add(rbox(0.13, 0.016, 0.07, 0.006), k.helmet, 0, 0.16, 0.15, { gloss: true });
-    P.add(rbox(0.035, 0.03, 0.25, 0.012), k.helmet, 0, 0.268, 0, { gloss: true });
-    P.add(rbox(0.05, 0.03, 0.005, 0.003), '#ffffff', 0, 0.23, 0.13, { rx: -0.6 });
+    if (k.helmet) {
+      P.add(helmetGeo, k.helmet, 0, 0.16, 0.0, { gloss: true, sy: 0.86, sz: 1.08 });
+      P.add(cylg(0.15, 0.155, 0.014, 24), k.helmet, 0, 0.162, 0.012, { gloss: true, sz: 1.12 });
+      P.add(rbox(0.13, 0.016, 0.07, 0.006), k.helmet, 0, 0.16, 0.15, { gloss: true });
+      P.add(rbox(0.035, 0.03, 0.25, 0.012), k.helmet, 0, 0.268, 0, { gloss: true });
+      P.add(rbox(0.05, 0.03, 0.005, 0.003), '#ffffff', 0, 0.23, 0.13, { rx: -0.6 });
+    } else P.add(sph(0.114, 16, 10), k.hair, 0, 0.15, -0.02, { sy: 0.7, sz: 0.98 }); // hair on top
     P.build(head);
     // arms
     for (const side of ['L', 'R']) {
@@ -508,6 +546,7 @@ export class Humanoid {
 
   dispose() {
     this.root.traverse((o) => { if (o.isMesh && (o.material === matMatte || o.material === matGloss)) o.geometry.dispose(); });
+    if (this.skeleton) { this.skeleton.dispose(); this.skeleton = null; }
     if (this.root.parent) this.root.parent.remove(this.root);
   }
 }

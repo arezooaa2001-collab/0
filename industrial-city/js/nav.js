@@ -24,6 +24,11 @@ export class NavGrid {
     this.g = new Float32Array(this.n * this.n); this.f = new Float32Array(this.n * this.n);
     this.from = new Int32Array(this.n * this.n); this.stamp = new Uint32Array(this.n * this.n); this.closed = new Uint32Array(this.n * this.n); this.run = 0;
   }
+  // mark a rectangle as not walkable (lanes, parking places of vehicles)
+  blockRect(x0, z0, x1, z1) {
+    const i0 = this.ix(Math.min(x0, x1)), i1 = this.ix(Math.max(x0, x1)), j0 = this.ix(Math.min(z0, z1)), j1 = this.ix(Math.max(z0, z1));
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) this.block[j * this.n + i] = 1;
+  }
   ix(x) { return Math.max(0, Math.min(this.n - 1, Math.floor((x + this.half) / this.cell))); }
   cx(i) { return -this.half + (i + 0.5) * this.cell; }
   free(i, j) { return i >= 0 && j >= 0 && i < this.n && j < this.n && !this.block[j * this.n + i]; }

@@ -175,7 +175,7 @@ export class Trip {
   }
   callBoarders() {
     const v = this.veh;
-    const cand = shuffle(G.npcs.filter((w) => !w.vehicle && !w.seq && !w.seated && this.exits.indexOf(w) < 0));
+    const cand = shuffle(G.npcs.filter((w) => !w.vehicle && !w.seq && !w.seated && !w.fixed && this.exits.indexOf(w) < 0));
     const n = Math.min(v.freeSeats().length - 1, Math.max(2, Math.round(cand.length * 0.6)));
     this.boarders = cand.slice(0, n);
     this.boardQueue = this.boarders.map((w, i) => ({ w, t: i * 0.9 + rand(0, 0.6) }));

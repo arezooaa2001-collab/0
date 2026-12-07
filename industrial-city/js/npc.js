@@ -1,6 +1,6 @@
 import { THREE, G, rand, randi, pick, clamp, damp, dampAngle, angDiff, PI, CHAT_LINES } from './core.js';
 import { Humanoid, randomLook } from './character.js';
-import { moveBody } from './physics.js';
+import { moveBody, standSpot, STAND_OFF } from './physics.js';
 import { labelCanvas, bubbleCanvas } from './textures.js';
 import { SeatSeq } from './vehicles.js';
 import { emit } from './particles.js';
@@ -45,6 +45,7 @@ export class Worker {
     this.seq = null; this.seated = null; this.vehicle = null; this.seqSpeed = 0; this.seatSit = 0; this.sway = 0;
     this.stuckT = 0; this.lastP = new THREE.Vector3(); this.emote = null; this.emoteT = 0; this.greeted = 0;
     this.chatW = 0; this.lookYaw = 0; this.visY = 0;
+    this.fixed = false; this.plan = null; this.acts = []; this.act = null; this.carryN = 0; this.carryKind = null; this._pout = [0, 0, 0];
     this.color = color;
     // floating name + task label
     this.labelCv = null;
@@ -122,6 +123,65 @@ export class Worker {
     this.seated = null; this.state = 'seq';
   }
   cancelWork() { this.anim = null; this.workT = 0; }
+  setCarryItem(kind, n = 1) { this.carryKind = kind || null; this.carryN = kind ? n : 0; this.hum.setCarry(this.carryKind, this.carryN); }
+
+  // ----- station work: a fixed worker runs a plan, a queue of small acts -----
+  // {go:[x,z]} walk there on the nav grid, {walk:[[x,z],...]} walk straight through points,
+  // either can carry face: yaw for when it arrives; {face: yaw}; {anim, dur} work pose for a
+  // while; {dur} wait; {until: fn, max} wait for a condition (on timeout the queue is dropped);
+  // {carry: kind|null, n}; {fn} run once (returning false drops the rest); {say}; {task}.
+  setPlan(plan, title) { this.plan = plan; this.fixed = true; this.job = null; this.acts = []; this.act = null; this.state = 'plan'; this.setTask(title || plan.title || 'کار'); }
+  actStart(A) {
+    A.el = 0; A.st = 0; A.stuck = 0;
+    this.anim = A.anim || null;
+    if (A.carry !== undefined) this.setCarryItem(A.carry, A.n || 1);
+    if (A.say) this.say(A.say);
+    if (A.task) this.setTask(A.task);
+    if (A.go) { const p = G.nav.path(this.pos.x, this.pos.z, A.go[0], A.go[1]); this.path = p || [[A.go[0], A.go[1]]]; this.pi = 0; }
+    else if (A.walk) { this.path = A.walk.map((q) => [q[0], q[1]]); this.pi = 0; }
+    this.lastP.copy(this.pos);
+    if (A.fn && A.fn(this) === false) this.acts.length = 0;
+  }
+  runPlan(dt) {
+    const out = this._pout; out[0] = 0;
+    let A = this.act;
+    for (let guard = 0; !A && guard < 12; guard++) {
+      if (!this.acts.length) { const nx = this.plan.next(this); this.acts = nx && nx.length ? nx : [{ dur: 1 }]; }
+      A = this.acts.shift(); this.act = A; this.actStart(A);
+      if (!(A.go || A.walk || A.face != null || A.dur != null || A.until)) { this.act = A = null; }
+    }
+    if (!A) return out;
+    A.el += dt;
+    let done = false;
+    if (A.go || A.walk) {
+      const wp = this.path && this.path[this.pi];
+      if (!wp) done = true;
+      else {
+        const dx = wp[0] - this.pos.x, dz = wp[1] - this.pos.z, d = Math.hypot(dx, dz), last = this.pi === this.path.length - 1;
+        if (d < (last ? 0.1 : 0.35)) { this.pi++; if (this.pi >= this.path.length) done = true; }
+        else { out[0] = last ? Math.min(this.speed, d * 2.6 + 0.22) : this.speed; out[1] = dx / d; out[2] = dz / d; }
+        // stuck: try a new path, then give the act up
+        A.st += dt;
+        if (!done && A.st > 1.4) {
+          if (this.pos.distanceTo(this.lastP) < 0.25) {
+            A.stuck++;
+            if (A.stuck >= 3) done = true;
+            else if (A.go) { const t = this.path[this.path.length - 1], p = G.nav.path(this.pos.x + rand(-0.4, 0.4), this.pos.z + rand(-0.4, 0.4), t[0], t[1]); if (p) { this.path = p; this.pi = 0; } }
+          }
+          A.st = 0; this.lastP.copy(this.pos);
+        }
+      }
+      if (done && A.face != null) { this.act = { face: A.face }; this.actStart(this.act); return out; }
+    } else if (A.face != null) {
+      this.facing = dampAngle(this.facing, A.face, 9, dt);
+      if (Math.abs(angDiff(this.facing, A.face)) < 0.06 || A.el > 1.0) { this.facing = A.face; done = true; }
+    } else if (A.until) {
+      if (A.until(this)) done = true;
+      else if (A.el > (A.max || 1e9)) { this.acts.length = 0; done = true; }
+    } else if (A.dur != null && A.el >= A.dur) done = true;
+    if (done) { this.act = null; this.anim = null; }
+    return out;
+  }
 
   update(dt, player) {
     const h = this.hum;
@@ -160,7 +220,14 @@ export class Worker {
         this.timer -= dt;
         if (this.timer <= 0) this.nextJob();
         break;
+      case 'plan': { const o = this.runPlan(dt); want = o[0]; wx = o[1]; wz = o[2]; break; }
       case 'work':
+        if (this.stepTo) {
+          const st = this.stepTo, dx = st.x - this.pos.x, dz = st.z - this.pos.z, d = Math.hypot(dx, dz);
+          st.t += dt;
+          if (d < 0.04 || st.t > 1.5) this.stepTo = null;
+          else { want = Math.min(1.2, d * 5 + 0.2); wx = dx / d; wz = dz / d; break; }
+        }
         this.timer -= dt;
         if (this.timer <= 0) { this.anim = null; this.state = 'idle'; this.timer = rand(0.4, 2.2); if (Math.random() < 0.15) this.say(pick(['تموم شد!', 'این یکی درست شد.', 'بریم سراغ بعدی.', 'هوف، خسته شدم!'])); }
         else if (this.anim === 'weld' && Math.random() < 0.5) { h.B.handR.getWorldPosition(_v); emit.weld(_v.x, _v.y, _v.z); }
@@ -208,14 +275,15 @@ export class Worker {
     }
     if (this.seq) return; // just stepped into a vehicle: the seat sequence owns the transform now
     // greet / react to the player
-    if (player && dP < 3.2 && this.state !== 'toVeh' && G.t > this.greeted && !player.busy) {
+    const planBusy = this.fixed && (this.carryN > 0 || want > 0.1 || this.anim);
+    if (player && dP < 3.2 && this.state !== 'toVeh' && G.t > this.greeted && !player.busy && !planBusy) {
       this.greeted = G.t + rand(40, 80);
       if (this.state === 'idle' || this.state === 'look' || Math.random() < 0.3) { this.emote = 'wave'; this.emoteT = 1.8; this.say(pick(CHAT_LINES)); }
     }
-    if (player && player.emote === 'wave' && dP < 9 && !this.emote && this.state !== 'toVeh' && Math.random() < dt * 2) { this.emote = 'wave'; this.emoteT = 1.6; }
-    if (player && player.emote === 'dance' && dP < 9 && !this.emote && this.state !== 'toVeh' && this.state !== 'work' && Math.random() < dt * 0.6) { this.emote = 'dance'; this.emoteT = 4; }
+    if (player && player.emote === 'wave' && dP < 9 && !this.emote && this.state !== 'toVeh' && !planBusy && Math.random() < dt * 2) { this.emote = 'wave'; this.emoteT = 1.6; }
+    if (player && player.emote === 'dance' && dP < 9 && !this.emote && this.state !== 'toVeh' && this.state !== 'work' && !this.fixed && Math.random() < dt * 0.6) { this.emote = 'dance'; this.emoteT = 4; }
     if (this.emote) { this.emoteT -= dt; if (this.emoteT <= 0) this.emote = null; }
-    if (this.emote && this.state === 'walk') want *= 0.0;
+    if (this.emote && (this.state === 'walk' || this.state === 'plan')) want *= 0.0;
     // separation from other people
     let sx = 0, sz = 0;
     const others = G.npcs;
@@ -227,8 +295,8 @@ export class Worker {
     if (player && !player.busy) { const dx = this.pos.x - player.pos.x, dz = this.pos.z - player.pos.z, d = Math.hypot(dx, dz); if (d < 0.75 && d > 1e-4) { sx += (dx / d) * (0.75 - d) * 5; sz += (dz / d) * (0.75 - d) * 5; } }
     const tx = wx * want + sx, tz = wz * want + sz;
     this.vel.x = damp(this.vel.x, tx, 8, dt); this.vel.z = damp(this.vel.z, tz, 8, dt);
-    if (want > 0.1) this.facing = dampAngle(this.facing, Math.atan2(wx, wz), 7, dt);
-    else if (this.state === 'work' && this.face) this.facing = dampAngle(this.facing, this.face, 6, dt);
+    if (this.state === 'work' && this.face != null) this.facing = dampAngle(this.facing, this.face, 6, dt);
+    else if (want > 0.1) this.facing = dampAngle(this.facing, Math.atan2(wx, wz), 7, dt);
     moveBody(this, dt, G.colliders);
     if (this.grounded && Math.abs(this.pos.y - this.visY) < 0.5) this.visY = damp(this.visY, this.pos.y, 18, dt); else this.visY = this.pos.y;
     this.root.position.set(this.pos.x, this.visY, this.pos.z);
@@ -236,7 +304,8 @@ export class Worker {
     const hs = Math.hypot(this.vel.x, this.vel.z);
     h.update(dt, {
       speed: hs, run: clamp((hs - 2) / 3, 0, 1), grounded: this.grounded, vy: this.vel.y,
-      work: this.state === 'work' && !this.emote ? this.anim : null, emote: this.emote, emoteT: this.emoteT,
+      work: (this.state === 'work' || this.state === 'plan') && !this.emote && !this.stepTo ? this.anim : null, emote: this.emote, emoteT: this.emoteT,
+      carry: this.carryN > 0,
       lookYaw: this.lookYaw, chat: this.bubble.visible,
     });
   }
@@ -247,6 +316,9 @@ export class Worker {
       this.state = 'work'; this.timer = rand(7, 16);
       const f = faceTarget(this.pos.x, this.pos.z);
       this.face = f ? Math.atan2(f[0] - this.pos.x, f[1] - this.pos.z) : this.facing;
+      // keep the pose clear of what is being worked on
+      this.stepTo = f ? standSpot(f[0], f[1], this.pos.x, this.pos.z, this.pos.y, STAND_OFF[this.anim] || 0.5) : null;
+      if (this.stepTo) this.stepTo.t = 0;
     } else {
       // chance to chat with a nearby idle colleague
       const o = G.npcs.find((n) => n !== this && (n.state === 'look' || n.state === 'idle') && !n.seated && !n.seq && n.pos.distanceTo(this.pos) < 5);

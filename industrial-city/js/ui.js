@@ -206,6 +206,7 @@ export const UI = {
     if (G.save.tools.scanner) for (const sj of missions.side) dot(sj.pos.x, sj.pos.z, 1.3, '#3ddc84');
     const pulse = 1.6 + Math.sin(G.t * 5) * 0.4;
     for (const mk of missions.markers) {
+      if (!mk.g.visible) continue;
       ctx.fillStyle = 'rgba(255,194,26,.25)'; ctx.beginPath(); ctx.arc(mk.g.position.x, mk.g.position.z, pulse * 1.8, 0, 7); ctx.fill();
       dot(mk.g.position.x, mk.g.position.z, 1.6, mk.slot && mk.slot.kind === 'drop' ? '#3ddc84' : mk.slot && mk.slot.kind === 'pickup' ? '#38e1ff' : '#ffc21a');
     }

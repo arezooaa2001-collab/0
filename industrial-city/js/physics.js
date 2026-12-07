@@ -62,14 +62,16 @@ function inside(c, x, z, m) {
   return Math.abs(lx) < c.hx + m && Math.abs(lz) < c.hz + m;
 }
 
+// the collider last found under a body (moving belts carry what stands on them)
+let groundCol = null;
 export function groundHeight(x, y, z, r, list = G.colliders, skipTag = null) {
-  let g = 0;
+  let g = 0; groundCol = null;
   for (let i = 0; i < list.length; i++) {
     const c = list[i];
     if (skipTag && c.tag === skipTag) continue;
     if (c.y1 <= g || c.y1 > y + STEP + 0.01) continue;
     if (Math.abs(x - c.x) > c.br + r || Math.abs(z - c.z) > c.br + r) continue;
-    if (inside(c, x, z, r * 0.45)) g = c.y1;
+    if (inside(c, x, z, r * 0.45)) { g = c.y1; groundCol = c; }
   }
   return g;
 }
@@ -77,7 +79,7 @@ export function groundHeight(x, y, z, r, list = G.colliders, skipTag = null) {
 function ground(body, list, skipTag) {
   const p = body.pos, v = body.vel;
   const g = groundHeight(p.x, p.y, p.z, body.r, list, skipTag);
-  body.groundY = g;
+  body.groundY = g; body.groundC = groundCol;
   if (p.y <= g) {
     if (v.y <= 0 || g - p.y < STEP) {
       if (!body.grounded && v.y < -2) body.landV = v.y;
@@ -130,6 +132,45 @@ export function rayCast(ox, oy, oz, dx, dy, dz, maxLen, list = G.colliders, skip
     if (tmin > 0.05 && tmin < best) best = tmin;
   }
   return best;
+}
+
+// horizontal distance from (x,z) to the nearest solid at body height (negative = inside one)
+export function clearance(x, y, z, list = G.colliders, maxD = 3) {
+  let best = maxD;
+  for (let i = 0; i < list.length; i++) {
+    const c = list[i];
+    if (c.y1 <= y + STEP || c.y0 >= y + 1.75) continue;
+    const dx = x - c.x, dz = z - c.z;
+    if (Math.abs(dx) > c.br + best || Math.abs(dz) > c.br + best) continue;
+    let d;
+    if (c.t === 1) d = Math.hypot(dx, dz) - c.r;
+    else {
+      const lx = dx * c.c - dz * c.s, lz = dx * c.s + dz * c.c;
+      const ex = Math.abs(lx) - c.hx, ez = Math.abs(lz) - c.hz;
+      d = ex > 0 || ez > 0 ? Math.hypot(Math.max(ex, 0), Math.max(ez, 0)) : Math.max(ex, ez);
+    }
+    if (d < best) best = d;
+  }
+  return best;
+}
+// how far a worker must stand from what they work on so the pose (leaning, crouching) stays clear of it
+export const STAND_OFF = { weld: 0.8, crouch: 0.78, sample: 0.78, clean: 0.64, spray: 0.62, hammer: 0.64, wrench: 0.56, drill: 0.56, valve: 0.56, panel: 0.5, type: 0.5, inspect: 0.46 };
+// a standing spot looking at (lx,lz), on the side of (px,pz), with the needed clearance; null if (px,pz) is fine
+export function standSpot(lx, lz, px, pz, y, need, list = G.colliders) {
+  if (clearance(px, y, pz, list) >= need - 0.02) return null;
+  let dx = px - lx, dz = pz - lz;
+  const d = Math.hypot(dx, dz);
+  if (d < 0.05) return null;
+  dx /= d; dz /= d;
+  // walk outward from the target along the line through the worker, then try small side angles
+  for (const turn of [0, 0.35, -0.35, 0.7, -0.7]) {
+    const c = Math.cos(turn), s = Math.sin(turn), ux = dx * c - dz * s, uz = dx * s + dz * c;
+    for (let k = Math.max(0, d - 0.6); k < d + 1.4; k += 0.04) {
+      const x = lx + ux * k, z = lz + uz * k;
+      if (clearance(x, y, z, list) >= need) return { x, z };
+    }
+  }
+  return null;
 }
 
 // is the point free of colliders (used to place things)

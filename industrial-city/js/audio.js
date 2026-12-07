@@ -1,3 +1,4 @@
+import { G } from './core.js';
 // Fully synthesised sound: no audio files.
 let ctx = null, master = null, noiseBuf = null, amb = null, engine = null, workLoop = null;
 let enabled = true;
@@ -52,17 +53,21 @@ export const Audio = {
       case 'big': [392, 523, 659, 784, 1047, 1319].forEach((f, i) => { tone(f, 0.6, 'triangle', 0.09, i * 0.11); tone(f * 2, 0.4, 'sine', 0.03, i * 0.11); }); break;
       case 'click': tone(1500, 0.04, 'square', 0.03); break;
       case 'deny': tone(220, 0.15, 'square', 0.06); tone(180, 0.2, 'square', 0.06, 0.12); break;
-      case 'door': noise(0.8, 'highpass', 2500, 0.5, 0.18, 0, 0.02); tone(120, 0.2, 'sine', 0.15, 0.6); break;
-      case 'horn': tone(330, 0.55, 'sawtooth', 0.06); tone(415, 0.55, 'sawtooth', 0.06); break;
+      case 'door': noise(0.8, 'highpass', 2500, 0.5, 0.18 * k, 0, 0.02); tone(120, 0.2, 'sine', 0.15 * k, 0.6); break;
+      case 'horn': tone(330, 0.55, 'sawtooth', 0.06 * k); tone(415, 0.55, 'sawtooth', 0.06 * k); break;
+      case 'toot': tone(520, 0.14, 'square', 0.04 * k); tone(520, 0.14, 'square', 0.04 * k, 0.2); break;
+      case 'reverse': tone(1180, 0.22, 'square', 0.03 * k); break;
+      case 'hydraulic': noise(0.5, 'bandpass', 900, 3, 0.05 * k, 0, 0.08, 0.7); tone(140, 0.45, 'sawtooth', 0.012 * k, 0, 30); break;
+      case 'press': tone(90, 0.25, 'sine', 0.2 * k, 0, -40); noise(0.12, 'lowpass', 500, 1, 0.12 * k); break;
       case 'clank': [0, 1].forEach((i) => { tone(700 + Math.random() * 300, 0.25, 'triangle', 0.05, i * 0.02); tone(1650 + Math.random() * 400, 0.18, 'sine', 0.03, i * 0.02); }); noise(0.05, 'highpass', 3000, 1, 0.05); break;
       case 'ratchet': for (let i = 0; i < 3; i++) noise(0.025, 'highpass', 4000, 2, 0.08, i * 0.05); break;
-      case 'beep': tone(1400, 0.07, 'square', 0.04); break;
+      case 'beep': tone(1400, 0.07, 'square', 0.04 * k); break;
       case 'hiss': noise(0.6, 'highpass', 3500, 0.7, 0.07, 0, 0.1); break;
       case 'spray': noise(0.5, 'bandpass', 1500, 0.6, 0.12, 0, 0.05); break;
       case 'weld': for (let i = 0; i < 5; i++) noise(0.03, 'highpass', 5000, 1, 0.07, Math.random() * 0.3); break;
       case 'splash': noise(0.5, 'lowpass', 1200, 0.5, 0.1); break;
       case 'pickup': tone(500, 0.08, 'sine', 0.1, 0, 300); break;
-      case 'drop': tone(300, 0.1, 'sine', 0.12, 0, -150); noise(0.08, 'lowpass', 600, 1, 0.12); break;
+      case 'drop': tone(300, 0.1, 'sine', 0.12 * k, 0, -150); noise(0.08, 'lowpass', 600, 1, 0.12 * k); break;
       case 'sit': noise(0.25, 'lowpass', 500, 1, 0.1, 0, 0.05); break;
       case 'chat': for (let i = 0; i < 4; i++) tone(260 + Math.random() * 260, 0.07, 'square', 0.018, i * 0.08); break;
       case 'buy': tone(660, 0.1, 'square', 0.05); tone(990, 0.2, 'square', 0.05, 0.08); noise(0.2, 'highpass', 4000, 1, 0.04, 0.05); break;
@@ -88,6 +93,12 @@ export const Audio = {
     if (kind === 'fuel') { hum(45, 'sine', 0.035); band(250, 0.8, 0.05); }
     if (kind === 'city') { band(500, 0.3, 0.06); hum(70, 'sine', 0.015); }
     amb = { g, nodes };
+  },
+  // a sound from a place in the world: quieter with distance, silent when far
+  near(name, x, z, range = 28) {
+    const p = G.player; if (!p) return;
+    const d = Math.hypot(p.pos.x - x, p.pos.z - z); if (d > range) return;
+    const k = 1 - d / range; this.play(name, k * k);
   },
   engine(on, level = 0) {
     if (!ctx) return;

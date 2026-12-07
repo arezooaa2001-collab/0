@@ -39,12 +39,14 @@ export class ZoneCtx {
     let tries = 0;
     while (spots.length < 40 && tries++ < 900) {
       const x = rand(-HALF + 6, HALF - 6), z = rand(-46, HALF - 6);
+      if ((this.noSpots || []).some((r) => x > r[0] && x < r[2] && z > r[1] && z < r[3])) continue;
       if (isFree(x, z, 1.4)) spots.push([x, z]);
     }
     this.freeSpots = spots;
   }
   dispose() {
     this.group.traverse((o) => {
+      if (o.isSkinnedMesh && o.skeleton) o.skeleton.dispose();
       if (o.isMesh || o.isSprite) {
         if (o.geometry && !o.geometry.userData.shared) o.geometry.dispose();
         const mats = Array.isArray(o.material) ? o.material : [o.material];
@@ -114,9 +116,15 @@ export function baseZone(K, cfg) {
   box(B, M.concreteDark, 2 * HALF - 2, 0.16, 2.6, 0, 0, -48.8, 0, { cast: false });
   // avenue north
   road(K, 0, -50, 0, HALF - 2, 8, { center: true });
-  // fence with gates for the transit road
+  // fence with gates for the transit road (and, for some zones, a gate for trucks in the north)
   fence(B, -HALF, -HALF, HALF, -HALF);
-  fence(B, -HALF, HALF, HALF, HALF);
+  if (cfg.northGate) {
+    fence(B, -HALF, HALF, -5.5, HALF); fence(B, 5.5, HALF, HALF, HALF);
+    for (const gx of [-5.5, 5.5]) { box(B, paint(0xf2b705, 0.5, 0.2), 0.5, 3, 0.5, gx, 0, HALF, 0, { col: true }); box(B, M.hazard, 0.52, 0.5, 0.52, gx, 2.6, HALF); }
+    box(B, M.darkSteel, 11.5, 0.4, 0.4, 0, 5.2, HALF); for (const gx of [-5.5, 5.5]) box(B, M.darkSteel, 0.3, 2.3, 0.3, gx, 3.0, HALF);
+    road(K, 0, HALF - 2, 0, 160, 8, { center: true, curb: false });
+    K.noTrees = (x, z) => Math.abs(x) < 9 && z > HALF - 12;
+  } else fence(B, -HALF, HALF, HALF, HALF);
   fence(B, -HALF, -HALF, -HALF, -61); fence(B, -HALF, -47, -HALF, HALF);
   fence(B, HALF, -HALF, HALF, -61); fence(B, HALF, -47, HALF, HALF);
   for (const gx of [-HALF, HALF]) for (const gz of [-61, -47]) { box(B, paint(0xf2b705, 0.5, 0.2), 0.5, 3, 0.5, gx, 0, gz, 0, { col: true }); box(B, M.hazard, 0.52, 0.5, 0.52, gx, 2.6, gz); }
@@ -166,6 +174,7 @@ export function outerTrees(K, n = 40, treeFn) {
     const a = rand(0, PI * 2), r = rand(80, 140);
     const x = Math.cos(a) * r, z = Math.sin(a) * r;
     if (Math.abs(z - ROAD_Z) < 10) continue;
+    if (K.noTrees && K.noTrees(x, z)) continue;
     treeFn(K.B, x, z, rand(0.9, 1.6));
   }
 }
@@ -190,23 +199,6 @@ export function labelledTank(K, x, z, r, h, label, color, sub, bodyMat = M.white
     const a0 = (i / segs) * PI * 2, a1 = ((i + 1) / segs) * PI * 2;
     pipe(B, M.steel, x + Math.cos(a0) * r * 0.97, h + 1.5, z + Math.sin(a0) * r * 0.97, x + Math.cos(a1) * r * 0.97, h + 1.5, z + Math.sin(a1) * r * 0.97, 0.03, 4, { cast: false });
   }
-}
-
-// a simple parked/driving car model (batched when static)
-export function carParts(B, x, z, ry, color, y = 0) {
-  const c = Math.cos(ry), s = Math.sin(ry);
-  const P = (lx, lz) => [x + lx * c + lz * s, z - lx * s + lz * c];
-  const body = paint(color, 0.3, 0.6);
-  let p = P(0, 0);
-  box(B, body, 1.8, 0.65, 4.3, p[0], y + 0.35, p[1], ry, { col: true });
-  p = P(0, -0.2); box(B, body, 1.6, 0.55, 2.3, p[0], y + 1.0, p[1], ry);
-  p = P(0, -0.2); box(B, M.glassDark, 1.62, 0.42, 2.0, p[0], y + 1.05, p[1], ry);
-  for (const lx of [-0.82, 0.82]) for (const lz of [-1.35, 1.35]) {
-    const q = P(lx, lz);
-    B.add(GEO.cyl(14), M.rubberBlack, q[0], y + 0.34, q[1], 0, ry, PI / 2, 0.34, 0.24, 0.34);
-  }
-  p = P(0, 2.16); box(B, M.lamp, 1.4, 0.12, 0.04, p[0], y + 0.62, p[1], ry, { cast: false });
-  p = P(0, -2.16); box(B, M.redLight, 1.4, 0.1, 0.04, p[0], y + 0.66, p[1], ry, { cast: false });
 }
 
 export function treeRow(K, treeFn, x0, z0, x1, z1, n) {

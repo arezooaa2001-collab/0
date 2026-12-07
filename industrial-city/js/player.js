@@ -1,6 +1,6 @@
 import { THREE, G, clamp, damp, dampAngle, angDiff, smooth, lerp, PI } from './core.js';
 import { Humanoid } from './character.js';
-import { moveBody, GRAVITY } from './physics.js';
+import { moveBody, GRAVITY, standSpot, STAND_OFF } from './physics.js';
 import { Audio } from './audio.js';
 import { emit } from './particles.js';
 
@@ -57,6 +57,10 @@ export class Player {
     if (this.busy || this.action) return;
     this.work = { target, t: 0, dur, anim };
     this.emote = null; this.vel.x = this.vel.z = 0;
+    // step back (or in) to a spot where the work pose does not go through the thing being worked on
+    const L = target.look || target.pos;
+    const spot = standSpot(L.x, L.z, this.pos.x, this.pos.z, this.pos.y, STAND_OFF[anim] || 0.5);
+    if (spot) this.work.approach = { x: spot.x, z: spot.z, t: 0 };
     Audio.work(anim);
   }
   endFlip() {
@@ -138,7 +142,16 @@ export class Player {
       }
     }
     // ---------- velocity & facing ----------
-    if (this.work) { tx = 0; tz = 0; }
+    if (this.work) {
+      tx = 0; tz = 0;
+      const ap = this.work.approach;
+      if (ap) {
+        ap.t += dt;
+        const ax = ap.x - this.pos.x, az = ap.z - this.pos.z, ad = Math.hypot(ax, az);
+        if (ad < 0.03 || ap.t > 1.4) this.work.approach = null;
+        else { const sp = Math.min(1.6, ad * 6 + 0.25); tx = (ax / ad) * sp; tz = (az / ad) * sp; lam = 16; }
+      }
+    }
     this.vel.x = damp(this.vel.x, tx, lam, dt); this.vel.z = damp(this.vel.z, tz, lam, dt);
     const prevFacing = this.facing;
     if (this.work) {
@@ -149,6 +162,9 @@ export class Player {
     // ---------- physics ----------
     const wasG = this.grounded;
     this.landV = 0;
+    // standing on something that moves (a running conveyor, a box riding it)
+    const gc = this.grounded ? this.groundC : null;
+    if (gc && (gc.vx || gc.vz) && G.colliders.includes(gc)) { this.pos.x += (gc.vx || 0) * dt; this.pos.z += (gc.vz || 0) * dt; }
     moveBody(this, dt, G.colliders, this.inVehicleSkip);
     if (this.pos.y < -20) { this.pos.set(G.zone.spawn.x, 0, G.zone.spawn.z); this.vel.set(0, 0, 0); }
     if (!wasG && this.grounded) {
@@ -166,7 +182,7 @@ export class Player {
       const W = this.work, tool = G.save.tools;
       let mul = 1 + 0.2 * (tool.wrench || 0);
       if ((tool.drill || 0) && (W.anim === 'wrench' || W.anim === 'drill')) mul *= 1.8;
-      W.t += dt * mul;
+      if (!W.approach) W.t += dt * mul;
       W.target.busyWork = true;
       h.B.handR.getWorldPosition(_w);
       if (W.anim === 'weld' && Math.random() < 0.6) emit.weld(_w.x, _w.y, _w.z);
@@ -188,7 +204,7 @@ export class Player {
     const runBlend = clamp((hs - WALK * m.speed) / ((RUN - WALK) * m.speed), 0, 1);
     h.update(dt, {
       speed: hs, run: runBlend, grounded: this.grounded || (A && !A.launched), vy: this.vel.y,
-      flip: flipInfo, carry: this.carry.n > 0, work: this.work ? this.work.anim : null,
+      flip: flipInfo, carry: this.carry.n > 0, work: this.work && !this.work.approach ? this.work.anim : null,
       emote: this.emote, landed: this.landed, turn: this.turnRate,
     });
     this.landed = 0;

@@ -2,8 +2,12 @@ import { THREE, G, rand, randi, pick, PI, clamp } from './core.js';
 import { M, paint, flat, nightEmissive } from './materials.js';
 import { T, tankLabel } from './textures.js';
 import { box, boxR, cyl, cone, sphere, pipe, pipeLine, railing, stairs, platform, pylon, cable, tree, crate, pallet, barrel, container, fence, lamp, addGlow, colBox, colCyl, GEO, building } from './build.js';
-import { ZoneCtx, ownMat, road, pave, signBoard, baseZone, labelledTank, carParts, treeRow, flagPole, outerTrees, facadeBuilding, HALF } from './zonekit.js';
+import { ZoneCtx, ownMat, road, pave, signBoard, baseZone, labelledTank, treeRow, flagPole, outerTrees, facadeBuilding, HALF } from './zonekit.js';
+import { parkedCar, trafficCar, Route, staticSteer } from './cars.js';
+import { Kit, truckCabKit } from './kit.js';
+import { Humanoid, randomLook } from './character.js';
 import { addEmitter, emit } from './particles.js';
+import { factory, BELT } from './factory.js';
 
 export const ZONES = [
   { id: 'industrial', name: 'صنعت‌شهر مرکزی', short: 'صنعت‌شهر', color: '#ff7a00', desc: 'انبار، کانتینر، کارخانه و کارگاه ساختمانی' },
@@ -28,7 +32,7 @@ const sparkFx = (s, x, y, z) => { s.em = addEmitter(() => emit.sparks(x, y, z, 5
 // ===================================================== industrial
 function industrial(K) {
   const B = K.B;
-  baseZone(K, { title: 'صنعت‌شهر مرکزی', sub: 'منطقه ویژه صنعتی', ground: M.concrete, backdrop: 'city', signBg: '#8a3a00' });
+  baseZone(K, { title: 'صنعت‌شهر مرکزی', sub: 'منطقه ویژه صنعتی', ground: M.concrete, backdrop: 'city', signBg: '#8a3a00', northGate: true });
   road(K, -HALF + 2, 10, HALF - 2, 10, 8);
   // ---- warehouse ----
   const wx = -36, wz = -24, ww = 40, wd = 20, wh = 10;
@@ -50,13 +54,9 @@ function industrial(K) {
   for (let i = 0; i < 8; i++) box(B, M.rubberBlack, 0.3, 0.5, 0.25, wx - 18 + i * 5, 0.5, wz + wd / 2 + 3.1);
   stairs(B, -14.2, -12.5, -PI / 2, 1.6, 1.2);
   signBoard(K, ['انبار مرکزی', 'سکوی بارگیری'], wx, wz + wd / 2 + 0.2, 0, 6, 1.6, { bg: '#1d4ea8', y: 7.4 });
-  // pallets with crates = carry source
+  // stacked crates by the dock (stock)
   for (let i = 0; i < 4; i++) { pallet(B, -46 + i * 1.6, -7.2); for (let k = 0; k < 2; k++) crate(B, -46 + i * 1.6, 0.14 + k * 0.6, -7.2, 0.6); }
   colBox(-43.6, -7.2, 3.2, 0.6, 0, 1.4);
-  K.slot('crateSrc', -43.6, -5.6, -43.6, -7.2, { kind: 'pickup', item: 'box', label: 'برداشتن جعبه', radius: 2.6 });
-  // delivery truck with open trailer
-  truck(K, -38, 2.2, PI / 2, 0xe8e2d0);
-  K.slot('crateDst', -31.6, 2.2, -33.4, 2.2, { kind: 'drop', label: 'گذاشتن در کامیون', radius: 2.4 });
   // ---- admin office ----
   facadeBuilding(K, -24, -42, 14, 7, 7.2, 11, '#d6d0c4', { ac: 2 });
   signBoard(K, ['دفتر سرکارگر'], -24, -38.4, 0, 4, 1.0, { bg: '#2d3a48', y: 3.3 });
@@ -81,33 +81,10 @@ function industrial(K) {
   K.slot('container', 63.9, -10.5, 63.1, -10.5, { kind: 'inspect', anim: 'inspect', dur: 2.2, label: 'بازرسی پلمب' });
   // gantry crane moving over the yard
   gantry(K);
-  forklift(K, [[-54, -3.2], [-20, -3.2], [-20, -1.4], [-54, -1.4]], 2.2);
-  forklift(K, [[16, -25.3], [62, -25.3], [62, -25.2], [16, -25.2]], 2.6);
-  // ---- factory ----
-  const fx = -40, fz = 40;
-  box(B, M.brick, 36, 12, 22, fx, 0, fz, 0, { col: true });
-  for (let i = 0; i < 6; i++) boxR(B, M.sheetGrey, 6.2, 0.2, 7.5, fx - 15 + i * 6, 13.6, fz, 0.6, 0, 0);
-  for (let i = 0; i < 6; i++) boxR(B, M.glass, 6.0, 0.1, 3.4, fx - 15 + i * 6, 13.7, fz - 4.1, -0.9, 0, 0, { cast: false });
-  box(B, M.concreteDark, 36.4, 0.6, 22.4, fx, 12, fz);
-  for (const cx of [-50, -43]) {
-    for (let s = 0; s < 6; s++) cyl(B, s % 2 ? M.white : paint(0xb3261e, 0.6, 0.1), 1.3 - s * 0.05, 5, cx, 12 + s * 5, fz + 8, 20);
-    colCyl(cx, fz + 8, 1.4, 0, 42);
-    addEmitter((x, y, z) => emit.smoke(x, y, z, 2.2), 3.5, cx, 42.5, fz + 8);
-  }
-  for (let i = 0; i < 5; i++) box(B, M.sheetGrey, 3, 4.5, 0.15, fx - 12 + i * 6, 0, fz - 11.05);
+  // ---- box factory: hall, machine, conveyor, pallets, forklift, delivery truck, crew ----
+  factory(K);
+  for (const x of [-19, -14, -10.5]) K.slot('conveyor', x, BELT.z + 1.9, x, BELT.z, { anim: 'wrench', dur: 3.2, label: 'تعمیر غلتک', ly: 1.0, on: (s) => { K.convOn = false; sparkFx(s, x, 0.9, BELT.z + 0.5); }, off: (s) => { s.offFx && s.offFx(); K.convOn = !K.slots.conveyor.some((q) => q.active); } });
   pipeLine(B, paint(0x9aa1a8, 0.4, 0.7), [[-22, 8, 46], [-16, 8, 46], [-16, 0.3, 46]], 0.35, 12);
-  // conveyor line from the factory
-  const conv = { y: 1.15 };
-  box(B, M.darkSteel, 16, 0.25, 1.4, -14, conv.y - 0.25, 32);
-  for (let x = -21.5; x <= -6.5; x += 2.5) { pipe(B, M.darkSteel, x, 0, 31.5, x, conv.y - 0.2, 31.5, 0.06, 6); pipe(B, M.darkSteel, x, 0, 32.5, x, conv.y - 0.2, 32.5, 0.06, 6); }
-  colBox(-14, 32, 8, 0.8, 0, conv.y + 0.2);
-  const beltTex = T.rubber.clone(); beltTex.needsUpdate = true; beltTex.repeat.set(12, 1);
-  const belt = K.mesh(new THREE.PlaneGeometry(16, 1.1), ownMat(new THREE.MeshStandardMaterial({ map: beltTex, roughness: 0.8, color: 0x666a70 })), -14, conv.y + 0.01, 32, -PI / 2, 0, 0);
-  const boxes = [];
-  for (let i = 0; i < 6; i++) { const b = K.mesh(new THREE.BoxGeometry(0.6, 0.45, 0.6), M.cardboard, -21 + i * 2.6, conv.y + 0.25, 32); boxes.push(b); }
-  K.convOn = true;
-  K.anim.push((dt) => { if (!K.convOn) return; beltTex.offset.x -= dt * 0.12 * 12 / 16; for (const b of boxes) { b.position.x += dt * 1.2; if (b.position.x > -6.4) b.position.x = -21.6; } });
-  for (const x of [-19, -14, -9]) K.slot('conveyor', x, 30.2, x, 32, { anim: 'wrench', dur: 3.2, label: 'تعمیر غلتک', on: (s) => { K.convOn = false; sparkFx(s, x, 1.3, 32); }, off: (s) => { s.offFx && s.offFx(); K.convOn = !K.slots.conveyor.some((q) => q.active); } });
   // silos
   for (const [x, z] of [[-60, 18], [-54, 18]]) { cyl(B, M.steel, 2.4, 14, x, 4, z, 24, { col: true }); cone(B, M.steel, 2.4, 0.3, 2, x, 18, z, 24); cone(B, M.steel, 0.4, 2.4, 2.2, x, 1.8, z, 24); for (let a = 0; a < 4; a++) pipe(B, M.darkSteel, x + Math.cos(a * 1.57 + 0.78) * 2.2, 0, z + Math.sin(a * 1.57 + 0.78) * 2.2, x + Math.cos(a * 1.57 + 0.78) * 2.2, 4.2, z + Math.sin(a * 1.57 + 0.78) * 2.2, 0.15, 6); colCyl(x, z, 2.4, 0, 4); }
   // ---- construction site ----
@@ -124,23 +101,23 @@ function industrial(K) {
   for (const [x, z] of [[22, 30], [38, 46], [46, 30], [30, 46]]) K.slot('weld', x + (x < 34 ? -1.2 : 1.2), z + (z < 38 ? -1.1 : 1.1), x, z, { anim: 'weld', dur: 3.6, label: 'جوشکاری اتصال', ly: 0.4 });
   towerCrane(K, 56, 56);
   // parked cars + trees
-  for (let i = 0; i < 4; i++) carParts(B, 10.5, -42 + i * 5.5, 0, [0xd0d4d8, 0x203a5c, 0x9c1f1f, 0x2b2b2b][i]);
+  for (let i = 0; i < 4; i++) parkedCar(B, 10.5, -42 + i * 5.5, 0, [0xd0d4d8, 0x203a5c, 0x9c1f1f, 0x2b2b2b][i]);
   outerTrees(K, 50, tree);
   flagPole(K, -12, -44, 0x239f40);
   K.missions = [
-    { title: 'بارگیری کامیون', desc: 'جعبه‌ها را از کنار سکوی انبار بردار و داخل تریلی کامیون بگذار.', kind: 'carry', src: 'crateSrc', dst: 'crateDst', count: 6, reward: 380 },
-    { title: 'تعمیر نوار نقاله', desc: 'غلتک‌های خراب نوار نقاله کارخانه جرقه می‌زنند. با آچار درستشان کن.', kind: 'work', tag: 'conveyor', count: 3, reward: 330 },
+    { title: 'بارگیری کامیون', desc: 'کارتن‌های تولید کارخانه را از پالت‌های کنار کامیون بردار، از رمپ بالا ببر و داخل کامیون بچین.', kind: 'carry', src: 'loadSrc', dst: 'loadDst', count: 6, reward: 380 },
+    { title: 'تعمیر نوار نقاله', desc: 'غلتک‌های خراب نوار نقاله کارخانه جرقه می‌زنند و نوار ایستاده. با آچار درستشان کن.', kind: 'work', tag: 'conveyor', count: 3, reward: 330 },
     { title: 'بازرسی پلمب کانتینرها', desc: 'پلمب کانتینرهای علامت‌دار را چک کن. بعضی روی کانتینرها هستند: بپر یا از پله برو بالا.', kind: 'work', tag: 'container', count: 4, reward: 360 },
     { title: 'جوشکاری اسکلت فلزی', desc: 'اتصالات پای ستون‌های کارگاه ساختمانی را جوش بده.', kind: 'work', tag: 'weld', count: 3, reward: 400 },
   ];
   K.npcJobs = [
     { title: 'چیدمان پالت‌ها', spots: [[-50, -6, 'crouch'], [-26, -6, 'crouch'], [-46, -8.5, 'crouch']] },
-    { title: 'بازرسی کانتینرها', spots: [[36.8, -28, 'inspect'], [49, -16.3, 'inspect'], [38, -10, 'inspect']] },
+    { title: 'بازرسی کانتینرها', spots: [[36.8, -28, 'inspect'], [49, -14.6, 'inspect'], [38, -10, 'inspect']] },
     { title: 'سرویس دودکش کارخانه', spots: [[-47, 53, 'wrench'], [-20.5, 44, 'panel']] },
     { title: 'اندازه‌گیری اسکلت', spots: [[26, 28.5, 'inspect'], [42, 28.5, 'inspect'], [48, 40, 'inspect']] },
     { title: 'نظافت سکوی بارگیری', spots: [[-50, -10.2, 'clean'], [-30, -10.2, 'clean']] },
     { title: 'تعمیر قفسه‌های انبار', spots: [[-56, -8.5, 'hammer'], [-20, -8.5, 'hammer']] },
-    { title: 'کنترل کیفیت محموله', spots: [[-32, 4.6, 'inspect'], [-12, -2, 'inspect']] },
+    { title: 'کنترل کیفیت محموله', spots: [[-33, 16.5, 'inspect'], [-12, -5.5, 'inspect']] },
     { title: 'روغن‌کاری جرثقیل', spots: [[12.5, -42, 'wrench'], [12.5, -8, 'wrench']] },
   ];
 }
@@ -149,6 +126,26 @@ const sheetCache = new Map();
 function colourSheet(hex) { if (!sheetCache.has(hex)) { const m = M.sheetGrey.clone(); m.color.setHex(hex); m.userData.tile = M.sheetGrey.userData.tile; sheetCache.set(hex, m); } return sheetCache.get(hex); }
 function shuffleArr(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
 
+// a driver sitting at the wheel of a parked vehicle, glancing around now and then
+function seatedDriver(K, x, y, z, ry, look) {
+  const h = new Humanoid(Object.assign(randomLook(), { helmet: '#f4f4f0' }, look || {}));
+  h.root.position.set(x, y, z); h.root.rotation.y = ry; K.add(h.root);
+  const ph = Math.random() * 9;
+  K.anim.push((dt, t) => h.update(dt, { sit: 1, drive: true, grounded: true, lookYaw: Math.sin(t * 0.23 + ph) * 0.7 }));
+  return h;
+}
+// glazed truck cab (seats, dashboard, steering wheel, gear lever, pedals) baked into the zone;
+// kz0..kz1 run along the cab's own forward axis, (x, z, ry) place the cab's origin in the world
+function parkedCab(K, x, z, ry, color, kz0, kz1, driver = true) {
+  const k = new Kit(), cab = truckCabKit(k, color, kz0, kz1);
+  staticSteer(k, cab.steer);
+  k.toBatch(K.B, x, 0, z, ry);
+  if (driver) {
+    const c = Math.cos(ry), s = Math.sin(ry), d = cab.driver;
+    seatedDriver(K, x + d.x * c + d.z * s, d.y, z - d.x * s + d.z * c, ry);
+  }
+}
+
 function truck(K, x, z, ry, color) {
   const B = K.B, c = Math.cos(ry), s = Math.sin(ry);
   const P = (lx, lz) => [x + lx * c + lz * s, z - lx * s + lz * c];
@@ -156,12 +153,42 @@ function truck(K, x, z, ry, color) {
   box(B, paint(color, 0.5, 0.3), 2.5, 2.7, 9, p[0], 1.2, p[1], ry, { col: true });
   box(B, M.darkSteel, 2.2, 0.3, 11, ...[P(0, -1)[0]], 0.8, P(0, -1)[1], ry);
   p = P(0, 4.55); box(B, M.darkSteel, 2.52, 2.72, 0.05, p[0], 1.19, p[1], ry);
-  p = P(0, -6.2); box(B, paint(0x2a5ea8, 0.35, 0.5), 2.5, 2.4, 2.4, p[0], 0.9, p[1], ry, { col: true });
-  p = P(0, -7.45); box(B, M.glassDark, 2.2, 1.0, 0.06, p[0], 2.0, p[1], ry);
-  for (const lz of [-6.2, -2.6, 2.4, 3.8]) for (const lx of [-1.05, 1.05]) { const q = P(lx, lz); B.add(GEO.cyl(14), M.rubberBlack, q[0], 0.5, q[1], 0, ry, PI / 2, 0.5, 0.35, 0.5); }
+  // cab at the -Z end, facing away from the open back
+  parkedCab(K, x, z, ry + PI, 0x2a5ea8, 4.85, 7.4);
+  p = P(0, -6.12); colBox(p[0], p[1], 1.25, 1.27, 0, 3.15, ry);
+  for (const lz of [-6.2, -2.6, 2.4, 3.8]) for (const lx of [-1.05, 1.05]) { const q = P(lx, lz); B.add(GEO.cyl(14), M.rubberBlack, q[0], 0.5, q[1], 0, ry, PI / 2, 0.5, 0.35, 0.5); B.add(GEO.cyl(12), M.chrome, q[0], 0.5, q[1], 0, ry, PI / 2, 0.3, 0.36, 0.3); }
   // open back: pallets inside, as the drop zone
   p = P(0, 4.6);
   K.truckBack = p;
+}
+
+// crane operator's cab: glass on every side and in the floor, a seat, joystick consoles and the operator
+function operatorCab(K, parent, x, y, z, w, h, d, frame, yaw) {
+  const g = new THREE.Group(); g.name = 'opCab'; g.position.set(x, y, z); parent.add(g);
+  const k = new Kit(), hw = w / 2, hd = d / 2, glass = M.carGlass, dark = paint(0x30353c, 0.6, 0.3);
+  k.box(dark, w, 0.08, d, 0, -h / 2 + 0.04, 0);
+  k.box(frame, w + 0.1, 0.12, d + 0.1, 0, h / 2 + 0.06, 0);
+  for (const sx of [1, -1]) for (const sz of [1, -1]) k.box(frame, 0.07, h, 0.07, sx * hw, 0, sz * hd);
+  for (const sz of [1, -1]) { k.box(glass, w - 0.08, h - 0.1, 0.015, 0, 0, sz * hd, 0, 0, 0, false); k.box(frame, w, 0.06, 0.06, 0, -h / 2 + 0.45, sz * hd); }
+  for (const sx of [1, -1]) k.box(glass, 0.015, h - 0.1, d - 0.08, sx * hw, 0, 0, 0, 0, 0, false);
+  const fy = -h / 2 + 0.08, c = Math.cos(yaw), s = Math.sin(yaw);
+  const L = (lx, lz) => [lx * c + lz * s, -lx * s + lz * c];
+  // seat with two side consoles and joysticks
+  const st = L(0, -0.15);
+  k.box(dark, 0.3, 0.35, 0.3, st[0], fy + 0.175, st[1]);
+  k.box(M.seatDark, 0.5, 0.12, 0.5, st[0], fy + 0.41, st[1], 0, yaw, 0);
+  const bk = L(0, -0.44); k.box(M.seatDark, 0.5, 0.7, 0.12, bk[0], fy + 0.82, bk[1], 0, yaw, 0);
+  for (const sx of [1, -1]) {
+    const q = L(sx * 0.42, 0.0); k.box(dark, 0.22, 0.55, 0.5, q[0], fy + 0.28, q[1], 0, yaw, 0);
+    const j = L(sx * 0.42, 0.08); k.rod(M.black, j[0], fy + 0.55, j[1], j[0], fy + 0.75, j[1], 0.015, 6); k.sph(M.redLight, 0.03, j[0], fy + 0.76, j[1]);
+  }
+  const sc = L(0, hd - 0.2); k.box(M.screen, 0.4, 0.25, 0.03, sc[0], fy + 0.95, sc[1], 0, yaw, 0, false);
+  k.toGroup(g);
+  const op = new Humanoid(Object.assign(randomLook(), { helmet: '#f4f4f0' }));
+  const r = L(0, 0.15); op.root.position.set(r[0], fy, r[1]); op.root.rotation.y = yaw; g.add(op.root);
+  const ph = Math.random() * 9;
+  K.anim.push((dt, t) => op.update(dt, { sit: 1, drive: true, grounded: true, lookYaw: Math.sin(t * 0.3 + ph) * 0.5 }));
+  return g;
 }
 
 function gantry(K) {
@@ -172,7 +199,7 @@ function gantry(K) {
   for (const lz of [-44, -7]) mk(new THREE.BoxGeometry(6.8, 0.8, 0.8), legMat, 0, 16.2, lz);
   for (const lx of [-3, 3]) mk(new THREE.BoxGeometry(0.9, 1.2, 38), legMat, lx, 16.8, -25.5);
   const trolley = mk(new THREE.BoxGeometry(5, 1.5, 3), paint(0x333a42, 0.5, 0.5), 0, 18, -25);
-  const cab = mk(new THREE.BoxGeometry(1.6, 1.6, 1.8), M.glassDark, 2.2, 16, -25);
+  const cab = operatorCab(K, g, 2.2, 16, -25, 1.6, 1.7, 1.8, paint(0x333a42, 0.5, 0.5), -PI / 2);
   const rope = mk(new THREE.CylinderGeometry(0.04, 0.04, 1, 6), M.black, 0, 12, -25);
   const spreader = mk(new THREE.BoxGeometry(2.6, 0.4, 6.2), legMat, 0, 8, -25);
   const legs = [];
@@ -190,34 +217,6 @@ function gantry(K) {
   });
 }
 
-function forklift(K, path, speed) {
-  const g = new THREE.Group(); K.add(g);
-  const y = paint(0xf2b705, 0.45, 0.3);
-  const add = (geo, mat, x, yy, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, yy, z); m.castShadow = true; g.add(m); return m; };
-  add(new THREE.BoxGeometry(1.2, 0.8, 2.2), y, 0, 0.75, 0);
-  add(new THREE.BoxGeometry(1.1, 0.1, 1.2), M.black, 0, 2.2, -0.3);
-  for (const x of [-0.5, 0.5]) for (const z of [-0.8, 0.4]) add(new THREE.BoxGeometry(0.06, 1.5, 0.06), M.black, x, 1.5, z);
-  add(new THREE.BoxGeometry(0.3, 0.5, 0.6), M.black, 0, 1.4, -0.4);
-  for (const x of [-0.35, 0.35]) add(new THREE.BoxGeometry(0.1, 2.6, 0.12), M.darkSteel, x, 1.4, 1.2);
-  for (const x of [-0.3, 0.3]) add(new THREE.BoxGeometry(0.12, 0.06, 1.1), M.steel, x, 0.25, 1.75);
-  const load = add(new THREE.BoxGeometry(1.0, 0.8, 1.0), M.cardboard, 0, 0.7, 1.75);
-  for (const x of [-0.62, 0.62]) for (const z of [-0.7, 0.7]) { const w = add(new THREE.CylinderGeometry(0.3, 0.3, 0.25, 12), M.rubberBlack, x, 0.3, z); w.rotation.z = PI / 2; }
-  const col = colBox(0, 0, 0.7, 1.6, 0, 2.2); col.dyn = true;
-  let seg = 0, t = 0;
-  g.position.set(path[0][0], 0, path[0][1]);
-  K.anim.push((dt) => {
-    const a = path[seg], b = path[(seg + 1) % path.length];
-    const dx = b[0] - a[0], dz = b[1] - a[1], len = Math.hypot(dx, dz) || 1;
-    t += (speed * dt) / len;
-    if (t >= 1) { t = 0; seg = (seg + 1) % path.length; return; }
-    g.position.set(a[0] + dx * t, 0, a[1] + dz * t);
-    const yaw = Math.atan2(dx, dz);
-    g.rotation.y += (((yaw - g.rotation.y + PI * 3) % (PI * 2)) - PI) * Math.min(1, dt * 4);
-    load.position.y = 0.7 + Math.max(0, Math.sin(seg * 1.7 + t * 3)) * 0.4;
-    col.x = g.position.x; col.z = g.position.z; col.ry = g.rotation.y; col.c = Math.cos(col.ry); col.s = Math.sin(col.ry);
-  });
-}
-
 function towerCrane(K, x, z) {
   const B = K.B, h = 34, y = paint(0xf2b705, 0.45, 0.35);
   for (let i = 0; i < 4; i++) { const a = [[-1, -1], [1, -1], [1, 1], [-1, 1]][i]; pipe(B, y, x + a[0] * 0.9, 0, z + a[1] * 0.9, x + a[0] * 0.9, h, z + a[1] * 0.9, 0.1, 5); }
@@ -227,7 +226,7 @@ function towerCrane(K, x, z) {
   const add = (geo, mat, px, py, pz) => { const m = new THREE.Mesh(geo, mat); m.position.set(px, py, pz); m.castShadow = true; top.add(m); return m; };
   add(new THREE.BoxGeometry(1.4, 1.2, 40), y, 0, 0.6, 12);
   add(new THREE.BoxGeometry(2.5, 2, 3), M.concreteDark, 0, 0.2, -6.5);
-  add(new THREE.BoxGeometry(1.8, 1.8, 1.8), M.glassDark, 1.4, -0.6, 1);
+  operatorCab(K, top, 1.4, -0.6, 1, 1.8, 1.8, 1.8, y, 0);
   add(new THREE.CylinderGeometry(0.15, 0.15, 6, 6), y, 0, 3.6, 0);
   const rope = add(new THREE.CylinderGeometry(0.03, 0.03, 14, 4), M.black, 0, -7, 22);
   add(new THREE.BoxGeometry(1.2, 1.2, 1.2), M.wood, 0, -14.6, 22);
@@ -565,7 +564,7 @@ function fuel(K) {
   stairs(B, gx - 14 - 4.8, gz, PI / 2, 1.4, 3.4);
   for (let i = 0; i < 4; i++) {
     const side = i < 2 ? -1 : 1, x = gx - 7 + (i % 2) * 14, z = gz + side * 4.2;
-    tanker(K, x, z, i < 2 ? 0x1f8a3a : 0xc27a00);
+    tanker(K, x, z, i < 2 ? 0x1f8a3a : 0xc27a00, i % 2 === 0);
     const arm = new THREE.Group(); arm.position.set(x - 1, 3.4, gz + side * 1.1); K.add(arm);
     const a1 = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.1, 2.2, 8), i < 2 ? grn : org); a1.position.set(0, 0.4, side * 1.0); a1.rotation.x = side * 1.1; a1.castShadow = true; arm.add(a1);
     const px = x + 2.6, pz = gz + side * 7.3;
@@ -615,14 +614,13 @@ function fuel(K) {
 }
 
 // tanker truck lying along +X (cab at +X)
-function tanker(K, x, z, color) {
+function tanker(K, x, z, color, driver = true) {
   const B = K.B;
-  box(B, paint(0xe8e8e8, 0.4, 0.3), 2.4, 2.4, 2.4, x + 5, 0.8, z);
-  box(B, M.glassDark, 0.06, 1.0, 2.2, x + 6.22, 2.0, z);
+  parkedCab(K, x, z, PI / 2, 0xe8e8e8, 3.75, 6.25, driver);
   box(B, M.darkSteel, 11, 0.3, 1.8, x, 0.7, z);
   B.add(GEO.cyl(24), paint(0xdfe3e6, 0.25, 0.7), x - 1, 2.2, z, 0, 0, PI / 2, 1.25, 8, 1.25);
   B.add(GEO.cyl(24), paint(color, 0.4, 0.3), x - 1, 2.2, z, 0, 0, PI / 2, 1.27, 1.2, 1.27);
-  for (const lx of [4.6, -2.5, -4.0]) for (const lz of [-1.05, 1.05]) B.add(GEO.cyl(14), M.rubberBlack, x + lx, 0.5, z + lz, PI / 2, 0, 0, 0.5, 0.35, 0.5);
+  for (const lx of [4.6, -2.5, -4.0]) for (const lz of [-1.05, 1.05]) { B.add(GEO.cyl(14), M.rubberBlack, x + lx, 0.5, z + lz, PI / 2, 0, 0, 0.5, 0.35, 0.5); B.add(GEO.cyl(12), M.chrome, x + lx, 0.5, z + lz, PI / 2, 0, 0, 0.3, 0.36, 0.3); }
   colBox(x + 0.5, z, 5.8, 1.3, 0, 3.4);
 }
 
@@ -670,10 +668,12 @@ function city(K) {
     K.anim.push((dt, t) => { const ph = (t / 6) % 3; ls.forEach((l, k) => (l.material.emissiveIntensity = (k === 0 ? ph < 1.3 : k === 1 ? ph >= 1.3 && ph < 1.7 : ph >= 1.7) ? 2.2 : 0.05)); });
   }
   // moving traffic loop
-  for (let i = 0; i < 4; i++) movingCar(K, i);
+  pave(K, M.asphalt, 59.5, 13.2, 66.5, 34.8, 0.03); pave(K, M.asphalt, -66.5, 13.2, -59.5, 34.8, 0.03);
+  const loop = new Route([[-62, 5.6], [62, 5.6], [62, 42.4], [-62, 42.4]], 6, true);
+  for (let i = 0; i < 4; i++) trafficCar(K, [0xb3261e, 0x1f5f9e, 0xe8e8e8, 0x2b2b2b][i], loop, (i / 4) * loop.len + 3);
   // parked cars
-  for (let i = 0; i < 6; i++) carParts(B, -60 + i * 9, 1.8, PI / 2, [0xd0d4d8, 0x203a5c, 0x9c1f1f, 0x2b2b2b, 0xe0c23a, 0x5a6b7c][i]);
-  for (let i = 0; i < 5; i++) carParts(B, 16 + i * 9, 46.4, -PI / 2, [0x2b2b2b, 0xd0d4d8, 0x5a6b7c, 0x9c1f1f, 0x203a5c][i]);
+  for (let i = 0; i < 6; i++) parkedCar(B, -60 + i * 9, 1.8, PI / 2, [0xd0d4d8, 0x203a5c, 0x9c1f1f, 0x2b2b2b, 0xe0c23a, 0x5a6b7c][i]);
+  for (let i = 0; i < 5; i++) parkedCar(B, 16 + i * 9, 46.4, -PI / 2, [0x2b2b2b, 0xd0d4d8, 0x5a6b7c, 0x9c1f1f, 0x203a5c][i]);
   // street lights (some broken)
   const sl = [[-30, 2.6, 0], [30, 2.6, 0], [-30, 34.6, 0], [30, 34.6, 0], [-50, 45.4, PI], [58, 45.4, PI], [-50, 13.4, PI], [50, 13.4, PI]];
   for (const [x, z, ry] of sl) {
@@ -691,8 +691,7 @@ function city(K) {
   colBox(bx, bz, 2, 0.6, 0, 0.6);
   for (const off of [-1.4, 1.4]) K.slot('pipeburst', bx + off, bz - 1.8, bx + off, bz, { anim: 'wrench', dur: 3.4, label: 'تعمیر لوله آب', on: (s) => { s.em = addEmitter((x, y, z) => emit.water(x, y, z, 0, 0, 0.9), 60, bx + off, 0.4, bz); }, off: (s) => { if (s.em) s.em.on = false; } });
   // service van -> workshop
-  carParts(B, 24, -42, 0, 0xf2f2f2);
-  box(B, paint(0xf2f2f2, 0.4, 0.3), 1.9, 1.6, 2.4, 24, 0.4, -43.2, 0, { col: true });
+  parkedCar(B, 24, -42, 0, 0xf2f2f2, { van: true });
   K.slot('toolSrc', 26.2, -43, 25, -43, { kind: 'pickup', item: 'tools', label: 'برداشتن جعبه ابزار', radius: 2.4 });
   K.slot('toolDst', -20, 43.2, -20, 46, { kind: 'drop', label: 'تحویل به کارگاه', radius: 2.6 });
   signBoard(K, ['کارگاه خدمات شهری'], -20, 46.6, 0, 5, 1.1, { bg: '#7a1f55', y: 3.4 });
@@ -724,33 +723,4 @@ function lampCity(K, x, z, ry) {
   const gl = addGlow(K.group, x + s * 1.3, h - 0.1, z + c * 1.3, 3.2);
   K.anim.push((dt, t) => { const sl = K.slots.streetlight && K.slots.streetlight.find((q) => q.look.x === x && q.look.z === z); gl.visible = !(sl && sl.flick && Math.sin(t * 23) > -0.6); });
   return head;
-}
-
-function movingCar(K, i) {
-  const g = new THREE.Group(); K.add(g);
-  const tmp = { B: { add: (geo, mat, x, y, z, rx, ry, rz, sx, sy, sz) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.set(rx || 0, ry || 0, rz || 0); m.scale.set(sx || 1, sy || 1, sz || 1); m.castShadow = true; g.add(m); } } };
-  const fakeBox = (B, mat, w, h, d, x, y, z) => B.add(GEO.box, mat, x, y + h / 2, z, 0, 0, 0, w, h, d);
-  const body = paint([0xb3261e, 0x1f5f9e, 0xe8e8e8, 0x2b2b2b][i], 0.3, 0.6);
-  fakeBox(tmp.B, body, 1.8, 0.65, 4.3, 0, 0.35, 0); fakeBox(tmp.B, body, 1.6, 0.55, 2.3, 0, 1.0, -0.2); fakeBox(tmp.B, M.glassDark, 1.62, 0.42, 2.0, 0, 1.05, -0.2);
-  for (const lx of [-0.82, 0.82]) for (const lz of [-1.35, 1.35]) tmp.B.add(GEO.cyl(14), M.rubberBlack, lx, 0.34, lz, 0, 0, PI / 2, 0.34, 0.24, 0.34);
-  fakeBox(tmp.B, M.lamp, 1.4, 0.12, 0.04, 0, 0.62, 2.16);
-  const loop = [[-62, 5.6], [62, 5.6], [62, 42.4], [-62, 42.4]];
-  const loopL = 2 * (124 + 36.8);
-  let d = (i / 4) * loopL;
-  const col = colBox(0, 0, 0.9, 2.2, 0, 1.4); col.dyn = true;
-  K.anim.push((dt) => {
-    const P = G.player && G.player.pos;
-    let speed = 9;
-    // brake for the player
-    const fx = Math.sin(g.rotation.y), fz = Math.cos(g.rotation.y);
-    if (P) { const dx = P.x - g.position.x, dz = P.z - g.position.z; const ahead = dx * fx + dz * fz, side = Math.abs(dx * fz - dz * fx); if (ahead > 0 && ahead < 9 && side < 2) speed = 0; }
-    d = (d + speed * dt) % loopL;
-    let r = d, k = 0; const segs = [124, 36.8, 124, 36.8];
-    while (r > segs[k]) { r -= segs[k]; k++; }
-    const a = loop[k], b = loop[(k + 1) % 4], t = r / segs[k];
-    g.position.set(a[0] + (b[0] - a[0]) * t, 0, a[1] + (b[1] - a[1]) * t);
-    const yaw = Math.atan2(b[0] - a[0], b[1] - a[1]);
-    g.rotation.y += (((yaw - g.rotation.y + PI * 3) % (PI * 2)) - PI) * Math.min(1, dt * 5);
-    col.x = g.position.x; col.z = g.position.z; col.ry = g.rotation.y; col.c = Math.cos(col.ry); col.s = Math.sin(col.ry);
-  });
 }

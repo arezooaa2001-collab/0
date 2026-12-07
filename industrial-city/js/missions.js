@@ -165,6 +165,8 @@ export class Missions {
       else if (this.pending.length < 2) { this.pending.push(def); Audio.play('radio'); this.ui.toast('ماموریت تازه رسید: «' + def.title + '». بعد از کار فعلی شروع می‌شود.', 'radio', 'بی‌سیم'); }
     }
     for (const mk of this.markers) {
+      const s = mk.slot;
+      if (s && s.dynamic) { mk.g.position.set(s.look.x, s.pos.y, s.look.z); mk.g.visible = !s.show || s.show(); }
       const d = Math.hypot(player.pos.x - mk.g.position.x, player.pos.z - mk.g.position.z);
       mk.update(dt, d < 2.2);
     }
@@ -207,9 +209,17 @@ export class Missions {
     const m = this.cur, P = p.pos;
     const near = (s, r = s.radius || 1.8) => Math.hypot(P.x - s.pos.x, P.z - s.pos.z) < r && Math.abs(P.y - s.pos.y) < 1.3;
     if (m && m.def.kind === 'carry') {
-      if (p.carry.n > 0 && near(m.dst)) return { label: m.dst.label + ' (' + faNum(p.carry.n) + ')', go: () => p.startWork(m.dst, 0.55, 'crouch') };
+      const at = (s) => (s.near ? s.near(P) : near(s));
+      const notYet = (s) => ({ label: s.wait, go: () => { Audio.play('deny'); this.ui.toast(s.wait, '', null, 2600); } });
+      if (p.carry.n > 0 && at(m.dst)) {
+        if (m.dst.ready && !m.dst.ready()) return notYet(m.dst);
+        return { label: m.dst.label + ' (' + faNum(p.carry.n) + ')', go: () => p.startWork(m.dst, 0.55, 'crouch') };
+      }
       const left = m.total - m.done - p.carry.n;
-      if (left > 0 && p.carry.n < p.mods().cap && near(m.src)) return { label: m.src.label, go: () => p.startWork(m.src, 0.5, 'crouch') };
+      if (left > 0 && p.carry.n < p.mods().cap && at(m.src)) {
+        if (m.src.ready && !m.src.ready()) return notYet(m.src);
+        return { label: m.src.label, go: () => p.startWork(m.src, 0.5, 'crouch') };
+      }
     }
     if (m && m.def.kind !== 'carry') {
       let best = null, bd = 99;
@@ -255,9 +265,13 @@ export class Missions {
     if (m.def.kind === 'carry') {
       if (target === m.src) {
         const left = m.total - m.done - p.carry.n;
-        const n = Math.min(left, p.mods().cap - p.carry.n);
+        let n = Math.min(left, p.mods().cap - p.carry.n);
+        if (n > 0 && m.src.onTake) n = m.src.onTake(n);
         if (n > 0) { p.carry.kind = m.src.item; p.carry.n += n; p.hum.setCarry(p.carry.kind, p.carry.n); Audio.play('pickup'); }
+        else if (m.src.wait) { Audio.play('deny'); this.ui.toast(m.src.wait, '', null, 2600); }
       } else if (target === m.dst && p.carry.n > 0) {
+        if (m.dst.ready && !m.dst.ready()) { Audio.play('deny'); this.ui.toast(m.dst.wait, '', null, 2600); return; }
+        if (m.dst.onDrop) m.dst.onDrop(p.carry.n);
         m.done += p.carry.n; p.carry.n = 0; p.hum.setCarry(null, 0); Audio.play('drop');
         emit.dust(m.dst.look.x, 1, m.dst.look.z, 6, 0.6);
         if (m.done >= m.total) { this.complete(); return; }
@@ -308,7 +322,7 @@ export class Missions {
   // everything worth pointing at, nearest first
   targets(p) {
     const out = [];
-    for (const mk of this.markers) out.push({ x: mk.g.position.x, y: mk.g.position.y + 1, z: mk.g.position.z, main: true });
+    for (const mk of this.markers) if (mk.g.visible) out.push({ x: mk.g.position.x, y: mk.g.position.y + 1, z: mk.g.position.z, main: true });
     if (G.save.tools.scanner) for (const s of this.side) out.push({ x: s.pos.x, y: 0.8, z: s.pos.z, side: true });
     for (const o of out) o.d = Math.hypot(o.x - p.pos.x, o.z - p.pos.z);
     out.sort((a, b) => a.d - b.d);

@@ -5,6 +5,8 @@ import { Batch, box, boxR, cyl, pipe, GEO, colBox, addGlow, tree } from './build
 import { Humanoid, randomLook } from './character.js';
 import { Audio } from './audio.js';
 import { emit } from './particles.js';
+import { MovingCar } from './cars.js';
+import { Kit, truckCabKit, steeringWheel } from './kit.js';
 
 // ---------------------------------------------------------------------------------------------
 // Transport vehicles: a big city bus (2+2 seats, front door) or a worker truck (side benches,
@@ -93,7 +95,13 @@ export class Transport {
     box(B, paint(0x30353c, 0.6, 0.3), 0.06, 1.2, 1.4, 0.24, floor, 4.6);
     box(B, M.fabric, 0.5, 0.12, 0.5, 0.7, floor + 0.36, 4.75);
     boxR(B, M.fabric, 0.5, 0.7, 0.1, 0.7, floor + 0.82, 4.48, -0.15, 0, 0);
-    const wheel = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.03, 6, 18), M.black); wheel.position.set(0.7, floor + 1.02, 5.55); wheel.rotation.x = -0.9; this.body.add(wheel);
+    const wheel = steeringWheel(0.22, 0.028); wheel.position.set(0.7, floor + 1.02, 5.45); wheel.rotation.x = -0.9; this.body.add(wheel); this.steerW = wheel;
+    pipe(B, dark, 0.7, floor + 0.55, 5.62, 0.7, floor + 0.95, 5.5, 0.03, 6);
+    // pedals (clutch, brake, gas) and the gear lever on a console at the driver's right
+    for (const [px, w, h] of [[0.88, 0.08, 0.12], [0.73, 0.1, 0.12], [0.55, 0.07, 0.18]]) boxR(B, M.darkSteel, w, h, 0.025, px, floor + 0.04, 5.38, -0.6, 0, 0);
+    box(B, paint(0x30353c, 0.6, 0.3), 0.2, 0.42, 0.5, 0.36, floor, 5.05);
+    pipe(B, M.chrome, 0.36, floor + 0.42, 5.1, 0.38, floor + 0.86, 5.0, 0.014, 6);
+    B.add(GEO.sph, dark, 0.38, floor + 0.88, 5.0, 0, 0, 0, 0.045, 0.045, 0.045);
     this.lc(0.71, 4.975, 0.47, 0.975, 0, 2.5);
     // ceiling (hidden with the roof)
     box(R, paint(0xe8e6e0, 0.8, 0), W - 0.12, 0.05, L - 0.2, 0, 2.63, 0, 0, { cast: false });
@@ -176,25 +184,17 @@ export class Transport {
     for (let z = zb0 + 0.3; z < zb1; z += 1.4) R.add(hoop, M.darkSteel, 0, floor + 1.95, z, 0, 0, 0, 1, 0.55, 1);
     hoop.dispose();
     box(R, M.tarp, 2.5, 0.08, 0.6, 0, floor + 2.6, zb0 + 0.3, 0);
-    // cab
-    box(B, cabM, 2.5, 2.3, 2.6, 0, 0.95, 3.35);
-    box(B, cabM, 2.5, 0.9, 0.9, 0, 0.6, 4.95);
-    box(B, M.glass, 2.3, 0.9, 0.04, 0, 2.05, 4.66, 0, { cast: false });
-    box(B, dark, 2.5, 0.06, 0.06, 0, 2.95, 4.66);
-    for (const sx of [1, -1]) box(B, M.glassDark, 0.04, 0.75, 1.1, sx * 1.255, 2.1, 3.8, 0, { cast: false });
-    box(B, paint(0x2b2b2b, 0.5, 0.5), 1.8, 0.5, 0.05, 0, 0.9, 5.41);
-    for (const sx of [-0.9, 0.9]) box(B, M.lamp, 0.3, 0.2, 0.05, sx, 1.15, 5.41, 0, { cast: false });
-    box(B, dark, 2.6, 0.3, 0.25, 0, 0.45, 5.45);
-    for (const sx of [-0.8, -0.3, 0.3, 0.8]) box(B, M.amberLight, 0.12, 0.07, 0.07, sx, 3.27, 4.4, 0, { cast: false });
-    cyl(B, M.chrome, 0.08, 1.8, -1.05, 2.3, 2.15, 8);
+    // cab: glazed cab-over with seats, dashboard, steering wheel, gear lever and pedals
+    const ck = new Kit(), cab = truckCabKit(ck, 0x2c6e49, 1.95, 4.75, { hw });
+    ck.toBatch(B, 0, 0, 0, 0);
     B.add(GEO.cyl(14), M.chrome, 1.05, 0.75, 1.0, PI / 2, 0, 0, 0.3, 1.1, 0.3);
-    for (const sx of [1, -1]) { pipe(B, dark, sx * hw, 2.5, 4.2, sx * (hw + 0.35), 2.4, 4.4, 0.025, 5); box(B, dark, 0.08, 0.4, 0.22, sx * (hw + 0.38), 2.0, 4.4); }
+    pipe(B, M.chrome, -hw - 0.12, 1.2, 1.85, -hw - 0.12, 3.6, 1.85, 0.07, 8);
     for (const sx of [-1.0, 1.0]) box(B, M.redLight, 0.2, 0.15, 0.05, sx, 0.75, -6.05, 0, { cast: false });
     // side sign
     const sg = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 0.55), new THREE.MeshStandardMaterial({ map: signTexture(['اعزام به ' + dest], { bg: '#0b4d2c', w: 512, h: 108 }) })); sg.material.userData.own = true;
     sg.position.set(-hw - 0.01, floor + 1.0, -2.2); sg.rotation.y = -PI / 2; this.body.add(sg);
     const sg2 = sg.clone(); sg2.position.x = hw + 0.01; sg2.rotation.y = PI / 2; this.body.add(sg2);
-    this.lights = [[-0.9, 1.15, 5.5], [0.9, 1.15, 5.5]];
+    this.lights = [[-0.9, 0.95, 4.85], [0.9, 0.95, 4.85]];
     B.build(this.body); R.build(this.roof);
     this.doors = [];
     for (const z of [3.4]) for (const sx of [1, -1]) this.addWheel(sx * 1.05, 0.55, z, 0.55, 0.36);
@@ -206,14 +206,14 @@ export class Transport {
     this.lc(hw - 0.02, (zb0 + zb1) / 2, 0.08, (zb1 - zb0) / 2, 0, floor + 2.5);
     this.lc(-hw + 0.02, (zb0 + zb1) / 2, 0.08, (zb1 - zb0) / 2, 0, floor + 2.5);
     this.lc(0, zb1 + 0.08, hw, 0.1, 0, floor + 2.5);
-    this.lc(0, 3.5, hw, 1.9, 0, 3.3);
+    this.lc(0, 3.33, hw, 1.42, 0, 3.15);
     this.lc(0, (zb0 + zb1) / 2, hw, (zb1 - zb0) / 2, floor + 2.25, floor + 2.7);
     this.entry = [[0, 0, -7.6], [0, 0.42, -6.3], [0, 0.84, -5.9], [0, floor, -5.3]];
     this.aisleX = 0;
     this.driver = new Humanoid(Object.assign(randomLook(), { helmet: '#f4f4f0', vest: '#2c6e49' }));
-    this.driver.root.position.set(0.6, 1.25, 3.9);
+    this.driver.root.position.set(cab.driver.x, cab.driver.y, cab.driver.z);
     this.body.add(this.driver.root);
-    // driver seat inside cab (visual)
+    this.steerW = steeringWheel(cab.steer.r, 0.025); this.steerW.position.set(cab.steer.x, cab.steer.y, cab.steer.z); this.steerW.rotation.x = cab.steer.rx; this.body.add(this.steerW);
     this.inside = { x0: -hw, x1: hw, z0: zb0, z1: zb1, y0: 0.9, y1: floor + 2.25 };
   }
 
@@ -270,6 +270,7 @@ export class Transport {
     this.body.rotation.x = damp(this.body.rotation.x, clamp(-acc * 0.004, -0.03, 0.03), 4, dt);
     this.body.position.y = Math.sin(G.t * 9) * 0.008 * Math.min(1, this.speed / 5);
     this.body.rotation.z = Math.sin(G.t * 1.3) * 0.006 * Math.min(1, this.speed / 5);
+    if (this.steerW) this.steerW.rotation.z = Math.sin(G.t * 0.6) * 0.35 * Math.min(1, this.speed / 4);
     this.driver.update(dt, { sit: 1, drive: true, grounded: true });
     for (const p of this.passengers) if (p.seated) p.sway = this.body.rotation.x * 10 + this.body.rotation.z * 20;
   }
@@ -394,16 +395,12 @@ export class Highway {
     for (const sx of [-2.8, 2.8]) { const post = new THREE.Mesh(GEO.cyl(8), M.darkSteel); post.scale.set(0.12, 6.7, 0.12); post.position.set(sx, 3.35, 0.05); post.castShadow = true; this.signG.add(post); }
     const back = new THREE.Mesh(GEO.box, M.darkSteel); back.scale.set(7.1, 2.3, 0.06); back.position.set(0, 5.6, 0.05); this.signG.add(back);
     pipe(S, M.darkSteel, 0, 0, 0, 0, 0.01, 0, 0.01, 3);
-    // oncoming traffic
+    // oncoming traffic: real cars with an interior and a driver
     this.cars = [];
     for (let i = 0; i < 5; i++) {
-      const g = new THREE.Group(); const col = [0xb3261e, 0xe8e8e8, 0x1f5f9e, 0x2b2b2b, 0xf2b705][i];
-      const m1 = new THREE.Mesh(GEO.box, paint(col, 0.3, 0.6)); m1.scale.set(1.8, 0.7, 4.3); m1.position.y = 0.7; g.add(m1);
-      const m2 = new THREE.Mesh(GEO.box, M.glassDark); m2.scale.set(1.6, 0.55, 2.2); m2.position.set(0, 1.3, -0.2); g.add(m2);
-      for (const lx of [-0.8, 0.8]) for (const lz of [-1.3, 1.3]) { const w = new THREE.Mesh(GEO.cyl(12), M.rubberBlack); w.scale.set(0.34, 0.22, 0.34); w.rotation.z = PI / 2; w.position.set(lx, 0.34, lz); g.add(w); }
-      g.position.set(3.7 + (i % 2) * 3, 0, -200 + i * 90); g.rotation.y = PI;
-      g.traverse((o) => { if (o.isMesh) o.castShadow = true; });
-      this.group.add(g); this.cars.push(g);
+      const car = new MovingCar(this.group, [0xb3261e, 0xe8e8e8, 0x1f5f9e, 0x2b2b2b, 0xf2b705][i]);
+      car.group.position.set(3.7 + (i % 2) * 3, 0, -200 + i * 90); car.group.rotation.y = PI;
+      this.cars.push(car);
     }
     this.grassTex = M.grass;
   }
@@ -414,7 +411,7 @@ export class Highway {
   update(dt, speed) {
     this.scroll.position.z -= speed * dt;
     if (this.scroll.position.z < -this.SEG) this.scroll.position.z += this.SEG;
-    for (const c of this.cars) { c.position.z -= (speed + 18) * dt; if (c.position.z < -250) c.position.z += 470; }
+    for (const c of this.cars) { const g = c.group; g.position.z -= (speed + 18) * dt; if (g.position.z < -250) g.position.z += 470; if (Math.abs(g.position.z) < 90) c.update(dt, 18, 0); }
     if (this.signG.visible) { this.signG.position.z -= speed * dt; if (this.signG.position.z < -40) this.signG.visible = false; }
   }
 }

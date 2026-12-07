@@ -118,9 +118,16 @@ game.enterZone = (index, opts = {}) => {
   if (G.save.nextDest === index) G.save.nextDest = null;
   const K = buildZone(index); G.zone = K; scene.add(K.group);
   G.nav = new NavGrid();
+  for (const r of K.navBlocks || []) G.nav.blockRect(r[0], r[1], r[2], r[3]);
   UI.buildMap(K); UI.zone(ZONES[index].name);
   const aboard = G.npcs.filter((w) => w.fromZone != null).length;
-  spawnWorkers(Math.max(2, (G.quality === 'low' ? 5 : 7) - aboard));
+  const stations = K.stations || [];
+  spawnWorkers(Math.max(2, (G.quality === 'low' ? 5 : 7) - aboard - Math.ceil(stations.length / 2)));
+  // people with a fixed place in the zone's work (machine operators, dock crew...)
+  for (const st of stations) {
+    const w = new Worker(game.nextNpcId(), null, ZONES[index].color);
+    G.npcs.push(w); w.place(st.x, st.z, st.yaw); w.setPlan(st.plan, st.title);
+  }
   if (!opts.arriving) { player.place(K.spawn.x, 0, K.spawn.z, K.spawn.yaw); game.cam.yaw = K.spawn.yaw + PI; }
   if (G.state === 'play') { missions.start(K, opts.arriving ? 16 : 5); Audio.ambient(K.def.id); }
   game.newJobT = rand(50, 90);
@@ -328,8 +335,9 @@ function updateCamera(dt) {
   }
   const p = player;
   p.root.getWorldPosition(_t);
-  const inside = !!(v && (p.seated || p.seq || v.contains(p.pos, 0.3)));
-  if (v) v.roof.visible = !inside;
+  const zin = !!(G.zone && G.zone.camInside && G.zone.group.visible && G.zone.camInside(p));
+  const inside = zin || !!(v && (p.seated || p.seq || v.contains(p.pos, 0.3)));
+  if (v) v.roof.visible = !(v && (p.seated || p.seq || v.contains(p.pos, 0.3)));
   _t.y += inside ? 1.0 : 1.45;
   if (c.target.distanceToSquared(_t) > 64) c.target.copy(_t); else c.target.lerp(_t, 1 - Math.exp(-dt * 14));
   // behind the player when moving, unless the user is steering the camera
@@ -338,7 +346,7 @@ function updateCamera(dt) {
     const behind = p.facing + PI, diff = angDiff(c.yaw, behind);
     if (Math.abs(diff) < 2.2) c.yaw += diff * (1 - Math.exp(-dt * 0.9));
   }
-  const pitch = inside ? Math.max(c.pitch, 1.12) : c.pitch;
+  const pitch = inside ? Math.max(c.pitch, zin ? 1.3 : 1.12) : c.pitch;
   const want = inside ? clamp(c.dist, 3.6, 5.2) : c.dist;
   _d.set(Math.sin(c.yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(c.yaw) * Math.cos(pitch));
   let dist = want;
