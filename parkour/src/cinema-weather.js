@@ -40,6 +40,8 @@ export class WeatherFx {
     this.warned = null;
     this.warnT = 0;
     this.fxT = 0;
+    this.hintWait = false;
+    this.hintUntil = 0;
     this.wind = 0;
     this.look = null; // { course, saved[] }
     this.ri = 0;
@@ -73,6 +75,7 @@ export class WeatherFx {
     this.attach();
     this.visuals(L, kind);
     this.showChip();
+    this.hintWait = kind !== 'clear' && this.k > 0;
   }
   // نتیجهٔ حل‌کننده برای هر مسیر و هوا یک بار حساب می‌شود (شروع دوباره مجانی است)
   validate(L, kind) {
@@ -95,6 +98,12 @@ export class WeatherFx {
     if (B && B.physics) {
       set(B.planner);
       for (const b of B.bots) if (b.pilot) set(b.pilot.pl);
+    }
+    // آرش (هم‌تیمی) مدیر رقبای جدا دارد؛ هوا روی او هم اثر می‌گذارد
+    const M = g.buddy && g.buddy.mgr;
+    if (M && M.physics) {
+      set(M.planner);
+      for (const b of M.bots) if (b.pilot) set(b.pilot.pl);
     }
   }
   visuals(L, kind) {
@@ -126,14 +135,17 @@ export class WeatherFx {
     const g = this.g, w = g.world, f = w.dynForce;
     // هوای اثرگذار اگر جایی (مثلاً با چرخهٔ روز) قطع شد، دوباره
     if (f && f.start === -1e3 && !w.dyn) w.startDynamic(g.L.seed ^ 0x5eed);
-    if (this.kind === 'clear') return;
-    const d = (g.save.data.cinema = g.save.data.cinema || {});
+  }
+  // بار اول هر هوا: توضیح در شمارش معکوس (پیش از اولین تندباد تمام می‌شود)
+  firstHint() {
+    const g = this.g, d = (g.save.data.cinema = g.save.data.cinema || {});
     const seen = (d.wxSeen = d.wxSeen || {});
-    if (seen[this.kind] || !this.k) return;
+    this.hintWait = false;
+    if (seen[this.kind]) return;
     seen[this.kind] = 1;
     g.save.save();
-    const text = HINTS[this.kind].replace('{}', fa(Math.round(weatherBonus(this.kind, this.k) * 100)));
-    g.after(1.1, () => g.state === 'play' && g.ui.hint(text, 8));
+    g.ui.hint(HINTS[this.kind].replace('{}', fa(Math.round(weatherBonus(this.kind, this.k) * 100))), 6);
+    this.hintUntil = performance.now() + 6000;
   }
   clear() {
     const g = this.g, w = g.world;
@@ -141,6 +153,7 @@ export class WeatherFx {
     this.kind = 'clear';
     this.k = 0;
     this.plan = null;
+    this.hintWait = false;
     setEnv(this.env, 'clear');
     this.attach();
     if (w.dynForce) w.dynForce = null;
@@ -158,6 +171,7 @@ export class WeatherFx {
     const g = this.g;
     if (g.course !== (this.look && this.look.course)) this.wetLook(); // مسیر از نو ساخته شد (تغییر رنگ‌ها)
     const play = st === 'play';
+    if (this.hintWait && (play || st === 'countdown')) this.firstHint();
     this.wind = play && this.k > 0 ? windAt(this.env, this.kind, this.k, this.plan, g.raceTime) : 0;
     if (!play) this.env.windX = this.env.windZ = 0;
     if (this.plan && this.k > 0) this.updateWind(dt, play);
@@ -176,6 +190,8 @@ export class WeatherFx {
         this.gustEl.classList.toggle('left', side < 0);
         this.gustEl.classList.add('on');
         this.warnT = 2.6;
+        // هشدار مهم‌تر از توضیح بار اول است
+        if (performance.now() < this.hintUntil) { const h = document.getElementById('hint'); if (h) h.hidden = true; this.hintUntil = 0; }
         if (g.audio.gust) g.audio.gust(-0.6 * side); // از سمتی که باد می‌آید
       }
     }

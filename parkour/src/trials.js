@@ -42,7 +42,8 @@ const CSS = `
 .tt-res{display:flex;flex-direction:column;align-items:center;gap:6px}
 .tt-res .medal-badge{--mc:#ffc93d}
 .tt-res .tt-medals{width:100%;margin:4px 0}
-.trials-hud{top:calc(env(safe-area-inset-top) + 96px)}
+.trials-hud{top:calc(env(safe-area-inset-top) + 34px + 62px * max(1,var(--a11y-ts,1)))}
+body.tt-kit #medalTarget{display:none!important}
 `;
 
 const cleanName = (s) => String(s || '').replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 24);
@@ -189,7 +190,7 @@ class Trials {
     g.startLevel(c.level, {
       kind: 'timetrial', trialId: id, noProgress: true, mode: 'forward', noBoss: true, standardKit: true,
       makeL: () => { const L = docToLevel(c.doc); L.devTime = c.dev; return L; },
-      modeLabel: `⏱️ ${c.def.name}`, hudLabel: `⏱️ ${c.def.name}`,
+      modeLabel: '⏱️ تایم تریل', hudLabel: c.def.name,
     });
     return true;
   }
@@ -201,6 +202,8 @@ class Trials {
     for (const b of g.bots.bots) g.bots.setOut(b, true);
     this.kit = true;
     this.noPowers();
+    // هدف مدال مرحلهٔ عادی (الماس/طلا) جای خودش را به هدف مدال تایم تریل یا قانون چالش می‌دهد
+    document.body.classList.add('tt-kit');
   }
   // قدرت‌های جادهٔ ستاره (بال، کوبش، پرش زنجیره‌ای) در کیت استاندارد خاموش‌اند تا زمان‌ها برای همه برابر باشد
   noPowers() {
@@ -215,6 +218,7 @@ class Trials {
     this.hud.hidden = true;
     if (kind !== 'timetrial' && kind !== 'trend') {
       if (this.kit) { this.kit = false; this.g.applyUpgrades(); }
+      document.body.classList.remove('tt-kit');
       return;
     }
     this.applyKit(L);

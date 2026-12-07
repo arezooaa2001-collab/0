@@ -164,6 +164,13 @@ async function runDevice(browser, name, opts, tr) {
   });
   ok(run1.kind === 'timetrial' && run1.bots === 0 && run1.dj && !run1.focus && Math.abs(run1.speed - 7.4) < 1e-6 && run1.powers === null, `standard kit, no rivals, no star-road powers (kind=${run1.kind} bots=${run1.bots} dj=${run1.dj} focus=${run1.focus} speed=${run1.speed} powers=${run1.powers})`);
   ok(/طلا|سازنده/.test(run1.hud), `trial HUD shows the medal target: "${run1.hud}"`);
+  const hudBox = await page.evaluate(() => {
+    const r = (sel) => { const e = document.querySelector(sel); if (!e || e.hidden || e.offsetParent === null) return null; const b = e.getBoundingClientRect(); return [b.left, b.top, b.right, b.bottom]; };
+    return { hud: r('.trials-hud'), others: ['#hudTime', '#hudLevel', '#hudRank', '#btnPause', '#btnChat', '#hudCoins', '#raceBar', '#flowBar', '#medalTarget', '#puList'].map((s) => [s, r(s)]).filter((x) => x[1]) };
+  });
+  const hit = hudBox.hud ? hudBox.others.filter(([, b]) => b[0] < hudBox.hud[2] && hudBox.hud[0] < b[2] && b[1] < hudBox.hud[3] && hudBox.hud[1] < b[3]).map((x) => x[0]) : ['no hud'];
+  ok(!hit.length, `trial HUD pill clear of the race HUD (${hit.join(', ') || 'no overlap'})`);
+  await shot('03b-trial-hud');
   const f1 = await finishAt(run1.times[2] - 0.4);
   ok(f1.state === 'results' && f1.viaPad, `finished on the finish pad (state=${f1.state} viaPad=${f1.viaPad})`);
   let r = await res();

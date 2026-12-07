@@ -1665,7 +1665,7 @@ export const EN = {
   "1cbkuon8d0v": "A custom layout is saved for this screen orientation.", // چیدمان دلخواه برای همین جهت صفحه ذخیره شده است.
   "29pzb4olfux": "Default layout", // چیدمان پیش‌فرض
   "r3ywlz195n": "Used on phones and tablets.", // روی گوشی و تبلت به کار می‌آید.
-  "1due0rdn5fs": "Light", // ملایم
+  "1due0rdn5fs": "mild", // ملایم
   "11deu43jlui": "Strong", // قوی
   "24jui595hss": "Vibration strength", // شدت لرزش
   "13til3efby9": "📳 Test", // 📳 امتحان
@@ -2470,6 +2470,42 @@ export const EN = {
   "282azp5fc19": "🤝 Friendship reward from Arash", // 🤝 جایزهٔ دوستی با آرش
   "h7rdygi6i0": "🔒 Friendship with Arash", // 🔒 دوستی با آرش
   "24gu9ry4yo9": "🤝 “Arash”, your new teammate: team races and co-op courses (hand boosts, pressure-plate gates, a moving bridge, team gates) with friendship levels and rewards", // 🤝 «آرش»، هم‌تیمی تازه: مسابقهٔ تیمی و مسیرهای همکاری (پرتاب از روی دست، دروازهٔ صفحه‌دار، پل متحرک، دروازهٔ تیمی) با سطح دوستی و جایزه
+  "kgy4f3gn7o": "Clear", // صاف
+  "hjmlwa7rs9": "Rain", // باران
+  "1qen1jsw572": "Snow", // برف
+  "vl9ceill6c": "Fog", // مه
+  "1gvi4kiaojs": "Wind", // باد
+  "1elx7x3tmdw": "Storm", // طوفان
+  "2crjds597xp": "Slippery ground", // زمین لغزنده
+  "y5ov2kurxm": "Slower running", // سرعت کمتر
+  "1p7irftuzrs": "Low visibility", // دید کم
+  "1hdloikvc8x": "Gusts in the air", // تندباد در هوا
+  "1ioa2vb6f1f": "Slippery + gusts", // لغزنده و تندباد
+  "22oypt4f6m2": "Slippery ground · mild", // زمین لغزنده · ملایم
+  "swvl47ojto": "Slower running · mild", // سرعت کمتر · ملایم
+  "4kg1v9eakc": "Gusts in the air · mild", // تندباد در هوا · ملایم
+  "2dl4nbdvziv": "Slippery + gusts · mild", // لغزنده و تندباد · ملایم
+  "s3kgfnrv2d": "+{}% coins", // +{#}٪ سکه
+  "22zbw9wd06a": "{}% coins", // {#}٪ سکه
+  "e6yzt8j35e": "Gust!", // تندباد!
+  "5rsk9fzep0": "Gust", // تندباد
+  "lzmaasbos1": "🎬 Cinematic camera: on", // 🎬 دوربین سینمایی: روشن
+  "2e8wcs3qk5d": "🎬 Cinematic camera: off", // 🎬 دوربین سینمایی: خاموش
+  "213fajhi52i": "Cinematic camera: on", // دوربین سینمایی: روشن
+  "1gex47cl10k": "Cinematic camera: off", // دوربین سینمایی: خاموش
+  "11d5ulz2la": "🌧️ Rain: the ground is wet and slippery, so you speed up and stop more slowly. Brake early! Bonus: +{}% coins", // 🌧️ باران: زمین خیس و لغزنده است؛ دیرتر شتاب می‌گیری و دیرتر می‌ایستی. زودتر ترمز کن! پاداش: +{#}٪ سکه
+  "96t12p8ske": "❄️ Snow: you run a little slower on snow, and a light wind nudges you sideways in the air. Bonus: +{}% coins", // ❄️ برف: روی برف کمی کندتر می‌دوی و باد ملایمی تو را در هوا کنار می‌برد. پاداش: +{#}٪ سکه
+  "aly64p5bha": "🌫️ Fog: you can't see far; glowing beams mark the next platforms. Bonus: +{}% coins", // 🌫️ مه: دید کم است؛ ستون‌های نورانی سکوهای بعدی را نشان می‌دهند. پاداش: +{#}٪ سکه
+  "13s4h7uraqe": "💨 Wind: gusts push you sideways in the air; a warning and a whoosh come one second before each one. Bonus: +{}% coins", // 💨 باد: تندبادها تو را در هوا به پهلو هل می‌دهند؛ یک ثانیه قبل هشدار و صدای هوهو می‌آید. پاداش: +{#}٪ سکه
+  "xmmgex35ip": "⛈️ Storm: slippery ground and gusts together! Watch for the gust warnings. Bonus: +{}% coins", // ⛈️ طوفان: زمین لغزنده و تندباد با هم! به هشدار تندبادها نگاه کن. پاداش: +{#}٪ سکه
+  "1e87sp8y1q7": "🌧️ Rain bonus: +{}% coins", // 🌧️ پاداش باران: +{#}٪ سکه
+  "14x01gs3zvv": "❄️ Snow bonus: +{}% coins", // ❄️ پاداش برف: +{#}٪ سکه
+  "1e8j7ilfy1n": "🌫️ Fog bonus: +{}% coins", // 🌫️ پاداش مه: +{#}٪ سکه
+  "k95912p98x": "💨 Wind bonus: +{}% coins", // 💨 پاداش باد: +{#}٪ سکه
+  "2fuoqsjhhuo": "⛈️ Storm bonus: +{}% coins", // ⛈️ پاداش طوفان: +{#}٪ سکه
+  "1xxtx7yngqm": "Cinematic camera (automatic dramatic angles)", // دوربین سینمایی (زاویه‌های نمایشی خودکار)
+  "v0hkvyb9xi": "Dynamic music (faster with speed and flow)", // موسیقی پویا (تندتر با سرعت و جریان)
+  "1ab8m6f1fb0": "Weather that matters (rain, snow, fog, wind)", // آب‌وهوای اثرگذار (باران، برف، مه، باد)
 };
 // الگوهای دارای متن متغیر: {} یا {name} = هر متن (خودش هم ترجمه می‌شود)، {#} یا {n} = عدد
 export const EN_PATTERNS = [

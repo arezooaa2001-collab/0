@@ -4,7 +4,7 @@ import { MODES, MAX_LEVEL } from './config.js';
 const KEY = 'ouj_parkour_save_v1';
 const BACKUP_KEY = 'ouj_parkour_save_backup_v1';
 export const SAVE_VERSION = 2;
-export const LAB_DEFAULTS = { tricks: true, flow: true, moves: true, powerups: true, shortcuts: true, cinematic: true, ghost: true, coach: true, boss: true, physicsBots: true, rivals: true, announcer: true, weather: true, drone: true, emotes: true, godrays: true, mechanics: true, keys: true, minimap: true, podium: true, crowd: true, powers: true };
+export const LAB_DEFAULTS = { tricks: true, flow: true, moves: true, powerups: true, shortcuts: true, cinematic: true, ghost: true, coach: true, boss: true, physicsBots: true, rivals: true, announcer: true, weather: true, drone: true, emotes: true, godrays: true, mechanics: true, keys: true, minimap: true, podium: true, crowd: true, powers: true, cinemaCam: false, dynMusic: true, weatherFx: true };
 
 const DEFAULTS = () => ({
   coins: 0,

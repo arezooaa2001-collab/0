@@ -17,7 +17,7 @@ body.m2-practice .hud-coins,body.m2-practice .hud-rank,body.m2-practice #hudTime
 body.m2-solo .hud-rank{display:none!important}
 body.m2-practice.touch .hint{top:118px}
 body.m2-practice #toasts{top:118px}
-@media (min-width:561px){body.m2-run .modes-hud{top:calc(env(safe-area-inset-top) + 76px)}body.m2-run #toasts{top:116px}}
+@media (min-width:561px){body.m2-run .modes-hud{top:calc(env(safe-area-inset-top) + 20px + 62px * max(1,var(--a11y-ts,1)))}body.m2-run #toasts{top:calc(env(safe-area-inset-top) + 54px + 62px * max(1,var(--a11y-ts,1)))}}
 .m2-sec{margin:14px 0 6px;font-size:15px}
 .m2-drills{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:8px}
 .m2-drill{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:78px;padding:8px 6px;border-radius:14px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.12);color:#fff;font:inherit;font-size:13px;line-height:1.4;cursor:pointer;text-align:center}

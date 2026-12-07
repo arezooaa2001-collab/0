@@ -101,7 +101,7 @@ export class Trend {
     const g = this.g, c = this.list.find((x) => x.id === id);
     if (!c) return false;
     g.extras.pendingMods = [];
-    const base = { kind: 'trend', trendId: id, noProgress: true, noBoss: true, standardKit: true, modeLabel: `📱 ${c.name}`, hudLabel: `📱 ${c.name}` };
+    const base = { kind: 'trend', trendId: id, noProgress: true, noBoss: true, standardKit: true, modeLabel: '📱 چالش ترند', hudLabel: c.name };
     if (c.s) {
       const k = this.docOf(c);
       g.startLevel(k.level, { ...base, mode: 'forward', makeL: () => { const L = docToLevel(k.doc); L.devTime = k.dev; return L; } });

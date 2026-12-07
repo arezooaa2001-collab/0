@@ -93,7 +93,7 @@ export class PracticePicker {
     range.oninput = () => { this.lv = clamp(+range.value | 0, 1, max); sync(); };
     minus.onclick = () => { g.ui.click(); this.lv = clamp(this.lv - 1, 1, max); sync(); };
     plus.onclick = () => { g.ui.click(); this.lv = clamp(this.lv + 1, 1, max); sync(); };
-    row.append(plus, range, minus, lab2);
+    row.append(minus, range, plus, lab2); // − کنار کمینه و + کنار بیشینهٔ نوار (در هر دو جهت نوشتن)
     sync();
     body.appendChild(row);
     const go = h('div', 'modes-pick');
@@ -166,6 +166,10 @@ export function practiceMode(g, opts, modes) {
       this.ending = false;
       this.repT0 = 0;
       g.tutSeg = -1;
+      // سپرِ همراه بازیکن در تمرین خرج نمی‌شود (افتادن همیشه برگشت تمرین است)؛ در cleanup برمی‌گردد
+      const pu = g.player.pu;
+      if (this.shield0 === undefined) this.shield0 = !!pu.shield;
+      pu.shield = false;
       this.install();
       document.body.classList.add('m2-practice');
       this.buildTools();
@@ -343,6 +347,8 @@ export function practiceMode(g, opts, modes) {
     },
     cleanup() {
       unpatch();
+      if (this.shield0) g.player.pu.shield = true;
+      this.shield0 = undefined;
       this.slow = false;
       document.body.classList.remove('m2-practice');
       if (this.tools) { this.tools.remove(); this.tools = null; }

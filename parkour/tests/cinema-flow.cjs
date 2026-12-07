@@ -247,10 +247,14 @@ async function weatherChecks(p, tag, kind, opts = {}) {
     st.gustOverlap = hits(ge.getBoundingClientRect(), [...others, chip]);
     ge.classList.remove('on');
     st.mats = g.course.mats.top.roughness;
+    const d = g.save.data.cinema;
+    st.seen = !!(d && d.wxSeen && d.wxSeen[st.kind]);
+    st.hint = !document.getElementById('hint').hidden ? document.getElementById('hint').textContent : '';
     return st;
   });
   check(s.on && s.kind === kind, `${tag} ${kind}: weather forced (k=${s.k}, bonus ${s.bonus})`);
   check(s.shared, `${tag} ${kind}: player, rivals and the rival planner share the weather env`);
+  check(s.k === 0 || s.seen, `${tag} ${kind}: first-time explanation shown once (${s.hint.slice(0, 50)})`);
   check(!!s.chip && s.chipBox.w > 30 && s.inView && !s.overlap.length, `${tag} ${kind}: HUD chip «${s.chip}» shown in view without overlap ${s.overlap.join(',')}`);
   check(!s.gustOverlap.length, `${tag} ${kind}: gust warning box overlaps nothing ${s.gustOverlap.join(',')}`);
   const look = { rain: 'rain', storm: 'rain', snow: 'blizzard', fog: 'fog' }[kind] || null;
@@ -313,12 +317,13 @@ async function weatherChecks(p, tag, kind, opts = {}) {
       g.raceTime = t0 - 0.9;
       C.step(2);
       const warn = W.state().gust;
+      const hintHidden = document.getElementById('hint').hidden;
       C.step(90); // اوج تندباد
       const mid = W.state();
       a.gust = og;
-      return { warn, sounds, wind: mid.wind, env: mid.env, streaks: mid.streaks };
+      return { warn, hintHidden, sounds, wind: mid.wind, env: mid.env, streaks: mid.streaks };
     });
-    check(gst.warn && gst.sounds === 1, `${tag} ${kind}: gust warning icon + whoosh ~1 s before the gust`);
+    check(gst.warn && gst.sounds === 1 && gst.hintHidden, `${tag} ${kind}: gust warning icon + whoosh ~1 s before the gust (hint cleared for it)`);
     check(Math.abs(gst.wind) > 0.4 && Math.hypot(gst.env.windX, gst.env.windZ) > 0.4 && gst.streaks, `${tag} ${kind}: gust pushes (wind ${gst.wind.toFixed(2)} m/s) with visible streaks`);
   }
   if (opts.shot) await shot(p, `${tag}-${kind}`);

@@ -287,10 +287,17 @@ async function runDevice(browser, name, opts) {
     const g = window.__game, L = g.L, M = g.modes.cur, P = M.path;
     let best = -1, bs = 0;
     const want = P.total * 0.6;
-    for (const [id, s] of P.platS) if (L.platforms[id].kind !== 'finish' && (best < 0 || Math.abs(s - want) < Math.abs(bs - want))) { best = id; bs = s; }
-    return best;
+    // سکوی ثابت و بی‌مانع (نه متحرک، ریزان، چرخان یا با چکش/لیزر)
+    const haz = new Set(L.hazards.map((h) => h.p));
+    for (const [id, s] of P.platS) {
+      const p = L.platforms[id], c = g.course.colliders[id];
+      if (p.kind !== 'static' || haz.has(id) || !c || !c.solid || c.dynamic || c.local || Math.max((p.sx || 0) * (p.sz || 0), 3.14 * (p.r || 0) ** 2) < 4) continue;
+      if (best < 0 || Math.abs(s - want) < Math.abs(bs - want)) { best = id; bs = s; }
+    }
+    return { id: best, kind: best >= 0 && L.platforms[best].kind };
   });
-  ok((await dropOn(far)) === far, 'runner moved far ahead of the pack');
+  const farOn = await dropOn(far.id);
+  ok(farOn === far.id, `runner moved far ahead of the pack (platform ${far.id}, ${far.kind}${farOn !== far.id ? `, landed on ${farOn}` : ''})`);
   const bc = await sim(() => {
     const g = window.__game, M = g.modes.cur, P = M.path, H = M.chase;
     const act0 = g.bots.active.length;
@@ -313,6 +320,8 @@ async function runDevice(browser, name, opts) {
   await press(page.locator('#rMenu'));
 
   // ---------- ۴. تمرین ----------
+  // سپرِ همراه بازیکن (از جعبهٔ قدرتی مسابقهٔ قبل) در تمرین خرج نمی‌شود و بعد سر جایش است
+  await sim(() => { window.__game.player.pu.shield = true; });
   const save0 = await sim(() => JSON.parse(JSON.stringify(window.__game.save.data)));
   await toHub();
   await press(await cardBtn('practice'));
@@ -322,6 +331,11 @@ async function runDevice(browser, name, opts) {
   await shot('09-practice-picker');
   await collect('#m2practice');
   await checkButtons(page, '#m2practice button', 'practice picker', ok);
+  // نوار مرحله: «+» سمتی است که بیشینه است (در راست‌به‌چپ نوار برعکس کشیده می‌شود)
+  const rr = await sim(() => { const r = document.querySelector('#m2practice .m2-lv input'); r.scrollIntoView({ block: 'center' }); const b = r.getBoundingClientRect(), p = [...document.querySelectorAll('#m2practice .m2-lv .btn')].find((x) => x.textContent.trim() === '+').getBoundingClientRect(); return { x: b.left, y: b.top + b.height / 2, w: b.width, max: +r.max, plusLeft: p.right <= b.left + 1 }; });
+  await page.mouse.click(rr.x + 4, rr.y);
+  const vLeft = await sim(() => +document.querySelector('#m2practice .m2-lv input').value);
+  ok((vLeft > rr.max / 2) === rr.plusLeft, `level slider: «+» sits at the high end (left end = level ${vLeft} of ${rr.max})`);
   if (pk.locked.includes('grapple')) {
     await press(page.locator('#m2practice .m2-drill[data-drill=grapple]'));
     ok((await sim(() => window.__game.state)) === 'menu', 'a locked drill only shows a hint');
@@ -406,6 +420,7 @@ async function runDevice(browser, name, opts) {
   await shot('13-level-summary');
   await press(page.locator('#m2SumMenu'));
   const save1 = await sim(() => JSON.parse(JSON.stringify(window.__game.save.data)));
+  ok(await sim(() => window.__game.player.pu.shield === true), 'a carried shield is not used up by practice falls and is back afterwards');
   // تنظیمات (کیفیت، …) و برچسب زمان ذخیره مهم نیستند
   const diff = diffSave(save0, save1).filter((d) => !/^(settings|lastSave|savedAt|updated)/.test(d));
   ok(!diff.length && save1.coins === save0.coins, `practice changed nothing saved (coins ${save1.coins}, stars, XP, stats, records, missions)${diff.length ? ' — ' + diff.slice(0, 8).join(' | ') : ''}`);

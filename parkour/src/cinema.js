@@ -22,8 +22,8 @@ const CSS = `
 .cinema-gust.left b{transform:scaleX(-1);animation-name:cinema-push-l}
 @keyframes cinema-push{from{transform:translateX(-4px)}to{transform:translateX(4px)}}
 @keyframes cinema-push-l{from{transform:scaleX(-1) translateX(-4px)}to{transform:scaleX(-1) translateX(4px)}}
-/* گوشی افقی: ستون نوارها تا دکمه‌های لمسی می‌رسد، پس چیپ یک‌خطی کنار بالای ستون می‌نشیند */
-@media (max-height:520px){.cinema-wx-chip{position:absolute;top:8px;right:calc(100% + 8px);flex-wrap:nowrap;white-space:nowrap;max-width:none}.cinema-wx-chip b{flex-basis:auto}.cinema-wx-chip small{display:none}}
+/* گوشی افقی: ستون نوارها تا دکمه‌های لمسی می‌رسد، پس چیپ یک‌خطی کنار بالای ستون می‌نشیند؛ هشدار زیر دونده (بالا جای اعلان‌هاست) */
+@media (max-height:520px){.cinema-gust{top:64%}.cinema-wx-chip{position:absolute;top:8px;right:calc(100% + 8px);flex-wrap:nowrap;white-space:nowrap;max-width:none}.cinema-wx-chip b{flex-basis:auto}.cinema-wx-chip small{display:none}}
 `;
 
 export function install(game) {
