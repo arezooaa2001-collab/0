@@ -28,6 +28,12 @@ function tone(freq, dur, type = 'sine', gain = 0.2, t0 = 0, slide = 0) {
   o.connect(g); g.connect(master); o.start(t); o.stop(t + dur + 0.05);
 }
 
+// silence everything while the page is hidden (app in background, tab switched)
+document.addEventListener('visibilitychange', () => {
+  if (!ctx) return;
+  if (document.hidden) ctx.suspend().catch(() => {}); else ctx.resume().catch(() => {});
+});
+
 export const Audio = {
   init() { ensure(); if (ctx && ctx.state === 'suspended') ctx.resume(); },
   setEnabled(on) { enabled = on; if (master) master.gain.setTargetAtTime(on ? 0.8 : 0, ctx.currentTime, 0.05); },

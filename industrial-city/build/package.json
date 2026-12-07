@@ -1,0 +1,12 @@
+{
+  "name": "sanatshahr-build",
+  "private": true,
+  "type": "module",
+  "description": "Bundles the game into one offline HTML file (dist/sanatshahr.html) for the browser and the Android APK.",
+  "scripts": { "single": "node build-single.mjs" },
+  "devDependencies": {
+    "esbuild": "0.24.0",
+    "three": "0.170.0",
+    "@fontsource/vazirmatn": "5.1.0"
+  }
+}

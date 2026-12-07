@@ -496,6 +496,17 @@ addEventListener('pagehide', () => G.saveNow());
 document.addEventListener('visibilitychange', () => { if (document.hidden) G.saveNow(); last = performance.now(); });
 game.step = (n, dt = 1 / 30) => { for (let i = 0; i < n; i++) { G.t += dt; simulate(dt); } updateCamera(dt); };
 game.act = act; game.currentAction = () => currentAction();
+// Android back button (the APK wrapper calls this): close a window, else ask for a second press to quit
+let backT = -9;
+window.__back = () => {
+  if (UI.anyOpen()) { for (const m of ['shop', 'zmap', 'settings']) UI.close(m); return 'handled'; }
+  if (!$('emotes').classList.contains('hidden')) { $('emotes').classList.add('hidden'); return 'handled'; }
+  const now = performance.now();
+  if (now - backT < 2200) { G.saveNow(); return 'exit'; }
+  backT = now; G.saveNow();
+  UI.toast('برای خروج، دوباره دکمه برگشت را بزن.', '', null, 2200);
+  return 'handled';
+};
 window.__game = { G, game, get player() { return player; }, get trip() { return trip; }, get missions() { return missions; } };
 
 boot().catch((e) => { console.error(e); loadMsg.textContent = 'خطا: ' + e.message; });
