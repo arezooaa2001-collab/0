@@ -136,7 +136,28 @@ game.fade = (on, cb) => {
 // ------------------------------------------------------------------ look
 function playerLook() { const l = G.save.look; return { helmet: l.helmet, vest: l.vest, skin: l.skin, shirt: '#2f4a6d', pants: '#2c3440', hair: '#2a1d14', glasses: false }; }
 game.applyLook = () => player.setLook(playerLook());
-game.resetSave = () => { try { localStorage.removeItem(SAVE_KEY); } catch (e) { /* ignore */ } location.reload(); };
+// a fresh start without reloading the page (reload is not always allowed where the game is embedded)
+game.resetSave = () => {
+  try { localStorage.removeItem(SAVE_KEY); } catch (e) { /* ignore */ }
+  const keepSettings = G.save.settings;
+  G.save = defaultSave(); G.save.settings = keepSettings;
+  if (trip.veh) { if (player.seated || player.seq) { player.seq = null; player.seated = null; player.seatSit = 0; scene.attach(player.root); } trip.finish(); }
+  trip.state = 'none'; UI.travel(false); highway.show(false);
+  player.carry.n = 0; player.hum.setCarry(null, 0); player.cancelWork();
+  game.applyLook();
+  game.enterZone(0);
+  if (G.state === 'play') G.saveNow();
+  UI.setMoney(0); UI.zoneProgress(G.save.zp || { done: 0, need: 3 });
+  for (const m of ['shop', 'zmap', 'settings']) UI.close(m);
+  swatches('cHelmet', HELMETS, 'helmet'); swatches('cVest', VESTS, 'vest'); swatches('cSkin', SKINS, 'skin');
+  UI.toast('همه چیز از اول شروع شد. موفق باشی!', 'good', null, 3500);
+};
+// two-tap confirmation inside the page (browser dialogs are blocked in embedded frames)
+game.confirmTap = (btn, label, fn) => {
+  if (btn.dataset.armed) { delete btn.dataset.armed; btn.textContent = btn.dataset.orig; fn(); return; }
+  btn.dataset.orig = btn.textContent; btn.dataset.armed = '1'; btn.textContent = label;
+  setTimeout(() => { if (btn.dataset.armed) { delete btn.dataset.armed; btn.textContent = btn.dataset.orig; } }, 3500);
+};
 
 // ------------------------------------------------------------------ input
 const keys = Object.create(null);
@@ -390,7 +411,7 @@ async function boot() {
   if (!fresh) { $('newBtn').classList.remove('hidden'); loadMsg.textContent = 'پول: ' + faNum(G.save.money) + ' سکه · ' + faNum(G.save.stats.missions || 0) + ' ماموریت انجام شده'; }
   else loadMsg.textContent = 'رنگ لباست را انتخاب کن و وارد صنعت‌شهر شو.';
   go.addEventListener('click', startGame);
-  $('newBtn').addEventListener('click', () => { if (confirm('پیشرفت قبلی پاک شود و از اول شروع کنی؟')) game.resetSave(); });
+  $('newBtn').addEventListener('click', (e) => game.confirmTap(e.currentTarget, 'مطمئنی؟ دوباره بزن', () => { game.resetSave(); $('newBtn').classList.add('hidden'); go.textContent = 'شروع کار'; loadMsg.textContent = 'رنگ لباست را انتخاب کن و وارد صنعت‌شهر شو.'; }));
   window.__ready = true;
   last = performance.now();
   requestAnimationFrame(frame);

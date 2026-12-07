@@ -44,7 +44,7 @@ export const UI = {
     seg('sSeg', 's', (v) => { G.save.settings.sound = v === '1'; Audio.setEnabled(G.save.settings.sound); });
     seg('dSeg', 'd', (v) => (G.save.settings.daynight = v === '1'));
     seg('fSeg', 'f', (v) => { G.save.settings.fps = v === '1'; this.el.fps.classList.toggle('hidden', !G.save.settings.fps); });
-    $('resetBtn').addEventListener('click', () => { if (confirm('همه پیشرفت و پول پاک شود؟')) game.resetSave(); });
+    $('resetBtn').addEventListener('click', (e) => game.confirmTap(e.currentTarget, 'مطمئنی؟ دوباره بزن', () => game.resetSave()));
     $('vpDecline').addEventListener('click', () => { Audio.play('click'); G.trip && G.trip.decline(); });
     $('trSkip').addEventListener('click', () => { Audio.play('click'); G.trip && G.trip.skip(); });
     $('trCam').addEventListener('click', () => { Audio.play('click'); game.cam.travelMode = (game.cam.travelMode + 1) % 3; });
