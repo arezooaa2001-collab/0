@@ -328,7 +328,7 @@ export class UI {
         card.innerHTML = `<h4>${o.name}</h4><div class="swatches"><i style="background:${c.shirt}"></i><i style="background:${c.pants}"></i><i style="background:${c.shoes}"></i><i style="background:${c.accent}"></i></div>`;
         // لباس انحصاری (جایزهٔ داستان یا فصل) خریدنی نیست
         const locked = !owned && !!o.exclusive;
-        const btn = h('button', { class: `btn ${owned || locked ? '' : 'primary'}` }, sel ? 'پوشیده‌ای ✔' : owned ? 'بپوش' : locked ? (o.exclusive === 'story' ? '🔒 جایزهٔ داستان' : '🔒 جایزهٔ فصل') : `<span class="price"><i class="coin-ic"></i>${faNum(o.price)}</span>`);
+        const btn = h('button', { class: `btn ${owned || locked ? '' : 'primary'}` }, sel ? 'پوشیده‌ای ✔' : owned ? 'بپوش' : locked ? (o.exclusive === 'story' ? '🔒 جایزهٔ داستان' : o.exclusive === 'buddy' ? '🔒 دوستی با آرش' : '🔒 جایزهٔ فصل') : `<span class="price"><i class="coin-ic"></i>${faNum(o.price)}</span>`);
         btn.disabled = sel || locked;
         btn.onclick = async () => {
           if (!owned) {

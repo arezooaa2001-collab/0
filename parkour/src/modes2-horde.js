@@ -506,9 +506,11 @@ export function zombieMode(g, opts, modes) {
       rig.update = (dt) => {
         rig.t += dt;
         const p = g.player.pos;
-        head.set(p.x, p.y + 1.55, p.z);
         const i0 = 0;
         look.set(H.pos[i0], H.pos[i0 + 1] + 1.45, H.pos[i0 + 2]);
+        // کمی عقب‌تر از سرِ بازیکن (در صفحهٔ عمودی بیشتر) تا چهرهٔ جلویی کل کادر را نپوشاند
+        const dx = p.x - look.x, dz = p.z - look.z, dl = Math.hypot(dx, dz) || 1, back = cam.aspect < 1 ? 1.1 : 0.35;
+        head.set(p.x + (dx / dl) * back, p.y + 1.55, p.z + (dz / dl) * back);
         const k = 1 - Math.exp(-dt * 6);
         cam.position.lerp(head, k);
         rig.look.lerp(look, k);
@@ -558,6 +560,8 @@ export function zombieMode(g, opts, modes) {
           const e = Math.min(1, this.grabT / 0.75), k = 1 - (1 - e) * (1 - e);
           this.arms.position.set(Math.sin(this.grabT * 31) * 0.01, -0.42 * (1 - k) + Math.sin(this.grabT * 17) * 0.012, -0.3 * (1 - k));
           this.arms.rotation.set(0, 0, Math.sin(this.grabT * 9) * 0.04);
+          // صفحهٔ باریک (گوشی عمودی): دست‌ها نزدیک‌تر به وسط تا در کادر بمانند
+          this.arms.scale.x = clamp(g.camera.aspect * 1.25, 0.5, 1);
         }
       } else U.uReach.value = damp(U.uReach.value, play && this.gap < 4 ? 0.6 : 0, 4, dt);
       H.update(dt, this.path, this.chase.s, this.edge, this.caught ? grab : null);

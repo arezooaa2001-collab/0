@@ -2358,6 +2358,118 @@ export const EN = {
   "7pe2ntmfxy": "planet", // سیاره
   "1lvn4wqe8ey": "asteroid", // سیارک
   "2cr30roxlzp": "meteor", // شهاب
+  "1excfkful6u": "Arash", // آرش
+  "77ic7lh762": "Red Scarf", // شال‌سرخ
+  "75jxmb602w": "Mountaineer", // کوهنورد
+  "1yb6u66pyfl": "Night Runner", // شب‌گرد
+  "ypju7d70gy": "Buddy Trail", // ردِ رفاقت
+  "1ss7v9bfqyd": "Double Hooray", // هورای دونفره
+  "2es1ddtq6iw": "Buddy Flag", // پرچم رفاقت
+  "1odr4y0oi9h": "Arash's Teammate", // هم‌تیمی آرش
+  "4utttmy7x6": "“Buddy Trail” trail", // دنبالهٔ «ردِ رفاقت»
+  "14fyot78pgl": "“Mountaineer” outfit for Arash", // لباس «کوهنورد» برای آرش
+  "1k75zo8try2": "“Double Hooray” emote", // شکلک «هورای دونفره»
+  "12a30ml07la": "“Buddy Flag” back item", // پشتیِ «پرچم رفاقت»
+  "op686tjyay": "“Arash's Teammate” outfit for you", // لباس «هم‌تیمی آرش» برای تو
+  "t4xnskn0my": "“Night Runner” outfit for Arash", // لباس «شب‌گرد» برای آرش
+  "eql0eifugw": "Ready, buddy? This course takes two! 🤝", // آماده‌ای رفیق؟ این مسیر دونفره‌ست! 🤝
+  "62xgnpcpe9": "I'm Arash! We've got this together 💪", // من آرشم! با هم از پسش برمی‌آییم 💪
+  "2b2znj76wrp": "I promise not to drop you this time 😄", // قول می‌دم این دفعه زیر پات رو خالی نکنم 😄
+  "f1qproozwk": "Wherever you get stuck, I've got your back!", // هر جا گیر کردی، من پشتتم!
+  "ercs28ojx7": "Our team's the best! Let's go! 🏁", // تیم ما بهترینه! بزن بریم! 🏁
+  "1t5ys9l2j96": "I'll lead, you keep up 😎", // من جلو می‌رم، تو هم کم نیار 😎
+  "2c00d2m5seo": "First place is ours today!", // امروز سکوی اول مال ماست!
+  "1c9hz2d4can": "I'll save every box I find for you!", // هرچی جعبه دیدم برات نگه می‌دارم!
+  "1k1jl5gza5f": "Oops! You okay? 😅", // اوه! حالت خوبه؟ 😅
+  "1ttx8wkto86": "The ground missed you!", // زمین هم دلش برات تنگ شده بود!
+  "pgdngkuee5": "Get up, champ, it's nothing!", // پاشو قهرمان، چیزی نشده!
+  "1otfqlztgtc": "That jump was just practice, right?", // اون پرش تمرینی بود دیگه، نه؟
+  "1vvh671o7q0": "Don't worry, I fell right there yesterday!", // نگران نباش، منم دیروز همون‌جا افتادم!
+  "1qjrexg2z14": "Ouch! I slipped 🙈", // آخ! پام لیز خورد 🙈
+  "1ghcv6q0l5r": "You didn't see that, okay?", // اینو ندیدی، باشه؟
+  "8b6fx7cnzn": "One sec… I'll be right back!", // یه لحظه… الان برمی‌گردم!
+  "nkxhje598m": "Blame my shoes!", // کفشام تقصیر داشتن!
+  "p2huijw3t": "Yes! Keep it up!", // ایول! همین‌جوری ادامه بده!
+  "1evjpubcp99": "I'm framing that jump!", // این پرش رو قاب می‌گیرم!
+  "x6e53kxu6n": "Who even are you?! 😮", // تو دیگه کی هستی! 😮
+  "1h3z4skswhi": "Step on the orange circle and jump — I'll toss you up!", // بیا روی دایرهٔ نارنجی و بپر، پرتت می‌کنم بالا!
+  "28lg0imqxp1": "Hands ready, jump! 🙌", // دستام آماده‌ست، بپر! 🙌
+  "15ylnkrl8pz": "Hup! Up you go 🚀", // هوووپ! بفرما بالا 🚀
+  "146t9ls73a3": "Enjoy the flight!", // پرواز رو حال کن!
+  "lc6vsas30s": "Say hi to the clouds for me!", // سلام منو به ابرها برسون!
+  "2fx59tnzy3g": "My turn now… hup!", // حالا نوبت منه… هوپ!
+  "177mxmjytrj": "I'm taking the wall shortcut 😎", // من از راهِ میون‌بُرِ دیوار میام 😎
+  "1b2ifph8vfp": "I'm holding the plate — go through!", // من صفحه رو نگه داشتم، برو تو!
+  "12lt7wgtf6z": "Hurry, my foot's getting tired! 😄", // زود باش، پام خسته شد! 😄
+  "fqis4jwm9g": "Holding it from this side, come on!", // از این طرف نگه داشتم، بیا!
+  "1oox2e89crv": "The door's open, run! 🏃", // در بازه، بدو! 🏃
+  "46wl2k69f3": "Don't leave me! Hold the plate on that side 🙏", // منو جا نذار! صفحهٔ اون طرف رو نگه دار 🙏
+  "23bfqdpl4mj": "Hey! I'm still behind the door!", // آهای! من هنوز پشت درم!
+  "11wt53bmb9s": "You hold the green plate so I can get through!", // تو صفحهٔ سبز رو نگه دار، من رد شم!
+  "ddj26urtpm": "Step on the plate and the door opens!", // پاتو بذار روی صفحه، در باز می‌شه!
+  "u500dy1qf2": "Stand on the blue mark so I can jump off your hands!", // روی نشانهٔ آبی وایسا تا از روی دستت بپرم!
+  "1anejbdnfis": "Now it's your turn to toss me!", // حالا نوبت توئه که منو پرت کنی!
+  "24l2zpwg6cs": "One… two… jump! 🤸", // یک… دو… پریدم! 🤸
+  "1c4pv4p9qx8": "Mind my shoes!", // مواظب کفشام باش!
+  "12dpw7q9pi5": "The bridge is down, come over!", // پل پایینه، بیا این طرف!
+  "2fxw7ro09zx": "Run! I'm holding the bridge for you 🌉", // بدو! پل رو برات نگه داشتم 🌉
+  "2yvk9lyaml": "On the plates together! Three, two, one…", // با هم روی صفحه‌ها! سه، دو، یک…
+  "cphvr0tvum": "This door only opens together!", // این در فقط با هم باز می‌شه!
+  "2cido9ask4u": "We opened it together! 🤝", // با هم بازش کردیم! 🤝
+  "2b9jwutrpx1": "That's it! That's teamwork!", // همینه! تیم یعنی این!
+  "kayfdns98g": "Oops, sorry I'm late! It opened by itself 😅", // اوه، ببخشید دیر کردم! خودش باز شد 😅
+  "cw1zdsv9os": "Looks like the gate felt sorry for us!", // انگار دروازه هم دلش برامون سوخت!
+  "1rwixo6ixvw": "Lucky us! Auto-fixed", // اینم از شانس ما! خودکار درست شد
+  "7y1rlv2f9j": "Auto spring on! Jump, I'll catch up later!", // فنر خودکار روشن شد! بپر، من بعداً میام!
+  "kub1ra7jve": "I'll wait till you get here! 🐢", // صبر می‌کنم تا برسی! 🐢
+  "2bymo1kuwh7": "Run, run! I'm waiting", // بدو بدو! منتظرتم
+  "l2j2ehsda4": "Hey! Team means together 😜", // آهای! تیم یعنی با هم 😜
+  "1aaa34o6ux1": "Here! You'll need it more 🎁", // بگیر! به درد تو بیشتر می‌خوره 🎁
+  "gc9swi4pmj": "It's yours! Use it", // مال تو! خرجش کن
+  "96zgalwvq0": "Thanks, buddy! 🙏", // مرسی رفیق! 🙏
+  "18bg1b6nan1": "Wow, you're the best!", // وای، دمت گرم!
+  "9amt98oycp": "Well, I used it myself 😁", // خب، خودم استفاده‌ش کردم 😁
+  "1g8r7ka65wj": "Made it, made it! 🌀", // رسیدم، رسیدم! 🌀
+  "1fi6yixosag": "Didn't fall behind, see!", // جا نموندم که!
+  "4vkx008j2v": "Our team won! 🏆 Give me five!", // تیم ما اول شد! 🏆 دست بزن!
+  "1wjv3qq2t06": "Told you! Our team's the best", // گفتم که! تیم ما بهترینه
+  "2gfoz8o0m0j": "No worries, we'll get them next time!", // اشکالی نداره، دفعهٔ بعد جبران می‌کنیم!
+  "1pyafk8l1q9": "That was fun — again?", // خوش گذشت، دوباره بریم؟
+  "n9cucxs0my": "We crushed it together! 🤝", // با هم ترکوندیم! 🤝
+  "n5b84bzans": "Best teammate in the world!", // بهترین هم‌تیمی دنیا!
+  "6mukdt3o9w": "We're even closer friends now! 🎉", // حالا دیگه رفیق صمیمی‌تری شدیم! 🎉
+  "2twouplehi": "🛟 Auto help: the way is open", // 🛟 کمک خودکار: راه باز شد
+  "2bj2cj7opco": "Pass", // پاس
+  "5z59h10srw": "Pass a power-up to Arash or take one from him", // پاس دادن قدرتی به آرش یا گرفتن از او
+  "zda3qfszn9": "🤝 Nothing to pass right now; when Arash grabs a power-up box, this button gives it to you.", // 🤝 الان چیزی برای پاس دادن نیست؛ آرش جعبهٔ قدرتی بردارد، با این دکمه به تو می‌دهد.
+  "1jalm5tcnv7": "🤝 Friendship level {}", // 🤝 دوستی سطح {#}
+  "1b7f3k117mr": "🟢 Stand on the green plate on this side so the door opens for Arash!", // 🟢 روی صفحهٔ سبزِ این طرف بایست تا در برای آرش باز شود!
+  "1fporazhan1": "🟢 Stand on the green plate so the bridge stays down for Arash!", // 🟢 روی صفحهٔ سبز بایست تا پل برای آرش پایین بماند!
+  "1e7d3ql0e0z": "🟠 Step on the orange circle and jump — Arash will launch you!", // 🟠 برو روی دایرهٔ نارنجی و بپر — آرش پرتابت می‌کند!
+  "1snb8b6u5hr": "⏳ Wait for Arash to get there and cup his hands…", // ⏳ صبر کن آرش برسد و دستش را قلاب کند…
+  "1uk83jrt9x4": "🚪 The door is open — go through!", // 🚪 در باز است — رد شو!
+  "1f803f668fd": "⏳ Arash is on the other side; he'll hold the plate for you in a moment…", // ⏳ آرش آن طرف است؛ الان صفحه را برایت نگه می‌دارد…
+  "1h9p44vmw8u": "🟢 Stand on the green plate so the door opens for Arash; then he'll hold it for you.", // 🟢 روی صفحهٔ سبز بایست تا در برای آرش باز شود؛ بعد او برایت نگه می‌دارد.
+  "2cd1k6lfwso": "🌉 The bridge is down — run!", // 🌉 پل پایین است — بدو!
+  "4pdrrt1yk8": "🔵 Stand on the blue mark by the gap so Arash can jump off your hands to the other side.", // 🔵 روی نشانهٔ آبی کنار دره بایست تا آرش از روی دستت به آن طرف بپرد.
+  "2fiefayz17a": "🟣 Each of you stand on a purple plate to open the final gate!", // 🟣 هر کدام روی یک صفحهٔ بنفش بایستید تا دروازهٔ آخر باز شود!
+  "kfhxna08w5": "Team Race", // مسابقهٔ تیمی
+  "dvw09rdkc7": "You and Arash are a team against two rival teams. Team score comes from both of your places; pass power-ups to each other with the “Pass” button!", // تو و آرش یک تیمید در برابر دو تیم رقیب. امتیاز تیم از رتبهٔ هر دو نفر است؛ قدرتی‌ها را با دکمهٔ «پاس» به هم بدهید!
+  "sg9wazmv7f": "You & Arash", // تیم تو و آرش
+  "ylax42tj8s": "🏆 Your team came first!", // 🏆 تیم شما اول شد!
+  "wkj1uhi5b8": "🥈 Your team came second", // 🥈 تیم شما دوم شد
+  "1g59lv2ws49": "🥉 Your team came third", // 🥉 تیم شما سوم شد
+  "1rp7dyjjriq": "Co-op", // همکاری
+  "sp6nemz19m": "Two-player courses with Arash: hand boosts, pressure-plate gates, a moving bridge and a team gate. You only get through together!", // مسیرهای دونفره با آرش: پرتاب از روی دست، دروازه‌های صفحه‌دار، پل متحرک و دروازهٔ تیمی. فقط با هم رد می‌شوید!
+  "1l7tjxzz4cr": "🧩 You made it together!", // 🧩 با هم رسیدید!
+  "29qk2vbvu13": "🧩 Flawless co-op!", // 🧩 همکاری بی‌نقص!
+  "19r0wfwvkm5": "🛟 Auto help: {} times", // 🛟 کمک خودکار: {#} بار
+  "1cxul20ri0c": "💚 Friendship with Arash +{} (level {})", // 💚 دوستی با آرش +{#} (سطح {#})
+  "24q9mntkq8b": "Max friendship level! 🎉", // بالاترین سطح دوستی! 🎉
+  "1uj2um28w0m": "👕 Arash's outfit", // 👕 لباس آرش
+  "282azp5fc19": "🤝 Friendship reward from Arash", // 🤝 جایزهٔ دوستی با آرش
+  "h7rdygi6i0": "🔒 Friendship with Arash", // 🔒 دوستی با آرش
+  "24gu9ry4yo9": "🤝 “Arash”, your new teammate: team races and co-op courses (hand boosts, pressure-plate gates, a moving bridge, team gates) with friendship levels and rewards", // 🤝 «آرش»، هم‌تیمی تازه: مسابقهٔ تیمی و مسیرهای همکاری (پرتاب از روی دست، دروازهٔ صفحه‌دار، پل متحرک، دروازهٔ تیمی) با سطح دوستی و جایزه
 };
 // الگوهای دارای متن متغیر: {} یا {name} = هر متن (خودش هم ترجمه می‌شود)، {#} یا {n} = عدد
 export const EN_PATTERNS = [
@@ -2635,4 +2747,15 @@ export const EN_PATTERNS = [
   ["{}: رنگ دلخواه","{}: custom colour"],
   ["«{}» با {#} ستاره در جادهٔ ستاره باز می‌شود (الان {#}).","“{}” unlocks at {} stars on the star road (you have {})."],
   ["⭐ جادهٔ ستاره: {}!","⭐ Star road: {}!"],
+  ["یه {} برداشتم! خواستی بگو پاس بدم","Got a {}! Say the word and I'll pass it"],
+  ["🤝 {} را به آرش دادی","🤝 You gave {} to Arash"],
+  ["🤝 {#} امتیاز · رتبهٔ تیم {#} از {#}{}","🤝 {} pts · team rank {} of {}{}"],
+  ["تیم {} و {}","Team {} & {}"],
+  ["{} {}: {#} امتیاز","{} {}: {} pts"],
+  ["🎁 جایزهٔ سطح {#} دوستی: {}","🎁 Friendship level {} reward: {}"],
+  ["🎁 دوستی سطح {#}: {}","🎁 Friendship level {}: {}"],
+  ["جایزهٔ بعد (سطح {#}): {} · {#} امتیاز مانده","Next reward (level {}): {} · {} pts to go"],
+  ["· دوستی سطح {#} · لباس «{}»","· friendship level {} · outfit “{}”"],
+  ["{} · مسابقه با هم: {#}","{} · races together: {}"],
+  ["👕 آرش لباس «{}» را پوشید","👕 Arash put on the “{}” outfit"],
 ];

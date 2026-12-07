@@ -36,6 +36,9 @@ export class CineCam {
     game.on('player', (name, a) => this.onPlayer(name, a));
     game.on('frame', (dt, realDt, st, inp) => this.frame(realDt, inp));
     for (const e of ['fall', 'levelLoaded', 'leave', 'menu', 'finishing']) game.on(e, () => this.cut());
+    // توقف (و عکاسی از صفحهٔ توقف) با دوربین تعقیب و بدون نوار سینمایی
+    const pause = game.pause;
+    game.pause = (...a) => { this.cut(); return pause.apply(game, a); };
   }
 
   get enabled() { const lab = this.g.save.s.lab; return !!(lab && lab.cinemaCam === true); }

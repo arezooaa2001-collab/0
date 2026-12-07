@@ -195,7 +195,13 @@ export function practiceMode(g, opts, modes) {
     },
     visual(dt, realDt, st) {
       const on = st === 'play' && !this.summary;
-      if (this.tools && on !== this.toolsOn) { this.toolsOn = on; this.tools.hidden = !on; }
+      if (this.tools && on !== this.toolsOn) {
+        this.toolsOn = on;
+        this.tools.hidden = !on;
+        // نقشهٔ کوچک جایش را دوباره پیدا کند (نوار ابزار جای گوشهٔ بالا را گرفته)
+        const mm = g.show && g.show.minimap;
+        if (mm) mm.placeT = 0;
+      }
     },
     // رسیدن به پایان مسیر = یک تکرار؛ بعد خودکار از اول (بدون جایزه و ثبت)
     endRep(o) {

@@ -29,7 +29,7 @@ function sourceText(it) {
   if (tier) return `🎫 جایزهٔ طبقهٔ ${fa(tier.tier)} مسیر فصل`;
   const ev = SEASON_THEMES.find((t) => (t.exclusiveCosmetics || []).includes(it.id));
   if (ev) return `🎉 فقط در رویداد «${ev.name}»`;
-  return { boss: '👹 با شکست دادن غول‌ها', story: '📖 با پیش رفتن در داستان', season: '🎫 جایزهٔ مسیر فصل', event: '🎉 رویداد ویژه', achievement: '🏆 از دستاوردها', default: '✔ از اول داری' }[it.source] || '🔒 قفل';
+  return { boss: '👹 با شکست دادن غول‌ها', story: '📖 با پیش رفتن در داستان', season: '🎫 جایزهٔ مسیر فصل', event: '🎉 رویداد ویژه', achievement: '🏆 از دستاوردها', buddy: '🤝 جایزهٔ دوستی با آرش', default: '✔ از اول داری' }[it.source] || '🔒 قفل';
 }
 export function itemIcon(it) {
   if (it.type === 'emote') return EMOTE_ICON[it.anim] || '💃';

@@ -24,6 +24,7 @@ const CSS = `
 .modes-rank .bar{flex:1;height:8px;border-radius:6px;background:rgba(255,255,255,.12);overflow:hidden}
 .modes-rank .bar i{display:block;height:100%;background:var(--rc,#ffc93d)}
 .modes-hud{position:absolute;top:calc(env(safe-area-inset-top) + 62px);left:50%;transform:translateX(-50%);padding:5px 14px;border-radius:999px;background:rgba(10,8,24,.72);color:#fff;font-size:14px;font-weight:700;pointer-events:none;white-space:nowrap;z-index:3;border:1px solid rgba(255,255,255,.14)}
+@media (orientation:landscape){.modes-hud{top:calc(env(safe-area-inset-top) + 20px + 62px * max(1,var(--a11y-ts,1)))}}
 .modes-hud.warn{background:rgba(160,20,40,.8)}
 .modes-p2{position:absolute;bottom:calc(env(safe-area-inset-bottom) + 12px);right:12px;padding:5px 12px;border-radius:12px;background:rgba(10,8,24,.7);color:#7fe9ff;font-size:13px;font-weight:700;pointer-events:none}
 .modes-pick{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin:8px 0}

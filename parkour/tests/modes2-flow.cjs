@@ -105,8 +105,14 @@ async function runDevice(browser, name, opts) {
   }, [id, lx, lz]);
   const fallOff = () => sim(() => {
     const g = window.__game;
-    g.player.pos.y = -900;
     let k = 0;
+    while (g.respawning && k++ < 120) g.frame();
+    const pl = g.player;
+    pl.pos.y = -900;
+    pl.vel.set(0, -30, 0);
+    pl.grounded = false;
+    pl.groundCol = null;
+    k = 0;
     while (!g.respawning && k++ < 10) g.frame();
     const started = g.respawning;
     k = 0;
@@ -259,9 +265,10 @@ async function runDevice(browser, name, opts) {
       if (m) minHud = Math.min(minHud, +m[0].replace(/[۰-۹]/g, (c) => c.charCodeAt(0) - 0x6f0));
     }
     for (let i = 0; i < 30; i++) g.frame();
-    return { caught: M.caught, t: g.raceTime, warn, minHud, arms: !!(M.arms && M.arms.visible), fov: g.camera.fov, hidden: !g.player.char.root.visible, vig: +M.vig.style.opacity };
+    const cam = g.camera, handX = M.arms ? (0.17 * M.arms.scale.x) / 0.5 / (Math.tan((cam.fov * Math.PI) / 360) * cam.aspect) : 9;
+    return { caught: M.caught, t: g.raceTime, warn, minHud, arms: !!(M.arms && M.arms.visible) && handX < 0.9, handX, fov: g.camera.fov, hidden: !g.player.char.root.visible, vig: +M.vig.style.opacity };
   });
-  ok(caught.caught && caught.warn && caught.minHud <= 1 && caught.arms && caught.fov > 66 && caught.vig > 0.5, `standing still: caught after ${caught.t.toFixed(1)} s (distance meter warned, reached ${caught.minHud} m), camera turns (fov ${caught.fov.toFixed(0)}), arms reach in, red vignette ${caught.vig}`);
+  ok(caught.caught && caught.warn && caught.minHud <= 1 && caught.arms && caught.fov > 66 && caught.vig > 0.5, `standing still: caught after ${caught.t.toFixed(1)} s (distance meter warned, reached ${caught.minHud} m), camera turns (fov ${caught.fov.toFixed(0)}), arms reach in (hands at ${(caught.handX * 100).toFixed(0)}% of the half-width), red vignette ${caught.vig}`);
   await shot('06-zombie-caught');
   ok((await toResults()) === 'results', 'caught → results');
   const rz1 = await res();
@@ -331,17 +338,17 @@ async function runDevice(browser, name, opts) {
   ok(p1.tools && !p1.time && !p1.hudCoins && /ستون/.test(p1.hint || '') , `no timer or coin HUD, toolbar shown, HUD "${p1.label}", drill hint "${(p1.hint || '').slice(0, 50)}…"`);
   await shot('10-practice-drill');
   await collect('#ui');
-  await checkButtons(page, '.m2-tools .btn, .hud-top button, #touch .tbtn', 'practice HUD', ok);
+  await checkButtons(page, '.m2-tools .btn, .hud-top button, #touch .tbtn, #showMinimap', 'practice HUD + minimap', ok);
   // افتادن: برگشت فوری روی آخرین سکوی ایستاده
   const mid = await sim(() => { const g = window.__game, L = g.L, M = g.modes.cur; const e = L.route.find((r) => r.b && r.b.p !== L.start.plat && M.safe[r.b.p] && L.platforms[r.b.p].kind !== 'finish'); return e ? e.b.p : -1; });
   ok((await dropOn(mid)) === mid, `stood on platform ${mid}`);
   const lastP = await sim(() => window.__game.modes.cur.lastP);
-  await fallOff();
+  const fs1 = await fallOff();
   const rs = await sim((id) => {
     const g = window.__game, M = g.modes.cur, p = g.L.platforms[id], pl = g.player;
     return { falls: M.falls, state: g.state, d: Math.hypot(pl.pos.x - p.x, pl.pos.z - p.z), dy: pl.pos.y - p.top, r: Math.max(p.sx || 0, p.sz || 0, p.r || 0) };
   }, mid);
-  ok(lastP === mid && rs.falls === 1 && rs.state === 'play' && rs.d < rs.r + 1 && Math.abs(rs.dy) < 1.5, `fall → back on the same platform in a moment (falls ${rs.falls}, ${rs.d.toFixed(1)} m from centre)`);
+  ok(fs1 && lastP === mid && rs.falls === 1 && rs.state === 'play' && rs.d < rs.r + 1 && Math.abs(rs.dy) < 1.5, `fall → back on the same platform in a moment (falls ${rs.falls}, ${rs.d.toFixed(1)} m from centre)`);
   // آهسته
   await press(page.locator('#m2Slow'));
   const slow1 = await sim(() => ({ on: window.__game.modes.cur.slow, ts: window.__game.extras.timeScale(), cls: document.getElementById('m2Slow').classList.contains('on') }));

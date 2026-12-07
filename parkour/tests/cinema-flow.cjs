@@ -133,6 +133,9 @@ async function cameraChecks(p, tag) {
     check(wall.kind === 'wall' && wall.onWall, `${tag}: wallrun switches to the side tracking shot (${JSON.stringify(wall)})`);
     check(wall.camVsCtrl > 0.5 && wall.ctrlVsWall < 0.6, `${tag}: side view while the control yaw stays along the wall`);
     await shot(p, `${tag}-wall`);
+    // توقف وسط نما (و عکاسی از صفحهٔ توقف): نما قطع و نوارها برداشته می‌شوند
+    const pz = await p.evaluate(() => { const g = window.__game; g.pause(); const r = { kind: g.cinema.cam.state().kind, bars: document.querySelector('.cinema-bars').classList.contains('on') }; g.resume(); return r; });
+    check(!pz.kind && !pz.bars, `${tag}: pausing mid-shot cuts back (no bars on the pause/photo screen)`);
   }
 
   // ---------- حرکت نمایشی: چرخش کوتاه، فرود عالی: نمای آهسته ----------
