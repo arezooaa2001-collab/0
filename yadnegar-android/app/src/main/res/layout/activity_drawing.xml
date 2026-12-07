@@ -186,7 +186,8 @@
                 android:value="6"
                 android:valueFrom="1"
                 android:valueTo="40"
-                app:labelBehavior="gone" />
+                app:labelBehavior="gone"
+                app:tickVisible="false" />
         </LinearLayout>
     </LinearLayout>
 </LinearLayout>
