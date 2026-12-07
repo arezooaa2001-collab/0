@@ -1,6 +1,6 @@
 import { G } from './core.js';
 // Fully synthesised sound: no audio files.
-let ctx = null, master = null, noiseBuf = null, amb = null, engine = null, workLoop = null;
+let ctx = null, master = null, noiseBuf = null, amb = null, engine = null, workLoop = null, rainN = null;
 let enabled = true;
 
 function ensure() {
@@ -14,7 +14,7 @@ function ensure() {
   return ctx;
 }
 function noise(dur, type, freq, q, gain, t0 = 0, attack = 0.005, rate = 1) {
-  const s = ctx.createBufferSource(); s.buffer = noiseBuf; s.playbackRate.value = rate;
+  const s = ctx.createBufferSource(); s.buffer = noiseBuf; s.playbackRate.value = rate; s.loop = dur > 0.4;
   const f = ctx.createBiquadFilter(); f.type = type; f.frequency.value = freq; f.Q.value = q;
   const g = ctx.createGain(); const t = ctx.currentTime + t0;
   g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(gain, t + attack); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
@@ -27,6 +27,7 @@ function tone(freq, dur, type = 'sine', gain = 0.2, t0 = 0, slide = 0) {
   o.frequency.setValueAtTime(freq, t); if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(20, freq + slide), t + dur);
   const g = ctx.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(gain, t + 0.008); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
   o.connect(g); g.connect(master); o.start(t); o.stop(t + dur + 0.05);
+  return o;
 }
 
 // silence everything while the page is hidden (app in background, tab switched)
@@ -70,6 +71,9 @@ export const Audio = {
       case 'drop': tone(300, 0.1, 'sine', 0.12 * k, 0, -150); noise(0.08, 'lowpass', 600, 1, 0.12 * k); break;
       case 'sit': noise(0.25, 'lowpass', 500, 1, 0.1, 0, 0.05); break;
       case 'chat': for (let i = 0; i < 4; i++) tone(260 + Math.random() * 260, 0.07, 'square', 0.018, i * 0.08); break;
+      case 'alarm': for (let i = 0; i < 3; i++) { tone(880, 0.22, 'square', 0.05, i * 0.5); tone(660, 0.22, 'square', 0.05, i * 0.5 + 0.25); } break;
+      case 'siren': { const o = tone(700, 1.2, 'sawtooth', 0.035 * k, 0, 0); if (o && o.frequency) { const t = ctx.currentTime; o.frequency.setValueAtTime(650, t); o.frequency.linearRampToValueAtTime(1050, t + 0.6); o.frequency.linearRampToValueAtTime(650, t + 1.2); } break; }
+      case 'thunder': { noise(2.8, 'lowpass', 180, 0.7, 0.5, 0, 0.02, 0.6); noise(1.4, 'lowpass', 600, 0.8, 0.18, 0.05, 0.01); tone(48, 2.2, 'sine', 0.18, 0.1, -20); break; }
       case 'buy': tone(660, 0.1, 'square', 0.05); tone(990, 0.2, 'square', 0.05, 0.08); noise(0.2, 'highpass', 4000, 1, 0.04, 0.05); break;
     }
   },
@@ -119,6 +123,20 @@ export const Audio = {
       engine.o1.frequency.setTargetAtTime(36 + level * 40, t, 0.3);
       engine.o2.frequency.setTargetAtTime(72 + level * 80, t, 0.3);
       engine.f.frequency.setTargetAtTime(220 + level * 500, t, 0.3);
+    }
+  },
+  // steady rain hiss, level 0..1
+  rain(level) {
+    if (!ctx) return;
+    if (level > 0.02 && !rainN) {
+      const s = ctx.createBufferSource(); s.buffer = noiseBuf; s.loop = true;
+      const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 2200; f.Q.value = 0.35;
+      const g = ctx.createGain(); g.gain.value = 0; s.connect(f); f.connect(g); g.connect(master); s.start();
+      rainN = { s, g };
+    }
+    if (rainN) {
+      rainN.g.gain.setTargetAtTime(level * 0.16, ctx.currentTime, 0.4);
+      if (level <= 0.02) { const r = rainN; rainN = null; r.g.gain.setTargetAtTime(0, ctx.currentTime, 0.3); setTimeout(() => { try { r.s.stop(); } catch (e) {} }, 1500); }
     }
   },
   work(kind) {

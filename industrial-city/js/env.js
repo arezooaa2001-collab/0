@@ -96,12 +96,25 @@ export class Environment {
     this.sun.color.copy(mix('sun')); this.sun.intensity = num('sunI');
     this.hemi.color.copy(mix('hemiS')); this.hemi.groundColor.copy(mix('hemiG')); this.hemi.intensity = num('hemiI');
     this.scene.fog.color.copy(mix('fog'));
+    // rain: grey sky, dim sun, thick fog
+    const w = this.wet || 0;
+    if (w > 0.001) {
+      const grey = this.tmp2 || (this.tmp2 = new THREE.Color());
+      grey.setRGB(0.42, 0.46, 0.5).multiplyScalar(1 - night * 0.8);
+      this.uni.uTop.value.lerp(grey, 0.7 * w); this.uni.uHor.value.lerp(grey, 0.6 * w);
+      this.uni.uSunCol.value.multiplyScalar(1 - 0.85 * w);
+      this.scene.fog.color.lerp(grey, 0.65 * w);
+      this.sun.intensity *= 1 - 0.7 * w; this.hemi.intensity *= 1 - 0.2 * w;
+    }
+    this.scene.fog.near = 90 - 60 * w; this.scene.fog.far = 420 - 230 * w;
+    this.sun.shadow.intensity = 1 - 0.55 * w; // overcast: soft shadows
+    this.hemiBase = this.hemi.intensity;
     fxFog(this.scene.fog.color, this.scene.fog.near, this.scene.fog.far);
     this.scene.environmentIntensity = 0.55 + day * 0.35 - night * 0.3;
     G.night = night;
     updateNightMaterials(night);
     // refresh reflections when the sky changed enough
-    const key = Math.round(this.hours * 3);
+    const key = Math.round(this.hours * 3) * 10 + Math.round(w * 3);
     if (key !== this.lastEnvSun) { this.lastEnvSun = key; this.refreshEnv(); }
   }
   refreshEnv() {
@@ -111,6 +124,12 @@ export class Environment {
   }
   update(dt, target, camPos) {
     this.uni.uTime.value += dt;
+    // lightning flash
+    if (this.flash > 0 || this.flashOn) {
+      this.flash = Math.max(0, (this.flash || 0) - dt * 3.2);
+      const f = this.flash > 0.6 ? 1 : this.flash > 0.35 ? 0.2 : this.flash > 0.15 ? 0.8 : this.flash;
+      this.hemi.intensity = (this.hemiBase || 1) * (1 + f * 5); this.flashOn = this.flash > 0;
+    }
     this.sky.position.copy(camPos);
     // shadow box follows the player, snapped to texels to avoid shimmering
     const tx = Math.round(target.x / this.shadowTexel) * this.shadowTexel, tz = Math.round(target.z / this.shadowTexel) * this.shadowTexel;

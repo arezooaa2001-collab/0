@@ -33,6 +33,14 @@ export class ZoneCtx {
     this.group.add(m); return m;
   }
   finish() {
+    if (this.roadLamps) {
+      const roads = this.mapPaint.filter((r) => r.t === 'road');
+      for (const [x, z, ry] of this.roadLamps) {
+        if (roads.some((r) => x > r.x0 - 0.6 && x < r.x1 + 0.6 && z > r.z0 - 0.6 && z < r.z1 + 0.6) || !isFree(x, z, 0.3)) continue;
+        const h = lamp(this.B, x, z, ry); this.lampHeads.push(h); addGlow(this.group, h[0], h[1], h[2], 3.2);
+      }
+      this.roadLamps = null;
+    }
     this.B.build(this.group);
     // free spots for side jobs and coworker wandering
     const spots = [];
@@ -45,6 +53,8 @@ export class ZoneCtx {
     this.freeSpots = spots;
   }
   dispose() {
+    for (const f of this.disposers || []) f();
+    this.disposers = null;
     this.group.traverse((o) => {
       if (o.isSkinnedMesh && o.skeleton) o.skeleton.dispose();
       if (o.isMesh || o.isSprite) {
@@ -143,8 +153,10 @@ export function baseZone(K, cfg) {
   // lamps
   K.lampHeads = [];
   for (let x = -60; x <= 60; x += 20) K.lampHeads.push(lamp(B, x, -49.6, PI));
-  for (let z = -36; z <= 60; z += 16) { K.lampHeads.push(lamp(B, 5.4, z, -PI / 2)); K.lampHeads.push(lamp(B, -5.4, z + 8, PI / 2)); }
   for (const h of K.lampHeads) addGlow(K.group, h[0], h[1], h[2], 3.2);
+  // lamps along the main road go in once the zone is built, so none ends up in a cross road
+  K.roadLamps = [];
+  for (let z = -36; z <= 60; z += 16) K.roadLamps.push([5.4, z, -PI / 2], [-5.4, z + 8, PI / 2]);
   backdrop(K, cfg.backdrop || 'mountains');
 }
 

@@ -13,6 +13,7 @@ import { UI, SKINS, HELMETS, VESTS } from './ui.js';
 import { Trip } from './trip.js';
 import { Highway, SeatSeq } from './vehicles.js';
 import { rayCast } from './physics.js';
+import { Fires, Weather } from './events.js';
 
 const $ = (id) => document.getElementById(id);
 const SAVE_KEY = 'sanatshahr.save.v1';
@@ -24,8 +25,8 @@ function defaultSave() {
   return {
     v: 1, money: 0, tools: {}, look: { helmet: '#ffc21a', vest: '#ff7a00', skin: '#d9a77c' }, owned: [],
     zone: 0, visited: [0], nextDest: null, zp: null, hours: 8.3,
-    stats: { missions: 0, side: 0, flips: 0, backflips: 0, trips: 0, earned: 0, zonesDone: 0 },
-    settings: { quality: coarse || innerWidth < 900 ? 'med' : 'high', sound: true, daynight: true, fps: false },
+    stats: { missions: 0, side: 0, flips: 0, backflips: 0, trips: 0, earned: 0, zonesDone: 0, fires: 0 },
+    settings: { quality: coarse || innerWidth < 900 ? 'med' : 'high', sound: true, daynight: true, fps: false, weather: true },
   };
 }
 function loadSave() {
@@ -59,7 +60,7 @@ const scene = new THREE.Scene(); G.scene = scene;
 const camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.15, 1600); G.camera = camera;
 camera.position.set(9, 6, -54);
 
-let env, highway, missions, trip, player;
+let env, highway, missions, trip, player, fires, weather;
 const game = {
   cam: { yaw: PI, pitch: 0.3, dist: 6.2, travelMode: 0, target: new THREE.Vector3(), curDist: 6.2, lastDrag: -9 },
   npcId: 0,
@@ -105,11 +106,14 @@ game.leaveZone = () => {
   if (K) K.group.visible = false;
   G.emitters.length = 0;
   missions.clear();
+  if (fires) fires.reset();
   for (const w of G.npcs.slice()) if (!w.vehicle) removeWorker(w);
   FX.smoke.clear(); FX.add.clear();
   UI.edge(null); UI.ring(null); UI.action(null);
 };
 game.enterZone = (index, opts = {}) => {
+  if (player && player.drive) player.drive.finishExit(true);
+  if (fires) fires.reset();
   if (G.zone) { G.zone.dispose(); G.zone = null; }
   for (const w of G.npcs.slice()) if (!w.vehicle) removeWorker(w);
   FX.smoke.clear(); FX.add.clear();
@@ -147,6 +151,7 @@ game.applyLook = () => player.setLook(playerLook());
 game.resetSave = () => {
   try { localStorage.removeItem(SAVE_KEY); } catch (e) { /* ignore */ }
   const keepSettings = G.save.settings;
+  if (player.drive) player.drive.finishExit(true);
   G.save = defaultSave(); G.save.settings = keepSettings;
   if (trip.veh) { if (player.seated || player.seq) { player.seq = null; player.seated = null; player.seatSit = 0; scene.attach(player.root); } trip.finish(); }
   trip.state = 'none'; UI.travel(false); highway.show(false);
@@ -154,7 +159,7 @@ game.resetSave = () => {
   game.applyLook();
   game.enterZone(0);
   if (G.state === 'play') G.saveNow();
-  UI.setMoney(0); UI.zoneProgress(G.save.zp || { done: 0, need: 3 });
+  UI.setMoney(0); UI.rank(); UI.zoneProgress(G.save.zp || { done: 0, need: 3 });
   for (const m of ['shop', 'zmap', 'settings']) UI.close(m);
   swatches('cHelmet', HELMETS, 'helmet'); swatches('cVest', VESTS, 'vest'); swatches('cSkin', SKINS, 'skin');
   UI.toast('همه چیز از اول شروع شد. موفق باشی!', 'good', null, 3500);
@@ -193,6 +198,14 @@ addEventListener('keydown', (e) => {
   if (G.state !== 'play') return;
   if (e.code === 'Escape') { for (const m of ['shop', 'zmap', 'settings']) UI.close(m); return; }
   if (UI.anyOpen()) return;
+  if (player.drive) {
+    if (e.code === 'KeyE' || e.code === 'Enter') act();
+    else if (e.code === 'KeyH') player.drive.horn();
+    else if (e.code === 'KeyM') UI.open('zmap');
+    else if (e.code === 'KeyT') UI.open('shop');
+    if (e.code === 'Space') e.preventDefault();
+    return;
+  }
   switch (e.code) {
     case 'Space': e.preventDefault(); player.jump(); break;
     case 'KeyF': doFlip('flip'); break;
@@ -260,6 +273,16 @@ press('flipBtn', () => doFlip('flip'));
 press('backBtn', () => doFlip('back'));
 press('runBtn', () => { setRun(!player.running); Audio.play('click'); });
 press('actBtn', act);
+const hold = { up: false, down: false, brake: false };
+const holdBtn = (id, key) => {
+  const b = $(id);
+  const on = (e) => { e.preventDefault(); e.stopPropagation(); hold[key] = true; b.classList.add('down'); Audio.init(); };
+  const off = () => { hold[key] = false; b.classList.remove('down'); };
+  b.addEventListener('pointerdown', on); b.addEventListener('pointerup', off); b.addEventListener('pointerleave', off); b.addEventListener('pointercancel', off);
+};
+holdBtn('dUp', 'up'); holdBtn('dDown', 'down'); holdBtn('dBrake', 'brake');
+press('dHorn', () => player.drive && player.drive.horn());
+game.hold = hold;
 press('emoteBtn', () => $('emotes').classList.toggle('hidden'));
 document.querySelectorAll('#emotes button').forEach((b) => b.addEventListener('click', () => { player.doEmote(b.dataset.emote); $('emotes').classList.add('hidden'); }));
 if (coarse) $('keys').classList.add('hidden');
@@ -277,6 +300,7 @@ function readInput() {
 // ------------------------------------------------------------------ interaction resolution
 function currentAction() {
   const p = player, v = G.vehicle;
+  if (p.drive) return p.drive.action();
   if (p.seq || trip.state === 'travel' || trip.state === 'travelFade') return null;
   if (p.seated) {
     if (v && v.parked && (trip.state === 'boarding' || trip.state === 'unload')) return { label: 'بلند شدن', go: standUp };
@@ -287,7 +311,10 @@ function currentAction() {
     const seat = v.nearestSeat(p.pos, 1.2);
     if (seat) return { label: 'نشستن', go: () => sitDown(seat) };
   }
-  return missions.findAction(p);
+  const fa = fires.findAction(p); if (fa) return fa;
+  const ma = missions.findAction(p); if (ma) return ma;
+  if (p.carry.n === 0 && G.zone) for (const d of G.zone.drivables || []) if (!d.player && d.near(p)) return { label: d.kind === 'fork' ? 'سوار شدن به لیفتراک' : 'رانندگی با ماشین', go: () => d.enter(p) };
+  return null;
 }
 function sitDown(seat) {
   const p = player, v = G.vehicle;
@@ -334,6 +361,21 @@ function updateCamera(dt) {
     return;
   }
   const p = player;
+  if (p.drive) {
+    const V = p.drive, g = V.g;
+    _t.set(g.position.x, V.o.camH, g.position.z);
+    if (c.target.distanceToSquared(_t) > 64) c.target.copy(_t); else c.target.lerp(_t, 1 - Math.exp(-dt * 10));
+    if (G.t - c.lastDrag > 1.5) c.yaw += angDiff(c.yaw, g.rotation.y + PI) * (1 - Math.exp(-dt * (Math.abs(V.speed) > 0.5 ? 3 : 0.8)));
+    const pitch = clamp(c.pitch, 0.1, 1.0), want = V.o.camDist * clamp(c.dist / 6.2, 0.6, 1.8);
+    _d.set(Math.sin(c.yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(c.yaw) * Math.cos(pitch));
+    let dist = want;
+    const hit = rayCast(c.target.x, c.target.y, c.target.z, _d.x, _d.y, _d.z, want + 0.3, G.colliders, V.kind === 'car' ? 'pcar' : 'fork');
+    if (hit < want + 0.3) dist = Math.max(1.6, hit - 0.3);
+    c.curDist = dist < c.curDist ? damp(c.curDist, dist, 22, dt) : damp(c.curDist, dist, 3.5, dt);
+    camera.position.set(c.target.x + _d.x * c.curDist, Math.max(0.4, c.target.y + _d.y * c.curDist), c.target.z + _d.z * c.curDist);
+    camera.lookAt(c.target);
+    return;
+  }
   p.root.getWorldPosition(_t);
   const zin = !!(G.zone && G.zone.camInside && G.zone.group.visible && G.zone.camInside(p));
   const inside = zin || !!(v && (p.seated || p.seq || v.contains(p.pos, 0.3)));
@@ -402,12 +444,15 @@ async function boot() {
   missions = new Missions(UI); game.missions = missions;
   trip = new Trip(game); G.trip = trip; game.trip = trip;
   player = new Player(playerLook()); G.player = player;
+  G.ui = UI;
+  fires = new Fires(); game.fires = fires;
+  weather = new Weather(scene, env); game.weather = weather;
   scene.add(player.root);
   loadMsg.textContent = 'ساخت ' + ZONES[G.save.zone].name + '...';
   await new Promise((r) => setTimeout(r, 0));
   game.enterZone(G.save.zone);
   env.setTime(G.save.settings.daynight ? G.save.hours : 10);
-  UI.setMoney(G.save.money); UI.syncSettings();
+  UI.setMoney(G.save.money); UI.rank(); UI.syncSettings();
   swatches('cHelmet', HELMETS, 'helmet'); swatches('cVest', VESTS, 'vest'); swatches('cSkin', SKINS, 'skin');
   // warm up shaders so the first frames are smooth
   loadMsg.textContent = 'آماده‌سازی سایه‌ها و نورها...';
@@ -416,7 +461,7 @@ async function boot() {
   try { renderer.compile(scene, camera); } catch (e) { /* older drivers */ }
   const go = $('goBtn');
   go.disabled = false; go.textContent = fresh ? 'شروع کار' : 'ادامه کار';
-  if (!fresh) { $('newBtn').classList.remove('hidden'); loadMsg.textContent = 'پول: ' + faNum(G.save.money) + ' سکه · ' + faNum(G.save.stats.missions || 0) + ' ماموریت انجام شده'; }
+  if (!fresh) { $('newBtn').classList.remove('hidden'); loadMsg.textContent = 'پول: ' + faNum(G.save.money) + ' سکه، ' + faNum(G.save.stats.missions || 0) + ' ماموریت انجام شده'; }
   else loadMsg.textContent = 'رنگ لباست را انتخاب کن و وارد صنعت‌شهر شو.';
   go.addEventListener('click', startGame);
   $('newBtn').addEventListener('click', (e) => game.confirmTap(e.currentTarget, 'مطمئنی؟ دوباره بزن', () => { game.resetSave(); $('newBtn').classList.add('hidden'); go.textContent = 'شروع کار'; loadMsg.textContent = 'رنگ لباست را انتخاب کن و وارد صنعت‌شهر شو.'; }));
@@ -436,6 +481,7 @@ function frame(now) {
   G.dt = dt; G.frame++;
   if (!G.paused) { G.t += dt; simulate(dt); }
   updateCamera(dt);
+  if (!G.paused) weather.update(dt, camera.position);
   const tgt = trip.state === 'travel' && G.vehicle ? G.vehicle.group.position : player.root.position;
   env.update(dt, tgt, camera.position);
   renderer.render(scene, camera);
@@ -454,7 +500,8 @@ function simulate(dt) {
   const p = player;
   // ---- player
   const inp = G.state === 'play' && !UI.anyOpen() ? readInput() : { x: 0, y: 0 };
-  p.update(dt, inp, game.cam.yaw, (t) => missions.workDone(t, p));
+  if (p.drive) p.drive.ctl = { x: inp.x, y: inp.y, up: !!(keys.KeyR || hold.up), down: !!(keys.KeyF || hold.down), brake: !!(keys.Space || hold.brake) };
+  else p.update(dt, inp, game.cam.yaw, (t) => (t.onDone ? t.onDone(p) : missions.workDone(t, p)));
   if (p.seq || p.seated) p.root.getWorldPosition(p.pos);
   // ---- coworkers
   for (let i = 0; i < G.npcs.length; i++) G.npcs[i].update(dt, p);
@@ -482,13 +529,14 @@ function simulate(dt) {
   if (G.state !== 'play') return;
   // ---- missions + HUD
   if (K && K.group.visible) missions.update(dt, p);
+  fires.update(dt, p);
   const a = currentAction();
   UI.action(a ? a.label : null);
   UI.ring(p.work ? clamp(p.work.t / p.work.dur, 0, 1) : null);
   let tg = null;
   const v = G.vehicle;
   if (v && v.parked && trip.state === 'boarding' && !trip.declined && !trip.playerInside) { const e = v.entry[0]; v.toWorld(e[0], 1.2, e[2], _l); tg = { x: _l.x, y: 1.2, z: _l.z, d: Math.hypot(_l.x - p.pos.x, _l.z - p.pos.z) }; }
-  else if (K && K.group.visible && !p.seated) tg = missions.targets(p)[0] || null;
+  else if (K && K.group.visible && !p.seated) tg = (p.drive && p.drive.target && p.drive.target()) || fires.target(p) || missions.targets(p)[0] || null;
   UI.edge(tg && tg.d > 2.5 ? tg : null, camera);
   mapAcc += dt;
   if (mapAcc > 1 / 30) { mapAcc = 0; if (K && K.group.visible) UI.drawMap(p, game.cam.yaw, missions, G.npcs, v); }

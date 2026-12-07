@@ -65,7 +65,7 @@ export class Spot {
 // Forklift: driver at the controls, overhead guard, mast with a moving carriage and forks.
 // Tasks: drive a route forwards or in reverse, raise / lower the forks, pick up / set down a pallet.
 // ---------------------------------------------------------------------------------------------
-const FORK_Z = 1.6;
+export const FORK_Z = 1.6;
 export class Forklift {
   constructor(K, x, z, yaw, color = 0xf2b705) {
     this.K = K;

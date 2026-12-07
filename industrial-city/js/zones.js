@@ -8,6 +8,7 @@ import { Kit, truckCabKit } from './kit.js';
 import { Humanoid, randomLook } from './character.js';
 import { addEmitter, emit } from './particles.js';
 import { factory, BELT } from './factory.js';
+import { forkYard, raceCar } from './jobs.js';
 
 export const ZONES = [
   { id: 'industrial', name: 'صنعت‌شهر مرکزی', short: 'صنعت‌شهر', color: '#ff7a00', desc: 'انبار، کانتینر، کارخانه و کارگاه ساختمانی' },
@@ -83,6 +84,14 @@ function industrial(K) {
   gantry(K);
   // ---- box factory: hall, machine, conveyor, pallets, forklift, delivery truck, crew ----
   factory(K);
+  // the player's own forklift with a pallet yard, and a car with a race around the site
+  forkYard(K, {
+    fork: [51, 20, PI / 2],
+    sources: [[64.6, 17.6, PI / 2], [64.6, 20.6, PI / 2], [64.6, 23.6, PI / 2]],
+    bays: [[52.5, 26.4, 0], [56, 26.4, 0], [59.5, 26.4, 0]],
+    sign: [57, 29.6, PI],
+  });
+  raceCar(K, { car: [2, -32, 0], color: 0xd21f2b, par: 30, gates: [[2, -18], [1, 10], [1, 56], [-14, 62], [-56, 62], [-66, 46], [-66, 24], [-65, 6], [-30, 7], [-14, 7], [1, -6]] });
   for (const x of [-19, -14, -10.5]) K.slot('conveyor', x, BELT.z + 1.9, x, BELT.z, { anim: 'wrench', dur: 3.2, label: 'تعمیر غلتک', ly: 1.0, on: (s) => { K.convOn = false; sparkFx(s, x, 0.9, BELT.z + 0.5); }, off: (s) => { s.offFx && s.offFx(); K.convOn = !K.slots.conveyor.some((q) => q.active); } });
   pipeLine(B, paint(0x9aa1a8, 0.4, 0.7), [[-22, 8, 46], [-16, 8, 46], [-16, 0.3, 46]], 0.35, 12);
   // silos
@@ -629,6 +638,7 @@ function city(K) {
   const B = K.B;
   baseZone(K, { title: 'شهر صنعت‌شهر', sub: 'خدمات شهری', ground: M.concrete, backdrop: 'both', signBg: '#7a1f55' });
   road(K, -HALF + 2, 8, HALF - 2, 8, 10); road(K, -HALF + 2, 40, HALF - 2, 40, 10);
+  raceCar(K, { car: [-2.5, -40, 0], color: 0x1d6fd8, par: 34, gates: [[0, -24], [1, 6], [54, 6], [62, 20], [62, 32], [44, 43], [0, 43], [-44, 43], [-62, 32], [-62, 18], [-50, 6], [-6, 6]] });
   // crosswalks
   for (const z of [8, 40]) for (let k = -3; k <= 3; k++) { box(B, M.lineWhite, 0.5, 0.02, 3.2, k * 1.0, 0.04, z - 6.6, 0, { cast: false }); box(B, M.lineWhite, 0.5, 0.02, 3.2, k * 1.0, 0.04, z + 6.6, 0, { cast: false }); }
   // blocks of buildings

@@ -1,4 +1,5 @@
-import { THREE, G, clamp, faNum, faTime, PI } from './core.js';
+import { THREE, G, clamp, faNum, faTime, fa1, PI } from './core.js';
+import { emit } from './particles.js';
 import { Audio } from './audio.js';
 import { ZONES } from './zones.js';
 
@@ -17,6 +18,13 @@ export const TOOLS = [
 export const HELMETS = [['#ffc21a', 0], ['#f4f4f0', 0], ['#ff7a00', 120], ['#2f7fd0', 120], ['#d8262a', 120], ['#3aa655', 120], ['#1d1d1f', 200], ['#d4af37', 900]];
 export const VESTS = [['#ff7a00', 0], ['#d8ff1a', 0], ['#ffd21a', 120], ['#ff3b6b', 150], ['#38e1ff', 150], ['#9b5cff', 200]];
 export const SKINS = ['#f1c7a0', '#d9a77c', '#c08a5e', '#9a6a45', '#7a4f33'];
+
+// ranks: earned coins over the whole career move the worker up
+export const RANKS = [
+  [0, 'کارآموز'], [300, 'کارگر ساده'], [900, 'کارگر ماهر'], [2000, 'تکنسین'], [3800, 'استادکار'],
+  [6500, 'سرپرست شیفت'], [10000, 'سرکارگر'], [15000, 'مهندس ارشد'], [22000, 'مدیر کارخانه'], [32000, 'رئیس صنعت‌شهر'],
+];
+export function rankOf(earned) { let i = 0; while (i + 1 < RANKS.length && earned >= RANKS[i + 1][0]) i++; return i; }
 
 export const UI = {
   init(game) {
@@ -48,6 +56,10 @@ export const UI = {
     $('vpDecline').addEventListener('click', () => { Audio.play('click'); G.trip && G.trip.decline(); });
     $('trSkip').addEventListener('click', () => { Audio.play('click'); G.trip && G.trip.skip(); });
     $('trCam').addEventListener('click', () => { Audio.play('click'); game.cam.travelMode = (game.cam.travelMode + 1) % 3; });
+    seg('wSeg', 'w', (v) => (G.save.settings.weather = v === '1'));
+    this.el.rank = $('rank'); this.el.rkN = $('rkN'); this.el.rkBar = $('rkBar');
+    this.el.race = $('race'); this.el.rcT = $('rcT'); this.el.rcC = $('rcC'); this.el.rcB = $('rcB');
+    this.el.keysHtml = $('keys').innerHTML;
     this.floats = [];
   },
   open(id) {
@@ -62,16 +74,55 @@ export const UI = {
   syncSettings() {
     const s = G.save.settings;
     const on = (id, key, val) => $(id).querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset[key] === val));
+    on('wSeg', 'w', s.weather === false ? '0' : '1');
     on('qSeg', 'q', s.quality); on('sSeg', 's', s.sound ? '1' : '0'); on('dSeg', 'd', s.daynight ? '1' : '0'); on('fSeg', 'f', s.fps ? '1' : '0');
   },
   // ------------------------------------------------------------ money & messages
   setMoney(v) { this.el.moneyV.textContent = faNum(v); },
-  addMoney(n, worldPos) {
+  // gift: money that doesn't count as earned (promotion gifts), so one promotion can't trigger the next
+  addMoney(n, worldPos, gift = false) {
     G.save.money = Math.max(0, G.save.money + n);
-    if (n > 0) G.save.stats.earned = (G.save.stats.earned || 0) + n;
+    if (n > 0 && !gift) G.save.stats.earned = (G.save.stats.earned || 0) + n;
     this.setMoney(G.save.money);
     this.el.money.classList.remove('bump'); void this.el.money.offsetWidth; this.el.money.classList.add('bump');
     if (worldPos && n > 0) this.floatText('+' + faNum(n), worldPos);
+    this.rank(true);
+  },
+  // rank badge; a promotion pays a bonus and is celebrated
+  rank(check) {
+    const st = G.save.stats, e = st.earned || 0, i = rankOf(e);
+    const lo = RANKS[i][0], hi = i + 1 < RANKS.length ? RANKS[i + 1][0] : lo;
+    this.el.rkN.textContent = RANKS[i][1] + ' ★' + faNum(i + 1);
+    this.el.rkBar.style.width = (hi > lo ? clamp((e - lo) / (hi - lo), 0, 1) * 100 : 100) + '%';
+    if (G.save.rank == null) G.save.rank = i;
+    if (check && i > G.save.rank) {
+      G.save.rank = i;
+      const bonus = (i + 1) * 100, p = G.player;
+      setTimeout(() => {
+        Audio.play('big');
+        this.big('ترفیع گرفتی! ★' + faNum(i + 1), 'عنوان جدید: «' + RANKS[i][1] + '»، هدیه: ' + faNum(bonus) + ' سکه', 4200);
+        if (p) emit.confetti(p.pos.x, p.pos.y + 2.2, p.pos.z);
+        this.addMoney(bonus, p ? p.pos : null, true);
+      }, 1800);
+    }
+  },
+  // driving controls in place of the walking ones
+  driveHud(on, kind) {
+    const h = this.el.hud;
+    h.classList.toggle('drive', !!on); h.classList.toggle('fork', !!on && kind === 'fork');
+    const k = $('keys');
+    if (on) k.innerHTML = 'گاز / دنده عقب <kbd>W</kbd>/<kbd>S</kbd> · فرمان <kbd>A</kbd>/<kbd>D</kbd> · ترمز <kbd>Space</kbd> · بوق <kbd>H</kbd>' + (kind === 'fork' ? ' · چنگال <kbd>R</kbd>/<kbd>F</kbd>' : '') + ' · پیاده شدن <kbd>E</kbd>';
+    else k.innerHTML = this.el.keysHtml;
+  },
+  // race timer
+  race(st) {
+    const e = this.el;
+    e.race.classList.toggle('hidden', !st); e.hud.classList.toggle('racing', !!st);
+    if (!st) return;
+    const m = Math.floor(st.t / 60), sec = st.t - m * 60;
+    e.rcT.textContent = (m + ':' + (sec < 10 ? '0' : '') + sec.toFixed(1)).replace('.', '٫').replace(/\d/g, (d) => '۰۱۲۳۴۵۶۷۸۹'[d]);
+    e.rcC.textContent = 'دروازه ' + faNum(Math.min(st.i, st.n)) + ' از ' + faNum(st.n);
+    e.rcB.textContent = st.best ? 'رکورد: ' + fa1(st.best) : '';
   },
   floatText(text, wp) {
     _p.set(wp.x, wp.y + 2.1, wp.z).project(G.camera);
@@ -116,7 +167,7 @@ export const UI = {
     for (const s of side) {
       const li = document.createElement('li');
       const a = document.createElement('span'); a.textContent = s.label;
-      const b = document.createElement('span'); b.textContent = faNum(Math.hypot(s.pos.x - p.pos.x, s.pos.z - p.pos.z)) + ' م · ' + faNum(s.pay) + '$';
+      const b = document.createElement('span'); b.textContent = faNum(Math.hypot(s.pos.x - p.pos.x, s.pos.z - p.pos.z)) + ' متر | ' + faNum(s.pay) + ' سکه';
       li.append(a, b); ul.appendChild(li);
     }
   },

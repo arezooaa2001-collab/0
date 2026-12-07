@@ -19,7 +19,7 @@ function mats(color) {
   }
   return matCache.get(color);
 }
-class Marker {
+export class Marker {
   constructor(color, scale = 1) {
     if (!mGeo.gem) { mGeo.gem = new THREE.OctahedronGeometry(0.2, 0); mGeo.beam = new THREE.CylinderGeometry(0.3, 0.3, 1, 16, 1, true); mGeo.beam.translate(0, 0.5, 0); mGeo.ring = new THREE.PlaneGeometry(1, 1); mGeo.ring.rotateX(-PI / 2); }
     const m = mats(color);

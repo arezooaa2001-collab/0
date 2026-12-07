@@ -159,6 +159,26 @@ svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.2;stro
 #bigMsg p{margin:4px 0 0;font-size:16px}
 @keyframes pop{from{transform:scale(.6);opacity:0}}
 #hud.trav #mission,#hud.trav #side,#hud.trav #zoneProg,#hud.trav #pad,#hud.trav #mapWrap,#hud.trav #keys,#hud.trav #joy,#hud.trav #emotes,#hud.trav #edge,#hud.trav #edgeD,#hud.trav #prompt{display:none!important}
+/* rank badge next to the money */
+#topRow{display:flex;gap:8px;align-items:stretch;flex-wrap:wrap}
+.rank{display:flex;flex-direction:column;justify-content:center;gap:3px;padding:5px 12px;min-width:118px;font-size:12.5px}
+.rank b{color:var(--yellow);font-weight:900;white-space:nowrap}
+.rank .bar{height:5px;margin:0}
+.rank .bar i{background:linear-gradient(90deg,#ffc21a,#ff7a00)}
+/* driving */
+#pad .dbtn{display:none}
+#hud.drive #pad .dbtn{display:grid}
+#hud.drive #pad #flipBtn,#hud.drive #pad #backBtn,#hud.drive #pad #runBtn,#hud.drive #pad #jumpBtn,#hud.drive #pad #emoteBtn,#hud.drive #emotes{display:none}
+#hud.drive:not(.fork) #pad .fbtn{display:none}
+.cbtn.dbtn{background:linear-gradient(160deg,#4a5563,#232a33)}
+.cbtn.brk{background:linear-gradient(160deg,#ff5a4f,#b3261e)}
+.cbtn.hrn{background:linear-gradient(160deg,#ffd21a,#d79b00);color:#231a00}
+.cbtn .big2{font-size:26px;font-weight:900;line-height:1}
+/* race timer */
+#race{position:absolute;left:50%;transform:translateX(-50%);top:calc(max(10px,env(safe-area-inset-top)));padding:6px 16px;display:flex;gap:14px;align-items:center;font-weight:800;border:1px solid rgba(255,194,26,.6);z-index:3}
+#race #rcT{font-size:24px;color:var(--yellow);direction:ltr;min-width:72px;text-align:center}
+#race span{font-size:13px;color:var(--muted)}
+#hud.racing #toasts{top:calc(max(10px,env(safe-area-inset-top)) + 56px)}
 #fps{position:fixed;left:8px;bottom:4px;font:11px monospace;color:#7d8794;z-index:5;pointer-events:none;direction:ltr}
 @media (max-width:760px){
   #topR{width:min(250px,calc(100vw - 130px))}
@@ -202,6 +222,7 @@ svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.2;stro
  <symbol id="i-radio" viewBox="0 0 24 24"><rect x="6" y="8" width="12" height="14" rx="2"/><path d="M15 8V2M9 13h6M9 17h6"/></symbol>
  <symbol id="i-spring" viewBox="0 0 24 24"><path d="M5 20h14M7 17l10-2-10-2 10-2-10-2 10-2M5 4h14"/></symbol>
  <symbol id="i-scan" viewBox="0 0 24 24"><path d="M3 7V3h4M17 3h4v4M21 17v4h-4M7 21H3v-4M7 12h10M12 7v10"/></symbol>
+ <symbol id="i-horn" viewBox="0 0 24 24"><path d="M3 10v4h3l6 4V6L6 10H3zM15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/></symbol>
  <symbol id="i-helmet" viewBox="0 0 24 24"><path d="M3 17h18M5 17a7 7 0 0 1 14 0M12 6v5M9 7l1 4M15 7l-1 4"/></symbol>
 </svg>
 
@@ -211,7 +232,8 @@ svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.2;stro
 <div id="hud" class="hidden">
   <div id="joy"><div id="joyBase" class="hidden"><div id="joyKnob"></div></div></div>
   <div id="topR">
-    <div class="money panel" id="money"><span class="coin">$</span><span id="moneyV">۰</span></div>
+    <div id="topRow"><div class="money panel" id="money"><span class="coin">$</span><span id="moneyV">۰</span></div>
+    <div class="rank panel" id="rank"><b id="rkN">★ کارآموز</b><div class="bar"><i id="rkBar"></i></div></div></div>
     <div class="zoneTag panel">منطقه: <b id="zoneName">—</b></div>
     <div id="mission" class="panel">
       <h3 id="mTitle">در انتظار ماموریت</h3>
@@ -233,6 +255,7 @@ svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.2;stro
       <button class="tbtn panel" id="setBtn" aria-label="تنظیمات"><svg class="i"><use href="#i-gear"/></svg></button>
     </div>
   </div>
+  <div id="race" class="panel hidden"><b id="rcT">0:00.0</b><span id="rcC"></span><span id="rcB"></span></div>
   <div id="toasts"></div>
   <div id="vehPrompt" class="panel hidden"><h4 id="vpTitle"></h4><p id="vpText"></p><button id="vpDecline">نمی‌آیم، همین‌جا می‌مانم</button></div>
   <div id="prompt" class="panel hidden"><kbd>E</kbd><span id="promptT"></span></div>
@@ -246,6 +269,10 @@ svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.2;stro
     <button class="cbtn flip" id="flipBtn" aria-label="ملق"><svg class="i"><use href="#i-flip"/></svg><span>ملق</span></button>
     <button class="cbtn off" id="runBtn" aria-label="دویدن"><svg class="i"><use href="#i-run"/></svg><span>دویدن</span></button>
     <button class="cbtn jump" id="jumpBtn" aria-label="پریدن"><svg class="i"><use href="#i-jump"/></svg><span>پرش</span></button>
+    <button class="cbtn dbtn fbtn" id="dUp" aria-label="بالا بردن چنگال"><b class="big2">▲</b><span>چنگال بالا</span></button>
+    <button class="cbtn dbtn fbtn" id="dDown" aria-label="پایین آوردن چنگال"><b class="big2">▼</b><span>چنگال پایین</span></button>
+    <button class="cbtn dbtn hrn" id="dHorn" aria-label="بوق"><svg class="i"><use href="#i-horn"/></svg><span>بوق</span></button>
+    <button class="cbtn dbtn brk" id="dBrake" aria-label="ترمز"><b class="big2">■</b><span>ترمز</span></button>
     <button class="cbtn big off" id="actBtn" aria-label="کار"><svg class="i" style="width:30px;height:30px"><use href="#i-hand"/></svg><span id="actLbl">کار</span></button>
   </div>
   <div id="keys" class="panel">حرکت <kbd>WASD</kbd> · دوربین: کشیدن موس · پرش <kbd>Space</kbd> · دویدن <kbd>Shift</kbd> · ملق <kbd>F</kbd> · پشتک <kbd>B</kbd> · کار/نشستن <kbd>E</kbd> · ابزار <kbd>T</kbd></div>
@@ -276,6 +303,7 @@ svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.2;stro
   <div class="row"><span>کیفیت گرافیک</span><div class="seg" id="qSeg"><button data-q="low">روان</button><button data-q="med">متوسط</button><button data-q="high">فوق‌العاده</button></div></div>
   <div class="row"><span>صدا</span><div class="seg" id="sSeg"><button data-s="1">روشن</button><button data-s="0">خاموش</button></div></div>
   <div class="row"><span>چرخه روز و شب</span><div class="seg" id="dSeg"><button data-d="1">فعال</button><button data-d="0">همیشه روز</button></div></div>
+  <div class="row"><span>آب و هوا (باران و طوفان)</span><div class="seg" id="wSeg"><button data-w="1">فعال</button><button data-w="0">همیشه صاف</button></div></div>
   <div class="row"><span>نمایش FPS</span><div class="seg" id="fSeg"><button data-f="1">بله</button><button data-f="0">خیر</button></div></div>
   <div class="row" style="border:0"><span>شروع دوباره از صفر</span><button class="buy" id="resetBtn" style="background:#ff4d4d">پاک کردن</button></div>
 </div></div>

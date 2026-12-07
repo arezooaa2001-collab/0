@@ -29,6 +29,7 @@ export const smooth = (t) => t * t * (3 - 2 * t);
 export const easeInOut = (t) => (t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2);
 export const easeOut = (t) => 1 - Math.pow(1 - t, 3);
 export const faNum = (n) => Math.round(n).toLocaleString('fa-IR');
+export const fa1 = (n) => n.toLocaleString('fa-IR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 export const faTime = (sec) => {
   sec = Math.max(0, Math.ceil(sec));
   const m = Math.floor(sec / 60), s = sec % 60;

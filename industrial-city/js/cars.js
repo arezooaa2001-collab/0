@@ -101,6 +101,7 @@ export class MovingCar {
     this.group = new THREE.Group(); parent.add(this.group);
     const c = carKit(color, o);
     c.kit.toGroup(this.group);
+    this.info = { driver: c.driver, steer: c.steer, cols: c.cols };
     this.wheels = c.wheels.map((w) => {
       const g = wheelMesh(w.r, w.w); g.position.set(w.x, w.y, w.z); g.rotation.order = 'YXZ';
       this.group.add(g); return { g, r: w.r, front: w.z > 0 };
@@ -139,7 +140,7 @@ export function trafficCar(K, color, route, d0, vmax = 9) {
     let want = vmax;
     const who = someoneAhead(g, 1.6, 4 + me.speed * 0.9, 1.7);
     if (who) { want = 0; if (who === 'player' && G.t > hornT && me.speed < 1) { hornT = G.t + 5; Audio.near('toot', g.position.x, g.position.z, 30); } }
-    for (const o of K.traffic) if (o !== me && aheadOf(g, o.g.position.x, o.g.position.z, 1, 8.5, 1.8)) want = 0;
+    for (const o of K.traffic) if (o !== me && aheadOf(g, o.g.position.x, o.g.position.z, o.player ? -1.5 : 1, 8.5, o.player ? 2.1 : 1.8)) want = 0;
     me.speed = want < me.speed ? Math.max(want, me.speed - 12 * dt) : Math.min(want, me.speed + 2.6 * dt);
     me.d += me.speed * dt;
     route.at(me.d, s);
