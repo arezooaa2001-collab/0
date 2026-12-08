@@ -6,7 +6,8 @@ import { Kit, BoxSet, BOX, cardboardGeo, PALLET_H } from './kit.js';
 import { Pallet, Spot, Forklift, DeliveryTruck } from './logistics.js';
 import { Route } from './cars.js';
 import { Audio } from './audio.js';
-import { ownMat } from './zonekit.js';
+import { ownMat, NORTH_TUNNEL_Z, HALF } from './zonekit.js';
+const UI = { toast: (t, k, tag, d) => G.ui && G.ui.toast(t, k, tag, d) };
 import { addEmitter, emit } from './particles.js';
 
 // =============================================================================================
@@ -382,6 +383,8 @@ function makePlans(K, L) {
         T.release(w);
         for (const s of S) if (s.user === w) s.user = null;
         if (w.carryN) return recover(w);
+        // interrupted while in the truck body: out over the ramp first (or a hop off the side if it went)
+        if (T.contains(w.pos)) return T.rampK > 0.99 ? [...exit(w)] : [{ fn: () => { const f = T.rampFoot; w.place(f[0], f[1], T.yaw + PI); } }];
         if (T.state === 'unload') {
           let best = null;
           for (const kind of ['sheet', 'crate']) { const left = T.raw[kind].n - T.claimed(kind); if (left > 0 && (!best || left > best.left)) best = { kind, left }; }
@@ -470,8 +473,10 @@ function leave(L, s) {
 // ---------------------------------------------------------------------------------------------
 // truck: arrives through the north gate, opens up, is unloaded and loaded, leaves again
 // ---------------------------------------------------------------------------------------------
-const ARRIVE = () => new Route([[-2, 125], [-2, TRUCK_AT.z], [TRUCK_AT.x, TRUCK_AT.z]], 7);
-const EXIT = () => new Route([[TRUCK_AT.x, TRUCK_AT.z], [-49, TRUCK_AT.z], [-49, -1], [2, -1], [2, 125]], 5.5);
+// it comes out of the city tunnel at the end of the north road and drives back into it
+const TUN = NORTH_TUNNEL_Z + 32;
+const ARRIVE = () => new Route([[-2, TUN], [-2, TRUCK_AT.z], [TRUCK_AT.x, TRUCK_AT.z]], 7);
+const EXIT = () => new Route([[TRUCK_AT.x, TRUCK_AT.z], [-49, TRUCK_AT.z], [-49, -1], [2, -1], [2, TUN + 2]], 5.5);
 function truckBrain(L, dt) {
   const T = L.T, P = G.player;
   T.t += dt;
@@ -480,7 +485,7 @@ function truckBrain(L, dt) {
       if (L.playerLoading()) T.awayT = Math.min(T.awayT, 6);
       if ((T.awayT -= dt) <= 0) {
         T.fillRaw(3, 3); T.boxes.clear(); T.loaded = 0; T.claims.clear(); T.rampLock = null;
-        T.place(-2, 125, PI); T.g.visible = true; T.state = 'arrive'; T.t = 0;
+        T.place(-2, TUN, PI); T.g.visible = true; T.state = 'arrive'; T.t = 0;
         T.startRoute(ARRIVE(), () => { T.state = 'opening'; T.t = 0; T.doorTo = 1; Audio.near('door', T.g.position.x, T.g.position.z, 30); });
       }
       break;
@@ -494,19 +499,37 @@ function truckBrain(L, dt) {
     case 'load': {
       // with the player's loading job running, the truck waits a good while for them
       const done = T.spaceLeft === 0 || (L.playerLoading() ? T.loaded >= 8 && T.t > 240 : T.loaded >= 18 || (T.loaded >= 8 && T.t > 140));
-      const clear = !T.busyInside && !T.nearRear(P.pos) && !G.npcs.some((w) => T.nearRear(w.pos));
-      if (done && clear) { T.state = 'closing'; T.t = 0; T.rampTo = 0; T.setRampCols(false); Audio.near('hydraulic', T.g.position.x, T.g.position.z, 26); }
+      // nobody on the ramp or at its foot when it goes in; a player inside gets a warning and may ride along
+      const aboard = T.onTruck(P.pos) && !P.drive;
+      const clear = !T.busyInside && (aboard || !T.nearRear(P.pos)) && !G.npcs.some((w) => T.nearRear(w.pos));
+      if (!aboard) T.warnT = 0;
+      if (done && clear && aboard && !T.warnT) {
+        T.warnT = 12; Audio.near('horn', T.g.position.x, T.g.position.z, 40);
+        UI.toast('کامیون پر شد و تا ۱۲ ثانیه دیگر به شهر می‌رود. اگر نمی‌خواهی بروی، پیاده شو؛ اگر بمانی، با کامیون به شهر می‌روی!', 'radio', 'راننده کامیون', 7000);
+      }
+      if (done && clear && (!aboard || (T.warnT -= dt) <= 0)) { T.warnT = 0; T.state = 'closing'; T.t = 0; T.rampTo = 0; T.setRampCols(false); Audio.near('hydraulic', T.g.position.x, T.g.position.z, 26); }
       break;
     }
     case 'closing':
       if (T.rampK < 0.005 && T.doorTo === 1) { T.doorTo = 0; Audio.near('door', T.g.position.x, T.g.position.z, 30); }
       if (T.doorTo === 0 && T.door < 0.005) {
-        T.state = 'leave'; T.syncCargoCols();
+        T.state = 'leave'; T.syncCargoCols(); T.rideMsg = false;
         T.startRoute(EXIT(), () => { T.state = 'away'; T.awayT = rand(45, 80); T.g.visible = false; T.boxes.clear(); T.fillRaw(0, 0); });
       }
       break;
   }
+  // whoever is on board when it drives off rides with it, held in place on the moving truck,
+  // and is taken to the city once the truck is out on the road there
+  const ride = T.state === 'leave' && !P.drive && !P.seated && !P.seq && T.onTruck(P.pos);
+  const loc = ride ? T.toLocal(P.pos) : null, yaw0 = T.g.rotation.y;
   T.update(dt);
+  P.noBound = ride;
+  if (ride) {
+    const w = T.world(loc[0], loc[1]); P.pos.x = w[0]; P.pos.z = w[1];
+    const dy = T.g.rotation.y - yaw0; P.facing += dy; if (G.game) G.game.cam.yaw += dy;
+    if (!T.rideMsg) { T.rideMsg = true; UI.toast('سوار کامیون بار شدی! کامیون از تونل شمالی به شهر می‌رود.', 'good', 'راننده کامیون', 5000); }
+    if (T.g.position.z > HALF + 70 && G.game && G.game.rideTo) G.game.rideTo(5, 'با کامیون بار به شهر رسیدی! حالا می‌توانی در شهر بگردی، خرید کنی و کار کنی.');
+  }
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -575,7 +598,69 @@ export function factory(K) {
   // what the camera does when the player is in the truck body
   K.camInside = (p) => { const inside = T.parked && T.contains(p.pos); T.roof.visible = !inside; return inside; };
   missionSlots(K, L);
+  freeJobs(K, L);
   yardForklift(K);
+}
+
+// ---------------------------------------------------------------------------------------------
+// free work, any time: move boxes from the belt to the truck side and into the truck,
+// and unload the raw material from the truck into the hall; paid per piece
+// ---------------------------------------------------------------------------------------------
+function freeJobs(K, L) {
+  const { O, S, T, M1, M2 } = L;
+  const hallPallet = (kind) => (kind === 'sheet' ? M1 : M2);
+  const pal = (s, src, label) => ({
+    src, at: () => [s.x, 0, s.z],
+    near: (P) => Math.hypot(P.x - s.x, P.z - s.z) < 2.0 && P.y < 1,
+    label, ready: () => !!(s.pallet && s.pallet.n > 0 && !s.busy),
+    take: (n) => { let k = 0; while (k < n && s.pallet && !s.busy && s.pallet.take()) k++; return k; },
+    giveBack: (n) => { for (let i = 0; i < n; i++) if (!(s.pallet && !s.busy && s.pallet.add()) && ![...S, ...O].some((q) => q.pallet && !q.busy && q.pallet.add())) break; },
+  });
+  const onPallet = (s) => ({
+    at: () => [s.x, 0, s.z],
+    near: (P) => Math.hypot(P.x - s.x, P.z - s.z) < 2.0 && P.y < 1,
+    label: 'گذاشتن کارتن روی پالت کنار کامیون',
+    ready: (kind, from) => !!(from && from.src === 'O' && s.pallet && !s.pallet.full && !s.busy),
+    wait: 'این پالت پر است یا لیفتراک دارد جابجایش می‌کند',
+    put: (kind, n) => { let k = 0; while (k < n && s.pallet && s.pallet.add()) k++; return k; },
+    pay: () => 12,
+  });
+  const truckIn = {
+    at: () => { const c = T.world(0, -1.9); return [c[0], 1.25, c[1]]; },
+    near: (P) => T.parked && T.contains(P),
+    label: 'چیدن کارتن در کامیون',
+    ready: () => T.open && T.rawLeft === 0 && T.spaceLeft > 0,
+    get wait() { return T.spaceLeft <= 0 ? 'کامیون پر است' : T.rawLeft ? 'اول باید بار کامیون خالی شود' : 'صبر کن در کامیون باز شود'; },
+    put: (kind, n) => { let k = 0; while (k < n && T.addBox()) k++; return k; },
+    pay: (kind, from) => (from && from.src === 'O' ? 26 : 16),
+  };
+  // raw material out of the truck (only units nobody of the crew is already going for)
+  const freeRaw = (kind) => T.raw[kind].n - T.claimed(kind);
+  const rawKind = () => (freeRaw('sheet') >= freeRaw('crate') ? 'sheet' : 'crate');
+  const truckRaw = {
+    at: () => { const c = T.world(0, -1.2); return [c[0], 1.25, c[1]]; },
+    near: (P) => T.parked && T.contains(P),
+    label: 'برداشتن بار از کامیون',
+    kind: rawKind,
+    ready: () => T.state === 'unload' && freeRaw(rawKind()) > 0,
+    take: (n) => { const kind = rawKind(); let k = 0; while (k < n && freeRaw(kind) > 0 && T.takeRaw(kind)) k++; return k; },
+    giveBack: (n, kind) => { const P = hallPallet(kind); for (let i = 0; i < n; i++) P.add(); },
+  };
+  const toHall = (P, kind, label) => ({
+    at: () => [P.group.position.x, 0, 30],
+    near: (Q) => Math.hypot(Q.x - P.group.position.x, Q.z - 30.2) < 2.2 && Q.y < 1,
+    label, ready: (k) => k === kind && !P.full, wait: 'این پالت پر است',
+    put: (k, n) => { let c = 0; while (c < n && P.add()) c++; return c; },
+    pay: () => 20,
+  });
+  K.freeWork = [
+    { id: 'belt', title: 'کارتن از انتهای نوار تا کامیون', desc: 'کارتن‌های آماده را از پالت ته نوار نقاله بردار و روی پالت کنار کامیون بگذار، یا مستقیم ببر داخل کامیون.', payText: '۱۲ سکه تا پالت، ۲۶ سکه تا داخل کامیون', item: 'box',
+      picks: O.map((s) => pal(s, 'O', 'برداشتن کارتن از پالت ته نوار')), drops: [...S.map(onPallet), truckIn], hint: 'کارتن را روی پالت کنار کامیون بگذار (۱۲ سکه) یا از رمپ ببر داخل کامیون (۲۶ سکه).' },
+    { id: 'load', title: 'بارگیری کامیون', desc: 'کارتن‌های روی پالت کنار کامیون را از رمپ بالا ببر و داخل کامیون بچین.', payText: '۱۶ سکه هر کارتن', item: 'box',
+      picks: S.map((s) => pal(s, 'S', 'برداشتن کارتن از پالت کنار کامیون')), drops: [truckIn], hint: 'از رمپ برو داخل کامیون و کارتن را بچین.' },
+    { id: 'unload', title: 'تخلیه بار کامیون', desc: 'وقتی کامیون با مواد اولیه رسید، ورق مقوا و قطعه‌ها را از داخلش بردار و روی پالت‌های کنار دستگاه داخل سالن بگذار.', payText: '۲۰ سکه هر بسته', items: ['sheet', 'crate'],
+      picks: [truckRaw], drops: [toHall(M1, 'sheet', 'گذاشتن ورق روی پالت دستگاه'), toHall(M2, 'crate', 'گذاشتن قطعه روی پالت دستگاه')], hint: 'ورق‌ها روی پالت سمت چپ دستگاه، قطعه‌ها روی پالت سمت راست.' },
+  ];
 }
 
 // ---------------------------------------------------------------------------------------------

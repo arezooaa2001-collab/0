@@ -52,6 +52,21 @@ class Parts {
 
 // hand tools shared by every worker
 let toolGeos = null;
+// a little street map on the phone screen
+let phoneTex = null;
+function phoneMapTexture() {
+  if (phoneTex) return phoneTex;
+  const c = document.createElement('canvas'); c.width = 64; c.height = 128;
+  const x = c.getContext('2d');
+  x.fillStyle = '#e9efe6'; x.fillRect(0, 0, 64, 128);
+  x.fillStyle = '#ffffff'; x.fillRect(26, 0, 12, 128); x.fillRect(0, 54, 64, 10);
+  x.fillStyle = '#c7d8b9'; x.fillRect(4, 8, 18, 40); x.fillRect(42, 70, 18, 50);
+  x.strokeStyle = '#1a73e8'; x.lineWidth = 3; x.beginPath(); x.moveTo(32, 120); x.lineTo(32, 60); x.lineTo(58, 59); x.stroke();
+  x.fillStyle = '#e8453c'; x.beginPath(); x.arc(32, 92, 5, 0, 7); x.fill();
+  x.fillStyle = '#202124'; x.fillRect(0, 0, 64, 9);
+  phoneTex = new THREE.CanvasTexture(c); phoneTex.colorSpace = THREE.SRGBColorSpace;
+  return phoneTex;
+}
 function toolMeshes() {
   if (!toolGeos) {
     toolGeos = {
@@ -76,13 +91,17 @@ function toolMeshes() {
         const b = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.12, 10), new THREE.MeshStandardMaterial({ color: 0x9fd8ff, transparent: true, opacity: 0.7, roughness: 0.1 })); b.position.y = -0.08; g.add(b); return g; })(),
       rag: (() => { const g = new THREE.Group();
         const b = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.03, 0.1), new THREE.MeshStandardMaterial({ color: 0x3a8de0, roughness: 1 })); b.position.y = -0.06; g.add(b); return g; })(),
+      phone: (() => { const g = new THREE.Group();
+        const b = new THREE.Mesh(new THREE.BoxGeometry(0.078, 0.012, 0.15), paint(0x1c1f24, 0.3, 0.4)); g.add(b);
+        const sc = new THREE.Mesh(new THREE.PlaneGeometry(0.068, 0.135), new THREE.MeshBasicMaterial({ map: phoneMapTexture() })); sc.rotation.x = -PI / 2; sc.position.y = 0.0065; g.add(sc);
+        g.position.set(0, -0.07, 0.05); g.rotation.set(-0.35, 0, 0); return g; })(),
       torch: (() => { const g = new THREE.Group();
         const b = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.03, 0.22, 8), M.darkSteel); b.rotation.x = PI / 2; b.position.set(0, -0.06, 0.08); g.add(b); return g; })(),
     };
   }
   return toolGeos;
 }
-export const ANIM_TOOL = { wrench: 'wrench', valve: null, hammer: 'hammer', panel: null, inspect: 'clip', spray: 'ext', drill: 'drill', sample: 'bottle', clean: 'rag', weld: 'torch', crouch: 'wrench', type: null };
+export const ANIM_TOOL = { phone: 'phone', wrench: 'wrench', valve: null, hammer: 'hammer', panel: null, inspect: 'clip', spray: 'ext', drill: 'drill', sample: 'bottle', clean: 'rag', weld: 'torch', crouch: 'wrench', type: null };
 
 const boxGeo = new THREE.BoxGeometry(1, 1, 1);
 export function carryItemMesh(kind) {
@@ -335,7 +354,14 @@ export class Humanoid {
       if (a.work) this.lastWork = a.work;
       py = this.workPose(this.lastWork, this.workW, py);
     }
-    this.setTool(a.work && this.workW > 0.3 ? ANIM_TOOL[a.work] || null : null);
+    // walking with the phone out (surveyors): forearm up, eyes on the screen now and then
+    this.phoneW = damp(this.phoneW || 0, a.phone && !a.work ? 1 : 0, 6, dt);
+    if (this.phoneW > 0.01) {
+      const pw = this.phoneW, look = 0.5 + 0.5 * Math.sin(this.t * 0.7);
+      this.mix('uArmR', -0.45, 0.1, -0.12, pw); this.mix('fArmR', -1.45, 0.2, 0, pw);
+      this.mix('neck', 0.15 + 0.3 * look, 0, 0, pw);
+    }
+    this.setTool(a.work && this.workW > 0.3 ? ANIM_TOOL[a.work] || null : a.phone && this.phoneW > 0.3 ? 'phone' : null);
     // ---------- emotes ----------
     this.emoteW = damp(this.emoteW, a.emote ? 1 : 0, 9, dt);
     if (this.emoteW > 0.01 && (a.emote || this.lastEmote)) {
@@ -393,7 +419,7 @@ export class Humanoid {
       }
       if (f.reach > 0) { // explosive arm swing at take-off
         const r = f.reach;
-        this.mix('uArmL', f.dir < 0 ? -2.9 : -2.4, 0, 0.25, r); this.mix('uArmR', f.dir < 0 ? -2.9 : -2.4, 0, -0.25, r);
+        this.mix('uArmL', -2.85, 0, 0.25, r); this.mix('uArmR', -2.85, 0, -0.25, r);
         this.mix('fArmL', -0.2, 0, 0, r); this.mix('fArmR', -0.2, 0, 0, r);
         this.mix('spine', f.dir < 0 ? -0.35 : 0.1, 0, 0, r);
         this.mix('neck', f.dir < 0 ? -0.45 : 0.1, 0, 0, r);
@@ -504,6 +530,15 @@ export class Humanoid {
         this.mix('fArmR', -0.6 + 0.15 * Math.cos(r), 0, 0, w);
         this.mix('uArmL', -1.1, 0, 0.2, w); this.mix('fArmL', -0.85, 0, 0, w);
         this.mix('spine', 0.22, 0, 0, w); this.mix('neck', 0.12, 0, 0, w);
+        break;
+      }
+      case 'phone': {
+        // surveying with a phone: look at the map, look up at the street, hold it out to take a point
+        const ph = (t * 0.32) % 1, up = smooth(clamp((ph - 0.55) / 0.1, 0, 1)) * (1 - smooth(clamp((ph - 0.85) / 0.1, 0, 1)));
+        this.mix('uArmR', -0.5 - 0.7 * up, 0.1, -0.12, w); this.mix('fArmR', -1.45 + 0.6 * up, 0.2, 0, w);
+        this.mix('uArmL', -0.55, -0.15, 0.1, w); this.mix('fArmL', -1.35 + 0.12 * Math.sin(t * 8) * (1 - up), -0.3, 0, w);
+        this.mix('neck', 0.5 - 0.55 * up, 0.35 * Math.sin(t * 0.5) * up, 0, w);
+        this.mix('spine', 0.06, 0.2 * Math.sin(t * 0.4), 0, w);
         break;
       }
       case 'sample': case 'crouch': case 'weld': {

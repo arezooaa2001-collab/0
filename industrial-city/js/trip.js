@@ -6,7 +6,8 @@ import { LANE_Z } from './zonekit.js';
 import { Audio } from './audio.js';
 import { UI } from './ui.js';
 
-const START_X = -175, STOP_X = 0, TRAVEL_TIME = 15;
+// vehicles come out of the west tunnel and drive into the east one (never popping up in view)
+const START_X = -312, END_X = 322, STOP_X = 0, TRAVEL_TIME = 15;
 const _v = new THREE.Vector3();
 
 // The worker transport: arrives after a section is finished, drops off and picks up coworkers,
@@ -48,7 +49,7 @@ export class Trip {
         return;
       case 'leaving':
         if (this.withPlayer) return;
-        if (v.group.position.x > 95) { this.finish(); this.state = 'called'; this.callT = 2.5; say('ماشین قبلی دور شده بود؛ یک ماشین تازه فرستادیم. چند ثانیه دیگر می‌رسد.', 'good'); return; }
+        if (v.group.position.x > 140) { this.finish(); this.state = 'called'; this.callT = 2.5; say('ماشین قبلی دور شده بود؛ یک ماشین تازه فرستادیم. چند ثانیه دیگر می‌رسد.', 'good'); return; }
         this.state = 'returning'; this.beepT = 0; Audio.play('horn');
         say('راننده صدایت را شنید! دارد دنده‌عقب به ایستگاه برمی‌گردد.', 'good');
         return;
@@ -86,7 +87,7 @@ export class Trip {
     this.veh = v; G.vehicle = v;
     v.group.position.set(START_X, 0, LANE_Z); v.group.rotation.y = PI / 2;
     G.scene.add(v.group);
-    v.speed = 13;
+    v.speed = 18;
     this.mode = mode;
     // passengers already riding: some stay on, some start working here
     const free = shuffle(v.seats.slice());
@@ -135,12 +136,12 @@ export class Trip {
         return;
       case 'arriving': {
         const d = STOP_X - v.group.position.x;
-        let target = Math.min(13, Math.sqrt(2 * 1.9 * Math.max(0, d)) + 0.15);
+        let target = Math.min(18, Math.sqrt(2 * 1.9 * Math.max(0, d)) + 0.15);
         if (this.blocked()) target = 0;
         v.speed = Math.min(target, damp(v.speed, target, 2, dt));
         v.group.position.x += v.speed * dt;
         if (!this.honked && d < 45) { this.honked = true; Audio.play('horn'); }
-        Audio.engine(true, v.speed / 13);
+        Audio.engine(true, Math.min(1, v.speed / 13));
         if (d <= 0.02) {
           v.group.position.x = STOP_X; v.speed = 0; v.park(); v.doorTarget = 1; Audio.play('door'); Audio.engine(true, 0);
           this.honked = false; this.t = 0; this.exitI = 0;
@@ -226,7 +227,7 @@ export class Trip {
         v.group.position.x += v.speed * dt;
         Audio.engine(true, v.speed / 17);
         if (this.withPlayer && v.group.position.x > 26) this.beginTravel();
-        else if (!this.withPlayer && v.group.position.x > 180) this.finish();
+        else if (!this.withPlayer && v.group.position.x > END_X) this.finish();
         break;
       case 'travel': {
         this.travelT += dt;

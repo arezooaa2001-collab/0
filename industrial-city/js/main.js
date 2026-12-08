@@ -121,7 +121,7 @@ game.enterZone = (index, opts = {}) => {
   if (!G.save.visited.includes(index)) G.save.visited.push(index);
   if (G.save.nextDest === index) G.save.nextDest = null;
   const K = buildZone(index); G.zone = K; scene.add(K.group);
-  G.nav = new NavGrid();
+  G.nav = new NavGrid(K.bounds);
   for (const r of K.navBlocks || []) G.nav.blockRect(r[0], r[1], r[2], r[3]);
   UI.buildMap(K); UI.zone(ZONES[index].name);
   const aboard = G.npcs.filter((w) => w.fromZone != null).length;
@@ -136,6 +136,40 @@ game.enterZone = (index, opts = {}) => {
   if (G.state === 'play') { missions.start(K, opts.arriving ? 16 : 5); Audio.ambient(K.def.id); }
   game.newJobT = rand(50, 90);
 };
+
+// riding something out of the zone (the delivery truck): fade and arrive in another zone
+game.rideTo = (index, text) => {
+  if (game.riding) return;
+  game.riding = true;
+  game.fade(true, () => {
+    if (trip.veh && !trip.withPlayer && !player.seated && !player.seq) trip.finish();
+    player.carry.n = 0; player.hum.setCarry(null, 0); player.cancelWork();
+    player.noBound = false; player.vel.set(0, 0, 0);
+    game.leaveZone(); game.enterZone(index);
+    G.save.stats.trips = (G.save.stats.trips || 0) + 1;
+    game.riding = false;
+    UI.toast(text, 'good', null, 6000); Audio.play('radio');
+    game.fade(false);
+  });
+};
+// anyone who ends up outside the site (pushed, flung, fell off something) is brought back
+let outT = 0;
+function keepInside(dt) {
+  const K = G.zone, p = player;
+  if (!K || !K.bounds || !K.group.visible || game.riding || game.rescuing || p.noBound || p.seated || p.seq || trip.state === 'travel' || trip.state === 'travelFade') { outT = 0; return; }
+  const b = K.bounds, q = p.pos;
+  const out = q.x < b.x0 - 1.5 || q.x > b.x1 + 1.5 || q.z > b.z1 + 1.5 || q.z < b.z0 - 1.5 || q.y < -8;
+  if (!out) { outT = 0; return; }
+  if ((outT += dt) < 0.6) return;
+  outT = 0; game.rescuing = true;
+  game.fade(true, () => {
+    game.rescuing = false;
+    if (p.drive) p.drive.finishExit(true);
+    p.place(K.spawn.x, 0, K.spawn.z, K.spawn.yaw); game.cam.yaw = K.spawn.yaw + PI;
+    UI.toast('از محدوده کار بیرون رفته بودی؛ به ایستگاه برگشتی.', '', null, 3500);
+    game.fade(false);
+  });
+}
 
 // ------------------------------------------------------------------ fade
 game.fade = (on, cb) => {
@@ -160,7 +194,7 @@ game.resetSave = () => {
   game.enterZone(0);
   if (G.state === 'play') G.saveNow();
   UI.setMoney(0); UI.rank(); UI.zoneProgress(G.save.zp || { done: 0, need: 3 });
-  for (const m of ['shop', 'zmap', 'settings']) UI.close(m);
+  for (const m of ['shop', 'zmap', 'settings', 'jobs']) UI.close(m);
   swatches('cHelmet', HELMETS, 'helmet'); swatches('cVest', VESTS, 'vest'); swatches('cSkin', SKINS, 'skin');
   UI.toast('همه چیز از اول شروع شد. موفق باشی!', 'good', null, 3500);
 };
@@ -201,7 +235,7 @@ addEventListener('keydown', (e) => {
   if (e.repeat) { keys[e.code] = true; return; }
   keys[e.code] = true;
   if (G.state !== 'play') return;
-  if (e.code === 'Escape') { for (const m of ['shop', 'zmap', 'settings']) UI.close(m); return; }
+  if (e.code === 'Escape') { for (const m of ['shop', 'zmap', 'settings', 'jobs']) UI.close(m); return; }
   if (UI.anyOpen()) return;
   if (player.drive) {
     if (e.code === 'KeyE' || e.code === 'Enter') act();
@@ -525,6 +559,7 @@ function simulate(dt) {
   }
   // ---- transport
   trip.update(dt);
+  keepInside(dt);
   // ---- zone animation and effects
   const K = G.zone;
   if (K && K.group.visible) for (const f of K.anim) f(dt, G.t);
@@ -565,7 +600,7 @@ game.act = act; game.currentAction = () => currentAction();
 // Android back button (the APK wrapper calls this): close a window, else ask for a second press to quit
 let backT = -9;
 window.__back = () => {
-  if (UI.anyOpen()) { for (const m of ['shop', 'zmap', 'settings']) UI.close(m); return 'handled'; }
+  if (UI.anyOpen()) { for (const m of ['shop', 'zmap', 'settings', 'jobs']) UI.close(m); return 'handled'; }
   if (!$('emotes').classList.contains('hidden')) { $('emotes').classList.add('hidden'); return 'handled'; }
   const now = performance.now();
   if (now - backT < 2200) { G.saveNow(); return 'exit'; }

@@ -23,6 +23,7 @@ function pushOut(body, list, skipTag) {
   for (let i = 0; i < list.length; i++) {
     const c = list[i];
     if (skipTag && c.tag === skipTag) continue;
+    if (c.tag === 'bound' && body.noBound) continue;
     const dx = p.x - c.x, dz = p.z - c.z;
     if (Math.abs(dx) > c.br + r || Math.abs(dz) > c.br + r) continue;
     if (p.y >= c.y1 - 0.02 || p.y + body.h <= c.y0) continue;
@@ -105,7 +106,7 @@ export function rayCast(ox, oy, oz, dx, dy, dz, maxLen, list = G.colliders, skip
   let best = maxLen;
   for (let i = 0; i < list.length; i++) {
     const c = list[i];
-    if (skipTag && c.tag === skipTag) continue;
+    if ((skipTag && c.tag === skipTag) || c.tag === 'bound') continue;
     if (c.y1 - c.y0 < 0.4) continue;
     let tmin = 0, tmax = best;
     if (c.t === 0) {
@@ -139,7 +140,7 @@ export function clearance(x, y, z, list = G.colliders, maxD = 3) {
   let best = maxD;
   for (let i = 0; i < list.length; i++) {
     const c = list[i];
-    if (c.y1 <= y + STEP || c.y0 >= y + 1.75) continue;
+    if (c.y1 <= y + STEP || c.y0 >= y + 1.75 || c.tag === 'bound') continue;
     const dx = x - c.x, dz = z - c.z;
     if (Math.abs(dx) > c.br + best || Math.abs(dz) > c.br + best) continue;
     let d;
@@ -154,7 +155,7 @@ export function clearance(x, y, z, list = G.colliders, maxD = 3) {
   return best;
 }
 // how far a worker must stand from what they work on so the pose (leaning, crouching) stays clear of it
-export const STAND_OFF = { weld: 0.8, crouch: 0.78, sample: 0.78, clean: 0.64, spray: 0.62, hammer: 0.64, wrench: 0.56, drill: 0.56, valve: 0.56, panel: 0.5, type: 0.5, inspect: 0.46 };
+export const STAND_OFF = { phone: 0.4, weld: 0.8, crouch: 0.78, sample: 0.78, clean: 0.64, spray: 0.62, hammer: 0.64, wrench: 0.56, drill: 0.56, valve: 0.56, panel: 0.5, type: 0.5, inspect: 0.46 };
 // a standing spot looking at (lx,lz), on the side of (px,pz), with the needed clearance; null if (px,pz) is fine
 export function standSpot(lx, lz, px, pz, y, need, list = G.colliders) {
   if (clearance(px, y, pz, list) >= need - 0.02) return null;

@@ -43,10 +43,11 @@ export class ZoneCtx {
     }
     this.B.build(this.group);
     // free spots for side jobs and coworker wandering
-    const spots = [];
+    const spots = [], b = this.bounds || { x0: -HALF, x1: HALF, z1: HALF };
+    const nSpots = Math.round(40 * (b.x1 - b.x0) / (2 * HALF));
     let tries = 0;
-    while (spots.length < 40 && tries++ < 900) {
-      const x = rand(-HALF + 6, HALF - 6), z = rand(-46, HALF - 6);
+    while (spots.length < nSpots && tries++ < nSpots * 22) {
+      const x = rand(b.x0 + 6, b.x1 - 6), z = rand(-46, b.z1 - 6);
       if ((this.noSpots || []).some((r) => x > r[0] && x < r[2] && z > r[1] && z < r[3])) continue;
       if (isFree(x, z, 1.4)) spots.push([x, z]);
     }
@@ -114,30 +115,45 @@ export function signBoard(K, lines, x, z, ry, w = 6, h = 2.6, colors = {}) {
 
 export function baseZone(K, cfg) {
   const B = K.B;
+  // the fenced site: x0..x1 wide (some zones are larger), always -HALF..HALF deep
+  const b = K.bounds = cfg.bounds || { x0: -HALF, x1: HALF, z0: -HALF, z1: HALF };
+  const W = b.x1 - b.x0, CX = (b.x0 + b.x1) / 2;
   // outer ground
   const plane = GEO.plane || (GEO.plane = new THREE.PlaneGeometry(1, 1));
-  B.add(plane, cfg.outer || M.grass, 0, -0.02, 0, -PI / 2, 0, 0, 900, 900, 1, { cast: false });
+  B.add(plane, cfg.outer || M.grass, 0, -0.02, 0, -PI / 2, 0, 0, 1100, 1100, 1, { cast: false });
   // inner site surface
-  pave(K, cfg.ground || M.concrete, -HALF, -48, HALF, HALF, 0.01);
-  pave(K, M.gravel, -HALF, -HALF, HALF, -48, 0.005);
-  // main transit road with the bus stop
-  road(K, -330, ROAD_Z, 330, ROAD_Z, 9.5, { yellow: true });
+  pave(K, cfg.ground || M.concrete, b.x0, -48, b.x1, b.z1, 0.01);
+  pave(K, M.gravel, b.x0, -HALF, b.x1, -48, 0.005);
+  // main transit road with the bus stop; it ends in a tunnel through the hills at each side
+  road(K, -TUNNEL_X, ROAD_Z, TUNNEL_X, ROAD_Z, 9.5, { yellow: true });
+  tunnel(K, -TUNNEL_X, ROAD_Z, -PI / 2, 'تونل جاده اصلی');
+  tunnel(K, TUNNEL_X, ROAD_Z, PI / 2, 'تونل جاده اصلی');
   // sidewalk along the zone side
-  box(B, M.concreteDark, 2 * HALF - 2, 0.16, 2.6, 0, 0, -48.8, 0, { cast: false });
+  box(B, M.concreteDark, W - 2, 0.16, 2.6, CX, 0, -48.8, 0, { cast: false });
   // avenue north
-  road(K, 0, -50, 0, HALF - 2, 8, { center: true });
+  road(K, 0, -50, 0, b.z1 - 2, 8, { center: true });
   // fence with gates for the transit road (and, for some zones, a gate for trucks in the north)
-  fence(B, -HALF, -HALF, HALF, -HALF);
+  fence(B, b.x0, -HALF, b.x1, -HALF);
   if (cfg.northGate) {
-    fence(B, -HALF, HALF, -5.5, HALF); fence(B, 5.5, HALF, HALF, HALF);
-    for (const gx of [-5.5, 5.5]) { box(B, paint(0xf2b705, 0.5, 0.2), 0.5, 3, 0.5, gx, 0, HALF, 0, { col: true }); box(B, M.hazard, 0.52, 0.5, 0.52, gx, 2.6, HALF); }
-    box(B, M.darkSteel, 11.5, 0.4, 0.4, 0, 5.2, HALF); for (const gx of [-5.5, 5.5]) box(B, M.darkSteel, 0.3, 2.3, 0.3, gx, 3.0, HALF);
-    road(K, 0, HALF - 2, 0, 160, 8, { center: true, curb: false });
-    K.noTrees = (x, z) => Math.abs(x) < 9 && z > HALF - 12;
-  } else fence(B, -HALF, HALF, HALF, HALF);
-  fence(B, -HALF, -HALF, -HALF, -61); fence(B, -HALF, -47, -HALF, HALF);
-  fence(B, HALF, -HALF, HALF, -61); fence(B, HALF, -47, HALF, HALF);
-  for (const gx of [-HALF, HALF]) for (const gz of [-61, -47]) { box(B, paint(0xf2b705, 0.5, 0.2), 0.5, 3, 0.5, gx, 0, gz, 0, { col: true }); box(B, M.hazard, 0.52, 0.5, 0.52, gx, 2.6, gz); }
+    fence(B, b.x0, b.z1, -5.5, b.z1); fence(B, 5.5, b.z1, b.x1, b.z1);
+    for (const gx of [-5.5, 5.5]) { box(B, paint(0xf2b705, 0.5, 0.2), 0.5, 3, 0.5, gx, 0, b.z1, 0, { col: true }); box(B, M.hazard, 0.52, 0.5, 0.52, gx, 2.6, b.z1); }
+    box(B, M.darkSteel, 11.5, 0.4, 0.4, 0, 5.6, b.z1); for (const gx of [-5.5, 5.5]) box(B, M.darkSteel, 0.3, 2.7, 0.3, gx, 3.0, b.z1);
+    // the road to the city runs north into a tunnel through the ridge
+    road(K, 0, b.z1 - 2, 0, NORTH_TUNNEL_Z - 1, 8, { center: true, curb: false });
+    tunnel(K, 0, NORTH_TUNNEL_Z, 0, 'تونل شهر', 150);
+    signBoard(K, ['شهر ↑', 'تونل ۲ کیلومتر'], 7.5, b.z1 + 14, PI, 3.6, 1.6, { bg: '#1d4ea8', y: 2.2 });
+    K.noTrees = (x, z) => Math.abs(x) < 11 && z > b.z1 - 12;
+  } else fence(B, b.x0, b.z1, b.x1, b.z1);
+  fence(B, b.x0, -HALF, b.x0, -61); fence(B, b.x0, -47, b.x0, b.z1);
+  fence(B, b.x1, -HALF, b.x1, -61); fence(B, b.x1, -47, b.x1, b.z1);
+  for (const gx of [b.x0, b.x1]) for (const gz of [-61, -47]) { box(B, paint(0xf2b705, 0.5, 0.2), 0.5, 3, 0.5, gx, 0, gz, 0, { col: true }); box(B, M.hazard, 0.52, 0.5, 0.52, gx, 2.6, gz); }
+  // invisible walls along the whole site edge, gates included, so nobody walks, jumps or drives
+  // out of the playable area (vehicles on their routes and riders on them pass through)
+  const BH = 80, T2 = 0.6;
+  colBox(CX, -HALF - T2, W / 2 + T2 * 2, T2, -5, BH, 0, G.colliders, 'bound');
+  colBox(CX, b.z1 + T2, W / 2 + T2 * 2, T2, -5, BH, 0, G.colliders, 'bound');
+  colBox(b.x0 - T2, 0, T2, HALF + T2 * 2, -5, BH, 0, G.colliders, 'bound');
+  colBox(b.x1 + T2, 0, T2, HALF + T2 * 2, -5, BH, 0, G.colliders, 'bound');
   // bus stop shelter
   const sx = -7, sz = -47.2;
   box(B, M.concreteDark, 7, 0.2, 2.6, sx, 0, sz, 0, { cast: false });
@@ -152,40 +168,103 @@ export function baseZone(K, cfg) {
   signBoard(K, [cfg.title, cfg.sub || 'صنعت‌شهر'], 16, -46.5, PI, 8, 3, { bg: cfg.signBg || '#0b4d2c' });
   // lamps
   K.lampHeads = [];
-  for (let x = -60; x <= 60; x += 20) K.lampHeads.push(lamp(B, x, -49.6, PI));
+  for (let x = b.x0 + 10; x <= b.x1 - 10; x += 20) K.lampHeads.push(lamp(B, x, -49.6, PI));
   for (const h of K.lampHeads) addGlow(K.group, h[0], h[1], h[2], 3.2);
   // lamps along the main road go in once the zone is built, so none ends up in a cross road
   K.roadLamps = [];
   for (let z = -36; z <= 60; z += 16) K.roadLamps.push([5.4, z, -PI / 2], [-5.4, z + 8, PI / 2]);
-  backdrop(K, cfg.backdrop || 'mountains');
+  backdrop(K, cfg.backdrop || 'mountains', !!cfg.northGate);
 }
 
-export function backdrop(K, kind) {
+export function backdrop(K, kind, ridge) {
   const B = K.B;
   const g = new THREE.ConeGeometry(1, 1, 6, 1);
+  // mountains all round, kept clear of the tunnels so none cuts through a bore
+  const bores = [[-TUNNEL_X - 23, ROAD_Z], [TUNNEL_X + 23, ROAD_Z]];
+  if (ridge) bores.push([0, NORTH_TUNNEL_Z + 23]);
   for (let i = 0; i < 28; i++) {
-    const a = (i / 28) * PI * 2 + rand(-0.05, 0.05), r = rand(360, 470), h = rand(70, 160), w = rand(90, 150);
+    const a = (i / 28) * PI * 2 + rand(-0.05, 0.05), h = rand(70, 160), w = rand(90, 150);
+    let r = rand(380, 480);
+    while (bores.some(([bx, bz]) => Math.hypot(Math.cos(a) * r - bx, Math.sin(a) * r - bz) < w * 0.5 + 40)) r += 10;
     B.add(g, i % 3 ? M.mountain : M.rock, Math.cos(a) * r, h / 2 - 2, Math.sin(a) * r, 0, rand(0, 3), 0, w, h, w * rand(0.7, 1), { cast: false });
   }
   g.dispose();
   if (kind === 'city' || kind === 'both') {
-    for (let i = 0; i < 26; i++) {
-      const x = rand(-220, 220), z = rand(150, 260), w = rand(14, 30), d = rand(14, 30), h = rand(20, 85);
-      const f = facadeTextures(100 + i, ['#c9c2b6', '#9aa3ad', '#d7cfc0', '#7f8a96'][i % 4], '#2c3e50', 4, 4);
+    // a distant skyline: never on a road, and behind the ridge where the city road has its tunnel
+    const zz = ridge ? [NORTH_TUNNEL_Z + 70, NORTH_TUNNEL_Z + 170] : [150, 260];
+    let placed = 0, tries = 0;
+    const taken = [];
+    while (placed < 26 && tries++ < 400) {
+      const x = rand(-240, 240), z = rand(zz[0], zz[1]), w = rand(14, 30), d = rand(14, 30), h = rand(ridge ? 45 : 20, ridge ? 110 : 85);
+      if (Math.abs(x) - w / 2 < 16) continue;
+      if (taken.some((t) => Math.abs(t[0] - x) < (t[2] + w) / 2 + 3 && Math.abs(t[1] - z) < (t[3] + d) / 2 + 3)) continue;
+      taken.push([x, z, w, d]);
+      const f = facadeTextures(100 + placed, ['#c9c2b6', '#9aa3ad', '#d7cfc0', '#7f8a96'][placed % 4], '#2c3e50', 4, 4);
       f.map.repeat.set(w / 12, h / 12); f.emissive.repeat.copy(f.map.repeat);
       const mat = ownMat(new THREE.MeshStandardMaterial({ map: f.map, emissiveMap: f.emissive, emissive: 0xffffff, emissiveIntensity: 0, roughness: 0.8 }), true);
       mat.userData.night = 1.2; nightEmissive.add(mat);
       const m = K.mesh(new THREE.BoxGeometry(w, h, d), mat, x, h / 2, z, 0, 0, 0, false); m.receiveShadow = false;
+      placed++;
     }
   }
+}
+
+// a hill with a road tunnel: portal at (x,z), the road runs into it along yaw (0 = +z)
+export const TUNNEL_X = 300, NORTH_TUNNEL_Z = 200;
+export function tunnel(K, x, z, yaw, label, wide = 90) {
+  const B = K.B, c = Math.cos(yaw), s = Math.sin(yaw);
+  // local (u across, v into the hill) -> world
+  const W = (u, v) => [x + u * c + v * s, z - u * s + v * c];
+  const conc = M.concreteDark, w = 11, h = 7.2, depth = 46;
+  // portal face with the opening
+  for (const k of [-1, 1]) { const [px, pz] = W(k * (w / 2 + 6), -0.6); box(B, conc, 12, 13, 1.6, px, 0, pz, yaw); }
+  { const [px, pz] = W(0, -0.6); box(B, conc, w + 0.2, 13 - h, 1.6, px, h, pz, yaw); box(B, M.hazard, w, 0.4, 1.7, px, h - 0.4, pz, yaw); }
+  { const [px, pz] = W(0, -1.5); signBoardFlat(K, label, px, h + 2.6, pz, yaw); }
+  // the bore: dark walls, a row of lights in the roof
+  const dark = tunnelMat();
+  for (const k of [-1, 1]) { const [px, pz] = W(k * (w / 2 + 0.3), depth / 2); box(B, dark, 0.6, h, depth, px, 0, pz, yaw, { cast: false }); }
+  { const [px, pz] = W(0, depth / 2); box(B, dark, w + 1.2, 0.6, depth, px, h, pz, yaw, { cast: false }); }
+  { const [px, pz] = W(0, depth + 0.3); box(B, dark, w + 1.2, h + 0.6, 0.6, px, 0, pz, yaw, { cast: false }); }
+  { const [px, pz] = W(0, depth / 2); B.add(GEO.plane || (GEO.plane = new THREE.PlaneGeometry(1, 1)), M.asphalt, px, 0.03, pz, -PI / 2, 0, yaw, w, depth, 1, { cast: false }); }
+  for (let i = 0; i < 7; i++) { const [px, pz] = W(0, 3 + i * 6); box(B, M.amberLight, 0.5, 0.08, 1.2, px, h - 0.1, pz, yaw, { cast: false }); }
+  // the hill over it
+  // (it starts just behind the headwall so it never covers the opening)
+  const hill = new THREE.SphereGeometry(1, 32, 14, 0, PI * 2, 0, PI / 2);
+  const rv = 36 + wide * 0.2, [hx, hz] = W(0, rv + 1.5);
+  const m = K.mesh(hill, boredHill(x, z, yaw, w / 2 + 0.25, h + 0.2, depth + 0.5), hx, -3, hz, 0, yaw, 0, false);
+  m.scale.set(wide, 36, rv); m.receiveShadow = false;
+  // wing walls hold the slope beside the headwall
+  for (const k of [-1, 1]) { const [px, pz] = W(k * (w / 2 + 15.5), 3); box(B, conc, 1.2, 8, 9, px, 0, pz, yaw + k * 0.5); }
+}
+// hill material with the tunnel bore cut out of it (fragments inside the bore are dropped)
+function boredHill(x, z, yaw, hw, h, depth) {
+  const m = ownMat(M.hillGrass.clone());
+  const bore = new THREE.Vector4(x, z, Math.cos(yaw), Math.sin(yaw)), size = new THREE.Vector3(hw, h, depth);
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.uBore = { value: bore }; sh.uniforms.uBoreSize = { value: size };
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vBoreW;')
+      .replace('#include <project_vertex>', '#include <project_vertex>\nvBoreW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vBoreW;\nuniform vec4 uBore;\nuniform vec3 uBoreSize;')
+      .replace('void main() {', 'void main() {\n  vec2 bd = vBoreW.xz - uBore.xy;\n  float bu = bd.x * uBore.z - bd.y * uBore.w, bv = bd.x * uBore.w + bd.y * uBore.z;\n  if (abs(bu) < uBoreSize.x && vBoreW.y < uBoreSize.y && bv > -2.0 && bv < uBoreSize.z) discard;');
+  };
+  m.customProgramCacheKey = () => 'boredHill';
+  return m;
+}
+function tunnelMat() { return GEO._tunnelMat || (GEO._tunnelMat = new THREE.MeshStandardMaterial({ color: 0x15171a, roughness: 0.95 })); }
+function signBoardFlat(K, text, x, y, z, yaw) {
+  const t = signTexture([text], { bg: '#0b4d2c', w: 512, h: 96 });
+  const mat = ownMat(new THREE.MeshStandardMaterial({ map: t, roughness: 0.6 }), true);
+  K.mesh(new THREE.PlaneGeometry(7, 1.3), mat, x, y, z, 0, yaw + PI, 0, false);
 }
 
 // decorative trees outside the fence
 export function outerTrees(K, n = 40, treeFn) {
   for (let i = 0; i < n; i++) {
     const a = rand(0, PI * 2), r = rand(80, 140);
-    const x = Math.cos(a) * r, z = Math.sin(a) * r;
+    const b = K.bounds || { x0: -HALF, x1: HALF, z1: HALF };
+    const x = Math.cos(a) * r * (b.x1 - b.x0) / (2 * HALF), z = Math.sin(a) * r;
     if (Math.abs(z - ROAD_Z) < 10) continue;
+    if (x > b.x0 - 6 && x < b.x1 + 6 && z > -HALF - 6 && z < b.z1 + 6) continue;
     if (K.noTrees && K.noTrees(x, z)) continue;
     treeFn(K.B, x, z, rand(0.9, 1.6));
   }

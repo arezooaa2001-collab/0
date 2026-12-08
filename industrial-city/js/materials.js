@@ -60,6 +60,7 @@ export function initMaterials() {
   M.bark = new THREE.MeshStandardMaterial({ color: 0x5a4232, roughness: 1 });
   M.rock = new THREE.MeshStandardMaterial({ color: 0x8b7d6b, roughness: 1, flatShading: true });
   M.mountain = new THREE.MeshStandardMaterial({ color: 0x9b8a72, roughness: 1, flatShading: true });
+  M.hillGrass = new THREE.MeshStandardMaterial({ color: 0x5d7a3c, roughness: 1, flatShading: true });
   // lights whose glow follows night
   M.lamp = new THREE.MeshStandardMaterial({ color: 0xfff4d6, emissive: 0xffd28a, emissiveIntensity: 0.2 });
   M.redLight = new THREE.MeshStandardMaterial({ color: 0xff3020, emissive: 0xff2010, emissiveIntensity: 1.5 });

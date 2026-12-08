@@ -384,6 +384,15 @@ export class DeliveryTruck {
     const lx = dx * cs - dz * sn, lz = dx * sn + dz * cs;
     return Math.abs(lx) < HW + 0.1 && lz > Z0 - 0.5 && lz < Z1 && p.y > 0.6;
   }
+  // on board anywhere: in the box body, on its roof or on the cab
+  onTruck(p) {
+    const [lx, lz] = this.toLocal(p);
+    return Math.abs(lx) < HW + 0.25 && lz > Z0 - 0.3 && lz < Z1 + 3.4 && p.y > 0.6;
+  }
+  toLocal(p) {
+    const g = this.g, dx = p.x - g.position.x, dz = p.z - g.position.z, cs = Math.cos(g.rotation.y), sn = Math.sin(g.rotation.y);
+    return [dx * cs - dz * sn, dx * sn + dz * cs];
+  }
   get open() { return this.state === 'unload' || this.state === 'load'; }
   // inside, on the ramp or right at its foot (nobody may be there when the ramp goes in)
   nearRear(p) {

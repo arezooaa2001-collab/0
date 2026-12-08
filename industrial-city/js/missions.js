@@ -4,6 +4,7 @@ import { M, flat, paint } from './materials.js';
 import { carryItemMesh } from './character.js';
 import { Audio } from './audio.js';
 import { emit } from './particles.js';
+import { FreeWork } from './freework.js';
 
 // ---------------------------------------------------------------- objective markers
 const mGeo = {};
@@ -81,6 +82,7 @@ export class Missions {
     this.ui = ui;
     this.cur = null; this.pending = []; this.markers = []; this.side = [];
     this.nextT = 4; this.sideT = 3; this.lastTitle = '';
+    this.free = new FreeWork(this, ui);
   }
   get rewardMul() { return 1 + 0.15 * (G.save.tools.radio || 0); }
   // new zone: reset everything
@@ -89,6 +91,7 @@ export class Missions {
     this.K = K; this.cur = null; this.pending = [];
     this.nextT = firstDelay; this.sideT = 2;
     this.order = shuffle(K.missions.slice());
+    this.free.start(K);
     const zp = G.save.zp;
     if (!zp || zp.zone !== G.zoneIndex) G.save.zp = { zone: G.zoneIndex, done: 0, need: 3, completed: false };
     this.ui.zoneProgress(G.save.zp);
@@ -100,6 +103,23 @@ export class Missions {
     this.side = [];
     if (this.cur) for (const s of this.cur.slots) if (s.active) { s.active = false; s.onFix && s.onFix(s); }
     this.cur = null;
+    this.free.clear();
+  }
+  // drop the current mission (the player chose another one on the job board)
+  abandon() {
+    const m = this.cur; if (!m) return;
+    for (const s of m.slots) if (s.active) { s.active = false; s.onFix && s.onFix(s); }
+    if (m.src) m.src.active = false; if (m.dst) m.dst.active = false;
+    this.cur = null; this.rebuildMarkers();
+  }
+  // start a mission from the job board right away
+  choose(def) {
+    if (this.cur && this.cur.def === def) return false;
+    if (this.cur) this.abandon();
+    const i = this.pending.indexOf(def); if (i >= 0) this.pending.splice(i, 1);
+    this.give(def);
+    this.nextT = Math.max(this.nextT, 240);
+    return true;
   }
   pickDef() {
     if (!this.order.length) this.order = shuffle(this.K.missions.slice());
@@ -145,7 +165,7 @@ export class Missions {
   }
   view() {
     const m = this.cur;
-    if (!m) return { title: 'در انتظار ماموریت', desc: 'تا ماموریت بعدی، کارهای کوچک را انجام بده و پول جمع کن.', done: 0, total: 0, reward: null, next: this.nextT, pending: this.pending.length, canRequest: this.nextT > 15 };
+    if (!m) return { title: 'در انتظار ماموریت', desc: 'لازم نیست منتظر بمانی: از «تابلو کارها» هر کاری خواستی انتخاب کن، یا کار آزاد و کارهای کوچک انجام بده.', done: 0, total: 0, reward: null, next: this.nextT, pending: this.pending.length, canRequest: this.nextT > 15 };
     return { title: m.def.title, desc: m.def.desc, done: m.done, total: m.total, reward: m.reward, next: this.nextT, pending: this.pending.length, canRequest: false, carry: m.def.kind === 'carry' ? G.player.carry.n : 0 };
   }
   requestNow() {
@@ -170,6 +190,7 @@ export class Missions {
       const d = Math.hypot(player.pos.x - mk.g.position.x, player.pos.z - mk.g.position.z);
       mk.update(dt, d < 2.2);
     }
+    this.free.update(dt, player);
     // side jobs
     this.sideT -= dt;
     if (this.sideT <= 0 && this.side.length < 3) { this.sideT = rand(14, 26); this.spawnSide(player); }
@@ -211,12 +232,12 @@ export class Missions {
     if (m && m.def.kind === 'carry') {
       const at = (s) => (s.near ? s.near(P) : near(s));
       const notYet = (s) => ({ label: s.wait, go: () => { Audio.play('deny'); this.ui.toast(s.wait, '', null, 2600); } });
-      if (p.carry.n > 0 && at(m.dst)) {
+      if (p.carry.n > 0 && p.carry.kind === m.src.item && at(m.dst)) {
         if (m.dst.ready && !m.dst.ready()) return notYet(m.dst);
         return { label: m.dst.label + ' (' + faNum(p.carry.n) + ')', go: () => p.startWork(m.dst, 0.55, 'crouch') };
       }
       const left = m.total - m.done - p.carry.n;
-      if (left > 0 && p.carry.n < p.mods().cap && at(m.src)) {
+      if (left > 0 && p.carry.n < p.mods().cap && (!p.carry.n || p.carry.kind === m.src.item) && at(m.src)) {
         if (m.src.ready && !m.src.ready()) return notYet(m.src);
         return { label: m.src.label, go: () => p.startWork(m.src, 0.5, 'crouch') };
       }
@@ -233,6 +254,8 @@ export class Missions {
         return { label: best.label, go: () => this.beginWork(p, best) };
       }
     }
+    const fa = this.free.findAction(p);
+    if (fa) return fa;
     for (const s of this.side) {
       if (Math.hypot(P.x - s.pos.x, P.z - s.pos.z) < 1.9 && P.y < 1) {
         if (p.carry.n > 0) continue;
@@ -252,9 +275,10 @@ export class Missions {
   }
   returnLoad(p) {
     const n = p.carry.n; if (!n) return;
-    const m = this.cur, src = m && m.def.kind === 'carry' ? m.src : null;
-    if (src && src.item === p.carry.kind && src.onReturn) src.onReturn(n);
-    p.carry.n = 0; p.carry.kind = null; p.hum.setCarry(null, 0);
+    const m = this.cur, src = p.carry.from || (m && m.def.kind === 'carry' ? m.src : null);
+    if (p.carry.free) this.free.giveBack(p);
+    else if (src && src.item === p.carry.kind && src.onReturn) src.onReturn(n);
+    p.carry.n = 0; p.carry.kind = null; p.carry.from = null; p.carry.free = false; p.hum.setCarry(null, 0);
     Audio.play('drop'); emit.dust(p.pos.x, p.pos.y + 0.3, p.pos.z, 5, 0.5);
     this.ui.toast(faNum(n) + ' بار سر جایش برگشت. دستت آزاد شد.', 'good', null, 2400);
     this.rebuildMarkers(); this.ui.mission(this.view());
@@ -272,6 +296,7 @@ export class Missions {
   // called by the player when a timed action ends
   workDone(target, p) {
     const m = this.cur;
+    if (this.free.workDone(target, p)) return;
     if (target.side) {
       this.ui.addMoney(target.pay, p.pos);
       Audio.play('coin'); emit.coin(target.pos.x, 0.8, target.pos.z);
@@ -285,12 +310,12 @@ export class Missions {
         const left = m.total - m.done - p.carry.n;
         let n = Math.min(left, p.mods().cap - p.carry.n);
         if (n > 0 && m.src.onTake) n = m.src.onTake(n);
-        if (n > 0) { p.carry.kind = m.src.item; p.carry.n += n; p.hum.setCarry(p.carry.kind, p.carry.n); Audio.play('pickup'); }
+        if (n > 0) { p.carry.kind = m.src.item; p.carry.n += n; p.carry.from = m.src; p.carry.free = false; p.hum.setCarry(p.carry.kind, p.carry.n); Audio.play('pickup'); }
         else if (m.src.wait) { Audio.play('deny'); this.ui.toast(m.src.wait, '', null, 2600); }
       } else if (target === m.dst && p.carry.n > 0) {
         if (m.dst.ready && !m.dst.ready()) { Audio.play('deny'); this.ui.toast(m.dst.wait, '', null, 2600); return; }
         if (m.dst.onDrop) m.dst.onDrop(p.carry.n);
-        m.done += p.carry.n; p.carry.n = 0; p.hum.setCarry(null, 0); Audio.play('drop');
+        m.done += p.carry.n; p.carry.n = 0; p.carry.kind = null; p.carry.from = null; p.carry.free = false; p.hum.setCarry(null, 0); Audio.play('drop');
         emit.dust(m.dst.look.x, 1, m.dst.look.z, 6, 0.6);
         if (m.done >= m.total) { this.complete(); return; }
         this.ui.toast('تحویل شد: ' + faNum(m.done) + ' از ' + faNum(m.total), 'good', null);
@@ -342,6 +367,7 @@ export class Missions {
     const out = [];
     for (const mk of this.markers) if (mk.g.visible) out.push({ x: mk.g.position.x, y: mk.g.position.y + 1, z: mk.g.position.z, main: true });
     if (G.save.tools.scanner) for (const s of this.side) out.push({ x: s.pos.x, y: 0.8, z: s.pos.z, side: true });
+    for (const o of this.free.targets(p)) out.push(o);
     for (const o of out) o.d = Math.hypot(o.x - p.pos.x, o.z - p.pos.z);
     out.sort((a, b) => a.d - b.d);
     return out;

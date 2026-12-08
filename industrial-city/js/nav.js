@@ -2,17 +2,19 @@ import { G } from './core.js';
 
 // Coarse occupancy grid + A* so coworkers walk around buildings instead of into them.
 export class NavGrid {
-  constructor(half = 72, cell = 1) {
-    this.half = half; this.cell = cell; this.n = Math.ceil((2 * half) / cell);
-    this.block = new Uint8Array(this.n * this.n);
+  constructor(b = { x0: -70, x1: 70, z1: 70 }, cell = 1) {
+    this.cell = cell;
+    this.x0 = b.x0 - 2; this.z0 = -72;
+    this.nx = Math.ceil((b.x1 - b.x0 + 4) / cell); this.nz = Math.ceil((b.z1 + 74) / cell); this.n = this.nx;
+    this.block = new Uint8Array(this.nx * this.nz);
     const m = 0.45;
     for (const c of G.colliders) {
       if (c.dyn || c.tag === 'veh' || c.y1 < 0.5 || c.y0 > 1.7) continue;
       let ex, ez;
       if (c.t === 1) { ex = ez = c.r + m; } else { ex = Math.abs(c.c * c.hx) + Math.abs(c.s * c.hz) + m; ez = Math.abs(c.s * c.hx) + Math.abs(c.c * c.hz) + m; }
-      const i0 = this.ix(c.x - ex), i1 = this.ix(c.x + ex), j0 = this.ix(c.z - ez), j1 = this.ix(c.z + ez);
+      const i0 = this.ix(c.x - ex), i1 = this.ix(c.x + ex), j0 = this.iz(c.z - ez), j1 = this.iz(c.z + ez);
       for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
-        const x = this.cx(i), z = this.cx(j), dx = x - c.x, dz = z - c.z;
+        const x = this.cx(i), z = this.cz(j), dx = x - c.x, dz = z - c.z;
         let inside;
         if (c.t === 1) inside = dx * dx + dz * dz < (c.r + m) * (c.r + m);
         else { const lx = dx * c.c - dz * c.s, lz = dx * c.s + dz * c.c; inside = Math.abs(lx) < c.hx + m && Math.abs(lz) < c.hz + m; }
@@ -20,18 +22,21 @@ export class NavGrid {
       }
     }
     // keep coworkers inside the fence and off the transit road
-    for (let j = 0; j < this.n; j++) for (let i = 0; i < this.n; i++) { const x = this.cx(i), z = this.cx(j); if (Math.abs(x) > 68.5 || z > 68.5 || z < -49.2) this.block[j * this.n + i] = 1; }
-    this.g = new Float32Array(this.n * this.n); this.f = new Float32Array(this.n * this.n);
-    this.from = new Int32Array(this.n * this.n); this.stamp = new Uint32Array(this.n * this.n); this.closed = new Uint32Array(this.n * this.n); this.run = 0;
+    for (let j = 0; j < this.nz; j++) for (let i = 0; i < this.nx; i++) { const x = this.cx(i), z = this.cz(j); if (x < b.x0 + 1.5 || x > b.x1 - 1.5 || z > b.z1 - 1.5 || z < -49.2) this.block[j * this.n + i] = 1; }
+    const N = this.nx * this.nz;
+    this.g = new Float32Array(N); this.f = new Float32Array(N);
+    this.from = new Int32Array(N); this.stamp = new Uint32Array(N); this.closed = new Uint32Array(N); this.run = 0;
   }
   // mark a rectangle as not walkable (lanes, parking places of vehicles)
   blockRect(x0, z0, x1, z1) {
-    const i0 = this.ix(Math.min(x0, x1)), i1 = this.ix(Math.max(x0, x1)), j0 = this.ix(Math.min(z0, z1)), j1 = this.ix(Math.max(z0, z1));
+    const i0 = this.ix(Math.min(x0, x1)), i1 = this.ix(Math.max(x0, x1)), j0 = this.iz(Math.min(z0, z1)), j1 = this.iz(Math.max(z0, z1));
     for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) this.block[j * this.n + i] = 1;
   }
-  ix(x) { return Math.max(0, Math.min(this.n - 1, Math.floor((x + this.half) / this.cell))); }
-  cx(i) { return -this.half + (i + 0.5) * this.cell; }
-  free(i, j) { return i >= 0 && j >= 0 && i < this.n && j < this.n && !this.block[j * this.n + i]; }
+  ix(x) { return Math.max(0, Math.min(this.nx - 1, Math.floor((x - this.x0) / this.cell))); }
+  iz(z) { return Math.max(0, Math.min(this.nz - 1, Math.floor((z - this.z0) / this.cell))); }
+  cx(i) { return this.x0 + (i + 0.5) * this.cell; }
+  cz(j) { return this.z0 + (j + 0.5) * this.cell; }
+  free(i, j) { return i >= 0 && j >= 0 && i < this.nx && j < this.nz && !this.block[j * this.n + i]; }
   nearestFree(i, j) {
     if (this.free(i, j)) return [i, j];
     for (let r = 1; r < 8; r++) for (let dj = -r; dj <= r; dj++) for (let di = -r; di <= r; di++) {
@@ -42,11 +47,11 @@ export class NavGrid {
   }
   los(x0, z0, x1, z1) {
     const d = Math.hypot(x1 - x0, z1 - z0), n = Math.ceil(d / (this.cell * 0.5));
-    for (let k = 1; k < n; k++) { const t = k / n; if (!this.free(this.ix(x0 + (x1 - x0) * t), this.ix(z0 + (z1 - z0) * t))) return false; }
+    for (let k = 1; k < n; k++) { const t = k / n; if (!this.free(this.ix(x0 + (x1 - x0) * t), this.iz(z0 + (z1 - z0) * t))) return false; }
     return true;
   }
   path(sx, sz, tx, tz) {
-    const S = this.nearestFree(this.ix(sx), this.ix(sz)), E = this.nearestFree(this.ix(tx), this.ix(tz));
+    const S = this.nearestFree(this.ix(sx), this.iz(sz)), E = this.nearestFree(this.ix(tx), this.iz(tz));
     if (!S || !E) return null;
     if (this.los(sx, sz, tx, tz)) return [[tx, tz]];
     const n = this.n, run = ++this.run, start = S[1] * n + S[0], goal = E[1] * n + E[0];
@@ -57,7 +62,7 @@ export class NavGrid {
     const push = (k) => { heap.push(k); let i = heap.length - 1; while (i > 0) { const p = (i - 1) >> 1; if (!less(heap[i], heap[p])) break; [heap[i], heap[p]] = [heap[p], heap[i]]; i = p; } };
     const pop = () => { const top = heap[0], last = heap.pop(); if (heap.length) { heap[0] = last; let i = 0; for (;;) { const l = i * 2 + 1, r = l + 1; let m = i; if (l < heap.length && less(heap[l], heap[m])) m = l; if (r < heap.length && less(heap[r], heap[m])) m = r; if (m === i) break; [heap[i], heap[m]] = [heap[m], heap[i]]; i = m; } } return top; };
     let found = false, it = 0;
-    while (heap.length && it++ < 9000) {
+    while (heap.length && it++ < 16000) {
       const k = pop();
       if (this.closed[k] === run) continue;
       this.closed[k] = run;
@@ -76,7 +81,7 @@ export class NavGrid {
     }
     if (!found) return null;
     const cells = [];
-    for (let k = goal; k !== -1; k = this.from[k]) cells.push([this.cx(k % n), this.cx((k / n) | 0)]);
+    for (let k = goal; k !== -1; k = this.from[k]) cells.push([this.cx(k % n), this.cz((k / n) | 0)]);
     cells.reverse();
     cells[cells.length - 1] = [tx, tz];
     // string pulling

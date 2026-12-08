@@ -9,6 +9,7 @@ import { Humanoid, randomLook } from './character.js';
 import { addEmitter, emit } from './particles.js';
 import { factory, BELT } from './factory.js';
 import { forkYard, raceCar } from './jobs.js';
+import { spotAt, sidewalkPoints } from './freework.js';
 
 export const ZONES = [
   { id: 'industrial', name: 'صنعت‌شهر مرکزی', short: 'صنعت‌شهر', color: '#ff7a00', desc: 'انبار، کانتینر، کارخانه و کارگاه ساختمانی' },
@@ -25,6 +26,13 @@ export function buildZone(index) {
   const K = new ZoneCtx(def);
   ({ industrial, power, gas, water, fuel, city })[def.id](K);
   K.finish();
+  // in every zone a pair of surveyors walks the sidewalks with phones, mapping the streets
+  const sw = sidewalkPoints(K);
+  if (sw.length > 6) {
+    const pts = shuffleArr(sw.slice());
+    K.npcJobs.push({ title: 'نقشه‌برداری با گوشی', phone: true, spots: pts.slice(0, 6).map(([x, z]) => [x, z, 'phone']) });
+    K.npcJobs.push({ title: 'نقشه‌برداری خیابان', phone: true, spots: pts.slice(6, 12).map(([x, z]) => [x, z, 'phone']) });
+  }
   return K;
 }
 
@@ -705,6 +713,11 @@ function city(K) {
   K.slot('toolSrc', 26.2, -43, 25, -43, { kind: 'pickup', item: 'tools', label: 'برداشتن جعبه ابزار', radius: 2.4 });
   K.slot('toolDst', -20, 43.2, -20, 46, { kind: 'drop', label: 'تحویل به کارگاه', radius: 2.6 });
   signBoard(K, ['کارگاه خدمات شهری'], -20, 46.6, 0, 5, 1.1, { bg: '#7a1f55', y: 3.4 });
+  K.freeWork = [
+    { id: 'tools', title: 'جعبه ابزار از ون به کارگاه', desc: 'جعبه ابزارها را از ون سفید خدمات شهری بردار و به کارگاه خدمات شهری (شمال غربی) ببر.', payText: '۳۴ سکه هر جعبه', item: 'tools',
+      picks: [{ ...spotAt(26.2, -43, 0, 2.4), label: 'برداشتن جعبه ابزار از ون', take: (n) => n, giveBack: () => {} }],
+      drops: [{ ...spotAt(-20, 44.2, 0, 2.8), label: 'تحویل جعبه ابزار به کارگاه', put: (k, n) => n, pay: () => 34 }] },
+  ];
   outerTrees(K, 20, tree);
   K.missions = [
     { title: 'تعمیر چراغ‌های خیابان', desc: 'چند چراغ خیابان خاموش شده. تابلو پایه‌شان را تعمیر کن.', kind: 'work', tag: 'streetlight', count: 4, reward: 360 },

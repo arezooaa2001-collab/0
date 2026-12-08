@@ -41,6 +41,11 @@ svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.2;stro
 .bar>i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--orange),var(--yellow));border-radius:8px;transition:width .4s}
 .mrow{display:flex;justify-content:space-between;gap:8px;margin-top:6px;font-size:12.5px;color:var(--muted);flex-wrap:wrap}
 .mrow b{color:var(--yellow);font-weight:800}
+.jh{margin:14px 2px 8px;font-size:14px;color:var(--yellow)}
+#survey{margin-top:8px;padding:8px;width:136px}
+#survey .st{display:flex;gap:6px;align-items:center;font-size:12px;margin-bottom:6px}
+#survey .st .i{width:16px;height:16px;color:#b388ff}
+#survey canvas{width:120px;height:120px;border-radius:10px;display:block;background:#141a20}
 #reqBtn{margin-top:8px;font-size:12.5px;padding:6px 10px;border-radius:10px;background:rgba(255,122,0,.18);border:1px solid rgba(255,122,0,.45);width:100%}
 #side{width:100%;padding:8px 12px;font-size:12.5px}
 #side .t{color:var(--cyan);font-weight:800;margin-bottom:2px}
@@ -233,6 +238,8 @@ svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.2;stro
  <symbol id="i-truck" viewBox="0 0 24 24"><path d="M2 6.5h11.5v9.5H2zM13.5 9.5h4.2l3.3 3.6V16h-7.5z"/><circle cx="6" cy="17.6" r="1.7"/><circle cx="17.2" cy="17.6" r="1.7"/></symbol>
  <symbol id="i-putback" viewBox="0 0 24 24"><path d="M4.5 13h15v8h-15zM9.5 16.5h5"/><path d="M12 2.5v7.5M8.8 7l3.2 3.2L15.2 7"/></symbol>
  <symbol id="i-horn" viewBox="0 0 24 24"><path d="M3 10v4h3l6 4V6L6 10H3zM15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/></symbol>
+ <symbol id="i-board" viewBox="0 0 24 24"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V2.5h6V4M8.5 9.5h7M8.5 13h7M8.5 16.5h4.5"/></symbol>
+ <symbol id="i-phone" viewBox="0 0 24 24"><rect x="7" y="2.5" width="10" height="19" rx="2"/><path d="M10.5 18.5h3M9.5 7l2.5 3 3-1.5"/></symbol>
  <symbol id="i-helmet" viewBox="0 0 24 24"><path d="M3 17h18M5 17a7 7 0 0 1 14 0M12 6v5M9 7l1 4M15 7l-1 4"/></symbol>
 </svg>
 
@@ -251,18 +258,20 @@ svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.2;stro
       <div class="bar"><i id="mBar"></i></div>
       <div class="mrow"><span id="mSteps"></span><span>پاداش: <b id="mReward">—</b></span></div>
       <div class="mrow"><span id="mNext"></span></div>
-      <button id="reqBtn" class="hidden">درخواست ماموریت فوری از سرکارگر (۴۰ سکه)</button>
+      <button id="reqBtn">تابلو کارها: هر کاری خواستی انتخاب کن</button>
     </div>
     <div id="side" class="panel"><div class="t">کارهای کوچک (پول سریع)</div><ul id="sideList"></ul></div>
     <div id="zoneProg" class="panel"><span id="zpText">پیشرفت این بخش</span><div class="bar"><i id="zpBar"></i></div></div>
   </div>
   <div id="topL">
     <div id="mapWrap"><canvas id="minimap" width="300" height="300"></canvas></div>
+    <div id="survey" class="panel hidden"><div class="st"><svg class="i"><use href="#i-phone"/></svg><b id="svT">نقشه‌برداری</b></div><canvas id="svC" width="220" height="220"></canvas></div>
     <div class="clock panel"><svg class="i" style="width:18px;height:18px"><use href="#i-sun"/></svg><span id="clock">08:00</span></div>
     <div class="tools">
       <button class="tbtn panel" id="shopBtn" aria-label="ابزارفروشی"><svg class="i"><use href="#i-shop"/></svg></button>
       <button class="tbtn panel" id="mapBtn" aria-label="نقشه مناطق"><svg class="i"><use href="#i-map"/></svg></button>
       <button class="tbtn panel" id="setBtn" aria-label="تنظیمات"><svg class="i"><use href="#i-gear"/></svg></button>
+      <button class="tbtn panel" id="jobsBtn" aria-label="تابلو کارها" title="تابلو کارها"><svg class="i"><use href="#i-board"/></svg></button>
       <button class="tbtn panel" id="callBtn" aria-label="درخواست ماشین اعزام" title="درخواست ماشین اعزام"><svg class="i"><use href="#i-truck"/></svg></button>
     </div>
   </div>
@@ -311,12 +320,22 @@ svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.2;stro
   <div id="zlist" class="items"></div>
 </div></div>
 
+<div id="jobs" class="modal hidden"><div class="sheet">
+  <div class="shead"><div><h2>تابلو کارها</h2><p class="sub">لازم نیست منتظر بی‌سیم بمانی: هر ماموریتی را همین حالا شروع کن، یا هر وقت خواستی کار آزاد انجام بده و برای هر تکه پول بگیر.</p></div><button class="x" data-close="jobs" aria-label="بستن">×</button></div>
+  <h3 class="jh">ماموریت‌های این بخش</h3>
+  <div id="jlist" class="items"></div>
+  <h3 class="jh">کار آزاد (هر وقت خواستی، پول هر تکه)</h3>
+  <div id="flist" class="items"></div>
+</div></div>
+
 <div id="settings" class="modal hidden"><div class="sheet">
   <div class="shead"><h2>تنظیمات</h2><button class="x" data-close="settings" aria-label="بستن">×</button></div>
   <div class="row"><span>کیفیت گرافیک</span><div class="seg" id="qSeg"><button data-q="low">روان</button><button data-q="med">متوسط</button><button data-q="high">فوق‌العاده</button></div></div>
   <div class="row"><span>صدا</span><div class="seg" id="sSeg"><button data-s="1">روشن</button><button data-s="0">خاموش</button></div></div>
   <div class="row"><span>چرخه روز و شب</span><div class="seg" id="dSeg"><button data-d="1">فعال</button><button data-d="0">همیشه روز</button></div></div>
   <div class="row"><span>آب و هوا (باران و طوفان)</span><div class="seg" id="wSeg"><button data-w="1">فعال</button><button data-w="0">همیشه صاف</button></div></div>
+  <div class="row"><span>پرش بلندتر (+۱ متر)</span><div class="seg" id="jSeg"><button data-j="1">فعال</button><button data-j="0">عادی</button></div></div>
+  <div class="row"><span>ملق و پشتک بلندتر (+۱ متر)</span><div class="seg" id="kSeg"><button data-k="1">فعال</button><button data-k="0">عادی</button></div></div>
   <div class="row"><span>نمایش FPS</span><div class="seg" id="fSeg"><button data-f="1">بله</button><button data-f="0">خیر</button></div></div>
   <div class="row" style="border:0"><span>شروع دوباره از صفر</span><button class="buy" id="resetBtn" style="background:#ff4d4d">پاک کردن</button></div>
 </div></div>

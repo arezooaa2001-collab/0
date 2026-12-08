@@ -6,6 +6,11 @@ import { emit } from './particles.js';
 
 const WALK = 3.1, RUN = 6.8, JUMP = 8.2, FLIP_VY = 7.4, FLIP_FWD = 8.8, BACK_VY = 10.4, BACK_BWD = 2.8;
 const _v = new THREE.Vector3(), _w = new THREE.Vector3();
+// launch speed that reaches `extra` metres higher than v would
+const higher = (v, extra) => Math.sqrt(v * v + 2 * GRAVITY * extra);
+// body radius: standing, while the arms swing up at take-off, and while tucked and turning
+const R_BODY = 0.28, R_FLIP = 0.54;
+const R_REACH = (type) => (type === 'flip' ? 0.8 : 0.66);
 
 export class Player {
   constructor(look) {
@@ -34,6 +39,7 @@ export class Player {
     if (this.root.parent !== G.scene) G.scene.attach(this.root);
     this.pos.set(x, y, z); this.vel.set(0, 0, 0); this.facing = yaw; this.visY = y; this.grounded = true;
     this.root.position.copy(this.pos); this.root.rotation.set(0, yaw, 0);
+    this.action = null; this.r = R_BODY;
   }
   mods() {
     const t = G.save.tools;
@@ -42,7 +48,8 @@ export class Player {
   jump() {
     if (this.busy || this.action || !this.grounded) return false;
     this.work = null; this.emote = null;
-    this.vel.y = JUMP * this.mods().spring; this.grounded = false;
+    const v0 = JUMP * this.mods().spring;
+    this.vel.y = G.save.settings.jumpPlus ? higher(v0, 1) : v0; this.grounded = false;
     Audio.play('jump'); emit.dust(this.pos.x, this.pos.y, this.pos.z, 5, 0.7);
     return true;
   }
@@ -64,7 +71,7 @@ export class Player {
     Audio.work(anim);
   }
   endFlip() {
-    const A = this.action; this.action = null; this.landed = 1; this.flipLandT = G.t;
+    const A = this.action; this.action = null; this.landed = 1; this.flipLandT = G.t; this.r = R_BODY;
     const st = G.save.stats; if (A.type === 'flip') st.flips = (st.flips || 0) + 1; else st.backflips = (st.backflips || 0) + 1;
     emit.dust(this.pos.x, this.pos.y, this.pos.z, 10, 1.2);
   }
@@ -116,10 +123,12 @@ export class Player {
       if (!A.launched) {
         tx *= 0.2; tz *= 0.2; lam = 14;
         flipInfo = { dir: A.type === 'flip' ? 1 : -1, rot: 0, tuck: 0, crouch: smooth(Math.min(1, A.t / crouchT)), reach: 0 };
+        // step off walls while crouching, so the arm swing and the turn never reach into them
+        this.r = R_BODY + (R_REACH(A.type) - R_BODY) * smooth(Math.min(1, A.t / crouchT));
         if (A.t >= crouchT) {
           A.launched = true;
           const f = A.type === 'flip';
-          const vy = (f ? FLIP_VY : BACK_VY) * m.spring;
+          const v0 = (f ? FLIP_VY : BACK_VY) * m.spring, vy = G.save.settings.flipPlus ? higher(v0, 1) : v0;
           this.vel.y = vy; this.grounded = false;
           const sx = Math.sin(this.facing), sz = Math.cos(this.facing);
           const hv = f ? FLIP_FWD * m.speed : -BACK_BWD;
@@ -134,11 +143,14 @@ export class Player {
         const tuck = smooth(clamp(p * 3.2, 0, 1)) * smooth(clamp((1 - p) * 3.6, 0, 1));
         const reach = clamp(1 - A.air / 0.16, 0, 1);
         flipInfo = { dir: A.type === 'flip' ? 1 : -1, rot, tuck, crouch: 0, reach };
+        // the turning body reaches out further than the standing one: keep it that far from walls
+        const grow = 1 - smooth(clamp((p - 0.88) / 0.12, 0, 1));
+        this.r = R_BODY + (R_FLIP + (R_REACH(A.type) - R_FLIP) * (1 - smooth(clamp((A.air - 0.26) / 0.14, 0, 1))) - R_BODY) * grow;
         // keep the launch momentum, allow light steering
         tx = this.vel.x + dx * mag * 1.5; tz = this.vel.z + dz * mag * 1.5; lam = 1.2;
         if (G.quality !== 'low' && p > 0.1 && p < 0.9) { h.B.handR.getWorldPosition(_w); emit.trail(_w.x, _w.y, _w.z, 1, 0.8, 0.4); h.B.footL.getWorldPosition(_w); emit.trail(_w.x, _w.y, _w.z, 0.5, 0.8, 1); }
         if (this.grounded && A.air > 0.1) { this.endFlip(); flipInfo = null; }
-        if (A.air > 3) this.action = null;
+        if (A.air > 3) { this.action = null; this.r = R_BODY; }
       }
     }
     // ---------- velocity & facing ----------

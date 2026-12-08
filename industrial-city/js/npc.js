@@ -305,7 +305,7 @@ export class Worker {
     h.update(dt, {
       speed: hs, run: clamp((hs - 2) / 3, 0, 1), grounded: this.grounded, vy: this.vel.y,
       work: (this.state === 'work' || this.state === 'plan') && !this.emote && !this.stepTo ? this.anim : null, emote: this.emote, emoteT: this.emoteT,
-      carry: this.carryN > 0,
+      carry: this.carryN > 0, phone: !!(this.job && this.job.phone) && !this.carryN,
       lookYaw: this.lookYaw, chat: this.bubble.visible,
     });
   }
@@ -314,6 +314,8 @@ export class Worker {
     this.path = null;
     if (this.then === 'work' && this.anim) {
       this.state = 'work'; this.timer = rand(7, 16);
+      // surveyors on the sidewalk look along the street, not at a wall
+      if (this.anim === 'phone') { this.face = this.facing + (Math.random() < 0.5 ? 0 : PI); this.stepTo = null; return; }
       const f = faceTarget(this.pos.x, this.pos.z);
       this.face = f ? Math.atan2(f[0] - this.pos.x, f[1] - this.pos.z) : this.facing;
       // keep the pose clear of what is being worked on

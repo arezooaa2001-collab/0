@@ -2,6 +2,7 @@ import { THREE, G, clamp, faNum, faTime, fa1, PI } from './core.js';
 import { emit } from './particles.js';
 import { Audio } from './audio.js';
 import { ZONES } from './zones.js';
+const MODALS = ['shop', 'zmap', 'settings', 'jobs'];
 
 const $ = (id) => document.getElementById(id);
 const _p = new THREE.Vector3();
@@ -31,7 +32,8 @@ export const UI = {
     this.game = game;
     this.el = { money: $('money'), moneyV: $('moneyV'), zoneName: $('zoneName'), mTitle: $('mTitle'), mDesc: $('mDesc'), mBar: $('mBar'), mSteps: $('mSteps'), mReward: $('mReward'), mNext: $('mNext'), reqBtn: $('reqBtn'), sideList: $('sideList'), zpText: $('zpText'), zpBar: $('zpBar'), clock: $('clock'), toasts: $('toasts'), prompt: $('prompt'), promptT: $('promptT'), actBtn: $('actBtn'), actLbl: $('actLbl'), ring: $('workRing'), ringFg: $('ringFg'), ringT: $('ringT'), edge: $('edge'), edgeD: $('edgeD'), hud: $('hud'), vp: $('vehPrompt'), vpTitle: $('vpTitle'), vpText: $('vpText'), travel: $('travel'), trTitle: $('trTitle'), trText: $('trText'), trBar: $('trBar'), big: $('bigMsg'), bmT: $('bmT'), bmP: $('bmP'), fps: $('fps'), minimap: $('minimap') };
     this.mctx = this.el.minimap.getContext('2d');
-    this.el.reqBtn.addEventListener('click', () => { Audio.play('click'); game.missions.requestNow(); });
+    this.el.reqBtn.addEventListener('click', () => this.open('jobs'));
+    $('jobsBtn').addEventListener('click', () => this.open('jobs'));
     $('shopBtn').addEventListener('click', () => this.open('shop'));
     $('mapBtn').addEventListener('click', () => this.open('zmap'));
     $('setBtn').addEventListener('click', () => this.open('settings'));
@@ -59,6 +61,8 @@ export const UI = {
     $('trSkip').addEventListener('click', () => { Audio.play('click'); G.trip && G.trip.skip(); });
     $('trCam').addEventListener('click', () => { Audio.play('click'); game.cam.travelMode = (game.cam.travelMode + 1) % 3; });
     seg('wSeg', 'w', (v) => (G.save.settings.weather = v === '1'));
+    seg('jSeg', 'j', (v) => { G.save.settings.jumpPlus = v === '1'; if (v === '1') this.toast('پرش‌ها یک متر بلندتر شد!', 'good', null, 2400); });
+    seg('kSeg', 'k', (v) => { G.save.settings.flipPlus = v === '1'; if (v === '1') this.toast('ملق و پشتک یک متر بالاتر می‌روند!', 'good', null, 2400); });
     this.el.rank = $('rank'); this.el.rkN = $('rkN'); this.el.rkBar = $('rkBar');
     this.el.race = $('race'); this.el.rcT = $('rcT'); this.el.rcC = $('rcC'); this.el.rcB = $('rcB');
     this.el.keysHtml = $('keys').innerHTML;
@@ -68,15 +72,17 @@ export const UI = {
     if (id === 'shop') this.renderShop();
     if (id === 'zmap') this.renderZones();
     if (id === 'settings') this.syncSettings();
-    for (const m of ['shop', 'zmap', 'settings']) $(m).classList.toggle('hidden', m !== id);
+    if (id === 'jobs') this.renderJobs();
+    for (const m of MODALS) $(m).classList.toggle('hidden', m !== id);
     G.paused = true; Audio.play('click');
   },
-  close(id) { $(id).classList.add('hidden'); G.paused = ['shop', 'zmap', 'settings'].some((m) => !$(m).classList.contains('hidden')); },
-  anyOpen() { return ['shop', 'zmap', 'settings'].some((m) => !$(m).classList.contains('hidden')); },
+  close(id) { $(id).classList.add('hidden'); G.paused = MODALS.some((m) => !$(m).classList.contains('hidden')); },
+  anyOpen() { return MODALS.some((m) => !$(m).classList.contains('hidden')); },
   syncSettings() {
     const s = G.save.settings;
     const on = (id, key, val) => $(id).querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset[key] === val));
     on('wSeg', 'w', s.weather === false ? '0' : '1');
+    on('jSeg', 'j', s.jumpPlus ? '1' : '0'); on('kSeg', 'k', s.flipPlus ? '1' : '0');
     on('qSeg', 'q', s.quality); on('sSeg', 's', s.sound ? '1' : '0'); on('dSeg', 'd', s.daynight ? '1' : '0'); on('fSeg', 'f', s.fps ? '1' : '0');
   },
   // ------------------------------------------------------------ money & messages
@@ -160,7 +166,7 @@ export const UI = {
     e.mSteps.textContent = v.total ? 'پیشرفت: ' + faNum(v.done) + ' از ' + faNum(v.total) + (v.carry ? ' · در دست: ' + faNum(v.carry) : '') : '';
     e.mReward.textContent = v.reward ? faNum(v.reward) + ' سکه' : '—';
     e.mNext.textContent = 'ماموریت بعدی تا ' + faTime(v.next) + (v.pending ? ' · در صف: ' + faNum(v.pending) : '');
-    e.reqBtn.classList.toggle('hidden', !v.canRequest);
+    e.reqBtn.classList.toggle('hidden', !!v.reward);
   },
   sideList(side, p) {
     const ul = this.el.sideList;
@@ -225,22 +231,25 @@ export const UI = {
   },
   // ------------------------------------------------------------ minimap
   buildMap(K) {
-    const S = 4, R = 80, c = document.createElement('canvas'); c.width = c.height = 2 * R * S;
+    const b = K.bounds || { x0: -70, x1: 70, z0: -70, z1: 70 };
+    const S = 4, mx0 = b.x0 - 10, mz0 = -80, mw = b.x1 - b.x0 + 20, mh = b.z1 + 90;
+    const c = document.createElement('canvas'); c.width = mw * S; c.height = mh * S;
     const x = c.getContext('2d');
-    x.setTransform(S, 0, 0, S, R * S, R * S);
-    x.fillStyle = '#26303a'; x.fillRect(-R, -R, 2 * R, 2 * R);
-    x.fillStyle = '#323d48'; x.fillRect(-70, -48, 140, 118);
+    x.setTransform(S, 0, 0, S, -mx0 * S, -mz0 * S);
+    x.fillStyle = '#26303a'; x.fillRect(mx0, mz0, mw, mh);
+    x.fillStyle = '#323d48'; x.fillRect(b.x0, -48, b.x1 - b.x0, b.z1 + 48);
     x.fillStyle = '#1b2026';
     for (const r of K.mapPaint) if (r.t === 'road') x.fillRect(r.x0, r.z0, r.x1 - r.x0, r.z1 - r.z0);
     for (const col of G.colliders) {
-      if (col.dyn || col.tag === 'veh' || col.y1 < 0.6) continue;
+      if (col.dyn || col.tag === 'veh' || col.tag === 'bound' || col.y1 < 0.6) continue;
       const h = col.y1;
       x.fillStyle = h > 6 ? '#7b8796' : h > 2.5 ? '#626e7c' : '#4e5965';
       if (col.t === 1) { x.beginPath(); x.arc(col.x, col.z, col.r, 0, 7); x.fill(); }
       else { x.save(); x.translate(col.x, col.z); x.rotate(-col.ry); x.fillRect(-col.hx, -col.hz, col.hx * 2, col.hz * 2); x.restore(); }
     }
-    x.strokeStyle = 'rgba(255,194,26,.5)'; x.lineWidth = 0.6; x.strokeRect(-70, -70, 140, 140);
-    this.mapCanvas = c; this.mapR = R;
+    for (const r of K.mapPaint) if (r.t === 'shop') { x.fillStyle = '#ff5fa2'; x.fillRect(r.x0, r.z0, r.x1 - r.x0, r.z1 - r.z0); }
+    x.strokeStyle = 'rgba(255,194,26,.5)'; x.lineWidth = 0.6; x.strokeRect(b.x0, -70, b.x1 - b.x0, b.z1 + 70);
+    this.mapCanvas = c; this.mapRect = [mx0, mz0, mw, mh];
   },
   drawMap(player, camYaw, missions, npcs, veh) {
     const ctx = this.mctx, W = 300, k = W / 80;
@@ -251,7 +260,7 @@ export const UI = {
     ctx.fillStyle = '#141a20'; ctx.fillRect(0, 0, W, W);
     const a = c * k, b = s * k, cc = -s * k, d = c * k;
     ctx.setTransform(a, b, cc, d, W / 2 - (a * px + cc * pz), W / 2 - (b * px + d * pz));
-    if (this.mapCanvas) ctx.drawImage(this.mapCanvas, -this.mapR, -this.mapR, 2 * this.mapR, 2 * this.mapR);
+    if (this.mapCanvas) { const r = this.mapRect; ctx.drawImage(this.mapCanvas, r[0], r[1], r[2], r[3]); }
     const dot = (x, z, r, col) => { ctx.fillStyle = col; ctx.beginPath(); ctx.arc(x, z, r, 0, 7); ctx.fill(); };
     for (const n of npcs) if (!n.seated && !n.seq) dot(n.pos.x, n.pos.z, 0.9, '#e8edf2');
     if (veh) {
@@ -265,6 +274,9 @@ export const UI = {
       ctx.fillStyle = 'rgba(255,194,26,.25)'; ctx.beginPath(); ctx.arc(mk.g.position.x, mk.g.position.z, pulse * 1.8, 0, 7); ctx.fill();
       dot(mk.g.position.x, mk.g.position.z, 1.6, mk.slot && mk.slot.kind === 'drop' ? '#3ddc84' : mk.slot && mk.slot.kind === 'pickup' ? '#38e1ff' : '#ffc21a');
     }
+    const fw = missions.free;
+    if (fw && fw.survey) { const q = fw.survey.pts[fw.survey.i]; if (q) { ctx.fillStyle = 'rgba(179,136,255,.3)'; ctx.beginPath(); ctx.arc(q.x, q.z, pulse * 1.8, 0, 7); ctx.fill(); dot(q.x, q.z, 1.6, '#b388ff'); } }
+    if (fw && fw.guide) { const q = fw.guide.marker.g.position; dot(q.x, q.z, 1.6, '#b388ff'); }
     // player arrow in screen space
     ctx.setTransform(1, 0, 0, 1, W / 2, W / 2);
     ctx.rotate(PI - player.facing + camYaw);
@@ -343,6 +355,52 @@ export const UI = {
     Audio.play('buy');
     this.toast(t.name + ' ارتقا یافت به سطح ' + faNum(lv + 1), 'good', 'خرید', 3000);
     this.renderShop(); G.saveNow();
+  },
+  // ------------------------------------------------------------ job board
+  renderJobs() {
+    const ms = G.game.missions, K = G.zone, box = $('jlist'), fb = $('flist');
+    box.textContent = ''; fb.textContent = '';
+    if (!K) return;
+    const card = (icon, color, title, desc, btnText, disabled, fn) => {
+      const it = document.createElement('div'); it.className = 'item';
+      it.innerHTML = `<div class="ic" style="color:${color}"><svg class="i" style="width:26px;height:26px"><use href="#${icon}"/></svg></div><div><h4></h4><p></p></div>`;
+      it.querySelector('h4').textContent = title; it.querySelector('p').textContent = desc;
+      const b = document.createElement('button'); b.className = 'buy'; b.textContent = btnText; b.disabled = !!disabled;
+      if (fn) b.addEventListener('click', () => { Audio.play('click'); fn(); });
+      it.appendChild(b); return it;
+    };
+    for (const def of K.missions || []) {
+      const cur = ms.cur && ms.cur.def === def;
+      const reward = Math.round(def.reward * ms.rewardMul / 10) * 10;
+      box.appendChild(card('i-hand', K.def.color, def.title, def.desc + ' (پاداش: ' + faNum(reward) + ' سکه)', cur ? 'در حال انجام' : ms.cur ? 'این را بکن' : 'شروع', cur, () => {
+        ms.choose(def); this.close('jobs');
+      }));
+    }
+    for (const J of ms.free.jobs) fb.appendChild(card('i-board', '#b388ff', J.title, J.desc + ' (' + J.payText + ')', 'نشانم بده', false, () => { ms.free.show(J); this.close('jobs'); }));
+    const sv = ms.free.survey;
+    fb.appendChild(card('i-phone', '#b388ff', 'نقشه‌برداری با گوشی', 'مثل نقشه‌بردارها کنار خیابان برو و با گوشی نقطه‌های نقشه را ثبت کن (هر نقطه ' + faNum(Math.round(24 * ms.rewardMul)) + ' سکه، نقشه کامل جایزه دارد).', sv ? 'در جریان' : 'شروع', !!sv, () => { ms.free.startSurvey(G.player); this.close('jobs'); }));
+  },
+  // the street map being drawn while surveying
+  surveyMap(S, finished = false) {
+    const el = $('survey');
+    clearTimeout(this.svHide);
+    if (!S) { el.classList.add('hidden'); return; }
+    el.classList.remove('hidden');
+    const done = S.pts.filter((q) => q.done).length;
+    $('svT').textContent = finished ? 'نقشه کامل شد ✓' : 'نقشه‌برداری ' + faNum(done) + ' از ' + faNum(S.pts.length);
+    const c = $('svC'), x = c.getContext('2d'), W = c.width;
+    let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9;
+    for (const q of S.pts) { x0 = Math.min(x0, q.x); x1 = Math.max(x1, q.x); z0 = Math.min(z0, q.z); z1 = Math.max(z1, q.z); }
+    const span = Math.max(x1 - x0, z1 - z0, 20) + 16, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, k = W / span;
+    x.setTransform(1, 0, 0, 1, 0, 0); x.fillStyle = '#eef2ea'; x.fillRect(0, 0, W, W);
+    x.setTransform(k, 0, 0, k, W / 2 - cx * k, W / 2 - cz * k);
+    // what has been mapped so far: the streets near the taken points
+    x.fillStyle = '#ffffff'; x.strokeStyle = '#c9d3c0'; x.lineWidth = 0.3;
+    for (const r of (G.zone && G.zone.mapPaint) || []) if (r.t === 'road' && S.pts.some((q) => q.done && q.x > r.x0 - 9 && q.x < r.x1 + 9 && q.z > r.z0 - 9 && q.z < r.z1 + 9)) { x.fillRect(r.x0, r.z0, r.x1 - r.x0, r.z1 - r.z0); x.strokeRect(r.x0, r.z0, r.x1 - r.x0, r.z1 - r.z0); }
+    x.strokeStyle = '#1a73e8'; x.lineWidth = 1.6; x.lineJoin = 'round'; x.beginPath();
+    S.pts.filter((q) => q.done).forEach((q, i) => (i ? x.lineTo(q.x, q.z) : x.moveTo(q.x, q.z))); x.stroke();
+    S.pts.forEach((q, i) => { x.fillStyle = q.done ? '#e8453c' : i === done ? '#b388ff' : 'rgba(0,0,0,.18)'; x.beginPath(); x.arc(q.x, q.z, q.done ? 1.6 : 1.2, 0, 7); x.fill(); });
+    if (finished) this.svHide = setTimeout(() => el.classList.add('hidden'), 7000);
   },
   renderZones() {
     const box = $('zlist'); box.textContent = '';
