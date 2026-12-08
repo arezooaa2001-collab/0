@@ -1,11 +1,11 @@
 import { THREE, G, PI, clamp, faNum, damp, dampAngle } from './core.js';
 import { colBox, colCyl } from './build.js';
 import { Audio } from './audio.js';
-import { emit } from './particles.js';
+import { emit, FX } from './particles.js';
 import { groundHeight } from './physics.js';
 import { removeColliders } from './cars.js';
 import { PlayerCar, PlayerForklift } from './drive.js';
-import { pieceDefs, bmat, fixedMat, BMATS, BMAT } from './buildparts.js';
+import { pieceDefs, bmat, fixedMat, BMATS, BMAT, matInfo, customMat } from './buildparts.js';
 import { objDefs, objMats, OBJ_LIST, OBJ_CATS, animateScreens } from './buildobjs.js';
 
 // =============================================================================================
@@ -16,7 +16,7 @@ import { objDefs, objMats, OBJ_LIST, OBJ_CATS, animateScreens } from './buildobj
 // Materials and objects come from the build shop, or all of them without limit with the code.
 // =============================================================================================
 
-const MAX_N = 4000, REACH = 45, EPS = 0.02;
+const MAX_N = 4000, REACH = 45, EPS = 0.02, ONE = [1, 1, 1], SZ_MIN = 0.05, SZ_MAX = 50;
 export const STARTER = { brick: 80, block: 40, concrete: 60, wood: 30, glass: 16, pW: 40, tile: 30, parquet: 30, roof: 30, 'o:chair': 2, 'o:table': 1, 'o:bed': 1, 'o:sofa': 1, 'o:tv': 1, 'o:floorLamp': 1, 'o:plantPot': 2 };
 const $ = (id) => document.getElementById(id);
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0);
@@ -24,28 +24,57 @@ const _w = new THREE.Vector3(), _wc = new THREE.Vector3(), _ray = new THREE.Rayc
 
 // ------------------------------------------------------------------ a placed thing
 class Inst {
-  constructor(def, mat, x, y, z, r) {
+  constructor(def, mat, x, y, z, r, sc) {
     this.def = def; this.mat = mat; this.x = x; this.y = y; this.z = z; this.r = r;
     this.yaw = (r * PI) / 4; this.c = Math.cos(this.yaw); this.s = Math.sin(this.yaw);
+    const k = !def.vehicle && sc ? sc : ONE; this.sx = k[0]; this.sy = k[1]; this.sz = k[2];
+    this.size = [def.size[0] * this.sx, def.size[1] * this.sy, def.size[2] * this.sz];
     this.cols = []; this.slots = []; this.st = {}; this.live = null; this.pop = 1;
   }
-  world(lx, ly, lz, out = _w) { return out.set(this.x + lx * this.c + lz * this.s, this.y + ly, this.z - lx * this.s + lz * this.c); }
-  center() { return this.world(0, this.def.size[1] / 2, 0, _wc); }
+  get scaled() { return this.sx !== 1 || this.sy !== 1 || this.sz !== 1; }
+  // a point given in the thing's own (unscaled) model space
+  world(lx, ly, lz, out = _w) { return this.wr(lx * this.sx, ly * this.sy, lz * this.sz, out); }
+  // a point given in metres around the thing (after its size change)
+  wr(lx, ly, lz, out = _w) { return out.set(this.x + lx * this.c + lz * this.s, this.y + ly, this.z - lx * this.s + lz * this.c); }
+  center() { return this.wr(0, this.size[1] / 2, 0, _wc); }
   // boxes in the thing's own space, for aiming at it and for keeping room around it
   boxes() {
-    const d = this.def;
-    if (d._boxes) return d._boxes;
-    const out = (d.cols || []).map((c) => c.slice());
-    for (const c of d.cyls || []) out.push([c[0], c[1], c[2], c[2], c[3], c[4]]);
-    if (!out.length || d.vehicle) { out.length = 0; out.push([0, 0, d.size[0] / 2, d.size[2] / 2, 0, d.size[1]]); }
-    d._boxes = out; return out;
+    if (this._b) return this._b;
+    const { boxes, cyls } = scaledCols(this.def, this.sx, this.sy, this.sz), out = boxes.map((c) => c.slice());
+    for (const c of cyls) out.push([c[0], c[1], c[2], c[2], c[3], c[4]]);
+    if (!out.length || this.def.vehicle) { out.length = 0; out.push([0, 0, this.size[0] / 2, this.size[2] / 2, 0, Math.max(0.02, this.size[1])]); }
+    this._b = out; return out;
   }
   row() {
     if (this.drv) { const g = this.drv.g; return [this.def.id, '', r3(g.position.x), 0, r3(g.position.z), r3(g.rotation.y / (PI / 4))]; }
-    return [this.def.id, this.mat || '', r3(this.x), r3(this.y), r3(this.z), this.r];
+    const r = [this.def.id, this.mat || '', r3(this.x), r3(this.y), r3(this.z), r3(this.r)];
+    if (this.scaled) r.push(r4(this.sx), r4(this.sy), r4(this.sz));
+    return r;
   }
+  sc() { return [this.sx, this.sy, this.sz]; }
+}
+// a thing's colliders after a size change: boxes [x, z, hx, hz, y0, y1] and cylinders [x, z, r, y0, y1]
+function scaledCols(def, sx = 1, sy = 1, sz = 1) {
+  const [w, h, d] = def.size, boxes = [], cyls = [];
+  if (def.ramp && (sy !== 1 || sz !== 1)) {
+    // a slope is walked up in steps: keep each one low enough to step on
+    const W = w * sx, H = h * sy, D = d * sz, n = Math.max(2, Math.ceil(H / 0.22));
+    for (let k = 0; k < n; k++) { const z0 = -D / 2 + (k * D) / n; boxes.push([0, (z0 + D / 2) / 2, W / 2, (D / 2 - z0) / 2, (H * k) / n, (H * (k + 1)) / n]); }
+    return { boxes, cyls };
+  }
+  for (const c of def.cols || []) boxes.push([c[0] * sx, c[1] * sz, c[2] * sx, c[3] * sz, c[4] * sy, c[5] * sy]);
+  for (const c of def.cyls || []) {
+    const a = c[2] * sx, b = c[2] * sz;
+    if (Math.abs(a - b) <= 0.15 * Math.max(a, b)) cyls.push([c[0] * sx, c[1] * sz, Math.max(a, b), c[3] * sy, c[4] * sy]);
+    else boxes.push([c[0] * sx, c[1] * sz, a * 0.88, b * 0.88, c[3] * sy, c[4] * sy]);
+  }
+  return { boxes, cyls };
 }
 const r3 = (v) => Math.round(v * 1000) / 1000;
+const r2 = (v) => Math.round(v * 100) / 100;
+const faDec = (v) => r2(v).toLocaleString('fa-IR', { maximumFractionDigits: 2 });
+const r4 = (v) => Math.round(v * 10000) / 10000;
+const rowSc = (r) => (r[6] ? [r[6], r[7] || 1, r[8] || 1] : null);
 
 // ------------------------------------------------------------------ instanced drawing
 class Pool {
@@ -117,10 +146,17 @@ class Thumbs {
 export class Builder {
   constructor() {
     this.active = false; this.list = []; this.pools = new Map(); this.root = null; this.K = null; this.zi = -1;
-    this.sel = null; this.mat = 'brick'; this.rot = 0; this.del = false; this.undo = [];
+    this.sel = null; this.mat = 'brick'; this.rot = 0; this.tool = 'build'; this.undo = [];
     this.aim = null; this.cand = null; this.mouse = null; this.saveT = -1; this.thumbs = new Thumbs();
     this.uiT = 0; this.ready = false;
+    this.scales = {};          // the size the player gave each kind of thing
+    this.free = false;         // free placement: fine grid and 15° turns
+    this.fly = false;          // flying while building
+    this.holdT = 0; this.lastPut = null; this.holdKey = false; this.holdBtn = false;
+    this.rockets = []; this.tpLock = null; this.tpT = 0;
   }
+  get del() { return this.tool === 'del'; }
+  set del(v) { this.tool = v ? 'del' : 'build'; }
   get inv() { return G.save.binv || (G.save.binv = { ...STARTER }); }
   defs() {
     if (!this.ready) { this.P = pieceDefs(); this.O = objDefs(); this.ready = true; }
@@ -135,7 +171,7 @@ export class Builder {
     this.root = new THREE.Group(); this.root.name = 'builds'; G.scene.add(this.root);
     const rows = (G.save.builds || {})[zi] || [];
     if (rows.length) this.defs();
-    for (const r of rows) { const d = this.def(r[0]); if (d) this.add(d, r[1] || null, r[2], r[3], r[4], r[5], false); }
+    for (const r of rows) { const d = this.def(r[0]); if (d) this.add(d, r[1] || null, r[2], r[3], r[4], r[5], false, rowSc(r)); }
     this.undo.length = 0;
   }
   unload() {
@@ -155,11 +191,11 @@ export class Builder {
     return p;
   }
   matrix(I, sc = 1) {
-    _p.set(I.x, I.y, I.z); _q.setFromAxisAngle(_up, I.yaw); _s.set(sc, sc, sc);
+    _p.set(I.x, I.y, I.z); _q.setFromAxisAngle(_up, I.yaw); _s.set(sc * I.sx, sc * I.sy, sc * I.sz);
     return _m.compose(_p, _q, _s);
   }
-  add(def, mat, x, y, z, r, anim = true) {
-    const I = new Inst(def, mat, x, y, z, r), K = this.K;
+  add(def, mat, x, y, z, r, anim = true, sc = null) {
+    const I = new Inst(def, mat, x, y, z, r, sc), K = this.K;
     // drivable vehicles are the game's own cars and forklifts
     if (def.vehicle) {
       const d = def.vehicle === 'fork' ? new PlayerForklift(K, x, z, I.yaw, def.color) : new PlayerCar(K, x, z, I.yaw, def.color);
@@ -178,18 +214,19 @@ export class Builder {
       def.parts.forEach((p, k) => { const pool = this.pool('o|' + def.id + '|' + k, p.geo, p.matObj); I.slots.push({ pool, i: pool.add(m, I) }); });
     }
     // colliders and the coworkers' walking grid
-    for (const c of def.cols || []) {
+    const SC = scaledCols(def, I.sx, I.sy, I.sz);
+    for (const c of SC.boxes) {
       const wx = x + c[0] * I.c + c[1] * I.s, wz = z - c[0] * I.s + c[1] * I.c;
       const k = colBox(wx, wz, c[2], c[3], y + c[4], y + c[5], I.yaw, G.colliders, 'bld');
-      if (def.tramp) k.tramp = true;
+      if (def.tramp) { k.tramp = def.tramp; if (def.push) { k.push = def.push; k.ps = I.s; k.pc = I.c; } }
       I.cols.push(k);
     }
-    for (const c of def.cyls || []) { const wx = x + c[0] * I.c + c[1] * I.s, wz = z - c[0] * I.s + c[1] * I.c; I.cols.push(colCyl(wx, wz, c[2], y + c[3], y + c[4], G.colliders, 'bld')); }
+    for (const c of SC.cyls) { const wx = x + c[0] * I.c + c[1] * I.s, wz = z - c[0] * I.s + c[1] * I.c; I.cols.push(colCyl(wx, wz, c[2], y + c[3], y + c[4], G.colliders, 'bld')); }
     if (G.nav && G.nav.mark) for (const c of I.cols) G.nav.mark(c, 1);
     // moving parts
     if (def.live === 'door') this.makeDoor(I);
     else if (typeof def.live === 'function') {
-      const g = new THREE.Group(); g.position.set(x, y, z); g.rotation.y = I.yaw; this.root.add(g);
+      const g = new THREE.Group(); g.position.set(x, y, z); g.rotation.y = I.yaw; g.scale.set(I.sx, I.sy, I.sz); this.root.add(g);
       I.live = { g, upd: def.live(g, I, objMats()) || null };
       g.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
     }
@@ -198,7 +235,7 @@ export class Builder {
     return I;
   }
   fx(I) {
-    const d = I.def, w = Math.max(d.size[0], d.size[2]);
+    const d = I.def, w = Math.min(6, Math.max(I.size[0], I.size[2]));
     emit.dust(I.x, I.y + 0.05, I.z, Math.round(4 + w * 3), 0.6 + w * 0.2);
     Audio.play(d.kind === 'piece' ? (I.mat === 'steel' || I.mat === 'glass' ? 'clank' : 'drop') : 'pickup', 0.8);
   }
@@ -227,7 +264,7 @@ export class Builder {
     else if (d.F) { removeColliders(d.F.cols); d.F.driver && d.F.driver.dispose(); d.g.traverse((o) => { if (o.isMesh && !o.geometry.userData.shared) o.geometry.dispose(); }); d.g.parent && d.g.parent.remove(d.g); }
   }
   makeDoor(I) {
-    const g = new THREE.Group(); g.position.set(I.x, I.y, I.z); g.rotation.y = I.yaw; this.root.add(g);
+    const g = new THREE.Group(); g.position.set(I.x, I.y, I.z); g.rotation.y = I.yaw; g.scale.set(I.sx, I.sy, I.sz); this.root.add(g);
     const hinge = new THREE.Group(); hinge.position.set(-0.41, 0.02, 0); g.add(hinge);
     const wood = bmat('woodD'), leaf = new THREE.Mesh(THREE_BOX(), wood); leaf.scale.set(0.82, 2.1, 0.045); leaf.position.set(0.41, 1.05, 0); hinge.add(leaf);
     for (const z of [-0.035, 0.035]) { const h = new THREE.Mesh(THREE_BOX(), fixedMat('frame')); h.scale.set(0.12, 0.025, 0.025); h.position.set(0.72, 1.0, z); hinge.add(h); }
@@ -238,7 +275,7 @@ export class Builder {
   }
   doorShut(I) {
     const wx = I.x, wz = I.z;
-    I.doorCol = colBox(wx, wz, 0.43, 0.04, I.y, I.y + 2.14, I.yaw, G.colliders, 'bld');
+    I.doorCol = colBox(wx, wz, 0.43 * I.sx, 0.04 * I.sz, I.y, I.y + 2.14 * I.sy, I.yaw, G.colliders, 'bld');
     if (G.nav && G.nav.mark) G.nav.mark(I.doorCol, 1);
   }
   toggleDoor(I) {
@@ -248,11 +285,16 @@ export class Builder {
   }
 
   // ---------------------------------------------------------- inventory
-  need(def, mat) { return def.kind === 'piece' ? { key: mat, n: def.cost } : { key: 'o:' + def.id, n: 1 }; }
+  // a bigger piece takes more material (by its volume next to the normal one); a thing is one thing
+  need(def, mat, sc = ONE) {
+    if (def.kind !== 'piece') return { key: 'o:' + def.id, n: 1 };
+    const key = matInfo(mat).custom ? 'pW' : mat;
+    return { key, n: Math.max(1, Math.round(def.cost * sc[0] * sc[1] * sc[2])) };
+  }
   have(key) { return G.save.bAll ? Infinity : this.inv[key] || 0; }
-  spend(def, mat, sign) {
+  spend(def, mat, sign, sc = ONE) {
     if (G.save.bAll) return;
-    const { key, n } = this.need(def, mat), inv = this.inv;
+    const { key, n } = this.need(def, mat, sc), inv = this.inv;
     inv[key] = Math.max(0, (inv[key] || 0) - sign * n);
   }
 
@@ -301,78 +343,88 @@ export class Builder {
   }
 
   // ---------------------------------------------------------- where the selected thing would go
+  // the size the selected thing will have (its multipliers along width, height and length)
+  selSc() { const S = this.sel; if (!S || S.def.vehicle) return ONE; return this.scales[S.def.id] || ONE; }
+  // turn of the selected thing in eighths of a full turn: right angles for pieces, 45° for things, 15° when free
+  rotFor(def) {
+    let r = ((this.rot % 8) + 8) % 8;
+    if (!this.free) r = def.kind === 'piece' ? (Math.round(r / 2) * 2) % 8 : Math.round(r) % 8;
+    return r3(r);
+  }
   candidate(H) {
     const S = this.sel; if (!S || !H) return null;
-    const def = S.def, [w, h, d] = def.size, piece = def.kind === 'piece', p = H.p;
-    let r = piece ? this.rot & 6 : this.rot & 7;
-    const turned = (r & 2) !== 0 && !(r & 1);
-    const sw = turned ? d : w, sd = turned ? w : d;
+    const def = S.def, sc = this.selSc(), w = def.size[0] * sc[0], h = def.size[1] * sc[1], d = def.size[2] * sc[2];
+    const piece = def.kind === 'piece', p = H.p;
+    let r = this.rotFor(def);
+    const ya = (r * PI) / 4, ca = Math.abs(Math.cos(ya)), sa = Math.abs(Math.sin(ya));
+    const sw = r3(w * ca + d * sa), sd = r3(w * sa + d * ca);     // footprint along the world axes
     const ax = Math.abs(H.n[0]), ay = Math.abs(H.n[1]), az = Math.abs(H.n[2]);
     let up = H.n[1] > 0.7, down = H.n[1] < -0.7, level = null;
     let nx = ay >= 0.7 ? 0 : ax >= az ? Math.sign(H.n[0]) : 0, nz = ay >= 0.7 ? 0 : ax < az ? Math.sign(H.n[2]) : 0;
     // floors and roofs grow outwards: aiming near the edge of a flat piece puts the next one beside it
     const I = H.inst;
-    if (piece && up && h <= 0.3 && I && I.def.kind === 'piece' && I.def.size[1] <= 0.3) {
+    if (piece && up && h <= 0.3 && I && I.def.kind === 'piece' && I.size[1] <= 0.3) {
       const dx = p[0] - I.x, dz = p[2] - I.z, lx = dx * I.c - dz * I.s, lz = dx * I.s + dz * I.c;
-      const ex = I.def.size[0] / 2 - Math.abs(lx), ez = I.def.size[2] / 2 - Math.abs(lz), m = Math.min(0.3, I.def.size[0] * 0.3, I.def.size[2] * 0.3);
+      const ex = I.size[0] / 2 - Math.abs(lx), ez = I.size[2] / 2 - Math.abs(lz), m = Math.min(0.3, I.size[0] * 0.3, I.size[2] * 0.3);
       if (Math.min(ex, ez) < m) {
         const lnx = ex <= ez ? Math.sign(lx) : 0, lnz = ex <= ez ? 0 : Math.sign(lz);
         const wnx = lnx * I.c + lnz * I.s, wnz = -lnx * I.s + lnz * I.c;
         nx = Math.abs(wnx) > 0.7 ? Math.sign(wnx) : 0; nz = nx ? 0 : Math.sign(wnz);
         // the hit point moved out onto that edge face
-        const fl = ex <= ez ? I.def.size[0] / 2 : I.def.size[2] / 2;
+        const fl = ex <= ez ? I.size[0] / 2 : I.size[2] / 2;
         const fx = (ex <= ez ? Math.sign(lx) * fl : lx), fz = (ex <= ez ? lz : Math.sign(lz) * fl);
         p[0] = I.x + fx * I.c + fz * I.s; p[2] = I.z - fx * I.s + fz * I.c;
         up = false; level = I.y;
       }
     }
-    const g = piece ? (Math.min(sw, sd) < 0.5 ? 0.25 : 0.5) : 0.25;
+    const g = this.free ? 0.05 : piece ? (Math.min(sw, sd) < 0.5 ? 0.25 : 0.5) : 0.25, q = this.free ? 0.05 : 0.25;
     const snapMin = (v, ext) => Math.round((v - ext / 2) / g) * g + ext / 2;
-    const snapC = (v, q) => Math.round(v / q) * q;
+    const snapC = (v, k) => Math.round(v / k) * k;
     let x, y, z, why = null;
     const mount = def.mount || 'floor';
     if (piece) {
       if (up || down) {
         x = snapMin(p[0], sw); z = snapMin(p[2], sd); y = up ? p[1] : p[1] - h;
         // on top of (or under) a built piece: stay within its edges when it is big enough
-        if (I && !(I.r & 1)) {
-          const t2 = (I.r & 2) !== 0, iw = t2 ? I.def.size[2] : I.def.size[0], id = t2 ? I.def.size[0] : I.def.size[2];
+        if (I && I.r % 2 === 0) {
+          const t2 = I.r % 4 === 2, iw = t2 ? I.size[2] : I.size[0], id = t2 ? I.size[0] : I.size[2];
           if (sw <= iw + 1e-3) x = clamp(x, I.x - iw / 2 + sw / 2, I.x + iw / 2 - sw / 2);
           if (sd <= id + 1e-3) z = clamp(z, I.z - id / 2 + sd / 2, I.z + id / 2 - sd / 2);
         }
       }
       else {
         if (nx) { x = p[0] + nx * sw / 2; z = snapMin(p[2], sd); } else { z = p[2] + nz * sd / 2; x = snapMin(p[0], sw); }
-        const st = h >= 0.25 ? h : 0.25, y0 = H.inst ? H.inst.y : 0;
+        const st = this.free ? 0.05 : h >= 0.25 ? h : 0.25, y0 = H.inst ? H.inst.y : 0;
         y = level != null ? level : Math.max(0, y0 + Math.floor((p[1] - y0 + 1e-3) / st) * st);
       }
     } else if (mount === 'wall') {
-      if (up || down) { why = 'این وسیله دیواری است؛ به یک دیوار نشانه بگیر.'; x = snapC(p[0], 0.25); z = snapC(p[2], 0.25); y = p[1]; }
-      else { r = Math.round(Math.atan2(nx, nz) / (PI / 4)) & 7; x = p[0] + nx * d / 2; z = p[2] + nz * d / 2; if (nx) z = snapC(z, 0.1); else x = snapC(x, 0.1); y = Math.max(0, snapC(p[1] - h / 2, 0.1)); }
+      if (up || down) { why = 'این وسیله دیواری است؛ به یک دیوار نشانه بگیر.'; x = snapC(p[0], q); z = snapC(p[2], q); y = p[1]; }
+      else { r = Math.round(Math.atan2(nx, nz) / (PI / 4)) & 7; x = p[0] + nx * d / 2; z = p[2] + nz * d / 2; if (nx) z = snapC(z, 0.05); else x = snapC(x, 0.05); y = Math.max(0, snapC(p[1] - h / 2, 0.05)); }
     } else if (mount === 'ceil') {
-      x = snapC(p[0], 0.25); z = snapC(p[2], 0.25);
+      x = snapC(p[0], q); z = snapC(p[2], q);
       if (down) y = p[1] - h; else { why = 'این وسیله سقفی است؛ به زیر سقف نشانه بگیر.'; y = up ? p[1] : p[1] - h / 2; }
     } else {
-      const rad = Math.max(w, d) / 2;
-      if (up) { x = snapC(p[0], 0.25); z = snapC(p[2], 0.25); y = p[1]; }
-      else if (down) { why = 'به زمین یا کف نشانه بگیر.'; x = snapC(p[0], 0.25); z = snapC(p[2], 0.25); y = Math.max(0, p[1] - h); }
-      else { x = snapC(p[0] + nx * (rad + 0.02), 0.25); z = snapC(p[2] + nz * (rad + 0.02), 0.25); if (nx) x = p[0] + nx * (rad + 0.02); if (nz) z = p[2] + nz * (rad + 0.02); y = groundHeight(x, p[1] + 0.2, z, 0.2); }
+      const rad = Math.max(sw, sd) / 2;
+      if (up) { x = snapC(p[0], q); z = snapC(p[2], q); y = p[1]; }
+      else if (down) { why = 'به زمین یا کف نشانه بگیر.'; x = snapC(p[0], q); z = snapC(p[2], q); y = Math.max(0, p[1] - h); }
+      else { x = snapC(p[0] + nx * (rad + 0.02), q); z = snapC(p[2] + nz * (rad + 0.02), q); if (nx) x = p[0] + nx * (rad + 0.02); if (nz) z = p[2] + nz * (rad + 0.02); y = groundHeight(x, p[1] + 0.2, z, 0.2); }
     }
-    const C = { def, mat: piece ? this.mat : null, x: r3(x), y: r3(y), z: r3(z), r, why };
+    const C = { def, mat: piece ? this.mat : null, x: r3(x), y: r3(y), z: r3(z), r, why, sx: sc[0], sy: sc[1], sz: sc[2], size: [w, h, d] };
     if (!why) C.why = this.check(C);
     return C;
   }
   // world collision shapes of a candidate (boxes and cylinders)
   shapes(C, shrink = EPS) {
     const def = C.def, yaw = (C.r * PI) / 4, c = Math.cos(yaw), s = Math.sin(yaw), out = [];
-    let cols = def.cols && def.cols.length ? def.cols : null;
-    if (!cols && !(def.cyls && def.cyls.length)) cols = [[0, 0, def.size[0] / 2, def.size[2] / 2, 0, Math.max(0.02, def.size[1])]];
+    const SC = scaledCols(def, C.sx, C.sy, C.sz);
+    let cols = SC.boxes.length ? SC.boxes : null;
+    if (!cols && !SC.cyls.length) cols = [[0, 0, C.size[0] / 2, C.size[2] / 2, 0, Math.max(0.02, C.size[1])]];
     for (const q of cols || []) out.push({ t: 0, x: C.x + q[0] * c + q[1] * s, z: C.z - q[0] * s + q[1] * c, hx: Math.max(0.005, q[2] - shrink), hz: Math.max(0.005, q[3] - shrink), y0: C.y + q[4] + shrink, y1: C.y + q[5] - shrink, c, s });
-    for (const q of def.cyls || []) out.push({ t: 1, x: C.x + q[0] * c + q[1] * s, z: C.z - q[0] * s + q[1] * c, r: q[2] - shrink, y0: C.y + q[3] + shrink, y1: C.y + q[4] - shrink });
+    for (const q of SC.cyls) out.push({ t: 1, x: C.x + q[0] * c + q[1] * s, z: C.z - q[0] * s + q[1] * c, r: q[2] - shrink, y0: C.y + q[3] + shrink, y1: C.y + q[4] - shrink });
     return out;
   }
   check(C) {
-    const K = this.K, def = C.def, b = K.bounds, [w, h, d] = def.size, rad = Math.hypot(w, d) / 2;
+    const K = this.K, def = C.def, b = K.bounds, [w, h, d] = C.size, rad = Math.hypot(w, d) / 2;
     if (this.list.length >= MAX_N) return 'به سقف تعداد ساخت در این منطقه رسیدی (' + faNum(MAX_N) + ').';
     if (C.x - rad < b.x0 + 1 || C.x + rad > b.x1 - 1 || C.z + rad > b.z1 - 1 || C.z - rad < Math.max(-47.5, b.z0 != null ? b.z0 + 1 : -47.5)) return 'اینجا بیرون از محوطه است.';
     if (C.y + h > 60) return 'از این بلندتر نمی‌شود ساخت.';
@@ -396,64 +448,119 @@ export class Builder {
       if (P && overlap(A, { t: 1, x: P.pos.x, z: P.pos.z, r: 0.3, y0: P.pos.y, y1: P.pos.y + 1.8 }) && A.y1 > P.pos.y && A.y0 < P.pos.y + 1.8) return 'روی خودت نمی‌شود ساخت! کمی عقب برو.';
       for (const N of G.npcs) if (A.y1 > N.pos.y && A.y0 < N.pos.y + 1.8 && overlap(A, { t: 1, x: N.pos.x, z: N.pos.z, r: 0.32, y0: 0, y1: 2 })) return 'یک نفر آنجا ایستاده.';
     }
-    const { key, n } = this.need(def, C.mat);
-    if (this.have(key) < n) return def.kind === 'piece' ? (BMAT[C.mat] ? BMAT[C.mat].name : 'مصالح') + ' کافی نداری؛ از فروشگاه ساخت بخر.' : 'این وسیله را نداری؛ از فروشگاه ساخت بخر.';
+    const { key, n } = this.need(def, C.mat, [C.sx, C.sy, C.sz]);
+    if (this.have(key) < n) return def.kind === 'piece' ? matInfo(key).name + ' کافی نداری (' + faNum(n) + ' واحد لازم است)؛ از فروشگاه ساخت بخر.' : 'این وسیله را نداری؛ از فروشگاه ساخت بخر.';
     return null;
   }
 
   // ---------------------------------------------------------- actions in build mode
   placeAt(sx, sy) {
     if (!this.active || !this.K) return;
-    if (this.del) { this.removeAt(sx, sy); return; }
+    switch (this.tool) {
+      case 'del': this.removeAt(sx, sy); return;
+      case 'move': this.grabAt(sx, sy); return;
+      case 'paint': this.paintAt(sx, sy); return;
+      case 'copy': this.pickAt(sx, sy); return;
+    }
     const H = sx == null ? this.aim : this.hit(this.ray(sx, sy));
     const C = sx == null ? this.cand : this.candidate(H);
     if (!this.sel) { this.ui.hint('اول از «فهرست» یک قطعه یا وسیله انتخاب کن.'); Audio.play('deny'); return; }
     if (!C) { Audio.play('deny'); return; }
     if (C.why) { Audio.play('deny'); this.ui.flash(C.why); return; }
-    const I = this.add(C.def, C.mat, C.x, C.y, C.z, C.r, true);
-    this.spend(C.def, C.mat, 1);
-    this.undo.push({ t: 'add', I }); if (this.undo.length > 60) this.undo.shift();
+    const I = this.add(C.def, C.mat, C.x, C.y, C.z, C.r, true, [C.sx, C.sy, C.sz]);
+    this.spend(C.def, C.mat, 1, I.sc());
+    this.lastPut = [C.x, C.y, C.z];
+    this.pushUndo({ t: 'add', I });
     this.swing(I);
     this.remember(this.sel);
     this.changed();
   }
+  pushUndo(u) { this.undo.push(u); if (this.undo.length > 80) this.undo.shift(); }
+  targetAt(sx, sy) { const H = sx == null ? this.aim : this.hit(this.ray(sx, sy)); return (H && H.inst) || null; }
   removeAt(sx, sy) {
     if (!this.active) return;
-    const H = sx == null ? this.aim : this.hit(this.ray(sx, sy));
-    const I = H && H.inst;
+    const I = this.targetAt(sx, sy);
     if (!I) { Audio.play('deny'); this.ui.flash('به چیزی که خودت ساختی نشانه بگیر.'); return; }
     if (I.drv && I.drv.player) { Audio.play('deny'); return; }
-    this.undo.push({ t: 'del', row: I.row(), mat: I.mat }); if (this.undo.length > 60) this.undo.shift();
+    this.pushUndo({ t: 'del', row: I.row() });
     this.removeInst(I);
   }
   removeInst(I) {
     const c = I.drv ? I.drv.g.position : I.center();
     emit.dust(c.x, Math.max(0.05, c.y - 0.3), c.z, 10, 1);
     Audio.play('clank', 0.7);
-    this.spend(I.def, I.mat, -1);
+    this.spend(I.def, I.mat, -1, I.sc());
     this.swing(I);
     this.drop(I);
     this.changed();
   }
+  // pick a built thing up (its material, size and turn come along) and put it somewhere else
+  grabAt(sx, sy) {
+    const I = this.targetAt(sx, sy);
+    if (!I) { Audio.play('deny'); this.ui.flash('به چیزی که ساختی نشانه بگیر تا برش داری.'); return; }
+    if (I.drv && I.drv.player) { Audio.play('deny'); return; }
+    const row = I.row(), kind = I.def.kind === 'piece' ? 'piece' : 'obj';
+    this.pushUndo({ t: 'del', row });
+    this.removeInst(I);
+    if (!I.def.vehicle) this.scales[I.def.id] = I.sc();
+    this.select(kind, I.def.id);
+    if (I.mat) this.setMat(I.mat);
+    this.rot = row[5];
+    this.ui.hint('برش داشتی! حالا جای تازه‌اش را نشانه بگیر و «ساختن» را بزن.');
+  }
+  // paint a built piece with the chosen material or colour
+  paintAt(sx, sy) {
+    const I = this.targetAt(sx, sy);
+    if (!I) { Audio.play('deny'); this.ui.flash('به قطعه‌ای که ساختی نشانه بگیر تا رنگش کنی.'); return; }
+    if (I.def.kind !== 'piece') { Audio.play('deny'); this.ui.flash('فقط قطعه‌های ساختمانی رنگ می‌شوند؛ وسیله‌ها رنگ خودشان را دارند.'); return; }
+    if (I.mat === this.mat) return;
+    const sc = I.sc(), { key, n } = this.need(I.def, this.mat, sc);
+    if (this.have(key) < n) { Audio.play('deny'); this.ui.flash(matInfo(key).name + ' کافی نداری؛ از فروشگاه ساخت بخر.'); return; }
+    const row = I.row();
+    this.spend(I.def, I.mat, -1, sc); this.drop(I);
+    const J = this.add(I.def, this.mat, I.x, I.y, I.z, I.r, false, sc); this.spend(J.def, J.mat, 1, sc);
+    this.pushUndo({ t: 'grp', a: [{ t: 'del', row }, { t: 'add', I: J }] });
+    const c = J.center(), col = bmat(J.mat).color, R = Math.min(2.5, Math.max(J.size[0], J.size[2]) / 2);
+    for (let i = 0; i < 18; i++) FX.add.spawn(c.x + (Math.random() - 0.5) * 2 * R, c.y + (Math.random() - 0.5) * J.size[1], c.z + (Math.random() - 0.5) * 2 * R, 0, 0.8, 0, 0.7, 0.3, 0.05, col.r, col.g, col.b, 1, 1, 0);
+    Audio.play('spray'); this.swing(J); this.changed();
+  }
+  // copy: the same thing, material, size and turn
   pickAt(sx, sy) {
-    const H = sx == null ? this.aim : this.hit(this.ray(sx, sy));
-    if (!H || !H.inst) return;
-    this.select(H.inst.def.kind === 'piece' ? 'piece' : 'obj', H.inst.def.id);
-    if (H.inst.mat) this.setMat(H.inst.mat);
-    this.rot = H.inst.r & 7;
+    const I = this.targetAt(sx, sy);
+    if (!I) { if (this.tool === 'copy') { Audio.play('deny'); this.ui.flash('به چیزی که ساختی نشانه بگیر تا از رویش کپی کنی.'); } return; }
+    if (!I.def.vehicle) this.scales[I.def.id] = I.sc();
+    this.select(I.def.kind === 'piece' ? 'piece' : 'obj', I.def.id);
+    if (I.mat) this.setMat(I.mat);
+    this.rot = I.drv ? r3(I.drv.g.rotation.y / (PI / 4)) : I.r;
+    this.ui.hint('کپی شد: ' + I.def.name + '. هرجا خواستی بسازش.');
   }
   undoLast() {
     const u = this.undo.pop(); if (!u) { Audio.play('deny'); return; }
-    if (u.t === 'add') { if (this.list.includes(u.I)) { this.spend(u.I.def, u.I.mat, -1); this.drop(u.I); } }
-    else { const d = this.def(u.row[0]); if (d) { const { key, n } = this.need(d, u.row[1] || null); if (this.have(key) >= n) { this.add(d, u.row[1] || null, u.row[2], u.row[3], u.row[4], u.row[5], true); this.spend(d, u.row[1] || null, 1); } } }
-    Audio.play('click'); this.changed();
+    this.undoOne(u); Audio.play('click'); this.changed();
+  }
+  undoOne(u) {
+    if (u.t === 'grp') { for (let i = u.a.length - 1; i >= 0; i--) this.undoOne(u.a[i]); return; }
+    if (u.t === 'add') {
+      // the very thing, or whatever stands in its place now (it may have been painted again)
+      let I = this.list.includes(u.I) ? u.I : this.list.find((J) => J.def === u.I.def && Math.abs(J.x - u.I.x) < 1e-3 && Math.abs(J.y - u.I.y) < 1e-3 && Math.abs(J.z - u.I.z) < 1e-3);
+      if (I) { this.spend(I.def, I.mat, -1, I.sc()); this.drop(I); }
+      return;
+    }
+    const r = u.row, d = this.def(r[0]); if (!d) return;
+    const sc = rowSc(r) || ONE, { key, n } = this.need(d, r[1] || null, sc);
+    if (this.have(key) >= n) { this.add(d, r[1] || null, r[2], r[3], r[4], r[5], true, sc); this.spend(d, r[1] || null, 1, sc); }
   }
   swing(I) {
     const p = G.player; if (!p) return;
     const c = I.drv ? I.drv.g.position : I.center();
     p.swingT = 0.45; p.faceAt = Math.atan2(c.x - p.pos.x, c.z - p.pos.z);
   }
-  rotate() { this.rot = (this.rot + (this.sel && this.sel.def.kind === 'piece' ? 2 : 1)) & 7; Audio.play('click'); }
+  rotate() {
+    const piece = this.sel && this.sel.def.kind === 'piece';
+    const st = this.free ? 1 / 3 : piece ? 2 : 1;
+    this.rot = r3((this.rotFor(this.sel ? this.sel.def : { kind: 'obj' }) + st) % 8);
+    Audio.play('click');
+  }
   changed() { this.saveT = 1.2; this.ui && this.ui.refresh(); }
   save() {
     if (this.zi < 0) return;
@@ -462,19 +569,58 @@ export class Builder {
     G.saveNow && G.saveNow();
   }
 
+  // ---------------------------------------------------------- tools, size, flying
+  setTool(t) {
+    this.tool = this.tool === t ? 'build' : t;
+    Audio.play('click'); this.ui && this.ui.refresh();
+    const tip = { move: 'جابجایی: به چیزی که ساختی نشانه بگیر و بزن تا برش داری.', paint: 'رنگ‌آمیزی: مصالح یا رنگ را انتخاب کن، بعد به قطعه نشانه بگیر و بزن.', copy: 'کپی: به چیزی نشانه بگیر و بزن تا همان را با همان اندازه و رنگ بسازی.', del: 'حذف: به چیزی که ساختی نشانه بگیر و بزن.' }[this.tool];
+    if (tip) this.ui.status(tip, true);
+  }
+  // size along one axis in metres (0 width, 1 height, 2 length)
+  sizeOf(a) { const S = this.sel; return S ? S.def.size[a] * this.selSc()[a] : 0; }
+  setSize(a, m) {
+    const S = this.sel; if (!S) return;
+    if (S.def.vehicle) { Audio.play('deny'); this.ui.flash('اندازهٔ ماشین و لیفتراک عوض نمی‌شود.'); return; }
+    const base = Math.max(0.005, S.def.size[a]), sc = this.selSc().slice();
+    sc[a] = r4(clamp(m, Math.min(SZ_MIN, base), SZ_MAX) / base);
+    this.scales[S.def.id] = sc; this.sizeChanged();
+  }
+  bump(a, dir) {
+    const S = this.sel; if (!S) return;
+    if (a === 3) {
+      if (S.def.vehicle) { Audio.play('deny'); this.ui.flash('اندازهٔ ماشین و لیفتراک عوض نمی‌شود.'); return; }
+      const k = dir > 0 ? 1.1 : 1 / 1.1, sc = this.selSc().map((v, i) => { const b = Math.max(0.005, S.def.size[i]); return r4(clamp(v * k * b, Math.min(SZ_MIN, b), SZ_MAX) / b); });
+      this.scales[S.def.id] = sc; this.sizeChanged(); return;
+    }
+    const m = this.sizeOf(a), st = m < 1 ? 0.1 : m < 4 ? 0.25 : m < 12 ? 0.5 : 1;
+    this.setSize(a, Math.max(st, Math.round((m + dir * st) / st) * st));
+  }
+  resetSize() { const S = this.sel; if (!S) return; delete this.scales[S.def.id]; this.sizeChanged(); }
+  sizeChanged() { this.makeGhost(); this.ui && this.ui.refresh(); }
+  toggleFree() { this.free = !this.free; Audio.play('click'); this.ui.refresh(); this.ui.status(this.free ? 'ساخت آزاد: جابجایی ۵ سانتی و چرخش ۱۵ درجه' : 'ساخت روی شبکه', true); }
+  toggleFly() {
+    this.fly = !this.fly; Audio.play(this.fly ? 'jump' : 'click');
+    $('hud').classList.toggle('fly', this.fly && this.active); this.ui.refresh();
+    if (this.fly) this.ui.hint('پرواز! با دکمهٔ پرش (Space) بالا برو و با دکمهٔ پایین (Shift) پایین بیا.');
+  }
+
   // ---------------------------------------------------------- selection
   select(kind, id) {
     this.defs();
     const def = kind === 'piece' ? this.P[id] : this.O[id];
     if (!def) return;
     this.sel = { kind, def };
-    this.del = false;
+    this.tool = 'build';
     if (kind === 'obj' && def.mount !== 'wall') this.rot = Math.round((G.game.cam.yaw) / (PI / 4)) & 7;
-    else if (kind === 'piece') this.rot &= 6;
     this.makeGhost();
     this.ui && this.ui.refresh();
   }
-  setMat(id) { if (!BMAT[id]) return; this.mat = id; G.save.bmat = id; this.makeGhost(); this.ui && this.ui.refresh(); }
+  setMat(id) {
+    const m = matInfo(id); if (m.id !== id) return;
+    this.mat = id; G.save.bmat = id;
+    if (m.custom) { const R = G.save.bcolors || (G.save.bcolors = []); const i = R.indexOf(id); if (i >= 0) R.splice(i, 1); R.unshift(id); if (R.length > 10) R.length = 10; }
+    this.makeGhost(); this.ui && this.ui.refresh();
+  }
   remember(S) {
     const R = G.save.brecent || (G.save.brecent = []), k = S.kind + ':' + S.def.id;
     const i = R.indexOf(k); if (i >= 0) R.splice(i, 1);
@@ -495,6 +641,7 @@ export class Builder {
     const [w, h, d] = def.size;
     const eg = new THREE.EdgesGeometry(new THREE.BoxGeometry(w, Math.max(0.02, h), d)); eg.translate(0, Math.max(0.02, h) / 2, 0);
     const lines = new THREE.LineSegments(eg, this.gl); lines.userData.own = true; lines.renderOrder = 6; g.add(lines);
+    const sc = this.selSc(); g.scale.set(sc[0], sc[1], sc[2]);
     g.visible = false; G.scene.add(g); this.ghost = g;
   }
   makeMark() {
@@ -513,43 +660,44 @@ export class Builder {
     const p = G.player;
     if (!this.K || G.state !== 'play') return;
     if (p.drive || p.seated || p.seq || G.game.riding) { Audio.play('deny'); G.ui.toast('اول پیاده شو تا بتوانی بسازی.', '', null, 2400); return; }
-    if (p.perch) p.unperch();
+    if (p.perch) { if (p.perch.lock) return; p.unperch(); }
     this.defs();
     if (!G.save.bGift) {
       G.save.bGift = true; if (!G.save.binv) G.save.binv = { ...STARTER };
       G.ui.toast('هدیه شروع ساخت: آجر، بلوک، بتن، چوب، شیشه، کاشی، پارکت، سفال و چند وسیله خانه. هرچه خواستی از فروشگاه ساخت بخر.', 'good', 'ساخت و ساز', 6500);
     }
-    if (!this.sel) { this.mat = G.save.bmat && BMAT[G.save.bmat] ? G.save.bmat : 'brick'; this.select('piece', 'wall3'); }
-    this.active = true; this.del = false;
-    $('hud').classList.add('build'); $('buildBtn').classList.add('on');
+    if (!this.sel) { this.mat = G.save.bmat && matInfo(G.save.bmat).id === G.save.bmat ? G.save.bmat : 'brick'; this.select('piece', 'wall3'); }
+    this.active = true; this.tool = 'build';
+    $('hud').classList.add('build'); $('buildBtn').classList.add('on'); $('hud').classList.toggle('fly', this.fly);
     G.game.cam.dist = Math.max(G.game.cam.dist, 6.5);
     this.makeGhost(); this.makeMark();
     this.ui.refresh();
     Audio.play('click');
   }
   exit() {
-    this.active = false; this.del = false;
-    $('hud').classList.remove('build', 'mouse'); $('buildBtn').classList.remove('on');
+    this.active = false; this.tool = 'build'; this.holdBtn = false;
+    $('hud').classList.remove('build', 'mouse', 'fly'); $('buildBtn').classList.remove('on');
     if (this.ghost) this.ghost.visible = false;
     if (this.mark) this.mark.visible = false;
     if (G.game.cam.dist > 13) G.game.cam.dist = 13;
+    if (G.player) G.player.fly = null;
   }
   toggle() { if (this.active) this.exit(); else this.enter(); }
 
   // ---------------------------------------------------------- outside build mode: using things
   findAction(p) {
     if (this.active || !this.list.length || p.carry.n) return null;
-    if (p.perch) return { label: 'بلند شدن', go: () => p.unperch() };
+    if (p.perch) return p.perch.lock ? null : { label: 'بلند شدن', go: () => p.unperch() };
     let best = null, bd = 1.05;
     for (const I of this.list) {
       const d = I.def;
       if (I.drv || !(d.use || d.seats || d.live === 'door')) continue;
-      if (Math.abs(I.x - p.pos.x) > 8 || Math.abs(I.z - p.pos.z) > 8) continue;
+      const R = 8 + Math.max(I.size[0], I.size[2]); if (Math.abs(I.x - p.pos.x) > R || Math.abs(I.z - p.pos.z) > R) continue;
       // distance from the player to the thing's footprint
       const dx = p.pos.x - I.x, dz = p.pos.z - I.z, lx = dx * I.c - dz * I.s, lz = dx * I.s + dz * I.c;
-      const hx = d.size[0] / 2, hz = d.size[2] / 2;
+      const hx = I.size[0] / 2, hz = I.size[2] / 2;
       const ex = Math.max(0, Math.abs(lx) - hx), ez = Math.max(0, Math.abs(lz) - hz), dist = Math.hypot(ex, ez);
-      const yTop = d.mount === 'wall' || d.mount === 'ceil' ? I.y + d.size[1] : I.y + 1.2;
+      const yTop = d.mount === 'wall' || d.mount === 'ceil' || d.reachTop ? I.y + I.size[1] : I.y + Math.max(1.2, I.size[1]);
       if (p.pos.y > yTop + 0.3 || p.pos.y < I.y - 1.4) continue;
       if (d.mount === 'ceil' && p.pos.y + 2.6 < I.y) continue;
       if (dist < bd) { bd = dist; best = I; }
@@ -567,18 +715,34 @@ export class Builder {
   freeSeat(I, p) {
     let best = null, bd = 1e9;
     I.def.seats.forEach((s, k) => {
-      const w = I.world(s[0], 0, s[2] + 0.42); const d = Math.hypot(w.x - p.pos.x, w.z - p.pos.z);
+      const w = I.wr(s[0] * I.sx, 0, s[2] * I.sz + 0.42); const d = Math.hypot(w.x - p.pos.x, w.z - p.pos.z);
       if (d < bd) { bd = d; best = { s, k }; }
     });
     return best;
   }
   sit(I, seat, p) {
     if (p.busy || p.work || p.action) return;
-    const [sx, sy, sz] = seat.s, w = I.world(sx, sy - 0.47, sz + 0.42);
+    const [sx, sy, sz] = seat.s, w = I.wr(sx * I.sx, sy * I.sy - 0.47, sz * I.sz + 0.42);
     p.cancelWork(); p.emote = null;
     p.perch = { x: w.x, y: w.y, z: w.z, yaw: I.yaw, ox: p.pos.x, oy: p.pos.y, oz: p.pos.z, inst: I, k: seat.k, swing: I.def.id === 'swing' };
     if (I.def.id === 'swing') (I.st.sitters || (I.st.sitters = []))[seat.k] = true;
     Audio.play('sit', 0.7);
+  }
+  // the lift: ride its car up onto the roof, or from the roof down into it
+  ride(I, p, up) {
+    if (p.busy || p.work || p.action || p.perch) return;
+    const H = I.size[1], c = I.wr(0, 0, 0, new THREE.Vector3());
+    const y0 = up ? I.y + 0.08 : I.y + H, y1 = up ? I.y + H : I.y + 0.08;
+    p.cancelWork(); p.emote = null;
+    p.perch = { x: c.x, y: y0, z: c.z, yaw: I.yaw + PI, ox: c.x, oy: y1, oz: c.z, inst: I, lock: true, stand: true, ride: { y0, y1, t: 0, dur: 0.8 + Math.abs(y1 - y0) / 2.6, up } };
+    I.st.busy = true;
+    Audio.play('door', 0.6);
+  }
+  // shoot fireworks from a launcher
+  fireworks(I) {
+    if (I.st.fireT > G.t) return;
+    I.st.fireT = G.t + 5;
+    for (let i = 0; i < 8; i++) this.rockets.push({ I, t: -i * 0.45 - Math.random() * 0.2, k: i });
   }
 
   // ---------------------------------------------------------- per frame
@@ -592,37 +756,125 @@ export class Builder {
     for (const I of this.list) {
       if (I.pop < 1) { I.pop = Math.min(1, I.pop + dt * 4); const k = I.pop, sc = 1 + Math.sin(k * PI) * 0.12 - (1 - k) * 0.4; const m = this.matrix(I, sc); for (const s of I.slots) s.pool.set(s.i, m); }
       if (I.live && I.live.upd) {
-        const d2 = (I.x - cam.x) ** 2 + (I.z - cam.z) ** 2;
-        if (d2 < 8100) I.live.upd(dt, t, d2 < 2000);
-        I.live.g.visible = d2 < 14400;
+        const d2 = (I.x - cam.x) ** 2 + (I.z - cam.z) ** 2, far = 90 + Math.max(I.size[0], I.size[1], I.size[2]);
+        if (d2 < far * far) I.live.upd(dt, t, d2 < 2000 + far * 10);
+        I.live.g.visible = d2 < (far + 30) ** 2;
       }
     }
     animateScreens(t);
-    // trampolines throw you up
-    if (p.grounded && p.groundC && p.groundC.tramp && !p.drive) { p.vel.y = 13.5; p.grounded = false; Audio.play('jump'); emit.dust(p.pos.x, p.pos.y, p.pos.z, 6, 0.8); }
+    // trampolines throw you up, launch pads throw you far
+    const gc = p.groundC;
+    if (p.grounded && gc && gc.tramp && !p.drive && !p.perch) {
+      p.vel.y = gc.tramp === true ? 13.5 : gc.tramp; p.grounded = false;
+      if (gc.push) { p.vel.x = gc.ps * gc.push; p.vel.z = gc.pc * gc.push; p.boostT = 1.6; p.facing = Math.atan2(gc.ps, gc.pc); Audio.play('whoosh'); }
+      else Audio.play('jump');
+      emit.dust(p.pos.x, p.pos.y, p.pos.z, 6, 0.8);
+    }
     // sitting on a swing: ride it
-    if (p.perch && p.perch.swing && this.list.includes(p.perch.inst)) {
-      const I = p.perch.inst, s = I.def.seats[p.perch.k], a = Math.sin(t * 2.2) * 0.5;
+    const P = p.perch;
+    if (P && P.swing && this.list.includes(P.inst)) {
+      const I = P.inst, s = I.def.seats[P.k], a = Math.sin(t * 2.2) * 0.5;
       const ly = -2.12, lz = 0.42, y = 2.15 + ly * Math.cos(a) - lz * Math.sin(a), z = ly * Math.sin(a) + lz * Math.cos(a);
       const w = I.world(s[0], y, z); p.root.position.copy(w); p.pos.copy(w); p.root.rotation.order = 'YXZ'; p.root.rotation.x = a;
     }
+    // riding the lift
+    if (P && P.ride) {
+      const R = P.ride, I = P.inst; R.t += dt;
+      const k = clamp(R.t / R.dur, 0, 1), e = k * k * (3 - 2 * k);
+      P.y = R.y0 + (R.y1 - R.y0) * e;
+      if (this.list.includes(I)) I.st.cab = P.y - I.y - 0.08;
+      if (k >= 1 || !this.list.includes(I)) {
+        p.perch = null; I.st.busy = false;
+        if (R.up) { const w = I.wr(0, 0, -Math.min(0.4, I.size[2] * 0.2)); p.place(w.x, P.y + 0.05, w.z, I.yaw); }
+        else { const w = I.wr(0, 0, 0); p.place(w.x, P.y, w.z, I.yaw + PI); }
+        G.game.cam.yaw = p.facing + PI;
+        Audio.play('ding');
+      }
+    }
+    // teleporters: step on one and come out of the next
+    this.teleports(dt, p);
+    // fireworks in the air
+    this.updateRockets(dt);
+    // holding the build button (or E) keeps building, painting or knocking down as the aim moves on
+    if (this.active && (this.holdBtn || this.holdKey)) {
+      this.holdT += dt;
+      if (this.holdT > 0.35) {
+        this.repT -= dt;
+        if (this.repT <= 0) {
+          this.repT = this.tool === 'build' ? 0.09 : 0.16;
+          if (this.tool === 'build') { const C = this.cand, L = this.lastPut; if (C && !C.why && (!L || Math.abs(L[0] - C.x) + Math.abs(L[1] - C.y) + Math.abs(L[2] - C.z) > 0.01)) this.placeAt(); }
+          else if ((this.tool === 'del' || this.tool === 'paint') && this.aim && this.aim.inst) this.placeAt();
+        }
+      }
+    } else { this.holdT = 0; this.repT = 0; }
     if (this.active) this.updateAim(dt, p);
   }
+  teleports(dt, p) {
+    if (this.tpT > 0) this.tpT -= dt;
+    const tps = this.list.filter((I) => I.def.tele);
+    if (!tps.length) return;
+    let on = null;
+    if (!p.perch && !p.drive && !p.seated && !p.seq) for (const I of tps) {
+      const r = Math.min(I.size[0], I.size[2]) * 0.36;
+      if (Math.hypot(p.pos.x - I.x, p.pos.z - I.z) < r && Math.abs(p.pos.y - (I.y + I.size[1])) < 0.5) { on = I; break; }
+    }
+    if (!on) { this.tpLock = null; return; }
+    if (on === this.tpLock || this.tpT > 0) return;
+    if (tps.length < 2) { if (!on.st.told) { on.st.told = true; G.ui.toast('یک تله‌پورت دیگر هم بساز تا این یکی تو را به آنجا ببرد!', '', 'تله‌پورت', 3200); } return; }
+    const to = tps[(tps.indexOf(on) + 1) % tps.length];
+    emit.confetti(p.pos.x, p.pos.y + 1, p.pos.z);
+    p.place(to.x, to.y + to.size[1] + 0.02, to.z, p.facing);
+    this.tpLock = to; this.tpT = 0.6;
+    const c = to.wr(0, to.size[1], 0);
+    for (let i = 0; i < 40; i++) { const a = Math.random() * PI * 2, v = 1 + Math.random() * 2; FX.add.spawn(c.x, c.y + Math.random() * 2, c.z, Math.cos(a) * v, 1 + Math.random() * 2, Math.sin(a) * v, 0.8, 0.35, 0.05, 0.4, 0.9, 1, 1, 1.5, 0); }
+    Audio.play('tele');
+  }
+  updateRockets(dt) {
+    const L = this.rockets;
+    for (let i = L.length - 1; i >= 0; i--) {
+      const R = L[i]; R.t += dt;
+      if (R.t < 0) continue;
+      if (!R.p) {
+        if (!this.list.includes(R.I)) { L.splice(i, 1); continue; }
+        const c = R.I.wr(0, R.I.size[1], 0); R.p = new THREE.Vector3(c.x, c.y, c.z);
+        R.v = new THREE.Vector3((Math.random() - 0.5) * 5, 24 + Math.random() * 8, (Math.random() - 0.5) * 5);
+        R.col = [[1, 0.25, 0.3], [0.3, 1, 0.45], [0.35, 0.6, 1], [1, 0.85, 0.2], [1, 0.4, 1], [0.3, 1, 1], [1, 0.6, 0.2], [1, 1, 1]][(R.k + Math.floor(Math.random() * 3)) % 8];
+        Audio.play('whoosh', 0.6);
+      }
+      R.v.y -= 14 * dt; R.p.addScaledVector(R.v, dt);
+      FX.add.spawn(R.p.x, R.p.y, R.p.z, (Math.random() - 0.5), -1, (Math.random() - 0.5), 0.5, 0.3, 0.04, 1, 0.8, 0.45, 0.9, 1, 0);
+      if (R.v.y < 3) {
+        const [r, g, b] = R.col, n = G.quality === 'low' ? 80 : 150, sp = 11 + Math.random() * 5, ring = R.k % 3 === 1;
+        for (let k = 0; k < n; k++) {
+          const u = ring ? (Math.random() - 0.5) * 0.15 : Math.random() * 2 - 1, a = Math.random() * PI * 2, q = Math.sqrt(1 - u * u), s = sp * (0.85 + Math.random() * 0.3);
+          const two = !ring && k % 3 === 0, c2 = two ? [1, 1, 0.85] : [r, g, b];
+          FX.add.spawn(R.p.x, R.p.y, R.p.z, Math.cos(a) * q * s, u * s, Math.sin(a) * q * s, 1.6 + Math.random() * 1.0, 1.1, 0.08, c2[0], c2[1], c2[2], 1, 1.5, 3.5);
+        }
+        FX.add.spawn(R.p.x, R.p.y, R.p.z, 0, 0, 0, 0.35, 14, 2, r * 0.6 + 0.4, g * 0.6 + 0.4, b * 0.6 + 0.4, 1, 0, 0);
+        for (let k = 0; k < 24; k++) FX.add.spawn(R.p.x, R.p.y, R.p.z, (Math.random() - 0.5) * 4, (Math.random() - 0.5) * 4, (Math.random() - 0.5) * 4, 0.6, 2.6, 0.3, 1, 0.95, 0.8, 1, 3, 0);
+        Audio.play('boom', clamp(40 / Math.max(10, R.p.distanceTo(G.camera.position)), 0.25, 1));
+        L.splice(i, 1);
+      }
+    }
+  }
   updateAim(dt, p) {
-    if (p.drive || p.seated || p.seq) { this.exit(); return; }
+    if (p.drive || p.seated || p.seq || (p.perch && p.perch.lock)) { this.exit(); return; }
     const [sx, sy] = this.aimPoint();
     const H = this.hit(this.ray(sx, sy));
     this.aim = H;
-    const gh = this.ghost, mk = this.mark;
-    if (this.del) {
+    const gh = this.ghost, mk = this.mark, tool = this.tool;
+    if (tool !== 'build') {
       if (gh) gh.visible = false; this.cand = null;
       const I = H && H.inst;
       if (I && mk) {
-        const d = I.def, pos = I.drv ? I.drv.g.position : I, yaw = I.drv ? I.drv.g.rotation.y : I.yaw;
-        mk.visible = true; mk.position.set(pos.x, I.drv ? 0 : I.y, pos.z); mk.rotation.y = yaw; mk.scale.set(d.size[0] + 0.06, Math.max(0.05, d.size[1]) + 0.06, d.size[2] + 0.06);
+        const pos = I.drv ? I.drv.g.position : I, yaw = I.drv ? I.drv.g.rotation.y : I.yaw, sz = I.size;
+        mk.visible = true; mk.position.set(pos.x, I.drv ? 0 : I.y, pos.z); mk.rotation.y = yaw; mk.scale.set(sz[0] + 0.06, Math.max(0.05, sz[1]) + 0.06, sz[2] + 0.06);
+        const col = tool === 'del' ? 0xff3020 : tool === 'move' ? 0x2f9bff : tool === 'copy' ? 0x20e0c8 : bmat(this.mat).color.getHex();
+        mk.children[0].material.color.setHex(col); mk.children[1].material.color.setHex(col);
         mk.children[1].material.opacity = 0.14 + 0.08 * Math.sin(G.t * 8);
       } else if (mk) mk.visible = false;
-      this.ui.status(I ? 'حذف: ' + I.def.name : 'به چیزی که ساختی نشانه بگیر', !!I);
+      const verb = { del: 'حذف', move: 'برداشتن', paint: 'رنگ کردن', copy: 'کپی' }[tool];
+      this.ui.status(I ? verb + ': ' + I.def.name : 'به چیزی که ساختی نشانه بگیر', !!I);
       return;
     }
     if (mk) mk.visible = false;
@@ -701,6 +953,40 @@ export class BuildUI {
     $('bcShop').addEventListener('click', () => this.openShop());
     $('codeBtn').addEventListener('click', () => this.code());
     $('codeIn').addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') this.code(); });
+    // tools
+    const tap = (id, fn) => $(id).addEventListener('click', () => { Audio.init(); fn(); });
+    tap('tMove', () => B.setTool('move')); tap('tPaint', () => B.setTool('paint')); tap('tCopy', () => B.setTool('copy'));
+    tap('tFly', () => B.toggleFly()); tap('tFree', () => B.toggleFree());
+    tap('tSize', () => this.toggleSize()); tap('szDone', () => this.toggleSize(false)); tap('szReset', () => { B.resetSize(); Audio.play('click'); });
+    // size rows: tap to step, hold to keep going faster; or type the metres
+    document.querySelectorAll('#bSize .szr').forEach((row) => {
+      const a = +row.dataset.a;
+      for (const [cls, dir] of [['.szm', -1], ['.szp', 1]]) {
+        const b = row.querySelector(cls); let T = null, n = 0;
+        const stop = () => { clearTimeout(T); T = null; b.classList.remove('down'); };
+        const go = () => { B.bump(a, dir); n++; T = setTimeout(go, n < 4 ? 260 : n < 12 ? 110 : 55); };
+        b.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); Audio.init(); Audio.play('click'); b.classList.add('down'); n = 0; clearTimeout(T); go(); });
+        b.addEventListener('pointerup', stop); b.addEventListener('pointerleave', stop); b.addEventListener('pointercancel', stop);
+      }
+      const inp = row.querySelector('input');
+      if (inp) {
+        inp.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') inp.blur(); });
+        inp.addEventListener('change', () => { const v = parseFloat(String(inp.value).replace(/[۰-۹]/g, (c) => '۰۱۲۳۴۵۶۷۸۹'.indexOf(c)).replace('٫', '.')); if (v > 0) B.setSize(a, v); else this.sizeRefresh(); });
+      }
+    });
+  }
+  toggleSize(on = !this.sizeOn) {
+    this.sizeOn = on; $('bSize').classList.toggle('hidden', !on); $('bPanel').classList.toggle('sz', on); $('tSize').classList.toggle('on', on);
+    Audio.play('click'); this.sizeRefresh();
+  }
+  sizeRefresh() {
+    const B = this.B; if (!this.sizeOn || !B.sel) return;
+    document.querySelectorAll('#bSize .szr').forEach((row) => {
+      const a = +row.dataset.a, inp = row.querySelector('input');
+      if (inp && document.activeElement !== inp) inp.value = String(r2(B.sizeOf(a)));
+    });
+    const sc = B.selSc(), d = B.sel.def.size, base = Math.cbrt(Math.max(1e-6, d[0] * d[1] * d[2])), now = Math.cbrt(Math.max(1e-6, d[0] * sc[0] * d[1] * sc[1] * d[2] * sc[2]));
+    $('szAll').textContent = '×' + faDec(now / base);
   }
   code() {
     const raw = $('codeIn').value || '';
@@ -717,14 +1003,21 @@ export class BuildUI {
     if (!S) return;
     const d = S.def, img = $('bSelImg');
     this.thumb(img, S.kind, d);
-    $('bSelN').textContent = d.name + (d.kind === 'piece' ? ' · ' + BMAT[B.mat].name : '');
-    const { key, n } = B.need(d, B.mat), h = B.have(key);
-    $('bSelI').textContent = G.save.bAll ? 'انبار: بی‌نهایت ∞' : d.kind === 'piece' ? 'هر قطعه ' + faNum(n) + ' واحد · در انبار: ' + faNum(h) : 'در انبار: ' + faNum(h) + ' عدد';
-    $('bSelSw').style.background = BMAT[B.mat].sw;
-    $('bSelSw').classList.toggle('hidden', d.kind !== 'piece');
-    $('bPlace').classList.toggle('del', B.del);
-    $('bPlaceL').textContent = B.del ? 'خراب کردن' : 'ساختن';
-    $('bDel').classList.toggle('on', B.del);
+    const mi = matInfo(B.mat), sc = B.selSc(), dims = [0, 1, 2].map((a) => faDec(d.size[a] * sc[a])).join('×');
+    $('bSelN').textContent = d.name + (d.kind === 'piece' ? ' · ' + mi.name : '');
+    const { key, n } = B.need(d, B.mat, sc), h = B.have(key);
+    $('bSelI').textContent = dims + ' متر · ' + (G.save.bAll ? 'انبار: بی‌نهایت ∞' : d.kind === 'piece' ? faNum(n) + ' واحد · در انبار: ' + faNum(h) : 'در انبار: ' + faNum(h) + ' عدد');
+    $('bSelSw').style.background = mi.sw;
+    $('bSelSw').classList.toggle('hidden', d.kind !== 'piece' && B.tool !== 'paint');
+    const T = B.tool;
+    $('bPlace').classList.toggle('del', T === 'del');
+    $('bPlace').dataset.tool = T;
+    $('bPlaceL').textContent = { build: 'ساختن', del: 'خراب کردن', move: 'برداشتن', paint: 'رنگ زدن', copy: 'کپی' }[T];
+    $('bDel').classList.toggle('on', T === 'del');
+    $('tMove').classList.toggle('on', T === 'move'); $('tPaint').classList.toggle('on', T === 'paint'); $('tCopy').classList.toggle('on', T === 'copy');
+    $('tFly').classList.toggle('on', B.fly); $('tFree').classList.toggle('on', B.free);
+    $('hud').classList.toggle('fly', B.fly && B.active);
+    this.sizeRefresh();
     // quick bar: the last things used
     const q = $('bQuick'); q.textContent = '';
     for (const k of G.save.brecent || []) {
@@ -767,6 +1060,7 @@ export class BuildUI {
     if (this.catTab === 'piece') {
       for (const d of Object.values(B.P)) card('piece', d, faNum(d.cost) + ' واحد مصالح', B.sel && B.sel.def === d, () => { B.select('piece', d.id); G.ui.close('bcat'); });
     } else if (this.catTab === 'mat') {
+      this.colorCard(box);
       for (const m of BMATS) card('mat', m, all ? '∞' : 'انبار: ' + faNum(B.inv[m.id] || 0), B.mat === m.id, () => { B.setMat(m.id); if (!B.sel || B.sel.kind !== 'piece') B.select('piece', 'block'); G.ui.close('bcat'); });
     } else {
       for (const [id, name] of OBJ_CATS) {
@@ -776,6 +1070,22 @@ export class BuildUI {
       for (const d of OBJ_LIST.filter((q) => q.cat === this.objCat)) card('obj', d, all ? '∞' : 'انبار: ' + faNum(B.inv['o:' + d.id] || 0), B.sel && B.sel.def === d, () => { B.select('obj', d.id); G.ui.close('bcat'); });
     }
     chips.classList.toggle('hidden', this.catTab !== 'obj');
+  }
+  // any colour: a picker, a glowing switch and the last colours used
+  colorCard(box) {
+    const B = this.B, w = document.createElement('div'); w.className = 'bcolor';
+    const cur = matInfo(B.mat).custom ? '#' + B.mat.slice(2, 8) : '#3fa9f5';
+    w.innerHTML = '<b>هر رنگی که بخواهی</b><label class="cpick"><input type="color"><span>انتخاب رنگ</span></label><label class="cglow"><input type="checkbox"><span>نورانی</span></label><button class="buy">استفاده</button><div class="crec"></div>';
+    const inp = w.querySelector('input[type=color]'), gl = w.querySelector('input[type=checkbox]');
+    inp.value = cur; gl.checked = B.mat.endsWith(':g');
+    const use = (id) => { B.setMat(id); if (!B.sel || B.sel.kind !== 'piece') B.select('piece', 'block'); G.ui.close('bcat'); Audio.play('click'); };
+    w.querySelector('button').addEventListener('click', () => use(customMat(inp.value, gl.checked)));
+    const rec = w.querySelector('.crec');
+    for (const id of G.save.bcolors || []) {
+      const m = matInfo(id); if (!m.custom) continue;
+      const b = document.createElement('button'); b.style.background = m.sw; b.title = m.name; b.addEventListener('click', () => use(id)); rec.appendChild(b);
+    }
+    box.appendChild(w);
   }
   // ----- shop
   openShop() { this.B.defs(); G.ui.open('bshop'); this.renderShop(); Audio.play('click'); }

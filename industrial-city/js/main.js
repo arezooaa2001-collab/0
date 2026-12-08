@@ -244,7 +244,9 @@ function doFlip(type) {
   if (player.carry.n > 0) { UI.toast('با بار در دست نمی‌شود ملق زد! بار را تحویل بده یا با دکمهٔ «پس گذاشتن» سر جایش بگذار.', '', null, 3000); Audio.play('deny'); return; }
   player.flip(type);
 }
+const SIZE_KEYS = { BracketLeft: [0, -1], BracketRight: [0, 1], Minus: [1, -1], Equal: [1, 1], Semicolon: [2, -1], Quote: [2, 1], Comma: [3, -1], Period: [3, 1] };
 addEventListener('keydown', (e) => {
+  if (builder.active && SIZE_KEYS[e.code] && G.state === 'play' && !UI.anyOpen()) { const [a, d] = SIZE_KEYS[e.code]; builder.bump(a, d); keys[e.code] = true; return; }
   if (e.repeat) { keys[e.code] = true; return; }
   keys[e.code] = true;
   if (G.state !== 'play') return;
@@ -260,7 +262,14 @@ addEventListener('keydown', (e) => {
       case 'KeyX': B.exit(); return;
       case 'Tab': e.preventDefault(); bui.openCat(B.sel && B.sel.kind === 'obj' ? 'obj' : 'piece'); return;
       case 'Delete': case 'Backspace': B.del = !B.del; Audio.play('click'); bui.refresh(); return;
+      case 'KeyG': B.setTool('move'); return;
+      case 'KeyP': B.setTool('paint'); return;
+      case 'KeyC': B.setTool('copy'); return;
+      case 'KeyV': B.toggleFly(); return;
+      case 'KeyL': B.toggleFree(); return;
       case 'KeyF': case 'KeyB': return;
+      case 'Space': if (B.fly) { e.preventDefault(); return; } break;
+      case 'ShiftLeft': case 'ShiftRight': if (B.fly) return; break;
     }
     if (/^Digit[1-7]$/.test(e.code)) { const k = (G.save.brecent || [])[+e.code.slice(5) - 1]; if (k) { const [kind, id] = k.split(':'); B.select(kind, id); } return; }
   }
@@ -362,6 +371,7 @@ const builder = new Builder(); G.builder = builder;
 const bui = new BuildUI(builder);
 $('buildBtn').addEventListener('click', () => { if (G.state === 'play' && !G.paused) builder.toggle(); });
 press('bPlace', () => G.state === 'play' && !G.paused && builder.placeAt());
+{ const b = $('bPlace'), off = () => { builder.holdBtn = false; }; b.addEventListener('pointerdown', () => { builder.holdBtn = true; }); b.addEventListener('pointerup', off); b.addEventListener('pointerleave', off); b.addEventListener('pointercancel', off); }
 press('bRot', () => builder.rotate());
 press('bDel', () => { builder.del = !builder.del; Audio.play('click'); bui.refresh(); });
 press('bExit', () => builder.exit());
@@ -373,7 +383,8 @@ const holdBtn = (id, key) => {
   const off = () => { hold[key] = false; b.classList.remove('down'); };
   b.addEventListener('pointerdown', on); b.addEventListener('pointerup', off); b.addEventListener('pointerleave', off); b.addEventListener('pointercancel', off);
 };
-holdBtn('dUp', 'up'); holdBtn('dDown', 'down'); holdBtn('dBrake', 'brake');
+holdBtn('dUp', 'up'); holdBtn('dDown', 'down'); holdBtn('dBrake', 'brake'); holdBtn('bDown', 'fdown');
+{ const b = $('jumpBtn'), off = () => { hold.fup = false; }; b.addEventListener('pointerdown', () => { hold.fup = true; }); b.addEventListener('pointerup', off); b.addEventListener('pointerleave', off); b.addEventListener('pointercancel', off); }
 press('dHorn', () => player.drive && player.drive.horn());
 game.hold = hold;
 press('emoteBtn', () => $('emotes').classList.toggle('hidden'));
@@ -606,6 +617,8 @@ function simulate(dt) {
   const p = player;
   // ---- player
   const inp = G.state === 'play' && !UI.anyOpen() ? readInput() : { x: 0, y: 0 };
+  p.fly = builder.active && builder.fly && !p.drive ? ((keys.Space || hold.fup) ? 1 : 0) - ((keys.ShiftLeft || keys.ShiftRight || hold.fdown) ? 1 : 0) : null;
+  builder.holdKey = builder.active && !UI.anyOpen() && !!(keys.KeyE || keys.Enter);
   if (p.drive) p.drive.ctl = { x: inp.x, y: inp.y, up: !!(keys.KeyR || hold.up), down: !!(keys.KeyF || hold.down), brake: !!(keys.Space || hold.brake) };
   else p.update(dt, inp, game.cam.yaw, (t) => (t.onDone ? t.onDone(p) : missions.workDone(t, p)));
   if (p.seq || p.seated) p.root.getWorldPosition(p.pos);

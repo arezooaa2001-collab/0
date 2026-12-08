@@ -74,6 +74,10 @@ export const Audio = {
       case 'alarm': for (let i = 0; i < 3; i++) { tone(880, 0.22, 'square', 0.05, i * 0.5); tone(660, 0.22, 'square', 0.05, i * 0.5 + 0.25); } break;
       case 'siren': { const o = tone(700, 1.2, 'sawtooth', 0.035 * k, 0, 0); if (o && o.frequency) { const t = ctx.currentTime; o.frequency.setValueAtTime(650, t); o.frequency.linearRampToValueAtTime(1050, t + 0.6); o.frequency.linearRampToValueAtTime(650, t + 1.2); } break; }
       case 'thunder': { noise(2.8, 'lowpass', 180, 0.7, 0.5, 0, 0.02, 0.6); noise(1.4, 'lowpass', 600, 0.8, 0.18, 0.05, 0.01); tone(48, 2.2, 'sine', 0.18, 0.1, -20); break; }
+      case 'whoosh': { const n = noise(0.7, 'bandpass', 500, 1.6, 0.2 * k, 0, 0.05); n.f.frequency.setValueAtTime(300, n.t); n.f.frequency.exponentialRampToValueAtTime(3000, n.t + 0.6); tone(160, 0.5, 'sine', 0.05 * k, 0, 620); break; }
+      case 'boom': noise(1.4, 'lowpass', 320, 0.7, 0.42 * k, 0, 0.004); tone(60, 0.9, 'sine', 0.2 * k, 0, -30); for (let i = 0; i < 10; i++) noise(0.04, 'highpass', 5000, 1, 0.06 * k, 0.25 + Math.random() * 0.9); break;
+      case 'tele': tone(260, 0.5, 'sine', 0.09, 0, 1300); tone(520, 0.55, 'triangle', 0.05, 0.06, 2400); noise(0.45, 'highpass', 3000, 0.7, 0.06, 0, 0.1); break;
+      case 'ding': tone(1319, 0.5, 'sine', 0.08); tone(1760, 0.7, 'sine', 0.06, 0.16); break;
       case 'buy': tone(660, 0.1, 'square', 0.05); tone(990, 0.2, 'square', 0.05, 0.08); noise(0.2, 'highpass', 4000, 1, 0.04, 0.05); break;
     }
   },

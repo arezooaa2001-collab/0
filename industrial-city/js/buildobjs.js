@@ -4,7 +4,7 @@ import { Kit, carKit, kitWheel } from './kit.js';
 import { GEO, worldUV } from './build.js';
 import { bmat, buildTex } from './buildparts.js';
 import { Audio } from './audio.js';
-import { emit } from './particles.js';
+import { emit, FX } from './particles.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 // =============================================================================================
@@ -16,7 +16,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 // =============================================================================================
 
 const CATS = [
-  ['home', 'خانه'], ['kitchen', 'آشپزخانه و حمام'], ['office', 'اداری'], ['industry', 'صنعتی'],
+  ['home', 'خانه'], ['cool', 'خفن و جادویی'], ['kitchen', 'آشپزخانه و حمام'], ['office', 'اداری'], ['industry', 'صنعتی'],
   ['outdoor', 'فضای باز'], ['fun', 'تفریح و ورزش'], ['light', 'نور و تزئین'], ['vehicle', 'وسیله نقلیه'],
 ];
 export const OBJ_CATS = CATS;
@@ -759,6 +759,98 @@ O('statue', 'مجسمه', 'light', 250, [1.0, 2.6, 1.0], (k, X) => {
 O('plantBox', 'گلدان شمعدانی', 'light', 20, [0.8, 0.45, 0.3], (k, X) => { bx(k, C(0xb85a3a, 0.8), 0.8, 0.22, 0.3, 0, 0, 0); bx(k, M.dirt, 0.74, 0.02, 0.24, 0, 0.2, 0); const r = seeded(5), ico = new THREE.IcosahedronGeometry(1, 0); for (let i = 0; i < 7; i++) k.geo(ico, X.leaf2, -0.3 + i * 0.1, 0.26, (r() - 0.5) * 0.1, r(), r(), 0, 0.07); for (let i = 0; i < 10; i++) k.sph(C(0xe83a5a, 0.6), 0.03, -0.33 + r() * 0.66, 0.3 + r() * 0.1, (r() - 0.5) * 0.16); }, { col: [[0, 0, 0.4, 0.15, 0, 0.3]] });
 O('flowerVase', 'گلدان رومیزی', 'light', 10, [0.25, 0.5, 0.25], (k, X) => { k.geo(vaseGeo(), new THREE.MeshStandardMaterial({ color: 0x2f62c0, roughness: 0.15, metalness: 0.1 }), 0, 0, 0); for (let i = 0; i < 6; i++) { const a = i * 1.05; k.rod(X.leaf2, 0, 0.2, 0, Math.cos(a) * 0.08, 0.42, Math.sin(a) * 0.08, 0.005); k.sph(C([0xe83a5a, 0xffd43a, 0xffffff][i % 3], 0.6), 0.035, Math.cos(a) * 0.08, 0.44, Math.sin(a) * 0.08); } }, { col: false });
 O('carpetSmall', 'گلیم', 'light', 30, [1.2, 0.02, 1.8], (k, X) => bx(k, X.rug, 1.2, 0.012, 1.8, 0, 0, 0), { col: false, flat: true });
+
+// ================================================================== COOL & MAGIC
+const neonC = new Map();
+const NE = (hex, i = 1.6) => { const key = hex + '_' + i; if (!neonC.has(key)) neonC.set(key, new THREE.MeshStandardMaterial({ color: hex, emissive: hex, emissiveIntensity: i, roughness: 0.3 })); return neonC.get(key); };
+const shared = (g) => { g.userData.shared = true; return g; };
+function chevron(k, m, y, z) { bx(k, m, 0.4, 0.025, 0.09, -0.13, y, z, 0, -0.67, 0); bx(k, m, 0.4, 0.025, 0.09, 0.13, y, z, 0, 0.67, 0); }
+// a coloured light that can be moved around
+function spot(g, color, s) {
+  const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: M.glowSprite.map, color, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.8 }));
+  sp.scale.setScalar(s); sp.userData.ownMat = true; g.add(sp); return sp;
+}
+O('teleport', 'تله‌پورت جادویی', 'cool', 300, [1.6, 0.2, 1.6], (k, X) => {
+  cy(k, X.dark, 0.8, 0.12, 0, 0, 0, 40); cy(k, C(0x30343c, 0.35, 0.7), 0.74, 0.06, 0, 0.12, 0, 40);
+  k.geo(new THREE.TorusGeometry(0.72, 0.035, 8, 48), NE(0x38e8ff), 0, 0.17, 0, PI / 2, 0, 0);
+  cy(k, NE(0x1a8cff, 0.9), 0.5, 0.02, 0, 0.18, 0, 40);
+  for (let i = 0; i < 8; i++) { const a = (i * PI) / 4; bx(k, NE(0x9a5cff, 1.2), 0.16, 0.03, 0.07, Math.cos(a) * 0.62, 0.15, Math.sin(a) * 0.62, 0, -a, 0); }
+}, { col: [[0, 0, 0.78, 0.78, 0, 0.2]], tele: true, live: (g, I) => {
+  const ring = (r, hex) => { const m = new THREE.Mesh(once('tpRing' + r, () => shared(new THREE.TorusGeometry(r, 0.022, 6, 48))), NE(hex, 2.2)); m.rotation.x = PI / 2; g.add(m); return m; };
+  const r1 = ring(0.6, 0x38e8ff), r2 = ring(0.45, 0xb070ff), r3 = ring(0.3, 0x38e8ff), s = spot(g, 0x50c0ff, 2.4);
+  return (dt, t, near) => {
+    r1.position.y = 0.45 + Math.sin(t * 2) * 0.22; r2.position.y = 1.05 + Math.sin(t * 2 + 1.6) * 0.28; r3.position.y = 1.6 + Math.sin(t * 2 + 3.1) * 0.25;
+    r1.rotation.y = Math.sin(t * 1.3) * 0.25; r2.rotation.y = Math.sin(t * 1.1 + 1) * 0.3;
+    s.position.y = 0.6; s.material.opacity = 0.45 + Math.sin(t * 4) * 0.15;
+    if (near && Math.random() < dt * 22) { const a = Math.random() * PI * 2, rr = Math.random() * 0.62, c = I.world(Math.cos(a) * rr, 0.2, Math.sin(a) * rr); FX.add.spawn(c.x, c.y, c.z, 0, 1 + Math.random() * 1.5, 0, 1.3, 0.16, 0.02, 0.4, 0.85, 1, 0.9, 0.5, -0.5); }
+  };
+} });
+O('jumpPad', 'سکوی پرتاب', 'cool', 220, [1.4, 0.3, 1.4], (k, X) => {
+  bx(k, X.hazard, 1.4, 0.22, 1.4, 0, 0, 0); bx(k, C(0x22262c, 0.4, 0.5), 1.2, 0.06, 1.2, 0, 0.22, 0);
+  for (let i = 0; i < 3; i++) chevron(k, NE(0x40ff70, 1.5), 0.28, -0.32 + i * 0.3);
+  for (const [x, z] of [[-0.62, -0.62], [0.62, -0.62], [-0.62, 0.62], [0.62, 0.62]]) cy(k, X.chrome, 0.04, 0.04, x, 0.22, z, 10);
+}, { col: [[0, 0, 0.7, 0.7, 0, 0.28]], tramp: 19, push: 11, live: (g) => { const s = spot(g, 0x50ff80, 1.9); s.position.y = 0.45; return (dt, t) => { s.material.opacity = 0.25 + 0.4 * Math.max(0, Math.sin(t * 5)); }; } });
+O('elevator', 'آسانسور', 'cool', 600, [2.0, 3.2, 2.0], (k, X) => {
+  const H = 3.2, fr = Pn(0x3a4048, 0.35, 0.6);
+  for (const [x, z] of [[-0.95, -0.95], [0.95, -0.95], [-0.95, 0.95], [0.95, 0.95]]) bx(k, fr, 0.1, H, 0.1, x, 0, z);
+  bx(k, X.glass, 1.8, H - 0.2, 0.03, 0, 0.05, -0.96); for (const x of [-0.96, 0.96]) bx(k, X.glass, 0.03, H - 0.2, 1.8, x, 0.05, 0);
+  bx(k, fr, 2.0, 0.15, 2.0, 0, H - 0.15, 0); bx(k, X.hazard, 2.0, 0.015, 0.14, 0, H, 0.93); bx(k, fr, 2.0, 0.06, 2.0, 0, 0, 0);
+  for (const x of [-0.85, 0.85]) bx(k, C(0x15171a, 0.4, 0.6), 0.05, H - 0.3, 0.05, x, 0.1, -0.88);
+  bx(k, NE(0xffd23a, 1.2), 0.5, 0.1, 0.02, 0, H - 0.42, 0.99);
+}, { reachTop: true, col: [[-0.95, -0.95, 0.05, 0.05, 0, 3.2], [0.95, -0.95, 0.05, 0.05, 0, 3.2], [-0.95, 0.95, 0.05, 0.05, 0, 3.2], [0.95, 0.95, 0.05, 0.05, 0, 3.2], [0, -0.96, 0.95, 0.03, 0, 3.2], [-0.96, 0, 0.03, 0.95, 0, 3.2], [0.96, 0, 0.03, 0.95, 0, 3.2], [0, 0, 1.0, 1.0, 3.05, 3.2], [0, 0, 1.0, 1.0, 0, 0.06]],
+use: (I) => { if (I.st.busy) return null; const top = G.player.pos.y > I.y + I.size[1] * 0.6; return { label: top ? 'پایین رفتن با آسانسور' : 'بالا رفتن با آسانسور', go: (p) => G.builder.ride(I, p, !top) }; },
+live: (g, I) => {
+  const cab = liveGroup('liftCab', (k, X) => {
+    bx(k, C(0x6a7078, 0.4, 0.6), 1.7, 0.05, 1.7, 0, 0, 0);
+    for (const x of [-0.82, 0.82]) { k.rod(X.chrome, x, 0.05, -0.8, x, 1.0, -0.8, 0.02); k.rod(X.chrome, x, 1.0, -0.8, x, 1.0, 0.8, 0.02); k.rod(X.chrome, x, 0.05, 0.8, x, 1.0, 0.8, 0.02); }
+    bx(k, X.dark, 0.25, 0.4, 0.05, 0.62, 0.8, -0.78); bx(k, NE(0x40ff70, 1.4), 0.06, 0.06, 0.02, 0.62, 1.08, -0.75); bx(k, NE(0xff4040, 1.4), 0.06, 0.06, 0.02, 0.62, 0.92, -0.75);
+  });
+  g.add(cab);
+  return () => { cab.position.y = 0.06 + Math.max(0, I.st.cab || 0) / I.sy; };
+} });
+O('fireworks', 'آتش‌بازی', 'cool', 150, [0.8, 0.7, 0.8], (k, X) => {
+  bx(k, C(0x8a1a1a, 0.5), 0.8, 0.35, 0.8, 0, 0, 0); bx(k, C(0xffd23a, 0.5), 0.82, 0.05, 0.82, 0, 0.3, 0);
+  for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) { cy(k, C([0xe83a5a, 0x3a8ae8, 0x3ae87a, 0xffd23a][(i + j) % 4], 0.4), 0.09, 0.3, -0.24 + i * 0.24, 0.35, -0.24 + j * 0.24, 12); cy(k, X.black, 0.07, 0.01, -0.24 + i * 0.24, 0.65, -0.24 + j * 0.24, 12); }
+}, { use: (I) => ({ label: I.st.fireT > G.t ? 'آتش‌بازی در جریان است!' : 'آتش‌بازی کن!', go: () => G.builder.fireworks(I) }) });
+O('danceFloor', 'سکوی رقص نورانی', 'cool', 250, [3.0, 0.15, 3.0], (k, X) => {
+  bx(k, X.dark, 3.0, 0.1, 3.0, 0, 0, 0);
+  for (const s of [-1, 1]) { bx(k, X.chrome, 3.04, 0.05, 0.05, 0, 0.1, s * 1.5); bx(k, X.chrome, 0.05, 0.05, 3.04, s * 1.5, 0.1, 0); }
+}, { col: [[0, 0, 1.5, 1.5, 0, 0.15]], use: (I) => ({ label: 'رقصیدن روی سکو', go: (p) => { p.doEmote('dance'); const c = I.center(); emit.confetti(c.x, c.y + 2.2, c.z); Audio.play('complete'); } }), live: (g) => {
+  const n = 5, s = 3 / n, tiles = [], geo = once('danceTile', () => { const b = new THREE.BoxGeometry(1, 0.05, 1); b.translate(0, 0.025, 0); return shared(b); });
+  for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) { const m = new THREE.MeshStandardMaterial({ color: 0x111111, emissive: 0xffffff, emissiveIntensity: 1, roughness: 0.2, metalness: 0.2 }); const t = new THREE.Mesh(geo, m); t.scale.set(s - 0.05, 1, s - 0.05); t.position.set(-1.5 + s * (i + 0.5), 0.1, -1.5 + s * (j + 0.5)); t.userData.ownMat = true; g.add(t); tiles.push({ m, i, j }); }
+  const pal = [0xff2a6a, 0x2affd0, 0xffe02a, 0x6a4aff, 0x2a8aff, 0xff8a2a];
+  let acc = 1, step = 0;
+  return (dt) => {
+    acc += dt; if (acc < 0.28) return; acc = 0; step++;
+    const mode = Math.floor(step / 16) % 3;
+    for (const q of tiles) {
+      const k = mode === 0 ? q.i + q.j + step : mode === 1 ? Math.abs(q.i - 2) + Math.abs(q.j - 2) - step : (q.i * 3 + q.j * 5 + step * 7) % 11;
+      q.m.emissive.setHex(pal[((k % pal.length) + pal.length) % pal.length]); q.m.emissiveIntensity = (k & 1) ? 1.5 : 0.35;
+    }
+  };
+} });
+O('discoBall', 'توپ دیسکو', 'cool', 120, [0.6, 0.9, 0.6], (k, X) => { k.rod(X.chrome, 0, 0.9, 0, 0, 0.58, 0, 0.008); cy(k, X.chrome, 0.07, 0.04, 0, 0.86, 0, 12); }, { mount: 'ceil', col: [], use: useToggle('روشن کردن توپ دیسکو', 'خاموش کردن توپ دیسکو'), live: (g, I) => {
+  if (I.st.on === undefined) I.st.on = true;
+  const mat = once('discoMat', () => new THREE.MeshStandardMaterial({ color: 0xe8e8f0, metalness: 1, roughness: 0.12, flatShading: true, emissive: 0x222230 }));
+  const ball = new THREE.Mesh(once('discoBall', () => shared(new THREE.IcosahedronGeometry(0.28, 2))), mat); ball.position.y = 0.3; g.add(ball);
+  const sp = [0xff3a7a, 0x3affd0, 0xffe03a, 0x7a5aff, 0x3a8aff].map((c) => spot(g, c, 0.9));
+  return (dt, t) => {
+    const on = I.st.on; ball.rotation.y = t * (on ? 0.9 : 0);
+    sp.forEach((s, i) => { const a = t * 1.4 + (i * PI * 2) / sp.length; s.visible = on; s.position.set(Math.cos(a) * 0.55, 0.3 + Math.sin(t * 2.3 + i) * 0.18, Math.sin(a) * 0.55); s.material.opacity = 0.55 + 0.3 * Math.sin(t * 6 + i); });
+  };
+} });
+O('fountainBig', 'فواره موزیکال', 'cool', 400, [3.0, 0.6, 3.0], (k, X) => {
+  cy(k, X.marble, 1.5, 0.5, 0, 0, 0, 40); cy(k, X.aqWater, 1.35, 0.06, 0, 0.42, 0, 40); cy(k, X.marble, 0.2, 0.55, 0, 0, 0, 16);
+  for (let i = 0; i < 8; i++) { const a = (i * PI) / 4; cy(k, NE([0xff3a7a, 0x3affd0, 0xffe03a, 0x7a5aff][i % 4], 1.2), 0.06, 0.04, Math.cos(a) * 1.05, 0.46, Math.sin(a) * 1.05, 10); }
+}, { cyl: [[0, 0, 1.5, 0, 0.5]], live: (g, I) => {
+  const cols = [[1, 0.3, 0.5], [0.3, 1, 0.85], [1, 0.9, 0.3], [0.5, 0.4, 1]];
+  return (dt, t, near) => {
+    if (!near) return;
+    const beat = 0.6 + 0.4 * Math.abs(Math.sin(t * 2.2));
+    for (let n = 0; n < 3; n++) { const c = I.world(0, 0.55, 0); FX.smoke.spawn(c.x, c.y, c.z, (Math.random() - 0.5) * 0.6, 7 * beat + Math.random(), (Math.random() - 0.5) * 0.6, 1.1, 0.12, 0.35, 0.8, 0.92, 1, 0.8, 0.1, 9.8); }
+    for (let i = 0; i < 8; i++) { if (Math.random() > dt * 30) continue; const a = (i * PI) / 4, c = I.world(Math.cos(a) * 1.05, 0.5, Math.sin(a) * 1.05), q = cols[i % 4]; FX.add.spawn(c.x, c.y, c.z, -Math.cos(a) * 0.9, 4.5 * beat, -Math.sin(a) * 0.9, 1.0, 0.18, 0.08, q[0], q[1], q[2], 0.9, 0.2, 9.8); }
+  };
+} });
 
 // ================================================================== VEHICLES (drivable)
 const carBuild = (col) => (k) => { const c = carKit(col); for (const p of c.kit.parts) k.parts.push(p); for (const w of c.wheels) kitWheel(k, w.x, w.y, w.z, w.r, w.w); };

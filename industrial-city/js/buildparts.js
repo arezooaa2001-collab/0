@@ -282,8 +282,26 @@ export const BMATS = [
 export const BMAT = Object.fromEntries(BMATS.map((m) => [m.id, m]));
 const matCache = new Map();
 export function bmat(id) {
-  if (!matCache.has(id)) { makeTextures(); const d = BMAT[id] || BMAT.brick; const m = d.make(); if (m.map || m.normalMap) worldMapped(m); matCache.set(id, m); }
+  if (!matCache.has(id)) {
+    makeTextures();
+    const d = matInfo(id), m = d.make(); if (m.map || m.normalMap) worldMapped(m); matCache.set(id, m);
+  }
   return matCache.get(id);
+}
+// any colour the player picks: 'c:rrggbb' (smooth paint) or 'c:rrggbb:g' (glowing)
+export function customMat(hex, glowing) { return 'c:' + hex.replace('#', '').toLowerCase().slice(0, 6) + (glowing ? ':g' : ''); }
+const custom = new Map();
+export function matInfo(id) {
+  if (BMAT[id]) return BMAT[id];
+  if (typeof id === 'string' && /^c:[0-9a-f]{6}(:g)?$/.test(id)) {
+    if (!custom.has(id)) {
+      const hex = parseInt(id.slice(2, 8), 16), g = id.endsWith(':g'), sw = '#' + id.slice(2, 8);
+      custom.set(id, { id, name: g ? 'رنگ نورانی دلخواه' : 'رنگ دلخواه', price: 1, custom: true, glow: g, sw: g ? 'radial-gradient(#fff,' + sw + ')' : sw,
+        make: () => (g ? neon(hex) : std(BT.plaster, 0.5, BT.plasterN, { c: hex, r: 0.6, n: 0.35 })) });
+    }
+    return custom.get(id);
+  }
+  return BMAT.brick;
 }
 // textures follow world space (after the instance and model transforms), so walls of many pieces,
 // turned any way, tile without a seam: each face takes the two axes across it
@@ -378,7 +396,7 @@ function P(id, name, size, cost, build, opt = {}) {
   for (const p of parts) { const g = p.g.index ? p.g.toNonIndexed() : p.g; for (const k of Object.keys(g.attributes)) if (k !== 'position' && k !== 'normal' && k !== 'uv') g.deleteAttribute(k); (by.get(p.mat) || by.set(p.mat, []).get(p.mat)).push(g); }
   const out = [];
   for (const [mat, list] of by) { const g = mergeGeometries(list, false); g.userData.shared = true; if (mat === 'main') worldUV(g, [1, 1]); g.computeBoundingSphere(); out.push({ geo: g, mat }); }
-  DEFS[id] = { id, name, size, cost, parts: out, cols: cols.map((c) => c.slice()), cyl: opt.cyl || null, live: opt.live || null, kind: 'piece', thumbMat: opt.thumbMat || 'brick' };
+  DEFS[id] = { id, name, size, cost, parts: out, cols: cols.map((c) => c.slice()), cyl: opt.cyl || null, live: opt.live || null, kind: 'piece', thumbMat: opt.thumbMat || 'brick', ramp: opt.ramp || 0 };
 }
 
 let piecesMade = false;
@@ -420,9 +438,9 @@ export function pieceDefs() {
   P('stairs', 'پله کوتاه', [1, 1, 1], 2, ([w, h, d]) => stairsParts(w, h, d, 4, false), { thumbMat: 'stone' });
   P('stairsW', 'پله پهن', [2, 1, 1], 4, ([w, h, d]) => stairsParts(w, h, d, 4, false), { thumbMat: 'marble' });
   P('stairs3', 'راه‌پله یک طبقه', [1, 3, 3], 6, ([w, h, d]) => stairsParts(w, h, d, 12, true), { thumbMat: 'concrete' });
-  P('ramp', 'شیب', [1, 1, 1], 1, ([w, h, d]) => { geo(wedge(w, h, d)); for (let k = 0; k < 4; k++) { const z0 = -d / 2 + (k * d) / 4; col(0, (z0 + d / 2) / 2, w / 2, (d / 2 - z0) / 2, (h * k) / 4, (h * (k + 1)) / 4); } }, { thumbMat: 'roof' });
-  P('rampH', 'شیب ملایم', [1, 0.5, 1], 1, ([w, h, d]) => { geo(wedge(w, h, d)); for (let k = 0; k < 2; k++) { const z0 = -d / 2 + (k * d) / 2; col(0, (z0 + d / 2) / 2, w / 2, (d / 2 - z0) / 2, (h * k) / 2, (h * (k + 1)) / 2); } }, { thumbMat: 'roofS' });
-  P('ramp2', 'شیب پهن ۲ متری', [2, 1, 1], 2, ([w, h, d]) => { geo(wedge(w, h, d)); for (let k = 0; k < 4; k++) { const z0 = -d / 2 + (k * d) / 4; col(0, (z0 + d / 2) / 2, w / 2, (d / 2 - z0) / 2, (h * k) / 4, (h * (k + 1)) / 4); } }, { thumbMat: 'roof' });
+  P('ramp', 'شیب', [1, 1, 1], 1, ([w, h, d]) => { geo(wedge(w, h, d)); for (let k = 0; k < 4; k++) { const z0 = -d / 2 + (k * d) / 4; col(0, (z0 + d / 2) / 2, w / 2, (d / 2 - z0) / 2, (h * k) / 4, (h * (k + 1)) / 4); } }, { thumbMat: 'roof', ramp: 1 });
+  P('rampH', 'شیب ملایم', [1, 0.5, 1], 1, ([w, h, d]) => { geo(wedge(w, h, d)); for (let k = 0; k < 2; k++) { const z0 = -d / 2 + (k * d) / 2; col(0, (z0 + d / 2) / 2, w / 2, (d / 2 - z0) / 2, (h * k) / 2, (h * (k + 1)) / 2); } }, { thumbMat: 'roofS', ramp: 1 });
+  P('ramp2', 'شیب پهن ۲ متری', [2, 1, 1], 2, ([w, h, d]) => { geo(wedge(w, h, d)); for (let k = 0; k < 4; k++) { const z0 = -d / 2 + (k * d) / 4; col(0, (z0 + d / 2) / 2, w / 2, (d / 2 - z0) / 2, (h * k) / 4, (h * (k + 1)) / 4); } }, { thumbMat: 'roof', ramp: 1 });
   P('gable', 'دیوار سه‌گوش شیروانی', [2, 1, 0.2], 1, ([w, h, d]) => {
     const sh = new THREE.Shape(); sh.moveTo(-w / 2, 0); sh.lineTo(w / 2, 0); sh.lineTo(0, h); sh.closePath();
     const g = new THREE.ExtrudeGeometry(sh, { depth: d, bevelEnabled: false }); g.translate(0, 0, -d / 2); geo(g);

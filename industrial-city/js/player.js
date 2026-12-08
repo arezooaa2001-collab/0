@@ -24,7 +24,7 @@ export class Player {
     this.seqSpeed = 0; this.seatSit = 0; this.sway = 0;
     this.visY = 0; this.stepAcc = 0; this.turnRate = 0; this.landed = 0;
     this.airTime = 0;
-    this.perch = null; this.swingT = 0; this.faceAt = null;
+    this.perch = null; this.swingT = 0; this.faceAt = null; this.fly = null; this.boostT = 0;
   }
   setLook(look) {
     const old = this.hum, parent = old.root.parent;
@@ -58,7 +58,7 @@ export class Player {
     this.root.position.copy(this.pos);
   }
   jump() {
-    if (this.perch) { this.unperch(); return false; }
+    if (this.perch) { if (!this.perch.lock) this.unperch(); return false; }
     if (this.busy || this.action || !this.grounded) return false;
     this.work = null; this.emote = null;
     const v0 = JUMP * this.mods().spring;
@@ -113,9 +113,9 @@ export class Player {
     }
     if (this.perch) {
       const P = this.perch;
-      if (Math.hypot(input.x, input.y) > 0.5) this.unperch();
+      if (Math.hypot(input.x, input.y) > 0.5 && !P.lock) this.unperch();
       else {
-        this.seatSit = Math.min(1, this.seatSit + dt * 3.5);
+        this.seatSit = P.stand ? 0 : Math.min(1, this.seatSit + dt * 3.5);
         if (!P.swing) { this.pos.set(P.x, P.y, P.z); this.root.position.copy(this.pos); }
         this.root.rotation.y = P.yaw;
         this.vel.set(0, 0, 0); this.facing = P.yaw; this.visY = this.pos.y; this.grounded = true;
@@ -136,8 +136,9 @@ export class Player {
     if (this.work && mag > 0.35) this.cancelWork();
     if (this.emote && mag > 0.2) this.emote = null;
     if (this.emote) { this.emoteT -= dt; if (this.emoteT <= 0) this.emote = null; }
-    let maxSp = (this.running ? RUN : WALK) * m.speed * (this.carry.n ? 0.86 : 1);
-    let lam = this.grounded ? 11 : 2.2;
+    const flying = this.fly != null;
+    let maxSp = (this.running ? RUN : WALK) * m.speed * (this.carry.n ? 0.86 : 1) * (flying ? 1.5 : 1);
+    let lam = this.grounded || flying ? 11 : 2.2;
     let tx = dx * maxSp * mag, tz = dz * maxSp * mag;
     let flipInfo = null;
     // ---------- flips ----------
@@ -178,6 +179,12 @@ export class Player {
         if (A.air > 3) { this.action = null; this.r = R_BODY; }
       }
     }
+    // launched by a pad: keep the momentum, steer a little
+    if (this.boostT > 0) {
+      this.boostT -= dt;
+      if (this.grounded && this.airTime === 0 && this.boostT < 1.45) this.boostT = 0;
+      else { tx = this.vel.x + dx * mag * 2; tz = this.vel.z + dz * mag * 2; lam = 1.2; if (G.quality !== 'low') emit.trail(this.pos.x, this.pos.y + 1, this.pos.z, 1, 0.7, 0.3); }
+    }
     // ---------- velocity & facing ----------
     if (this.work) {
       tx = 0; tz = 0;
@@ -203,6 +210,12 @@ export class Player {
     // standing on something that moves (a running conveyor, a box riding it)
     const gc = this.grounded ? this.groundC : null;
     if (gc && (gc.vx || gc.vz) && G.colliders.includes(gc)) { this.pos.x += (gc.vx || 0) * dt; this.pos.z += (gc.vz || 0) * dt; }
+    if (flying) {
+      // flying while building: no gravity, up and down by hand
+      this.vel.y = this.fly * 7 + GRAVITY * dt;
+      if (this.pos.y > 70 && this.fly > 0) this.vel.y = GRAVITY * dt;
+      this.action = null;
+    }
     moveBody(this, dt, G.colliders, this.inVehicleSkip);
     if (this.pos.y < -20) { this.pos.set(G.zone.spawn.x, 0, G.zone.spawn.z); this.vel.set(0, 0, 0); }
     if (!wasG && this.grounded) {

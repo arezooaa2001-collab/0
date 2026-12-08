@@ -68,7 +68,7 @@ svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.2;stro
 .toast.radio{border-color:rgba(255,194,26,.6)}
 .toast.good{border-color:rgba(61,220,132,.6)}
 .toast.out{animation:tout .4s forwards}
-.toast .tag{font-size:11px;font-weight:800;padding:2px 7px;border-radius:6px;background:var(--yellow);color:#231a00;white-space:nowrap}
+.toast .tag{flex:none;font-size:11px;font-weight:800;padding:2px 7px;border-radius:6px;background:var(--yellow);color:#231a00;white-space:nowrap}
 @keyframes tin{from{opacity:0;transform:translateY(-12px) scale(.96)}}
 @keyframes tout{to{opacity:0;transform:translateY(-10px)}}
 /* prompt */
@@ -242,6 +242,42 @@ svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.2;stro
 .brow #bShopBtn{background:rgba(255,122,0,.25);outline:1px solid var(--orange)}
 .brow #bUndoBtn{flex:0 0 44px;font-size:18px}
 #bHint{margin:8px 0 0;font-size:12.5px;color:#b8f5d0;line-height:1.5;min-height:19px}
+.btools{display:flex;gap:4px;margin-top:6px}
+.btools button{flex:1;min-width:0;min-height:44px;border-radius:10px;background:rgba(255,255,255,.07);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;padding:3px 1px;font-size:10.5px;font-weight:700;color:var(--ink)}
+.btools button .i{width:18px;height:18px}
+.btools button span{white-space:nowrap}
+.btools button.on{background:linear-gradient(160deg,#ffd21a,#e8a300);color:#231a00}
+#tMove.on{background:linear-gradient(160deg,#4aa8ff,#1b5fd1);color:#fff}
+#tCopy.on{background:linear-gradient(160deg,#2ee6c8,#0f9a86);color:#04231e}
+#tFly.on{background:linear-gradient(160deg,#c39bff,#7a3fe0);color:#fff}
+#bSize{margin-top:8px;display:flex;flex-direction:column;gap:5px}
+.bcolor{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;padding:10px 12px;border-radius:14px;background:rgba(255,255,255,.05);border:1px solid var(--line)}
+.bcolor>b{flex-basis:100%;font-size:13.5px}
+.cpick,.cglow{display:flex;align-items:center;gap:6px;font-size:13px}
+.cpick input{width:58px;height:40px;border:none;border-radius:10px;background:none;padding:0;cursor:pointer}
+.cglow input{width:20px;height:20px;accent-color:#ffc21a}
+.bcolor .buy{min-height:40px;padding:0 18px}
+.crec{display:flex;gap:6px;flex-basis:100%;flex-wrap:wrap}
+.crec:empty{display:none}
+.crec button{width:32px;height:32px;border-radius:9px;border:2px solid rgba(255,255,255,.6);padding:0}
+.cbtn.bplace[data-tool=move]{background:linear-gradient(160deg,#4aa8ff,#1b5fd1)}
+.cbtn.bplace[data-tool=paint]{background:linear-gradient(160deg,#ffd21a,#e8a300);color:#231a00}
+.cbtn.bplace[data-tool=copy]{background:linear-gradient(160deg,#2ee6c8,#0f9a86)}
+#bSize.hidden{display:none}
+.szr{display:flex;align-items:center;gap:6px}
+.szr span{flex:1;font-size:12.5px;font-weight:700;color:var(--muted)}
+.szr button{width:40px;height:34px;border-radius:9px;background:rgba(255,255,255,.1);font:800 20px/1 Vazirmatn,sans-serif;color:var(--ink);touch-action:none}
+.szr button:active,.szr button.down{background:var(--orange);color:#1a0e00}
+.szr input,.szr b{width:76px;height:34px;border-radius:9px;border:1px solid var(--line);background:rgba(0,0,0,.25);color:var(--yellow);font:800 15px Vazirmatn,sans-serif;text-align:center;display:grid;place-items:center;user-select:text;-webkit-user-select:text}
+.szr input::-webkit-inner-spin-button{display:none}
+.szb{display:flex;gap:6px}
+.szb button{flex:1;min-height:34px;border-radius:9px;background:rgba(255,255,255,.08);font-weight:800;font-size:12.5px}
+.szb #szDone{background:rgba(61,220,132,.25);outline:1px solid #3ddc84}
+#bPanel.sz #bQuick,#bPanel.sz .brow{display:none}
+#pad .fdown{display:none!important}
+#hud.build.fly #pad .fdown{display:grid!important}
+#hud.build.fly #pad #runBtn{display:none}
+.cbtn.fdown{background:linear-gradient(160deg,#c39bff,#7a3fe0)}
 #bHint.bad{color:#ffb0a8}
 #pad .bbtn{display:none}
 #hud.build #pad .bbtn{display:grid}
@@ -274,7 +310,7 @@ svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.2;stro
 .code{display:flex;gap:8px;align-items:center}
 #codeIn{width:110px;min-height:44px;border-radius:12px;border:1px solid var(--line);background:rgba(255,255,255,.08);color:var(--ink);font:800 18px Vazirmatn,sans-serif;text-align:center;letter-spacing:3px;user-select:text;-webkit-user-select:text;touch-action:manipulation}
 @media (max-width:760px){.bcard{min-height:118px}.bcard img{width:60px;height:60px}#bQuick .bq{width:34px;height:34px}#bQuick img{width:30px;height:30px}#bKeys{display:none!important}}
-@media (max-height:520px){#bQuick{display:none}.bsel .thumb{width:46px;height:46px}.bsel img{width:42px;height:42px}#bHint{font-size:11.5px;min-height:0}#bKeys{display:none!important}#hud.build #pad{grid-template-columns:repeat(6,auto);gap:8px}#hud.build #toasts{left:max(12px,env(safe-area-inset-left));transform:none;width:min(330px,calc(100vw - 520px));min-width:200px}}
+@media (max-height:520px){#bQuick{display:none}.bsel .thumb{width:46px;height:46px}.bsel img{width:42px;height:42px}#bHint{font-size:11.5px;min-height:0}#bKeys{display:none!important}#hud.build #pad{grid-template-columns:repeat(6,auto);gap:8px}#bPanel.sz .btools,#bPanel.sz #bHint{display:none}#hud.build .zoneTag{display:none}.btools button{min-height:38px}.btools button span{font-size:9.5px}.szr button,.szr input,.szr b{height:29px}#bPanel.sz .bsel{display:none}#hud.build #toasts{left:max(12px,env(safe-area-inset-left));transform:none;width:min(330px,calc(100vw - 520px));min-width:200px}}
 </style>
 </head>
 <body>
@@ -305,6 +341,13 @@ svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.2;stro
  <symbol id="i-rot" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 3v5h-5"/></symbol>
  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/></symbol>
  <symbol id="i-exit" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+ <symbol id="i-size" viewBox="0 0 24 24"><path d="M4 9V4h5M20 15v5h-5M4 4l6 6M20 20l-6-6M15 4h5v5M9 20H4v-5"/></symbol>
+ <symbol id="i-move" viewBox="0 0 24 24"><path d="M12 3v18M3 12h18M12 3l-3 3M12 3l3 3M12 21l-3-3M12 21l3-3M3 12l3-3M3 12l3 3M21 12l-3-3M21 12l-3 3"/></symbol>
+ <symbol id="i-brush" viewBox="0 0 24 24"><path d="M4 4h12v5H4zM16 6.5h3v6h-8v3"/><path d="M10 15.5h2v5h-2z"/></symbol>
+ <symbol id="i-copy" viewBox="0 0 24 24"><path d="M8 8h12v12H8z"/><path d="M16 8V4H4v12h4"/></symbol>
+ <symbol id="i-fly" viewBox="0 0 24 24"><path d="M2 13c4-1 7-4 10-9 3 5 6 8 10 9"/><path d="M6 12.5c1.5 3 3.5 5 6 6.5 2.5-1.5 4.5-3.5 6-6.5"/><path d="M12 19v2"/></symbol>
+ <symbol id="i-grid" viewBox="0 0 24 24"><path d="M12 3v4M12 17v4M3 12h4M17 12h4"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/></symbol>
+ <symbol id="i-down" viewBox="0 0 24 24"><path d="M12 4v15M6 13l6 6 6-6"/></symbol>
  <symbol id="i-helmet" viewBox="0 0 24 24"><path d="M3 17h18M5 17a7 7 0 0 1 14 0M12 6v5M9 7l1 4M15 7l-1 4"/></symbol>
 </svg>
 
@@ -332,6 +375,21 @@ svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.2;stro
       <div class="bsel"><div class="thumb"><img id="bSelImg" alt=""><i id="bSelSw"></i></div><div><b id="bSelN">—</b><small id="bSelI"></small></div></div>
       <div id="bQuick"></div>
       <div class="brow"><button id="bCatBtn">فهرست ساخت</button><button id="bMatBtn">مصالح و رنگ</button><button id="bShopBtn">فروشگاه</button><button id="bUndoBtn" aria-label="برگرداندن" title="برگرداندن (Z)">↶</button></div>
+      <div class="btools">
+        <button id="tSize" title="اندازه: پهنا، بلندی، درازا"><svg class="i"><use href="#i-size"/></svg><span>اندازه</span></button>
+        <button id="tMove" title="جابجا کردن (G)"><svg class="i"><use href="#i-move"/></svg><span>جابجا</span></button>
+        <button id="tPaint" title="رنگ زدن (P)"><svg class="i"><use href="#i-brush"/></svg><span>رنگ زدن</span></button>
+        <button id="tCopy" title="کپی (C)"><svg class="i"><use href="#i-copy"/></svg><span>کپی</span></button>
+        <button id="tFly" title="پرواز (V)"><svg class="i"><use href="#i-fly"/></svg><span>پرواز</span></button>
+        <button id="tFree" title="ساخت آزاد بدون شبکه (L)"><svg class="i"><use href="#i-grid"/></svg><span>آزاد</span></button>
+      </div>
+      <div id="bSize" class="hidden">
+        <div class="szr" data-a="0"><span>پهنا</span><button class="szm" aria-label="کمتر">−</button><input type="number" inputmode="decimal" step="0.05" min="0.05" max="50"><button class="szp" aria-label="بیشتر">+</button></div>
+        <div class="szr" data-a="1"><span>بلندی</span><button class="szm" aria-label="کمتر">−</button><input type="number" inputmode="decimal" step="0.05" min="0.05" max="50"><button class="szp" aria-label="بیشتر">+</button></div>
+        <div class="szr" data-a="2"><span>درازا</span><button class="szm" aria-label="کمتر">−</button><input type="number" inputmode="decimal" step="0.05" min="0.05" max="50"><button class="szp" aria-label="بیشتر">+</button></div>
+        <div class="szr" data-a="3"><span>همه با هم</span><button class="szm" aria-label="کوچک‌تر">−</button><b id="szAll">×۱</b><button class="szp" aria-label="بزرگ‌تر">+</button></div>
+        <div class="szb"><button id="szReset">اندازهٔ اصلی</button><button id="szDone">تمام</button></div>
+      </div>
       <p id="bHint"></p>
     </div>
   </div>
@@ -367,6 +425,7 @@ svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.2;stro
     <button class="cbtn dbtn fbtn" id="dDown" aria-label="پایین آوردن چنگال"><b class="big2">▼</b><span>چنگال پایین</span></button>
     <button class="cbtn dbtn hrn" id="dHorn" aria-label="بوق"><svg class="i"><use href="#i-horn"/></svg><span>بوق</span></button>
     <button class="cbtn dbtn brk" id="dBrake" aria-label="ترمز"><b class="big2">■</b><span>ترمز</span></button>
+    <button class="cbtn bbtn fdown" id="bDown" aria-label="پایین رفتن"><svg class="i"><use href="#i-down"/></svg><span>پایین</span></button>
     <button class="cbtn bbtn" id="bExit" aria-label="خروج از ساخت"><svg class="i"><use href="#i-exit"/></svg><span>خروج</span></button>
     <button class="cbtn bbtn bdel" id="bDel" aria-label="حالت حذف"><svg class="i"><use href="#i-trash"/></svg><span>حذف</span></button>
     <button class="cbtn bbtn brot" id="bRot" aria-label="چرخاندن"><svg class="i"><use href="#i-rot"/></svg><span>چرخاندن</span></button>
@@ -374,7 +433,7 @@ svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.2;stro
     <button class="cbtn big off" id="actBtn" aria-label="کار"><svg class="i" style="width:30px;height:30px"><use href="#i-hand"/></svg><span id="actLbl">کار</span></button>
   </div>
   <div id="bCross"></div>
-  <div id="bKeys" class="panel">ساختن: کلیک یا <kbd>E</kbd> · حذف: کلیک راست یا <kbd>Q</kbd> · چرخاندن <kbd>R</kbd> · فهرست <kbd>Tab</kbd> · برگرداندن <kbd>Z</kbd> · برداشتن نمونه: کلیک وسط · خروج <kbd>X</kbd></div>
+  <div id="bKeys" class="panel">ساختن: کلیک یا <kbd>E</kbd> (نگه‌دار: پشت سر هم) · حذف <kbd>Q</kbd> · چرخاندن <kbd>R</kbd> · فهرست <kbd>Tab</kbd> · برگرداندن <kbd>Z</kbd> · جابجا <kbd>G</kbd> · رنگ <kbd>P</kbd> · کپی <kbd>C</kbd> · پرواز <kbd>V</kbd> · آزاد <kbd>L</kbd><br>اندازه: پهنا <kbd>[ ]</kbd> · بلندی <kbd>- =</kbd> · درازا <kbd>; '</kbd> · همه <kbd>, .</kbd> · پرواز: بالا <kbd>Space</kbd> پایین <kbd>Shift</kbd> · خروج <kbd>X</kbd></div>
   <div id="keys" class="panel">حرکت <kbd>WASD</kbd> · دوربین: کشیدن موس · پرش <kbd>Space</kbd> · دویدن <kbd>Shift</kbd> · ملق <kbd>F</kbd> · پشتک <kbd>B</kbd> · کار/نشستن <kbd>E</kbd> · پس گذاشتن بار <kbd>G</kbd> · ابزار <kbd>T</kbd> · ساخت و ساز <kbd>X</kbd></div>
 </div>
 
