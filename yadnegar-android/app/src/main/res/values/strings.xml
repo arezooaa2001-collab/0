@@ -78,8 +78,10 @@
     <string name="ar_mode_simple">AR ساده</string>
     <string name="ar_simple_info">این گوشی از ARCore گوگل پشتیبانی نمی‌کند یا نصب نشد؛ حالت AR ساده (با سنسور چرخش گوشی) فعال شد.</string>
     <string name="ar_hint_scanning">گوشی را آرام به اطراف حرکت بده تا فضا شناسایی شود…</string>
-    <string name="ar_hint_draw">روی صفحه بکش؛ نقاشی در همان نقطه از فضا می‌ماند</string>
-    <string name="ar_hint_simple">روی صفحه بکش؛ با چرخاندن گوشی نقاشی سر جایش می‌ماند</string>
+    <string name="ar_hint_draw">بکش؛ برای خط سه‌بعدی انگشت را نگه دار و گوشی را جابه‌جا کن</string>
+    <string name="ar_tip_full">دور نقاشی راه برو تا از هر طرف ببینی‌اش؛ با دو انگشت هم می‌چرخد و بزرگ و کوچک می‌شود</string>
+    <string name="ar_hint_simple">بکش؛ برای خط سه‌بعدی انگشت را نگه دار و گوشی را بچرخان</string>
+    <string name="ar_tip_simple">با دو انگشت نقاشی را بچرخان تا سه‌بعدی ببینی‌اش؛ با باز و بسته کردن انگشت‌ها بزرگ و کوچک می‌شود</string>
     <string name="ar_hint_light">نور محیط کم است</string>
     <string name="ar_hint_motion">گوشی را آهسته‌تر حرکت بده</string>
     <string name="ar_hint_features">به سطحی با جزئیات بیشتر نگاه کن</string>

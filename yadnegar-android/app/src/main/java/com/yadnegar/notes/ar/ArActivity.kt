@@ -56,11 +56,16 @@ class ArActivity : BaseActivity() {
     private lateinit var b: ActivityArBinding
     private lateinit var repo: NoteRepository
     private var engine: DoodleEngine? = null
+
+    /** The running drawing engine (for tests). */
+    internal val engineForTest: DoodleEngine? get() = engine
     private var installRequested = false
     private var resumed = false
     private var askedPermission = false
     private var availabilityChecks = 0
     private val handler = Handler(Looper.getMainLooper())
+    private var hintRes = 0
+    private var showingTip = false
 
     private var color = ColorDots.AR_COLORS[0]
     private var style = DoodleStyle.NEON
@@ -119,6 +124,10 @@ class ArActivity : BaseActivity() {
         super.onPause()
         resumed = false
         handler.removeCallbacksAndMessages(null)
+        if (showingTip) {
+            showingTip = false
+            if (hintRes != 0) b.hint.setText(hintRes)
+        }
         engine?.pause()
     }
 
@@ -228,13 +237,30 @@ class ArActivity : BaseActivity() {
         val best = session.getSupportedCameraConfigs(filter)
             .maxByOrNull { it.textureSize.width * it.textureSize.height }
         if (best != null) session.cameraConfig = best
-        val config = Config(session).apply {
+        // surfaces (planes + depth) let lines start on real things; the light estimate
+        // turns the highlights towards the room's real light
+        val rich = Config(session).apply {
             focusMode = Config.FocusMode.AUTO
             updateMode = Config.UpdateMode.LATEST_CAMERA_IMAGE
-            planeFindingMode = Config.PlaneFindingMode.DISABLED
+            planeFindingMode = Config.PlaneFindingMode.HORIZONTAL_AND_VERTICAL
+            lightEstimationMode = Config.LightEstimationMode.ENVIRONMENTAL_HDR
+            depthMode = if (session.isDepthModeSupported(Config.DepthMode.AUTOMATIC)) {
+                Config.DepthMode.AUTOMATIC
+            } else {
+                Config.DepthMode.DISABLED
+            }
+        }
+        val basic = Config(session).apply {
+            focusMode = Config.FocusMode.AUTO
+            updateMode = Config.UpdateMode.LATEST_CAMERA_IMAGE
+            planeFindingMode = Config.PlaneFindingMode.HORIZONTAL_AND_VERTICAL
             lightEstimationMode = Config.LightEstimationMode.DISABLED
         }
-        session.configure(config)
+        try {
+            session.configure(rich)
+        } catch (_: Exception) {
+            session.configure(basic)
+        }
         session
     } catch (_: Exception) {
         null
@@ -247,7 +273,11 @@ class ArActivity : BaseActivity() {
         e.color = color
         e.style = style
         e.size = size
-        e.onHint = { res -> b.hint.setText(res) }
+        e.onHint = { res ->
+            hintRes = res
+            if (!showingTip) b.hint.setText(res)
+        }
+        e.onFirstStroke = { showTip(if (full) R.string.ar_tip_full else R.string.ar_tip_simple) }
         b.modeChip.visibility = View.VISIBLE
         b.modeChip.setText(if (full) R.string.ar_mode_full else R.string.ar_mode_simple)
         if (!full) {
@@ -266,6 +296,16 @@ class ArActivity : BaseActivity() {
                 .setPositiveButton(R.string.ok) { _, _ -> finish() }
                 .show()
         }
+    }
+
+    /** A one-time tip after the first line (how to see it in 3D), then back to the normal hint. */
+    private fun showTip(res: Int) {
+        showingTip = true
+        b.hint.setText(res)
+        handler.postDelayed({
+            showingTip = false
+            if (hintRes != 0) b.hint.setText(hintRes)
+        }, 7000)
     }
 
     // ---------------- controls ----------------
@@ -327,7 +367,8 @@ class ArActivity : BaseActivity() {
 
     private fun refreshSizeDot() {
         val d = resources.displayMetrics.density
-        val px = ((6 + size * 22) * d).roundToInt()
+        // exactly the thickness a new line gets on screen
+        val px = (penDiameterDp(size) * d).roundToInt()
         b.sizeDot.updateLayoutParams {
             width = px
             height = px

@@ -6,6 +6,9 @@ import android.view.View
 
 enum class DoodleStyle { NORMAL, NEON, RAINBOW }
 
+/** On-screen thickness of a new line for the size slider value (0..1), in dp. */
+fun penDiameterDp(size: Float) = 5f + size * 31f
+
 /** What the AR screen needs from a drawing engine (full ARCore or the simple sensor mode). */
 interface DoodleEngine {
     val view: View
@@ -15,6 +18,8 @@ interface DoodleEngine {
     var size: Float
     /** Receives a string resource with a hint for the user (called on the main thread). */
     var onHint: ((Int) -> Unit)?
+    /** Called once, on the main thread, when the first line is finished. */
+    var onFirstStroke: (() -> Unit)?
 
     fun onTouch(e: MotionEvent)
     fun undo()

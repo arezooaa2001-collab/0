@@ -1,0 +1,398 @@
+package com.yadnegar.notes
+
+import android.Manifest
+import android.content.Context
+import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.os.SystemClock
+import android.view.InputDevice
+import android.view.MotionEvent
+import android.view.View
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
+import com.yadnegar.notes.ar.ArActivity
+import com.yadnegar.notes.ar.DoodleStyle
+import com.yadnegar.notes.ar.SensorEngine
+import com.yadnegar.notes.ar.Stroke3D
+import com.yadnegar.notes.data.NoteRepository
+import com.yadnegar.notes.data.Writer
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.io.File
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import kotlin.math.abs
+import kotlin.math.cos
+import kotlin.math.sin
+import kotlin.math.sqrt
+
+/**
+ * The AR lines are solid 3D tubes: checks the tube geometry, then draws on the AR screen
+ * (simple mode on the emulator) and looks at the drawing from the front and from the side.
+ * Pictures go to Android/data/com.yadnegar.notes/files/shots3d.
+ */
+@RunWith(AndroidJUnit4::class)
+class ArDoodleTest {
+    private val ctx: Context = ApplicationProvider.getApplicationContext()
+    private val repo = NoteRepository.get(ctx)
+    private val shots = File(ctx.getExternalFilesDir(null), "shots3d").apply { mkdirs() }
+
+    @get:Rule
+    val showOverLock = ShowOverLockRule()
+
+    @Before
+    fun clean() {
+        Writer.awaitPending()
+        repo.root.deleteRecursively()
+        repo.root.mkdirs()
+    }
+
+    // ---------------- geometry ----------------
+
+    @Test
+    fun tube_isRoundClosedAndFacesOutward() {
+        val r = 0.01f
+        val s = Stroke3D(1, null, Color.RED, DoodleStyle.NORMAL, r)
+        repeat(30) { i -> s.add(i * 0.01f, sin(i * 0.3f) * 0.03f, cos(i * 0.2f) * 0.02f) }
+        val m = s.buildMesh()
+        val sides = Stroke3D.SIDES
+        val f = Stroke3D.FLOATS
+        assertEquals(30 + 2 * Stroke3D.CAP, s.ringCount)
+        assertEquals(s.ringCount * sides * f, m.size)
+
+        fun v(ring: Int, k: Int) = (ring * sides + k) * f
+        // all normals are unit length; every vertex is exactly one radius from its line point
+        for (i in 0 until s.ringCount * sides) {
+            val o = i * f
+            val len = sqrt(m[o + 3] * m[o + 3] + m[o + 4] * m[o + 4] + m[o + 5] * m[o + 5])
+            assertEquals(1f, len, 1e-4f)
+        }
+        // body rings are perpendicular to the line (a round tube, not a flat ribbon)
+        for (ring in Stroke3D.CAP until Stroke3D.CAP + 30) {
+            val p = ring - Stroke3D.CAP
+            val a = maxOf(p - 1, 0)
+            val b = minOf(p + 1, 29)
+            val tx = s.x(b) - s.x(a)
+            val ty = s.y(b) - s.y(a)
+            val tz = s.z(b) - s.z(a)
+            val tl = sqrt(tx * tx + ty * ty + tz * tz)
+            var spreadX = 0f
+            var spreadY = 0f
+            var spreadZ = 0f
+            for (k in 0 until sides) {
+                val o = v(ring, k)
+                val dot = (m[o + 3] * tx + m[o + 4] * ty + m[o + 5] * tz) / tl
+                assertEquals(0f, dot, 1e-3f)
+                spreadX += m[o + 3]
+                spreadY += m[o + 4]
+                spreadZ += m[o + 5]
+            }
+            // normals go all the way around
+            assertEquals(0f, sqrt(spreadX * spreadX + spreadY * spreadY + spreadZ * spreadZ), 1e-3f)
+        }
+        // rounded ends: the very first and last rings point straight out of the line
+        fun tangentDot(o: Int, from: Int, to: Int): Float {
+            val tx = s.x(to) - s.x(from)
+            val ty = s.y(to) - s.y(from)
+            val tz = s.z(to) - s.z(from)
+            val tl = sqrt(tx * tx + ty * ty + tz * tz)
+            return (m[o + 3] * tx + m[o + 4] * ty + m[o + 5] * tz) / tl
+        }
+        for (k in 0 until sides) {
+            assertEquals(-1f, tangentDot(v(0, k), 0, 1), 1e-3f)
+            assertEquals(1f, tangentDot(v(s.ringCount - 1, k), 28, 29), 1e-3f)
+        }
+
+        // triangles face outwards (needed for back-face culling and lighting)
+        for (ring in 0 until s.ringCount - 1) {
+            for (k in 0 until sides) {
+                val ia = v(ring, k)
+                val ib = v(ring, (k + 1) % sides)
+                val ic = v(ring + 1, k)
+                val pa = pos(m, ia, r)
+                val pb = pos(m, ib, r)
+                val pc = pos(m, ic, r)
+                val ux = pb[0] - pa[0]; val uy = pb[1] - pa[1]; val uz = pb[2] - pa[2]
+                val wx = pc[0] - pa[0]; val wy = pc[1] - pa[1]; val wz = pc[2] - pa[2]
+                val nx = uy * wz - uz * wy
+                val ny = uz * wx - ux * wz
+                val nz = ux * wy - uy * wx
+                val area = sqrt(nx * nx + ny * ny + nz * nz)
+                if (area < 1e-9f) continue // tip of a cap
+                val dot = nx * m[ia + 3] + ny * m[ia + 4] + nz * m[ia + 5]
+                assertTrue("triangle $ring/$k faces inwards", dot > 0f)
+            }
+        }
+    }
+
+    private fun pos(m: FloatArray, o: Int, r: Float) =
+        floatArrayOf(m[o] + m[o + 3] * r, m[o + 1] + m[o + 4] * r, m[o + 2] + m[o + 5] * r)
+
+    // ---------------- on screen ----------------
+
+    private fun onMain(block: () -> Unit) = InstrumentationRegistry.getInstrumentation().runOnMainSync(block)
+
+    private fun startAr(intent: Intent): ArActivity {
+        ctx.startActivity(intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        val end = SystemClock.uptimeMillis() + 60_000
+        while (SystemClock.uptimeMillis() < end) {
+            (showOverLock.resumed as? ArActivity)?.let { return it }
+            Thread.sleep(200)
+        }
+        error("AR screen did not open")
+    }
+
+    /** Phone held upright looking at the horizon, turned [yaw] degrees left and tilted [pitch] up. */
+    private fun pose(yaw: Float, pitch: Float = 0f): FloatArray {
+        // phone -> world (east, north, up): x -> east, y (top) -> up, z (screen) -> south
+        val base = floatArrayOf(1f, 0f, 0f, 0f, 0f, -1f, 0f, 1f, 0f)
+        val p = Math.toRadians(pitch.toDouble())
+        val tilt = floatArrayOf(
+            1f, 0f, 0f,
+            0f, cos(p).toFloat(), -sin(p).toFloat(),
+            0f, sin(p).toFloat(), cos(p).toFloat(),
+        )
+        val y = Math.toRadians(yaw.toDouble())
+        val turn = floatArrayOf(
+            cos(y).toFloat(), -sin(y).toFloat(), 0f,
+            sin(y).toFloat(), cos(y).toFloat(), 0f,
+            0f, 0f, 1f,
+        )
+        return mul(turn, mul(base, tilt))
+    }
+
+    private fun mul(a: FloatArray, b: FloatArray) = FloatArray(9) { i ->
+        val r = i / 3
+        val c = i % 3
+        a[r * 3] * b[c] + a[r * 3 + 1] * b[3 + c] + a[r * 3 + 2] * b[6 + c]
+    }
+
+    private fun ev(down: Long, t: Long, action: Int, pts: List<Pair<Float, Float>>): MotionEvent {
+        val props = Array(pts.size) {
+            MotionEvent.PointerProperties().apply {
+                id = it
+                toolType = MotionEvent.TOOL_TYPE_FINGER
+            }
+        }
+        val coords = Array(pts.size) {
+            MotionEvent.PointerCoords().apply {
+                x = pts[it].first
+                y = pts[it].second
+                pressure = 1f
+                size = 1f
+            }
+        }
+        return MotionEvent.obtain(down, t, action, pts.size, props, coords, 0, 0, 1f, 1f, 0, 0, InputDevice.SOURCE_TOUCHSCREEN, 0)
+    }
+
+    private fun drag(v: View, pts: List<Pair<Float, Float>>) = onMain {
+        val t = SystemClock.uptimeMillis()
+        v.dispatchTouchEvent(ev(t, t, MotionEvent.ACTION_DOWN, listOf(pts[0])))
+        pts.drop(1).forEachIndexed { i, p -> v.dispatchTouchEvent(ev(t, t + 8L * i, MotionEvent.ACTION_MOVE, listOf(p))) }
+        v.dispatchTouchEvent(ev(t, t + 999, MotionEvent.ACTION_UP, listOf(pts.last())))
+    }
+
+    /** Two fingers [gap] apart moving by (dx, dy) while their distance is multiplied by [zoom]. */
+    private fun twoFingers(v: View, cx: Float, cy: Float, dx: Float, dy: Float, zoom: Float = 1f) = onMain {
+        val gap = 220f
+        val t = SystemClock.uptimeMillis()
+        fun at(f: Float): List<Pair<Float, Float>> {
+            val g = gap * (1f + (zoom - 1f) * f) / 2f
+            val x = cx + dx * f
+            val y = cy + dy * f
+            return listOf(x - g to y, x + g to y)
+        }
+        v.dispatchTouchEvent(ev(t, t, MotionEvent.ACTION_DOWN, at(0f).take(1)))
+        v.dispatchTouchEvent(ev(t, t + 5, MotionEvent.ACTION_POINTER_DOWN or (1 shl MotionEvent.ACTION_POINTER_INDEX_SHIFT), at(0f)))
+        for (i in 1..20) v.dispatchTouchEvent(ev(t, t + 5 + 10L * i, MotionEvent.ACTION_MOVE, at(i / 20f)))
+        v.dispatchTouchEvent(ev(t, t + 300, MotionEvent.ACTION_POINTER_UP or (1 shl MotionEvent.ACTION_POINTER_INDEX_SHIFT), at(1f)))
+        v.dispatchTouchEvent(ev(t, t + 310, MotionEvent.ACTION_UP, at(1f).take(1)))
+    }
+
+    private fun wave(x0: Float, y0: Float, w: Float, amp: Float) =
+        (0..60).map { i -> (x0 + w * i / 60f) to (y0 + amp * sin(i / 60f * 6.28f * 1.5f)) }
+
+    private fun circle(cx: Float, cy: Float, r: Float) =
+        (0..72).map { i -> (cx + r * cos(i / 72f * 6.283f)) to (cy + r * sin(i / 72f * 6.283f)) }
+
+    private fun spiral(cx: Float, cy: Float, r: Float) =
+        (0..90).map { i ->
+            val a = i / 90f * 6.283f * 2.2f
+            val rr = r * (0.15f + 0.85f * i / 90f)
+            (cx + rr * cos(a)) to (cy + rr * sin(a))
+        }
+
+    private fun grab(e: com.yadnegar.notes.ar.DoodleEngine): Bitmap {
+        val latch = CountDownLatch(1)
+        var out: Bitmap? = null
+        onMain {
+            e.capture {
+                out = it
+                latch.countDown()
+            }
+        }
+        assertTrue("capture (${(e as? SensorEngine)?.frames} frames)", latch.await(120, TimeUnit.SECONDS))
+        return out!!
+    }
+
+    /** The screen's buttons and texts, drawn once on a transparent picture. */
+    private fun uiLayer(a: ArActivity): Bitmap {
+        val root = a.findViewById<View>(R.id.root)
+        val out = Bitmap.createBitmap(root.width, root.height, Bitmap.Config.ARGB_8888)
+        onMain {
+            val c = Canvas(out)
+            for (id in intArrayOf(R.id.topBar, R.id.sideTools, R.id.bottomPanel)) {
+                val v = a.findViewById<View>(id)
+                c.save()
+                c.translate(v.left.toFloat(), v.top.toFloat())
+                v.draw(c)
+                c.restore()
+            }
+        }
+        return out
+    }
+
+    /** The GL picture with the screen's buttons on top, like the user sees it. */
+    private fun withUi(gl: Bitmap, ui: Bitmap): Bitmap {
+        val out = gl.copy(Bitmap.Config.ARGB_8888, true)
+        Canvas(out).drawBitmap(ui, null, android.graphics.Rect(0, 0, out.width, out.height), null)
+        return out
+    }
+
+    private fun save(b: Bitmap, name: String) =
+        File(shots, "$name.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
+
+    /** Share of the picture that differs clearly from the empty camera view. */
+    private fun coverage(bg: Bitmap, b: Bitmap): Float {
+        var n = 0
+        var hit = 0
+        val step = 4
+        for (y in 0 until b.height step step) for (x in 0 until b.width step step) {
+            val p = b.getPixel(x, y)
+            val q = bg.getPixel(x, y)
+            val d = abs(Color.red(p) - Color.red(q)) + abs(Color.green(p) - Color.green(q)) + abs(Color.blue(p) - Color.blue(q))
+            if (d > 90) hit++
+            n++
+        }
+        return hit.toFloat() / n
+    }
+
+    private fun waitLines(e: SensorEngine, n: Int) {
+        val end = SystemClock.uptimeMillis() + 60_000
+        while (e.lineCount < n && SystemClock.uptimeMillis() < end) Thread.sleep(100)
+        assertEquals(n, e.lineCount)
+        Thread.sleep(600)
+    }
+
+    @Test
+    fun arDoodle_linesAreSolid3d_andStayVisibleFromTheSide() {
+        InstrumentationRegistry.getInstrumentation().uiAutomation
+            .grantRuntimePermission(ctx.packageName, Manifest.permission.CAMERA)
+        val note = repo.create("AR سه‌بعدی")
+        val a = startAr(Intent(ctx, ArActivity::class.java).putExtra(ArActivity.EXTRA_NOTE_ID, note.id))
+
+        // no ARCore on the emulator: the simple mode starts after the availability check
+        var e: SensorEngine? = null
+        val end = SystemClock.uptimeMillis() + 60_000
+        while (e == null && SystemClock.uptimeMillis() < end) {
+            e = a.engineForTest as? SensorEngine
+            Thread.sleep(200)
+        }
+        assertNotNull(e)
+        val engine = e!!
+        engine.fixedRotation = pose(0f)
+        // the emulator's camera takes a while to start
+        val camEnd = SystemClock.uptimeMillis() + 120_000
+        while (!engine.cameraLive && SystemClock.uptimeMillis() < camEnd) Thread.sleep(200)
+        assertTrue("camera picture", engine.cameraLive)
+        Thread.sleep(3000)
+
+        val touch = a.findViewById<View>(R.id.touchLayer)
+        val w = touch.width.toFloat()
+        val h = touch.height.toFloat()
+        // keep work inside the app process light while the camera runs (the emulator has a
+        // slow CPU): pictures are only shrunk here and analysed/saved after the camera closes
+        val pics = LinkedHashMap<String, Bitmap>()
+        fun snap(name: String) {
+            pics[name] = grab(engine)
+        }
+        snap("empty")
+
+        engine.style = DoodleStyle.NORMAL
+        engine.color = 0xFFFF3D3D.toInt()
+        drag(touch, circle(w * 0.36f, h * 0.36f, w * 0.18f))
+        waitLines(engine, 1)
+
+        engine.style = DoodleStyle.NEON
+        engine.color = 0xFF00E5FF.toInt()
+        drag(touch, wave(w * 0.12f, h * 0.58f, w * 0.76f, h * 0.05f))
+        waitLines(engine, 2)
+
+        engine.style = DoodleStyle.RAINBOW
+        drag(touch, spiral(w * 0.68f, h * 0.30f, w * 0.15f))
+        waitLines(engine, 3)
+
+        // a line drawn in depth: finger held still while the phone turns
+        engine.style = DoodleStyle.NORMAL
+        engine.color = 0xFFFFD54A.toInt()
+        val t = SystemClock.uptimeMillis()
+        val cx = w * 0.5f
+        val cy = h * 0.74f
+        onMain { touch.dispatchTouchEvent(ev(t, t, MotionEvent.ACTION_DOWN, listOf(cx to cy))) }
+        waitLines(engine, 4)
+        for (i in 1..24) {
+            engine.fixedRotation = pose(-i * 1.5f, i * 0.6f)
+            Thread.sleep(250)
+        }
+        onMain { touch.dispatchTouchEvent(ev(t, SystemClock.uptimeMillis(), MotionEvent.ACTION_UP, listOf(cx to cy))) }
+        Thread.sleep(800)
+        engine.fixedRotation = pose(-14f, 5f)
+        Thread.sleep(2500)
+        snap("ar3d_1_front")
+
+        // two fingers: turn the drawing to look at it from the side
+        twoFingers(touch, w * 0.5f, h * 0.5f, w * 0.42f, 0f)
+        Thread.sleep(2500)
+        snap("ar3d_2_side")
+
+        twoFingers(touch, w * 0.5f, h * 0.5f, -w * 0.2f, h * 0.22f)
+        Thread.sleep(2500)
+        snap("ar3d_3_tilted")
+
+        twoFingers(touch, w * 0.5f, h * 0.5f, 0f, 0f, zoom = 1.6f)
+        Thread.sleep(2500)
+        snap("ar3d_4_zoomed")
+        assertEquals(4, engine.lineCount) // two-finger gestures draw nothing
+        val ui = uiLayer(a)
+
+        onMain { a.findViewById<View>(R.id.btnUndo).performClick() }
+        val undoEnd = SystemClock.uptimeMillis() + 30_000
+        while (engine.lineCount != 3 && SystemClock.uptimeMillis() < undoEnd) Thread.sleep(100)
+        assertEquals(3, engine.lineCount)
+
+        onMain { a.findViewById<View>(R.id.shutter).performClick() }
+        val photoEnd = SystemClock.uptimeMillis() + 90_000
+        while (repo.images(note.id).isEmpty() && SystemClock.uptimeMillis() < photoEnd) Thread.sleep(200)
+        assertEquals(1, repo.images(note.id).size)
+        repo.imageFile(note.id, repo.images(note.id)[0]).copyTo(File(shots, "ar3d_5_photo.png"), true)
+        onMain { a.finish() }
+        Thread.sleep(3000)
+
+        // camera closed: now compare and save the pictures
+        val empty = pics.getValue("empty")
+        val frontCover = coverage(empty, pics.getValue("ar3d_1_front"))
+        val sideCover = coverage(empty, pics.getValue("ar3d_2_side"))
+        for ((name, b) in pics) if (name != "empty") save(withUi(b, ui), name)
+        // the lines are thick enough to see, and still visible when seen from the side
+        assertTrue("front coverage $frontCover", frontCover > 0.04f)
+        assertTrue("side coverage $sideCover vs $frontCover", sideCover > frontCover * 0.25f)
+    }
+}

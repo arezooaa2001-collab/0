@@ -17,6 +17,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.yadnegar.notes.ar.ArActivity
+import com.yadnegar.notes.ar.SensorEngine
 import com.yadnegar.notes.data.NoteRepository
 import com.yadnegar.notes.data.Writer
 import com.yadnegar.notes.draw.DrawingActivity
@@ -209,7 +210,10 @@ class ScreenshotTest {
             .grantRuntimePermission(ctx.packageName, Manifest.permission.CAMERA)
         val note = repo.create("سفر")
         val a = startAr(Intent(ctx, ArActivity::class.java).putExtra(ArActivity.EXTRA_NOTE_ID, note.id))
-        Thread.sleep(15_000) // no ARCore on the emulator -> simple mode after the availability check
+        // no ARCore on the emulator -> simple mode after the availability check; then the camera starts
+        val camEnd = SystemClock.uptimeMillis() + 120_000
+        while ((a.engineForTest as? SensorEngine)?.cameraLive != true && SystemClock.uptimeMillis() < camEnd) Thread.sleep(200)
+        Thread.sleep(2000)
         onMain {
             assertEquals(View.VISIBLE, a.findViewById<View>(R.id.modeChip).visibility)
             val touch = a.findViewById<View>(R.id.touchLayer)
