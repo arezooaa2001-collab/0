@@ -5,7 +5,17 @@ A third-person 3D maze shooter that runs in the browser (Three.js, no build step
 - You wake up in a dark, torch-lit labyrinth. Behind you is a table with a note: walk up to it and press **E** (or tap the button) and the explorer picks it up and reads it. The note is the game guide.
 - Pick up the light blaster from the crate in front of you, then clear the friendly, toy-like creatures in each level. When they are all gone the exit gate opens.
 - 400 levels across 16 environments (stone dungeon, ice cave, jungle temple, sand tunnels, crystal cavern, old mine, mushroom grove, coral palace, iron factory, volcanic pass, ancient library, autumn garden, hedge maze, candy castle, golden temple, star station), each pass with new colours, layouts and creature mixes. Every 10th level has a crowned boss.
-- Keyboard and mouse or touch controls. Progress is saved in the browser.
+- Four weapons that unlock as you progress: light blaster, spread gun (level 3), rapid laser (level 6) and a bubble launcher with splash damage (level 10). Switch with 1–4, the mouse wheel or the weapon button.
+- Dodge dash with a moment of invulnerability (Q or the dash button), critical hits, floating damage numbers, kill combos and a slow-motion finish on bosses.
+- Creatures drop coins and dead ends hide treasure chests. Spend coins in the workshop on upgrades (damage, fire rate, health, magazine, speed, dash, coin magnet, critical chance), outfits, and a helper drone that flies beside you and shoots.
+- Power-ups: heart, double-power star, shield bubble, speed bolt and triple shot.
+- Per-theme ambient particles (snow, embers, falling leaves, spores, bubbles…) and a 1–3 star rating for every level.
+- Keyboard and mouse or touch controls (with vibration on phones). Progress is saved in the browser.
 
 Run locally: `python3 -m http.server` in this folder and open `http://localhost:8000`.
 Three.js loads from the jsDelivr CDN, with `vendor/three.min.js` (MIT) as an offline fallback.
+
+## Offline builds
+
+- `python3 build/bundle.py` writes `../dist/dark-maze.html`, the whole game in one file (Three.js, fonts and scripts inlined).
+- `build/android/build_apk.sh` wraps that file in a full-screen WebView app and writes a signed `../dist/dark-maze.apk` (set `VERSION_CODE` / `VERSION_NAME` for updates; keep the same keystore so updates install over the old version).

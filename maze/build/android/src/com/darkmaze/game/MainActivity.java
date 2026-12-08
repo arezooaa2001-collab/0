@@ -23,6 +23,7 @@ public class MainActivity extends Activity {
         "(function(){var w=window.__game;if(!w)return 'exit';var s=w.G.state;" +
         "function $(i){return document.getElementById(i)}" +
         "function vis(i){var e=$(i);return e&&!e.classList.contains('hidden')}" +
+        "if(vis('shop')){$('shopBack').click();return 'ok'}" +
         "if(vis('levels')){$('lvBack').click();return 'ok'}" +
         "if(s==='read'){$('closePaperX').click();return 'ok'}" +
         "if(s==='play'){$('pauseBtn').click();return 'ok'}" +

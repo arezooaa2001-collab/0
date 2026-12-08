@@ -89,7 +89,23 @@ const Sound = {
   enemyShot() { this.tone(300, 0.18, 'sine', 0.06, 600); },
   win() { [523, 659, 784, 1046, 1318].forEach((f, i) => this.tone(f, 0.35, 'triangle', 0.12, 0, i * 0.11)); },
   door() { this.tone(196, 0.8, 'sine', 0.12, 392); this.tone(294, 0.8, 'sine', 0.08, 588, 0.15); },
-  lose() { [392, 330, 262].forEach((f, i) => this.tone(f, 0.35, 'triangle', 0.1, f * 0.9, i * 0.18)); }
+  lose() { [392, 330, 262].forEach((f, i) => this.tone(f, 0.35, 'triangle', 0.1, f * 0.9, i * 0.18)); },
+  coin() { const f = 1480 + Math.random() * 180; this.tone(f, 0.06, 'square', 0.03); this.tone(f * 1.34, 0.13, 'sine', 0.05, 0, 0.05); },
+  dash() { this.noise(0.24, 0.15, 500, 0.8, 'bandpass', 0, 3400); this.tone(220, 0.18, 'sine', 0.05, 520); },
+  boom() { this.noise(0.55, 0.26, 900, 0.7, 'lowpass', 0, 110); this.tone(120, 0.45, 'sine', 0.16, 42); [784, 1046].forEach((f, i) => this.tone(f, 0.22, 'triangle', 0.05, f * 1.5, 0.05 + i * 0.06)); },
+  chest() { this.noise(0.2, 0.12, 420, 2, 'bandpass', 0, 900); [523, 659, 784, 988, 1175, 1568].forEach((f, i) => this.tone(f, 0.28, 'triangle', 0.08, 0, 0.25 + i * 0.07)); },
+  swap() { this.noise(0.05, 0.1, 2200, 3, 'bandpass'); this.tone(660, 0.07, 'square', 0.04, 990, 0.05); },
+  spread() { this.noise(0.18, 0.17, 1700, 0.6, 'bandpass', 0, 380); this.tone(330, 0.15, 'square', 0.07, 110); this.tone(990, 0.08, 'sine', 0.05, 1980); },
+  laser() { this.tone(1900 + Math.random() * 200, 0.06, 'sawtooth', 0.03, 900); },
+  bubble() { this.tone(260, 0.22, 'sine', 0.13, 880); this.noise(0.12, 0.05, 1300, 2, 'bandpass'); },
+  crit() { this.tone(1760, 0.12, 'triangle', 0.08, 2637); this.tone(420, 0.09, 'triangle', 0.1, 260); },
+  combo(n) { const f = 523 * Math.pow(1.06, Math.min(n, 24)); this.tone(f, 0.16, 'triangle', 0.08, f * 1.5); },
+  buy() { [784, 1046, 1318, 1568].forEach((f, i) => this.tone(f, 0.16, 'square', 0.045, 0, i * 0.06)); },
+  shield() { this.tone(440, 0.35, 'sine', 0.09, 880); this.tone(660, 0.35, 'sine', 0.06, 1320, 0.06); },
+  block() { this.tone(980, 0.14, 'triangle', 0.09, 620); this.noise(0.08, 0.06, 3000, 2, 'bandpass'); },
+  slowmo() { this.tone(420, 1.4, 'sine', 0.12, 90); this.noise(1.2, 0.06, 2400, 0.6, 'bandpass', 0, 300); },
+  drone() { this.tone(1250, 0.06, 'square', 0.022, 1900); },
+  star(i) { this.tone(659 * Math.pow(1.26, i), 0.35, 'triangle', 0.11); this.tone(1318 * Math.pow(1.26, i), 0.25, 'sine', 0.05, 0, 0.04); }
 };
 
 // ---------------------------------------------------------------- procedural textures

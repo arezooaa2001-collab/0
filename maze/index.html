@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>هزارتوی تاریک</title>
-<meta name="claude:search" content="A third-person 3D maze shooter in Persian. You wake in a dark, torch-lit labyrinth, read a guide note from a table behind you, pick up a light blaster and clear friendly toy-like creatures (slimes, beetles, bees, robots and more) across 400 levels, each with its own environment. Works with keyboard and mouse or touch controls; looks like a cozy dungeon crawler with glowing torches.">
+<meta name="claude:search" content="A third-person 3D maze shooter in Persian. You wake in a dark, torch-lit labyrinth, read a guide note from a table behind you, pick up a light blaster and clear friendly toy-like creatures (slimes, beetles, bees, robots and more) across 400 levels, each with its own environment. Four unlockable weapons, a dodge dash, coins and treasure chests, a workshop of upgrades and outfits, a helper drone, power-ups and three-star ratings per level. Works with keyboard and mouse or touch controls; looks like a cozy dungeon crawler with glowing torches.">
 <meta name="theme-color" content="#120c08">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;600;800;900&family=Lalezar&display=swap" rel="stylesheet">
@@ -43,11 +43,13 @@ h2{font-size:clamp(30px,6vw,44px);color:#ffd9a0}
 .toggle[aria-pressed=true]{background:#2fc4b4;color:#06302b;font-weight:800}
 #levels .card{width:min(760px,100%)}
 #lvGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(52px,1fr));gap:8px;max-height:52vh;overflow:auto;padding:4px;margin:14px 0;direction:ltr}
-#lvGrid button{height:48px;border-radius:12px;background:rgba(255,236,200,.08);box-shadow:inset 0 0 0 1px var(--line);font-weight:800;font-size:15px}
+#lvGrid button{height:54px;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.1;border-radius:12px;background:rgba(255,236,200,.08);box-shadow:inset 0 0 0 1px var(--line);font-weight:800;font-size:15px}
 #lvGrid button.done{background:rgba(80,240,220,.16);color:#bffcf4}
 #lvGrid button.cur{background:linear-gradient(180deg,#ffbf63,#f0902e);color:#2a1406}
 #lvGrid button:disabled{opacity:.3;cursor:default}
 #lvGrid button.boss{box-shadow:inset 0 0 0 2px #ffd34a}
+#lvGrid button small{display:block;font-size:10px;line-height:1;margin-top:3px;color:#ffd36b;letter-spacing:1px;font-weight:400}
+#lvGrid button.cur small{color:#5a2a08}
 /* HUD */
 #hud{position:fixed;inset:0;pointer-events:none;z-index:5}
 .panel{background:var(--panel);border:1px solid var(--line);border-radius:16px;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
@@ -58,7 +60,33 @@ h2{font-size:clamp(30px,6vw,44px);color:#ffd9a0}
 .bar i{display:block;height:100%;width:100%;border-radius:99px;background:linear-gradient(90deg,#ff5a6a,#ff9a7a);transition:width .2s}
 .stats{display:flex;justify-content:space-between;gap:8px;font-size:14px;margin-top:6px;white-space:nowrap}
 .stats b{color:var(--teal)}
-#power{color:#9fd0ff}
+.coin{display:inline-block;width:.95em;height:.95em;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff3b0,#ffcf3a 45%,#c98a12);box-shadow:0 0 6px rgba(255,190,60,.6);vertical-align:-.12em}
+.stats .cn{display:inline-flex;align-items:center;gap:5px}.stats .cn b{color:#ffd36b}
+#coinTxt.bump{animation:bump .25s}@keyframes bump{50%{transform:scale(1.35)}}
+#buffs{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}#buffs:empty{display:none}
+#buffs span{font-size:12px;line-height:1.6;padding:0 8px;border-radius:99px;color:var(--c);box-shadow:inset 0 0 0 1px var(--c);background:rgba(0,0,0,.25)}
+#nums{position:absolute;inset:0;overflow:hidden}
+#nums i{position:absolute;left:0;top:0;font:900 19px Vazirmatn,sans-serif;color:#fff;text-shadow:0 2px 0 rgba(0,0,0,.65),0 0 8px rgba(0,0,0,.5);white-space:nowrap;will-change:transform,opacity}
+#nums i.crit{color:#ffe36b;font-size:27px}#nums i.splash{color:#ffbf7a}#nums i.drone{color:#fff0a8;font-size:15px}#nums i.heal{color:#7dff8a}#nums i.block{color:#8fd8ff;font-size:16px}
+#combo{position:absolute;right:max(16px,env(safe-area-inset-right));top:46%;transform:translateY(-50%);text-align:center;opacity:0;transition:opacity .35s}
+#combo.show{opacity:1}
+#combo b{display:block;font-family:Lalezar,sans-serif;font-weight:400;font-size:46px;line-height:1;color:#ffd36b;text-shadow:0 0 18px rgba(255,170,60,.7),0 3px 0 #5a2a08}
+#combo span{font-size:14px;color:var(--ink);text-shadow:0 1px 4px #000}
+#combo.pop b{animation:cpop .28s ease-out}@keyframes cpop{from{transform:scale(1.7)}}
+#shout{position:absolute;left:0;right:0;top:20%;text-align:center;font-family:Lalezar,sans-serif;font-size:clamp(40px,8vw,74px);line-height:1;color:#ffd36b;text-shadow:0 0 30px rgba(255,150,50,.7),0 4px 0 #5a2a08;opacity:0;transform:scale(.5);transition:opacity .25s,transform .3s cubic-bezier(.2,1.6,.4,1)}
+#shout.show{opacity:1;transform:scale(1)}
+#wpnPop{position:absolute;left:50%;top:calc(50% + 48px);transform:translateX(-50%);font-weight:800;font-size:15px;color:#fff;text-shadow:0 1px 6px #000;opacity:0;transition:opacity .3s;white-space:nowrap}
+#wpnPop.show{opacity:1}
+#flash{position:absolute;inset:0;background:#fff8e0;opacity:0}
+#skills{position:absolute;left:12px;bottom:max(12px,env(safe-area-inset-bottom));display:flex;gap:6px;padding:6px;direction:ltr}
+#skills .slot{position:relative;width:60px;height:60px;border-radius:12px;background:rgba(255,236,200,.06);display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:12px;color:var(--dim);overflow:hidden;pointer-events:auto}
+#skills .slot kbd{position:absolute;top:2px;left:5px;font-size:10px;background:none;padding:0;color:var(--dim)}
+#skills .slot i{width:20px;height:20px;border-radius:50%;margin:6px 0 3px;background:var(--c);box-shadow:0 0 10px var(--c)}
+#skills .slot.on{background:rgba(80,240,220,.16);box-shadow:inset 0 0 0 2px var(--teal);color:#fff}
+#skills .slot.locked{opacity:.3}
+#skills .slot .cd{position:absolute;inset:0;background:rgba(0,0,0,.6);transform-origin:bottom;transform:scaleY(var(--cd,0))}
+#skills .dash{margin-left:8px}#skills .dash i{background:#ffae4a;box-shadow:0 0 10px #ffae4a;border-radius:4px;transform:rotate(45deg) scale(.8)}
+body.touch #skills{display:none}
 #mapWrap{position:absolute;top:max(12px,env(safe-area-inset-top));left:12px;padding:6px;display:flex;flex-direction:column;gap:6px;align-items:center}
 #map{width:132px;height:132px;display:block;border-radius:10px}
 #pauseBtn{pointer-events:auto;width:132px;min-height:40px;border-radius:10px;background:rgba(255,236,200,.08);font-size:14px}
@@ -87,6 +115,8 @@ h2{font-size:clamp(30px,6vw,44px);color:#ffd9a0}
 #reloadBtn{right:max(132px,calc(env(safe-area-inset-right) + 110px));bottom:max(40px,env(safe-area-inset-bottom));width:62px;height:62px;font-size:12px}
 #runBtn{right:max(40px,calc(env(safe-area-inset-right) + 18px));bottom:max(140px,calc(env(safe-area-inset-bottom) + 130px));width:62px;height:62px;font-size:12px}
 #runBtn.on{background:rgba(255,174,74,.6)}
+#dashBtn{right:max(121px,calc(env(safe-area-inset-right) + 99px));bottom:max(119px,calc(env(safe-area-inset-bottom) + 99px));width:58px;height:58px;font-size:12px;background:conic-gradient(rgba(255,174,74,.45) calc(var(--r,1)*360deg),rgba(0,0,0,.4) 0)}
+#wpnBtn{right:max(123px,calc(env(safe-area-inset-right) + 101px));bottom:max(201px,calc(env(safe-area-inset-bottom) + 181px));width:54px;height:54px;font-size:11px;line-height:1.25;text-align:center;background:radial-gradient(circle at 40% 35%,var(--wc,rgba(127,247,234,.5)),rgba(0,0,0,.25))}
 #joy{position:absolute;width:120px;height:120px;margin:-60px 0 0 -60px;border-radius:50%;box-shadow:inset 0 0 0 2px rgba(255,236,200,.35);background:rgba(255,236,200,.07);display:none}
 #joy i{position:absolute;left:50%;top:50%;width:52px;height:52px;margin:-26px 0 0 -26px;border-radius:50%;background:rgba(255,236,200,.45)}
 #joyHint{position:absolute;left:max(30px,env(safe-area-inset-left));bottom:max(40px,env(safe-area-inset-bottom));width:110px;height:110px;border-radius:50%;box-shadow:inset 0 0 0 2px rgba(255,236,200,.18);display:grid;place-items:center;font-size:12px;color:rgba(255,236,200,.5)}
@@ -106,7 +136,30 @@ h2{font-size:clamp(30px,6vw,44px);color:#ffd9a0}
 .paper .btn{display:block;margin:0 auto}
 .paper .x{position:sticky;top:-10px;float:left;margin:-8px -8px 0 0;width:44px;height:44px;border-radius:50%;background:#3a2412;color:#efe0b9;font-size:22px;line-height:44px;z-index:2}
 kbd{font:700 13px Vazirmatn,sans-serif;background:rgba(58,36,18,.12);border-radius:5px;padding:0 6px;white-space:nowrap}
-.statgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:16px 0 22px}
+.statgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:12px 0 20px}
+.stars{display:flex;justify-content:center;gap:12px;margin:2px 0 4px}
+.stars i{width:48px;height:48px;clip-path:polygon(50% 0,61% 35%,98% 35%,68% 57%,79% 91%,50% 70%,21% 91%,32% 57%,2% 35%,39% 35%);background:rgba(255,255,255,.12);transition:background .3s,transform .35s cubic-bezier(.2,1.8,.4,1)}
+.stars i.on{background:linear-gradient(180deg,#fff0a0,#ffb02a);transform:scale(1.18)}
+.starNote{font-size:13px;color:var(--dim);margin:0}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.mstat{display:flex;justify-content:center;gap:16px;margin:-12px 0 18px;color:var(--ink);font-weight:700}
+.mstat span{display:inline-flex;align-items:center;gap:6px}
+.mstat .st{color:#ffd36b}
+#shop .card{width:min(760px,100%)}
+.coinbig{display:inline-flex;align-items:center;gap:8px;font-size:22px;font-weight:900;color:#ffd36b;padding:4px 18px;border-radius:99px;background:rgba(255,207,58,.1);margin-bottom:12px}
+.tabs{display:flex;gap:8px;justify-content:center;margin-bottom:12px}
+.tabs button{min-height:42px;padding:6px 20px;border-radius:99px;background:rgba(255,236,200,.06);box-shadow:inset 0 0 0 1px var(--line);font-weight:700}
+.tabs button[aria-pressed=true]{background:#2fc4b4;color:#06302b}
+.shopgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(205px,1fr));gap:10px;max-height:max(150px,min(46vh,calc(100vh - 330px)));overflow:auto;padding:2px;margin-bottom:14px;text-align:start}
+.item{background:rgba(255,236,200,.06);border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:7px}
+.item.sel{box-shadow:inset 0 0 0 2px var(--teal)}
+.item b{font-size:16px;color:#ffd9a0}
+.item p{margin:0;font-size:13px;color:var(--dim);line-height:1.5;flex:1}
+.pips{display:flex;gap:4px}.pips i{flex:1;max-width:22px;height:6px;border-radius:3px;background:rgba(255,255,255,.12)}.pips i.on{background:var(--teal)}
+.buy{min-height:42px;border-radius:10px;background:linear-gradient(180deg,#ffd76b,#f0a82e);color:#2a1406;font-weight:800;font-size:14px;display:flex;align-items:center;justify-content:center;gap:6px}
+.buy:disabled{background:rgba(255,236,200,.08);color:var(--dim);cursor:default}
+.buy.poor{background:rgba(255,236,200,.08);color:#ffb08a}
+.swatch{height:36px;border-radius:10px;display:flex;overflow:hidden}.swatch i{flex:1}
 .statgrid div{background:rgba(255,236,200,.06);border-radius:14px;padding:10px 6px}
 .statgrid b{display:block;font-size:24px;color:var(--teal)}
 .statgrid span{font-size:13px;color:var(--dim)}
@@ -114,7 +167,9 @@ kbd{font:700 13px Vazirmatn,sans-serif;background:rgba(58,36,18,.12);border-radi
 #loading p{color:var(--dim)}
 .flame{width:40px;height:56px;margin:0 auto 14px;border-radius:50% 50% 45% 45%/60% 60% 40% 40%;background:radial-gradient(circle at 50% 70%,#fff3c0,#ffae4a 45%,rgba(255,100,30,0) 72%);animation:flick .18s infinite alternate}
 @keyframes flick{to{transform:scale(1.06,.94) translateY(2px)}}
-@media (max-width:600px){#info{width:min(210px,52vw);padding:8px 10px}#lvName{font-size:18px}#map{width:104px;height:104px}#pauseBtn{width:104px}.statgrid b{font-size:20px}}
+@media (max-width:600px){.statgrid b{font-size:18px}.stars i{width:40px;height:40px}#info{width:min(210px,52vw);padding:8px 10px}#lvName{font-size:18px}#map{width:104px;height:104px}#pauseBtn{width:104px}.statgrid b{font-size:20px}}
+@media (max-height:500px){#wpnBtn{right:max(205px,calc(env(safe-area-inset-right) + 183px));bottom:max(36px,env(safe-area-inset-bottom))}}
+@media (max-height:620px){#shop .sub{display:none}#shop h2{margin-bottom:4px}.shopgrid{max-height:max(150px,calc(100vh - 270px))}#shop .card{padding:16px 18px}}
 @media (prefers-reduced-motion:reduce){#prompt,.flame,.paper{animation:none}}
 </style>
 </head>
@@ -126,13 +181,18 @@ kbd{font:700 13px Vazirmatn,sans-serif;background:rgba(58,36,18,.12);border-radi
     <div id="lvName">مرحله ۱</div>
     <div id="lvTheme"></div>
     <div class="bar" aria-label="جان"><i id="hpBar"></i></div>
-    <div class="stats"><span>جان <b id="hpTxt">۱۰۰</b></span><span>خشاب <b id="ammo">—</b></span></div>
-    <div class="stats"><span>موجودات <b id="left">۰</b></span><span id="power"></span></div>
+    <div class="stats"><span>جان <b id="hpTxt">۱۰۰</b></span><span><span id="wName">خشاب</span> <b id="ammo">—</b></span></div>
+    <div class="stats"><span>موجودات <b id="left">۰</b></span><span class="cn"><i class="coin"></i><b id="coinTxt">۰</b></span></div>
+    <div id="buffs"></div>
   </div>
   <div id="mapWrap" class="panel"><canvas id="map" width="264" height="264"></canvas><button id="pauseBtn">توقف</button></div>
   <div id="boss" class="panel hidden"><span id="bossName"></span><div class="bar"><i id="bossBar"></i></div></div>
   <div id="cross"></div><div id="reload"></div>
-  <div id="hurt"></div>
+  <div id="nums"></div>
+  <div id="hurt"></div><div id="flash"></div>
+  <div id="combo"><b id="comboN"></b><span>کمبو</span></div>
+  <div id="shout"></div><div id="wpnPop"></div>
+  <div id="skills" class="panel"></div>
   <div id="toast" class="panel"></div>
   <div id="banner"><b id="bannerT"></b><span id="bannerS"></span></div>
   <button id="prompt" class="hidden"></button>
@@ -141,6 +201,8 @@ kbd{font:700 13px Vazirmatn,sans-serif;background:rgba(58,36,18,.12);border-radi
 <div id="touch" class="hidden">
   <div id="joyHint">حرکت</div><div id="joy"><i></i></div>
   <button class="tbtn" id="runBtn">دویدن</button>
+  <button class="tbtn" id="dashBtn">جاخالی</button>
+  <button class="tbtn" id="wpnBtn">سلاح</button>
   <button class="tbtn" id="reloadBtn">خشاب</button>
   <button class="tbtn" id="fireBtn">شلیک</button>
 </div>
@@ -149,11 +211,13 @@ kbd{font:700 13px Vazirmatn,sans-serif;background:rgba(58,36,18,.12);border-radi
   <div class="card">
     <h1>هزارتوی تاریک</h1>
     <p class="sub">مشعل‌ها راه را روشن می‌کنند. ۴۰۰ مرحله، هر کدام دنیایی تازه.</p>
+    <p class="mstat"><span><i class="coin"></i><b id="mCoins">۰</b></span><span><b class="st">★</b><b id="mStars">۰</b></span></p>
     <div class="col">
       <button class="btn" id="playBtn">شروع بازی</button>
-      <button class="btn alt" id="lvBtn">انتخاب مرحله</button>
+      <div class="row2"><button class="btn alt" id="lvBtn">انتخاب مرحله</button><button class="btn alt" id="shopBtn">کارگاه</button></div>
       <div class="settings">
         <label>صدا <button class="toggle" id="sndBtn" aria-pressed="true">روشن</button></label>
+        <label>لرزش گوشی <button class="toggle" id="vibBtn" aria-pressed="true">روشن</button></label>
         <label>حساسیت نگاه <input type="range" id="sens" min="0.4" max="2.2" step="0.1" value="1"></label>
         <label>کیفیت تصویر <select id="quality"><option value="high">بالا</option><option value="low">سبک (برای گوشی)</option></select></label>
       </div>
@@ -182,14 +246,27 @@ kbd{font:700 13px Vazirmatn,sans-serif;background:rgba(58,36,18,.12);border-radi
   </div>
 </div>
 
+<div id="shop" class="overlay hidden">
+  <div class="card">
+    <h2>کارگاه</h2>
+    <p class="sub">با سکه‌هایی که از موجودات و صندوق‌ها جمع می‌کنی، تجهیزاتت را بهتر کن.</p>
+    <div class="coinbig"><i class="coin"></i><b id="shopCoins">۰</b></div>
+    <div class="tabs"><button id="tabUp" aria-pressed="true">ارتقاها</button><button id="tabOut" aria-pressed="false">لباس‌ها</button></div>
+    <div id="shopList" class="shopgrid"></div>
+    <button class="btn alt" id="shopBack">بازگشت</button>
+  </div>
+</div>
+
 <div id="paperView" class="overlay hidden"><div class="paper" id="paperBody"></div></div>
 
 <div id="done" class="overlay hidden">
   <div class="card">
     <h2 id="doneT">مرحله کامل شد!</h2>
     <p class="sub" id="doneS"></p>
-    <div class="statgrid"><div><b id="dTime">—</b><span>زمان</span></div><div><b id="dKills">—</b><span>موجود</span></div><div><b id="dScore">—</b><span>امتیاز</span></div></div>
-    <div class="col"><button class="btn teal" id="nextBtn">مرحلهٔ بعد</button><button class="btn alt" id="doneMenu">منوی اصلی</button></div>
+    <div class="stars" id="dStars"><i></i><i></i><i></i></div>
+    <p class="starNote" id="dStarNote"></p>
+    <div class="statgrid"><div><b id="dTime">—</b><span>زمان</span></div><div><b id="dKills">—</b><span>موجود</span></div><div><b id="dScore">—</b><span>امتیاز</span></div><div><b id="dCoins">—</b><span>سکه</span></div></div>
+    <div class="col"><button class="btn teal" id="nextBtn">مرحلهٔ بعد</button><div class="row2"><button class="btn alt" id="doneShop">کارگاه</button><button class="btn alt" id="doneMenu">منوی اصلی</button></div></div>
   </div>
 </div>
 
@@ -197,7 +274,7 @@ kbd{font:700 13px Vazirmatn,sans-serif;background:rgba(58,36,18,.12);border-radi
   <div class="card">
     <h2>از هوش رفتی!</h2>
     <p class="sub">موجودات بازیگوش این بار برنده شدند. نفس عمیقی بکش و دوباره امتحان کن.</p>
-    <div class="col"><button class="btn" id="retryBtn">دوباره امتحان کن</button><button class="btn alt" id="koMenu">منوی اصلی</button></div>
+    <div class="col"><button class="btn" id="retryBtn">دوباره امتحان کن</button><div class="row2"><button class="btn alt" id="koShop">کارگاه</button><button class="btn alt" id="koMenu">منوی اصلی</button></div></div>
   </div>
 </div>
 
@@ -210,6 +287,7 @@ kbd{font:700 13px Vazirmatn,sans-serif;background:rgba(58,36,18,.12);border-radi
 <script src="js/world.js"></script>
 <script src="js/hero.js"></script>
 <script src="js/creatures.js"></script>
+<script src="js/extras.js"></script>
 <script src="js/game.js"></script>
 </body>
 </html>

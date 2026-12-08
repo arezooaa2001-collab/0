@@ -4,10 +4,18 @@
 const $ = id => document.getElementById(id);
 const isTouch = matchMedia('(pointer: coarse)').matches;
 const SAVE_KEY = 'darkMaze.save.v1';
-let save = { max: 1, sound: true, sens: 1, quality: isTouch ? 'low' : 'high', best: {} };
+let save = { max: 1, sound: true, sens: 1, quality: isTouch ? 'low' : 'high', best: {}, coins: 0, up: {}, outfit: 'teal', owned: ['teal'], stars: {}, vib: true, wpn: 0 };
 try { const s = JSON.parse(localStorage.getItem(SAVE_KEY)); if (s && typeof s === 'object') save = Object.assign(save, s); } catch (e) { }
 const store = () => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) { } };
-save.max = clamp(save.max | 0 || 1, 1, MAX_LEVEL);
+save.max = clamp(save.max | 0 || 1, 1, MAX_LEVEL); save.coins = Math.max(0, save.coins | 0);
+for (const k of ['up', 'stars', 'best']) if (!save[k] || typeof save[k] !== 'object') save[k] = {};
+if (!Array.isArray(save.owned)) save.owned = ['teal'];
+if (isTouch) document.body.classList.add('touch');
+const up = id => save.up[id] | 0;
+const buzz = ms => { if (save.vib && navigator.vibrate) try { navigator.vibrate(ms); } catch (e) { } };
+const weaponOpen = i => hero.hasGun && WEAPONS[i].unlock <= Math.max(G.L, save.max);
+const magOf = w => Math.round(w.mag * (1 + 0.2 * up('mag')));
+const dashCdOf = () => 1.7 * (1 - 0.14 * up('dash')) * (G.boots > 0 ? 0.5 : 1);
 
 // ------------------------------------------------------------------ renderer
 const canvas = $('c');
@@ -17,13 +25,13 @@ catch (e) { $('loadTxt').textContent = 'مرورگر تو از WebGL پشتیب�
 renderer.outputEncoding = THREE.sRGBEncoding; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.0;
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(62, 1, 0.08, 500);
-let flameScale = 600;
+let flameScale = 600, baseFov = 62;
 function resize() {
   const w = innerWidth, h = innerHeight; renderer.setPixelRatio(Math.min(devicePixelRatio || 1, save.quality === 'high' ? 1.75 : 1.25)); renderer.setSize(w, h, false);
-  camera.aspect = w / h; camera.fov = w < h ? 74 : 62; camera.updateProjectionMatrix();
+  camera.aspect = w / h; camera.fov = baseFov = w < h ? 74 : 62; camera.updateProjectionMatrix();
   flameScale = h * renderer.getPixelRatio() / (2 * Math.tan(camera.fov * Math.PI / 360));
   if (World.flamePts) { World.flamePts.uni.scale.value = flameScale; World.tableFlames.uni.scale.value = flameScale; }
-  sparkles.uni.scale.value = flameScale;
+  sparkles.uni.scale.value = flameScale; weather.setScale(flameScale);
 }
 
 // ------------------------------------------------------------------ actors
@@ -37,12 +45,32 @@ const glowGeo = new THREE.CylinderGeometry(0.1, 0.1, 1.2, 6); glowGeo.rotateX(Ma
 const boltMat = [new THREE.MeshBasicMaterial({ color: '#9ffcff', toneMapped: false }), new THREE.MeshBasicMaterial({ color: '#ffe68a', toneMapped: false })];
 const glowMat = [new THREE.MeshBasicMaterial({ color: '#4ff0ff', transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false }), new THREE.MeshBasicMaterial({ color: '#ffc04a', transparent: true, opacity: 0.4, blending: THREE.AdditiveBlending, depthWrite: false })];
 const koStars = new THREE.Group(); for (let i = 0; i < 3; i++) { const s = new THREE.Mesh(new THREE.OctahedronGeometry(0.07), new THREE.MeshBasicMaterial({ color: '#ffe36b', toneMapped: false })); koStars.add(s); } koStars.visible = false; scene.add(koStars);
-const bolts = [], pickups = [];
+const bolts = [], pickups = [], chests = [], booms = [];
+const gunParts = buildWeaponParts(gunMesh);
+const coins = new Coins(scene), nums = new FloatNums($('nums'), camera), weather = new Weather(scene);
+const drone = buildDrone(); drone.g.visible = false; scene.add(drone.g);
+const shieldFx = buildShieldBubble(); shieldFx.visible = false; scene.add(shieldFx);
+const UP = new V3(0, 1, 0);
+// projectile looks per weapon (cached), gold while the double-power star is active
+const LOOKS = {};
+function boltLook(id, power) {
+  const k = id + (power ? '*' : ''); if (LOOKS[k]) return LOOKS[k];
+  const w = id === 'drone' ? DRONE_SHOT : WEAPONS.find(x => x.id === id), col = power ? '#ffe68a' : w.col, gl = power ? '#ffc04a' : w.glow;
+  const cyl = (r, l) => { const g = new THREE.CylinderGeometry(r, r, l, 6); g.rotateX(Math.PI / 2); return g; };
+  const shapes = { blaster: [boltGeo, glowGeo], drone: [cyl(0.022, 0.5), cyl(0.065, 0.7)], laser: [cyl(0.016, 1.5), cyl(0.05, 1.7)],
+    spread: [(() => { const g = new THREE.SphereGeometry(0.055, 8, 6); g.scale(1, 1, 2.4); return g; })(), new THREE.SphereGeometry(0.14, 8, 6)],
+    bubble: [new THREE.SphereGeometry(0.17, 16, 12), new THREE.SphereGeometry(0.3, 12, 8)] }[id];
+  const core = id === 'bubble' ? new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.7, toneMapped: false }) : new THREE.MeshBasicMaterial({ color: col, toneMapped: false });
+  return (LOOKS[k] = { geo: shapes[0], ggeo: shapes[1], mat: core, gmat: new THREE.MeshBasicMaterial({ color: gl, transparent: true, opacity: id === 'bubble' ? 0.3 : 0.38, blending: THREE.AdditiveBlending, depthWrite: false }) });
+}
+const boomGeo = new THREE.RingGeometry(0.85, 1, 40); boomGeo.rotateX(-Math.PI / 2);
 
 // ------------------------------------------------------------------ state
 const G = { state: 'loading', L: 1, cfg: null, hp: 100, maxHp: 100, ammo: 16, mag: 16, reloadT: 0, fireCd: 0, power: 0, kills: 0, score: 0, time: 0, inv: 0,
   firing: false, aimHold: 0, explored: null, flow: null, flowT: 0, exitOpen: false, exitFlow: null, camYaw: 0, camPitch: -0.1, cine: null, cineW: 0, cineLast: null,
-  auto: null, introT: 0, shake: 0, interact: null, camDist: 3.1, hintT: 0, run: false, readShown: false, mapT: 0, exitWarnT: 0 };
+  auto: null, introT: 0, shake: 0, interact: null, camDist: 3.1, hintT: 0, run: false, readShown: false, mapT: 0, exitWarnT: 0,
+  wi: 0, ammoW: [], coinsGot: 0, combo: 0, comboT: 0, dashT: 0, dashCd: 0, dashV: new V3(), shield: 0, boots: 0, triple: 0, slow: 0, hitStop: 0, fovKick: 0,
+  dmgTaken: 0, droneCd: 1, droneT: null, droneScan: 0, wheelT: 0, newWeapon: null, flash: 0 };
 let time = 0, last = performance.now();
 const keys = {};
 const playing = () => G.state === 'play';
@@ -51,8 +79,11 @@ const playing = () => G.state === 'play';
 let toastTimer = 0;
 function toast(msg, sec) { const t = $('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), (sec || 3.5) * 1000); }
 function banner(a, b) { $('bannerT').textContent = a; $('bannerS').textContent = b; $('banner').classList.add('show'); setTimeout(() => $('banner').classList.remove('show'), 2600); }
-const overlays = ['menu', 'levels', 'pause', 'paperView', 'done', 'ko', 'loading'];
-function show(id) { for (const o of overlays) $(o).classList.toggle('hidden', o !== id); const inGame = !['menu', 'levels', 'loading'].includes(id || '') && G.state !== 'menu';
+let shoutTimer = 0, popTimer = 0;
+function shout(msg) { const s = $('shout'); s.textContent = msg; s.classList.add('show'); clearTimeout(shoutTimer); shoutTimer = setTimeout(() => s.classList.remove('show'), 1300); }
+function weaponPop(msg) { const s = $('wpnPop'); s.textContent = msg; s.classList.add('show'); clearTimeout(popTimer); popTimer = setTimeout(() => s.classList.remove('show'), 1100); }
+const overlays = ['menu', 'levels', 'pause', 'paperView', 'done', 'ko', 'loading', 'shop'];
+function show(id) { for (const o of overlays) $(o).classList.toggle('hidden', o !== id); const inGame = !['menu', 'levels', 'loading', 'shop'].includes(id || '') && G.state !== 'menu';
   $('hud').classList.toggle('hidden', !inGame); $('touch').classList.toggle('hidden', !(isTouch && inGame && !id)); }
 function lock() { if (isTouch) return; try { const p = canvas.requestPointerLock && canvas.requestPointerLock(); if (p && p.catch) p.catch(() => { }); } catch (e) { } }
 function unlock() { try { if (document.pointerLockElement) document.exitPointerLock(); } catch (e) { } }
@@ -71,16 +102,21 @@ function paperHTML(cfg) {
     <li>در تونل‌ها موجودات کوچک و بازیگوشی زندگی می‌کنند. هر بار که به آن‌ها شلیک کنی، در پایان به جرقه‌های رنگی تبدیل می‌شوند.</li>
     <li>بعضی موجودات از دور گلوله‌های نرم پرتاب می‌کنند؛ جا خالی بده!</li>
     <li>وقتی همهٔ موجودات یک مرحله شکست بخورند، دروازهٔ خروج روشن می‌شود. خودت را به آن برسان.</li>
-    <li>قلب‌های قرمز جانت را پر می‌کنند و ستاره‌های طلایی تا چند ثانیه قدرت تفنگت را دو برابر می‌کنند.</li>
-    <li>نقشهٔ کوچک گوشهٔ صفحه راه‌هایی را که رفته‌ای نشان می‌دهد. وقتی دروازه باز شود، مسیرش روی نقشه پیدا می‌شود.</li>
+    <li>جایزه‌ها: <b>قلب</b> جانت را پر می‌کند، <b>ستاره</b> قدرت شلیک را دو برابر می‌کند، <b>سپر آبی</b> از تو محافظت می‌کند، <b>صاعقهٔ سبز</b> سریع‌ترت می‌کند و <b>سه گوی بنفش</b> هر شلیک را سه‌تایی می‌کند.</li>
+    <li>با پیشرفت در مرحله‌ها سلاح‌های تازه باز می‌شوند: تفنگ پخشی (مرحلهٔ ${fa(3)})، لیزر رگباری (مرحلهٔ ${fa(6)}) و حباب‌انداز با انفجار حبابی (مرحلهٔ ${fa(10)}).</li>
+    <li>موجودات بعد از شکست سکه جا می‌گذارند. در بن‌بست‌ها هم <b>صندوق گنج</b> پیدا می‌شود. با سکه‌ها در <b>کارگاه</b> تفنگ و لباست را ارتقا بده یا یک <b>دستیار پرنده</b> بخر.</li>
+    <li>با <b>جاخالی</b> یک لحظه سریع می‌پری و هیچ ضربه‌ای به تو نمی‌خورد. پشت سر هم شکست دادن موجودات <b>کمبو</b> می‌سازد و امتیاز بیشتری دارد.</li>
+    <li>نقشهٔ کوچک گوشهٔ صفحه راه‌هایی را که رفته‌ای نشان می‌دهد. وقتی دروازه باز شود، مسیرش روی نقشه پیدا می‌شود. هر مرحله تا سه ستاره دارد: تمام کردن، آسیب کم و سرعت.</li>
   </ol>
   <table><tr><th>کار</th><th>${k ? 'گوشی و تبلت' : 'کیبورد و موس'}</th></tr>
   <tr><td>حرکت</td><td>${k ? 'جوی‌استیک سمت چپ صفحه' : '<kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> یا کلیدهای جهت'}</td></tr>
   <tr><td>نگاه کردن</td><td>${k ? 'کشیدن انگشت در سمت راست صفحه' : 'حرکت موس'}</td></tr>
   <tr><td>شلیک</td><td>${k ? 'دکمهٔ شلیک (می‌توانی همزمان بکشی و نشانه بگیری)' : 'کلیک چپ یا <kbd>Space</kbd>'}</td></tr>
   <tr><td>دویدن</td><td>${k ? 'دکمهٔ دویدن یا هل دادن کامل جوی‌استیک' : '<kbd>Shift</kbd>'}</td></tr>
+  <tr><td>جاخالی</td><td>${k ? 'دکمهٔ جاخالی' : '<kbd>Q</kbd>'}</td></tr>
+  <tr><td>عوض کردن سلاح</td><td>${k ? 'دکمهٔ سلاح' : '<kbd>1</kbd> تا <kbd>4</kbd> یا چرخ موس'}</td></tr>
   <tr><td>پر کردن خشاب</td><td>${k ? 'دکمهٔ خشاب' : '<kbd>R</kbd>'}</td></tr>
-  <tr><td>برداشتن و خواندن</td><td>${k ? 'دکمهٔ روشن پایین صفحه' : '<kbd>E</kbd>'}</td></tr>
+  <tr><td>برداشتن، خواندن، باز کردن صندوق</td><td>${k ? 'دکمهٔ روشن پایین صفحه' : '<kbd>E</kbd>'}</td></tr>
   <tr><td>توقف</td><td>${k ? 'دکمهٔ توقف کنار نقشه' : '<kbd>Esc</kbd> یا <kbd>P</kbd>'}</td></tr></table>
   <p>${fa(MAX_LEVEL)} مرحله پیش رو داری. هر مرحله محیط و موجودات خودش را دارد و کمی سخت‌تر از قبلی است. موفق باشی!</p>
   <p class="sign">نگهبان پیر هزارتو</p>
@@ -92,15 +128,55 @@ function spawnPickups(cfg) {
   const rng = mulberry32(cfg.seed + 5), W = World.W, d = World.spawnDist, tiles = [];
   for (let j = 0; j < W; j++) for (let i = 0; i < W; i++) if (d[j * W + i] >= 3) tiles.push([i, j]);
   R.shuffle(rng, tiles);
-  const nStar = 1 + Math.floor(cfg.n / 5);
-  tiles.slice(0, cfg.hearts + nStar).forEach(([i, j], k) => addPickup(k < cfg.hearts ? 'heart' : 'star', new V3(i * T + R.range(rng, -1, 1), 0, j * T + R.range(rng, -1, 1))));
+  const nStar = 1 + Math.floor(cfg.n / 5), nPow = 1 + Math.floor(cfg.n / 6), kinds = [];
+  for (let k = 0; k < cfg.hearts; k++) kinds.push('heart');
+  for (let k = 0; k < nStar; k++) kinds.push('star');
+  for (let k = 0; k < nPow; k++) kinds.push(R.pick(rng, ['shield', 'boots', 'triple']));
+  tiles.slice(0, kinds.length).forEach(([i, j], k) => addPickup(kinds[k], new V3(i * T + R.range(rng, -1, 1), 0, j * T + R.range(rng, -1, 1))));
 }
-const heartShape = (() => { const s = new THREE.Shape(); s.moveTo(0, -0.25); s.bezierCurveTo(-0.05, -0.15, -0.3, -0.05, -0.3, 0.1); s.bezierCurveTo(-0.3, 0.28, -0.08, 0.32, 0, 0.18); s.bezierCurveTo(0.08, 0.32, 0.3, 0.28, 0.3, 0.1); s.bezierCurveTo(0.3, -0.05, 0.05, -0.15, 0, -0.25); return s; })();
-const starShape = (() => { const s = new THREE.Shape(); for (let i = 0; i < 10; i++) { const r = i % 2 ? 0.13 : 0.3, a = i / 10 * Math.PI * 2 + Math.PI / 2; i ? s.lineTo(Math.cos(a) * r, Math.sin(a) * r) : s.moveTo(Math.cos(a) * r, Math.sin(a) * r); } return s; })();
-const pickGeo = { heart: new THREE.ExtrudeGeometry(heartShape, { depth: 0.1, bevelEnabled: true, bevelSize: 0.04, bevelThickness: 0.04, bevelSegments: 3 }), star: new THREE.ExtrudeGeometry(starShape, { depth: 0.08, bevelEnabled: true, bevelSize: 0.03, bevelThickness: 0.03, bevelSegments: 2 }) };
-pickGeo.heart.center(); pickGeo.star.center();
-const pickMat = { heart: new THREE.MeshStandardMaterial({ color: '#ff4a6a', emissive: '#ff2a4a', emissiveIntensity: 0.6, roughness: 0.3 }), star: new THREE.MeshStandardMaterial({ color: '#ffd34a', emissive: '#ffb02a', emissiveIntensity: 0.8, roughness: 0.25, metalness: 0.3 }) };
-function addPickup(kind, pos) { const m = new THREE.Mesh(pickGeo[kind], pickMat[kind]); m.position.copy(pos); scene.add(m); pickups.push({ kind, m, pos: pos.clone(), ph: Math.random() * 6 }); }
+function addPickup(kind, pos) { const m = buildPowerup(kind); m.position.copy(pos); scene.add(m); pickups.push({ kind, m, pos: pos.clone(), ph: Math.random() * 6 }); }
+const randomPower = () => R.pick(Math.random, ['shield', 'boots', 'triple', 'star']);
+
+function spawnChests(cfg) {
+  chests.length = 0;
+  const rng = mulberry32(cfg.seed + 23), W = World.W, d = World.spawnDist, cand = [];
+  // dead ends first, then any far tile with a wall to lean against; the chest backs onto that wall
+  for (let j = 0; j < W; j++) for (let i = 0; i < W; i++) {
+    if (World.isWall(i, j) || (i <= 3 && j <= 4) || (i === World.exitTile[0] && j === World.exitTile[1]) || d[j * W + i] < 4) continue;
+    const walls = DIRS.filter(([a, b]) => World.isWall(i + a, j + b)); if (!walls.length) continue;
+    const deadEnd = walls.length === 3, [a, b] = deadEnd ? DIRS.find(([x, y]) => !World.isWall(i + x, j + y)).map(v => -v) : R.pick(rng, walls);
+    cand.push({ i, j, a, b, score: (deadEnd ? 100 : 0) + d[j * W + i] + rng() * 6 });
+  }
+  cand.sort((p, q) => q.score - p.score);
+  const want = 1 + Math.floor(W / 9), placed = [];
+  for (const { i, j, a, b } of cand) {
+    if (placed.length >= want) break;
+    if (placed.some(([pi, pj]) => Math.abs(pi - i) + Math.abs(pj - j) < 3)) continue;
+    const x = i * T + a * 1.55, z = j * T + b * 1.55;
+    if (World.colliders.some(c => Math.hypot(c.x - x, c.z - z) < (c.r || 0.8) + 0.9)) continue;
+    const c = buildChest(); c.g.position.set(x, 0, z); c.g.rotation.y = Math.atan2(-a, -b); World.group.add(c.g);
+    World.colliders.push({ x, z, r: 0.5 }); placed.push([i, j]);
+    chests.push(Object.assign(c, { x, z, dir: [-a, -b], open: false, t: 0, spilled: false, ph: rng() * 6 }));
+  }
+}
+function openChest(ch) {
+  ch.open = true; ch.t = 0; Sound.chest(); buzz(30);
+  hero.yaw = Math.atan2(ch.x - hero.pos.x, ch.z - hero.pos.z);
+}
+function updateChests(dt) {
+  for (const ch of chests) {
+    if (!ch.open) { ch.ring.material.opacity = 0.25 + 0.15 * Math.sin(time * 3 + ch.ph); if (Math.random() < dt * 1.5) sparkles.emit(ch.x + (Math.random() - 0.5) * 0.8, 0.7, ch.z + (Math.random() - 0.5) * 0.5, 0, 0.5, 0, '#ffd36b', 0.14, 0.9, 0); continue; }
+    if (ch.t > 3) continue; ch.t += dt;
+    const s = clamp(ch.t / 0.55, 0, 1), back = 1 + 2.2 * Math.pow(s - 1, 3) + 1.2 * Math.pow(s - 1, 2);
+    ch.lid.rotation.x = -1.95 * back; ch.glow.material.opacity = 0.9 * clamp(ch.t / 0.3, 0, 1) * (1 - clamp((ch.t - 1.6) / 1.4, 0, 1)); ch.ring.material.opacity *= Math.exp(-3 * dt);
+    if (!ch.spilled && ch.t > 0.3) {
+      ch.spilled = true; const p = new V3(ch.x, 0.7, ch.z);
+      coins.burst(p, 7 + Math.min(33, Math.floor(G.L * 0.25)) + Math.floor(Math.random() * 5), 1.1);
+      sparkles.burst(p, '#ffd36b', 40, 5, 0.3, 1.0); sparkles.burst(p, '#ffffff', 12, 4, 0.2, 0.6);
+      if (Math.random() < 0.65) addPickup(randomPower(), new V3(ch.x + ch.dir[0] * 1.3, 0, ch.z + ch.dir[1] * 1.3));
+    }
+  }
+}
 
 function buildLevel(L, forMenu) {
   const cfg = G.cfg = levelConfig(L); G.L = L;
@@ -112,8 +188,13 @@ function buildLevel(L, forMenu) {
   G.camYaw = World.spawnYaw; G.camPitch = -0.1; G.camDist = 3;
   if (L === 1) { hero.hasGun = false; World.buildCrate(World.group, gunMesh); }
   else { hero.hasGun = true; World.crate = null; mountGun(); }
-  Herd.spawn(cfg, scene); spawnPickups(cfg);
-  G.hp = G.maxHp = cfg.playerHp; G.ammo = G.mag; G.reloadT = 0; G.power = 0; G.kills = 0; G.score = 0; G.time = 0; G.inv = 0; G.exitOpen = false; G.exitFlow = null;
+  Herd.spawn(cfg, scene); spawnPickups(cfg); spawnChests(cfg);
+  coins.clear(); nums.clear(); for (const b of booms) scene.remove(b.m); booms.length = 0; weather.build(cfg.theme, save.quality); weather.setScale(flameScale);
+  G.ammoW = WEAPONS.map(magOf); G.wi = WEAPONS[save.wpn | 0] && weaponOpen(save.wpn | 0) ? save.wpn | 0 : 0; applyWeapon(); applyOutfit();
+  G.newWeapon = !forMenu && L > 1 && save.max <= L ? WEAPONS.find(w => w.unlock === L) || null : null;
+  G.coinsGot = 0; G.combo = 0; G.comboT = 0; G.dashT = 0; G.dashCd = 0; G.shield = 0; G.boots = 0; G.triple = 0; G.slow = 0; G.hitStop = 0; G.fovKick = 0; G.dmgTaken = 0; G.droneT = null; G.droneCd = 1;
+  drone.g.position.copy(hero.local(1.05, 2.2, 0.35)); buildSkills();
+  G.hp = G.maxHp = cfg.playerHp + 15 * up('hp'); G.ammo = G.ammoW[G.wi]; G.reloadT = 0; G.power = 0; G.kills = 0; G.score = 0; G.time = 0; G.inv = 0; G.exitOpen = false; G.exitFlow = null;
   G.explored = new Uint8Array(World.W * World.W); G.flow = World.bfs(...World.tileOf(hero.pos.x, hero.pos.z)); G.firing = false; G.auto = null; G.cine = null; G.cineW = 0; G.readShown = false;
   World.exit.uni.open.value = 0; World.paper.position.copy(World.paperHome); World.paper.quaternion.copy(World.paperHomeQ);
   koStars.visible = false;
@@ -122,7 +203,22 @@ function buildLevel(L, forMenu) {
   hudCache = {};
   if (!forMenu) { G.state = 'intro'; G.introT = 0; G.cine = introCam; G.cineW = 1; show(null); banner('مرحله ' + fa(L), cfg.name + (cfg.boss ? ' • مرحلهٔ رئیس' : '')); }
 }
-function mountGun() { hero.gunMount.add(gunMesh); gunMesh.position.set(0, 0, 0); gunMesh.quaternion.identity(); hero.hasGun = true; }
+function mountGun() { hero.gunMount.add(gunMesh); gunMesh.position.set(0, 0, 0); gunMesh.quaternion.identity(); hero.hasGun = true; buildSkills(); }
+function applyWeapon() { const w = WEAPONS[G.wi]; setWeaponLook(gunMesh, gunParts, w); G.mag = magOf(w); hudCache.skills = null; }
+function applyOutfit() { const o = OUTFITS.find(x => x.id === save.outfit) || OUTFITS[0]; hero.mat.jacket.color.set(o.jacket); hero.mat.jacketD.color.set(o.jacketD); hero.mat.pants.color.set(o.pants); }
+function switchWeapon(i) {
+  if (!playing() || i === G.wi || !WEAPONS[i] || !weaponOpen(i)) return;
+  G.ammoW[G.wi] = G.ammo; G.wi = save.wpn = i; G.ammo = G.ammoW[i]; G.reloadT = 0; G.fireCd = 0.22; applyWeapon(); hero.recoil = 0.6;
+  Sound.swap(); weaponPop(WEAPONS[i].name); buzz(10);
+}
+function cycleWeapon(d) { for (let k = 1; k < WEAPONS.length; k++) { const i = (G.wi + d * k + WEAPONS.length * 4) % WEAPONS.length; if (weaponOpen(i)) { switchWeapon(i); return; } } }
+function buildSkills() {
+  const el = $('skills');
+  el.innerHTML = WEAPONS.map((w, i) => `<button class="slot" data-w="${i}" style="--c:${w.glow}" aria-label="${w.name}"><kbd>${fa(i + 1)}</kbd><i></i>${w.short}</button>`).join('') +
+    '<div class="slot dash"><kbd>Q</kbd><i></i>جاخالی<b class="cd"></b></div>';
+  hudCache.skills = null;
+}
+$('skills').addEventListener('click', e => { const b = e.target.closest('[data-w]'); if (b) switchWeapon(+b.dataset.w); });
 function startLevel(L) {
   Sound.init(); G.state = 'loading'; show('loading'); $('loadTxt').textContent = 'در حال ساختن مرحلهٔ ' + fa(L) + '…'; lock();
   setTimeout(() => { buildLevel(L, false); }, 40);
@@ -174,6 +270,8 @@ addEventListener('keydown', e => {
   if (G.state === 'read' && ['KeyE', 'Escape', 'Enter', 'Space'].includes(e.code)) { closeRead(); return; }
   if (e.code === 'KeyE' || e.code === 'KeyF') interact();
   if (e.code === 'KeyR') startReload();
+  if (e.code === 'KeyQ') dash();
+  const dg = /^(Digit|Numpad)([1-4])$/.exec(e.code); if (dg) switchWeapon(+dg[2] - 1);
   if (e.code === 'Space' && playing()) G.firing = true;
   if ((e.code === 'Escape' || e.code === 'KeyP') && playing()) pause();
   else if (e.code === 'KeyP' && G.state === 'pause') resume();
@@ -188,6 +286,7 @@ canvas.addEventListener('mousedown', e => {
 addEventListener('mouseup', e => { if (e.button === 0) G.firing = false; dragBtn = -1; });
 addEventListener('mousemove', e => { if (!playing() && G.state !== 'intro') return; if (document.pointerLockElement === canvas) look(e.movementX, e.movementY); else if (dragBtn >= 0) look(e.movementX, e.movementY, 1.2); });
 canvas.addEventListener('contextmenu', e => e.preventDefault());
+addEventListener('wheel', e => { if (!playing() || performance.now() < G.wheelT) return; G.wheelT = performance.now() + 140; cycleWeapon(e.deltaY > 0 ? 1 : -1); }, { passive: true });
 document.addEventListener('pointerlockchange', () => { const l = document.pointerLockElement === canvas; if (wasLocked && !l && playing()) pause(); wasLocked = l; });
 let lockWarned = false;
 document.addEventListener('pointerlockerror', () => { if (!lockWarned && playing()) { lockWarned = true; toast('برای چرخاندن دوربین، موس را با دکمهٔ راست نگه دار و بکش.', 5); } });
@@ -218,6 +317,8 @@ let fireTouch = null;
 $('fireBtn').addEventListener('touchstart', e => { e.preventDefault(); Sound.init(); const t = e.changedTouches[0]; fireTouch = t.identifier; looks.set(t.identifier, { x: t.clientX, y: t.clientY }); G.firing = true; $('fireBtn').classList.add('on'); }, { passive: false });
 $('reloadBtn').addEventListener('touchstart', e => { e.preventDefault(); startReload(); }, { passive: false });
 $('runBtn').addEventListener('touchstart', e => { e.preventDefault(); G.run = !G.run; $('runBtn').classList.toggle('on', G.run); }, { passive: false });
+$('dashBtn').addEventListener('touchstart', e => { e.preventDefault(); dash(); }, { passive: false });
+$('wpnBtn').addEventListener('touchstart', e => { e.preventDefault(); cycleWeapon(1); }, { passive: false });
 $('prompt').addEventListener('click', () => interact());
 $('pauseBtn').addEventListener('click', () => { if (playing()) pause(); });
 
@@ -227,11 +328,13 @@ function nearestInteract() {
   const list = [];
   if (World.paper) list.push({ id: 'paper', p: World.table.position, r: 1.75, label: 'خواندن کاغذ' });
   if (!hero.hasGun && World.crate) list.push({ id: 'gun', p: World.crate.crate.position, r: 2.0, label: 'برداشتن تفنگ' });
+  for (const ch of chests) if (!ch.open) list.push({ id: 'chest', p: ch, r: 1.9, label: 'باز کردن صندوق گنج', chest: ch });
   let best = null, bd = 1e9; for (const it of list) { const d = Math.hypot(it.p.x - hero.pos.x, it.p.z - hero.pos.z); if (d < it.r && d < bd) { bd = d; best = it; } }
   return best;
 }
 function interact() {
   const it = G.interact; if (!it || !playing()) return; Sound.init(); G.firing = false; $('toast').classList.remove('show');
+  if (it.id === 'chest') { openChest(it.chest); return; }
   if (it.id === 'paper') {
     G.state = 'auto'; G.auto = { to: World.readSpot, yaw: World.readYaw, t: 0, then() { G.state = 'cine'; G.cine = readCam; hero.startAction('read', { paperHome: World.paperHome }); setTimeout(() => Sound.paper(), 750); } };
   } else if (it.id === 'gun') {
@@ -270,7 +373,7 @@ function closeRead() {
 }
 
 // ------------------------------------------------------------------ combat
-function startReload() { if (!hero.hasGun || G.reloadT > 0 || G.ammo === G.mag || !playing()) return; G.reloadT = 1.15; Sound.reload(); }
+function startReload() { if (!hero.hasGun || G.reloadT > 0 || G.ammo === G.mag || !playing()) return; G.reloadT = WEAPONS[G.wi].reload * (1 - 0.08 * up('mag')); Sound.reload(); }
 const _dir = new V3();
 function aimInfo() {
   const o = camera.position, dir = camera.getWorldDirection(_dir).clone();
@@ -291,49 +394,105 @@ function fire() {
   if (!hero.hasGun) { if (G.hintT <= 0) { toast(World.crate ? 'اول تفنگ را از روی جعبهٔ چوبی بردار.' : 'تفنگی در دست نداری.'); G.hintT = 3; } return; }
   if (G.reloadT > 0 || G.fireCd > 0) return;
   if (G.ammo <= 0) { Sound.empty(); startReload(); return; }
-  G.fireCd = 0.15; G.ammo--; hero.recoil = 1; G.aimHold = 0.8;
-  const m = gunMesh.localToWorld(gunMesh.userData.muzzle.clone()), aim = aimInfo(), d = aim.point.clone().sub(m).normalize();
-  const pw = G.power > 0 ? 1 : 0; const b = new THREE.Mesh(boltGeo, boltMat[pw]); b.add(new THREE.Mesh(glowGeo, glowMat[pw]));
-  b.position.copy(m); b.lookAt(m.clone().add(d)); scene.add(b);
-  bolts.push({ m: b, d, life: 1.4, dmg: 10 * G.cfg.gunMul * (pw ? 2 : 1) });
-  muzzle.position.copy(m); muzzle.intensity = 3; muzzle.color.set(pw ? '#ffc04a' : '#6ff6ff');
-  sparkles.emit(m.x, m.y, m.z, d.x * 2, d.y * 2 + 0.5, d.z * 2, pw ? '#ffd36b' : '#8ffcff', 0.35, 0.12, 0);
-  Sound.shoot(); G.camPitch = Math.min(0.7, G.camPitch + 0.005);
+  const w = WEAPONS[G.wi];
+  G.fireCd = w.cd / (1 + 0.1 * up('rate')); G.ammo--; hero.recoil = w.recoil; G.aimHold = 0.8;
+  const m = gunMesh.localToWorld(gunMesh.userData.muzzle.clone()), aim = aimInfo(), d0 = aim.point.clone().sub(m), dist = d0.length(); d0.normalize();
+  const pw = G.power > 0, dmg = w.dmg * G.cfg.gunMul * (1 + 0.12 * up('dmg')) * (pw ? 2 : 1);
+  let pellets = w.pellets, fan = [0];
+  if (G.triple > 0) { if (w.id === 'spread') pellets += 5; else fan = [0, -0.075, 0.075]; }
+  for (const a of fan) for (let k = 0; k < pellets; k++) {
+    const d = d0.clone(); if (a) d.applyAxisAngle(UP, a);
+    if (w.spread) d.add(new V3(Math.random() * 2 - 1, (Math.random() * 2 - 1) * 0.6, Math.random() * 2 - 1).multiplyScalar(w.spread)).normalize();
+    spawnBolt(w, m, d, a ? dmg * 0.6 : dmg, pw, dist);
+  }
+  muzzle.position.copy(m); muzzle.intensity = w.id === 'laser' ? 1.6 : 3; muzzle.color.set(pw ? '#ffc04a' : w.glow);
+  sparkles.emit(m.x, m.y, m.z, d0.x * 2, d0.y * 2 + 0.5, d0.z * 2, pw ? '#ffd36b' : w.col, w.id === 'spread' ? 0.6 : 0.35, 0.12, 0);
+  Sound[w.snd](); G.camPitch = Math.min(0.7, G.camPitch + w.kick); if (w.id === 'spread') { G.shake = Math.max(G.shake, 0.06); buzz(12); }
   if (G.ammo === 0) setTimeout(startReload, 220);
 }
+function spawnBolt(w, from, d, dmg, pw, dist, drone) {
+  const L = boltLook(w.id, pw), b = new THREE.Mesh(L.geo, L.mat); b.add(new THREE.Mesh(L.ggeo, L.gmat));
+  b.position.copy(from); b.lookAt(from.clone().add(d)); scene.add(b);
+  const vel = d.clone().multiplyScalar(w.speed); if (w.grav) vel.y += 0.5 * w.grav * Math.min(dist, 30) / w.speed;
+  bolts.push({ m: b, vel, life: w.life, dmg, grav: w.grav || 0, splash: w.splash || 0, knock: w.knock, col: pw ? '#ffd36b' : w.col, drone: !!drone });
+}
+const _from = new V3(), _to = new V3(), _bd = new V3(), _ctr = new V3(), _q = new V3();
 function updateBolts(dt) {
   let k = 0;
   for (const b of bolts) {
-    b.life -= dt; const from = b.m.position.clone(), step = 72 * dt, to = from.clone().addScaledVector(b.d, step); let hit = null, hp = null;
+    b.life -= dt; if (b.grav) b.vel.y -= b.grav * dt;
+    const sp = b.vel.length(), step = sp * dt; _from.copy(b.m.position); _bd.copy(b.vel).divideScalar(sp || 1); _to.copy(_from).addScaledVector(_bd, step);
+    let hit = null, hp = null;
     for (const c of Herd.list) {
-      if (c.hp <= 0) continue; const ctr = new V3(c.pos.x, c.y + c.h * 0.5, c.pos.z), rad = Math.max(c.r, c.h * 0.5) * 1.05;
-      const t = clamp(ctr.clone().sub(from).dot(b.d), 0, step), q = from.clone().addScaledVector(b.d, t);
-      if (q.distanceToSquared(ctr) < rad * rad) { hit = c; hp = q; break; }
+      if (c.hp <= 0) continue; _ctr.set(c.pos.x, c.y + c.h * 0.5, c.pos.z); const rad = Math.max(c.r, c.h * 0.5) * (b.splash ? 1.15 : 1.05);
+      const t = clamp(_q.copy(_ctr).sub(_from).dot(_bd), 0, step); _q.copy(_from).addScaledVector(_bd, t);
+      if (_q.distanceToSquared(_ctr) < rad * rad) { hit = c; hp = _q.clone(); break; }
     }
-    let wall = null; if (!hit) for (let t = 0; t <= step; t += 0.25) { const q = from.clone().addScaledVector(b.d, t); if (q.y < 0 || (!G.cfg.theme.sky && q.y > WALL_H) || World.wallAt(q.x, q.z)) { wall = q; break; } }
-    if (hit) { sparkles.burst(hp, '#8ffcff', 10, 4, 0.2, 0.35); Herd.damage(hit, b.dmg, ctx, b.d); Sound.hit(); $('cross').classList.add('hit'); setTimeout(() => $('cross').classList.remove('hit'), 120); }
-    else if (wall) sparkles.burst(wall, '#8ffcff', 6, 2.5, 0.16, 0.3);
-    if (hit || wall || b.life <= 0) scene.remove(b.m); else { b.m.position.copy(to); bolts[k++] = b; }
+    let wall = null; if (!hit) for (let t = 0; t <= step; t += 0.25) { _q.copy(_from).addScaledVector(_bd, t); if (_q.y < 0 || (!G.cfg.theme.sky && _q.y > WALL_H) || World.wallAt(_q.x, _q.z)) { wall = _q.clone(); break; } }
+    if (hit) { if (b.splash) explode(hp, b); else hitCreature(hit, hp, b); }
+    else if (wall) { if (b.splash) explode(wall.addScaledVector(_bd, -0.3), b); else sparkles.burst(wall, b.col, 6, 2.5, 0.16, 0.3); }
+    else if (b.life <= 0 && b.splash) explode(_from.clone(), b);
+    if (hit || wall || b.life <= 0) scene.remove(b.m);
+    else { b.m.position.copy(_to); if (b.grav) b.m.lookAt(_to.clone().add(_bd)); bolts[k++] = b; }
   }
   bolts.length = k;
+}
+function flashCross() { $('cross').classList.add('hit'); setTimeout(() => $('cross').classList.remove('hit'), 120); }
+function hitCreature(c, p, b) {
+  const crit = !b.drone && Math.random() < 0.1 + 0.05 * up('crit'), dmg = b.dmg * (crit ? 2 : 1);
+  sparkles.burst(p, crit ? '#ffe36b' : b.col, crit ? 18 : 9, crit ? 5 : 4, 0.2, 0.35);
+  Herd.damage(c, dmg, ctx, _bd.clone().multiplyScalar(b.knock || 1));
+  nums.add(p, fa(Math.max(1, Math.round(dmg))) + (crit ? '!' : ''), crit ? 'crit' : b.drone ? 'drone' : '');
+  if (crit) { Sound.crit(); G.shake = Math.max(G.shake, 0.05); } else Sound.hit();
+  flashCross();
+}
+function explode(p, b) {
+  const R0 = b.splash; let any = false;
+  sparkles.burst(p, b.col, 46, 7, 0.36, 0.85); sparkles.burst(p, '#ffffff', 16, 5, 0.25, 0.5);
+  const ring = new THREE.Mesh(boomGeo, new THREE.MeshBasicMaterial({ color: b.col, transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+  ring.position.set(p.x, Math.max(0.05, p.y * 0.3), p.z); scene.add(ring); booms.push({ m: ring, t: 0, r: R0 });
+  for (const c of Herd.list) {
+    if (c.hp <= 0) continue; const ctr = new V3(c.pos.x, c.y + c.h * 0.5, c.pos.z), d = ctr.distanceTo(p); if (d > R0 + c.r) continue;
+    const dmg = b.dmg * (1 - 0.6 * clamp(d / R0, 0, 1)), push = ctr.clone().sub(p).setY(0); push.normalize().multiplyScalar(b.knock);
+    Herd.damage(c, dmg, ctx, push); nums.add(ctr, fa(Math.round(dmg)), 'splash'); any = true;
+  }
+  if (any) flashCross();
+  muzzle.position.copy(p); muzzle.intensity = 6; muzzle.color.set(b.col);
+  Sound.boom(); G.shake = Math.max(G.shake, 0.3 * clamp(1 - hero.pos.distanceTo(p) / 14, 0, 1)); buzz(45);
+}
+function updateBooms(dt) {
+  let k = 0;
+  for (const b of booms) { b.t += dt; const f = b.t / 0.45; if (f >= 1) { scene.remove(b.m); b.m.material.dispose(); continue; } b.m.scale.setScalar(0.3 + f * b.r); b.m.material.opacity = 0.8 * (1 - f); booms[k++] = b; }
+  booms.length = k;
 }
 const ctx = {
   player: hero.pos, flow: null, cfg: null, camera, sparkles, playerAlive: true,
   hurt(dmg, from) {
     if (G.inv > 0 || !['play', 'auto'].includes(G.state)) return;
-    G.hp -= dmg; G.inv = 0.55; hero.flinch = 1; G.shake = 0.22; Sound.hurt(); const h = $('hurt'); h.style.opacity = 1; setTimeout(() => h.style.opacity = 0, 180);
+    if (G.shield > 0) { G.inv = 0.4; Sound.block(); sparkles.burst(new V3(hero.pos.x, 1.0, hero.pos.z), '#8fd8ff', 16, 4, 0.22, 0.5); nums.add(new V3(hero.pos.x, 1.9, hero.pos.z), 'سپر', 'block'); return; }
+    G.hp -= dmg; G.dmgTaken += dmg; G.inv = 0.55; hero.flinch = 1; G.shake = 0.22; Sound.hurt(); buzz(45); const h = $('hurt'); h.style.opacity = 1; setTimeout(() => h.style.opacity = 0, 180);
+    G.combo = 0; G.comboT = 0;
     const dx = hero.pos.x - from.x, dz = hero.pos.z - from.z, L = Math.hypot(dx, dz) || 1; hero.pos.x += dx / L * 0.35; hero.pos.z += dz / L * 0.35; World.collide(hero.pos, 0.35);
     if (G.hp <= 0) knockOut();
   },
   killed(c) {
-    G.kills++; G.score += Math.round(c.def.score * (c.boss ? 12 : 1) * (1 + G.L / 40)); Sound.poof();
-    if (!c.boss && Math.random() < 0.12) addPickup('heart', new V3(c.pos.x, 0, c.pos.z));
-    if (c.boss) { $('boss').classList.add('hidden'); toast('رئیس تاج‌دار شکست خورد!', 3); }
+    G.combo = G.comboT > 0 ? G.combo + 1 : 1; G.comboT = 3.2;
+    const mult = 1 + Math.min(1, (G.combo - 1) * 0.1);
+    G.kills++; G.score += Math.round(c.def.score * (c.boss ? 12 : 1) * (1 + G.L / 40) * mult); Sound.poof(); buzz(15);
+    if (G.combo >= 2) { Sound.combo(G.combo); const cb = $('combo'); $('comboN').textContent = '×' + fa(G.combo); cb.classList.remove('pop'); void cb.offsetWidth; cb.classList.add('show', 'pop'); }
+    const shouts = { 5: 'عالی!', 10: 'فوق‌العاده!', 15: 'بی‌نظیر!', 20: 'افسانه‌ای!' }; if (shouts[G.combo]) shout(shouts[G.combo]);
+    const at = new V3(c.pos.x, c.y + c.h * 0.5, c.pos.z);
+    coins.burst(at, c.boss ? 25 + Math.floor(G.L / 4) : 1 + Math.floor(c.def.score / 7) + (G.combo >= 5 ? 1 : 0) + (Math.random() < G.L / 400 ? 1 : 0), c.boss ? 1.6 : 1);
+    if (!c.boss) { const r = Math.random(); if (r < 0.1) addPickup('heart', new V3(c.pos.x, 0, c.pos.z)); else if (r < 0.16) addPickup(randomPower(), new V3(c.pos.x, 0, c.pos.z)); else G.hitStop = 0.045; }
+    if (c.boss) {
+      $('boss').classList.add('hidden'); G.slow = 1.5; G.flash = 1; Sound.slowmo(); buzz(220); shout('رئیس شکست خورد!');
+      addPickup(randomPower(), new V3(c.pos.x + 1, 0, c.pos.z)); sparkles.burst(at, '#ffd36b', 60, 8, 0.4, 1.4);
+    }
     if (Herd.alive() === 0) openExit();
   }
 };
 function knockOut() {
-  G.hp = 0; G.state = 'ko'; G.firing = false; G.auto = null; hero.startAction('ko'); G.cine = koCam; Sound.lose(); unlock(); koStars.visible = true;
+  G.hp = 0; G.state = 'ko'; G.firing = false; G.auto = null; hero.startAction('ko'); G.cine = koCam; Sound.lose(); unlock(); koStars.visible = true; store(); buzz(300);
   setTimeout(() => { if (G.state === 'ko') show('ko'); }, 2200);
 }
 function openExit() {
@@ -342,34 +501,56 @@ function openExit() {
 }
 function levelComplete() {
   G.state = 'done'; G.firing = false; hero.startAction('cheer'); G.cine = winCam; Sound.win(); unlock();
-  const L = G.L; save.max = Math.max(save.max, Math.min(MAX_LEVEL, L + 1)); save.best[L] = Math.max(save.best[L] || 0, G.score); store();
+  const L = G.L; save.max = Math.max(save.max, Math.min(MAX_LEVEL, L + 1)); save.best[L] = Math.max(save.best[L] || 0, G.score);
+  const left = coins.take(); save.coins += left; G.coinsGot += left;
+  const par = parTime(), safe = G.dmgTaken <= G.maxHp * 0.4, fast = G.time <= par, stars = 1 + (safe ? 1 : 0) + (fast ? 1 : 0);
+  save.stars[L] = Math.max(save.stars[L] | 0, stars); store();
   sparkles.burst(new V3(hero.pos.x, 1.8, hero.pos.z), '#ffd98a', 60, 6, 0.3, 1.4);
   setTimeout(() => {
     const final = L >= MAX_LEVEL;
     $('doneT').textContent = final ? 'تو قهرمان هزارتو شدی!' : 'مرحلهٔ ' + fa(L) + ' کامل شد!';
     $('doneS').textContent = final ? 'هر ' + fa(MAX_LEVEL) + ' مرحله را پشت سر گذاشتی. آفرین!' : 'مرحلهٔ بعد: ' + levelConfig(L + 1).name;
-    $('dTime').textContent = fmtTime(G.time); $('dKills').textContent = fa(G.kills); $('dScore').textContent = fa(G.score);
+    $('dTime').textContent = fmtTime(G.time); $('dKills').textContent = fa(G.kills); $('dScore').textContent = fa(G.score); $('dCoins').textContent = fa(G.coinsGot);
+    $('dStarNote').textContent = '★ تمام کردن مرحله  ' + (safe ? '★' : '☆') + ' آسیب کم  ' + (fast ? '★' : '☆') + ' زیر ' + fmtTime(par);
     $('nextBtn').textContent = final ? 'شروع دوباره از مرحلهٔ ۱' : 'مرحلهٔ بعد';
+    const si = $('dStars').children; for (const s of si) s.classList.remove('on');
     show('done');
+    for (let i = 0; i < stars; i++) setTimeout(() => { if (G.state !== 'done') return; si[i].classList.add('on'); Sound.star(i); buzz(20); }, 350 + i * 380);
   }, 1500);
 }
+const parTime = () => Math.round(45 + G.cfg.count * 8 + World.W * 3);
 
 // ------------------------------------------------------------------ per-frame play logic
-function control(dt) {
+function moveInput() {
   let ix = 0, iz = 0;
   if (keys.KeyW || keys.ArrowUp) iz += 1; if (keys.KeyS || keys.ArrowDown) iz -= 1;
   if (keys.KeyD || keys.ArrowRight) ix += 1; if (keys.KeyA || keys.ArrowLeft) ix -= 1;
   ix += joy.x; iz -= joy.y; const mag = Math.min(1, Math.hypot(ix, iz)); if (mag > 1e-3) { const L = Math.hypot(ix, iz); ix = ix / L * mag; iz = iz / L * mag; }
+  return [ix, iz];
+}
+function dash() {
+  if (!playing() || G.dashCd > 0 || G.dashT > 0) return;
+  let [ix, iz] = moveInput(); if (Math.hypot(ix, iz) < 0.2) { ix = 0; iz = 1; }
+  const cy = G.camYaw, dx = Math.sin(cy) * iz - Math.cos(cy) * ix, dz = Math.cos(cy) * iz + Math.sin(cy) * ix, L = Math.hypot(dx, dz) || 1;
+  G.dashV.set(dx / L * 17, 0, dz / L * 17); G.dashT = 0.2; G.inv = Math.max(G.inv, 0.38); G.dashCd = dashCdOf(); G.fovKick = 1;
+  Sound.dash(); buzz(20); sparkles.burst(new V3(hero.pos.x, 0.3, hero.pos.z), '#ffd9a0', 14, 3, 0.2, 0.4);
+}
+function control(dt) {
+  const [ix, iz] = moveInput();
   const sprint = (keys.ShiftLeft || keys.ShiftRight || G.run || Math.hypot(joy.x, joy.y) > 0.95) && iz > 0.2;
   const cy = G.camYaw, fx = Math.sin(cy), fz = Math.cos(cy), rx = -Math.cos(cy), rz = Math.sin(cy);
-  const sp = sprint ? 6.8 : (G.aimHold > 0 ? 3.8 : 4.4);
+  const sp = (sprint ? 6.8 : (G.aimHold > 0 ? 3.8 : 4.4)) * (1 + 0.06 * up('speed')) * (G.boots > 0 ? 1.35 : 1);
   const tx = (fx * iz + rx * ix) * sp, tz = (fz * iz + rz * ix) * sp;
-  hero.vel.x = damp(hero.vel.x, tx, 11, dt); hero.vel.z = damp(hero.vel.z, tz, 11, dt);
+  if (G.dashT > 0) {
+    G.dashT -= dt; hero.vel.copy(G.dashV);
+    for (let k = 0; k < 2; k++) sparkles.emit(hero.pos.x + (Math.random() - 0.5) * 0.4, 0.4 + Math.random() * 1.2, hero.pos.z + (Math.random() - 0.5) * 0.4, 0, 0.2, 0, G.boots > 0 ? '#c8ff5a' : '#8ffcff', 0.3, 0.35, 0);
+  } else { hero.vel.x = damp(hero.vel.x, tx, 11, dt); hero.vel.z = damp(hero.vel.z, tz, 11, dt); }
+  if (G.boots > 0 && Math.hypot(hero.vel.x, hero.vel.z) > 3 && Math.random() < dt * 20) sparkles.emit(hero.pos.x, 0.08, hero.pos.z, 0, 0.4, 0, '#c8ff5a', 0.22, 0.4, 0);
   hero.pos.addScaledVector(hero.vel, dt); World.collide(hero.pos, 0.35); World.collideProps(hero.pos, 0.35);
   for (const c of Herd.list) { if (c.hp <= 0 || c.y > 1.2) continue; const dx = hero.pos.x - c.pos.x, dz = hero.pos.z - c.pos.z, d = Math.hypot(dx, dz), rr = c.r + 0.3; if (d < rr && d > 1e-4) { hero.pos.x += dx / d * (rr - d) * 0.5; hero.pos.z += dz / d * (rr - d) * 0.5; } }
   World.collide(hero.pos, 0.35);
-  hero.sprint = sprint; const moving = Math.hypot(hero.vel.x, hero.vel.z) > 0.3;
-  if (hero.hasGun && !(sprint && moving)) hero.yaw = dampAngle(hero.yaw, G.camYaw, 14, dt);
+  hero.sprint = sprint || G.dashT > 0; const moving = Math.hypot(hero.vel.x, hero.vel.z) > 0.3;
+  if (hero.hasGun && !((sprint || G.dashT > 0) && moving)) hero.yaw = dampAngle(hero.yaw, G.camYaw, 14, dt);
   else if (moving) hero.yaw = dampAngle(hero.yaw, Math.atan2(hero.vel.x, hero.vel.z), 10, dt);
   hero.aimPitch = G.camPitch + 0.08; hero.aiming = damp(hero.aiming, G.aimHold > 0 ? 1 : 0, 10, dt);
   if (G.firing) fire();
@@ -379,9 +560,15 @@ function updatePickups(dt) {
   for (const p of pickups) {
     p.m.position.set(p.pos.x, 1.0 + Math.sin(time * 2 + p.ph) * 0.12, p.pos.z); p.m.rotation.y = time * 1.8 + p.ph;
     const d = Math.hypot(p.pos.x - hero.pos.x, p.pos.z - hero.pos.z);
-    if (playing() && d < 1.0 && (p.kind === 'star' || G.hp < G.maxHp)) {
-      if (p.kind === 'heart') { G.hp = Math.min(G.maxHp, G.hp + G.maxHp * 0.35); toast('جان پر شد!', 1.6); } else { G.power = 12; toast('قدرت دوبرابر برای ۱۲ ثانیه!', 2); }
-      sparkles.burst(p.m.position, p.kind === 'heart' ? '#ff7a8a' : '#ffd36b', 24, 4, 0.25, 0.8); Sound.pickup(); scene.remove(p.m); continue;
+    if (playing() && d < 1.0 && (p.kind !== 'heart' || G.hp < G.maxHp)) {
+      const P = POWERS[p.kind], at = new V3(hero.pos.x, 1.9, hero.pos.z);
+      if (p.kind === 'heart') { const h = Math.min(G.maxHp - G.hp, G.maxHp * 0.35); G.hp += h; nums.add(at, '+' + fa(Math.round(h)), 'heal'); }
+      else if (p.kind === 'star') G.power = P.dur;
+      else if (p.kind === 'shield') { G.shield = P.dur; Sound.shield(); }
+      else if (p.kind === 'boots') { G.boots = P.dur; G.dashCd = Math.min(G.dashCd, 0.3); }
+      else if (p.kind === 'triple') G.triple = P.dur;
+      toast(p.kind === 'heart' ? 'جان پر شد!' : P.name + ' برای ' + fa(P.dur) + ' ثانیه!', 1.8); buzz(25);
+      sparkles.burst(p.m.position, P.col || '#ff7a8a', 24, 4, 0.25, 0.8); Sound.pickup(); scene.remove(p.m); continue;
     }
     pickups[k++] = p;
   }
@@ -406,6 +593,7 @@ function drawMap() {
     c.stroke(); c.setLineDash([]);
   }
   if (G.exitOpen || E[ej * W + ei]) { c.fillStyle = G.exitOpen ? '#ffd98a' : '#b58cff'; c.beginPath(); c.arc(X(ei) + s / 2, Y(ej) + s / 2, s * 0.45 + 2, 0, 7); c.fill(); }
+  c.fillStyle = '#ffcf4a'; for (const ch of chests) { if (ch.open) continue; const [i, j] = World.tileOf(ch.x, ch.z); if (E[j * W + i]) { c.fillRect(X(i) + s / 2 - 4, Y(j) + s / 2 - 3, 8, 6); } }
   c.fillStyle = '#ff7a8a'; for (const p of pickups) { const [i, j] = World.tileOf(p.pos.x, p.pos.z); if (E[j * W + i]) { c.fillRect(X(i) + s / 2 - 2, Y(j) + s / 2 - 2, 4, 4); } }
   const alive = Herd.alive(); const pulse = 0.6 + 0.4 * Math.sin(time * 6);
   for (const cr of Herd.list) { if (cr.hp <= 0) continue; const d = Math.hypot(cr.pos.x - hero.pos.x, cr.pos.z - hero.pos.z); if (d > 15 && alive > 3) continue;
@@ -417,8 +605,16 @@ let hudCache = {};
 function setText(id, v) { if (hudCache[id] !== v) { hudCache[id] = v; $(id).textContent = v; } }
 function updateHud() {
   const f = clamp(G.hp / G.maxHp, 0, 1); const w = Math.round(f * 100) + '%'; if (hudCache.hpw !== w) { hudCache.hpw = w; $('hpBar').style.width = w; }
-  setText('hpTxt', fa(Math.max(0, Math.ceil(G.hp)))); setText('ammo', hero.hasGun ? fa(G.ammo) + ' / ' + fa(G.mag) : '—');
-  setText('left', fa(Herd.alive()) + ' از ' + fa(Herd.list.length)); setText('power', G.power > 0 ? 'قدرت ×۲: ' + fa(Math.ceil(G.power)) : '');
+  setText('hpTxt', fa(Math.max(0, Math.ceil(G.hp)))); setText('ammo', hero.hasGun ? fa(G.ammo) + ' / ' + fa(G.mag) : '—'); setText('wName', hero.hasGun ? WEAPONS[G.wi].short : 'خشاب');
+  setText('left', fa(Herd.alive()) + ' از ' + fa(Herd.list.length));
+  const cs = fa(save.coins); if (hudCache.coinTxt !== cs) { const el = $('coinTxt'); if (hudCache.coinTxt !== undefined) { el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump'); } setText('coinTxt', cs); }
+  const bf = [['power', 'star'], ['shield', 'shield'], ['boots', 'boots'], ['triple', 'triple']].filter(([k]) => G[k] > 0).map(([k, p]) => `<span style="--c:${POWERS[p].col}">${POWERS[p].name} ${fa(Math.ceil(G[k]))}</span>`).join('');
+  if (hudCache.buffs !== bf) { hudCache.buffs = bf; $('buffs').innerHTML = bf; }
+  if (G.combo < 2 || G.comboT <= 0 || !playing()) $('combo').classList.remove('show');
+  const sk = hero.hasGun + '|' + G.wi + '|' + WEAPONS.map((w, i) => weaponOpen(i) ? 1 : 0).join('');
+  if (hudCache.skills !== sk) { hudCache.skills = sk; [...$('skills').querySelectorAll('[data-w]')].forEach(b => { const i = +b.dataset.w; b.classList.toggle('on', i === G.wi && hero.hasGun); b.classList.toggle('locked', !weaponOpen(i)); }); const w = WEAPONS[G.wi]; $('wpnBtn').innerHTML = hero.hasGun ? w.short + '<br>' + fa(G.wi + 1) + '/' + fa(WEAPONS.filter((x, i) => weaponOpen(i)).length) : 'سلاح'; $('wpnBtn').style.setProperty('--wc', w.glow + '99'); }
+  const cdr = G.dashCd > 0 ? (G.dashCd / dashCdOf()).toFixed(2) : '0';
+  if (hudCache.cd !== cdr) { hudCache.cd = cdr; const d = $('skills').querySelector('.cd'); if (d) d.style.setProperty('--cd', Math.min(1, +cdr)); $('dashBtn').style.setProperty('--r', 1 - Math.min(1, +cdr)); }
   setText('reload', G.reloadT > 0 ? 'در حال پر کردن خشاب…' : '');
   const B = Herd.boss; const showBoss = B && B.hp > 0 && B.aggro; $('boss').classList.toggle('hidden', !showBoss);
   if (showBoss) { setText('bossName', 'رئیس تاج‌دار: ' + B.def.name); const bw = Math.round(B.hp / B.maxHp * 100) + '%'; if (hudCache.bw !== bw) { hudCache.bw = bw; $('bossBar').style.width = bw; } }
@@ -428,10 +624,11 @@ function updateHud() {
 
 function update(dt) {
   const st = G.state;
-  if (st === 'intro') { G.introT += dt; if (G.introT > 2.6) { G.state = 'play'; G.cine = null; const L0 = G.L; setTimeout(() => { if (G.L !== L0 || G.state !== 'play') return; if (L0 === 1) toast('پشت سرت یک میز هست. برگرد، نزدیکش برو و کاغذ روی آن را بخوان.', 6); else toast('همهٔ موجودات این مرحله را پیدا کن تا دروازهٔ خروج باز شود.', 4); }, 1100); } }
+  if (st === 'intro') { G.introT += dt; if (G.introT > 2.6) { G.state = 'play'; G.cine = null; const L0 = G.L; setTimeout(() => { if (G.L !== L0 || G.state !== 'play') return; if (L0 === 1) toast('پشت سرت یک میز هست. برگرد، نزدیکش برو و کاغذ روی آن را بخوان.', 6); else if (G.newWeapon) { toast('سلاح تازه باز شد: ' + G.newWeapon.name + '! ' + (isTouch ? 'با دکمهٔ سلاح' : 'با کلید ' + fa(WEAPONS.indexOf(G.newWeapon) + 1)) + ' انتخابش کن.', 5.5); shout(G.newWeapon.name); } else toast('همهٔ موجودات این مرحله را پیدا کن تا دروازهٔ خروج باز شود.', 4); }, 1100); } }
   if (st === 'play') { G.time += dt; control(dt); } else if (st !== 'auto') { hero.vel.multiplyScalar(Math.exp(-12 * dt)); }
   if (G.auto) autopilot(dt);
   G.fireCd -= dt; G.inv -= dt; G.hintT -= dt; G.aimHold -= dt; G.power = Math.max(0, G.power - dt);
+  G.shield = Math.max(0, G.shield - dt); G.boots = Math.max(0, G.boots - dt); G.triple = Math.max(0, G.triple - dt); G.comboT -= dt; G.dashCd = Math.max(0, G.dashCd - dt);
   if (G.reloadT > 0) { G.reloadT -= dt; if (G.reloadT <= 0) { G.reloadT = 0; G.ammo = G.mag; } }
   hero.animate(dt, time); placePropsInHands();
   if (koStars.visible) { const h = hero.local(0, 1.95, 0); koStars.children.forEach((s, i) => { const a = time * 3 + i * 2.09; s.position.set(h.x + Math.cos(a) * 0.3, h.y + Math.sin(time * 4 + i) * 0.04, h.z + Math.sin(a) * 0.3); s.rotation.y = time * 4; }); }
@@ -439,7 +636,8 @@ function update(dt) {
   G.flowT -= dt; if (G.flowT <= 0) { G.flowT = 0.25; G.flow = World.bfs(...World.tileOf(hero.pos.x, hero.pos.z)); exploreAround(); }
   ctx.flow = G.flow; ctx.cfg = G.cfg; ctx.playerAlive = G.state !== 'ko' && G.state !== 'done';
   if (st !== 'intro') Herd.update(dt, time, ctx);
-  updatePickups(dt);
+  updatePickups(dt); updateChests(dt); updateBooms(dt); updateDrone(dt); updateShield();
+  coins.update(dt, hero.pos, 2.6 + 1.6 * up('magnet'), p => { save.coins++; G.coinsGot++; Sound.coin(); if (G.coinsGot % 25 === 0) store(); });
   // exit gate
   const ex = World.exit; ex.uni.open.value = damp(ex.uni.open.value, G.exitOpen ? 1 : 0, 2, dt); ex.light.intensity = G.exitOpen ? 2.4 + Math.sin(time * 3) * 0.4 : 1.0; ex.gem.rotation.y = time * 1.5;
   const de = Math.hypot(ex.pos.x - hero.pos.x, ex.pos.z - hero.pos.z);
@@ -452,12 +650,48 @@ function update(dt) {
   G.mapT -= dt; if (G.mapT <= 0) { G.mapT = 0.1; drawMap(); }
 }
 
+function updateShield() {
+  const on = G.shield > 0 && G.state !== 'ko'; shieldFx.visible = on; if (!on) return;
+  shieldFx.position.set(hero.pos.x, 0.95, hero.pos.z); const u = shieldFx.material.uniforms; u.time.value = time;
+  u.fade.value = G.shield < 2.5 ? 0.35 + 0.65 * (Math.sin(time * 16) > 0 ? 1 : 0) : 1;
+}
+function updateDrone(dt) {
+  const lv = up('drone'), D = drone; D.g.visible = lv > 0 && hero.hasGun && G.state !== 'loading' && G.state !== 'ko';
+  if (!D.g.visible) return;
+  const P = D.g.position, want = hero.local(1.05, 2.2 + Math.sin(time * 2.3) * 0.09, 0.35);
+  if (P.distanceTo(want) > 8) P.copy(want);
+  P.x = damp(P.x, want.x, 4, dt); P.y = damp(P.y, want.y, 5, dt); P.z = damp(P.z, want.z, 4, dt); World.collide(P, 0.3);
+  D.fins.rotation.z += dt * 18; D.body.rotation.z = Math.sin(time * 1.7) * 0.08; D.body.rotation.x = 0.08 + Math.sin(time * 1.3) * 0.05;
+  G.droneScan -= dt;
+  if (G.droneScan <= 0) {
+    G.droneScan = 0.2; let best = null, bd = 15;
+    for (const c of Herd.list) { if (c.hp <= 0 || !c.root.visible) continue; const d = Math.hypot(c.pos.x - P.x, c.pos.z - P.z); if (d < bd && (c.aggro || d < 9) && World.los(P, c.pos)) { bd = d; best = c; } }
+    G.droneT = best;
+  }
+  const tg = G.droneT && G.droneT.hp > 0 ? G.droneT : null;
+  D.g.rotation.y = dampAngle(D.g.rotation.y, tg ? Math.atan2(tg.pos.x - P.x, tg.pos.z - P.z) : hero.yaw, 6, dt);
+  for (const e of D.eyes) e.scale.y = damp(e.scale.y, 1.25, 10, dt);
+  G.droneCd -= dt;
+  if (tg && G.droneCd <= 0 && playing()) {
+    G.droneCd = 1.15 / (1 + 0.3 * (lv - 1));
+    const from = P.clone(), d = new V3(tg.pos.x, tg.y + tg.h * 0.5, tg.pos.z).sub(from).normalize(); from.addScaledVector(d, 0.25);
+    spawnBolt(DRONE_SHOT, from, d, 5.5 * G.cfg.gunMul * (1 + 0.45 * (lv - 1)) * (1 + 0.12 * up('dmg')), false, 0, true);
+    Sound.drone(); for (const e of D.eyes) e.scale.y = 0.3; sparkles.emit(from.x, from.y, from.z, d.x, d.y, d.z, '#ffe68a', 0.25, 0.15, 0);
+  }
+  if (Math.random() < dt * 10) sparkles.emit(P.x, P.y - 0.2, P.z, 0, -0.6, 0, '#7ff3ff', 0.12, 0.3, 0);
+}
+
 function frame(now) {
   requestAnimationFrame(frame);
-  const dt = Math.min(0.05, (now - last) / 1000); last = now; time += dt;
+  const real = Math.min(0.05, (now - last) / 1000); last = now; let dt = real;
+  if (G.slow > 0) { G.slow -= real; dt *= 0.3; } else if (G.hitStop > 0) { G.hitStop -= real; dt *= 0.12; }
+  time += dt;
   if (!World.group) return;
-  if (G.state === 'menu') { hero.vel.set(0, 0, 0); hero.animate(dt, time); menuCamera(); }
+  if (G.state === 'menu') { hero.vel.set(0, 0, 0); hero.animate(dt, time); menuCamera(); updateDrone(dt); }
   else if (G.state !== 'pause' && G.state !== 'loading') { update(dt); updateCamera(dt); }
+  if (G.fovKick > 0.002 || camera.fov !== baseFov) { G.fovKick = G.fovKick > 0.002 ? damp(G.fovKick, 0, 7, real) : 0; camera.fov = baseFov + 9 * G.fovKick; camera.updateProjectionMatrix(); }
+  if (G.flash > 0) { G.flash = Math.max(0, G.flash - real * 1.4); $('flash').style.opacity = (G.flash * 0.75).toFixed(3); }
+  weather.update(time, camera.position); nums.update(real);
   lantern.position.set(hero.pos.x, 2.4, hero.pos.z);
   World.updateLights(hero.pos.x, hero.pos.z, dt, time);
   World.flamePts.uni.time.value = time; World.tableFlames.uni.time.value = time; if (World.exit) World.exit.uni.time.value = time;
@@ -472,11 +706,13 @@ function toMenu() { unlock(); G.state = 'loading'; show('loading'); setTimeout((
 function refreshMenu() {
   $('playBtn').textContent = save.max > 1 ? 'ادامه از مرحلهٔ ' + fa(save.max) : 'شروع بازی';
   $('sndBtn').setAttribute('aria-pressed', save.sound); $('sndBtn').textContent = save.sound ? 'روشن' : 'خاموش';
+  $('vibBtn').setAttribute('aria-pressed', save.vib); $('vibBtn').textContent = save.vib ? 'روشن' : 'خاموش';
+  $('mCoins').textContent = fa(save.coins); $('mStars').textContent = fa(Object.values(save.stars).reduce((a, b) => a + (b | 0), 0));
   $('sens').value = save.sens; $('quality').value = save.quality;
 }
 function openLevels() {
   const g = $('lvGrid'); $('lvSub').textContent = fa(save.max) + ' مرحله از ' + fa(MAX_LEVEL) + ' باز شده است. مرحله‌های طلایی‌دور رئیس دارند.';
-  g.innerHTML = Array.from({ length: MAX_LEVEL }, (_, i) => { const n = i + 1; return `<button data-l="${n}" class="${n < save.max ? 'done' : n === save.max ? 'cur' : ''}${n % 10 === 0 ? ' boss' : ''}" ${n > save.max ? 'disabled' : ''} aria-label="مرحله ${fa(n)}">${fa(n)}</button>`; }).join('');
+  g.innerHTML = Array.from({ length: MAX_LEVEL }, (_, i) => { const n = i + 1, st = save.stars[n] | 0; return `<button data-l="${n}" class="${n < save.max ? 'done' : n === save.max ? 'cur' : ''}${n % 10 === 0 ? ' boss' : ''}" ${n > save.max ? 'disabled' : ''} aria-label="مرحله ${fa(n)}${st ? '، ' + fa(st) + ' ستاره' : ''}">${fa(n)}${st ? `<small>${'★'.repeat(st)}${'☆'.repeat(3 - st)}</small>` : ''}</button>`; }).join('');
   show('levels'); const cur = g.querySelector('.cur'); if (cur) cur.scrollIntoView({ block: 'center' });
 }
 $('lvGrid').addEventListener('click', e => { const b = e.target.closest('button[data-l]'); if (b && !b.disabled) startLevel(+b.dataset.l); });
@@ -489,6 +725,42 @@ $('resumeBtn').onclick = resume; $('restartBtn').onclick = () => startLevel(G.L)
 $('nextBtn').onclick = () => startLevel(G.L >= MAX_LEVEL ? 1 : G.L + 1); $('doneMenu').onclick = toMenu;
 $('retryBtn').onclick = () => startLevel(G.L); $('koMenu').onclick = toMenu;
 $('paperView').addEventListener('click', e => { if (e.target.id === 'paperView') closeRead(); });
+$('vibBtn').onclick = () => { save.vib = !save.vib; store(); refreshMenu(); buzz(30); };
+
+// ------------------------------------------------------------------ workshop
+let shopFrom = 'menu', shopTab = 'up';
+function openShop(from) { shopFrom = from; renderShop(); show('shop'); $('shopList').scrollTop = 0; }
+function renderShop() {
+  $('shopCoins').textContent = fa(save.coins);
+  $('tabUp').setAttribute('aria-pressed', shopTab === 'up'); $('tabOut').setAttribute('aria-pressed', shopTab === 'out');
+  const coin = n => `<i class="coin"></i> ${fa(n)}`;
+  $('shopList').innerHTML = shopTab === 'up' ? UPGRADES.map(u => {
+    const lv = up(u.id), full = lv >= u.max, cost = upCost(u, lv);
+    return `<div class="item"><b>${u.name}</b><p>${lv && u.desc2 ? u.desc2 : u.desc}</p><div class="pips">${Array.from({ length: u.max }, (_, i) => `<i class="${i < lv ? 'on' : ''}"></i>`).join('')}</div>
+      <button class="buy${!full && save.coins < cost ? ' poor' : ''}" data-up="${u.id}" ${full ? 'disabled' : ''}>${full ? 'کامل شد' : coin(cost)}</button></div>`;
+  }).join('') : OUTFITS.map(o => {
+    const own = save.owned.includes(o.id), sel = save.outfit === o.id;
+    return `<div class="item${sel ? ' sel' : ''}"><div class="swatch"><i style="background:${o.jacket}"></i><i style="background:${o.jacketD}"></i><i style="background:${o.pants}"></i></div><b>${o.name}</b>
+      <button class="buy${!own && save.coins < o.cost ? ' poor' : ''}" data-out="${o.id}" ${sel ? 'disabled' : ''}>${sel ? 'پوشیده‌ای' : own ? 'پوشیدن' : coin(o.cost)}</button></div>`;
+  }).join('');
+}
+function nope(b) { Sound.empty(); buzz(15); if (b.animate) b.animate([{ transform: 'translateX(-5px)' }, { transform: 'translateX(5px)' }, { transform: 'none' }], { duration: 220 }); }
+$('shopList').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b || b.disabled) return; Sound.init();
+  if (b.dataset.up) {
+    const u = UPGRADES.find(x => x.id === b.dataset.up), lv = up(u.id), cost = upCost(u, lv); if (lv >= u.max) return;
+    if (save.coins < cost) return nope(b);
+    save.coins -= cost; save.up[u.id] = lv + 1; Sound.buy(); buzz(20);
+  } else if (b.dataset.out) {
+    const o = OUTFITS.find(x => x.id === b.dataset.out);
+    if (!save.owned.includes(o.id)) { if (save.coins < o.cost) return nope(b); save.coins -= o.cost; save.owned.push(o.id); Sound.buy(); } else Sound.swap();
+    save.outfit = o.id; applyOutfit();
+  }
+  store(); renderShop();
+});
+$('tabUp').onclick = () => { shopTab = 'up'; renderShop(); }; $('tabOut').onclick = () => { shopTab = 'out'; renderShop(); };
+$('shopBack').onclick = () => { if (shopFrom === 'menu') refreshMenu(); show(shopFrom); };
+$('shopBtn').onclick = () => openShop('menu'); $('doneShop').onclick = () => openShop('done'); $('koShop').onclick = () => openShop('ko');
 
 // ------------------------------------------------------------------ boot
 Sound.on = save.sound;
@@ -496,5 +768,5 @@ addEventListener('resize', resize);
 resize();
 document.fonts && document.fonts.ready.then(() => { if (World.group && G.state === 'menu') { } });
 setTimeout(() => { buildLevel(save.max, true); G.state = 'menu'; refreshMenu(); show('menu'); requestAnimationFrame(frame); }, 30);
-window.__game = { buildLevel, renderer, G, hero, World, Herd, startLevel, interact, closeRead, camera, forceKillAll() { for (const c of Herd.list) if (c.hp > 0) Herd.damage(c, 1e9, ctx); } };
+window.__game = { bolts, buildLevel, renderer, G, hero, World, Herd, startLevel, interact, closeRead, camera, save, chests, coins, drone, switchWeapon, dash, openShop, addPickup, store, nearestInteract, forceKillAll() { for (const c of Herd.list) if (c.hp > 0) Herd.damage(c, 1e9, ctx); } };
 }

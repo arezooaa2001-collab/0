@@ -33,7 +33,7 @@ html, n = re.subn(r'<script src="https://cdn\.jsdelivr\.net/npm/three@[^"]+"></s
                   lambda m: inline('vendor/three.min.js'), html)
 assert n == 1, 'three.js tag not found'
 html, n = re.subn(r'<script src="(js/[a-z]+\.js)"></script>', lambda m: inline(m.group(1)), html)
-assert n == 6, f'expected 6 game scripts, found {n}'
+assert n >= 6, f'expected the game scripts, found {n}'
 
 out.parent.mkdir(parents=True, exist_ok=True)
 out.write_text(html, encoding='utf-8')

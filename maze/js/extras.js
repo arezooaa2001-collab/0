@@ -1,0 +1,264 @@
+// extras.js — arsenal, workshop upgrades, outfits, coins, treasure chests, helper drone, power-ups,
+// shield bubble, theme weather and floating damage numbers
+'use strict';
+
+// ---------------------------------------------------------------- arsenal
+const WEAPONS = [
+  { id: 'blaster', name: 'تفنگ نوری', short: 'نوری', unlock: 1, dmg: 10, cd: 0.15, mag: 16, reload: 1.15, speed: 72, life: 1.4, pellets: 1, spread: 0, knock: 1,
+    col: '#9ffcff', glow: '#4ff0ff', body: '#2fb5a8', snd: 'shoot', muzzleZ: 0.44, kick: 0.005, recoil: 1 },
+  { id: 'spread', name: 'تفنگ پخشی', short: 'پخشی', unlock: 3, dmg: 6.5, cd: 0.5, mag: 6, reload: 1.35, speed: 58, life: 0.42, pellets: 7, spread: 0.085, knock: 0.35,
+    col: '#ffc4ee', glow: '#ff5ac8', body: '#c04a9a', snd: 'spread', muzzleZ: 0.53, kick: 0.02, recoil: 1.5 },
+  { id: 'laser', name: 'لیزر رگباری', short: 'لیزر', unlock: 6, dmg: 4, cd: 0.07, mag: 40, reload: 1.6, speed: 110, life: 1.0, pellets: 1, spread: 0.016, knock: 0.25,
+    col: '#d6ffa6', glow: '#7aff4a', body: '#4f9a34', snd: 'laser', muzzleZ: 0.73, kick: 0.0015, recoil: 0.35 },
+  { id: 'bubble', name: 'حباب‌انداز', short: 'حباب', unlock: 10, dmg: 34, cd: 0.75, mag: 5, reload: 1.7, speed: 21, life: 2.6, pellets: 1, spread: 0, grav: 7, splash: 3.2, knock: 1.5,
+    col: '#ffe9a0', glow: '#ffb02a', body: '#d08a2a', snd: 'bubble', muzzleZ: 0.52, kick: 0.012, recoil: 1.4 }
+];
+const DRONE_SHOT = { id: 'drone', speed: 46, life: 1, knock: 0.3, col: '#ffe68a', glow: '#ffc04a' };
+
+// ---------------------------------------------------------------- workshop
+const UPGRADES = [
+  { id: 'dmg', name: 'قدرت شلیک', desc: 'آسیب همهٔ سلاح‌ها ۱۲٪ بیشتر', max: 6, base: 40 },
+  { id: 'rate', name: 'ماشهٔ سریع', desc: 'سرعت شلیک ۱۰٪ بیشتر', max: 5, base: 45 },
+  { id: 'hp', name: 'قلب قوی', desc: '۱۵ جان بیشتر', max: 6, base: 35 },
+  { id: 'mag', name: 'خشاب بزرگ', desc: 'خشاب ۲۰٪ بزرگ‌تر و پر کردن سریع‌تر', max: 4, base: 30 },
+  { id: 'speed', name: 'کفش سبک', desc: 'سرعت حرکت ۶٪ بیشتر', max: 4, base: 35 },
+  { id: 'dash', name: 'جاخالی چابک', desc: 'جاخالی ۱۴٪ زودتر آماده می‌شود', max: 4, base: 30 },
+  { id: 'magnet', name: 'آهنربای سکه', desc: 'سکه‌ها را از فاصلهٔ دورتر جذب کن', max: 3, base: 25 },
+  { id: 'crit', name: 'چشم عقاب', desc: '۵٪ شانس بیشتر برای ضربهٔ دوبرابر', max: 4, base: 50 },
+  { id: 'drone', name: 'دستیار پرنده', desc: 'ربات کوچکی که کنارت پرواز می‌کند و به موجودات شلیک می‌کند', desc2: 'دستیار قوی‌تر و سریع‌تر شلیک می‌کند', max: 3, base: 120 }
+];
+const upCost = (u, lvl) => Math.round(u.base * Math.pow(1.7, lvl));
+
+const OUTFITS = [
+  { id: 'teal', name: 'کاوشگر فیروزه‌ای', jacket: '#2b7470', jacketD: '#1d4f4c', pants: '#3a3448', cost: 0 },
+  { id: 'red', name: 'جنگجوی سرخ', jacket: '#a83a3a', jacketD: '#6e2222', pants: '#2e2a33', cost: 80 },
+  { id: 'blue', name: 'ناخدای آبی', jacket: '#2f56a8', jacketD: '#1f3a73', pants: '#2a2f40', cost: 80 },
+  { id: 'forest', name: 'جنگلبان', jacket: '#4f7a32', jacketD: '#34521f', pants: '#4a3b2a', cost: 80 },
+  { id: 'purple', name: 'جادوگر بنفش', jacket: '#6a3fa0', jacketD: '#472a6e', pants: '#2c2838', cost: 120 },
+  { id: 'snow', name: 'کاوشگر برفی', jacket: '#dfe6ea', jacketD: '#a9b4bb', pants: '#4a5560', cost: 120 },
+  { id: 'gold', name: 'قهرمان طلایی', jacket: '#c9a23a', jacketD: '#8a6a1e', pants: '#3a2a1a', cost: 250 }
+];
+
+const POWERS = {
+  heart: { name: 'قلب' },
+  star: { name: 'قدرت ×۲', dur: 12, col: '#ffd36b' },
+  shield: { name: 'سپر', dur: 12, col: '#6ac8ff' },
+  boots: { name: 'سرعت', dur: 10, col: '#b8ff4a' },
+  triple: { name: 'سه‌تایی', dur: 12, col: '#d0a0ff' }
+};
+
+// ---------------------------------------------------------------- weapon looks
+function buildWeaponParts(gun) {
+  const { dark, glow } = gun.userData.mats, parts = {};
+  const add = (grp, g, m, x, y, z, rx) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); if (rx) o.rotation.x = rx; grp.add(o); return o; };
+  const tube = (r, l, r2) => { const g = new THREE.CylinderGeometry(r2 === undefined ? r : r2, r, l, 14); g.rotateX(Math.PI / 2); return g; };
+  // spread: flared muzzle and twin side tubes
+  let p = parts.spread = new THREE.Group();
+  add(p, tube(0.045, 0.11, 0.078), new THREE.MeshStandardMaterial({ color: '#3a3f46', metalness: 0.6, roughness: 0.35, side: THREE.DoubleSide }), 0, 0.08, 0.47);
+  for (const s of [-1, 1]) add(p, tube(0.017, 0.22), dark, s * 0.056, 0.06, 0.3);
+  add(p, new THREE.TorusGeometry(0.07, 0.01, 6, 18), glow, 0, 0.08, 0.52);
+  // laser: long barrel with glowing coils and a scope
+  p = parts.laser = new THREE.Group();
+  add(p, tube(0.019, 0.34), dark, 0, 0.08, 0.56);
+  for (const z of [0.46, 0.54, 0.62]) add(p, new THREE.TorusGeometry(0.031, 0.009, 6, 16), glow, 0, 0.08, z);
+  add(p, tube(0.022, 0.12), dark, 0, 0.215, 0.12); add(p, tube(0.02, 0.006), glow, 0, 0.215, 0.183);
+  // bubble launcher: glass tank on top and a wide barrel
+  p = parts.bubble = new THREE.Group();
+  add(p, new THREE.SphereGeometry(0.078, 16, 12), new THREE.MeshStandardMaterial({ color: '#cff6ff', transparent: true, opacity: 0.4, roughness: 0.05, metalness: 0.1 }), 0, 0.235, -0.03);
+  add(p, new THREE.SphereGeometry(0.052, 12, 10), glow, 0, 0.225, -0.03);
+  add(p, new THREE.CylinderGeometry(0.02, 0.02, 0.06, 10), dark, 0, 0.165, -0.03);
+  add(p, tube(0.058, 0.09), dark, 0, 0.08, 0.46); add(p, new THREE.TorusGeometry(0.06, 0.012, 6, 18), glow, 0, 0.08, 0.505);
+  for (const k in parts) { parts[k].visible = false; gun.add(parts[k]); }
+  return parts;
+}
+function setWeaponLook(gun, parts, w) {
+  const m = gun.userData.mats; m.teal.color.set(w.body); m.glow.color.set(w.col); m.glow.emissive.set(w.glow);
+  for (const k in parts) parts[k].visible = k === w.id;
+  gun.userData.muzzle.z = w.muzzleZ;
+}
+
+// ---------------------------------------------------------------- power-up models
+const _pw = {};
+function buildPowerup(kind) {
+  if (!_pw.heart) {
+    const heart = new THREE.Shape(); heart.moveTo(0, -0.25); heart.bezierCurveTo(-0.05, -0.15, -0.3, -0.05, -0.3, 0.1); heart.bezierCurveTo(-0.3, 0.28, -0.08, 0.32, 0, 0.18); heart.bezierCurveTo(0.08, 0.32, 0.3, 0.28, 0.3, 0.1); heart.bezierCurveTo(0.3, -0.05, 0.05, -0.15, 0, -0.25);
+    const star = new THREE.Shape(); for (let i = 0; i < 10; i++) { const r = i % 2 ? 0.13 : 0.3, a = i / 10 * Math.PI * 2 + Math.PI / 2; i ? star.lineTo(Math.cos(a) * r, Math.sin(a) * r) : star.moveTo(Math.cos(a) * r, Math.sin(a) * r); }
+    const bolt = new THREE.Shape(); [[0.07, 0.3], [-0.14, 0.0], [-0.01, 0.0], [-0.08, -0.3], [0.15, 0.05], [0.02, 0.05]].forEach(([x, y], i) => i ? bolt.lineTo(x, y) : bolt.moveTo(x, y));
+    const ex = (s, d) => { const g = new THREE.ExtrudeGeometry(s, { depth: d, bevelEnabled: true, bevelSize: 0.035, bevelThickness: 0.035, bevelSegments: 2 }); g.center(); return g; };
+    _pw.heart = [ex(heart, 0.1), new THREE.MeshStandardMaterial({ color: '#ff4a6a', emissive: '#ff2a4a', emissiveIntensity: 0.6, roughness: 0.3 })];
+    _pw.star = [ex(star, 0.08), new THREE.MeshStandardMaterial({ color: '#ffd34a', emissive: '#ffb02a', emissiveIntensity: 0.8, roughness: 0.25, metalness: 0.3 })];
+    _pw.boots = [ex(bolt, 0.08), new THREE.MeshStandardMaterial({ color: '#c8ff5a', emissive: '#8aff2a', emissiveIntensity: 0.8, roughness: 0.3 })];
+    _pw.shield = [new THREE.IcosahedronGeometry(0.25, 1), new THREE.MeshStandardMaterial({ color: '#7ad0ff', emissive: '#3aa0ff', emissiveIntensity: 0.7, roughness: 0.1, metalness: 0.2, transparent: true, opacity: 0.8, flatShading: true })];
+    _pw.triple = [new THREE.SphereGeometry(0.1, 14, 10), new THREE.MeshStandardMaterial({ color: '#d8a8ff', emissive: '#a05aff', emissiveIntensity: 0.9, roughness: 0.25 })];
+    _pw.core = new THREE.MeshBasicMaterial({ color: '#ffffff' }); _pw.coreG = new THREE.SphereGeometry(0.09, 10, 8);
+    _pw.ringG = new THREE.TorusGeometry(0.24, 0.025, 6, 24);
+  }
+  const g = new THREE.Group(), [geo, m] = _pw[kind];
+  if (kind === 'triple') { for (let i = 0; i < 3; i++) { const o = new THREE.Mesh(geo, m); const a = i / 3 * Math.PI * 2 + Math.PI / 2; o.position.set(Math.cos(a) * 0.16, Math.sin(a) * 0.16, 0); g.add(o); } g.add(new THREE.Mesh(_pw.ringG, m)); }
+  else { g.add(new THREE.Mesh(geo, m)); if (kind === 'shield') g.add(new THREE.Mesh(_pw.coreG, _pw.core)); }
+  return g;
+}
+
+// ---------------------------------------------------------------- shield bubble around the hero
+function buildShieldBubble() {
+  const m = new THREE.ShaderMaterial({
+    uniforms: { time: { value: 0 }, fade: { value: 1 }, col: { value: new THREE.Color('#6ac8ff') } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+    vertexShader: 'varying vec3 vN; varying vec3 vV; varying vec3 vP; void main(){ vec4 mv=modelViewMatrix*vec4(position,1.0); vN=normalize(normalMatrix*normal); vV=normalize(-mv.xyz); vP=position; gl_Position=projectionMatrix*mv; }',
+    fragmentShader: 'uniform float time; uniform float fade; uniform vec3 col; varying vec3 vN; varying vec3 vV; varying vec3 vP; void main(){ float f=pow(1.0-abs(dot(vN,vV)),2.2); float band=0.5+0.5*sin(vP.y*14.0-time*4.0); float a=(f*0.85+0.05+band*f*0.35)*fade; gl_FragColor=vec4(col*a,1.0); }'
+  });
+  const o = new THREE.Mesh(new THREE.SphereGeometry(0.95, 28, 18), m); o.scale.set(1, 1.15, 1); o.renderOrder = 4; return o;
+}
+
+// ---------------------------------------------------------------- coins
+class Coins {
+  constructor(scene) {
+    this.scene = scene; this.list = []; this.pool = [];
+    this.geo = new THREE.CylinderGeometry(0.13, 0.13, 0.035, 18); this.geo.rotateX(Math.PI / 2);
+    this.mat = new THREE.MeshStandardMaterial({ color: '#ffcf3a', emissive: '#ff9a1a', emissiveIntensity: 0.55, metalness: 0.7, roughness: 0.3 });
+  }
+  burst(pos, n, power) {
+    const k = power || 1;
+    for (let i = 0; i < n; i++) {
+      const m = this.pool.pop() || new THREE.Mesh(this.geo, this.mat), a = Math.random() * 6.283, s = (1.2 + Math.random() * 2.2) * k;
+      m.position.set(pos.x, Math.max(0.3, pos.y), pos.z); this.scene.add(m);
+      this.list.push({ m, v: new V3(Math.cos(a) * s, 3.5 + Math.random() * 3 * k, Math.sin(a) * s), age: -i * 0.02, spin: Math.random() * 6, mag: false });
+    }
+  }
+  update(dt, p, radius, collect) {
+    let k = 0;
+    for (const c of this.list) {
+      c.age += dt; const q = c.m.position, tx = p.x - q.x, ty = 1.0 - q.y, tz = p.z - q.z, d = Math.hypot(tx, tz);
+      if (c.age > 0.5 && (c.mag || d < radius)) {
+        c.mag = true; const L = Math.hypot(tx, ty, tz) || 1, sp = Math.min(18, 6 + c.age * 5);
+        if (L < 0.5 || sp * dt >= L) { this.scene.remove(c.m); this.pool.push(c.m); collect(q); continue; }
+        q.x += tx / L * sp * dt; q.y += ty / L * sp * dt; q.z += tz / L * sp * dt;
+      } else {
+        c.v.y -= 14 * dt; q.addScaledVector(c.v, dt);
+        if (q.y < 0.14) { q.y = 0.14; c.v.y = Math.abs(c.v.y) > 1 ? -c.v.y * 0.45 : 0; c.v.x *= 0.7; c.v.z *= 0.7; }
+        if (World.collide(q, 0.14)) { c.v.x *= -0.4; c.v.z *= -0.4; }
+      }
+      c.spin += dt * (c.mag ? 16 : 4); c.m.rotation.y = c.spin; c.m.rotation.z = 0;
+      this.list[k++] = c;
+    }
+    this.list.length = k;
+  }
+  take() { const n = this.list.length; this.clear(); return n; }
+  clear() { for (const c of this.list) { this.scene.remove(c.m); this.pool.push(c.m); } this.list.length = 0; }
+}
+
+// ---------------------------------------------------------------- treasure chest
+function buildChest() {
+  const g = new THREE.Group();
+  const wood = mat('#8a5a30', { emissiveIntensity: 0.07, roughness: 0.75 }), woodD = mat('#5e3a1c', { emissiveIntensity: 0.05, roughness: 0.8 });
+  const gold = mat('#ffcf4a', { metalness: 0.75, roughness: 0.3, emissiveIntensity: 0.3 });
+  mesh(g, geo('chB', () => new THREE.BoxGeometry(0.9, 0.42, 0.6)), wood, 0, 0.27, 0);
+  mesh(g, geo('chR', () => new THREE.BoxGeometry(0.96, 0.07, 0.66)), woodD, 0, 0.035, 0);
+  for (const x of [-0.3, 0.3]) mesh(g, geo('chBand', () => new THREE.BoxGeometry(0.065, 0.43, 0.62)), gold, x, 0.27, 0);
+  mesh(g, geo('chLock', () => new THREE.BoxGeometry(0.13, 0.15, 0.05)), gold, 0, 0.42, 0.31);
+  mesh(g, geo('chKey', () => new THREE.BoxGeometry(0.03, 0.06, 0.02)), mat('#2a1a0c', { emissiveIntensity: 0 }), 0, 0.41, 0.34);
+  const lid = new THREE.Group(); lid.position.set(0, 0.48, -0.3); g.add(lid);
+  const lg = geo('chLid', () => { const c = new THREE.CylinderGeometry(0.3, 0.3, 0.9, 18, 1, false, 0, Math.PI); c.rotateZ(Math.PI / 2); return c; });
+  mesh(lid, lg, wood, 0, 0, 0.3);
+  for (const x of [-0.3, 0.3]) { const b = mesh(lid, geo('chLB', () => new THREE.TorusGeometry(0.305, 0.03, 6, 18, Math.PI)), gold, x, 0, 0.3); b.rotation.y = Math.PI / 2; }
+  const glow = mesh(g, geo('chGlow', () => { const p = new THREE.PlaneGeometry(0.8, 0.5); p.rotateX(-Math.PI / 2); return p; }),
+    new THREE.MeshBasicMaterial({ color: '#ffd36b', transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false }), 0, 0.47, 0);
+  const ring = mesh(g, geo('chRing', () => { const r = new THREE.RingGeometry(0.72, 0.86, 40); r.rotateX(-Math.PI / 2); return r; }),
+    new THREE.MeshBasicMaterial({ color: '#ffcf4a', transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false }), 0, 0.02, 0);
+  return { g, lid, glow, ring };
+}
+
+// ---------------------------------------------------------------- helper drone (a round, friendly robot)
+function buildDrone() {
+  const g = new THREE.Group(), body = new THREE.Group(); g.add(body);
+  const white = mat('#eef3f6', { emissiveIntensity: 0.1, roughness: 0.3 }), teal = mat('#2fc4b4', { emissiveIntensity: 0.3 }), eye = mat('#9ffcff', { emissiveIntensity: 2.2 });
+  mesh(body, SPH(0.19, 22, 16), white, 0, 0, 0);
+  mesh(body, geo('dVis', () => new THREE.SphereGeometry(0.196, 22, 10, Math.PI / 2 - 0.85, 1.7, 1.12, 0.78)), mat('#18222e', { emissiveIntensity: 0, roughness: 0.12, metalness: 0.4 }), 0, 0, 0);
+  const eyes = [-1, 1].map(s => mesh(body, SPH(0.032, 10, 8), eye, s * 0.062, 0.01, 0.185, 1, 1.25, 0.6));
+  mesh(body, geo('dAnt', () => new THREE.CylinderGeometry(0.008, 0.008, 0.13, 6)), teal, 0, 0.24, 0);
+  mesh(body, SPH(0.03, 10, 8), mat('#ffd36b', { emissiveIntensity: 1.6 }), 0, 0.31, 0);
+  for (const s of [-1, 1]) { const e = mesh(body, geo('dEar', () => new THREE.CylinderGeometry(0.05, 0.05, 0.05, 14)), teal, s * 0.19, 0, 0); e.rotation.z = Math.PI / 2; }
+  const ring = mesh(body, geo('dRing', () => new THREE.TorusGeometry(0.28, 0.018, 8, 32)), teal, 0, -0.04, 0); ring.rotation.x = Math.PI / 2;
+  const fins = new THREE.Group(); ring.add(fins);
+  for (let i = 0; i < 3; i++) { const f = mesh(fins, geo('dFin', () => new THREE.BoxGeometry(0.2, 0.012, 0.04)), white, 0, 0, 0); f.rotation.z = i * Math.PI / 3; }
+  mesh(body, SPH(0.05, 12, 8), mat('#7ff3ff', { emissiveIntensity: 2 }), 0, -0.18, 0, 1, 0.5, 1);
+  body.scale.setScalar(0.85);
+  return { g, body, eyes, fins };
+}
+
+// ---------------------------------------------------------------- floating damage numbers (DOM, projected from 3D)
+class FloatNums {
+  constructor(el, camera) { this.el = el; this.cam = camera; this.items = []; this.pool = []; this.v = new V3(); }
+  add(pos, text, cls) {
+    if (this.items.length > 36) { const o = this.items.shift(); o.e.remove(); this.pool.push(o.e); }
+    const e = this.pool.pop() || document.createElement('i'); e.textContent = text; e.className = cls || ''; e.style.opacity = 0; this.el.appendChild(e);
+    this.items.push({ e, x: pos.x + (Math.random() - 0.5) * 0.35, y: pos.y + 0.2, z: pos.z + (Math.random() - 0.5) * 0.35, t: 0, life: cls === 'crit' ? 1.05 : 0.8 });
+  }
+  update(dt) {
+    const W = innerWidth, H = innerHeight; let k = 0;
+    for (const o of this.items) {
+      o.t += dt; if (o.t >= o.life) { o.e.remove(); this.pool.push(o.e); continue; }
+      this.v.set(o.x, o.y + o.t * 1.2, o.z).project(this.cam); const f = o.t / o.life;
+      if (this.v.z > 1) o.e.style.opacity = 0;
+      else { const s = f < 0.15 ? 0.6 + f / 0.15 * 0.6 : 1.2 - (f - 0.15) * 0.35; o.e.style.transform = `translate(${((this.v.x * 0.5 + 0.5) * W).toFixed(1)}px,${((-this.v.y * 0.5 + 0.5) * H).toFixed(1)}px) translate(-50%,-50%) scale(${s.toFixed(3)})`; o.e.style.opacity = f > 0.6 ? ((1 - f) / 0.4).toFixed(3) : 1; }
+      this.items[k++] = o;
+    }
+    this.items.length = k;
+  }
+  clear() { for (const o of this.items) { o.e.remove(); this.pool.push(o.e); } this.items.length = 0; }
+}
+
+// ---------------------------------------------------------------- weather: a GPU-animated particle field that follows the camera
+// shape 0 soft dot, 1 tumbling leaf, 2 bubble ring
+const WEATHER = {
+  stone: { col: ['#ffd9a0'], n: 220, size: 0.05, vel: [0.05, -0.05, 0.02], sway: 0.3, tw: 0.4, a: 0.45 },
+  ice: { col: ['#ffffff', '#d6f2ff'], n: 440, size: 0.11, vel: [0.15, -0.9, 0.05], sway: 0.5, tw: 0, a: 0.8 },
+  jungle: { col: ['#c4ff6a', '#f0ff8a'], n: 90, size: 0.085, vel: [0, 0.05, 0], sway: 0.9, tw: 1, a: 1 },
+  sand: { col: ['#e8c890', '#f2d8a8'], n: 440, size: 0.045, vel: [1.7, -0.1, 0.4], sway: 0.2, tw: 0, a: 0.5 },
+  crystal: { col: ['#e9a6ff', '#a8f0ff', '#ffffff'], n: 240, size: 0.06, vel: [0, 0.08, 0], sway: 0.3, tw: 1, a: 0.9 },
+  mine: { col: ['#d0b090'], n: 260, size: 0.045, vel: [0.05, -0.12, 0], sway: 0.3, tw: 0, a: 0.45 },
+  shroom: { col: ['#7affc8', '#9ab8ff', '#ff9ad5'], n: 200, size: 0.07, vel: [0, 0.25, 0], sway: 0.6, tw: 0.7, a: 0.9 },
+  coral: { col: ['#c4f4ff', '#e6ffff'], n: 170, size: 0.12, vel: [0, 0.6, 0], sway: 0.25, tw: 0, a: 0.6, shape: 2 },
+  factory: { col: ['#ffb04a', '#fff0a0'], n: 110, size: 0.05, vel: [0, -1.6, 0], sway: 0.1, tw: 1, a: 1 },
+  volcano: { col: ['#ff7a2a', '#ffb04a', '#ff4a1a'], n: 300, size: 0.06, vel: [0.1, 0.7, 0], sway: 0.6, tw: 1, a: 1 },
+  library: { col: ['#ffe0a0'], n: 200, size: 0.045, vel: [0.03, -0.03, 0.02], sway: 0.4, tw: 0.5, a: 0.55 },
+  autumn: { col: ['#e8782a', '#d9862f', '#c4562a', '#e0a53c'], n: 170, size: 0.16, vel: [0.4, -0.7, 0.2], sway: 1.0, tw: 0, a: 0.95, shape: 1 },
+  hedge: { col: ['#ffffff', '#ffe0f0', '#fff7a0'], n: 160, size: 0.06, vel: [0.3, -0.25, 0.1], sway: 0.8, tw: 0.3, a: 0.75 },
+  candy: { col: ['#ff6aa8', '#7ad8ff', '#ffe36b', '#9aff8a'], n: 220, size: 0.06, vel: [0, -0.5, 0], sway: 0.5, tw: 0.5, a: 0.85 },
+  gold: { col: ['#ffe08a', '#fff6c0'], n: 260, size: 0.05, vel: [0, -0.15, 0], sway: 0.4, tw: 1, a: 0.9 },
+  cosmic: { col: ['#a8c8ff', '#ffffff', '#d0a8ff'], n: 260, size: 0.05, vel: [0.02, 0.02, 0], sway: 0.2, tw: 1, a: 1 }
+};
+class Weather {
+  constructor(scene) { this.scene = scene; this.pts = null; this.uni = null; this.scale = 600; }
+  build(theme, quality) {
+    this.dispose(); const w = WEATHER[theme.id]; if (!w) return;
+    const n = Math.round(w.n * (quality === 'low' ? 0.5 : 1)), B = 26, H = theme.sky ? 14 : WALL_H;
+    const pos = new Float32Array(n * 3), col = new Float32Array(n * 3), rnd = new Float32Array(n), c = new THREE.Color();
+    for (let i = 0; i < n; i++) { pos[i * 3] = Math.random() * B; pos[i * 3 + 1] = Math.random() * H; pos[i * 3 + 2] = Math.random() * B; c.set(w.col[i % w.col.length]); col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b; rnd[i] = Math.random(); }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.setAttribute('rnd', new THREE.BufferAttribute(rnd, 1));
+    const leaf = w.shape === 1;
+    this.uni = { time: { value: 0 }, cam: { value: new V3() }, box: { value: B }, height: { value: H }, vel: { value: new V3(...w.vel) }, sway: { value: w.sway }, size: { value: w.size },
+      scale: { value: this.scale }, tw: { value: w.tw }, alpha: { value: w.a }, fogD: { value: theme.fogD }, shape: { value: w.shape || 0 } };
+    const m = new THREE.ShaderMaterial({
+      uniforms: this.uni, transparent: true, depthWrite: false, vertexColors: true, blending: leaf ? THREE.NormalBlending : THREE.AdditiveBlending,
+      vertexShader: `attribute float rnd; uniform float time,box,height,sway,size,scale,tw,alpha,fogD; uniform vec3 cam,vel; varying vec3 vC; varying float vA; varying float vR;
+        void main(){ vec3 p=position+vel*time*(0.6+0.8*rnd);
+          p.x+=sin(time*(0.7+rnd)+rnd*40.0)*sway; p.z+=cos(time*(0.6+rnd*0.8)+rnd*25.0)*sway;
+          p.xz=mod(p.xz-cam.xz+box*0.5,box)-box*0.5+cam.xz; p.y=mod(p.y,height);
+          vec4 mv=modelViewMatrix*vec4(p,1.0); float d=length(p.xz-cam.xz);
+          float edge=1.0-smoothstep(box*0.3,box*0.5,d); float fog=exp(-fogD*fogD*dot(mv.xyz,mv.xyz)*0.6);
+          float twk=1.0-tw*0.45*(1.0+sin(time*(2.0+rnd*4.0)+rnd*60.0));
+          vA=alpha*edge*fog*twk*smoothstep(0.5,2.2,-mv.z); vC=color; vR=rnd; gl_PointSize=min(40.0,size*1.8*scale/max(-mv.z,0.1)); gl_Position=projectionMatrix*mv; }`,
+      fragmentShader: `uniform float shape,time; varying vec3 vC; varying float vA; varying float vR;
+        void main(){ vec2 p=gl_PointCoord*2.0-1.0; float a;
+          if(shape<0.5){ float d=length(p); a=d<1.0?exp(-d*d*3.5)-0.03:0.0; }
+          else if(shape<1.5){ float g=vR*6.28+time*(0.6+vR*1.5); vec2 q=mat2(cos(g),-sin(g),sin(g),cos(g))*p; q.y*=2.3; a=smoothstep(1.0,0.75,length(q)); }
+          else { float d=length(p); a=smoothstep(1.0,0.86,d)*smoothstep(0.5,0.82,d)+0.12*smoothstep(1.0,0.0,d)+smoothstep(0.35,0.0,length(p-vec2(-0.35,0.35)))*0.8; }
+          a*=vA; if(a<0.01) discard;
+          ${leaf ? 'gl_FragColor=vec4(vC*0.55,a);' : 'gl_FragColor=vec4(vC*a,1.0);'} }`
+    });
+    this.pts = new THREE.Points(g, m); this.pts.frustumCulled = false; this.pts.renderOrder = 3; this.scene.add(this.pts);
+  }
+  setScale(s) { this.scale = s; if (this.uni) this.uni.scale.value = s; }
+  update(time, cam) { if (!this.uni) return; this.uni.time.value = time; this.uni.cam.value.copy(cam); }
+  dispose() { if (this.pts) { this.scene.remove(this.pts); this.pts.geometry.dispose(); this.pts.material.dispose(); this.pts = null; this.uni = null; } }
+}

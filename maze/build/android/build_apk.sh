@@ -51,6 +51,6 @@ if [ ! -f "$KEYSTORE" ]; then
 fi
 mkdir -p "$(dirname "$OUT")"
 apksigner sign --ks "$KEYSTORE" --ks-pass "pass:$KS_PASS" --ks-key-alias darkmaze \
-  --min-sdk-version 21 --out "$OUT" "$W/aligned.apk"
+  --min-sdk-version 21 --v4-signing-enabled false --out "$OUT" "$W/aligned.apk"
 apksigner verify --min-sdk-version 21 -v "$OUT" | grep -i 'verified\|scheme'
 echo "✓ $OUT ($(du -h "$OUT" | cut -f1))"

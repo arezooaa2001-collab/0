@@ -16,7 +16,7 @@ function buildGun() {
   box(0.07, 0.09, 0.13, white, 0, 0.065, -0.15); box(0.046, 0.08, 0.05, dark, 0, -0.005, 0.2, -0.15);
   cyl(0.03, 0.18, dark, 0, 0.08, 0.32); const m = cyl(0.044, 0.045, teal, 0, 0.08, 0.41); m.material = glow;
   cyl(0.026, 0.11, dark, 0, 0.19, 0.05); cyl(0.02, 0.005, glow, 0, 0.19, 0.106);
-  g.userData = { muzzle: new V3(0, 0.08, 0.44), fore: new V3(0, -0.01, 0.2) };
+  g.userData = { muzzle: new V3(0, 0.08, 0.44), fore: new V3(0, -0.01, 0.2), mats: { white, dark, teal, glow } };
   return g;
 }
 
