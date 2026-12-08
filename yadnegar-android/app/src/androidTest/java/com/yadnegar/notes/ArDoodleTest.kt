@@ -358,6 +358,13 @@ class ArDoodleTest {
         Thread.sleep(2500)
         snap("ar3d_1_front")
 
+        // photo of camera + lines, taken early while the emulator still keeps up with the camera
+        onMain { a.findViewById<View>(R.id.shutter).performClick() }
+        val photoEnd = SystemClock.uptimeMillis() + 90_000
+        while (repo.images(note.id).isEmpty() && SystemClock.uptimeMillis() < photoEnd) Thread.sleep(200)
+        assertEquals(1, repo.images(note.id).size)
+        repo.imageFile(note.id, repo.images(note.id)[0]).copyTo(File(shots, "ar3d_5_photo.png"), true)
+
         // two fingers: turn the drawing to look at it from the side
         twoFingers(touch, w * 0.5f, h * 0.5f, w * 0.42f, 0f)
         Thread.sleep(2500)
@@ -378,11 +385,6 @@ class ArDoodleTest {
         while (engine.lineCount != 3 && SystemClock.uptimeMillis() < undoEnd) Thread.sleep(100)
         assertEquals(3, engine.lineCount)
 
-        onMain { a.findViewById<View>(R.id.shutter).performClick() }
-        val photoEnd = SystemClock.uptimeMillis() + 90_000
-        while (repo.images(note.id).isEmpty() && SystemClock.uptimeMillis() < photoEnd) Thread.sleep(200)
-        assertEquals(1, repo.images(note.id).size)
-        repo.imageFile(note.id, repo.images(note.id)[0]).copyTo(File(shots, "ar3d_5_photo.png"), true)
         onMain { a.finish() }
         Thread.sleep(3000)
 
