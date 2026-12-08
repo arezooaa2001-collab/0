@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>هزارتوی تاریک</title>
+<meta name="claude:search" content="A third-person 3D maze shooter in Persian. You wake in a dark, torch-lit labyrinth, read a guide note from a table behind you, pick up a light blaster and clear friendly toy-like creatures (slimes, beetles, bees, robots and more) across 400 levels, each with its own environment. Works with keyboard and mouse or touch controls; looks like a cozy dungeon crawler with glowing torches.">
+<meta name="theme-color" content="#120c08">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;600;800;900&family=Lalezar&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a cozy torch-lit adventure, warm and inviting rather than scary.
+   IDEA: an explorer's field kit: parchment notes, brass fittings, a glowing blaster.
+   PICTURE: the live 3D maze itself fills the screen, menus float over it like notes pinned in torchlight.
+   COLOUR and TYPE: soot-brown ground, parchment ink, torch orange for warmth, blaster teal for actions; Lalezar for titles, Vazirmatn for text.
+   LAYOUT: full-bleed game canvas; HUD in corners; one centred card per menu; touch controls in thumb reach. */
+:root{color-scheme:dark;--soot:#120c08;--panel:rgba(22,15,10,.78);--line:rgba(255,214,150,.18);--ink:#f5e8cc;--dim:#c9b48f;--torch:#ffae4a;--teal:#4ff0e0;--red:#ff6a5a;--parch:#efe0b9;--parchInk:#3a2412}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--soot);color:var(--ink);font:16px/1.6 Vazirmatn,Tahoma,sans-serif;overflow:hidden;user-select:none;-webkit-user-select:none;touch-action:none}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
+button:focus-visible{outline:3px solid var(--teal);outline-offset:3px}
+.hidden{display:none!important}
+.btn{min-height:48px;padding:10px 26px;border-radius:14px;background:linear-gradient(180deg,#ffbf63,#f0902e);color:#2a1406;font-weight:800;font-size:18px;box-shadow:0 6px 0 #9a4f12,0 10px 30px rgba(255,150,40,.25);transition:transform .08s}
+.btn:active{transform:translateY(3px);box-shadow:0 3px 0 #9a4f12}
+.btn.alt{background:rgba(255,236,200,.08);color:var(--ink);box-shadow:inset 0 0 0 1.5px var(--line)}
+.btn.teal{background:linear-gradient(180deg,#7ff7ea,#2fc4b4);color:#06302b;box-shadow:0 6px 0 #1a7c72,0 10px 30px rgba(80,240,220,.2)}
+.overlay{position:fixed;inset:0;display:grid;place-items:center;padding:16px;z-index:20;background:radial-gradient(ellipse at center,rgba(10,6,4,.35),rgba(10,6,4,.85))}
+.card{width:min(520px,100%);max-height:calc(100% - 8px);overflow:auto;background:var(--panel);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border:1.5px solid var(--line);border-radius:22px;padding:clamp(20px,4vw,34px);text-align:center;box-shadow:0 30px 80px rgba(0,0,0,.6)}
+h1,h2{font-family:Lalezar,Vazirmatn,sans-serif;font-weight:400;line-height:1.05;margin:0 0 10px;text-wrap:balance}
+h1{font-size:clamp(44px,9vw,76px);color:#ffd9a0;text-shadow:0 0 30px rgba(255,150,50,.55),0 4px 0 #5a2a08}
+h2{font-size:clamp(30px,6vw,44px);color:#ffd9a0}
+.sub{color:var(--dim);margin:0 0 22px}
+.col{display:flex;flex-direction:column;gap:14px;align-items:stretch;max-width:340px;margin:0 auto}
+.row{display:flex;gap:12px;justify-content:center;flex-wrap:wrap}
+#menu{background:linear-gradient(180deg,rgba(10,6,4,.15),rgba(10,6,4,.7) 70%)}
+#menu .card{background:transparent;border:0;box-shadow:none;backdrop-filter:none;-webkit-backdrop-filter:none}
+.settings{display:grid;gap:10px;margin-top:18px;text-align:start;font-size:15px;color:var(--dim)}
+.settings label{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:44px;padding:0 14px;border-radius:12px;background:rgba(255,236,200,.06)}
+.settings input[type=range]{width:46%;accent-color:var(--torch)}
+.settings select{font:inherit;color:var(--ink);background:#2a1e14;border:1px solid var(--line);border-radius:8px;padding:6px 8px;min-height:36px}
+.toggle{min-width:74px;min-height:36px;border-radius:999px;background:#2a1e14;box-shadow:inset 0 0 0 1px var(--line);font-size:14px}
+.toggle[aria-pressed=true]{background:#2fc4b4;color:#06302b;font-weight:800}
+#levels .card{width:min(760px,100%)}
+#lvGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(52px,1fr));gap:8px;max-height:52vh;overflow:auto;padding:4px;margin:14px 0;direction:ltr}
+#lvGrid button{height:48px;border-radius:12px;background:rgba(255,236,200,.08);box-shadow:inset 0 0 0 1px var(--line);font-weight:800;font-size:15px}
+#lvGrid button.done{background:rgba(80,240,220,.16);color:#bffcf4}
+#lvGrid button.cur{background:linear-gradient(180deg,#ffbf63,#f0902e);color:#2a1406}
+#lvGrid button:disabled{opacity:.3;cursor:default}
+#lvGrid button.boss{box-shadow:inset 0 0 0 2px #ffd34a}
+/* HUD */
+#hud{position:fixed;inset:0;pointer-events:none;z-index:5}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:16px;backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+#info{position:absolute;top:max(12px,env(safe-area-inset-top));right:12px;padding:10px 14px;width:min(250px,44vw)}
+#lvName{font-family:Lalezar,sans-serif;font-size:22px;line-height:1.1;color:#ffd9a0}
+#lvTheme{font-size:13px;color:var(--dim);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bar{height:12px;border-radius:99px;background:rgba(0,0,0,.45);overflow:hidden;margin-top:8px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.08)}
+.bar i{display:block;height:100%;width:100%;border-radius:99px;background:linear-gradient(90deg,#ff5a6a,#ff9a7a);transition:width .2s}
+.stats{display:flex;justify-content:space-between;gap:8px;font-size:14px;margin-top:6px;white-space:nowrap}
+.stats b{color:var(--teal)}
+#power{color:#9fd0ff}
+#mapWrap{position:absolute;top:max(12px,env(safe-area-inset-top));left:12px;padding:6px;display:flex;flex-direction:column;gap:6px;align-items:center}
+#map{width:132px;height:132px;display:block;border-radius:10px}
+#pauseBtn{pointer-events:auto;width:132px;min-height:40px;border-radius:10px;background:rgba(255,236,200,.08);font-size:14px}
+#cross{position:absolute;left:50%;top:50%;width:26px;height:26px;margin:-13px 0 0 -13px;opacity:.9}
+#cross::before,#cross::after{content:"";position:absolute;background:#fff;border-radius:2px;box-shadow:0 0 4px rgba(0,0,0,.8)}
+#cross::before{left:12px;top:2px;width:2px;height:22px}#cross::after{top:12px;left:2px;height:2px;width:22px}
+#cross.hit::before,#cross.hit::after{background:var(--torch)}
+#boss{position:absolute;top:max(14px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);width:min(360px,40vw);text-align:center;font-size:14px;color:#ffe39a;padding:6px 12px}
+#boss .bar i{background:linear-gradient(90deg,#ffd34a,#ff9a3c)}
+#prompt{position:absolute;left:50%;bottom:max(26px,calc(env(safe-area-inset-bottom) + 18px));transform:translateX(-50%);pointer-events:auto;min-height:52px;padding:10px 24px;border-radius:999px;font-weight:800;font-size:17px;background:linear-gradient(180deg,#fff1cf,#efd49a);color:#3a2412;box-shadow:0 8px 30px rgba(255,200,120,.35),0 0 0 3px rgba(255,236,200,.25);white-space:nowrap;animation:pulse 1.6s ease-in-out infinite}
+#prompt kbd{font:800 13px Vazirmatn;background:#3a2412;color:#fff1cf;border-radius:6px;padding:1px 7px;margin-inline-start:8px}
+@keyframes pulse{50%{box-shadow:0 8px 40px rgba(255,200,120,.6),0 0 0 6px rgba(255,236,200,.18)}}
+#toast{position:absolute;left:50%;top:max(168px,24%);transform:translateX(-50%);max-width:min(560px,86vw);text-align:center;padding:12px 20px;font-weight:600;border-radius:14px;transition:opacity .4s;opacity:0}
+#toast.show{opacity:1}
+#banner{position:absolute;left:0;right:0;top:34%;text-align:center;opacity:0;transition:opacity .8s}
+#banner.show{opacity:1}
+#banner b{display:block;font-family:Lalezar,sans-serif;font-weight:400;font-size:clamp(48px,10vw,92px);line-height:1;color:#ffd9a0;text-shadow:0 0 30px rgba(255,150,50,.6),0 4px 0 #5a2a08}
+#banner span{font-size:clamp(18px,3.4vw,26px);color:var(--ink);text-shadow:0 2px 8px #000}
+#hurt{position:absolute;inset:0;background:radial-gradient(ellipse at center,transparent 45%,rgba(255,60,70,.55));opacity:0;transition:opacity .25s}
+#reload{position:absolute;left:50%;top:calc(50% + 26px);transform:translateX(-50%);font-size:13px;color:var(--torch);text-shadow:0 1px 4px #000}
+/* touch */
+#touch{position:fixed;inset:0;z-index:6;pointer-events:none}
+.tbtn{position:absolute;pointer-events:auto;border-radius:50%;display:grid;place-items:center;font-weight:800;color:#fff;background:rgba(255,236,200,.14);box-shadow:inset 0 0 0 2px rgba(255,236,200,.3);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px)}
+#fireBtn{right:max(22px,env(safe-area-inset-right));bottom:max(30px,env(safe-area-inset-bottom));width:96px;height:96px;background:radial-gradient(circle at 40% 35%,rgba(127,247,234,.55),rgba(47,196,180,.3));font-size:15px}
+#fireBtn.on{background:radial-gradient(circle,#7ff7ea,#2fc4b4);color:#06302b}
+#reloadBtn{right:max(132px,calc(env(safe-area-inset-right) + 110px));bottom:max(40px,env(safe-area-inset-bottom));width:62px;height:62px;font-size:12px}
+#runBtn{right:max(40px,calc(env(safe-area-inset-right) + 18px));bottom:max(140px,calc(env(safe-area-inset-bottom) + 130px));width:62px;height:62px;font-size:12px}
+#runBtn.on{background:rgba(255,174,74,.6)}
+#joy{position:absolute;width:120px;height:120px;margin:-60px 0 0 -60px;border-radius:50%;box-shadow:inset 0 0 0 2px rgba(255,236,200,.35);background:rgba(255,236,200,.07);display:none}
+#joy i{position:absolute;left:50%;top:50%;width:52px;height:52px;margin:-26px 0 0 -26px;border-radius:50%;background:rgba(255,236,200,.45)}
+#joyHint{position:absolute;left:max(30px,env(safe-area-inset-left));bottom:max(40px,env(safe-area-inset-bottom));width:110px;height:110px;border-radius:50%;box-shadow:inset 0 0 0 2px rgba(255,236,200,.18);display:grid;place-items:center;font-size:12px;color:rgba(255,236,200,.5)}
+/* paper */
+#paperView{background:radial-gradient(ellipse at center,rgba(10,6,4,.2),rgba(10,6,4,.75))}
+.paper{position:relative;width:min(600px,100%);max-height:calc(100% - 8px);overflow:auto;background:var(--parch);color:var(--parchInk);border-radius:6px;padding:clamp(22px,5vw,44px) clamp(20px,5vw,46px);text-align:start;box-shadow:0 30px 80px rgba(0,0,0,.7),inset 0 0 90px rgba(120,70,20,.4);font-size:15.5px;line-height:1.8;transform-origin:50% 100%;animation:unfold .55s cubic-bezier(.2,.9,.3,1.2)}
+@keyframes unfold{from{transform:perspective(900px) rotateX(35deg) translateY(40px) scale(.9);opacity:0}}
+.paper h2{color:#5a2a08;text-shadow:none;font-size:clamp(28px,6vw,40px);text-align:center}
+.paper p{margin:0 0 10px}
+.paper ol{margin:0 0 12px;padding-inline-start:24px;list-style-type:persian}
+.paper li{margin-bottom:6px}
+.paper .lv{background:rgba(90,42,8,.1);border-radius:10px;padding:10px 14px;margin-bottom:14px}
+.paper table{width:100%;border-collapse:collapse;font-size:14px;margin:6px 0 14px}
+.paper th,.paper td{padding:6px 6px;border-bottom:1px solid rgba(58,36,18,.2);text-align:start;vertical-align:top}
+.paper th{color:#5a2a08}
+.paper .sign{text-align:left;font-family:Lalezar,sans-serif;font-size:22px;color:#5a2a08;margin:8px 0 14px}
+.paper .btn{display:block;margin:0 auto}
+.paper .x{position:sticky;top:-10px;float:left;margin:-8px -8px 0 0;width:44px;height:44px;border-radius:50%;background:#3a2412;color:#efe0b9;font-size:22px;line-height:44px;z-index:2}
+kbd{font:700 13px Vazirmatn,sans-serif;background:rgba(58,36,18,.12);border-radius:5px;padding:0 6px;white-space:nowrap}
+.statgrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:16px 0 22px}
+.statgrid div{background:rgba(255,236,200,.06);border-radius:14px;padding:10px 6px}
+.statgrid b{display:block;font-size:24px;color:var(--teal)}
+.statgrid span{font-size:13px;color:var(--dim)}
+#loading{z-index:30;background:var(--soot)}
+#loading p{color:var(--dim)}
+.flame{width:40px;height:56px;margin:0 auto 14px;border-radius:50% 50% 45% 45%/60% 60% 40% 40%;background:radial-gradient(circle at 50% 70%,#fff3c0,#ffae4a 45%,rgba(255,100,30,0) 72%);animation:flick .18s infinite alternate}
+@keyframes flick{to{transform:scale(1.06,.94) translateY(2px)}}
+@media (max-width:600px){#info{width:min(210px,52vw);padding:8px 10px}#lvName{font-size:18px}#map{width:104px;height:104px}#pauseBtn{width:104px}.statgrid b{font-size:20px}}
+@media (prefers-reduced-motion:reduce){#prompt,.flame,.paper{animation:none}}
+</style>
+</head>
+<body>
+<canvas id="c" aria-label="صحنهٔ سه‌بعدی بازی"></canvas>
+
+<div id="hud" class="hidden">
+  <div id="info" class="panel">
+    <div id="lvName">مرحله ۱</div>
+    <div id="lvTheme"></div>
+    <div class="bar" aria-label="جان"><i id="hpBar"></i></div>
+    <div class="stats"><span>جان <b id="hpTxt">۱۰۰</b></span><span>خشاب <b id="ammo">—</b></span></div>
+    <div class="stats"><span>موجودات <b id="left">۰</b></span><span id="power"></span></div>
+  </div>
+  <div id="mapWrap" class="panel"><canvas id="map" width="264" height="264"></canvas><button id="pauseBtn">توقف</button></div>
+  <div id="boss" class="panel hidden"><span id="bossName"></span><div class="bar"><i id="bossBar"></i></div></div>
+  <div id="cross"></div><div id="reload"></div>
+  <div id="hurt"></div>
+  <div id="toast" class="panel"></div>
+  <div id="banner"><b id="bannerT"></b><span id="bannerS"></span></div>
+  <button id="prompt" class="hidden"></button>
+</div>
+
+<div id="touch" class="hidden">
+  <div id="joyHint">حرکت</div><div id="joy"><i></i></div>
+  <button class="tbtn" id="runBtn">دویدن</button>
+  <button class="tbtn" id="reloadBtn">خشاب</button>
+  <button class="tbtn" id="fireBtn">شلیک</button>
+</div>
+
+<div id="menu" class="overlay hidden">
+  <div class="card">
+    <h1>هزارتوی تاریک</h1>
+    <p class="sub">مشعل‌ها راه را روشن می‌کنند. ۴۰۰ مرحله، هر کدام دنیایی تازه.</p>
+    <div class="col">
+      <button class="btn" id="playBtn">شروع بازی</button>
+      <button class="btn alt" id="lvBtn">انتخاب مرحله</button>
+      <div class="settings">
+        <label>صدا <button class="toggle" id="sndBtn" aria-pressed="true">روشن</button></label>
+        <label>حساسیت نگاه <input type="range" id="sens" min="0.4" max="2.2" step="0.1" value="1"></label>
+        <label>کیفیت تصویر <select id="quality"><option value="high">بالا</option><option value="low">سبک (برای گوشی)</option></select></label>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="levels" class="overlay hidden">
+  <div class="card">
+    <h2>انتخاب مرحله</h2>
+    <p class="sub" id="lvSub"></p>
+    <div id="lvGrid"></div>
+    <button class="btn alt" id="lvBack">بازگشت</button>
+  </div>
+</div>
+
+<div id="pause" class="overlay hidden">
+  <div class="card">
+    <h2>بازی متوقف شد</h2>
+    <p class="sub" id="pauseSub"></p>
+    <div class="col">
+      <button class="btn" id="resumeBtn">ادامه</button>
+      <button class="btn alt" id="restartBtn">شروع دوبارهٔ مرحله</button>
+      <button class="btn alt" id="menuBtn">منوی اصلی</button>
+    </div>
+  </div>
+</div>
+
+<div id="paperView" class="overlay hidden"><div class="paper" id="paperBody"></div></div>
+
+<div id="done" class="overlay hidden">
+  <div class="card">
+    <h2 id="doneT">مرحله کامل شد!</h2>
+    <p class="sub" id="doneS"></p>
+    <div class="statgrid"><div><b id="dTime">—</b><span>زمان</span></div><div><b id="dKills">—</b><span>موجود</span></div><div><b id="dScore">—</b><span>امتیاز</span></div></div>
+    <div class="col"><button class="btn teal" id="nextBtn">مرحلهٔ بعد</button><button class="btn alt" id="doneMenu">منوی اصلی</button></div>
+  </div>
+</div>
+
+<div id="ko" class="overlay hidden">
+  <div class="card">
+    <h2>از هوش رفتی!</h2>
+    <p class="sub">موجودات بازیگوش این بار برنده شدند. نفس عمیقی بکش و دوباره امتحان کن.</p>
+    <div class="col"><button class="btn" id="retryBtn">دوباره امتحان کن</button><button class="btn alt" id="koMenu">منوی اصلی</button></div>
+  </div>
+</div>
+
+<div id="loading" class="overlay"><div><div class="flame"></div><p id="loadTxt">در حال روشن کردن مشعل‌ها…</p></div></div>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.149.0/build/three.min.js"></script>
+<script>window.THREE || document.write('<script src="vendor/three.min.js"><\/script>')</script>
+<script src="js/core.js"></script>
+<script src="js/themes.js"></script>
+<script src="js/world.js"></script>
+<script src="js/hero.js"></script>
+<script src="js/creatures.js"></script>
+<script src="js/game.js"></script>
+</body>
+</html>
