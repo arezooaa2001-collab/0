@@ -8,11 +8,12 @@ import { ZONES, buildZone } from './zones.js';
 import { NavGrid } from './nav.js';
 import { Player } from './player.js';
 import { Worker } from './npc.js';
+import { civilianLook } from './cars.js';
 import { Missions } from './missions.js';
 import { UI, SKINS, HELMETS, VESTS } from './ui.js';
 import { Trip } from './trip.js';
 import { Highway, SeatSeq } from './vehicles.js';
-import { rayCast } from './physics.js';
+import { rayCast, ceilingAbove } from './physics.js';
 import { Fires, Weather } from './events.js';
 
 const $ = (id) => document.getElementById(id);
@@ -24,7 +25,7 @@ const loadMsg = $('loadMsg');
 function defaultSave() {
   return {
     v: 1, money: 0, tools: {}, look: { helmet: '#ffc21a', vest: '#ff7a00', skin: '#d9a77c' }, owned: [],
-    zone: 0, visited: [0], nextDest: null, zp: null, hours: 8.3,
+    zone: 0, visited: [0], nextDest: null, zp: null, hours: 8.3, energy: 100, home: { food: 1 },
     stats: { missions: 0, side: 0, flips: 0, backflips: 0, trips: 0, earned: 0, zonesDone: 0, fires: 0 },
     settings: { quality: coarse || innerWidth < 900 ? 'med' : 'high', sound: true, daynight: true, fps: false, weather: true },
   };
@@ -126,11 +127,15 @@ game.enterZone = (index, opts = {}) => {
   UI.buildMap(K); UI.zone(ZONES[index].name);
   const aboard = G.npcs.filter((w) => w.fromZone != null).length;
   const stations = K.stations || [];
-  spawnWorkers(Math.max(2, (G.quality === 'low' ? 5 : 7) - aboard - Math.ceil(stations.length / 2)));
-  // people with a fixed place in the zone's work (machine operators, dock crew...)
+  spawnWorkers(Math.max(2, (G.quality === 'low' ? 5 : 7) - aboard - Math.ceil(stations.filter((s) => !s.civil).length / 2)));
+  // people with a fixed place in the zone's work (machine operators, dock crew...) and, in the
+  // city, citizens with their own routines and shopkeepers
   for (const st of stations) {
-    const w = new Worker(game.nextNpcId(), null, ZONES[index].color);
-    G.npcs.push(w); w.place(st.x, st.z, st.yaw); w.setPlan(st.plan, st.title);
+    let look;
+    if (st.civil) { look = civilianLook(); if (st.apron) look.vest = st.apron; }
+    const w = new Worker(game.nextNpcId(), null, st.color || ZONES[index].color, look);
+    if (st.props) Object.assign(w, st.props);
+    G.npcs.push(w); w.place(st.x, st.z, st.yaw, st.y || 0); w.setPlan(st.plan, st.title);
   }
   if (!opts.arriving) { player.place(K.spawn.x, 0, K.spawn.z, K.spawn.yaw); game.cam.yaw = K.spawn.yaw + PI; }
   if (G.state === 'play') { missions.start(K, opts.arriving ? 16 : 5); Audio.ambient(K.def.id); }
@@ -329,6 +334,7 @@ document.querySelectorAll('#emotes button').forEach((b) => b.addEventListener('c
 if (coarse) $('keys').classList.add('hidden');
 
 function readInput() {
+  if (game.testInput) { input.x = game.testInput.x; input.y = game.testInput.y; return input; }
   let x = 0, y = 0;
   if (keys.KeyW || keys.ArrowUp) y += 1; if (keys.KeyS || keys.ArrowDown) y -= 1;
   if (keys.KeyD || keys.ArrowRight) x += 1; if (keys.KeyA || keys.ArrowLeft) x -= 1;
@@ -354,6 +360,7 @@ function currentAction() {
   }
   const fa = fires.findAction(p); if (fa) return fa;
   const ma = missions.findAction(p); if (ma) return ma;
+  if (G.zone && G.zone.findUse) { const u = G.zone.findUse(p); if (u) return u; }
   if (p.carry.n === 0 && G.zone) for (const d of G.zone.drivables || []) if (!d.player && d.near(p)) return { label: d.kind === 'fork' ? 'سوار شدن به لیفتراک' : 'رانندگی با ماشین', go: () => d.enter(p) };
   return null;
 }
@@ -439,6 +446,11 @@ function updateCamera(dt) {
   }
   c.curDist = dist < c.curDist ? damp(c.curDist, dist, 22, dt) : damp(c.curDist, dist, 3.5, dt);
   camera.position.set(c.target.x + _d.x * c.curDist, Math.max(0.35, c.target.y + _d.y * c.curDist), c.target.z + _d.z * c.curDist);
+  // indoors: keep the camera under the ceiling (and the slab or stairs above)
+  if (!inside) {
+    const top = Math.min(ceilingAbove(camera.position.x, c.target.y, camera.position.z), ceilingAbove(c.target.x, c.target.y, c.target.z));
+    if (camera.position.y > top - 0.32) camera.position.y = Math.max(c.target.y - 0.3, top - 0.32);
+  }
   camera.lookAt(c.target);
 }
 
@@ -493,7 +505,7 @@ async function boot() {
   await new Promise((r) => setTimeout(r, 0));
   game.enterZone(G.save.zone);
   env.setTime(G.save.settings.daynight ? G.save.hours : 10);
-  UI.setMoney(G.save.money); UI.rank(); UI.syncSettings();
+  UI.setMoney(G.save.money); UI.rank(); UI.syncSettings(); UI.energy(G.save.energy ?? 100);
   swatches('cHelmet', HELMETS, 'helmet'); swatches('cVest', VESTS, 'vest'); swatches('cSkin', SKINS, 'skin');
   // warm up shaders so the first frames are smooth
   loadMsg.textContent = 'آماده‌سازی سایه‌ها و نورها...';
@@ -562,7 +574,16 @@ function simulate(dt) {
   keepInside(dt);
   // ---- zone animation and effects
   const K = G.zone;
-  if (K && K.group.visible) for (const f of K.anim) f(dt, G.t);
+  if (K && K.group.visible) { for (const f of K.anim) f(dt, G.t); if (K.tick && G.state === 'play') K.tick(dt, p); }
+  // ---- energy: work and running use it up; food, water and sleep in the city bring it back
+  if (G.state === 'play' && !p.seated && !p.seq) {
+    const e0 = G.save.energy ?? 100, busy = p.work || Math.hypot(p.vel.x, p.vel.z) > 4.5;
+    const e = Math.max(0, e0 - dt * (0.022 + (busy ? 0.03 : 0)));
+    G.save.energy = e;
+    if (e0 >= 25 && e < 25) UI.toast('انرژی‌ات کم شده. در شهر از فروشگاه خوراکی بخر، در خانه‌ات غذا بپز یا بخواب.', 'warn', 'انرژی', 5200);
+    if (e0 >= 10 && e < 10) UI.toast('خیلی خسته‌ای و آهسته راه می‌روی! برو شهر: غذا، آب یا خواب.', 'warn', 'انرژی', 5200);
+    game.enAcc = (game.enAcc || 0) + dt; if (game.enAcc > 0.5) { game.enAcc = 0; UI.energy(e); }
+  }
   updateEmitters(dt, p.pos.x, p.pos.z);
   FX.smoke.update(dt); FX.add.update(dt);
   // ---- day / night

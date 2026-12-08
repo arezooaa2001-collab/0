@@ -43,7 +43,8 @@ export class Player {
   }
   mods() {
     const t = G.save.tools;
-    return { speed: 1 + 0.08 * (t.boots || 0), spring: 1 + 0.08 * (t.spring || 0), cap: 1 + (t.gloves || 0) };
+    const e = G.save.energy ?? 100, ef = e < 10 ? 0.8 : e < 25 ? 0.9 : e > 85 ? 1.05 : 1;
+    return { speed: (1 + 0.08 * (t.boots || 0)) * ef, spring: 1 + 0.08 * (t.spring || 0), cap: 1 + (t.gloves || 0) };
   }
   jump() {
     if (this.busy || this.action || !this.grounded) return false;

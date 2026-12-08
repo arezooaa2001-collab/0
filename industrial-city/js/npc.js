@@ -1,4 +1,4 @@
-import { THREE, G, rand, randi, pick, clamp, damp, dampAngle, angDiff, PI, CHAT_LINES } from './core.js';
+import { THREE, G, rand, randi, pick, clamp, damp, dampAngle, angDiff, smooth, PI, CHAT_LINES } from './core.js';
 import { Humanoid, randomLook } from './character.js';
 import { moveBody, standSpot, STAND_OFF } from './physics.js';
 import { labelCanvas, bubbleCanvas } from './textures.js';
@@ -34,9 +34,9 @@ function faceTarget(x, z) {
 }
 
 export class Worker {
-  constructor(i, job, color) {
+  constructor(i, job, color, look) {
     this.i = i; this.name = G.npcNames[i % G.npcNames.length];
-    this.hum = new Humanoid(randomLook()); this.root = this.hum.root;
+    this.hum = new Humanoid(look || randomLook()); this.root = this.hum.root;
     this.pos = new THREE.Vector3(); this.vel = new THREE.Vector3();
     this.r = 0.27; this.h = 1.78; this.grounded = true; this.groundY = 0;
     this.facing = rand(-PI, PI); this.speed = rand(1.3, 1.65);
@@ -67,9 +67,9 @@ export class Worker {
   }
   setJob(job) { this.job = job; this.setTask(job ? job.title : 'استراحت'); }
   say(text, dur = 3.2) { this.bubbleMat.map = bubbleTex(text); this.bubbleMat.needsUpdate = true; this.bubble.visible = true; this.bubbleT = dur; const P = G.player; if (P && Math.hypot(P.pos.x - this.pos.x, P.pos.z - this.pos.z) < 10) Audio.play('chat'); }
-  place(x, z, yaw) {
+  place(x, z, yaw, y = 0) {
     if (this.root.parent !== G.scene) G.scene.attach(this.root);
-    this.pos.set(x, 0, z); this.vel.set(0, 0, 0); this.facing = yaw ?? this.facing; this.visY = 0;
+    this.pos.set(x, y, z); this.vel.set(0, 0, 0); this.facing = yaw ?? this.facing; this.visY = y;
     this.root.position.copy(this.pos); this.root.rotation.set(0, this.facing, 0);
     this.state = 'idle'; this.timer = rand(0.3, 2); this.path = null;
   }
@@ -129,7 +129,8 @@ export class Worker {
   // {go:[x,z]} walk there on the nav grid, {walk:[[x,z],...]} walk straight through points,
   // either can carry face: yaw for when it arrives; {face: yaw}; {anim, dur} work pose for a
   // while; {dur} wait; {until: fn, max} wait for a condition (on timeout the queue is dropped);
-  // {carry: kind|null, n}; {fn} run once (returning false drops the rest); {say}; {task}.
+  // {carry: kind|null, n}; {fn} run once (returning false drops the rest); {say}; {task};
+  // {sit: seconds} sit down where it stands (a sofa or bench behind it) and get up again.
   setPlan(plan, title) { this.plan = plan; this.fixed = true; this.job = null; this.acts = []; this.act = null; this.state = 'plan'; this.setTask(title || plan.title || 'کار'); }
   actStart(A) {
     A.el = 0; A.st = 0; A.stuck = 0;
@@ -148,7 +149,7 @@ export class Worker {
     for (let guard = 0; !A && guard < 12; guard++) {
       if (!this.acts.length) { const nx = this.plan.next(this); this.acts = nx && nx.length ? nx : [{ dur: 1 }]; }
       A = this.acts.shift(); this.act = A; this.actStart(A);
-      if (!(A.go || A.walk || A.face != null || A.dur != null || A.until)) { this.act = A = null; }
+      if (!(A.go || A.walk || A.face != null || A.dur != null || A.until || A.sit)) { this.act = A = null; }
     }
     if (!A) return out;
     A.el += dt;
@@ -165,7 +166,7 @@ export class Worker {
         if (!done && A.st > 1.4) {
           if (this.pos.distanceTo(this.lastP) < 0.25) {
             A.stuck++;
-            if (A.stuck >= 3) done = true;
+            if (A.stuck >= 3) { done = true; G.npcStuck = (G.npcStuck || 0) + 1; }
             else if (A.go) { const t = this.path[this.path.length - 1], p = G.nav.path(this.pos.x + rand(-0.4, 0.4), this.pos.z + rand(-0.4, 0.4), t[0], t[1]); if (p) { this.path = p; this.pi = 0; } }
           }
           A.st = 0; this.lastP.copy(this.pos);
@@ -178,6 +179,8 @@ export class Worker {
     } else if (A.until) {
       if (A.until(this)) done = true;
       else if (A.el > (A.max || 1e9)) { this.acts.length = 0; done = true; }
+    } else if (A.sit) {
+      if (A.el >= A.sit) done = true;
     } else if (A.dur != null && A.el >= A.dur) done = true;
     if (done) { this.act = null; this.anim = null; }
     return out;
@@ -278,7 +281,7 @@ export class Worker {
     const planBusy = this.fixed && (this.carryN > 0 || want > 0.1 || this.anim);
     if (player && dP < 3.2 && this.state !== 'toVeh' && G.t > this.greeted && !player.busy && !planBusy) {
       this.greeted = G.t + rand(40, 80);
-      if (this.state === 'idle' || this.state === 'look' || Math.random() < 0.3) { this.emote = 'wave'; this.emoteT = 1.8; this.say(pick(CHAT_LINES)); }
+      if (this.state === 'idle' || this.state === 'look' || Math.random() < 0.3) { this.emote = 'wave'; this.emoteT = 1.8; this.say(pick(this.lines || CHAT_LINES)); }
     }
     if (player && player.emote === 'wave' && dP < 9 && !this.emote && this.state !== 'toVeh' && !planBusy && Math.random() < dt * 2) { this.emote = 'wave'; this.emoteT = 1.6; }
     if (player && player.emote === 'dance' && dP < 9 && !this.emote && this.state !== 'toVeh' && this.state !== 'work' && !this.fixed && Math.random() < dt * 0.6) { this.emote = 'dance'; this.emoteT = 4; }
@@ -293,11 +296,20 @@ export class Worker {
       if (d2 < 0.64 && d2 > 1e-6) { const d = Math.sqrt(d2); sx += (dx / d) * (0.8 - d) * 4; sz += (dz / d) * (0.8 - d) * 4; }
     }
     if (player && !player.busy) { const dx = this.pos.x - player.pos.x, dz = this.pos.z - player.pos.z, d = Math.hypot(dx, dz); if (d < 0.75 && d > 1e-4) { sx += (dx / d) * (0.75 - d) * 5; sz += (dz / d) * (0.75 - d) * 5; } }
+    // sitting (sofa, bench): ease down and back up, stay put meanwhile
+    const SA = this.state === 'plan' && this.act && this.act.sit ? this.act : null;
+    this.sitV = SA ? Math.min(smooth(clamp(SA.el / 1.1, 0, 1)), smooth(clamp((SA.sit - SA.el) / 1.0, 0, 1))) : 0;
+    if (this.sitV > 0) { want = 0; sx = sz = 0; }
     const tx = wx * want + sx, tz = wz * want + sz;
     this.vel.x = damp(this.vel.x, tx, 8, dt); this.vel.z = damp(this.vel.z, tz, 8, dt);
     if (this.state === 'work' && this.face != null) this.facing = dampAngle(this.facing, this.face, 6, dt);
     else if (want > 0.1) this.facing = dampAngle(this.facing, Math.atan2(wx, wz), 7, dt);
-    moveBody(this, dt, G.colliders);
+    if (SA) {
+      // seated: slide back onto the seat and up again, no physics meanwhile
+      if (!SA.p0) SA.p0 = [this.pos.x, this.pos.z];
+      if (SA.at) { this.pos.x = SA.p0[0] + (SA.at[0] - SA.p0[0]) * this.sitV; this.pos.z = SA.p0[1] + (SA.at[1] - SA.p0[1]) * this.sitV; }
+      this.vel.set(0, 0, 0); this.grounded = true;
+    } else moveBody(this, dt, G.colliders);
     if (this.grounded && Math.abs(this.pos.y - this.visY) < 0.5) this.visY = damp(this.visY, this.pos.y, 18, dt); else this.visY = this.pos.y;
     this.root.position.set(this.pos.x, this.visY, this.pos.z);
     this.root.rotation.y = this.facing;
@@ -306,7 +318,7 @@ export class Worker {
       speed: hs, run: clamp((hs - 2) / 3, 0, 1), grounded: this.grounded, vy: this.vel.y,
       work: (this.state === 'work' || this.state === 'plan') && !this.emote && !this.stepTo ? this.anim : null, emote: this.emote, emoteT: this.emoteT,
       carry: this.carryN > 0, phone: !!(this.job && this.job.phone) && !this.carryN,
-      lookYaw: this.lookYaw, chat: this.bubble.visible,
+      lookYaw: this.lookYaw, chat: this.bubble.visible, sit: this.sitV,
     });
   }
   arrive() {

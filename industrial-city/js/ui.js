@@ -87,6 +87,15 @@ export const UI = {
   },
   // ------------------------------------------------------------ money & messages
   setMoney(v) { this.el.moneyV.textContent = faNum(v); },
+  energy(v, bump) {
+    const e = this.el.en || (this.el.en = { box: $('energy'), bar: $('enBar'), t: $('enV') });
+    if (!e.box) return;
+    e.bar.style.width = clamp(v, 0, 100) + '%';
+    e.bar.style.background = v < 25 ? 'linear-gradient(90deg,#ff3b30,#ff7a00)' : v > 85 ? 'linear-gradient(90deg,#3ddc84,#b8f000)' : 'linear-gradient(90deg,#ffc21a,#3ddc84)';
+    e.t.textContent = faNum(v) + '٪';
+    e.box.classList.toggle('low', v < 25);
+    if (bump) { e.box.classList.remove('bump'); void e.box.offsetWidth; e.box.classList.add('bump'); }
+  },
   // gift: money that doesn't count as earned (promotion gifts), so one promotion can't trigger the next
   addMoney(n, worldPos, gift = false) {
     G.save.money = Math.max(0, G.save.money + n);
@@ -247,7 +256,7 @@ export const UI = {
       if (col.t === 1) { x.beginPath(); x.arc(col.x, col.z, col.r, 0, 7); x.fill(); }
       else { x.save(); x.translate(col.x, col.z); x.rotate(-col.ry); x.fillRect(-col.hx, -col.hz, col.hx * 2, col.hz * 2); x.restore(); }
     }
-    for (const r of K.mapPaint) if (r.t === 'shop') { x.fillStyle = '#ff5fa2'; x.fillRect(r.x0, r.z0, r.x1 - r.x0, r.z1 - r.z0); }
+    for (const r of K.mapPaint) if (r.t === 'shop' || r.t === 'home') { x.fillStyle = r.t === 'home' ? '#3ddc84' : '#ff5fa2'; x.fillRect(r.x0, r.z0, r.x1 - r.x0, r.z1 - r.z0); }
     x.strokeStyle = 'rgba(255,194,26,.5)'; x.lineWidth = 0.6; x.strokeRect(b.x0, -70, b.x1 - b.x0, b.z1 + 70);
     this.mapCanvas = c; this.mapRect = [mx0, mz0, mw, mh];
   },

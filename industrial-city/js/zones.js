@@ -10,6 +10,7 @@ import { addEmitter, emit } from './particles.js';
 import { factory, BELT } from './factory.js';
 import { forkYard, raceCar } from './jobs.js';
 import { spotAt, sidewalkPoints } from './freework.js';
+import { cityBuilding, doorSystem, shopSign, cityLife, playerCity, cityTick, cityAction } from './city.js';
 
 export const ZONES = [
   { id: 'industrial', name: 'صنعت‌شهر مرکزی', short: 'صنعت‌شهر', color: '#ff7a00', desc: 'انبار، کانتینر، کارخانه و کارگاه ساختمانی' },
@@ -22,7 +23,7 @@ export const ZONES = [
 
 export function buildZone(index) {
   const def = ZONES[index];
-  G.colliders.length = 0; G.emitters.length = 0;
+  G.colliders.clear(); G.emitters.length = 0;
   const K = new ZoneCtx(def);
   ({ industrial, power, gas, water, fuel, city })[def.id](K);
   K.finish();
@@ -647,36 +648,72 @@ function city(K) {
   baseZone(K, { title: 'شهر صنعت‌شهر', sub: 'خدمات شهری', ground: M.concrete, backdrop: 'both', signBg: '#7a1f55' });
   road(K, -HALF + 2, 8, HALF - 2, 8, 10); road(K, -HALF + 2, 40, HALF - 2, 40, 10);
   raceCar(K, { car: [-2.5, -40, 0], color: 0x1d6fd8, par: 34, gates: [[0, -24], [1, 6], [54, 6], [62, 20], [62, 32], [44, 43], [0, 43], [-44, 43], [-62, 32], [-62, 18], [-50, 6], [-6, 6]] });
-  // crosswalks
+  // crosswalks over the avenue and over both streets
   for (const z of [8, 40]) for (let k = -3; k <= 3; k++) { box(B, M.lineWhite, 0.5, 0.02, 3.2, k * 1.0, 0.04, z - 6.6, 0, { cast: false }); box(B, M.lineWhite, 0.5, 0.02, 3.2, k * 1.0, 0.04, z + 6.6, 0, { cast: false }); }
-  // blocks of buildings
-  const walls = ['#d9cbb0', '#c7b49a', '#e1d8c8', '#b9a68e', '#cfc6b8', '#a7b3bd', '#d6c1a1'];
-  const blocks = [
-    [-60, -38, -10, -2], [10, -38, 60, -2], [-60, 16, -10, 32], [10, 16, 60, 32], [-60, 48, -10, 64], [10, 48, 60, 64],
+  for (const z of [8, 40]) for (const x of [-27.25, 27.25]) for (let k = -4; k <= 4; k++) box(B, M.lineWhite, 3.0, 0.02, 0.5, x, 0.04, z + k * 1.0, 0, { cast: false });
+  // sidewalks in front of every row of buildings
+  for (const [z0, z1] of [[0.4, 2.85], [13.15, 16.1], [45.15, 47.6]]) for (const [x0, x1] of [[-68, -4.2], [4.2, 68]]) box(B, M.concreteDark, x1 - x0, 0.1, z1 - z0, (x0 + x1) / 2, 0, (z0 + z1) / 2, 0, { cast: false });
+  // ---- buildings you can walk into: 12 x 12 m, a door on the street side, stairs to every floor
+  K.doors = []; K.buildings = []; K.uses = [];
+  const walls = ['#d9cbb0', '#c7b49a', '#e1d8c8', '#b9a68e', '#cfc6b8', '#a7b3bd', '#d6c1a1', '#c9b8a4'];
+  const SHOPS = {
+    bakery: { name: 'نانوایی', keeper: 'نانوا', goods: 'bread', bg: '#a0522d', apron: '#f2f2ee', items: [{ name: 'نان سنگک', price: 4, food: 1 }, { name: 'نان بربری', price: 4, food: 1 }, { name: 'شیرینی', price: 9, food: 1 }, { name: 'نان تُست', price: 6, food: 1 }] },
+    market: { name: 'سوپرمارکت', keeper: 'فروشنده', goods: 'mixed', bg: '#1f6fb3', apron: '#2f7fd0', items: [{ name: 'مواد غذایی', price: 14, food: 2 }, { name: 'شیر و ماست', price: 8, food: 1 }, { name: 'برنج و حبوبات', price: 12, food: 2 }, { name: 'آب‌میوه', price: 5, food: 1 }] },
+    fruit: { name: 'میوه‌فروشی', keeper: 'میوه‌فروش', goods: 'fruit', bg: '#2c7a43', apron: '#3aa655', items: [{ name: 'سیب و پرتقال', price: 7, food: 1 }, { name: 'هندوانه', price: 12, food: 2 }, { name: 'سبزی تازه', price: 5, food: 1 }, { name: 'موز', price: 8, food: 1 }] },
+    cafe: { name: 'کافه', keeper: 'کافه‌دار', bg: '#5a3a2a', apron: '#3b2a1f', cafe: true, order: 'یک چای و کیک لطفاً!', instant: { name: 'چای و کیک', price: 8, energy: 22 } },
+    pharm: { name: 'داروخانه', keeper: 'دکتر داروساز', goods: 'med', bg: '#1d8a6a', apron: '#f2f2ee', order: 'ویتامین دارید؟', instant: { name: 'ویتامین و آب‌میوه', price: 12, energy: 30 } },
+  };
+  // [x, z(centre), door, floors, kind]
+  const rows = [
+    [-50.5, -5.5, 1, 4, 'bakery'], [-35, -5.5, 1, 5, 'home'], [-19.5, -5.5, 1, 4, 'cafe'],
+    [19.5, -5.5, 1, 5, 'market'], [35, -5.5, 1, 6, 'home'], [50.5, -5.5, 1, 4, 'pharm'],
+    [-19.5, 22, -1, 5, 'fruit'], [19.5, 22, -1, 4, 'home'], [35, 22, -1, 6, 'home'], [50.5, 22, -1, 3, 'home'],
+    [-50.5, 53.5, -1, 5, 'home'], [-35, 53.5, -1, 4, 'home'], [-19.5, 53.5, -1, 3, 'work'],
+    [19.5, 53.5, -1, 6, 'home'], [35, 53.5, -1, 4, 'home'], [50.5, 53.5, -1, 5, 'home'],
   ];
-  let seed = 60;
-  const meters = [];
-  for (const [x0, z0, x1, z1] of blocks) {
-    const n = 3;
-    for (let i = 0; i < n; i++) {
-      const bw = (x1 - x0) / n - 2, bx = x0 + 1 + bw / 2 + i * ((x1 - x0) / n), bz = (z0 + z1) / 2, bd = z1 - z0 - 3, h = randi(3, 7) * 3.4 + 1;
-      if (x0 === -60 && z0 === 16 && i < 2) continue; // park lot
-      facadeBuilding(K, bx, bz, bw, bd, h, seed++, walls[seed % walls.length], { style: seed % 2, ac: 2 });
-      // shop awning facing the street (south side)
-      const aw = paint([0xb3261e, 0x1f5f9e, 0x2c7a43, 0xf2b705][seed % 4], 0.7, 0);
-      const north = z0 < 0;
-      boxR(B, aw, bw - 1, 0.1, 1.6, bx, 3.2, north ? bz + bd / 2 + 0.7 : bz - bd / 2 - 0.7, north ? 0.25 : -0.25, 0, 0);
-      meters.push([bx + bw / 4, bz - bd / 2]);
-    }
-  }
-  // park with fountain
-  pave(K, M.grass, -58, 17, -24, 31, 0.03);
-  for (let i = 0; i < 10; i++) tree(B, rand(-57, -26), rand(18, 30), rand(0.8, 1.3));
+  rows.forEach(([x, z, door, floors, kind], i) => {
+    const shop = SHOPS[kind];
+    const bk = shop ? 'shop' : kind;
+    const bl = cityBuilding(K, { x, z, door, floors, kind: bk, shop, seed: 60 + i, wall: walls[i % walls.length], style: i % 2, name: shop ? shop.name : null });
+    if (shop) shopSign(K, bl, shop.name, shop.bg);
+  });
+  // your own flat: first floor of the building across the street from the supermarket
+  const homeB = K.buildings[7];
+  K.playerFlat = homeB.flats[1];
+  shopSign(K, homeB, 'خانه شما', '#2c7a43');
+  { const [x0, z0] = homeB.W(-6, -6), [x1, z1] = homeB.W(6, 6); K.mapPaint.push({ t: 'home', x0: Math.min(x0, x1), z0: Math.min(z0, z1), x1: Math.max(x0, x1), z1: Math.max(z0, z1) }); }
+  shopSign(K, K.buildings[12], 'کارگاه خدمات شهری', '#7a1f55');
+  doorSystem(K);
+  // ---- park with fountain (west of the fruit shop)
+  pave(K, M.grass, -58, 17, -27.5, 31, 0.03);
+  for (let i = 0; i < 10; i++) tree(B, rand(-57, -29), rand(18, 30), rand(0.8, 1.3));
   cyl(B, M.concrete, 3.2, 0.6, -41, 0, 24, 28, { col: true });
   K.mesh(new THREE.CircleGeometry(3.0, 28), M.water, -41, 0.58, 24, -PI / 2, 0, 0, false);
   cyl(B, M.concrete, 0.4, 1.8, -41, 0, 24, 12);
   addEmitter((x, y, z) => emit.water(x, y, z, 0, 0, 0.6), 40, -41, 1.8, 24);
-  for (const [x, z] of [[-50, 19], [-32, 19]]) { box(B, M.wood, 2, 0.08, 0.5, x, 0.45, z); colBox(x, z, 1, 0.3, 0, 0.5); }
+  for (const [x, z] of [[-50, 19], [-32, 19], [-50, 29.5], [-32, 29.5]]) bench(K, x, z, z > 24 ? PI : 0);
+  const park = [[-46, 21], [-36, 27], [-48, 26], [-33, 22], [-44, 29]];
+  // ---- south: car park (west), basketball court and playground (east)
+  pave(K, M.asphalt, -60, -42, -12, -16, 0.02);
+  for (let i = 0; i < 9; i++) for (const z of [-38.6, -19.4]) box(B, M.lineWhite, 0.12, 0.02, 5, -56 + i * 5.2, 0.04, z, 0, { cast: false });
+  const pcol = [0xd0d4d8, 0x203a5c, 0x9c1f1f, 0x2b2b2b, 0xe0c23a, 0x5a6b7c, 0x2f7f4f, 0xe8e8e8];
+  for (let i = 0; i < 8; i++) parkedCar(B, -53.4 + i * 5.2, i < 4 ? -38.6 : -19.4, i < 4 ? 0 : PI, pcol[i]);
+  pave(K, paint(0xb5553a, 0.9, 0), 16, -40, 40, -26, 0.025);
+  for (const [w, d, x, z] of [[24, 0.12, 28, -40], [24, 0.12, 28, -26], [0.12, 14, 16, -33], [0.12, 14, 40, -33], [0.12, 14, 28, -33]]) box(B, M.lineWhite, w, 0.02, d, x, 0.04, z, 0, { cast: false });
+  for (const x of [17.5, 38.5]) {
+    const px = x + Math.sign(x - 28) * 0.6, k = -Math.sign(x - 28);
+    pipe(B, M.darkSteel, px, 0, -33, px, 3.4, -33, 0.07, 8); pipe(B, M.darkSteel, px, 3.3, -33, x, 3.3, -33, 0.05, 8); colCyl(px, -33, 0.1, 0, 3.4);
+    box(B, M.white, 0.06, 1.0, 1.6, x, 2.75, -33); box(B, paint(0xff6a00, 0.5, 0.3), 0.45, 0.03, 0.45, x + k * 0.28, 3.05, -33);
+  }
+  pave(K, M.dirt, 44, -40, 58, -18, 0.025);
+  // swings and a slide
+  for (const x of [46, 56]) { for (const dz of [-1.2, 1.2]) { pipe(B, M.steel, x, 0, -24 + dz, x, 2.6, -24, 0.06, 8); colCyl(x, -24 + dz, 0.1, 0, 2.4); } }
+  pipe(B, paint(0x2f7fd0, 0.4, 0.4), 46, 2.6, -24, 56, 2.6, -24, 0.07, 10);
+  for (const x of [48.5, 51, 53.5]) { for (const dx of [-0.24, 0.24]) pipe(B, M.chrome, x + dx, 2.6, -24, x + dx, 0.58, -24, 0.012, 4); box(B, M.rubberBlack, 0.56, 0.05, 0.26, x, 0.55, -24); }
+  box(B, paint(0xd8262a, 0.5, 0.2), 1.2, 1.4, 1.2, 50, 0, -33, 0, { col: true }); boxR(B, paint(0x2f7fd0, 0.5, 0.2), 0.8, 0.06, 3.2, 50, 0.85, -35.2, -0.55, 0, 0);
+  for (const [x, z] of [[18, -22], [26, -22], [34, -22], [42, -44], [-8, -30], [-8, -20], [12, -18], [60, -30]]) tree(B, x, z, rand(0.9, 1.3));
+  for (const [x, z] of [[22, -24.5], [34, -24.5], [46, -16.5]]) bench(K, x, z, PI);
+  park.push([28, -22], [50, -30], [-36, -14.5]);
   // traffic lights
   for (const z of [8, 40]) for (const [sx, sz] of [[-6, -6], [6, 6]]) {
     const x = sx, zz = z + sz;
@@ -685,23 +722,28 @@ function city(K) {
     const ls = [M.redLight, M.amberLight, M.greenLight].map((m, k) => { const mm = ownMat(m.clone()); return K.mesh(new THREE.CircleGeometry(0.12, 12), mm, x, 4.85 - k * 0.33, zz - Math.sign(sz) * 0.18, 0, sz < 0 ? PI : 0, 0, false); });
     K.anim.push((dt, t) => { const ph = (t / 6) % 3; ls.forEach((l, k) => (l.material.emissiveIntensity = (k === 0 ? ph < 1.3 : k === 1 ? ph >= 1.3 && ph < 1.7 : ph >= 1.7) ? 2.2 : 0.05)); });
   }
-  // moving traffic loop
+  // moving traffic: two loops, one each way, on both streets
   pave(K, M.asphalt, 59.5, 13.2, 66.5, 34.8, 0.03); pave(K, M.asphalt, -66.5, 13.2, -59.5, 34.8, 0.03);
-  const loop = new Route([[-62, 5.6], [62, 5.6], [62, 42.4], [-62, 42.4]], 6, true);
-  for (let i = 0; i < 4; i++) trafficCar(K, [0xb3261e, 0x1f5f9e, 0xe8e8e8, 0x2b2b2b][i], loop, (i / 4) * loop.len + 3);
-  // parked cars
-  for (let i = 0; i < 6; i++) parkedCar(B, -60 + i * 9, 1.8, PI / 2, [0xd0d4d8, 0x203a5c, 0x9c1f1f, 0x2b2b2b, 0xe0c23a, 0x5a6b7c][i]);
-  for (let i = 0; i < 5; i++) parkedCar(B, 16 + i * 9, 46.4, -PI / 2, [0x2b2b2b, 0xd0d4d8, 0x5a6b7c, 0x9c1f1f, 0x203a5c][i]);
-  // street lights (some broken)
-  const sl = [[-30, 2.6, 0], [30, 2.6, 0], [-30, 34.6, 0], [30, 34.6, 0], [-50, 45.4, PI], [58, 45.4, PI], [-50, 13.4, PI], [50, 13.4, PI]];
+  const loop = new Route([[-61.4, 5.6], [61.4, 5.6], [61.4, 42.4], [-61.4, 42.4]], 6, true);
+  const back = new Route([[64.6, 10.4], [-64.6, 10.4], [-64.6, 37.6], [64.6, 37.6]], 6, true);
+  const colors = [0xb3261e, 0x1f5f9e, 0xe8e8e8, 0x2b2b2b, 0xe0c23a, 0x2f7f4f, 0x7a4a9e, 0xd0d4d8, 0x9c1f1f, 0x203a5c, 0xf2f2f2];
+  const nL = G.quality === 'low' ? 4 : 6, nB = G.quality === 'low' ? 3 : 5;
+  for (let i = 0; i < nL; i++) trafficCar(K, colors[i], loop, (i / nL) * loop.len + 3, rand(7.5, 9.5));
+  for (let i = 0; i < nB; i++) trafficCar(K, colors[nL + i], back, (i / nB) * back.len + 9, rand(7, 9));
+  // street lights between the buildings (some broken)
+  const sl = [[-42.75, 2.4, 0], [42.75, 2.4, 0], [-42.75, 14.0, PI], [42.75, 14.0, PI], [-42.75, 46.4, PI], [42.75, 46.4, PI], [-42.75, 34.0, 0], [42.75, 34.0, 0]];
   for (const [x, z, ry] of sl) {
     const head = lampCity(K, x, z, ry);
     K.slot('streetlight', x + 1.0, z + (ry ? 0.9 : -0.9), x, z, { anim: 'panel', dur: 3.0, label: 'تعمیر چراغ', on: (s) => { s.flick = true; head.material = M.black; }, off: (s) => { s.flick = false; head.material = M.lamp; } });
   }
-  // gas meters on buildings
-  shuffleArr(meters).slice(0, 7).forEach(([x, z]) => { box(B, paint(0xf2b705, 0.4, 0.3), 0.5, 0.6, 0.25, x, 1.2, z - 0.15); K.slot('gasmeter', x, z - 1.3, x, z, { anim: 'inspect', dur: 2.2, label: 'خواندن کنتور گاز' }); });
-  // power distribution boxes
-  for (const [x, z] of [[-20, -1.5], [22, 14.6], [-24, 46.6], [40, 14.6]]) { box(B, paint(0x8a9298, 0.5, 0.4), 1.2, 1.6, 0.6, x, 0, z, 0, { col: true }); K.slot('powerbox', x, z + (z < 0 ? -1.2 : 1.2) * -1, x, z, { anim: 'panel', dur: 3.0, label: 'تعمیر جعبه برق', on: (s) => sparkFx(s, x, 1.5, z), off: (s) => s.offFx && s.offFx() }); }
+  // gas meters on the building fronts
+  shuffleArr(K.buildings.slice()).slice(0, 7).forEach((b) => {
+    const lx = b.shop ? 5.75 : 5.3, [mx, mz] = b.W(lx, 6.12), [sx, sz] = b.W(lx - 0.4, 7.3);
+    box(B, paint(0xf2b705, 0.4, 0.3), 0.5, 0.6, 0.2, mx, 1.2, mz, b.ry);
+    K.slot('gasmeter', sx, sz, mx, mz, { anim: 'inspect', dur: 2.2, label: 'خواندن کنتور گاز' });
+  });
+  // power distribution boxes on the sidewalks
+  for (const [x, z] of [[-11.6, 1.1], [11.6, 14.7], [-11.6, 46.7], [58.2, 14.7]]) { box(B, paint(0x8a9298, 0.5, 0.4), 1.2, 1.6, 0.6, x, 0, z, 0, { col: true }); K.slot('powerbox', x, z + (z < 8 ? 1.2 : -1.3), x, z, { anim: 'panel', dur: 3.0, label: 'تعمیر جعبه برق', on: (s) => sparkFx(s, x, 1.5, z), off: (s) => s.offFx && s.offFx() }); }
   // burst pipe in the street
   const bx = 30, bz = 40;
   for (const [dx, dz] of [[-3, -2], [3, -2], [-3, 2], [3, 2]]) cone(B, paint(0xff6a00, 0.6, 0), 0.25, 0.04, 0.7, bx + dx, 0, bz + dz, 10);
@@ -710,14 +752,19 @@ function city(K) {
   for (const off of [-1.4, 1.4]) K.slot('pipeburst', bx + off, bz - 1.8, bx + off, bz, { anim: 'wrench', dur: 3.4, label: 'تعمیر لوله آب', on: (s) => { s.em = addEmitter((x, y, z) => emit.water(x, y, z, 0, 0, 0.9), 60, bx + off, 0.4, bz); }, off: (s) => { if (s.em) s.em.on = false; } });
   // service van -> workshop
   parkedCar(B, 24, -42, 0, 0xf2f2f2, { van: true });
+  const wk = K.buildings[12], [tdx, tdz] = wk.W(-1.5, 3.4), [tlx, tlz] = wk.W(-1.5, 2.2);
   K.slot('toolSrc', 26.2, -43, 25, -43, { kind: 'pickup', item: 'tools', label: 'برداشتن جعبه ابزار', radius: 2.4 });
-  K.slot('toolDst', -20, 43.2, -20, 46, { kind: 'drop', label: 'تحویل به کارگاه', radius: 2.6 });
-  signBoard(K, ['کارگاه خدمات شهری'], -20, 46.6, 0, 5, 1.1, { bg: '#7a1f55', y: 3.4 });
+  K.slot('toolDst', tdx, tdz, tlx, tlz, { kind: 'drop', label: 'تحویل به کارگاه', radius: 2.6 });
   K.freeWork = [
-    { id: 'tools', title: 'جعبه ابزار از ون به کارگاه', desc: 'جعبه ابزارها را از ون سفید خدمات شهری بردار و به کارگاه خدمات شهری (شمال غربی) ببر.', payText: '۳۴ سکه هر جعبه', item: 'tools',
+    { id: 'tools', title: 'جعبه ابزار از ون به کارگاه', desc: 'جعبه ابزارها را از ون سفید خدمات شهری (پارکینگ جنوب) بردار و به داخل کارگاه خدمات شهری (شمال غربی) ببر.', payText: '۳۴ سکه هر جعبه', item: 'tools',
       picks: [{ ...spotAt(26.2, -43, 0, 2.4), label: 'برداشتن جعبه ابزار از ون', take: (n) => n, giveBack: () => {} }],
-      drops: [{ ...spotAt(-20, 44.2, 0, 2.8), label: 'تحویل جعبه ابزار به کارگاه', put: (k, n) => n, pay: () => 34 }] },
+      drops: [{ ...spotAt(tdx, tdz, 0, 2.6), label: 'تحویل جعبه ابزار به کارگاه', put: (k, n) => n, pay: () => 34 }] },
   ];
+  // ---- people: citizens with homes and errands, shopkeepers, and what you can do yourself
+  cityLife(K, { n: G.quality === 'low' ? 8 : 14, park });
+  playerCity(K);
+  K.tick = (dt, p) => cityTick(K, dt, p);
+  K.findUse = (p) => cityAction(K, p);
   outerTrees(K, 20, tree);
   K.missions = [
     { title: 'تعمیر چراغ‌های خیابان', desc: 'چند چراغ خیابان خاموش شده. تابلو پایه‌شان را تعمیر کن.', kind: 'work', tag: 'streetlight', count: 4, reward: 360 },
@@ -727,14 +774,21 @@ function city(K) {
     { title: 'رساندن جعبه ابزار به کارگاه', desc: 'جعبه ابزارها را از ون خدمات به کارگاه شهری ببر.', kind: 'carry', src: 'toolSrc', dst: 'toolDst', count: 4, reward: 370 },
   ];
   K.npcJobs = [
-    { title: 'رفتگر خیابان', spots: [[-30, 13.6, 'clean'], [30, 2.2, 'clean'], [-10, 34.4, 'clean']] },
-    { title: 'باغبان پارک', spots: [[-50, 26, 'crouch'], [-30, 22, 'crouch']] },
+    { title: 'رفتگر خیابان', spots: [[-27, 2.0, 'clean'], [27, 14.4, 'clean'], [-11, 46.2, 'clean'], [12, 1.6, 'clean']] },
+    { title: 'باغبان پارک', spots: [[-50, 26, 'crouch'], [-34, 22, 'crouch'], [26, -21, 'crouch']] },
     { title: 'تعمیر تابلو راهنمایی', spots: [[-7.2, 2, 'wrench'], [7.2, 46, 'wrench']] },
-    { title: 'بازدید شیر آتش‌نشانی', spots: [[-37.5, -2.8, 'inspect'], [40, 34.6, 'inspect']] },
-    { title: 'نصب تابلو مغازه', spots: [[20, -2.5, 'drill'], [-36, 30.6, 'drill']] },
+    { title: 'نصب تابلو مغازه', spots: [[21.5, 1.4, 'drill'], [-18, 14.7, 'drill']] },
     { title: 'خط‌کشی خیابان', spots: [[-20, 12, 'crouch'], [20, 37, 'crouch']] },
-    { title: 'کابل‌کشی مخابرات', spots: [[44, 13.6, 'panel'], [-44, 34.4, 'panel']] },
+    { title: 'کابل‌کشی مخابرات', spots: [[44, 14.4, 'panel'], [-44, 34.4, 'panel']] },
   ];
+}
+
+function bench(K, x, z, ry) {
+  const B = K.B, c = Math.cos(ry), s = Math.sin(ry);
+  box(B, M.wood, 2, 0.08, 0.5, x, 0.45, z, ry);
+  box(B, M.wood, 2, 0.4, 0.06, x - s * 0.24, 0.6, z - c * 0.24, ry);
+  for (const k of [-0.85, 0.85]) box(B, M.darkSteel, 0.08, 0.45, 0.45, x + c * k, 0, z - s * k, ry);
+  colBox(x, z, ry ? 1 : 1, 0.3, 0, 0.5, ry);
 }
 
 function lampCity(K, x, z, ry) {

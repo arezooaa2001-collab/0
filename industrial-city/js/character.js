@@ -112,6 +112,12 @@ export function carryItemMesh(kind) {
   else if (kind === 'insul') { m = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.1, 0.42, 10), M.glassDark); }
   else if (kind === 'sheet') { m = new THREE.Mesh(boxGeo, M.cardboard); m.scale.set(0.62, 0.09, 0.5); }
   else if (kind === 'crate') { m = new THREE.Mesh(boxGeo, M.crateBlue); m.scale.set(0.44, 0.3, 0.36); }
+  else if (kind === 'bag') {
+    // paper shopping bag with groceries poking out
+    m = new THREE.Mesh(boxGeo, paint(0xc9a26a, 0.85, 0)); m.scale.set(0.36, 0.4, 0.22);
+    const top = new THREE.Mesh(boxGeo, paint(0x3aa655, 0.7, 0)); top.scale.set(0.5, 0.25, 0.6); top.position.set(-0.12, 0.55, 0.05); m.add(top);
+    const loaf = new THREE.Mesh(boxGeo, paint(0xb5743a, 0.8, 0)); loaf.scale.set(0.35, 0.3, 0.5); loaf.position.set(0.2, 0.5, -0.1); m.add(loaf);
+  }
   else if (kind === 'tools') { m = new THREE.Mesh(boxGeo, paint(0xd2261f, 0.4, 0.3)); m.scale.set(0.46, 0.22, 0.22); }
   else if (kind === 'trash') { m = new THREE.Mesh(new THREE.SphereGeometry(0.2, 10, 8), new THREE.MeshStandardMaterial({ color: 0x1b1b1b, roughness: 0.5 })); m.material.userData.carryOwn = true; m.scale.y = 0.85; }
   else { m = new THREE.Mesh(boxGeo, M.cardboard); m.scale.set(0.42, 0.32, 0.34); }

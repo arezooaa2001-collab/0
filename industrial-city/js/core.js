@@ -1,11 +1,19 @@
 import * as THREE from 'three';
 export { THREE };
 
+// collider list that counts its changes, so physics can keep a spatial index of the static ones
+export class ColList extends Array {
+  static get [Symbol.species]() { return Array; }
+  push(...a) { this.ver = (this.ver || 0) + 1; return super.push(...a); }
+  splice(...a) { this.ver = (this.ver || 0) + 1; return super.splice(...a); }
+  clear() { this.ver = (this.ver || 0) + 1; this.length = 0; }
+}
+
 // Shared game context. Every module reads and writes through this object.
 export const G = {
   t: 0, dt: 0, frame: 0,
   scene: null, camera: null, renderer: null,
-  colliders: [], emitters: [], updaters: [],
+  colliders: new ColList(), emitters: [], updaters: [],
   zone: null, zoneIndex: 0, player: null, npcs: [], vehicle: null,
   night: 0, quality: 'high', maxAniso: 4,
   save: null, state: 'menu',

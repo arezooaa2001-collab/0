@@ -3,10 +3,52 @@ import { G } from './core.js';
 export const GRAVITY = 24;
 export const STEP = 0.45;
 
+// ---------- broad phase: static colliders bucketed in a grid; moving (dyn) and huge ones are
+// always checked. The index is rebuilt when the static set changes (the list counts its edits).
+const CELL = 6;
+const IX = { list: null, ver: -1, loose: [], cells: new Map(), n: -1, sum: -1, sum2: -1, q: 0 };
+let colId = 0;
+const ckey = (i, j) => (i + 2048) * 4096 + (j + 2048);
+function reindex(list) {
+  IX.list = list; IX.ver = list.ver;
+  const loose = []; let n = 0, sum = 0, sum2 = 0;
+  for (const c of list) {
+    if (c._id === undefined) c._id = ++colId;
+    if (c.dyn || c.br > 40) loose.push(c); else { n++; sum += c._id; sum2 += c._id * c._id; }
+  }
+  IX.loose = loose;
+  if (n === IX.n && sum === IX.sum && sum2 === IX.sum2) return;
+  IX.n = n; IX.sum = sum; IX.sum2 = sum2;
+  const cells = IX.cells; cells.clear();
+  for (const c of list) {
+    if (c.dyn || c.br > 40) continue;
+    const i0 = Math.floor((c.x - c.br) / CELL), i1 = Math.floor((c.x + c.br) / CELL), j0 = Math.floor((c.z - c.br) / CELL), j1 = Math.floor((c.z + c.br) / CELL);
+    for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) { const k = ckey(i, j); let a = cells.get(k); if (!a) cells.set(k, (a = [])); a.push(c); }
+  }
+}
+// colliders that may touch the rectangle; `list` itself when it is not the indexed world list
+export function nearCols(list, x0, z0, x1, z1, out) {
+  if (list.ver === undefined) return list;
+  if (IX.list !== list || IX.ver !== list.ver) reindex(list);
+  out.length = 0;
+  for (const c of IX.loose) out.push(c);
+  const q = ++IX.q;
+  const i0 = Math.floor(x0 / CELL), i1 = Math.floor(x1 / CELL), j0 = Math.floor(z0 / CELL), j1 = Math.floor(z1 / CELL);
+  if ((i1 - i0 + 1) * (j1 - j0 + 1) > 400) { out.length = 0; return list; }
+  for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) {
+    const a = IX.cells.get(ckey(i, j)); if (!a) continue;
+    for (const c of a) if (c._q !== q) { c._q = q; out.push(c); }
+  }
+  return out;
+}
+const bufA = [], bufB = [], bufC = [];
+
 // Kinematic character vs. static colliders (oriented boxes and cylinders).
 // body: {pos, vel, r, h, grounded}
-export function moveBody(body, dt, list = G.colliders, skipTag = null) {
+export function moveBody(body, dt, all = G.colliders, skipTag = null) {
   const p = body.pos, v = body.vel;
+  const reach = Math.hypot(v.x, v.z) * dt + body.r + 0.6;
+  const list = nearCols(all, p.x - reach, p.z - reach, p.x + reach, p.z + reach, bufA);
   const steps = Math.max(1, Math.ceil((Math.hypot(v.x, v.z) * dt) / 0.18));
   const sdt = dt / steps;
   for (let k = 0; k < steps; k++) {
@@ -65,8 +107,9 @@ function inside(c, x, z, m) {
 
 // the collider last found under a body (moving belts carry what stands on them)
 let groundCol = null;
-export function groundHeight(x, y, z, r, list = G.colliders, skipTag = null) {
+export function groundHeight(x, y, z, r, all = G.colliders, skipTag = null) {
   let g = 0; groundCol = null;
+  const list = all === bufA ? all : nearCols(all, x - r - 0.5, z - r - 0.5, x + r + 0.5, z + r + 0.5, bufB);
   for (let i = 0; i < list.length; i++) {
     const c = list[i];
     if (skipTag && c.tag === skipTag) continue;
@@ -102,8 +145,10 @@ function ground(body, list, skipTag) {
 }
 
 // ray (origin o, unit dir d, max len) vs colliders: returns hit distance
-export function rayCast(ox, oy, oz, dx, dy, dz, maxLen, list = G.colliders, skipTag = null) {
+export function rayCast(ox, oy, oz, dx, dy, dz, maxLen, all = G.colliders, skipTag = null) {
   let best = maxLen;
+  const ex = ox + dx * maxLen, ez = oz + dz * maxLen;
+  const list = nearCols(all, Math.min(ox, ex) - 0.5, Math.min(oz, ez) - 0.5, Math.max(ox, ex) + 0.5, Math.max(oz, ez) + 0.5, bufC);
   for (let i = 0; i < list.length; i++) {
     const c = list[i];
     if ((skipTag && c.tag === skipTag) || c.tag === 'bound') continue;
@@ -136,8 +181,9 @@ export function rayCast(ox, oy, oz, dx, dy, dz, maxLen, list = G.colliders, skip
 }
 
 // horizontal distance from (x,z) to the nearest solid at body height (negative = inside one)
-export function clearance(x, y, z, list = G.colliders, maxD = 3) {
+export function clearance(x, y, z, all = G.colliders, maxD = 3) {
   let best = maxD;
+  const list = nearCols(all, x - maxD - 0.5, z - maxD - 0.5, x + maxD + 0.5, z + maxD + 0.5, bufC);
   for (let i = 0; i < list.length; i++) {
     const c = list[i];
     if (c.y1 <= y + STEP || c.y0 >= y + 1.75 || c.tag === 'bound') continue;
@@ -178,4 +224,16 @@ export function standSpot(lx, lz, px, pz, y, need, list = G.colliders) {
 export function isFree(x, z, m = 1, list = G.colliders) {
   for (const c of list) if (c.y1 > 0.15 && inside(c, x, z, m)) return false;
   return true;
+}
+
+// lowest underside of anything above height y at (x,z): ceilings, slabs, stairs overhead
+export function ceilingAbove(x, y, z, all = G.colliders, m = 0.25) {
+  let top = Infinity;
+  const list = nearCols(all, x - m - 0.5, z - m - 0.5, x + m + 0.5, z + m + 0.5, bufC);
+  for (let i = 0; i < list.length; i++) {
+    const c = list[i];
+    if (c.dyn || c.tag === 'bound' || c.tag === 'veh' || c.y0 <= y || c.y0 >= top) continue;
+    if (inside(c, x, z, m)) top = c.y0;
+  }
+  return top;
 }

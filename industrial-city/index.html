@@ -32,6 +32,7 @@ svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.2;stro
 .money .coin{width:26px;height:26px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff3b0,#ffc21a 45%,#c27b00);box-shadow:inset 0 -2px 0 rgba(0,0,0,.25);display:grid;place-items:center;color:#7a4a00;font-size:13px;font-weight:900}
 .money.bump{animation:bump .5s}
 @keyframes bump{30%{transform:scale(1.15)}}
+@keyframes pulse{50%{opacity:.45}}
 .zoneTag{font-size:13px;color:var(--muted);padding:3px 12px}
 .zoneTag b{color:var(--ink)}
 #mission{width:100%;padding:12px 14px;border-inline-start:4px solid var(--orange)}
@@ -170,6 +171,12 @@ svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.2;stro
 .rank b{color:var(--yellow);font-weight:900;white-space:nowrap}
 .rank .bar{height:5px;margin:0}
 .rank .bar i{background:linear-gradient(90deg,#ffc21a,#ff7a00)}
+.energy{display:flex;flex-direction:column;justify-content:center;gap:3px;padding:5px 10px;min-width:74px;font-size:12.5px}
+.energy b{color:#b8f5d0;font-weight:900;white-space:nowrap}
+.energy .bar{height:5px;margin:0}
+.energy .bar i{width:100%;transition:width .4s}
+.energy.low b{color:#ff8a80;animation:pulse 1s infinite}
+.energy.bump{animation:bump .5s}
 /* driving */
 #pad .dbtn{display:none}
 .buy.wide{display:block;width:100%;margin:4px 0 12px;padding:12px;font-size:15px}
@@ -250,7 +257,8 @@ svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.2;stro
   <div id="joy"><div id="joyBase" class="hidden"><div id="joyKnob"></div></div></div>
   <div id="topR">
     <div id="topRow"><div class="money panel" id="money"><span class="coin">$</span><span id="moneyV">۰</span></div>
-    <div class="rank panel" id="rank"><b id="rkN">★ کارآموز</b><div class="bar"><i id="rkBar"></i></div></div></div>
+    <div class="rank panel" id="rank"><b id="rkN">★ کارآموز</b><div class="bar"><i id="rkBar"></i></div></div>
+    <div class="energy panel" id="energy" title="انرژی"><b>⚡ <span id="enV">۱۰۰٪</span></b><div class="bar"><i id="enBar"></i></div></div></div>
     <div class="zoneTag panel">منطقه: <b id="zoneName">—</b></div>
     <div id="mission" class="panel">
       <h3 id="mTitle">در انتظار ماموریت</h3>
