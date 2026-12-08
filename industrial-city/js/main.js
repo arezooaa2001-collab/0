@@ -15,6 +15,7 @@ import { Trip } from './trip.js';
 import { Highway, SeatSeq } from './vehicles.js';
 import { rayCast, ceilingAbove } from './physics.js';
 import { Fires, Weather } from './events.js';
+import { Builder, BuildUI } from './builder.js';
 
 const $ = (id) => document.getElementById(id);
 const SAVE_KEY = 'sanatshahr.save.v1';
@@ -24,7 +25,7 @@ const loadMsg = $('loadMsg');
 // ------------------------------------------------------------------ save
 function defaultSave() {
   return {
-    v: 1, money: 0, tools: {}, look: { helmet: '#ffc21a', vest: '#ff7a00', skin: '#d9a77c' }, owned: [],
+    v: 1, builds: {}, bAll: false, money: 0, tools: {}, look: { helmet: '#ffc21a', vest: '#ff7a00', skin: '#d9a77c' }, owned: [],
     zone: 0, visited: [0], nextDest: null, zp: null, hours: 8.3, energy: 100, home: { food: 1 },
     stats: { missions: 0, side: 0, flips: 0, backflips: 0, trips: 0, earned: 0, zonesDone: 0, fires: 0 },
     settings: { quality: coarse || innerWidth < 900 ? 'med' : 'high', sound: true, daynight: true, fps: false, weather: true },
@@ -37,6 +38,7 @@ function loadSave() {
   if (!s || s.v !== 1) return { save: d, fresh: true };
   const m = Object.assign(d, s);
   m.tools = Object.assign({}, s.tools); m.look = Object.assign(d.look, s.look); m.stats = Object.assign(defaultSave().stats, s.stats); m.settings = Object.assign(defaultSave().settings, s.settings);
+  if (!m.builds || typeof m.builds !== 'object') m.builds = {};
   if (!Array.isArray(m.owned)) m.owned = []; if (!Array.isArray(m.visited)) m.visited = [m.zone || 0];
   if (!(m.zone >= 0 && m.zone < ZONES.length)) m.zone = 0;
   return { save: m, fresh: false };
@@ -104,6 +106,8 @@ function spawnWorkers(n) {
 }
 game.leaveZone = () => {
   const K = G.zone;
+  if (builder.active) builder.exit();
+  if (player && player.perch) player.unperch();
   if (K) K.group.visible = false;
   G.emitters.length = 0;
   missions.clear();
@@ -114,7 +118,9 @@ game.leaveZone = () => {
 };
 game.enterZone = (index, opts = {}) => {
   if (player && player.drive) player.drive.finishExit(true);
+  if (player && player.perch) player.unperch();
   if (fires) fires.reset();
+  builder.unload();
   if (G.zone) { G.zone.dispose(); G.zone = null; }
   for (const w of G.npcs.slice()) if (!w.vehicle) removeWorker(w);
   FX.smoke.clear(); FX.add.clear();
@@ -124,6 +130,7 @@ game.enterZone = (index, opts = {}) => {
   const K = buildZone(index); G.zone = K; scene.add(K.group);
   G.nav = new NavGrid(K.bounds);
   for (const r of K.navBlocks || []) G.nav.blockRect(r[0], r[1], r[2], r[3]);
+  builder.load(K, index);
   UI.buildMap(K); UI.zone(ZONES[index].name);
   const aboard = G.npcs.filter((w) => w.fromZone != null).length;
   const stations = K.stations || [];
@@ -200,7 +207,7 @@ game.resetSave = () => {
   game.enterZone(0);
   if (G.state === 'play') G.saveNow();
   UI.setMoney(0); UI.rank(); UI.zoneProgress(G.save.zp || { done: 0, need: 3 });
-  for (const m of ['shop', 'zmap', 'settings', 'jobs']) UI.close(m);
+  for (const m of ['shop', 'zmap', 'settings', 'jobs', 'bcat', 'bshop']) UI.close(m);
   swatches('cHelmet', HELMETS, 'helmet'); swatches('cVest', VESTS, 'vest'); swatches('cSkin', SKINS, 'skin');
   UI.toast('همه چیز از اول شروع شد. موفق باشی!', 'good', null, 3500);
 };
@@ -241,8 +248,22 @@ addEventListener('keydown', (e) => {
   if (e.repeat) { keys[e.code] = true; return; }
   keys[e.code] = true;
   if (G.state !== 'play') return;
-  if (e.code === 'Escape') { for (const m of ['shop', 'zmap', 'settings', 'jobs']) UI.close(m); return; }
+  if (e.code === 'Escape') { if (!UI.anyOpen() && builder.active) builder.exit(); for (const m of ['shop', 'zmap', 'settings', 'jobs', 'bcat', 'bshop']) UI.close(m); return; }
   if (UI.anyOpen()) return;
+  if (builder.active) {
+    const B = builder;
+    switch (e.code) {
+      case 'KeyR': B.rotate(); return;
+      case 'KeyE': case 'Enter': B.placeAt(); return;
+      case 'KeyQ': B.removeAt(); return;
+      case 'KeyZ': B.undoLast(); return;
+      case 'KeyX': B.exit(); return;
+      case 'Tab': e.preventDefault(); bui.openCat(B.sel && B.sel.kind === 'obj' ? 'obj' : 'piece'); return;
+      case 'Delete': case 'Backspace': B.del = !B.del; Audio.play('click'); bui.refresh(); return;
+      case 'KeyF': case 'KeyB': return;
+    }
+    if (/^Digit[1-7]$/.test(e.code)) { const k = (G.save.brecent || [])[+e.code.slice(5) - 1]; if (k) { const [kind, id] = k.split(':'); B.select(kind, id); } return; }
+  }
   if (player.drive) {
     if (e.code === 'KeyE' || e.code === 'Enter') act();
     else if (e.code === 'KeyH') player.drive.horn();
@@ -261,6 +282,7 @@ addEventListener('keydown', (e) => {
     case 'KeyM': UI.open('zmap'); break;
     case 'KeyG': putBack(); break;
     case 'KeyC': game.cam.travelMode = (game.cam.travelMode + 1) % 3; break;
+    case 'KeyX': builder.toggle(); break;
     case 'Digit1': player.doEmote('wave'); break;
     case 'Digit2': player.doEmote('dance'); break;
     case 'Digit3': player.doEmote('cheer'); break;
@@ -302,14 +324,30 @@ cv.addEventListener('pointerdown', (e) => {
 cv.addEventListener('pointermove', (e) => {
   const p = camDrag.get(e.pointerId); if (!p) return;
   const dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY;
-  if (camDrag.size >= 2 && pinch) { const [a, b] = [...camDrag.values()]; const d = Math.hypot(a.x - b.x, a.y - b.y); game.cam.dist = clamp(pinch.dist * pinch.d / Math.max(20, d), 2.6, 13); return; }
+  if (camDrag.size >= 2 && pinch) { const [a, b] = [...camDrag.values()]; const d = Math.hypot(a.x - b.x, a.y - b.y); game.cam.dist = clamp(pinch.dist * pinch.d / Math.max(20, d), 2.6, builder.active ? 30 : 13); return; }
   const k = e.pointerType === 'touch' ? 0.0062 : 0.0046;
-  game.cam.yaw -= dx * k; game.cam.pitch = clamp(game.cam.pitch + dy * k * 0.8, -0.12, 1.3);
+  game.cam.yaw -= dx * k; game.cam.pitch = clamp(game.cam.pitch + dy * k * 0.8, -0.12, builder.active ? 1.45 : 1.3);
   game.cam.lastDrag = G.t;
 });
 const camEnd = (e) => { camDrag.delete(e.pointerId); if (camDrag.size < 2) pinch = null; };
 cv.addEventListener('pointerup', camEnd); cv.addEventListener('pointercancel', camEnd);
-cv.addEventListener('wheel', (e) => { e.preventDefault(); game.cam.dist = clamp(game.cam.dist * (1 + e.deltaY * 0.0012), 2.6, 13); }, { passive: false });
+cv.addEventListener('wheel', (e) => { e.preventDefault(); game.cam.dist = clamp(game.cam.dist * (1 + e.deltaY * 0.0012), 2.6, builder.active ? 30 : 13); }, { passive: false });
+// build mode: a click or a tap (no drag) builds there; right click takes away; middle click picks
+const taps = new Map();
+cv.addEventListener('pointerdown', (e) => { taps.set(e.pointerId, { x: e.clientX, y: e.clientY, t: performance.now(), b: e.button, moved: 0 }); });
+cv.addEventListener('pointermove', (e) => {
+  const q = taps.get(e.pointerId); if (q) q.moved = Math.max(q.moved, Math.hypot(e.clientX - q.x, e.clientY - q.y));
+  if (e.pointerType === 'mouse' && builder.active) { builder.mouse = { x: e.clientX, y: e.clientY, on: true }; UI.el.hud.classList.add('mouse'); }
+});
+cv.addEventListener('pointerleave', () => { if (builder.mouse) builder.mouse.on = false; UI.el.hud.classList.remove('mouse'); });
+cv.addEventListener('pointerup', (e) => {
+  const q = taps.get(e.pointerId); taps.delete(e.pointerId);
+  if (!q || !builder.active || G.paused || G.state !== 'play') return;
+  if (q.moved > 9 || performance.now() - q.t > 450 || camDrag.size > 0) return;
+  Audio.init();
+  if (q.b === 2) builder.removeAt(e.clientX, e.clientY); else if (q.b === 1) builder.pickAt(e.clientX, e.clientY); else builder.placeAt(e.clientX, e.clientY);
+});
+cv.addEventListener('pointercancel', (e) => taps.delete(e.pointerId));
 cv.addEventListener('contextmenu', (e) => e.preventDefault());
 
 // action buttons react on press, not on release
@@ -320,6 +358,14 @@ press('backBtn', () => doFlip('back'));
 press('runBtn', () => { setRun(!player.running); Audio.play('click'); });
 press('actBtn', act);
 press('putBtn', putBack);
+const builder = new Builder(); G.builder = builder;
+const bui = new BuildUI(builder);
+$('buildBtn').addEventListener('click', () => { if (G.state === 'play' && !G.paused) builder.toggle(); });
+press('bPlace', () => G.state === 'play' && !G.paused && builder.placeAt());
+press('bRot', () => builder.rotate());
+press('bDel', () => { builder.del = !builder.del; Audio.play('click'); bui.refresh(); });
+press('bExit', () => builder.exit());
+$('bUndoBtn').addEventListener('click', () => builder.undoLast());
 const hold = { up: false, down: false, brake: false };
 const holdBtn = (id, key) => {
   const b = $(id);
@@ -355,6 +401,8 @@ function currentAction() {
     return null;
   }
   if (p.work || p.action) return null;
+  if (p.perch) return { label: 'بلند شدن', go: () => p.unperch() };
+  if (builder.active) return null;
   if (v && v.parked && v.contains(p.pos, 0)) {
     const seat = v.nearestSeat(p.pos, 1.2);
     if (seat) return { label: 'نشستن', go: () => sitDown(seat) };
@@ -362,6 +410,7 @@ function currentAction() {
   const fa = fires.findAction(p); if (fa) return fa;
   const ma = missions.findAction(p); if (ma) return ma;
   if (G.zone && G.zone.findUse) { const u = G.zone.findUse(p); if (u) return u; }
+  { const u = builder.findAction(p); if (u) return u; }
   if (p.carry.n === 0 && G.zone) for (const d of G.zone.drivables || []) if (!d.player && d.near(p)) return { label: d.kind === 'fork' ? 'سوار شدن به لیفتراک' : 'رانندگی با ماشین', go: () => d.enter(p) };
   return null;
 }
@@ -430,10 +479,12 @@ function updateCamera(dt) {
   const inside = zin || !!(v && (p.seated || p.seq || v.contains(p.pos, 0.3)));
   if (v) v.roof.visible = !(v && (p.seated || p.seq || v.contains(p.pos, 0.3)));
   _t.y += inside ? 1.0 : 1.45;
+  // building: over the shoulder, so the aim point in the middle of the screen is not the player
+  if (builder.active) { _t.x += Math.cos(c.yaw) * 0.75; _t.z -= Math.sin(c.yaw) * 0.75; _t.y += 0.2; }
   if (c.target.distanceToSquared(_t) > 64) c.target.copy(_t); else c.target.lerp(_t, 1 - Math.exp(-dt * 14));
   // behind the player when moving, unless the user is steering the camera
   const mv = Math.hypot(p.vel.x, p.vel.z);
-  if (G.t - c.lastDrag > 2.2 && mv > 1.5 && !p.action && !p.work) {
+  if (G.t - c.lastDrag > 2.2 && mv > 1.5 && !p.action && !p.work && !builder.active) {
     const behind = p.facing + PI, diff = angDiff(c.yaw, behind);
     if (Math.abs(diff) < 2.2) c.yaw += diff * (1 - Math.exp(-dt * 0.9));
   }
@@ -534,6 +585,7 @@ function frame(now) {
   dt = Math.min(dt, 0.05);
   G.dt = dt; G.frame++;
   if (!G.paused) { G.t += dt; simulate(dt); }
+  builder.thumbs.pump(G.paused ? 4 : 1);
   updateCamera(dt);
   if (!G.paused) weather.update(dt, camera.position);
   const tgt = trip.state === 'travel' && G.vehicle ? G.vehicle.group.position : player.root.position;
@@ -576,6 +628,7 @@ function simulate(dt) {
   // ---- zone animation and effects
   const K = G.zone;
   if (K && K.group.visible) { for (const f of K.anim) f(dt, G.t); if (K.tick && G.state === 'play') K.tick(dt, p); }
+  builder.update(dt, p);
   // ---- energy: work and running use it up; food, water and sleep in the city bring it back
   if (G.state === 'play' && !p.seated && !p.seq) {
     const e0 = G.save.energy ?? 100, busy = p.work || Math.hypot(p.vel.x, p.vel.z) > 4.5;
@@ -622,7 +675,7 @@ game.act = act; game.currentAction = () => currentAction();
 // Android back button (the APK wrapper calls this): close a window, else ask for a second press to quit
 let backT = -9;
 window.__back = () => {
-  if (UI.anyOpen()) { for (const m of ['shop', 'zmap', 'settings', 'jobs']) UI.close(m); return 'handled'; }
+  if (UI.anyOpen()) { for (const m of ['shop', 'zmap', 'settings', 'jobs', 'bcat', 'bshop']) UI.close(m); return 'handled'; }
   if (!$('emotes').classList.contains('hidden')) { $('emotes').classList.add('hidden'); return 'handled'; }
   const now = performance.now();
   if (now - backT < 2200) { G.saveNow(); return 'exit'; }
@@ -630,6 +683,6 @@ window.__back = () => {
   UI.toast('برای خروج، دوباره دکمه برگشت را بزن.', '', null, 2200);
   return 'handled';
 };
-window.__game = { G, game, get player() { return player; }, get trip() { return trip; }, get missions() { return missions; } };
+window.__game = { G, game, builder, get player() { return player; }, get trip() { return trip; }, get missions() { return missions; } };
 
 boot().catch((e) => { console.error(e); loadMsg.textContent = 'خطا: ' + e.message; });

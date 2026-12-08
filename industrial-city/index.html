@@ -221,6 +221,60 @@ svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.2;stro
   #vehPrompt{top:auto;bottom:calc(84px + env(safe-area-inset-bottom));width:min(360px,calc(100vw - 500px));min-width:240px}
   #prompt{bottom:calc(150px + env(safe-area-inset-bottom))}#keys{display:none}}
 @media (prefers-reduced-motion:reduce){#runBtn.on{animation-duration:6s}.toast,.float{animation-duration:.01s}}
+/* free building */
+#buildBtn{color:#ffc21a}
+#buildBtn.on{background:linear-gradient(160deg,#ffd21a,#e8a300);color:#231a00}
+#bPanel{display:none;width:100%;padding:10px 12px;border-inline-start:4px solid var(--yellow)}
+#hud.build #bPanel{display:block}
+#hud.build #mission,#hud.build #side,#hud.build #zoneProg,#hud.build #pad #flipBtn,#hud.build #pad #backBtn,#hud.build #pad #emoteBtn,#hud.build #pad #actBtn,#hud.build #pad #putBtn,#hud.build #emotes,#hud.build #prompt,#hud.build #edge,#hud.build #edgeD,#hud.build #keys,#hud.build #survey{display:none!important}
+.bsel{display:flex;gap:10px;align-items:center}
+.bsel .thumb{position:relative;width:58px;height:58px;flex:none;border-radius:12px;background:linear-gradient(160deg,#2b3442,#1a2029);display:grid;place-items:center}
+.bsel img{width:54px;height:54px}
+#bSelSw{position:absolute;left:-4px;bottom:-4px;width:20px;height:20px;border-radius:6px;border:2px solid #fff}
+.bsel b{display:block;font-size:14.5px;line-height:1.35}
+.bsel small{color:var(--muted);font-size:12px}
+#bQuick{display:flex;gap:5px;margin-top:8px;flex-wrap:wrap}
+#bQuick .bq{width:40px;height:40px;border-radius:10px;background:rgba(255,255,255,.06);border:1px solid var(--line);display:grid;place-items:center;padding:0}
+#bQuick .bq.on{outline:2px solid var(--yellow)}
+#bQuick img{width:36px;height:36px}
+.brow{display:flex;gap:6px;margin-top:8px}
+.brow button{flex:1;min-height:40px;border-radius:10px;background:rgba(255,255,255,.08);font-weight:800;font-size:13px;padding:4px 6px}
+.brow #bShopBtn{background:rgba(255,122,0,.25);outline:1px solid var(--orange)}
+.brow #bUndoBtn{flex:0 0 44px;font-size:18px}
+#bHint{margin:8px 0 0;font-size:12.5px;color:#b8f5d0;line-height:1.5;min-height:19px}
+#bHint.bad{color:#ffb0a8}
+#pad .bbtn{display:none}
+#hud.build #pad .bbtn{display:grid}
+.cbtn.bplace{background:linear-gradient(160deg,#3ddc84,#12924c)}
+.cbtn.bplace.del{background:linear-gradient(160deg,#ff5a4f,#b3261e)}
+.cbtn.bdel.on{background:linear-gradient(160deg,#ff5a4f,#b3261e)}
+.cbtn.brot{background:linear-gradient(160deg,#3a8bff,#1b4fd1)}
+#bCross{position:absolute;left:50%;top:50%;width:30px;height:30px;margin:-15px 0 0 -15px;pointer-events:none;display:none}
+#bCross::before,#bCross::after{content:"";position:absolute;background:#fff;box-shadow:0 0 3px #000}
+#bCross::before{left:14px;top:3px;width:2px;height:24px}
+#bCross::after{top:14px;left:3px;height:2px;width:24px}
+#hud.build #bCross{display:block}
+#hud.build.mouse #bCross{display:none}
+#bKeys{display:none;position:absolute;bottom:14px;left:50%;transform:translateX(-50%);font-size:12px;color:var(--muted);padding:6px 12px;white-space:nowrap}
+#bKeys kbd{font:700 11px Vazirmatn,sans-serif;background:rgba(255,255,255,.14);border-radius:5px;padding:0 5px;margin:0 2px;direction:ltr;display:inline-block}
+#hud.build #bKeys{display:block}
+.bgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:8px}
+.bcard{display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 6px;border-radius:14px;background:rgba(255,255,255,.05);border:1px solid var(--line);text-align:center;min-height:132px}
+.bcard.on{outline:2px solid var(--yellow);background:rgba(255,194,26,.12)}
+.bcard img{width:72px;height:72px}
+.bcard b{font-size:12.5px;line-height:1.35}
+.bcard small{font-size:11px;color:var(--yellow)}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+.chips button{padding:6px 12px;border-radius:999px;background:rgba(255,255,255,.07);font-size:13px;min-height:36px}
+.chips button.on{background:var(--orange);color:#1a0e00;font-weight:800}
+#bshop .item .ic img{width:48px;height:48px}
+.bbuy{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+.bbuy .buy{min-width:84px;font-size:13px}
+#bsNote{color:var(--yellow);font-size:13px;margin:0 0 10px}
+.code{display:flex;gap:8px;align-items:center}
+#codeIn{width:110px;min-height:44px;border-radius:12px;border:1px solid var(--line);background:rgba(255,255,255,.08);color:var(--ink);font:800 18px Vazirmatn,sans-serif;text-align:center;letter-spacing:3px;user-select:text;-webkit-user-select:text;touch-action:manipulation}
+@media (max-width:760px){.bcard{min-height:118px}.bcard img{width:60px;height:60px}#bQuick .bq{width:34px;height:34px}#bQuick img{width:30px;height:30px}#bKeys{display:none!important}}
+@media (max-height:520px){#bQuick{display:none}.bsel .thumb{width:46px;height:46px}.bsel img{width:42px;height:42px}#bHint{font-size:11.5px;min-height:0}#bKeys{display:none!important}#hud.build #pad{grid-template-columns:repeat(6,auto);gap:8px}#hud.build #toasts{left:max(12px,env(safe-area-inset-left));transform:none;width:min(330px,calc(100vw - 520px));min-width:200px}}
 </style>
 </head>
 <body>
@@ -247,6 +301,10 @@ svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.2;stro
  <symbol id="i-horn" viewBox="0 0 24 24"><path d="M3 10v4h3l6 4V6L6 10H3zM15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/></symbol>
  <symbol id="i-board" viewBox="0 0 24 24"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V2.5h6V4M8.5 9.5h7M8.5 13h7M8.5 16.5h4.5"/></symbol>
  <symbol id="i-phone" viewBox="0 0 24 24"><rect x="7" y="2.5" width="10" height="19" rx="2"/><path d="M10.5 18.5h3M9.5 7l2.5 3 3-1.5"/></symbol>
+ <symbol id="i-hammer" viewBox="0 0 24 24"><path d="M14.5 3.5l6 6-2.5 2.5-2-2-9.5 9.5a1.8 1.8 0 0 1-2.5-2.5L13.5 7.5l-2-2z"/><path d="M11.5 5.5l3-3"/></symbol>
+ <symbol id="i-rot" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.7"/><path d="M20 3v5h-5"/></symbol>
+ <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/></symbol>
+ <symbol id="i-exit" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
  <symbol id="i-helmet" viewBox="0 0 24 24"><path d="M3 17h18M5 17a7 7 0 0 1 14 0M12 6v5M9 7l1 4M15 7l-1 4"/></symbol>
 </svg>
 
@@ -270,6 +328,12 @@ svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.2;stro
     </div>
     <div id="side" class="panel"><div class="t">کارهای کوچک (پول سریع)</div><ul id="sideList"></ul></div>
     <div id="zoneProg" class="panel"><span id="zpText">پیشرفت این بخش</span><div class="bar"><i id="zpBar"></i></div></div>
+    <div id="bPanel" class="panel">
+      <div class="bsel"><div class="thumb"><img id="bSelImg" alt=""><i id="bSelSw"></i></div><div><b id="bSelN">—</b><small id="bSelI"></small></div></div>
+      <div id="bQuick"></div>
+      <div class="brow"><button id="bCatBtn">فهرست ساخت</button><button id="bMatBtn">مصالح و رنگ</button><button id="bShopBtn">فروشگاه</button><button id="bUndoBtn" aria-label="برگرداندن" title="برگرداندن (Z)">↶</button></div>
+      <p id="bHint"></p>
+    </div>
   </div>
   <div id="topL">
     <div id="mapWrap"><canvas id="minimap" width="300" height="300"></canvas></div>
@@ -281,6 +345,7 @@ svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.2;stro
       <button class="tbtn panel" id="setBtn" aria-label="تنظیمات"><svg class="i"><use href="#i-gear"/></svg></button>
       <button class="tbtn panel" id="jobsBtn" aria-label="تابلو کارها" title="تابلو کارها"><svg class="i"><use href="#i-board"/></svg></button>
       <button class="tbtn panel" id="callBtn" aria-label="درخواست ماشین اعزام" title="درخواست ماشین اعزام"><svg class="i"><use href="#i-truck"/></svg></button>
+      <button class="tbtn panel" id="buildBtn" aria-label="ساخت و ساز" title="ساخت و ساز (X)"><svg class="i"><use href="#i-hammer"/></svg></button>
     </div>
   </div>
   <div id="race" class="panel hidden"><b id="rcT">0:00.0</b><span id="rcC"></span><span id="rcB"></span></div>
@@ -302,9 +367,15 @@ svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.2;stro
     <button class="cbtn dbtn fbtn" id="dDown" aria-label="پایین آوردن چنگال"><b class="big2">▼</b><span>چنگال پایین</span></button>
     <button class="cbtn dbtn hrn" id="dHorn" aria-label="بوق"><svg class="i"><use href="#i-horn"/></svg><span>بوق</span></button>
     <button class="cbtn dbtn brk" id="dBrake" aria-label="ترمز"><b class="big2">■</b><span>ترمز</span></button>
+    <button class="cbtn bbtn" id="bExit" aria-label="خروج از ساخت"><svg class="i"><use href="#i-exit"/></svg><span>خروج</span></button>
+    <button class="cbtn bbtn bdel" id="bDel" aria-label="حالت حذف"><svg class="i"><use href="#i-trash"/></svg><span>حذف</span></button>
+    <button class="cbtn bbtn brot" id="bRot" aria-label="چرخاندن"><svg class="i"><use href="#i-rot"/></svg><span>چرخاندن</span></button>
+    <button class="cbtn big bbtn bplace" id="bPlace" aria-label="ساختن"><svg class="i" style="width:30px;height:30px"><use href="#i-hammer"/></svg><span id="bPlaceL">ساختن</span></button>
     <button class="cbtn big off" id="actBtn" aria-label="کار"><svg class="i" style="width:30px;height:30px"><use href="#i-hand"/></svg><span id="actLbl">کار</span></button>
   </div>
-  <div id="keys" class="panel">حرکت <kbd>WASD</kbd> · دوربین: کشیدن موس · پرش <kbd>Space</kbd> · دویدن <kbd>Shift</kbd> · ملق <kbd>F</kbd> · پشتک <kbd>B</kbd> · کار/نشستن <kbd>E</kbd> · پس گذاشتن بار <kbd>G</kbd> · ابزار <kbd>T</kbd></div>
+  <div id="bCross"></div>
+  <div id="bKeys" class="panel">ساختن: کلیک یا <kbd>E</kbd> · حذف: کلیک راست یا <kbd>Q</kbd> · چرخاندن <kbd>R</kbd> · فهرست <kbd>Tab</kbd> · برگرداندن <kbd>Z</kbd> · برداشتن نمونه: کلیک وسط · خروج <kbd>X</kbd></div>
+  <div id="keys" class="panel">حرکت <kbd>WASD</kbd> · دوربین: کشیدن موس · پرش <kbd>Space</kbd> · دویدن <kbd>Shift</kbd> · ملق <kbd>F</kbd> · پشتک <kbd>B</kbd> · کار/نشستن <kbd>E</kbd> · پس گذاشتن بار <kbd>G</kbd> · ابزار <kbd>T</kbd> · ساخت و ساز <kbd>X</kbd></div>
 </div>
 
 <div id="travel" class="panel hidden">
@@ -336,6 +407,22 @@ svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.2;stro
   <div id="flist" class="items"></div>
 </div></div>
 
+<div id="bcat" class="modal hidden"><div class="sheet">
+  <div class="shead"><div><h2>هرچه خواستی بساز</h2><p class="sub">قطعه یا وسیله را انتخاب کن، بعد نشانه بگیر و «ساختن» را بزن. روی زمین، روی قطعه‌های دیگر، کنارشان یا زیر سقف.</p></div><button class="x" data-close="bcat" aria-label="بستن">×</button></div>
+  <div class="tabs"><button data-t="piece" class="on">قطعه‌های ساختمانی</button><button data-t="mat">مصالح و رنگ</button><button data-t="obj">وسایل و دستگاه‌ها</button></div>
+  <div id="bcChips" class="chips hidden"></div>
+  <div id="bcList" class="bgrid"></div>
+  <button class="buy wide" id="bcShop" style="margin-top:14px">رفتن به فروشگاه ساخت</button>
+</div></div>
+
+<div id="bshop" class="modal hidden"><div class="sheet">
+  <div class="shead"><div><h2>فروشگاه مصالح و وسایل</h2><p class="sub">آجر، بتن، کاشی، چوب، شیشه، رنگ و هر وسیله‌ای که بخواهی؛ هرچه بخری در انبارت می‌ماند.</p></div><button class="x" data-close="bshop" aria-label="بستن">×</button></div>
+  <p id="bsNote"></p>
+  <div class="tabs"><button data-t="mat" class="on">مصالح و رنگ</button><button data-t="obj">وسایل و دستگاه‌ها</button></div>
+  <div id="bsChips" class="chips hidden"></div>
+  <div id="bsList" class="items"></div>
+</div></div>
+
 <div id="settings" class="modal hidden"><div class="sheet">
   <div class="shead"><h2>تنظیمات</h2><button class="x" data-close="settings" aria-label="بستن">×</button></div>
   <div class="row"><span>کیفیت گرافیک</span><div class="seg" id="qSeg"><button data-q="low">روان</button><button data-q="med">متوسط</button><button data-q="high">فوق‌العاده</button></div></div>
@@ -345,6 +432,7 @@ svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.2;stro
   <div class="row"><span>پرش بلندتر (+۱ متر)</span><div class="seg" id="jSeg"><button data-j="1">فعال</button><button data-j="0">عادی</button></div></div>
   <div class="row"><span>ملق و پشتک بلندتر (+۱ متر)</span><div class="seg" id="kSeg"><button data-k="1">فعال</button><button data-k="0">عادی</button></div></div>
   <div class="row"><span>نمایش FPS</span><div class="seg" id="fSeg"><button data-f="1">بله</button><button data-f="0">خیر</button></div></div>
+  <div class="row"><span>کد ویژه</span><div class="code"><input id="codeIn" inputmode="numeric" maxlength="10" autocomplete="off" placeholder="کد" aria-label="کد ویژه"><button class="buy" id="codeBtn">ثبت</button></div></div>
   <div class="row" style="border:0"><span>شروع دوباره از صفر</span><button class="buy" id="resetBtn" style="background:#ff4d4d">پاک کردن</button></div>
 </div></div>
 

@@ -32,11 +32,27 @@ export class NavGrid {
     const i0 = this.ix(Math.min(x0, x1)), i1 = this.ix(Math.max(x0, x1)), j0 = this.iz(Math.min(z0, z1)), j1 = this.iz(Math.max(z0, z1));
     for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) this.block[j * this.n + i] = 1;
   }
+  // add (d = 1) or take away (d = -1) a collider placed after the grid was made (what the player builds)
+  mark(c, d) {
+    if (c.y1 < 0.5 || c.y0 > 1.7) return;
+    if (!this.bc) this.bc = new Int16Array(this.nx * this.nz);
+    const m = 0.45;
+    let ex, ez;
+    if (c.t === 1) { ex = ez = c.r + m; } else { ex = Math.abs(c.c * c.hx) + Math.abs(c.s * c.hz) + m; ez = Math.abs(c.s * c.hx) + Math.abs(c.c * c.hz) + m; }
+    const i0 = this.ix(c.x - ex), i1 = this.ix(c.x + ex), j0 = this.iz(c.z - ez), j1 = this.iz(c.z + ez);
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+      const dx = this.cx(i) - c.x, dz = this.cz(j) - c.z;
+      let inside;
+      if (c.t === 1) inside = dx * dx + dz * dz < (c.r + m) * (c.r + m);
+      else { const lx = dx * c.c - dz * c.s, lz = dx * c.s + dz * c.c; inside = Math.abs(lx) < c.hx + m && Math.abs(lz) < c.hz + m; }
+      if (inside) this.bc[j * this.n + i] = Math.max(0, this.bc[j * this.n + i] + d);
+    }
+  }
   ix(x) { return Math.max(0, Math.min(this.nx - 1, Math.floor((x - this.x0) / this.cell))); }
   iz(z) { return Math.max(0, Math.min(this.nz - 1, Math.floor((z - this.z0) / this.cell))); }
   cx(i) { return this.x0 + (i + 0.5) * this.cell; }
   cz(j) { return this.z0 + (j + 0.5) * this.cell; }
-  free(i, j) { return i >= 0 && j >= 0 && i < this.nx && j < this.nz && !this.block[j * this.n + i]; }
+  free(i, j) { return i >= 0 && j >= 0 && i < this.nx && j < this.nz && !this.block[j * this.n + i] && !(this.bc && this.bc[j * this.n + i]); }
   nearestFree(i, j) {
     if (this.free(i, j)) return [i, j];
     for (let r = 1; r < 8; r++) for (let dj = -r; dj <= r; dj++) for (let di = -r; di <= r; di++) {

@@ -24,6 +24,7 @@ export class Player {
     this.seqSpeed = 0; this.seatSit = 0; this.sway = 0;
     this.visY = 0; this.stepAcc = 0; this.turnRate = 0; this.landed = 0;
     this.airTime = 0;
+    this.perch = null; this.swingT = 0; this.faceAt = null;
   }
   setLook(look) {
     const old = this.hum, parent = old.root.parent;
@@ -46,7 +47,18 @@ export class Player {
     const e = G.save.energy ?? 100, ef = e < 10 ? 0.8 : e < 25 ? 0.9 : e > 85 ? 1.05 : 1;
     return { speed: (1 + 0.08 * (t.boots || 0)) * ef, spring: 1 + 0.08 * (t.spring || 0), cap: 1 + (t.gloves || 0) };
   }
+  // sitting on something the player built (chairs, sofas, benches, swings)
+  unperch() {
+    const P = this.perch; if (!P) return;
+    this.perch = null; this.seatSit = 0; this.root.rotation.x = 0;
+    if (P.inst && P.inst.st.sitters) P.inst.st.sitters[P.k] = false;
+    const y = P.inst ? P.inst.y : P.oy;
+    this.pos.set(P.x + Math.sin(P.yaw) * 0.12, y, P.z + Math.cos(P.yaw) * 0.12);
+    this.vel.set(0, 0, 0); this.visY = y; this.grounded = true;
+    this.root.position.copy(this.pos);
+  }
   jump() {
+    if (this.perch) { this.unperch(); return false; }
     if (this.busy || this.action || !this.grounded) return false;
     this.work = null; this.emote = null;
     const v0 = JUMP * this.mods().spring;
@@ -97,6 +109,18 @@ export class Player {
           this.pos.copy(_v); this.vel.set(0, 0, 0); this.facing = yaw; this.visY = _v.y; this.grounded = true;
           this.root.rotation.set(0, yaw, 0);
         }
+      }
+    }
+    if (this.perch) {
+      const P = this.perch;
+      if (Math.hypot(input.x, input.y) > 0.5) this.unperch();
+      else {
+        this.seatSit = Math.min(1, this.seatSit + dt * 3.5);
+        if (!P.swing) { this.pos.set(P.x, P.y, P.z); this.root.position.copy(this.pos); }
+        this.root.rotation.y = P.yaw;
+        this.vel.set(0, 0, 0); this.facing = P.yaw; this.visY = this.pos.y; this.grounded = true;
+        h.update(dt, { speed: 0, sit: smooth(this.seatSit), grounded: true, lookYaw: Math.sin(G.t * 0.3) * 0.4 });
+        return;
       }
     }
     if (this.seq || this.seated) {
@@ -171,6 +195,7 @@ export class Player {
       const L = this.work.target.look || this.work.target.pos;
       this.facing = dampAngle(this.facing, Math.atan2(L.x - this.pos.x, L.z - this.pos.z), 10, dt);
     } else if (mag > 0.1 && !(A && A.launched)) this.facing = dampAngle(this.facing, Math.atan2(dx, dz), A ? 6 : 12, dt);
+    else if (this.faceAt != null && !A) this.facing = dampAngle(this.facing, this.faceAt, 12, dt);
     this.turnRate = damp(this.turnRate, angDiff(prevFacing, this.facing) / Math.max(dt, 1e-3), 8, dt);
     // ---------- physics ----------
     const wasG = this.grounded;
@@ -217,9 +242,10 @@ export class Player {
     const runBlend = clamp((hs - WALK * m.speed) / ((RUN - WALK) * m.speed), 0, 1);
     h.update(dt, {
       speed: hs, run: runBlend, grounded: this.grounded || (A && !A.launched), vy: this.vel.y,
-      flip: flipInfo, carry: this.carry.n > 0, work: this.work && !this.work.approach ? this.work.anim : null,
+      flip: flipInfo, carry: this.carry.n > 0, work: this.work && !this.work.approach ? this.work.anim : this.swingT > 0 && mag < 0.2 && !A ? 'hammer' : null,
       emote: this.emote, landed: this.landed, turn: this.turnRate,
     });
     this.landed = 0;
+    if (this.swingT > 0) { this.swingT -= dt; if (this.swingT <= 0) this.faceAt = null; }
   }
 }

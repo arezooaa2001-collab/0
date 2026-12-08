@@ -2,7 +2,7 @@ import { THREE, G, clamp, faNum, faTime, fa1, PI } from './core.js';
 import { emit } from './particles.js';
 import { Audio } from './audio.js';
 import { ZONES } from './zones.js';
-const MODALS = ['shop', 'zmap', 'settings', 'jobs'];
+const MODALS = ['shop', 'zmap', 'settings', 'jobs', 'bcat', 'bshop'];
 
 const $ = (id) => document.getElementById(id);
 const _p = new THREE.Vector3();
