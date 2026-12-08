@@ -58,6 +58,7 @@ export class Environment {
     scene.add(this.sun); scene.add(this.sun.target);
     this.hemi = new THREE.HemisphereLight(0xffffff, 0x444444, 1);
     scene.add(this.hemi);
+    this.birds = new Birds(scene);
     scene.fog = new THREE.Fog(0xb9d0e4, 90, 420);
     this.setShadowQuality('high');
     this.hours = 8.5; this.tmp = new THREE.Color(); this.sunDir = new THREE.Vector3();
@@ -131,9 +132,66 @@ export class Environment {
       this.hemi.intensity = (this.hemiBase || 1) * (1 + f * 5); this.flashOn = this.flash > 0;
     }
     this.sky.position.copy(camPos);
+    this.birds.update(dt, target, this.uni.uNight.value, this.uni.uCloud.value);
     // shadow box follows the player, snapped to texels to avoid shimmering
     const tx = Math.round(target.x / this.shadowTexel) * this.shadowTexel, tz = Math.round(target.z / this.shadowTexel) * this.shadowTexel;
     this.sun.target.position.set(tx, 0, tz);
     this.sun.position.set(tx + this.lightDir.x * 120, this.lightDir.y * 120, tz + this.lightDir.z * 120);
+  }
+}
+
+// flocks of birds wheeling over the site by day: all of them in one small mesh rebuilt each frame
+class Birds {
+  constructor(scene) {
+    const R = Math.random;
+    this.flocks = [];
+    for (let f = 0; f < 3; f++) {
+      const n = 7 + Math.floor(R() * 6), birds = [];
+      for (let i = 0; i < n; i++) birds.push({ ox: (R() - 0.5) * 9, oy: (R() - 0.5) * 3, oz: (R() - 0.5) * 9, ph: R() * 6.3, ph2: R() * 6.3, fq: 6 + R() * 3 });
+      this.flocks.push({ birds, a: R() * 6.3, r: 35 + R() * 40, h: 26 + R() * 16, w: (R() < 0.5 ? -1 : 1) * (0.1 + R() * 0.08), cx: (R() - 0.5) * 60, cz: (R() - 0.5) * 60, drift: R() * 6.3 });
+    }
+    this.n = this.flocks.reduce((k, f) => k + f.birds.length, 0);
+    const geo = this.geo = new THREE.BufferGeometry();
+    this.pos = new Float32Array(this.n * 9 * 3);
+    geo.setAttribute('position', new THREE.BufferAttribute(this.pos, 3));
+    this.mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: 0x24282c, side: THREE.DoubleSide }));
+    this.mesh.frustumCulled = false; this.mesh.renderOrder = 1;
+    scene.add(this.mesh);
+    this.t = 0; this.home = new THREE.Vector3();
+  }
+  update(dt, target, night, cloud) {
+    this.t += dt;
+    const show = night < 0.55 && cloud < 0.85;
+    this.mesh.visible = show;
+    if (!show) return;
+    // the flocks' common centre drifts after the player slowly
+    this.home.x += (target.x - this.home.x) * Math.min(1, dt * 0.15);
+    this.home.z += (target.z - this.home.z) * Math.min(1, dt * 0.15);
+    const P = this.pos, t = this.t; let k = 0;
+    const put = (x, y, z) => { P[k++] = x; P[k++] = y; P[k++] = z; };
+    for (const F of this.flocks) {
+      F.a += F.w * dt;
+      F.drift += dt * 0.05;
+      const cx = this.home.x + F.cx + Math.cos(F.drift) * 20, cz = this.home.z + F.cz + Math.sin(F.drift * 1.3) * 20;
+      const yaw = Math.atan2(-Math.sin(F.a) * F.w, Math.cos(F.a) * F.w);   // tangent of the circle
+      const fx = Math.sin(yaw), fz = Math.cos(yaw), rx = Math.cos(yaw), rz = -Math.sin(yaw);
+      const bank = F.w > 0 ? 0.22 : -0.22;
+      for (const b of F.birds) {
+        const wob = Math.sin(t * 0.8 + b.ph) * 1.2;
+        const x = cx + Math.cos(F.a) * F.r + b.ox * rx + b.oz * fx + wob * rx;
+        const z = cz + Math.sin(F.a) * F.r + b.ox * rz + b.oz * fz + wob * rz;
+        const y = F.h + b.oy + Math.sin(t * 0.6 + b.ph2) * 1.5;
+        // flap in bursts, glide in between
+        const burst = Math.sin(t * 0.5 + b.ph2) > -0.2;
+        const lift = burst ? Math.sin(t * b.fq + b.ph) * 0.42 : 0.1;
+        const s = 0.62, hl = (lift - bank) * s, hr = (lift + bank) * s;
+        // body
+        put(x + fx * 0.32, y, z + fz * 0.32); put(x - fx * 0.3 + rx * 0.05, y, z - fz * 0.3 + rz * 0.05); put(x - fx * 0.3 - rx * 0.05, y, z - fz * 0.3 - rz * 0.05);
+        // wings
+        put(x + fx * 0.14, y, z + fz * 0.14); put(x - fx * 0.12, y, z - fz * 0.12); put(x + rx * s - fx * 0.12, y + hr, z + rz * s - fz * 0.12);
+        put(x - fx * 0.12, y, z - fz * 0.12); put(x + fx * 0.14, y, z + fz * 0.14); put(x - rx * s - fx * 0.12, y + hl, z - rz * s - fz * 0.12);
+      }
+    }
+    this.geo.attributes.position.needsUpdate = true;
   }
 }
