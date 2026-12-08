@@ -105,7 +105,11 @@ const Sound = {
   block() { this.tone(980, 0.14, 'triangle', 0.09, 620); this.noise(0.08, 0.06, 3000, 2, 'bandpass'); },
   slowmo() { this.tone(420, 1.4, 'sine', 0.12, 90); this.noise(1.2, 0.06, 2400, 0.6, 'bandpass', 0, 300); },
   drone() { this.tone(1250, 0.06, 'square', 0.022, 1900); },
-  star(i) { this.tone(659 * Math.pow(1.26, i), 0.35, 'triangle', 0.11); this.tone(1318 * Math.pow(1.26, i), 0.25, 'sine', 0.05, 0, 0.04); }
+  star(i) { this.tone(659 * Math.pow(1.26, i), 0.35, 'triangle', 0.11); this.tone(1318 * Math.pow(1.26, i), 0.25, 'sine', 0.05, 0, 0.04); },
+  pc() { [988, 1319, 1760].forEach((f, i) => this.tone(f, 0.08, 'square', 0.03, 0, i * 0.08)); this.noise(0.4, 0.03, 5200, 0.8, 'highpass', 0.05); },
+  camSw() { this.noise(0.07, 0.07, 4200, 1.2, 'highpass'); this.tone(1500, 0.04, 'square', 0.02, 0, 0.03); },
+  tele() { this.tone(260, 0.45, 'sine', 0.12, 1500); this.tone(520, 0.4, 'triangle', 0.06, 2100, 0.05); this.noise(0.4, 0.06, 1200, 0.7, 'bandpass', 0, 6000); },
+  stairs() { [392, 494, 587, 784].forEach((f, i) => this.tone(f, 0.3, 'triangle', 0.09, 0, i * 0.09)); this.noise(0.6, 0.05, 900, 0.6, 'bandpass', 0, 3000); }
 };
 
 // ---------------------------------------------------------------- procedural textures

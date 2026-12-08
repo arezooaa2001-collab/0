@@ -1,4 +1,4 @@
-// world.js — maze generation, level geometry, torches, light pool, props, table, gun crate, exit portal
+// world.js — maze generation, level geometry, torches, light pool, props, table, gun crate, exit portal, stairs between floors, teleport pads
 'use strict';
 
 const DIRS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
@@ -62,6 +62,7 @@ const World = {
     for (let s = 1; s < n; s++) { const t = s / n; if (this.wallAt(a.x + dx * t, a.z + dz * t)) return false; }
     return true;
   },
+  nearTorches(x, z, n) { return this.torches.map((t, i) => [(t.f.x - x) ** 2 + (t.f.z - z) ** 2, i]).sort((a, b) => a[0] - b[0]).slice(0, n || this.lights.length).map(a => a[1]); },
   bfs(si, sj) {
     const W = this.W, d = new Int16Array(W * W).fill(-1), q = new Int32Array(W * W); let h = 0, t = 0;
     if (this.isWall(si, sj)) return d;
@@ -75,6 +76,10 @@ const World = {
     this.dispose(scene);
     const th = cfg.theme, mz = genMaze(cfg), rng = mz.rng;
     this.grid = mz.g; this.W = mz.W; this.rooms = mz.rooms; this.cfg = cfg; this.torches = []; this.colliders = []; this.disposables = [];
+    this.floor = cfg.floor | 0; this.lastFloor = this.floor >= (cfg.floors || 1) - 1;
+    this.table = this.paper = this.tableFlames = this.ceil = null; this.pads = []; this.padUni = { time: { value: 0 } };
+    // upper floors: you arrive up a stairwell cut into the floor where the table stands on floor one
+    this.hole = this.floor > 0 ? { x0: 2 * T - 1, x1: 2 * T + 1, z0: T / 2, z1: T / 2 + 2.8 } : null;
     const W = this.W, G = this.group = new THREE.Group(); scene.add(G);
     const keep = o => { this.disposables.push(o); return o; };
 
@@ -100,11 +105,12 @@ const World = {
 
     // ---------- floor & ceiling
     const fg = keep(new THREE.PlaneGeometry(W * T, W * T)); fg.rotateX(-Math.PI / 2);
-    const floor = new THREE.Mesh(fg, floorMat); floor.position.set((W - 1) * T / 2, 0, (W - 1) * T / 2); G.add(floor);
+    if (this.hole) G.add(new THREE.Mesh(keep(this.holedFloor(W, this.hole)), floorMat));
+    else { const floor = new THREE.Mesh(fg, floorMat); floor.position.set((W - 1) * T / 2, 0, (W - 1) * T / 2); G.add(floor); }
     if (!th.sky) {
       const ct = makeTex(PATTERNS.cobble, { wall: [th.ceil, shadeHex(th.ceil, 0.15), shadeHex(th.ceil, -0.2)], mortar: shadeHex(th.ceil, -0.5) }, cfg.seed + 2, 256, W); keep(ct.map); keep(ct.bump);
       const ceil = new THREE.Mesh(fg, keep(new THREE.MeshStandardMaterial({ map: ct.map, roughness: 1, side: THREE.DoubleSide })));
-      ceil.position.set((W - 1) * T / 2, WALL_H, (W - 1) * T / 2); ceil.rotation.x = Math.PI; G.add(ceil);
+      ceil.position.set((W - 1) * T / 2, WALL_H, (W - 1) * T / 2); ceil.rotation.x = Math.PI; G.add(ceil); this.ceil = ceil;
       scene.background = new THREE.Color(th.fog);
     } else this.buildSky(G, th, rng, keep, W);
 
@@ -119,15 +125,16 @@ const World = {
     G.add(ao);
 
     // ---------- spawn hall, exit, torches
-    this.spawn = new V3(2 * T, 0, 5.7); this.spawnYaw = 0;
+    this.spawn = new V3(2 * T, 0, this.hole ? 6.5 : 5.7); this.spawnYaw = 0;
     const dist = this.bfs(2, 2); this.spawnDist = dist;
     let best = -1, ex = [2, 2];
     for (let j = 0; j < W; j++) for (let i = 0; i < W; i++) { const d = dist[j * W + i]; const dead = DIRS.filter(([a, b]) => !this.isWall(i + a, j + b)).length === 1; const score = d + (dead ? 3 : 0); if (d > 0 && score > best) { best = score; ex = [i, j]; } }
     this.exitTile = ex;
     this.buildTorches(G, th, rng, keep, cfg);
-    this.buildExit(G, th, keep);
-    this.buildTable(G, keep);
+    if (this.lastFloor) this.buildExit(G, th, keep); else this.buildStairs(G, th, keep);
+    if (this.hole) this.buildArrival(G, th, keep); else this.buildTable(G, keep);
     this.buildProps(G, th, rng, keep);
+    if (this.floor > 0) this.buildPads(G, rng, keep, this.W >= 17 ? 2 : 1);
     if (th.beams) this.buildBeams(G, keep);
 
     // ---------- lights
@@ -162,7 +169,7 @@ const World = {
       this.torches.push({ p, dx, dz, f: p.clone().add(new V3(-dx * 0.25, 0.66, -dz * 0.25)), ph: rng() * 10 }); lit.push([i, j]);
     };
     add(2, 1, 0, -1, -1.7); add(2, 1, 0, -1, 1.7);          // the two torches that light the table
-    add(1, 3, -1, 0); add(3, 3, 1, 0);
+    add(1, 3, -1, 0); add(3, 3, 1, 0); add(3, 1, 0, -1, -0.3);   // the last one lights the computer desks
     for (const [i, j] of cand) {
       if (lit.some(([a, b]) => Math.abs(a - i) + Math.abs(b - j) < cfg.torchEvery)) continue;
       const sides = DIRS.filter(([dx, dz]) => this.isWall(i + dx, j + dz)); if (!sides.length) continue;
@@ -209,11 +216,18 @@ const World = {
     return { flame, glow, uni };
   },
 
-  buildExit(G, th, keep) {
+  exitSide() {
     const [i, j] = this.exitTile; let side = DIRS.find(([dx, dz]) => this.isWall(i + dx, j + dz)) || [0, 1];
     const d = this.spawnDist, W = this.W; // prefer the wall facing away from where the path arrives
     const from = DIRS.find(([dx, dz]) => !this.isWall(i + dx, j + dz) && d[(j + dz) * W + i + dx] === d[j * W + i] - 1);
     if (from && this.isWall(i - from[0], j - from[1])) side = [-from[0], -from[1]];
+    // where a hidden security camera looks at the gate or stairs from
+    const ci = i * T - side[0] * (T / 2 - 0.45), cj = j * T - side[1] * (T / 2 - 0.45), ox = side[1] * 1.3, oz = side[0] * 1.3;
+    this.exitView = { pos: new V3(ci + ox, this.cfg.theme.sky ? 4.4 : WALL_H - 0.5, cj + oz), look: new V3(i * T + side[0] * 1.2, 1.4, j * T + side[1] * 1.2) };
+    return side;
+  },
+  buildExit(G, th, keep) {
+    const [i, j] = this.exitTile, side = this.exitSide();
     const grp = new THREE.Group(); grp.position.set(i * T + side[0] * (T / 2 - 0.05), 0, j * T + side[1] * (T / 2 - 0.05)); grp.rotation.y = Math.atan2(-side[0], -side[1]);
     const stone = keep(new THREE.MeshStandardMaterial({ color: shadeHex(th.wall[0], -0.15), roughness: 0.7 }));
     const gold = keep(new THREE.MeshStandardMaterial({ color: '#e8c25a', roughness: 0.3, metalness: 0.8 }));
@@ -234,6 +248,121 @@ const World = {
     const light = new THREE.PointLight('#b58cff', 1.2, 12, 1.5); light.position.set(0, 2, 1.4); grp.add(light);
     G.add(grp);
     this.exit = { grp, uni, light, pos: new V3(i * T + side[0] * 1.4, 0, j * T + side[1] * 1.4), gem };
+  },
+
+  // stairs to the next floor: a stone flight rising toward the wall into a shaft of light from above,
+  // sealed by a shimmering curtain until every creature on this floor is cleared
+  buildStairs(G, th, keep) {
+    const [i, j] = this.exitTile, side = this.exitSide(), n = 9, run = 0.36, rise = 0.37, z0 = -0.95, wide = 2.3;
+    const grp = new THREE.Group(); grp.position.set(i * T, 0, j * T); grp.rotation.y = Math.atan2(side[0], side[1]);
+    const stone = keep(new THREE.MeshStandardMaterial({ color: shadeHex(th.wall[0], -0.05), roughness: 0.8 }));
+    const stone2 = keep(new THREE.MeshStandardMaterial({ color: shadeHex(th.wall[0], -0.3), roughness: 0.85 }));
+    const gold = keep(new THREE.MeshStandardMaterial({ color: '#e8c25a', roughness: 0.3, metalness: 0.8 }));
+    for (let k = 0; k < n; k++) {
+      const za = z0 + k * run, zb = k === n - 1 ? T / 2 - 0.02 : za + run, h = (k + 1) * rise;
+      const st = new THREE.Mesh(keep(new THREE.BoxGeometry(wide, h, zb - za)), k % 2 ? stone : stone2); st.position.set(0, h / 2, (za + zb) / 2); grp.add(st);
+      const nose = new THREE.Mesh(keep(new THREE.BoxGeometry(wide + 0.04, 0.045, 0.06)), gold); nose.position.set(0, h - 0.01, za + 0.02); grp.add(nose);
+    }
+    const top = n * rise, zTop = z0 + (n - 1) * run;
+    for (const x of [-1, 1]) { // rails
+      for (let k = 0; k <= n; k += 3) { const kk = Math.min(k, n - 1), p = new THREE.Mesh(keep(new THREE.CylinderGeometry(0.035, 0.035, 0.95, 8)), gold); p.position.set(x * (wide / 2 + 0.06), (kk + 1) * rise + 0.47, z0 + kk * run + run / 2); grp.add(p); }
+      const a = new V3(x * (wide / 2 + 0.06), rise + 0.95, z0 + run / 2), b = new V3(x * (wide / 2 + 0.06), top + 0.95, zTop + run / 2), L = a.distanceTo(b);
+      const rail = new THREE.Mesh(keep(new THREE.CylinderGeometry(0.045, 0.045, L, 8)), gold); rail.position.copy(a).add(b).multiplyScalar(0.5);
+      rail.quaternion.setFromUnitVectors(new V3(0, 1, 0), b.clone().sub(a).normalize()); grp.add(rail);
+    }
+    const uni = { time: { value: 0 }, open: { value: 0 } };
+    const vs = 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }';
+    // light pouring in from the floor above
+    const hole = new THREE.Mesh(keep(new THREE.PlaneGeometry(2.4, 2.2)), keep(new THREE.ShaderMaterial({ uniforms: uni, transparent: true, depthWrite: false, side: THREE.DoubleSide, vertexShader: vs,
+      fragmentShader: `uniform float time; uniform float open; varying vec2 vUv;
+        void main(){ vec2 p = vUv-0.5; float e = smoothstep(0.5,0.3,max(abs(p.x),abs(p.y)));
+          vec3 c = mix(vec3(0.45,0.3,0.8), vec3(1.0,0.86,0.55), open) * (0.75 + 0.25*sin(time*2.0+p.x*6.0));
+          gl_FragColor = vec4(c*e*mix(0.6,1.6,open), e); }` })));
+    hole.rotation.x = Math.PI / 2; hole.position.set(0, (th.sky ? top + 2.2 : WALL_H) - 0.03, zTop - 0.4); grp.add(hole);
+    const shaft = new THREE.Mesh(keep(new THREE.CylinderGeometry(1.05, 1.45, (th.sky ? 2.2 : WALL_H - top), 20, 1, true)), keep(new THREE.ShaderMaterial({ uniforms: uni, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, vertexShader: vs,
+      fragmentShader: `uniform float time; uniform float open; varying vec2 vUv;
+        void main(){ float a = pow(vUv.y,1.6)*(0.55+0.45*sin(vUv.x*40.0+time*1.5)*sin(vUv.x*17.0-time));
+          vec3 c = mix(vec3(0.5,0.35,0.9), vec3(1.0,0.85,0.5), open); gl_FragColor = vec4(c*a*mix(0.12,0.42,open), 1.0); }` })));
+    shaft.position.set(0, top + (th.sky ? 2.2 : WALL_H - top) / 2, zTop - 0.4); grp.add(shaft);
+    // the curtain at the foot of the stairs
+    const curtain = new THREE.Mesh(keep(new THREE.PlaneGeometry(wide + 0.5, 2.7)), keep(new THREE.ShaderMaterial({ uniforms: uni, transparent: true, depthWrite: false, side: THREE.DoubleSide, vertexShader: vs,
+      fragmentShader: `uniform float time; uniform float open; varying vec2 vUv;
+        void main(){ float hex = abs(sin(vUv.x*26.0+sin(vUv.y*9.0+time)*1.2)*sin(vUv.y*30.0-time*2.0));
+          float edge = smoothstep(0.0,0.08,vUv.x)*smoothstep(1.0,0.92,vUv.x)*smoothstep(1.0,0.7,vUv.y);
+          float a = (0.18 + 0.5*pow(hex,6.0))*edge*(1.0-open); if(a<0.003) discard;
+          gl_FragColor = vec4(mix(vec3(0.55,0.35,0.95), vec3(0.9,0.75,1.0), hex), a); }` })));
+    curtain.position.set(0, 1.35, z0 - 0.12); grp.add(curtain);
+    const gem = new THREE.Mesh(keep(new THREE.OctahedronGeometry(0.22)), keep(new THREE.MeshStandardMaterial({ color: '#ffffff', emissive: '#c9a6ff', emissiveIntensity: 1.5 }))); gem.position.set(0, 3.0, z0 - 0.3); grp.add(gem);
+    const light = new THREE.PointLight('#b58cff', 1.2, 12, 1.5); light.position.set(0, 2.6, 0.4); grp.add(light);
+    G.add(grp);
+    const cx = i * T + side[0] * ((z0 + T / 2) / 2), cz = j * T + side[1] * ((z0 + T / 2) / 2), half = (T / 2 - z0) / 2;
+    this.colliders.push({ box: true, x: cx, z: cz, hw: side[0] ? half : wide / 2 + 0.1, hd: side[1] ? half : wide / 2 + 0.1 });
+    this.exit = { grp, uni, light, gem, stairs: true, side, curtain, pos: new V3(i * T - side[0] * 1.55, 0, j * T - side[1] * 1.55),
+      climb: z => clamp((z - z0) / run, 0, n) * rise, local: (z, x) => new V3(i * T + side[0] * z + side[1] * (x || 0), 0, j * T + side[1] * z - side[0] * (x || 0)) };
+  },
+
+  // upper floors: floor mesh with the stairwell cut out
+  holedFloor(W, h) {
+    const S = W * T, x0 = -T / 2, z0 = -T / 2, P = (x, z) => new THREE.Vector2(x, -z);
+    const sh = new THREE.Shape([P(x0, z0), P(x0, z0 + S), P(x0 + S, z0 + S), P(x0 + S, z0)]);
+    sh.holes.push(new THREE.Path([P(h.x0, h.z0), P(h.x1, h.z0), P(h.x1, h.z1), P(h.x0, h.z1)]));
+    const g = new THREE.ShapeGeometry(sh); g.rotateX(-Math.PI / 2);
+    const p = g.attributes.position, uv = g.attributes.uv;
+    for (let k = 0; k < p.count; k++) uv.setXY(k, (p.getX(k) - x0) / S, 1 - (p.getZ(k) - z0) / S);
+    g.computeVertexNormals(); return g;
+  },
+  // the stairwell you climbed out of, with railings and warm light from the floor below
+  buildArrival(G, th, keep) {
+    const h = this.hole, n = 8, run = (h.z1 - h.z0) / n, rise = 0.36, deep = 4.2, cx = (h.x0 + h.x1) / 2, w = h.x1 - h.x0;
+    const stone = keep(new THREE.MeshStandardMaterial({ color: shadeHex(th.wall[0], -0.1), roughness: 0.85 })), stone2 = keep(new THREE.MeshStandardMaterial({ color: shadeHex(th.wall[0], 0.12), roughness: 0.85 })), dark = keep(new THREE.MeshStandardMaterial({ color: shadeHex(th.wall[0], -0.55), roughness: 1, side: THREE.DoubleSide }));
+    const gold = keep(new THREE.MeshStandardMaterial({ color: '#e8c25a', roughness: 0.3, metalness: 0.8 }));
+    for (let k = 0; k < n; k++) {
+      const zb = h.z1 - k * run, za = zb - run, y = -(k + 1) * rise, hh = deep - (k + 1) * rise;
+      const st = new THREE.Mesh(keep(new THREE.BoxGeometry(w, hh, run)), k % 2 ? stone : stone2); st.position.set(cx, y - hh / 2, (za + zb) / 2); G.add(st);
+      const nose = new THREE.Mesh(keep(new THREE.BoxGeometry(w, 0.04, 0.05)), gold); nose.position.set(cx, y - 0.01, zb - 0.025); G.add(nose);
+    }
+    const wall = (W, H, x, y, z, ry) => { const m = new THREE.Mesh(keep(new THREE.PlaneGeometry(W, H)), dark); m.position.set(x, y, z); m.rotation.y = ry; G.add(m); };
+    wall(h.z1 - h.z0, deep, h.x0, -deep / 2, (h.z0 + h.z1) / 2, Math.PI / 2); wall(h.z1 - h.z0, deep, h.x1, -deep / 2, (h.z0 + h.z1) / 2, -Math.PI / 2);
+    wall(w, deep, cx, -deep / 2, h.z0, 0);
+    // warm light rising from the floor below, painted on the far wall of the stairwell
+    const gc = canv(64, 64), g2 = gc.getContext('2d'), rg = g2.createRadialGradient(32, 40, 2, 32, 40, 32); rg.addColorStop(0, 'rgba(255,255,255,1)'); rg.addColorStop(1, 'rgba(255,255,255,0)'); g2.fillStyle = rg; g2.fillRect(0, 0, 64, 64);
+    const glow = new THREE.Mesh(keep(new THREE.PlaneGeometry(w * 1.2, 2.6)), keep(new THREE.MeshBasicMaterial({ map: keep(new THREE.CanvasTexture(gc)), color: th.torch, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false })));
+    glow.position.set(cx, -2.3, h.z0 + 0.02); G.add(glow);
+    for (const x of [h.x0 - 0.1, h.x1 + 0.1]) {
+      for (const z of [h.z0 + 0.15, (h.z0 + h.z1) / 2, h.z1]) { const p = new THREE.Mesh(keep(new THREE.CylinderGeometry(0.04, 0.05, 1.0, 8)), gold); p.position.set(x, 0.5, z); G.add(p); }
+      const r = new THREE.Mesh(keep(new THREE.BoxGeometry(0.07, 0.07, h.z1 - h.z0 - 0.1)), gold); r.position.set(x, 1.0, (h.z0 + h.z1) / 2 + 0.05); G.add(r);
+    }
+    this.colliders.push({ box: true, x: cx, z: (h.z0 + h.z1) / 2, hw: w / 2 + 0.16, hd: (h.z1 - h.z0) / 2 });
+    this.arrival = { from: new V3(cx, -1.45, h.z1 - 3.5 * run), y: z => z >= h.z1 ? 0 : -clamp((h.z1 - z) / run, 0, n) * rise };
+  },
+
+  // teleport pads, only on upper floors: step on one and you pop out at its twin across the maze
+  buildPads(G, rng, keep, pairs) {
+    const W = this.W, d = this.spawnDist, [ei, ej] = this.exitTile, tiles = []; let maxD = 1;
+    for (let j = 0; j < W; j++) for (let i = 0; i < W; i++) {
+      const v = d[j * W + i]; if (v < 3 || (i === ei && j === ej) || (i <= 3 && j <= 4)) continue;
+      if (this.colliders.some(c => Math.hypot(c.x - i * T, c.z - j * T) < (c.r || Math.max(c.hw, c.hd)) + 1.1)) continue;
+      tiles.push([i, j, v]); maxD = Math.max(maxD, v);
+    }
+    const cols = ['#8fa8ff', '#ff9ad8', '#8fffc0'], used = [];
+    const ring = keep(new THREE.RingGeometry(0.72, 0.92, 40)), disc = keep(new THREE.CircleGeometry(0.72, 40)); ring.rotateX(-Math.PI / 2); disc.rotateX(-Math.PI / 2);
+    for (let k = 0; k < pairs; k++) {
+      const free = tiles.filter(t => !used.some(u => Math.abs(u[0] - t[0]) + Math.abs(u[1] - t[1]) < 3));
+      const mid = free.filter(t => t[2] > maxD * 0.2 && t[2] < maxD * 0.5), A = free.length ? R.pick(rng, mid.length ? mid : free) : null;
+      if (!A) break;
+      const far = free.filter(t => t !== A && Math.abs(t[0] - A[0]) + Math.abs(t[1] - A[1]) >= W / 2 && t[2] > maxD * 0.6);
+      const B = far.length ? R.pick(rng, far) : null; if (!B) break; used.push(A, B);
+      const col = new THREE.Color(cols[k % cols.length]), uni = { time: this.padUni.time, col: { value: col } };
+      const mat = keep(new THREE.ShaderMaterial({ uniforms: uni, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+        vertexShader: 'varying vec2 vP; void main(){ vP=position.xz; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }',
+        fragmentShader: `uniform float time; uniform vec3 col; varying vec2 vP;
+          void main(){ float r = length(vP)/0.72, a = atan(vP.y,vP.x); float sw = 0.5+0.5*sin(a*3.0 - r*9.0 + time*4.0);
+            float v = (0.25 + 0.75*sw*smoothstep(1.0,0.2,r)) * smoothstep(1.0,0.85,r) + smoothstep(0.35,0.0,r)*0.8; gl_FragColor = vec4(col*v*0.9, 1.0); }` }));
+      const rm = keep(new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.85, toneMapped: false }));
+      const ends = [A, B].map(([i, j]) => { const p = new V3(i * T, 0, j * T), g = new THREE.Group(); g.position.copy(p);
+        const a = new THREE.Mesh(disc, mat); a.position.y = 0.025; const b = new THREE.Mesh(ring, rm); b.position.y = 0.03; g.add(a, b); G.add(g); return p; });
+      this.pads.push({ a: ends[0], b: ends[1], col: cols[k % cols.length] });
+    }
   },
 
   buildTable(G, keep) {
@@ -351,6 +480,6 @@ const World = {
     if (this.group) { scene.remove(this.group); this.group.traverse(o => { if (o.isInstancedMesh) o.dispose(); }); }
     for (const o of this.disposables) if (o.dispose) o.dispose();
     for (const t of texCache.splice(0)) t.dispose();
-    this.disposables = []; this.group = null; this._order = null; this.sky = null;
+    this.disposables = []; this.group = null; this._order = null; this.sky = null; this.ceil = null;
   }
 };

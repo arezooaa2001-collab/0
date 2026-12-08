@@ -26,6 +26,7 @@ public class MainActivity extends Activity {
         "if(vis('shop')){$('shopBack').click();return 'ok'}" +
         "if(vis('levels')){$('lvBack').click();return 'ok'}" +
         "if(s==='read'){$('closePaperX').click();return 'ok'}" +
+        "if(s==='cam'){$('camExit').click();return 'ok'}" +
         "if(s==='play'){$('pauseBtn').click();return 'ok'}" +
         "if(s==='pause'){$('resumeBtn').click();return 'ok'}" +
         "if(s==='done'){$('doneMenu').click();return 'ok'}" +

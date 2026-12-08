@@ -39,23 +39,59 @@ const CREATURES = {
 const CREATURE_ORDER = Object.keys(CREATURES);
 
 const MAX_LEVEL = 400;
-const CYCLE_NAMES = ['', 'طبقه دوم', 'طبقه سوم', 'طبقه چهارم', 'طبقه پنجم', 'طبقه ششم', 'طبقه هفتم', 'طبقه هشتم', 'طبقه نهم', 'طبقه دهم'];
+const CYCLE_NAMES = ['', 'بخش پنهان', 'بخش عمیق', 'بخش گمشده', 'بخش قدیمی', 'بخش جادویی', 'بخش افسانه‌ای', 'بخش ستاره‌ای', 'بخش طلایی', 'بخش بی‌پایان'];
+// floors (rooms) per level: you always start on the first, stairs lead up to the next
+const FLOOR_STEPS = [[5, 1], [10, 2], [20, 4], [50, 7], [150, 9], [250, 11], [400, 16]];
+function floorCount(L) { for (const [m, n] of FLOOR_STEPS) if (L <= m) return n; return 16; }
+const cycleName = c => c ? (CYCLE_NAMES[c] || ('بخش ' + fa(c + 1))) : '';
+function makeTheme(ti, cycle, L) {
+  const base = THEMES[ti];
+  const hue = cycle === 0 ? 0 : ((cycle * 37) % 40) - 20, lit = cycle === 0 ? 0 : (((cycle * 53) % 30) - 15) / 100;
+  const sh = c => hueShift(c, hue, lit);
+  return Object.assign({}, base, {
+    wall: base.wall.map(sh), floor: base.floor.map(sh), mortar: sh(base.mortar),
+    wallKind: base.walls[(cycle + L) % base.walls.length],
+    torch: cycle === 0 ? base.torch : hueShift(base.torch, hue * 0.6, 0),
+    fogD: base.fogD * (1 + ((cycle * 29) % 7 - 3) * 0.04)
+  });
+}
+function pickTypes(rng, L, fav, k, avoid) {
+  const pool = CREATURE_ORDER.filter(t => CREATURES[t].unlock <= L), types = [];
+  k = Math.min(k, pool.length);
+  while (types.length < k) {
+    const w = pool.filter(t => !types.includes(t)).map(t => ({ t, w: (fav.includes(t) ? 5 : 1) * (1 + CREATURES[t].unlock / 40) * (avoid && avoid.includes(t) ? 0.35 : 1) }));
+    let s = w.reduce((a, b) => a + b.w, 0) * rng(); for (const o of w) { s -= o.w; if (s <= 0) { types.push(o.t); break; } }
+    if (s > 0) types.push(w[w.length - 1].t);
+  }
+  return types;
+}
+// every floor above the first: another environment, maze, creature mix and size
+function floorConfig(base, f) {
+  if (!f) return base;
+  const L = base.L, rng = mulberry32(base.seed + f * 7907), bi = THEMES.findIndex(t => t.id === base.theme.id);
+  let ti = (bi + 3 + f * 5 + Math.floor(rng() * 3)) % THEMES.length; if (ti === bi) ti = (ti + 1) % THEMES.length;
+  const cycle = Math.floor((L - 1) / THEMES.length) + f, theme = makeTheme(ti, cycle, L + f);
+  const n = clamp(base.n + (f % 3) - 1, 4, 15), k = base.types.length;
+  const last = f === base.floors - 1;
+  return Object.assign({}, base, {
+    seed: base.seed + f * 7907, theme, n, floor: f, newest: [],
+    types: pickTypes(rng, L, THEMES[ti].fav, k, base.types),
+    name: THEMES[ti].name + (cycle ? ' — ' + cycleName(cycle) : ''),
+    rooms: 1 + Math.floor(n / 5) + ((cycle + f) % 3), loops: 0.04 + ((L + f) % 5) * 0.025,
+    count: base.count + (rng() < 0.5 ? 0 : 1), boss: last && base.bossLevel, hearts: 2 + Math.floor(n / 3)
+  });
+}
 
 function levelConfig(L) {
   const rng = mulberry32(L * 7919 + 13);
   const ti = (L - 1) % THEMES.length, cycle = Math.floor((L - 1) / THEMES.length);
   const base = THEMES[ti];
   // colour variation per pass through the themes, so no two levels look alike
-  const hue = cycle === 0 ? 0 : ((cycle * 37) % 40) - 20, lit = cycle === 0 ? 0 : (((cycle * 53) % 30) - 15) / 100;
-  const sh = c => hueShift(c, hue, lit);
-  const theme = Object.assign({}, base, {
-    wall: base.wall.map(sh), floor: base.floor.map(sh), mortar: sh(base.mortar),
-    wallKind: base.walls[(cycle + L) % base.walls.length],
-    torch: cycle === 0 ? base.torch : hueShift(base.torch, hue * 0.6, 0),
-    fogD: base.fogD * (1 + ((cycle * 29) % 7 - 3) * 0.04)
-  });
-  const n = Math.min(15, 4 + Math.floor(Math.sqrt(L) * 0.6));             // maze cells per side
-  const count = Math.min(44, 3 + Math.floor(L * 0.1) + Math.floor(Math.sqrt(L) * 1.3));
+  const theme = makeTheme(ti, cycle, L);
+  const floors = floorCount(L), drop = Math.max(0, Math.floor(Math.sqrt(floors) - 1));
+  const n = Math.max(4, Math.min(15, 4 + Math.floor(Math.sqrt(L) * 0.6)) - drop);   // maze cells per side
+  const total = Math.min(44, 3 + Math.floor(L * 0.1) + Math.floor(Math.sqrt(L) * 1.3));
+  const count = floors > 1 ? Math.max(3, Math.round(total / Math.sqrt(floors))) : total;   // creatures per floor
   const unlocked = CREATURE_ORDER.filter(k => CREATURES[k].unlock <= L);
   const k = L < 3 ? 1 : L < 10 ? 2 : L < 40 ? 3 : 4;
   const newest = unlocked.filter(t => CREATURES[t].unlock === L);
@@ -65,11 +101,11 @@ function levelConfig(L) {
     let s = w.reduce((a, b) => a + b.w, 0) * rng(); for (const o of w) { s -= o.w; if (s <= 0) { types.push(o.t); break; } }
     if (s > 0) types.push(w[w.length - 1].t);
   }
-  const name = base.name + (cycle ? ' — ' + (CYCLE_NAMES[cycle] || ('طبقه ' + fa(cycle + 1))) : '');
+  const name = base.name + (cycle ? ' — ' + cycleName(cycle) : '');
   return {
     L, seed: L * 104729 + 7, theme, n, count, types, newest, name,
     rooms: 1 + Math.floor(n / 5) + (cycle % 3), loops: 0.04 + (L % 5) * 0.025,
-    torchEvery: L > 200 ? 3 : 2, boss: L % 10 === 0,
+    torchEvery: L > 200 ? 3 : 2, boss: L % 10 === 0 && floors === 1, bossLevel: L % 10 === 0, floors, floor: 0,
     hpMul: 1 + (L - 1) * 0.03, dmgMul: 1 + (L - 1) * 0.008, spdMul: 1 + Math.min(0.6, (L - 1) * 0.0025),
     aggro: Math.min(13, 6 + L / 35), rangedMul: 1 + Math.min(0.9, L * 0.003),
     gunMul: 1 + (L - 1) * 0.012, playerHp: Math.round(100 + (L - 1) * 0.5),

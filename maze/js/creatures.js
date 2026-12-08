@@ -240,7 +240,7 @@ const Herd = {
       if (c.hp <= 0) continue;
       c.t += dt; c.cool -= dt; c.shotCd -= dt; c.attackAnim = Math.max(0, c.attackAnim - dt * 3); c.hitT -= dt;
       const dx = P.x - c.pos.x, dz = P.z - c.pos.z, dist = Math.hypot(dx, dz);
-      const far = dist > 46; c.root.visible = !far; if (far && !c.aggro) continue;
+      const far = !ctx.wide && dist > 46; c.root.visible = !far; if (far && !c.aggro) continue;
       const [ti, tj] = World.tileOf(c.pos.x, c.pos.z); const fd = flow[tj * W + ti];
       if (!c.aggro && ((fd >= 0 && fd <= cfg.aggro) || c.hitT > 0)) c.aggro = true;
       if (!ctx.playerAlive) c.aggro = false;
