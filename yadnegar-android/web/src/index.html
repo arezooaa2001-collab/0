@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<meta name="theme-color" content="#5B47E0">
+<meta name="color-scheme" content="light dark">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>یادنگار</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 108 108'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%236A4CF2'/%3E%3Cstop offset='.5' stop-color='%239B4DE0'/%3E%3Cstop offset='1' stop-color='%23FF7A59'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='108' height='108' rx='24' fill='url(%23g)'/%3E%3Cpath fill='%23fff' d='M38 30h24l10 10v34a3 3 0 0 1-3 3H38a3 3 0 0 1-3-3V33a3 3 0 0 1 3-3z'/%3E%3Cpath fill='none' stroke='%23FF6B57' stroke-width='4' stroke-linecap='round' d='M42 68c4-9 8-9 10-3s6 6 9-1 6-6 7-2'/%3E%3Cpath fill='%23FFD54A' d='M76 25l2.2 5.3 5.3 2.2-5.3 2.2-2.2 5.3-2.2-5.3-5.3-2.2 5.3-2.2z'/%3E%3C/svg%3E">
+<style>
+/*STYLE*/
+</style>
+</head>
+<body>
+<!--ICONS-->
+<svg xmlns="http://www.w3.org/2000/svg" style="display:none"><symbol id="i-download" viewBox="0 0 24 24"><path d="M5,20h14v-2H5V20zM19,9h-4V3H9v6H5l7,7L19,9z"/></symbol></svg>
+
+<!-- ================= notes list ================= -->
+<section id="main" class="screen" hidden>
+  <header class="top">
+    <div class="brand">
+      <span class="logo" aria-hidden="true"></span>
+      <h1>یادنگار</h1>
+    </div>
+    <button class="icon-btn" id="menuBtn" aria-label="منو"><span class="dots">⋮</span></button>
+  </header>
+  <div class="search">
+    <svg class="i"><use href="#i-search"/></svg>
+    <input id="search" type="search" placeholder="جستجو در یادداشت‌ها" autocomplete="off">
+  </div>
+  <div class="scroll" id="mainScroll">
+    <button class="ar-card" id="arCard">
+      <span class="ar-card-text">
+        <b>AR دودل</b>
+        <small>با دوربین، در فضای واقعی اطرافت نقاشی کن</small>
+      </span>
+      <span class="ar-card-go"><svg class="i"><use href="#i-ar"/></svg>شروع</span>
+    </button>
+    <h2 class="section" id="pinnedTitle" hidden>سنجاق‌شده</h2>
+    <div class="grid" id="pinnedGrid"></div>
+    <h2 class="section" id="othersTitle" hidden>یادداشت‌ها</h2>
+    <div class="grid" id="notesGrid"></div>
+    <div class="empty" id="empty" hidden>
+      <div class="empty-art" aria-hidden="true"></div>
+      <b>هنوز یادداشتی ننوشتی</b>
+      <p>با دکمه‌ی «یادداشت جدید» شروع کن. هر چیزی بنویسی یا بکشی، خودکار ذخیره می‌شود.</p>
+    </div>
+    <div class="empty" id="noResults" hidden><b>چیزی پیدا نشد</b></div>
+  </div>
+  <div class="fabs">
+    <button class="fab small" id="newDrawing" aria-label="نقاشی جدید" title="نقاشی جدید"><svg class="i"><use href="#i-brush"/></svg></button>
+    <button class="fab" id="newNote"><svg class="i"><use href="#i-add"/></svg>یادداشت جدید</button>
+  </div>
+</section>
+
+<!-- ================= note editor ================= -->
+<section id="editor" class="screen" hidden>
+  <header class="top tools">
+    <button class="icon-btn" data-back aria-label="بازگشت"><svg class="i mirror"><use href="#i-back"/></svg></button>
+    <span class="grow"></span>
+    <button class="icon-btn" id="edPin" aria-label="سنجاق کردن"><svg class="i"><use href="#i-pin"/></svg></button>
+    <button class="icon-btn" id="edColor" aria-label="رنگ یادداشت"><svg class="i"><use href="#i-palette"/></svg></button>
+    <button class="icon-btn" id="edDraw" aria-label="نقاشی"><svg class="i"><use href="#i-brush"/></svg></button>
+    <button class="icon-btn" id="edAr" aria-label="AR"><svg class="i"><use href="#i-ar"/></svg></button>
+    <button class="icon-btn" id="edShare" aria-label="اشتراک‌گذاری"><svg class="i"><use href="#i-share"/></svg></button>
+    <button class="icon-btn" id="edDelete" aria-label="حذف"><svg class="i"><use href="#i-delete"/></svg></button>
+  </header>
+  <div class="scroll editor-body" id="edScroll">
+    <input id="edTitle" class="ed-title" placeholder="عنوان" autocomplete="off" dir="auto">
+    <div class="thumbs" id="edImages"></div>
+    <textarea id="edBody" class="ed-body" placeholder="هر چقدر می‌خواهی بنویس…" dir="auto"></textarea>
+  </div>
+  <footer class="ed-foot" id="edFoot"></footer>
+</section>
+
+<!-- ================= drawing ================= -->
+<section id="draw" class="screen dark" hidden>
+  <div class="draw-stage" id="drawStage"><canvas id="drawCanvas"></canvas></div>
+  <header class="top tools floating">
+    <button class="icon-btn" data-back aria-label="بستن"><svg class="i"><use href="#i-close"/></svg></button>
+    <span class="grow"></span>
+    <button class="icon-btn" id="dUndo" aria-label="برگرداندن"><svg class="i"><use href="#i-undo"/></svg></button>
+    <button class="icon-btn" id="dRedo" aria-label="انجام دوباره"><svg class="i"><use href="#i-redo"/></svg></button>
+    <button class="icon-btn" id="dClear" aria-label="پاک کردن همه"><svg class="i"><use href="#i-sweep"/></svg></button>
+    <button class="icon-btn accent" id="dSave" aria-label="ذخیره"><svg class="i"><use href="#i-check"/></svg></button>
+  </header>
+  <div class="panel" id="drawPanel">
+    <div class="tool-row" id="dTools">
+      <button data-tool="pen" class="on"><svg class="i"><use href="#i-pen"/></svg><span>قلم</span></button>
+      <button data-tool="marker"><svg class="i"><use href="#i-marker"/></svg><span>ماژیک</span></button>
+      <button data-tool="neon"><svg class="i"><use href="#i-neon"/></svg><span>نئون</span></button>
+      <button data-tool="eraser"><svg class="i"><use href="#i-eraser"/></svg><span>پاک‌کن</span></button>
+    </div>
+    <div class="size-row">
+      <span class="size-dot" id="dSizeDot"></span>
+      <input type="range" id="dSize" min="1" max="40" value="6" aria-label="اندازه قلم">
+    </div>
+    <div class="colors" id="dColors"></div>
+  </div>
+</section>
+
+<!-- ================= AR doodle ================= -->
+<section id="ar" class="screen ar" hidden>
+  <canvas id="arCanvas"></canvas>
+  <div class="ar-ui" id="arUi">
+    <div class="touch-layer" id="arTouch"></div>
+    <div class="flash" id="arFlash"></div>
+    <div class="ar-top">
+      <button class="pill-btn" id="arClose" aria-label="بستن"><svg class="i"><use href="#i-close"/></svg></button>
+      <div class="ar-hint" id="arHint"></div>
+      <span class="mode-chip" id="arMode"></span>
+    </div>
+    <div class="side-tools" id="arSide">
+      <button class="pill-btn" data-style="normal" aria-label="معمولی" title="معمولی"><svg class="i"><use href="#i-pen"/></svg></button>
+      <button class="pill-btn on" data-style="neon" aria-label="نئون" title="نئون"><svg class="i"><use href="#i-neon"/></svg></button>
+      <button class="pill-btn" data-style="rainbow" aria-label="رنگین‌کمان" title="رنگین‌کمان"><svg class="i"><use href="#i-rainbow"/></svg></button>
+      <span class="sep"></span>
+      <button class="pill-btn" id="arUndo" aria-label="برگرداندن"><svg class="i"><use href="#i-undo"/></svg></button>
+      <button class="pill-btn" id="arClear" aria-label="پاک کردن همه"><svg class="i"><use href="#i-sweep"/></svg></button>
+    </div>
+    <div class="ar-bottom" id="arBottom">
+      <div class="colors ar-colors" id="arColors"></div>
+      <div class="size-row">
+        <span class="size-dot light" id="arSizeDot"></span>
+        <input type="range" id="arSize" min="0" max="100" value="35" aria-label="اندازه قلم">
+      </div>
+      <div class="shutter-row">
+        <img class="ar-thumb" id="arThumb" alt="" hidden>
+        <button class="shutter" id="arShutter" aria-label="عکس گرفتن"></button>
+      </div>
+    </div>
+    <div class="ar-start" id="arStart" hidden>
+      <div class="ar-start-card">
+        <div class="ar-start-icon"><svg class="i"><use href="#i-ar"/></svg></div>
+        <b>اجازه دسترسی به دوربین</b>
+        <p>برای فعال کردن حالت AR باید به برنامه اجازه استفاده از دوربین را بدهی. تصویر دوربین فقط روی صفحه نمایش داده می‌شود و جایی فرستاده نمی‌شود.</p>
+        <p class="ar-start-err" id="arStartErr" hidden></p>
+        <button class="btn primary" id="arAllow">اجازه می‌دهم</button>
+        <button class="btn text" id="arCancel">انصراف</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= picture viewer ================= -->
+<div class="viewer" id="viewer" hidden>
+  <img id="viewerImg" alt="">
+  <div class="viewer-bar">
+    <button class="pill-btn" id="vClose" aria-label="بستن"><svg class="i"><use href="#i-close"/></svg></button>
+    <span class="grow"></span>
+    <button class="pill-btn wide" id="vEdit" title="ویرایش / نقاشی روی آن"><svg class="i"><use href="#i-brush"/></svg>ویرایش</button>
+    <button class="pill-btn" id="vSave" aria-label="ذخیره در گالری" title="ذخیره در گالری"><svg class="i"><use href="#i-download"/></svg></button>
+    <button class="pill-btn" id="vShare" aria-label="اشتراک‌گذاری"><svg class="i"><use href="#i-share"/></svg></button>
+    <button class="pill-btn" id="vDelete" aria-label="حذف"><svg class="i"><use href="#i-delete"/></svg></button>
+  </div>
+</div>
+
+<div class="sheet-bg" id="sheetBg" hidden></div>
+<div class="popup" id="popup" hidden></div>
+<div class="dialog-bg" id="dialogBg" hidden>
+  <div class="dialog" role="dialog" aria-modal="true">
+    <b id="dlgTitle"></b>
+    <p id="dlgText"></p>
+    <div class="dlg-actions" id="dlgActions"></div>
+  </div>
+</div>
+<div class="toast" id="toast" hidden><span id="toastText"></span><button id="toastAction" hidden></button></div>
+<input type="file" id="restoreFile" accept=".json,application/json" hidden>
+
+<script>
+"use strict";
+/*SCRIPT*/
+</script>
+</body>
+</html>
