@@ -1,0 +1,5 @@
+# signing key stays local: never commit it
+*.keystore
+*.jks
+icon-512.png
+res/mipmap-*/
