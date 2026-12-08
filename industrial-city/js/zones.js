@@ -11,6 +11,7 @@ import { factory, BELT } from './factory.js';
 import { forkYard, raceCar } from './jobs.js';
 import { spotAt, sidewalkPoints } from './freework.js';
 import { cityBuilding, doorSystem, shopSign, cityLife, playerCity, cityTick, cityAction } from './city.js';
+import { industryWings } from './industry2.js';
 
 export const ZONES = [
   { id: 'industrial', name: 'صنعت‌شهر مرکزی', short: 'صنعت‌شهر', color: '#ff7a00', desc: 'انبار، کانتینر، کارخانه و کارگاه ساختمانی' },
@@ -42,8 +43,9 @@ const sparkFx = (s, x, y, z) => { s.em = addEmitter(() => emit.sparks(x, y, z, 5
 // ===================================================== industrial
 function industrial(K) {
   const B = K.B;
-  baseZone(K, { title: 'صنعت‌شهر مرکزی', sub: 'منطقه ویژه صنعتی', ground: M.concrete, backdrop: 'city', signBg: '#8a3a00', northGate: true });
-  road(K, -HALF + 2, 10, HALF - 2, 10, 8);
+  // 340 m wide: the old site in the middle, a new wing of 100 m on each side
+  baseZone(K, { title: 'صنعت‌شهر مرکزی', sub: 'منطقه ویژه صنعتی', ground: M.concrete, backdrop: 'city', signBg: '#8a3a00', northGate: true, bounds: { x0: -170, x1: 170, z0: -HALF, z1: HALF }, westGap: [-24, -12] });
+  road(K, -168, 10, 168, 10, 8);
   // ---- warehouse ----
   const wx = -36, wz = -24, ww = 40, wd = 20, wh = 10;
   box(B, M.sheetCream, ww, wh, wd, wx, 0, wz, 0, { col: true });
@@ -138,6 +140,19 @@ function industrial(K) {
     { title: 'کنترل کیفیت محموله', spots: [[-33, 16.5, 'inspect'], [-12, -5.5, 'inspect']] },
     { title: 'روغن‌کاری جرثقیل', spots: [[12.5, -42, 'wrench'], [12.5, -8, 'wrench']] },
   ];
+  // the two new wings: railway, foundry, sawmill and canteen (west); cold store, concrete plant,
+  // recycling, truck depot and buffet (east)
+  industryWings(K);
+  K.missions.push(
+    { title: 'تعمیر سیگنال‌های راه‌آهن', desc: 'سیگنال‌های ایستگاه راه‌آهن (غرب منطقه) جرقه می‌زنند. تابلوی پای هر سیگنال را تعمیر کن.', kind: 'work', tag: 'signal', count: 3, reward: 380 },
+    { title: 'نمونه‌گیری کوره ذوب', desc: 'در کارخانه ذوب فولاد (غرب) از کوره نمونه بگیر و قالب‌های شمش را تمیز کن.', kind: 'work', tag: 'furnace', count: 3, reward: 400 },
+    { title: 'تعمیر اره نواری', desc: 'تیغه اره نواری کارگاه چوب‌بری (شمال غرب) کند شده؛ عوضش کن و ریل واگن اره را روغن بزن.', kind: 'work', tag: 'saw', count: 2, reward: 340 },
+    { title: 'تعمیر پرس ضایعات', desc: 'جک هیدرولیک پرس مرکز بازیافت (شرق) روغن نشت می‌دهد؛ تعمیرش کن.', kind: 'work', tag: 'baler', count: 2, reward: 360 },
+    { title: 'تعویض لاستیک کامیون‌ها', desc: 'لاستیک کامیون‌های پارکینگ کامیون (شرق) را عوض کن.', kind: 'work', tag: 'tyre', count: 3, reward: 380 },
+    { title: 'دمای کامیون‌های یخچال‌دار', desc: 'دمای یخچال کامیون‌های کنار سکوی سردخانه (جنوب شرق) را بخوان و ثبت کن.', kind: 'work', tag: 'reefer', count: 3, reward: 330 },
+    { title: 'کالیبره کردن پمپ‌های سوخت', desc: 'پمپ‌های جایگاه سوخت کامیون (شرق) را کالیبره کن.', kind: 'work', tag: 'pump', count: 2, reward: 300 },
+    { title: 'حمل سیمان به کارگاه ساختمانی', desc: 'کیسه‌های سیمان را از کارخانه بتن (جنوب شرق) به کارگاه ساختمانی کنار بتونیر ببر.', kind: 'carry', src: 'sackSrc', dst: 'sackDst', count: 4, reward: 440 },
+  );
 }
 function colMat(hex) { return colourSheet(hex); }
 const sheetCache = new Map();

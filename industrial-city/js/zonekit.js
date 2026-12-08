@@ -109,7 +109,7 @@ export function signBoard(K, lines, x, z, ry, w = 6, h = 2.6, colors = {}) {
   const y0 = colors.y || 1.6;
   const m = K.mesh(new THREE.PlaneGeometry(w, h), mat, x, y0 + h / 2, z, 0, ry, 0);
   const back = K.mesh(new THREE.PlaneGeometry(w, h), M.darkSteel, x - s * 0.02, y0 + h / 2, z - c * 0.02, 0, ry + PI, 0);
-  for (const k of [-1, 1]) pipe(K.B, M.darkSteel, x + c * k * (w / 2 - 0.3) - s * 0.06, 0, z - s * k * (w / 2 - 0.3) - c * 0.06, x + c * k * (w / 2 - 0.3) - s * 0.06, y0 + h, z - s * k * (w / 2 - 0.3) - c * 0.06, 0.07, 8);
+  if (!colors.wall) for (const k of [-1, 1]) pipe(K.B, M.darkSteel, x + c * k * (w / 2 - 0.3) - s * 0.06, 0, z - s * k * (w / 2 - 0.3) - c * 0.06, x + c * k * (w / 2 - 0.3) - s * 0.06, y0 + h, z - s * k * (w / 2 - 0.3) - c * 0.06, 0.07, 8);
   return m;
 }
 
@@ -144,7 +144,9 @@ export function baseZone(K, cfg) {
     signBoard(K, ['شهر ↑', 'تونل ۲ کیلومتر'], 7.5, b.z1 + 14, PI, 3.6, 1.6, { bg: '#1d4ea8', y: 2.2 });
     K.noTrees = (x, z) => Math.abs(x) < 11 && z > b.z1 - 12;
   } else fence(B, b.x0, b.z1, b.x1, b.z1);
-  fence(B, b.x0, -HALF, b.x0, -61); fence(B, b.x0, -47, b.x0, b.z1);
+  fence(B, b.x0, -HALF, b.x0, -61);
+  if (cfg.westGap) { fence(B, b.x0, -47, b.x0, cfg.westGap[0]); fence(B, b.x0, cfg.westGap[1], b.x0, b.z1); }
+  else fence(B, b.x0, -47, b.x0, b.z1);
   fence(B, b.x1, -HALF, b.x1, -61); fence(B, b.x1, -47, b.x1, b.z1);
   for (const gx of [b.x0, b.x1]) for (const gz of [-61, -47]) { box(B, paint(0xf2b705, 0.5, 0.2), 0.5, 3, 0.5, gx, 0, gz, 0, { col: true }); box(B, M.hazard, 0.52, 0.5, 0.52, gx, 2.6, gz); }
   // invisible walls along the whole site edge, gates included, so nobody walks, jumps or drives
@@ -211,11 +213,11 @@ export function backdrop(K, kind, ridge) {
 
 // a hill with a road tunnel: portal at (x,z), the road runs into it along yaw (0 = +z)
 export const TUNNEL_X = 300, NORTH_TUNNEL_Z = 200;
-export function tunnel(K, x, z, yaw, label, wide = 90) {
+export function tunnel(K, x, z, yaw, label, wide = 90, depth = 46, cfg = {}) {
   const B = K.B, c = Math.cos(yaw), s = Math.sin(yaw);
   // local (u across, v into the hill) -> world
   const W = (u, v) => [x + u * c + v * s, z - u * s + v * c];
-  const conc = M.concreteDark, w = 11, h = 7.2, depth = 46;
+  const conc = M.concreteDark, w = cfg.w || 11, h = cfg.h || 7.2;
   // portal face with the opening
   for (const k of [-1, 1]) { const [px, pz] = W(k * (w / 2 + 6), -0.6); box(B, conc, 12, 13, 1.6, px, 0, pz, yaw); }
   { const [px, pz] = W(0, -0.6); box(B, conc, w + 0.2, 13 - h, 1.6, px, h, pz, yaw); box(B, M.hazard, w, 0.4, 1.7, px, h - 0.4, pz, yaw); }
@@ -226,13 +228,13 @@ export function tunnel(K, x, z, yaw, label, wide = 90) {
   { const [px, pz] = W(0, depth / 2); box(B, dark, w + 1.2, 0.6, depth, px, h, pz, yaw, { cast: false }); }
   { const [px, pz] = W(0, depth + 0.3); box(B, dark, w + 1.2, h + 0.6, 0.6, px, 0, pz, yaw, { cast: false }); }
   { const [px, pz] = W(0, depth / 2); B.add(GEO.plane || (GEO.plane = new THREE.PlaneGeometry(1, 1)), M.asphalt, px, 0.03, pz, -PI / 2, 0, yaw, w, depth, 1, { cast: false }); }
-  for (let i = 0; i < 7; i++) { const [px, pz] = W(0, 3 + i * 6); box(B, M.amberLight, 0.5, 0.08, 1.2, px, h - 0.1, pz, yaw, { cast: false }); }
+  for (let i = 0; i < Math.floor((depth - 4) / 6); i++) { const [px, pz] = W(0, 3 + i * 6); box(B, M.amberLight, 0.5, 0.08, 1.2, px, h - 0.1, pz, yaw, { cast: false }); }
   // the hill over it
   // (it starts just behind the headwall so it never covers the opening)
   const hill = new THREE.SphereGeometry(1, 32, 14, 0, PI * 2, 0, PI / 2);
-  const rv = 36 + wide * 0.2, [hx, hz] = W(0, rv + 1.5);
+  const rv = cfg.rv || 36 + wide * 0.2, [hx, hz] = W(0, rv + 1.5);
   const m = K.mesh(hill, boredHill(x, z, yaw, w / 2 + 0.25, h + 0.2, depth + 0.5), hx, -3, hz, 0, yaw, 0, false);
-  m.scale.set(wide, 36, rv); m.receiveShadow = false;
+  m.scale.set(wide, cfg.hh || 36, rv); m.receiveShadow = false;
   // wing walls hold the slope beside the headwall
   for (const k of [-1, 1]) { const [px, pz] = W(k * (w / 2 + 15.5), 3); box(B, conc, 1.2, 8, 9, px, 0, pz, yaw + k * 0.5); }
 }

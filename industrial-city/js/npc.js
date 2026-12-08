@@ -164,9 +164,11 @@ export class Worker {
         // stuck: try a new path, then give the act up
         A.st += dt;
         if (!done && A.st > 1.4) {
-          if (this.pos.distanceTo(this.lastP) < 0.25) {
+          const fin = this.path[this.path.length - 1];
+          if (this.pos.distanceTo(this.lastP) < 0.25 && Math.hypot(fin[0] - this.pos.x, fin[1] - this.pos.z) < 0.75) done = true;   // close enough; someone else is on the spot
+          else if (this.pos.distanceTo(this.lastP) < 0.25) {
             A.stuck++;
-            if (A.stuck >= 3) { done = true; G.npcStuck = (G.npcStuck || 0) + 1; }
+            if (A.stuck >= 3) { done = true; G.npcStuck = (G.npcStuck || 0) + 1; if (G.debugStuck) G.debugStuck.push([this.name || '', this.job && this.job.title, this.plan && this.plan.title, +this.pos.x.toFixed(1), +this.pos.z.toFixed(1), this.path[this.path.length - 1]]); }
             else if (A.go) { const t = this.path[this.path.length - 1], p = G.nav.path(this.pos.x + rand(-0.4, 0.4), this.pos.z + rand(-0.4, 0.4), t[0], t[1]); if (p) { this.path = p; this.pi = 0; } }
           }
           A.st = 0; this.lastP.copy(this.pos);

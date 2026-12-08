@@ -313,6 +313,14 @@ function makePlans(K, L) {
   const enter = (w) => [{ until: () => T.lock(w), max: 30 }, { walk: T.entryPts }, { fn: () => T.unlock(w) }];
   const exit = (w) => [{ walk: [T.entryPts[2]] }, { until: () => T.lock(w), max: 30 }, { walk: [T.entryPts[1], T.entryPts[0]] }, { fn: () => T.unlock(w) }];
   const mPallet = (kind) => (kind === 'sheet' ? M1 : M2);
+  // walk to the foot of the ramp, or, while someone else is using the ramp, wait beside it
+  // (three people heading for the same spot just push each other around)
+  const toRamp = (i) => ({ fn: (wk) => {
+    const L = T.rampLock, busy = L && L.w !== wk && G.t - L.t < 9, f = T.rampFoot;
+    if (!busy) { wk.acts.unshift({ go: f }); return; }
+    const sn = Math.sin(T.yaw), c = Math.cos(T.yaw), side = [-1.5, 1.5, -1.5][i % 3], back = i === 2 ? 2.2 : 0.9;
+    wk.acts.unshift({ go: [f[0] - sn * back + c * side, f[1] - c * back - sn * side] });
+  } });
   const putIntoTruck = (w) => [
     { until: () => T.rawLeft === 0, max: 45 },     // boxes go where the raw material was
     ...enter(w),
@@ -393,7 +401,7 @@ function makePlans(K, L) {
             T.claim(w, kind);
             const P = mPallet(kind);
             return [
-              { task: 'تخلیه بار کامیون' }, { go: T.rampFoot }, ...enter(w),
+              { task: 'تخلیه بار کامیون' }, toRamp(i), ...enter(w),
               { walk: [T.reachPoint(c)], face: T.yaw }, { anim: 'crouch', dur: 0.8 },
               { fn: () => T.takeRaw(kind) }, { fn: () => T.release(w) }, { carry: kind },
               ...exit(w),
@@ -414,7 +422,7 @@ function makePlans(K, L) {
               { task: 'بارگیری کامیون' }, { go: [s.x - 1.25, s.z], face: PI / 2 },
               { until: () => !s.busy && s.pallet && s.pallet.n > 0, max: 4 }, { anim: 'crouch', dur: 0.8 },
               { fn: (wk) => { let k = 0; while (k < n && !s.busy && s.pallet && s.pallet.take()) k++; s.user = null; if (!k) return false; wk.setCarryItem('box', k); T.claim(w, 'box', k); } },
-              { go: T.rampFoot }, ...putIntoTruck(w),
+              toRamp(i), ...putIntoTruck(w),
             ];
           }
         }

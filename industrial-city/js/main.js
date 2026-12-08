@@ -127,7 +127,8 @@ game.enterZone = (index, opts = {}) => {
   UI.buildMap(K); UI.zone(ZONES[index].name);
   const aboard = G.npcs.filter((w) => w.fromZone != null).length;
   const stations = K.stations || [];
-  spawnWorkers(Math.max(2, (G.quality === 'low' ? 5 : 7) - aboard - Math.ceil(stations.filter((s) => !s.civil).length / 2)));
+  const baseN = K.workerN ? K.workerN[G.quality === 'low' ? 0 : 1] : (G.quality === 'low' ? 5 : 7);
+  spawnWorkers(Math.max(2, baseN - aboard - Math.ceil(stations.filter((s) => !s.civil && !s.extra).length / 2)));
   // people with a fixed place in the zone's work (machine operators, dock crew...) and, in the
   // city, citizens with their own routines and shopkeepers
   for (const st of stations) {

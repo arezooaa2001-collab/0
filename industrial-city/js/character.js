@@ -119,6 +119,25 @@ export function carryItemMesh(kind) {
     const loaf = new THREE.Mesh(boxGeo, paint(0xb5743a, 0.8, 0)); loaf.scale.set(0.35, 0.3, 0.5); loaf.position.set(0.2, 0.5, -0.1); m.add(loaf);
   }
   else if (kind === 'tools') { m = new THREE.Mesh(boxGeo, paint(0xd2261f, 0.4, 0.3)); m.scale.set(0.46, 0.22, 0.22); }
+  else if (kind === 'scrap') {
+    // a bundle of rusty scrap: bent bars and a plate
+    m = new THREE.Mesh(boxGeo, paint(0x7a4a2a, 0.85, 0.5)); m.scale.set(0.5, 0.06, 0.34); m.rotation.z = 0.12;
+    for (let i = 0; i < 3; i++) { const r = new THREE.Mesh(boxGeo, paint(0x5c3b25, 0.8, 0.6)); r.scale.set(1.3, 0.9, 0.12); r.position.set(0.05, 0.9 + i * 0.6, -0.3 + i * 0.3); r.rotation.y = -0.3 + i * 0.35; m.add(r); }
+  }
+  else if (kind === 'plank') {
+    m = new THREE.Mesh(boxGeo, M.wood); m.scale.set(0.24, 0.07, 1.1);
+    for (let i = 1; i < 3; i++) { const q = new THREE.Mesh(boxGeo, M.wood); q.scale.set(1, 1, 1); q.position.set(0, i * 1.05, (i - 1) * 0.04); m.add(q); }
+  }
+  else if (kind === 'sack') { m = new THREE.Mesh(new THREE.SphereGeometry(0.5, 12, 8), paint(0xd8cdb2, 0.95, 0)); m.scale.set(0.42, 0.18, 0.3); }
+  else if (kind === 'ingot') {
+    m = new THREE.Mesh(boxGeo, paint(0x8a9198, 0.35, 0.85)); m.scale.set(0.44, 0.1, 0.16);
+    const b2 = new THREE.Mesh(boxGeo, paint(0x8a9198, 0.35, 0.85)); b2.position.set(0, 1.0, 0); b2.scale.set(0.9, 1, 1); m.add(b2);
+  }
+  else if (kind === 'freight') {
+    m = new THREE.Mesh(boxGeo, paint(0xa87a4a, 0.85, 0)); m.scale.set(0.5, 0.4, 0.42);
+    for (const y of [-0.3, 0.3]) { const st = new THREE.Mesh(boxGeo, paint(0x5c3b25, 0.8, 0)); st.scale.set(1.02, 0.12, 1.02); st.position.y = y; m.add(st); }
+  }
+  else if (kind === 'bale') { m = new THREE.Mesh(boxGeo, paint(0x4f7a9a, 0.8, 0.1)); m.scale.set(0.46, 0.34, 0.34); }
   else if (kind === 'trash') { m = new THREE.Mesh(new THREE.SphereGeometry(0.2, 10, 8), new THREE.MeshStandardMaterial({ color: 0x1b1b1b, roughness: 0.5 })); m.material.userData.carryOwn = true; m.scale.y = 0.85; }
   else { m = new THREE.Mesh(boxGeo, M.cardboard); m.scale.set(0.42, 0.32, 0.34); }
   m.castShadow = true;

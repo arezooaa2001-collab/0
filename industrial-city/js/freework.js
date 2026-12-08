@@ -95,7 +95,7 @@ export class FreeWork {
   // ------------------------------------------------------------ guide: show where a chain job starts
   show(J) {
     if (this.guide) this.guide.marker.dispose();
-    const Pk = J.picks.find((q) => !q.ready || q.ready()) || J.picks[0];
+    const Pk = J.spot ? { at: J.spot } : J.picks.find((q) => !q.ready || q.ready()) || J.picks[0];
     const [x, y, z] = Pk.at();
     this.guide = { J, marker: new Marker('#b388ff').at(x, y, z, 2.2), t: 0 };
     this.ui.toast('«' + J.title + '»: ' + J.desc, 'good', 'کار آزاد', 5200);
