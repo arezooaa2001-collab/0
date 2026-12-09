@@ -1,6 +1,7 @@
 import { THREE, G, clamp, damp, dampAngle, angDiff, smooth, lerp, PI } from './core.js';
 import { Humanoid } from './character.js';
 import { moveBody, GRAVITY, standSpot, STAND_OFF } from './physics.js';
+import { TERRAIN, terrainAt } from './terrain.js';
 import { Audio } from './audio.js';
 import { emit } from './particles.js';
 
@@ -17,6 +18,8 @@ export class Player {
     this.hum = new Humanoid(look); this.root = this.hum.root;
     this.pos = new THREE.Vector3(); this.vel = new THREE.Vector3();
     this.r = 0.28; this.h = 1.8; this.grounded = true; this.groundY = 0;
+    // a person scrambles up a steep grassy bank (slowly); only a near-vertical face stops them
+    this.climbMax = 2.75;
     this.facing = 0; this.running = false; this.action = null;
     this.carry = { kind: null, n: 0 };
     this.work = null; this.seq = null; this.seated = null; this.vehicle = null;
@@ -141,6 +144,15 @@ export class Player {
     const flying = this.fly != null;
     let maxSp = (this.running ? RUN : WALK) * m.speed * (this.carry.n ? 0.86 : 1) * (flying ? 1.5 : 1);
     let lam = this.grounded || flying ? 11 : 2.2;
+    // uphill on a hillside: slower the steeper it gets, down to a scramble
+    if (this.grounded && !flying && TERRAIN.list.length && mag > 0.05) {
+      const p = this.pos, h0 = terrainAt(p.x, p.z, p.y);
+      if (h0 > -Infinity && h0 > p.y - 0.3) {
+        const h1 = terrainAt(p.x + dx * 0.6, p.z + dz * 0.6, p.y + 2);
+        const s = h1 > -Infinity ? (h1 - h0) / 0.6 : 0;
+        if (s > 0.45) maxSp *= clamp(1 - (s - 0.45) * 0.32, 0.3, 1);
+      }
+    }
     let tx = dx * maxSp * mag, tz = dz * maxSp * mag;
     let flipInfo = null;
     // ---------- flips ----------

@@ -52,6 +52,12 @@ export function moveBody(body, dt, all = G.colliders, skipTag = null) {
   const list = nearCols(all, p.x - reach, p.z - reach, p.x + reach, p.z + reach, bufA);
   const steps = Math.max(1, Math.ceil((Math.hypot(v.x, v.z) * dt) / 0.18));
   const sdt = dt / steps;
+  // ended up inside a hill (set down from a car, a teleport, a spawn under the slope): come up
+  // onto the ground instead of being held there by the slope check
+  if (TERRAIN.list.length) {
+    const t = terrainAt(p.x, p.z, p.y);
+    if (t > p.y + 0.05) { p.y = t; if (v.y < 0) v.y = 0; body.grounded = true; if (body.visY !== undefined && body.visY < t - 3) body.visY = t; }
+  }
   for (let k = 0; k < steps; k++) {
     v.y -= GRAVITY * sdt;
     if (v.y < -40) v.y = -40;
@@ -63,12 +69,13 @@ export function moveBody(body, dt, all = G.colliders, skipTag = null) {
   }
 }
 
-// hills: a slope up to about 46 degrees can be walked up; a steeper one stops you like a wall
-// (sliding along it), and standing on one that is too steep slides you down
+// hills: NPCs walk up to about 46 degrees (MAX_SLOPE); a body may set climbMax to scramble up
+// steeper banks (the player does, about 70 degrees). Steeper than that stops you like a wall,
+// sliding along it.
 export const MAX_SLOPE = 1.05;
 function climb(body, ox, oz) {
-  const p = body.pos, y = p.y;
-  const ok = (x, z) => terrainAt(x, z, y) <= y + Math.hypot(x - ox, z - oz) * MAX_SLOPE + 0.04;
+  const p = body.pos, y = p.y, mx = body.climbMax || MAX_SLOPE;
+  const ok = (x, z) => terrainAt(x, z, y) <= y + Math.hypot(x - ox, z - oz) * mx + 0.04;
   if (ok(p.x, p.z)) return;
   const nx = p.x, nz = p.z;
   if (Math.abs(nx - ox) > 1e-5 && ok(nx, oz)) { p.z = oz; body.vel.z *= 0.3; }
