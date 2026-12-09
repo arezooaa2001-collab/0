@@ -25,6 +25,8 @@ public class MainActivity extends Activity {
         "function vis(i){var e=$(i);return e&&!e.classList.contains('hidden')}" +
         "if(vis('shop')){$('shopBack').click();return 'ok'}" +
         "if(vis('levels')){$('lvBack').click();return 'ok'}" +
+        "if(vis('achView')){$('achBack').click();return 'ok'}" +
+        "if(vis('wheelView')){$('wheelBack').click();return 'ok'}" +
         "if(s==='read'){$('closePaperX').click();return 'ok'}" +
         "if(s==='cam'){$('camExit').click();return 'ok'}" +
         "if(s==='play'){$('pauseBtn').click();return 'ok'}" +

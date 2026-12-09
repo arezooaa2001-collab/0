@@ -160,10 +160,10 @@ const MODELS = {
 };
 
 class Creature {
-  constructor(type, pos, cfg, rng, boss) {
-    const d = this.def = CREATURES[type]; this.type = type; this.boss = !!boss;
-    this.col = R.pick(rng, d.cols); if (cfg.theme.id === 'ice' && type === 'slime') this.col = '#8fd8ff';
-    const sc = this.scale = boss ? 2.1 : R.range(rng, 0.92, 1.08);
+  constructor(type, pos, cfg, rng, boss, golden) {
+    const d = this.def = CREATURES[type]; this.type = type; this.boss = !!boss; this.golden = !!golden;
+    this.col = golden ? '#ffc93a' : R.pick(rng, d.cols); if (!golden && cfg.theme.id === 'ice' && type === 'slime') this.col = '#8fd8ff';
+    const sc = this.scale = boss ? 2.1 : golden ? 1.05 : R.range(rng, 0.92, 1.08);
     this.root = new THREE.Group(); this.body = new THREE.Group(); this.root.add(this.body); this.root.scale.setScalar(sc);
     this.anim = MODELS[type](this);
     if (boss) { const crown = new THREE.Group(); crown.position.y = d.h * 0.93; crown.scale.setScalar(0.8); this.root.add(crown); mesh(crown, geo('crown', () => new THREE.CylinderGeometry(0.2, 0.17, 0.14, 8, 1, true)), mat('#ffd34a', { metalness: 0.7, roughness: 0.25, side: THREE.DoubleSide, emissiveIntensity: 0.3 }), 0, 0, 0); for (let i = 0; i < 8; i++) mesh(crown, SPH(0.035, 8, 6), mat('#ffd34a', { emissiveIntensity: 0.4 }), Math.cos(i * 0.785) * 0.2, 0.09, Math.sin(i * 0.785) * 0.2); this.crown = crown; }
@@ -173,7 +173,14 @@ class Creature {
     this.speed = d.speed * cfg.spdMul * (boss ? 0.85 : 1) * R.range(rng, 0.92, 1.08); this.dmg = d.dmg * cfg.dmgMul * (boss ? 1.5 : 1);
     this.t = rng() * 10; this.jumpT = rng(); this.cool = 0; this.shotCd = 1 + rng() * 2; this.moveAmt = 0; this.squash = 0; this.air = false;
     this.aggro = false; this.windup = 0; this.dashing = 0; this.rest = 0; this.attackAnim = 0; this.hitT = 0; this.wanderT = 0; this.wander = new V3();
-    this.fly = d.fly || 0; this.pop = 0;
+    this.fly = d.fly || 0; this.pop = 0; this.frozen = 0; this.ice = null;
+    this.bossT = 2.5; this.cast = null; this.slam = null; this.ring2 = 0;
+    if (golden) { // a shiny, shy treasure creature: never attacks, runs away, and is worth a lot
+      this.maxHp = this.hp = d.hp * cfg.hpMul * 1.4; this.speed = Math.min(6.2, Math.max(3.6, d.speed * 1.25) * cfg.spdMul); this.dmg = 0; this.spooked = false; this.escT = 30;
+      const halo = new THREE.Mesh(geo('gHalo', () => { const r = new THREE.RingGeometry(0.55, 0.75, 32); r.rotateX(-Math.PI / 2); return r; }),
+        new THREE.MeshBasicMaterial({ color: '#ffd34a', transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false }));
+      halo.position.y = 0.03; this.root.add(halo); this.halo = halo;
+    }
     this.bar = makeBar(); this.bar.position.y = d.h + (boss ? 0.45 : 0.35); this.root.add(this.bar); this.bar.visible = false;
   }
 }
@@ -216,9 +223,9 @@ class Sparkles {
 
 // ---------------------------------------------------------------- the herd: spawning, thinking, moving
 const Herd = {
-  list: [], shots: [], scene: null,
+  list: [], shots: [], waves: [], scene: null, cfg: null,
   spawn(cfg, scene) {
-    this.clear(); this.scene = scene; const rng = mulberry32(cfg.seed + 99), W = World.W, d = World.spawnDist;
+    this.clear(); this.scene = scene; this.cfg = cfg; const rng = mulberry32(cfg.seed + 99), W = World.W, d = World.spawnDist;
     const tiles = []; for (let j = 0; j < W; j++) for (let i = 0; i < W; i++) { const k = d[j * W + i]; if (k >= 5 && !(i === World.exitTile[0] && j === World.exitTile[1])) tiles.push([i, j, k]); }
     R.shuffle(rng, tiles); tiles.sort((a, b) => (b[2] > 8) - (a[2] > 8));
     const n = cfg.count + (cfg.boss ? 0 : 0);
@@ -230,9 +237,27 @@ const Herd = {
     if (cfg.boss) { const [i, j] = World.exitTile; const exitD = World.spawnDist[j * W + i]; let best = null; for (const t of tiles) if (t[2] >= exitD * 0.6 && (!best || Math.abs(t[2] - exitD * 0.8) < Math.abs(best[2] - exitD * 0.8))) best = t;
       best = best || tiles[0]; const b = new Creature(R.pick(rng, cfg.types), new V3(best[0] * T, 0, best[1] * T), cfg, rng, true); this.add(b); this.boss = b; } else this.boss = null;
   },
-  add(c) { this.list.push(c); this.scene.add(c.root); c.root.position.copy(c.pos); },
-  clear() { for (const c of this.list) if (c.root.parent) c.root.parent.remove(c.root); for (const s of this.shots) if (s.m.parent) s.m.parent.remove(s.m); this.list = []; this.shots = []; this.boss = null; },
-  alive() { return this.list.filter(c => c.hp > 0).length; },
+  add(c) { this.list.push(c); this.scene.add(c.root); c.root.position.copy(c.pos); return c; },
+  clear() { for (const c of this.list) if (c.root.parent) c.root.parent.remove(c.root); for (const s of this.shots) if (s.m.parent) s.m.parent.remove(s.m); for (const w of this.waves) { this.scene && this.scene.remove(w.m); w.m.material.dispose(); } this.list = []; this.shots = []; this.waves = []; this.boss = null; },
+  alive() { let n = 0; for (const c of this.list) if (c.hp > 0 && !c.golden) n++; return n; },
+  prune() { this.list = this.list.filter(c => { if (c.hp > 0) return true; if (c.root.parent) c.root.parent.remove(c.root); return false; }); if (this.boss && this.boss.hp <= 0) this.boss = null; },
+  total() { let n = 0; for (const c of this.list) if (!c.golden) n++; return n; },
+  // the golden creature: far from where you start, somewhere the maze lets it run
+  addGolden(cfg, near) {
+    const W = World.W, d = near || World.spawnDist, tiles = [];
+    for (let j = 0; j < W; j++) for (let i = 0; i < W; i++) { const k = d[j * W + i]; if (k >= 5 && !(i === World.exitTile[0] && j === World.exitTile[1])) tiles.push([i, j]); }
+    if (!tiles.length) return null;
+    const [i, j] = R.pick(Math.random, tiles), type = R.pick(Math.random, cfg.types.filter(t => !CREATURES[t].fly).concat(['slime']));
+    return this.add(new Creature(type, new V3(i * T, 0, j * T), cfg, Math.random, false, true));
+  },
+  // a creature arriving mid-fight (arena waves, boss helpers): already looking for you
+  addAt(type, pos, cfg, boss) { const c = this.add(new Creature(type, pos, cfg, Math.random, boss)); c.aggro = true; if (boss) this.boss = c; return c; },
+  freeze(c, t) {
+    if (c.hp <= 0) return; c.frozen = Math.max(c.frozen, t); c.vel.set(0, 0, 0); c.cast = null; c.windup = 0; c.dashing = 0;
+    if (!c.ice) { c.ice = buildIce(); const d = c.def, r = Math.max(d.r * 1.35, d.h * 0.62); c.ice.scale.set(r, d.h * 0.66 + 0.15, r); c.ice.position.y = (c.fly ? 0 : d.h * 0.5); c.ice.rotation.set(0.3, Math.random() * 3, 0.2); c.root.add(c.ice); }
+    c.ice.visible = true;
+  },
+  clearShots(p, r) { let k = 0, n = 0; for (const s of this.shots) { if (s.m.position.distanceTo(p) < r) { this.scene.remove(s.m); s.m.material.dispose(); s.m.children[0].material.dispose(); n++; } else this.shots[k++] = s; } this.shots.length = k; return n; },
 
   update(dt, time, ctx) {
     const P = ctx.player, flow = ctx.flow, W = World.W, cfg = ctx.cfg;
@@ -240,13 +265,30 @@ const Herd = {
       if (c.hp <= 0) continue;
       c.t += dt; c.cool -= dt; c.shotCd -= dt; c.attackAnim = Math.max(0, c.attackAnim - dt * 3); c.hitT -= dt;
       const dx = P.x - c.pos.x, dz = P.z - c.pos.z, dist = Math.hypot(dx, dz);
-      const far = !ctx.wide && dist > 46; c.root.visible = !far; if (far && !c.aggro) continue;
+      const far = !ctx.wide && dist > 46; c.root.visible = !far; if (far && !c.aggro && !c.spooked) continue;
+      if (c.frozen > 0) { // stuck in a block of ice: no moving, no throwing
+        c.frozen -= dt; c.pop = damp(c.pop, 0, 10, dt); c.root.position.set(c.pos.x, c.y, c.pos.z); c.root.scale.setScalar(c.scale * (1 + c.pop)); this.barFace(c, dt, ctx);
+        if (c.frozen <= 0) { c.ice.visible = false; c.vel.set(0, 0, 0); ctx.sparkles.burst(new V3(c.pos.x, c.y + c.h * 0.5, c.pos.z), '#bfefff', 18, 4, 0.2, 0.6); }
+        continue;
+      }
       const [ti, tj] = World.tileOf(c.pos.x, c.pos.z); const fd = flow[tj * W + ti];
-      if (!c.aggro && ((fd >= 0 && fd <= cfg.aggro) || c.hitT > 0)) c.aggro = true;
+      if (!c.golden && !c.aggro && ((fd >= 0 && fd <= cfg.aggro) || c.hitT > 0)) c.aggro = true;
       if (!ctx.playerAlive) c.aggro = false;
       // desired direction
       let gx = 0, gz = 0, seesPlayer = dist < 20 && World.los(c.pos, P);
-      if (c.aggro) {
+      if (c.golden) {
+        if (!c.spooked && ((dist < 13 && seesPlayer) || c.hitT > 0)) { c.spooked = true; ctx.goldenSeen && ctx.goldenSeen(c); }
+        if (c.spooked) {
+          c.escT -= dt;
+          if (c.escT <= 0) { c.hp = 0; c.root.visible = false; ctx.sparkles.burst(new V3(c.pos.x, c.y + 0.5, c.pos.z), '#ffd34a', 50, 6, 0.3, 1); ctx.goldenEscaped && ctx.goldenEscaped(c); continue; }
+          // run along the maze toward wherever is farthest from you
+          let best = fd, bi = ti, bj = tj; for (const [a, b] of DIRS) { const v = flow[(tj + b) * W + ti + a]; if (!World.isWall(ti + a, tj + b) && v > best) { best = v; bi = ti + a; bj = tj + b; } }
+          if (bi !== ti || bj !== tj) { const tx = bi * T - c.pos.x, tz = bj * T - c.pos.z, L = Math.hypot(tx, tz) || 1; gx = tx / L; gz = tz / L; }
+          else if (dist < 4) { gx = -dx / (dist || 1); gz = -dz / (dist || 1); }
+        } else { c.wanderT -= dt; if (c.wanderT <= 0) { c.wanderT = 2 + Math.random() * 3; c.wander.set(c.home.x + (Math.random() - 0.5) * 3, 0, c.home.z + (Math.random() - 0.5) * 3); } const tx = c.wander.x - c.pos.x, tz = c.wander.z - c.pos.z, L = Math.hypot(tx, tz); if (L > 0.3) { gx = tx / L * 0.35; gz = tz / L * 0.35; } }
+        if (Math.random() < dt * 14) ctx.sparkles.emit(c.pos.x + (Math.random() - 0.5) * 0.7, c.y + Math.random() * c.h, c.pos.z + (Math.random() - 0.5) * 0.7, 0, 0.6, 0, Math.random() < 0.5 ? '#ffe68a' : '#ffffff', 0.16, 0.7, 0);
+        c.halo.material.opacity = 0.35 + 0.25 * Math.sin(c.t * 6);
+      } else if (c.aggro) {
         if (seesPlayer && dist < 7) { gx = dx / dist; gz = dz / dist; }
         else { let best = fd, bi = ti, bj = tj; for (const [a, b] of DIRS) { const v = flow[(tj + b) * W + ti + a]; if (!World.isWall(ti + a, tj + b) && v >= 0 && (best < 0 || v < best)) { best = v; bi = ti + a; bj = tj + b; } }
           const tx = bi * T - c.pos.x, tz = bj * T - c.pos.z, L = Math.hypot(tx, tz) || 1; gx = tx / L; gz = tz / L; }
@@ -255,12 +297,17 @@ const Herd = {
         const tx = c.wander.x - c.pos.x, tz = c.wander.z - c.pos.z, L = Math.hypot(tx, tz); if (L > 0.3) { gx = tx / L * 0.35; gz = tz / L * 0.35; }
       }
       const d = c.def; let sp = c.speed, moving = Math.hypot(gx, gz) > 0.01;
+      const hold = c.boss && this.bossThink(c, dt, ctx, dist, seesPlayer);
       // ranged attack
-      if (d.ranged && c.aggro && seesPlayer && dist < 17 && c.shotCd <= 0 && ctx.playerAlive) {
+      if (!hold && d.ranged && c.aggro && seesPlayer && dist < 17 && c.shotCd <= 0 && ctx.playerAlive) {
         c.shotCd = d.ranged.cd / cfg.rangedMul * (0.8 + Math.random() * 0.5); c.attackAnim = 1; c.rest = 0.45; this.fire(c, P, cfg);
       }
       // movement styles
-      if (d.move === 'hop') {
+      if (c.slam) { // boss leap: up, then down onto the floor with a shockwave
+        c.vel.multiplyScalar(Math.exp(-6 * dt)); c.vy -= 24 * dt; c.y += c.vy * dt; c.squash = damp(c.squash, -0.2, 8, dt);
+        if (c.y <= 0 && c.vy < 0) { c.y = 0; c.slam = null; c.squash = 0.9; c.rest = 0.7; c.air = false; this.shockwave(c, ctx); }
+      } else if (hold) { c.vel.multiplyScalar(Math.exp(-10 * dt)); if (c.fly) c.y = damp(c.y, c.fly, 3, dt); else if (c.air) { c.vy -= 16 * dt; c.y = Math.max(0, c.y + c.vy * dt); if (c.y <= 0) c.air = false; } }
+      else if (d.move === 'hop') {
         c.jumpT -= dt;
         if (!c.air) { c.vel.multiplyScalar(Math.exp(-10 * dt)); c.squash = damp(c.squash, c.jumpT < 0.25 && moving ? 0.6 : 0, 14, dt);
           if (c.jumpT <= 0 && moving && c.rest <= 0) { c.air = true; c.vy = d.speed > 4 ? 6.5 : 5; c.vel.set(gx * sp * 1.25, 0, gz * sp * 1.25); c.jumpT = (c.aggro ? 0.45 : 1.6) + Math.random() * 0.4; c.squash = -0.3; } }
@@ -279,7 +326,7 @@ const Herd = {
       // keep a little space between friends
       for (const o of this.list) { if (o === c || o.hp <= 0) continue; const ox = c.pos.x - o.pos.x, oz = c.pos.z - o.pos.z, dd = ox * ox + oz * oz, rr = (c.r + o.r) * 0.9; if (dd < rr * rr && dd > 1e-6) { const k2 = (rr - Math.sqrt(dd)) * 0.5 / Math.sqrt(dd); c.pos.x += ox * k2; c.pos.z += oz * k2; } }
       // touch damage
-      if (ctx.playerAlive && dist < c.r + 0.45 && Math.abs((c.y + c.h * 0.5) - 0.9) < 1.6 && c.cool <= 0) { c.cool = 1.1; c.attackAnim = 1; ctx.hurt(c.dmg, c.pos); if (c.dashing > 0) { c.dashing = 0; c.rest = 0.8; } }
+      if (!c.golden && ctx.playerAlive && dist < c.r + 0.45 && Math.abs((c.y + c.h * 0.5) - 0.9) < 1.6 && c.cool <= 0) { c.cool = 1.1; c.attackAnim = 1; ctx.hurt(c.dmg, c.pos); if (c.dashing > 0) { c.dashing = 0; c.rest = 0.8; } }
       // face where we go
       const face = c.aggro && (seesPlayer || c.windup > 0) ? Math.atan2(dx, dz) : (Math.hypot(c.vel.x, c.vel.z) > 0.2 ? Math.atan2(c.vel.x, c.vel.z) : c.yaw);
       c.yaw = dampAngle(c.yaw, face, 8, dt);
@@ -287,21 +334,87 @@ const Herd = {
       c.pop = damp(c.pop, 0, 10, dt);
       c.root.position.set(c.pos.x, c.y, c.pos.z); c.root.rotation.y = c.yaw; c.root.scale.setScalar(c.scale * (1 + c.pop));
       c.anim(dt, c.t);
-      if (c.bar.visible) { c.bar.quaternion.copy(ctx.camera.quaternion); c.bar.quaternion.premultiply(_q1.copy(c.root.quaternion).invert()); c.barT -= dt; if (c.barT < 0 && !c.boss) c.bar.visible = false; }
+      this.barFace(c, dt, ctx);
       if (c.def.move === 'fly' && c.type === 'firefly' && Math.random() < dt * 8) ctx.sparkles.emit(c.pos.x, c.y + 0.1, c.pos.z, 0, -0.3, 0, c.col, 0.12, 0.6, 0);
     }
-    this.updateShots(dt, ctx);
+    this.updateShots(dt, ctx); this.updateWaves(dt, ctx);
+  },
+  barFace(c, dt, ctx) { if (c.bar.visible) { c.bar.quaternion.copy(ctx.camera.quaternion); c.bar.quaternion.premultiply(_q1.copy(c.root.quaternion).invert()); c.barT -= dt; if (c.barT < 0 && !c.boss) c.bar.visible = false; } },
+
+  // ---------------------------------------------------------------- bosses: a crowned creature with three moves
+  // ring: a slow circle of soft orbs to weave through; slam: a leap that sends a shockwave along the floor (dash through it);
+  // helpers: twice in the fight it calls friends. Below half health it gets energized: faster, more orbs.
+  bossThink(c, dt, ctx, dist, sees) {
+    if (!c.aggro || !ctx.playerAlive) return false;
+    if (!c.intro) { c.intro = true; ctx.bossIntro && ctx.bossIntro(c); }
+    const f = c.hp / c.maxHp;
+    if (!c.energized && f < 0.5) { c.energized = true; c.speed *= 1.25; ctx.bossPhase && ctx.bossPhase(c); ctx.sparkles.burst(new V3(c.pos.x, c.h * 0.6, c.pos.z), '#ffd34a', 60, 7, 0.35, 1.1); }
+    for (const [k, th] of [['s1', 0.7], ['s2', 0.35]]) if (f < th && !c[k]) { c[k] = true; this.summon(c, ctx); }
+    if (c.ring2 > 0) { c.ring2 -= dt; if (c.ring2 <= 0) this.ring(c, ctx, Math.PI / (c.energized ? 18 : 12)); }
+    if (c.slam) return true;
+    if (c.cast) { // wind-up: glows and swells so you can see what is coming
+      c.cast.t -= dt; c.pop = Math.max(c.pop, 0.06 + 0.06 * Math.sin(c.t * 30));
+      if (Math.random() < dt * 30) { const a = Math.random() * 6.283; ctx.sparkles.emit(c.pos.x + Math.cos(a) * c.r * 1.6, c.y + Math.random() * c.h, c.pos.z + Math.sin(a) * c.r * 1.6, -Math.cos(a) * 1.5, 0.5, -Math.sin(a) * 1.5, c.cast.kind === 'slam' ? '#ffb04a' : '#ffe68a', 0.2, 0.5, 0); }
+      if (c.cast.t <= 0) { const k = c.cast.kind; c.cast = null; if (k === 'ring') { this.ring(c, ctx, 0); if (c.energized) c.ring2 = 0.4; } else { c.slam = true; c.vy = 9.5; c.air = true; Sound.dash(); } }
+      return true;
+    }
+    c.bossT -= dt;
+    if (c.bossT <= 0 && dist < 24 && (sees || dist < 9)) {
+      c.bossT = (c.energized ? 3.0 : 4.4) + Math.random() * 1.2;
+      c.cast = { kind: dist < 7 ? (Math.random() < 0.7 ? 'slam' : 'ring') : (Math.random() < 0.7 ? 'ring' : 'slam'), t: 0.75 }; Sound.bossCharge();
+      return true;
+    }
+    return false;
+  },
+  ring(c, ctx, off) {
+    const n = c.energized ? 18 : 12, col = (c.def.ranged && c.def.ranged.col) || '#ffd36b', dmg = c.dmg * 0.45;
+    for (let k = 0; k < n; k++) { const a = off + k / n * Math.PI * 2, dir = new V3(Math.sin(a), 0, Math.cos(a)); this.shot(new V3(c.pos.x + dir.x * c.r, 1.0, c.pos.z + dir.z * c.r), dir.multiplyScalar(c.energized ? 7.5 : 6.5), dmg, col, 0.2, 0, 4); }
+    c.attackAnim = 1; Sound.enemyShot(); Sound.summon();
+  },
+  shockwave(c, ctx) {
+    const m = new THREE.Mesh(geo('swave', () => { const r = new THREE.RingGeometry(0.82, 1, 48); r.rotateX(-Math.PI / 2); return r; }),
+      new THREE.MeshBasicMaterial({ color: '#ffc04a', transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+    m.position.set(c.pos.x, 0.08, c.pos.z); this.scene.add(m);
+    this.waves.push({ x: c.pos.x, z: c.pos.z, r: c.r, max: c.energized ? 11 : 9, sp: c.energized ? 9.5 : 8, dmg: c.dmg * 0.7, hit: false, m });
+    ctx.sparkles.burst(new V3(c.pos.x, 0.3, c.pos.z), '#ffd9a0', 50, 7, 0.32, 0.8); Sound.slam(); ctx.quake && ctx.quake(c);
+  },
+  updateWaves(dt, ctx) {
+    const P = ctx.player; let k = 0;
+    for (const w of this.waves) {
+      w.r += w.sp * dt; w.m.scale.setScalar(w.r); w.m.material.opacity = 0.9 * (1 - w.r / w.max);
+      const d = Math.hypot(P.x - w.x, P.z - w.z);
+      if (!w.hit && ctx.playerAlive && Math.abs(d - w.r) < 0.6 && World.los(new V3(w.x, 0, w.z), P)) { w.hit = true; ctx.hurt(w.dmg, { x: w.x, z: w.z }); }
+      if (Math.random() < dt * 40) { const a = Math.random() * 6.283; ctx.sparkles.emit(w.x + Math.cos(a) * w.r, 0.15, w.z + Math.sin(a) * w.r, 0, 1, 0, '#ffc04a', 0.2, 0.4, 0); }
+      if (w.r >= w.max) { this.scene.remove(w.m); w.m.material.dispose(); } else this.waves[k++] = w;
+    }
+    this.waves.length = k;
+  },
+  summon(c, ctx) {
+    const cfg = this.cfg, n = c.energized ? 3 : 2, types = cfg.types;
+    for (let k = 0; k < n; k++) {
+      const a = c.yaw + Math.PI + (k - (n - 1) / 2) * 1.1, p = new V3(c.pos.x + Math.sin(a) * 2.2, 0, c.pos.z + Math.cos(a) * 2.2); World.collide(p, 0.6);
+      const m = this.addAt(R.pick(Math.random, types), p, cfg, false); m.scale *= 0.85; m.pop = 0.6; this.boss = c;
+      ctx.sparkles.burst(new V3(p.x, 0.6, p.z), '#ffffff', 22, 4, 0.25, 0.7);
+    }
+    Sound.summon(); ctx.summoned && ctx.summoned(n);
   },
   damage(c, amount, ctx, from) {
-    if (c.hp <= 0) return;
-    c.hp -= amount; c.hitT = 3; c.aggro = true; c.pop = 0.18; c.bar.visible = true; c.barT = 3;
+    if (c.hp <= 0) return 0;
+    if (c.frozen > 0) amount *= 1.5;
+    c.hp -= amount; c.hitT = 3; if (!c.golden) c.aggro = true; c.pop = 0.18; c.bar.visible = true; c.barT = 3;
     const f = Math.max(0, c.hp / c.maxHp); c.bar.userData.fg.scale.x = Math.max(0.001, f); c.bar.userData.fg.material.color.set(f > 0.5 ? '#7dff8a' : f > 0.25 ? '#ffd35a' : '#ff7a6a');
-    if (from && !c.boss) { const k = 2.2 / Math.max(1, c.scale); c.vel.x += from.x * k; c.vel.z += from.z * k; }
+    if (from && !c.boss && c.frozen <= 0) { const k = 2.2 / Math.max(1, c.scale); c.vel.x += from.x * k; c.vel.z += from.z * k; }
     if (c.hp <= 0) {
       c.root.visible = false; const p = new V3(c.pos.x, c.y + c.h * 0.5, c.pos.z);
       ctx.sparkles.burst(p, c.col, c.boss ? 80 : 30, c.boss ? 9 : 6, c.boss ? 0.5 : 0.32, 1.0); ctx.sparkles.burst(p, '#fff6b0', 10, 4, 0.2, 0.7);
       ctx.killed(c);
     }
+    return amount;
+  },
+  shot(from, v, dmg, col, size, grav, life) {
+    const m = new THREE.Mesh(geo('shot' + size, () => new THREE.SphereGeometry(size, 12, 8)), new THREE.MeshBasicMaterial({ color: col, toneMapped: false }));
+    m.add(new THREE.Mesh(geo('shotg' + size, () => new THREE.SphereGeometry(size * 2, 12, 8)), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.25, blending: THREE.AdditiveBlending, depthWrite: false })));
+    m.position.copy(from); this.scene.add(m); this.shots.push({ m, v, dmg, life: life || 3, grav: grav || 0, col });
   },
   fire(c, P, cfg) {
     const r = c.def.ranged, from = new V3(c.pos.x, c.y + c.h * 0.6, c.pos.z), to = new V3(P.x, 1.0, P.z);

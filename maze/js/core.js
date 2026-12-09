@@ -109,7 +109,26 @@ const Sound = {
   pc() { [988, 1319, 1760].forEach((f, i) => this.tone(f, 0.08, 'square', 0.03, 0, i * 0.08)); this.noise(0.4, 0.03, 5200, 0.8, 'highpass', 0.05); },
   camSw() { this.noise(0.07, 0.07, 4200, 1.2, 'highpass'); this.tone(1500, 0.04, 'square', 0.02, 0, 0.03); },
   tele() { this.tone(260, 0.45, 'sine', 0.12, 1500); this.tone(520, 0.4, 'triangle', 0.06, 2100, 0.05); this.noise(0.4, 0.06, 1200, 0.7, 'bandpass', 0, 6000); },
-  stairs() { [392, 494, 587, 784].forEach((f, i) => this.tone(f, 0.3, 'triangle', 0.09, 0, i * 0.09)); this.noise(0.6, 0.05, 900, 0.6, 'bandpass', 0, 3000); }
+  stairs() { [392, 494, 587, 784].forEach((f, i) => this.tone(f, 0.3, 'triangle', 0.09, 0, i * 0.09)); this.noise(0.6, 0.05, 900, 0.6, 'bandpass', 0, 3000); },
+  // v5: super powers, new weapons, bosses, golden creature, vaults, missions, achievements, wheel, arena
+  superReady() { [784, 988, 1175, 1568].forEach((f, i) => this.tone(f, 0.22, 'triangle', 0.07, f * 1.02, i * 0.05)); },
+  nova() { this.noise(0.9, 0.3, 1400, 0.5, 'lowpass', 0, 90); this.tone(90, 0.8, 'sine', 0.22, 38); [523, 784, 1046, 1568].forEach((f, i) => this.tone(f, 0.5, 'triangle', 0.07, f * 1.5, i * 0.04)); },
+  freeze() { [1568, 2093, 2637, 3136].forEach((f, i) => this.tone(f, 0.5, 'sine', 0.06, f * 0.7, i * 0.05)); this.noise(0.8, 0.12, 6000, 0.8, 'highpass', 0, 2500); },
+  meteor() { this.noise(0.5, 0.1, 400, 0.7, 'bandpass', 0, 3200); this.tone(1200, 0.4, 'sine', 0.05, 300); },
+  zap() { this.noise(0.12, 0.16, 5200, 0.7, 'highpass'); this.tone(1900, 0.09, 'sawtooth', 0.05, 380); this.tone(140, 0.12, 'square', 0.05, 70); },
+  disc() { this.noise(0.25, 0.07, 1200, 3, 'bandpass', 0, 2600); this.tone(620, 0.16, 'triangle', 0.05, 980); },
+  catchDisc() { this.tone(1320, 0.06, 'square', 0.03); this.noise(0.04, 0.08, 2600, 3, 'bandpass'); },
+  bossIntro() { [196, 262, 330, 392].forEach((f, i) => this.tone(f, 0.55, 'triangle', 0.11, 0, i * 0.14)); this.tone(98, 1.1, 'sine', 0.14, 0, 0.1); },
+  bossCharge() { this.tone(220, 0.6, 'triangle', 0.08, 660); this.noise(0.6, 0.05, 600, 1.2, 'bandpass', 0, 2400); },
+  slam() { this.noise(0.5, 0.28, 700, 0.6, 'lowpass', 0, 80); this.tone(70, 0.5, 'sine', 0.2, 35); },
+  summon() { [523, 659, 784].forEach((f, i) => this.tone(f, 0.25, 'sine', 0.07, f * 1.5, i * 0.08)); },
+  golden() { [1046, 1318, 1568, 2093, 1568, 2093].forEach((f, i) => this.tone(f, 0.18, 'triangle', 0.06, 0, i * 0.07)); },
+  key() { [1318, 1760, 2349].forEach((f, i) => this.tone(f, 0.3, 'sine', 0.08, 0, i * 0.08)); this.noise(0.2, 0.04, 6000, 1, 'highpass', 0.1); },
+  vault() { this.noise(0.4, 0.14, 300, 2, 'bandpass', 0, 700); [392, 523, 659, 784, 1046, 1318, 1568, 2093].forEach((f, i) => this.tone(f, 0.35, 'triangle', 0.08, 0, 0.35 + i * 0.07)); },
+  mission() { [659, 880, 1175].forEach((f, i) => this.tone(f, 0.2, 'square', 0.04, 0, i * 0.07)); this.tone(1760, 0.35, 'sine', 0.05, 0, 0.22); },
+  ach() { [523, 659, 784, 1046].forEach((f, i) => this.tone(f, 0.3, 'triangle', 0.09, 0, i * 0.09)); this.tone(2093, 0.5, 'sine', 0.05, 0, 0.36); },
+  tick() { this.tone(2400, 0.025, 'square', 0.025); },
+  wave() { this.tone(330, 0.3, 'square', 0.06, 0); this.tone(440, 0.3, 'square', 0.06, 0, 0.18); this.tone(660, 0.5, 'triangle', 0.08, 0, 0.36); }
 };
 
 // ---------------------------------------------------------------- procedural textures
