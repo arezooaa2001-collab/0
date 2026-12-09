@@ -1,5 +1,6 @@
 import { THREE, G, rand } from './core.js';
 import { T } from './textures.js';
+import { qLevel } from './gfx.js';
 
 // CPU-simulated point sprites with per-particle size, colour and alpha.
 const VS = `
@@ -89,8 +90,8 @@ export class Particles {
 
 export const FX = { smoke: null, add: null };
 export function initFX(scene) {
-  FX.smoke = new Particles(2600, false, T.smoke);
-  FX.add = new Particles(2200, true, T.soft);
+  FX.smoke = new Particles(4200, false, T.smoke);
+  FX.add = new Particles(3600, true, T.soft);
   scene.add(FX.smoke.points); scene.add(FX.add.points);
 }
 export function fxScale(h, fov) {
@@ -134,7 +135,7 @@ export function addEmitter(fn, rate, x, y, z, opt = {}) {
   G.emitters.push(e); return e;
 }
 export function updateEmitters(dt, px, pz) {
-  const q = G.quality === 'low' ? 0.45 : G.quality === 'med' ? 0.75 : 1;
+  const q = qLevel().fx;
   for (const e of G.emitters) {
     if (!e.on) continue;
     const dx = e.x - px, dz = e.z - pz;

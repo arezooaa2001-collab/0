@@ -86,6 +86,8 @@ export function colCyl(x, z, r, y0, y1, list = G.colliders, tag) {
 export function box(B, mat, w, h, d, x, y, z, ry = 0, opt) {
   B.add(GEO.box, mat, x, y + h / 2, z, 0, ry, 0, w, h, d, opt);
   if (opt && opt.col) colBox(x, z, w / 2, d / 2, y, y + h, ry);
+  // wide thin slabs up high are roofs: under one you are indoors (the hall lights light you at night)
+  if (h <= 0.8 && y >= 2.6 && w * d >= 40 && G.roofs) G.roofs.push({ x, z, hx: w / 2, hz: d / 2, c: Math.cos(ry), s: Math.sin(ry), y });
 }
 export function boxR(B, mat, w, h, d, x, y, z, rx, ry, rz, opt) {
   B.add(GEO.box, mat, x, y, z, rx, ry, rz, w, h, d, opt);

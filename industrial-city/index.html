@@ -135,6 +135,8 @@ svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.2;stro
 .seg{display:flex;gap:4px;background:rgba(255,255,255,.06);border-radius:12px;padding:3px}
 .seg button{padding:8px 12px;border-radius:10px;min-height:40px}
 .seg button.on{background:var(--orange);color:#1a0e00;font-weight:800}
+.qrow{flex-wrap:wrap}.qrow .seg{flex-wrap:wrap;justify-content:flex-end}.qrow .seg button{padding:8px 9px}
+#qNow{display:block;font-size:12px;opacity:.7;font-weight:400;margin-top:2px}
 /* start */
 #start{position:fixed;inset:0;z-index:30;display:grid;align-items:end;justify-items:center;padding:20px;background:linear-gradient(180deg,rgba(8,10,14,.1) 0%,rgba(8,10,14,.25) 45%,rgba(8,10,14,.92) 100%)}
 .startCard{width:min(720px,100%);text-align:center;padding-bottom:max(10px,env(safe-area-inset-bottom))}
@@ -499,7 +501,7 @@ svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.2;stro
 
 <div id="settings" class="modal hidden"><div class="sheet">
   <div class="shead"><h2>تنظیمات</h2><button class="x" data-close="settings" aria-label="بستن">×</button></div>
-  <div class="row"><span>کیفیت گرافیک</span><div class="seg" id="qSeg"><button data-q="low">روان</button><button data-q="med">متوسط</button><button data-q="high">فوق‌العاده</button></div></div>
+  <div class="row qrow"><span>کیفیت گرافیک<small id="qNow"></small></span><div class="seg" id="qSeg"><button data-q="auto">خودکار</button><button data-q="low">روان</button><button data-q="med">متوسط</button><button data-q="high">فوق‌العاده</button><button data-q="ultra">فوق‌العاده‌تر</button></div></div>
   <div class="row"><span>صدا</span><div class="seg" id="sSeg"><button data-s="1">روشن</button><button data-s="0">خاموش</button></div></div>
   <div class="row"><span>چرخه روز و شب</span><div class="seg" id="dSeg"><button data-d="1">فعال</button><button data-d="0">همیشه روز</button></div></div>
   <div class="row"><span>آب و هوا (باران و طوفان)</span><div class="seg" id="wSeg"><button data-w="1">فعال</button><button data-w="0">همیشه صاف</button></div></div>

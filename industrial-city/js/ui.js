@@ -83,7 +83,7 @@ export const UI = {
     const on = (id, key, val) => $(id).querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset[key] === val));
     on('wSeg', 'w', s.weather === false ? '0' : '1');
     on('jSeg', 'j', s.jumpPlus ? '1' : '0'); on('kSeg', 'k', s.flipPlus ? '1' : '0');
-    on('qSeg', 'q', s.quality); on('sSeg', 's', s.sound ? '1' : '0'); on('dSeg', 'd', s.daynight ? '1' : '0'); on('fSeg', 'f', s.fps ? '1' : '0');
+    on('qSeg', 'q', G.qAuto ? 'auto' : s.quality); { const q = $('qNow'); if (q) q.textContent = (G.qAuto ? 'الان: ' : '') + ({ low: 'سبک و روان', med: 'سایه و جزئیات متوسط', high: 'سایه دقیق، درخشش نور، رنگ سینمایی', ultra: 'بیشترین وضوح، سایه ۴K، درخشش کامل، جمعیت بیشتر' }[G.quality] || ''); } on('sSeg', 's', s.sound ? '1' : '0'); on('dSeg', 'd', s.daynight ? '1' : '0'); on('fSeg', 'f', s.fps ? '1' : '0');
   },
   // ------------------------------------------------------------ money & messages
   setMoney(v) { this.el.moneyV.textContent = faNum(v); },

@@ -38,7 +38,7 @@ export function zoneLink(index, dir) {
 
 export function buildZone(index) {
   const def = ZONES[index];
-  G.colliders.clear(); G.emitters.length = 0; terrainClear();
+  G.colliders.clear(); G.emitters.length = 0; terrainClear(); G.roofs = [];
   const K = new ZoneCtx(def);
   K.links = { w: zoneLink(index, 'w'), e: zoneLink(index, 'e'), n: zoneLink(index, 'n') };
   ({ industrial, power, gas, water, fuel, city })[def.id](K);
@@ -754,9 +754,9 @@ function city(K) {
   const loop = new Route([[-61.4, 5.6], [61.4, 5.6], [61.4, 42.4], [-61.4, 42.4]], 6, true);
   const back = new Route([[64.6, 10.4], [-64.6, 10.4], [-64.6, 37.6], [64.6, 37.6]], 6, true);
   const colors = [0xb3261e, 0x1f5f9e, 0xe8e8e8, 0x2b2b2b, 0xe0c23a, 0x2f7f4f, 0x7a4a9e, 0xd0d4d8, 0x9c1f1f, 0x203a5c, 0xf2f2f2];
-  const nL = G.quality === 'low' ? 4 : 6, nB = G.quality === 'low' ? 3 : 5;
-  for (let i = 0; i < nL; i++) trafficCar(K, colors[i], loop, (i / nL) * loop.len + 3, rand(7.5, 9.5));
-  for (let i = 0; i < nB; i++) trafficCar(K, colors[nL + i], back, (i / nB) * back.len + 9, rand(7, 9));
+  const nL = G.quality === 'low' ? 4 : G.quality === 'ultra' ? 8 : 6, nB = G.quality === 'low' ? 3 : G.quality === 'ultra' ? 6 : 5;
+  for (let i = 0; i < nL; i++) trafficCar(K, colors[i % colors.length], loop, (i / nL) * loop.len + 3, rand(7.5, 9.5));
+  for (let i = 0; i < nB; i++) trafficCar(K, colors[(nL + i) % colors.length], back, (i / nB) * back.len + 9, rand(7, 9));
   // street lights between the buildings (some broken)
   const sl = [[-42.75, 2.4, 0], [42.75, 2.4, 0], [-42.75, 14.0, PI], [42.75, 14.0, PI], [-42.75, 46.4, PI], [42.75, 46.4, PI], [-42.75, 34.0, 0], [42.75, 34.0, 0]];
   for (const [x, z, ry] of sl) {
@@ -788,7 +788,7 @@ function city(K) {
       drops: [{ ...spotAt(tdx, tdz, 0, 2.6), label: 'تحویل جعبه ابزار به کارگاه', put: (k, n) => n, pay: () => 34 }] },
   ];
   // ---- people: citizens with homes and errands, shopkeepers, and what you can do yourself
-  cityLife(K, { n: G.quality === 'low' ? 8 : 14, park });
+  cityLife(K, { n: G.quality === 'low' ? 8 : G.quality === 'ultra' ? 20 : 14, park });
   playerCity(K);
   K.tick = (dt, p) => cityTick(K, dt, p);
   K.findUse = (p) => cityAction(K, p);

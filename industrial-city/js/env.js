@@ -1,6 +1,7 @@
-import { THREE, G, clamp, lerp } from './core.js';
+import { THREE, G, clamp, lerp, damp } from './core.js';
 import { updateNightMaterials } from './materials.js';
 import { fxFog } from './particles.js';
+import { QL } from './gfx.js';
 
 const skyVS = `varying vec3 vDir; void main(){ vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`;
 const skyFS = `
@@ -33,6 +34,7 @@ void main(){
 }`;
 
 const C = (h) => new THREE.Color(h);
+const WARM_S = new THREE.Color(0xffe9cc), WARM_G = new THREE.Color(0x8a7f70);
 const PAL = {
   day: { top: C(0x2f6fd0), hor: C(0xb3d1ec), sun: C(0xfff0da), sunI: 3.4, hemiS: C(0xcfe3ff), hemiG: C(0x7a6a55), hemiI: 1.1, fog: C(0xb9d0e4) },
   gold: { top: C(0x3a5c9c), hor: C(0xf0a46c), sun: C(0xffa25a), sunI: 2.4, hemiS: C(0xf2c9a8), hemiG: C(0x5a4636), hemiI: 0.9, fog: C(0xd9a98a) },
@@ -65,11 +67,14 @@ export class Environment {
   }
   setShadowQuality(q) {
     const s = this.sun.shadow;
-    const size = q === 'high' ? 2048 : q === 'med' ? 1536 : 1024;
-    this.sun.castShadow = q !== 'low';
+    const L = QL[q] || QL.high;
+    const size = Math.min(L.shadow || 1024, this.renderer.capabilities.maxTextureSize || 4096);
+    this.sun.castShadow = L.shadow > 0;
     if (s.map) { s.map.dispose(); s.map = null; }
     s.mapSize.set(size, size);
-    const r = q === 'high' ? 38 : 30;
+    // a wider box with the bigger maps: sharp shadows reach further from the player
+    const r = L.sr || 30;
+    s.radius = q === 'ultra' ? 3 : 2; s.blurSamples = q === 'ultra' ? 12 : 8;
     const cam = s.camera; cam.left = -r; cam.right = r; cam.top = r; cam.bottom = -r; cam.near = 1; cam.far = 260; cam.updateProjectionMatrix();
     this.shadowR = r; this.shadowTexel = (2 * r) / size;
   }
@@ -110,6 +115,7 @@ export class Environment {
     this.scene.fog.near = 90 - 60 * w; this.scene.fog.far = 420 - 230 * w;
     this.sun.shadow.intensity = 1 - 0.55 * w; // overcast: soft shadows
     this.hemiBase = this.hemi.intensity;
+    (this.hemiS0 || (this.hemiS0 = new THREE.Color())).copy(this.hemi.color); (this.hemiG0 || (this.hemiG0 = new THREE.Color())).copy(this.hemi.groundColor);
     fxFog(this.scene.fog.color, this.scene.fog.near, this.scene.fog.far);
     this.scene.environmentIntensity = 0.55 + day * 0.35 - night * 0.3;
     G.night = night;
@@ -125,12 +131,18 @@ export class Environment {
   }
   update(dt, target, camPos) {
     this.uni.uTime.value += dt;
-    // lightning flash
+    // under a roof at night the hall's own lights are on: warm, even light instead of moonlight
+    this.ind = damp(this.ind || 0, this.indoor ? 1 : 0, 2.2, dt);
+    const fi = this.ind * (G.night || 0);
+    let I = lerp(this.hemiBase || 1, 1.55, fi);
+    if (this.hemiS0) { this.hemi.color.copy(this.hemiS0).lerp(WARM_S, fi); this.hemi.groundColor.copy(this.hemiG0).lerp(WARM_G, fi); }
+    // lightning flash (dimmer indoors)
     if (this.flash > 0 || this.flashOn) {
       this.flash = Math.max(0, (this.flash || 0) - dt * 3.2);
       const f = this.flash > 0.6 ? 1 : this.flash > 0.35 ? 0.2 : this.flash > 0.15 ? 0.8 : this.flash;
-      this.hemi.intensity = (this.hemiBase || 1) * (1 + f * 5); this.flashOn = this.flash > 0;
+      I *= 1 + f * 5 * (1 - this.ind * 0.75); this.flashOn = this.flash > 0;
     }
+    this.hemi.intensity = I;
     this.sky.position.copy(camPos);
     this.birds.update(dt, target, this.uni.uNight.value, this.uni.uCloud.value);
     // shadow box follows the player, snapped to texels to avoid shimmering

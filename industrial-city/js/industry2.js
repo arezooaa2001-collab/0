@@ -4,6 +4,7 @@ import { box, cyl, cone, pipe, pipeLine, railing, stairs, crate, pallet, barrel,
 import { ownMat, road, pave, signBoard, tunnel, facadeBuilding } from './zonekit.js';
 import { signTexture } from './textures.js';
 import { hall } from './halls.js';
+import { wasteSystem } from './waste.js';
 import { Kit, truckCabKit } from './kit.js';
 import { Humanoid, randomLook, carryItemMesh } from './character.js';
 import { staticSteer, aheadOf, someoneAhead, Route } from './cars.js';
@@ -93,13 +94,14 @@ export function industryWings(K) {
   K.noSpots = K.noSpots || [];
   const b = K.bounds;
   // the cross road runs the full width now, and each wing gets a few lamps along it
-  for (let x = b.x0 + 14; x < b.x1 - 10; x += 22) if (Math.abs(x) > 74) K.roadLamps.push([x, 15.6, PI], [x + 11, 4.4, 0]);
+  for (let x = b.x0 + 14; x < b.x1 - 10; x += 22) if (Math.abs(x) > 74) K.roadLamps.push([Math.abs(x - 130) < 1 ? 136 : x, 15.6, PI], [x + 11, 4.4, 0]);
   railway(K);
   foundry(K);
   sawmill(K);
   coldStore(K);
   concretePlant(K);
   recycling(K);
+  wasteSystem(K);
   truckDepot(K);
   canteens(K);
   doorSystem(K);
@@ -1162,7 +1164,6 @@ function recycling(K) {
   const B = K.B;
   pave(K, paint(0x6e6a62, 0.95, 0), 118, 18, 166, 48, 0.02);
   signBoard(K, ['مرکز بازیافت و پرس ضایعات'], 140, 17.6, PI, 7, 1.4, { bg: '#2c7a43', y: 4.8 });
-  for (const sx of [135, 145]) { box(B, M.darkSteel, 0.3, 4.2, 0.3, sx - 3.6, 0, 17.6); box(B, M.darkSteel, 0.3, 4.2, 0.3, sx + 3.6, 0, 17.6); }
   // scrap mountains
   const junk = [C.rust(), C.scrap(), M.darkSteel, paint(0x2a5ea8, 0.6, 0.4), paint(0x9c1f1f, 0.6, 0.4), paint(0xd0d4d8, 0.5, 0.5)];
   for (const [px, pz, r, h] of [[158, 40, 7, 6], [150, 44, 4.5, 3.6], [162, 29, 4, 3]]) {

@@ -144,6 +144,7 @@ export function carryItemMesh(kind) {
   return m;
 }
 
+const BLOB = {};
 export class Humanoid {
   constructor(look = {}) {
     this.look = Object.assign({ skin: '#d9a77c', shirt: '#2f4a6d', pants: '#2c3440', vest: '#ff7a00', helmet: '#ffc21a', hair: '#2a1d14', boots: '#3b2a1f', gloves: '#e6c15a', beard: false, female: false, glasses: true }, look);
@@ -155,6 +156,9 @@ export class Humanoid {
     this.air = 0; this.land = 0; this.carryW = 0; this.workW = 0; this.emoteW = 0; this.chatW = 0;
     this.pv = { y: PIVOT_Y, z: 0 };
     this.tool = null; this.carried = [];
+    // a soft contact shadow under the feet for the level without shadow maps
+    if (!BLOB.geo) { BLOB.geo = new THREE.CircleGeometry(0.42, 18).rotateX(-PI / 2); BLOB.geo.userData.shared = true; BLOB.mat = new THREE.MeshBasicMaterial({ map: T.soft, color: 0x000000, transparent: true, opacity: 0.4, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 }); }
+    this.blob = new THREE.Mesh(BLOB.geo, BLOB.mat); this.blob.position.y = 0.02; this.blob.renderOrder = 2; this.blob.visible = false; this.root.add(this.blob);
   }
 
   build() {
@@ -313,6 +317,7 @@ export class Humanoid {
   // a = {speed, run, grounded, vy, flip:{dir,rot,tuck,crouch}, sit, work, carry, emote, lookYaw, sway, drive}
   update(dt, a) {
     this.t += dt;
+    this.blob.visible = G.quality === 'low' && !(a.sit > 0.01) && this.air < 0.4;
     const t = this.t, T = this.T;
     T.fill(0);
     const speed = a.speed || 0, run = clamp(a.run || 0, 0, 1);

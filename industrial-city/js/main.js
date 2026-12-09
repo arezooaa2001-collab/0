@@ -19,6 +19,7 @@ import { rayCast, ceilingAbove } from './physics.js';
 import { terrainAt, WORLD } from './terrain.js';
 import { Fires, Weather } from './events.js';
 import { Builder, BuildUI } from './builder.js';
+import { Gfx, QL, LEVELS, LEVEL_FA, detectLevel } from './gfx.js';
 
 const $ = (id) => document.getElementById(id);
 const SAVE_KEY = 'sanatshahr.save.v1';
@@ -31,7 +32,7 @@ function defaultSave() {
     v: 1, builds: {}, bAll: false, money: 0, tools: {}, look: { helmet: '#ffc21a', vest: '#ff7a00', skin: '#d9a77c' }, owned: [],
     zone: 0, visited: [0], nextDest: null, zp: null, hours: 8.3, energy: 100, home: { food: 1 },
     stats: { missions: 0, side: 0, flips: 0, backflips: 0, trips: 0, earned: 0, zonesDone: 0, fires: 0 },
-    settings: { quality: coarse || innerWidth < 900 ? 'med' : 'high', sound: true, daynight: true, fps: false, weather: true },
+    settings: { quality: 'auto', sound: true, daynight: true, fps: false, weather: true },
   };
 }
 function loadSave() {
@@ -50,7 +51,6 @@ G.saveNow = () => { if (G.state !== 'play') return; try { G.save.hours = env.hou
 
 const { save, fresh } = loadSave();
 G.save = save;
-G.quality = save.settings.quality;
 G.npcNames = shuffle(PERSIAN_NAMES.slice());
 
 // ------------------------------------------------------------------ renderer
@@ -60,8 +60,14 @@ renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.0;
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 $('view').appendChild(renderer.domElement);
-G.renderer = renderer;
-G.maxAniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+G.renderer = renderer; renderer.info.autoReset = false; // the composer renders several passes a frame
+// graphics level: a fixed choice, or 'auto' (device guess, then the frame rate decides)
+G.qAuto = save.settings.quality === 'auto' || !QL[save.settings.quality];
+if (window.__forceQ) G.qAuto = false, save.settings.quality = window.__forceQ; // tests pin a level
+G.quality = G.qAuto ? detectLevel(renderer) : save.settings.quality;
+if (!QL[G.quality]) G.quality = 'high';
+G.qBase = G.quality;
+G.maxAniso = Math.min(QL[G.quality].aniso, renderer.capabilities.getMaxAnisotropy());
 const scene = new THREE.Scene(); G.scene = scene;
 const camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.15, 1600); G.camera = camera;
 camera.position.set(9, 6, -54);
@@ -74,14 +80,27 @@ const game = {
 };
 G.game = game;
 
-const PR_CAP = { low: 1, med: 1.5, high: 2 };
-let pixelRatio = Math.min(devicePixelRatio || 1, PR_CAP[G.quality]);
-function applyPR() { renderer.setPixelRatio(pixelRatio); if (FX.smoke) fxScale(innerHeight * pixelRatio, camera.fov); }
-game.setQuality = (q) => {
-  G.quality = q; G.save.settings.quality = q;
+// ultra renders above the screen's own density (supersampling) on top of multisampling
+const prCap = (q) => (q === 'ultra' ? Math.min(2.5, (devicePixelRatio || 1) * 1.25) : Math.min(devicePixelRatio || 1, QL[q].pr));
+let pixelRatio = prCap(G.quality);
+const gfx = new Gfx(renderer, scene, camera); G.gfx = gfx;
+function applyPR() { renderer.setPixelRatio(pixelRatio); gfx.resize(); if (FX.smoke) fxScale(innerHeight * pixelRatio, camera.fov); }
+function applyLevel(q) {
+  const was = G.quality; G.quality = q;
   env.setShadowQuality(q);
-  pixelRatio = Math.min(devicePixelRatio || 1, PR_CAP[q]); applyPR();
-  scene.traverse((o) => { if (o.isMesh && o.material && o.material.isMeshStandardMaterial) o.material.needsUpdate = true; });
+  gfx.build(QL[q].post);
+  pixelRatio = prCap(q); applyPR();
+  const an = Math.min(QL[q].aniso, renderer.capabilities.getMaxAnisotropy());
+  if (an !== G.maxAniso) { G.maxAniso = an; scene.traverse((o) => { const m = o.material; if (o.isMesh && m && !Array.isArray(m)) for (const k of ['map', 'normalMap']) if (m[k] && m[k].anisotropy !== an) { m[k].anisotropy = an; m[k].needsUpdate = true; } }); }
+  if ((was === 'low') !== (q === 'low')) scene.traverse((o) => { if (o.isMesh && o.material && o.material.isMeshStandardMaterial) o.material.needsUpdate = true; });
+}
+game.applyLevel = applyLevel;
+game.setQuality = (q) => {
+  G.save.settings.quality = q; G.qAuto = q === 'auto';
+  const lv = G.qAuto ? detectLevel(renderer) : q;
+  G.qBase = lv; game.qT = 0; game.qUpBlock = 0;
+  applyLevel(lv);
+  if (G.qAuto) UI.toast('کیفیت خودکار: ' + LEVEL_FA[lv] + ' — با سرعت دستگاهت تنظیم می‌شود.', 'info', null, 2800);
   G.saveNow();
 };
 
@@ -137,7 +156,7 @@ game.enterZone = (index, opts = {}) => {
   UI.buildMap(K); UI.zone(ZONES[index].name);
   const aboard = G.npcs.filter((w) => w.fromZone != null).length;
   const stations = K.stations || [];
-  const baseN = K.workerN ? K.workerN[G.quality === 'low' ? 0 : 1] : (G.quality === 'low' ? 5 : 7);
+  const baseN = (K.workerN ? K.workerN[G.quality === 'low' ? 0 : 1] : (G.quality === 'low' ? 5 : 7)) + (G.quality === 'ultra' ? 2 : 0);
   spawnWorkers(Math.max(2, baseN - aboard - Math.ceil(stations.filter((s) => !s.civil && !s.extra).length / 2)));
   // people with a fixed place in the zone's work (machine operators, dock crew...) and, in the
   // city, citizens with their own routines and shopkeepers
@@ -637,9 +656,10 @@ async function boot() {
   try { await Promise.race([document.fonts.load('800 40px Vazirmatn'), new Promise((r) => setTimeout(r, 2500))]); } catch (e) { /* fallback font */ }
   await new Promise((r) => setTimeout(r, 0));
   makeTextures(); initMaterials();
-  env = new Environment(scene, renderer);
+  env = new Environment(scene, renderer); G.env = env;
   env.setShadowQuality(G.quality);
   initFX(scene);
+  gfx.build(QL[G.quality].post);
   applyPR();
   highway = new Highway(scene); game.highway = highway;
   const keepLight = new THREE.PointLight(0xffffff, 0, 1); keepLight.position.set(0, -50, 0); highway.group.add(keepLight); // keeps the light count constant
@@ -687,18 +707,46 @@ function frame(now) {
   updateCamera(dt);
   if (!G.paused) weather.update(dt, camera.position);
   const tgt = trip.state === 'travel' && G.vehicle ? G.vehicle.group.position : player.root.position;
+  // indoors: a roof within a hall's height over the player's head
+  if (!G.paused && (game.inT = (game.inT || 0) + dt) > 0.2) { game.inT = 0; const pp = player.pos; env.indoor = !p_trav() && (underRoof(pp.x, pp.y, pp.z) || ceilingAbove(pp.x, pp.y + 1.9, pp.z) < pp.y + 17); }
   env.update(dt, tgt, camera.position);
-  renderer.render(scene, camera);
+  renderer.info.reset();
+  gfx.render(dt, env.wet || 0);
   // frame pacing: adapt resolution so motion stays smooth
   fpsAcc += rawDt; fpsN++;
   if (fpsAcc >= 1) {
     const fps = fpsN / fpsAcc; fpsAcc = 0; fpsN = 0;
     if (G.save.settings.fps) UI.el.fps.textContent = fps.toFixed(0) + ' fps · ' + pixelRatio.toFixed(2) + 'x · ' + renderer.info.render.calls + ' dc';
-    const cap = Math.min(devicePixelRatio || 1, PR_CAP[G.quality]);
+    const cap = prCap(G.quality), floor = G.qAuto ? Math.min(QL[G.quality].prMin, cap) : 0.7;
     if (fps < 48) { slowAcc++; fastAcc = 0; } else if (fps > 58) { fastAcc++; slowAcc = 0; } else { slowAcc = fastAcc = 0; }
-    if (slowAcc >= 2 && pixelRatio > 0.7) { pixelRatio = Math.max(0.7, pixelRatio - 0.15); applyPR(); slowAcc = 0; }
+    if (slowAcc >= 2 && pixelRatio > floor) { pixelRatio = Math.max(floor, pixelRatio - 0.15); applyPR(); slowAcc = 0; }
     if (fastAcc >= 4 && pixelRatio < cap) { pixelRatio = Math.min(cap, pixelRatio + 0.1); applyPR(); fastAcc = 0; }
+    if (G.qAuto && !G.paused) autoLevel(fps, pixelRatio <= floor + 0.01, pixelRatio >= cap - 0.01);
   }
+}
+const p_trav = () => trip.state === 'travel';
+function underRoof(x, y, z) {
+  for (const r of G.roofs || []) {
+    if (r.y < y + 1.6 || r.y > y + 17) continue;
+    const dx = x - r.x, dz = z - r.z, lx = dx * r.c - dz * r.s, lz = dx * r.s + dz * r.c;
+    if (Math.abs(lx) < r.hx - 0.4 && Math.abs(lz) < r.hz - 0.4) return true;
+  }
+  return false;
+}
+// auto quality: a level down when even the lowest resolution of this level is too slow,
+// a level up (at most one above the device guess) after a long smooth run at full resolution
+function autoLevel(fps, atFloor, atCap) {
+  game.qT = (game.qT || 0) + 1; game.qUpBlock = Math.max(0, (game.qUpBlock || 0) - 1);
+  const i = LEVELS.indexOf(G.quality);
+  game.qSlow = fps < 36 && atFloor ? (game.qSlow || 0) + 1 : 0;
+  game.qFast = fps > 57 && atCap ? (game.qFast || 0) + 1 : 0;
+  let to = null;
+  if (game.qSlow >= 3 && i > 0) { to = LEVELS[i - 1]; game.qUpBlock = 120; }
+  else if (game.qFast >= 15 && !game.qUpBlock && i < Math.min(3, LEVELS.indexOf(G.qBase) + 1)) { to = LEVELS[i + 1]; game.qUpBlock = 45; }
+  if (!to) return;
+  game.qSlow = game.qFast = 0;
+  applyLevel(to);
+  UI.toast('کیفیت خودکار: ' + LEVEL_FA[to], 'info', null, 2200);
 }
 function simulate(dt) {
   const p = player;
@@ -766,6 +814,7 @@ function simulate(dt) {
 
 addEventListener('resize', () => {
   renderer.setSize(innerWidth, innerHeight);
+  gfx.resize();
   camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix();
   applyPR();
 });
