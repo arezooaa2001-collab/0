@@ -4,6 +4,8 @@ import { MovingCar, placeColliders, syncColliders } from './cars.js';
 import { isFree } from './physics.js';
 import { Audio } from './audio.js';
 import { emit } from './particles.js';
+import { TERRAIN, terrainAt } from './terrain.js';
+const CORNERS = [[-1, -1], [1, -1], [-1, 1], [1, 1], [0, 1], [0, -1]];
 
 // ---------------------------------------------------------------------------------------------
 // Vehicles the player can drive: a forklift (with forks that pick up and set down pallets) and a
@@ -73,6 +75,17 @@ class Drivable {
       const hit = boxHit(bx, bz, yaw, b.hx, b.hz, b.y0, b.y1, this.own, skip);
       if (hit) return hit;
       if (b.people !== false) { const w = personIn(bx, bz, yaw, b.hx, b.hz, esc ? pAway : null); if (w) return w; }
+      // a hillside: wheels do not climb it (rolling back down off one is fine)
+      if (TERRAIN.list.length) {
+        const g = this.g, c1 = Math.cos(g.rotation.y), s1 = Math.sin(g.rotation.y);
+        const ox = g.position.x + b.x * c1 + b.z * s1, oz = g.position.z - b.x * s1 + b.z * c1;
+        for (const [u, v] of CORNERS) {
+          const px = bx + u * b.hx * c + v * b.hz * s, pz = bz - u * b.hx * s + v * b.hz * c, t = terrainAt(px, pz, 1);
+          if (t <= 0.45) continue;
+          const qx = ox + u * b.hx * c1 + v * b.hz * s1, qz = oz - u * b.hx * s1 + v * b.hz * c1;
+          if (t > terrainAt(qx, qz, 1) - 0.01) return { x: px, z: pz, terrain: true };
+        }
+      }
     }
     return null;
   }

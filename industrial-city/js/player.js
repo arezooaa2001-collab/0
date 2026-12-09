@@ -52,10 +52,12 @@ export class Player {
     const P = this.perch; if (!P) return;
     this.perch = null; this.seatSit = 0; this.root.rotation.x = 0;
     if (P.inst && P.inst.st.sitters) P.inst.st.sitters[P.k] = false;
-    const y = P.inst ? P.inst.y : P.oy;
-    this.pos.set(P.x + Math.sin(P.yaw) * 0.12, y, P.z + Math.cos(P.yaw) * 0.12);
+    const y = P.out ? P.out.y : P.inst ? P.inst.y : P.oy;
+    if (P.out) { this.pos.set(P.out.x, y, P.out.z); if (P.out.yaw != null) this.facing = P.out.yaw; this.root.rotation.y = this.facing; }
+    else this.pos.set(P.x + Math.sin(P.yaw) * 0.12, y, P.z + Math.cos(P.yaw) * 0.12);
     this.vel.set(0, 0, 0); this.visY = y; this.grounded = true;
     this.root.position.copy(this.pos);
+    if (P.onLeave) P.onLeave(this);
   }
   jump() {
     if (this.perch) { if (!this.perch.lock) this.unperch(); return false; }

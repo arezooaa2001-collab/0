@@ -1,4 +1,5 @@
 import { G } from './core.js';
+import { TERRAIN, terrainAt } from './terrain.js';
 
 export const GRAVITY = 24;
 export const STEP = 0.45;
@@ -54,10 +55,25 @@ export function moveBody(body, dt, all = G.colliders, skipTag = null) {
   for (let k = 0; k < steps; k++) {
     v.y -= GRAVITY * sdt;
     if (v.y < -40) v.y = -40;
+    const ox = p.x, oz = p.z;
     p.x += v.x * sdt; p.z += v.z * sdt; p.y += v.y * sdt;
+    if (TERRAIN.list.length) climb(body, ox, oz);
     pushOut(body, list, skipTag);
     ground(body, list, skipTag);
   }
+}
+
+// hills: a slope up to about 46 degrees can be walked up; a steeper one stops you like a wall
+// (sliding along it), and standing on one that is too steep slides you down
+export const MAX_SLOPE = 1.05;
+function climb(body, ox, oz) {
+  const p = body.pos, y = p.y;
+  const ok = (x, z) => terrainAt(x, z, y) <= y + Math.hypot(x - ox, z - oz) * MAX_SLOPE + 0.04;
+  if (ok(p.x, p.z)) return;
+  const nx = p.x, nz = p.z;
+  if (Math.abs(nx - ox) > 1e-5 && ok(nx, oz)) { p.z = oz; body.vel.z *= 0.3; }
+  else if (Math.abs(nz - oz) > 1e-5 && ok(ox, nz)) { p.x = ox; body.vel.x *= 0.3; }
+  else { p.x = ox; p.z = oz; body.vel.x = 0; body.vel.z = 0; }
 }
 
 function pushOut(body, list, skipTag) {
@@ -109,6 +125,7 @@ function inside(c, x, z, m) {
 let groundCol = null;
 export function groundHeight(x, y, z, r, all = G.colliders, skipTag = null) {
   let g = 0; groundCol = null;
+  if (TERRAIN.list.length) { const t = terrainAt(x, z, y); if (t > 0 && t <= y + 3) g = t; }
   const list = all === bufA ? all : nearCols(all, x - r - 0.5, z - r - 0.5, x + r + 0.5, z + r + 0.5, bufB);
   for (let i = 0; i < list.length; i++) {
     const c = list[i];

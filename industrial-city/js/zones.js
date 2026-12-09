@@ -12,6 +12,7 @@ import { forkYard, raceCar } from './jobs.js';
 import { spotAt, sidewalkPoints } from './freework.js';
 import { cityBuilding, doorSystem, shopSign, cityLife, playerCity, cityTick, cityAction } from './city.js';
 import { industryWings } from './industry2.js';
+import { terrainClear } from './terrain.js';
 
 export const ZONES = [
   { id: 'industrial', name: 'صنعت‌شهر مرکزی', short: 'صنعت‌شهر', color: '#ff7a00', desc: 'انبار، کانتینر، کارخانه و کارگاه ساختمانی', north: 'city' },
@@ -36,7 +37,7 @@ export function zoneLink(index, dir) {
 
 export function buildZone(index) {
   const def = ZONES[index];
-  G.colliders.clear(); G.emitters.length = 0;
+  G.colliders.clear(); G.emitters.length = 0; terrainClear();
   const K = new ZoneCtx(def);
   K.links = { w: zoneLink(index, 'w'), e: zoneLink(index, 'e'), n: zoneLink(index, 'n') };
   ({ industrial, power, gas, water, fuel, city })[def.id](K);

@@ -37,7 +37,7 @@ export const UI = {
     $('shopBtn').addEventListener('click', () => this.open('shop'));
     $('mapBtn').addEventListener('click', () => this.open('zmap'));
     $('setBtn').addEventListener('click', () => this.open('settings'));
-    $('callBtn').addEventListener('click', () => { Audio.init(); Audio.play('click'); G.trip && G.trip.recall(); });
+    $('callBtn').addEventListener('click', () => { Audio.init(); Audio.play('click'); G.game && G.game.callNear(); });
     $('zCall').addEventListener('click', () => { Audio.play('click'); this.close('zmap'); G.trip && G.trip.recall(); });
     document.querySelectorAll('[data-close]').forEach((b) => b.addEventListener('click', () => this.close(b.dataset.close)));
     document.querySelectorAll('.modal').forEach((m) => m.addEventListener('pointerdown', (e) => { if (e.target === m) this.close(m.id); }));

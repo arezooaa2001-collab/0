@@ -3,6 +3,7 @@ import { colBox, colCyl } from './build.js';
 import { Audio } from './audio.js';
 import { emit, FX } from './particles.js';
 import { groundHeight } from './physics.js';
+import { WORLD } from './terrain.js';
 import { removeColliders } from './cars.js';
 import { PlayerCar, PlayerForklift } from './drive.js';
 import { pieceDefs, bmat, fixedMat, BMATS, BMAT, matInfo, customMat } from './buildparts.js';
@@ -16,7 +17,7 @@ import { objDefs, objMats, OBJ_LIST, OBJ_CATS, animateScreens } from './buildobj
 // Materials and objects come from the build shop, or all of them without limit with the code.
 // =============================================================================================
 
-const MAX_N = 4000, REACH = 45, EPS = 0.02, ONE = [1, 1, 1], SZ_MIN = 0.05, SZ_MAX = 50;
+const MAX_N = 4000, REACH = 45, EPS = 0.02, TOL = 0.15, ONE = [1, 1, 1], SZ_MIN = 0.05, SZ_MAX = 50;
 export const STARTER = { brick: 80, block: 40, concrete: 60, wood: 30, glass: 16, pW: 40, tile: 30, parquet: 30, roof: 30, 'o:chair': 2, 'o:table': 1, 'o:bed': 1, 'o:sofa': 1, 'o:tv': 1, 'o:floorLamp': 1, 'o:plantPot': 2 };
 const $ = (id) => document.getElementById(id);
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0);
@@ -152,6 +153,7 @@ export class Builder {
     this.scales = {};          // the size the player gave each kind of thing
     this.free = false;         // free placement: fine grid and 15° turns
     this.fly = false;          // flying while building
+    this.lockMove = false;     // walking switched off while building
     this.holdT = 0; this.lastPut = null; this.holdKey = false; this.holdBtn = false;
     this.rockets = []; this.tpLock = null; this.tpT = 0;
   }
@@ -414,26 +416,31 @@ export class Builder {
     return C;
   }
   // world collision shapes of a candidate (boxes and cylinders)
-  shapes(C, shrink = EPS) {
+  // the solid parts of a candidate, a little smaller than drawn: two railings meeting at a corner,
+  // a shelf against a wall or a lamp on a beam touch, and touching is fine; only a real overlap stops it
+  shapes(C) {
     const def = C.def, yaw = (C.r * PI) / 4, c = Math.cos(yaw), s = Math.sin(yaw), out = [];
     const SC = scaledCols(def, C.sx, C.sy, C.sz);
+    const sh = (v) => Math.max(EPS, Math.min(TOL, v * 0.45)), shy = (a, b) => Math.max(EPS, Math.min(0.06, (b - a) * 0.3));
     let cols = SC.boxes.length ? SC.boxes : null;
     if (!cols && !SC.cyls.length) cols = [[0, 0, C.size[0] / 2, C.size[2] / 2, 0, Math.max(0.02, C.size[1])]];
-    for (const q of cols || []) out.push({ t: 0, x: C.x + q[0] * c + q[1] * s, z: C.z - q[0] * s + q[1] * c, hx: Math.max(0.005, q[2] - shrink), hz: Math.max(0.005, q[3] - shrink), y0: C.y + q[4] + shrink, y1: C.y + q[5] - shrink, c, s });
-    for (const q of SC.cyls) out.push({ t: 1, x: C.x + q[0] * c + q[1] * s, z: C.z - q[0] * s + q[1] * c, r: q[2] - shrink, y0: C.y + q[3] + shrink, y1: C.y + q[4] - shrink });
+    for (const q of cols || []) out.push({ t: 0, x: C.x + q[0] * c + q[1] * s, z: C.z - q[0] * s + q[1] * c, hx: Math.max(0.005, q[2] - sh(q[2])), hz: Math.max(0.005, q[3] - sh(q[3])), y0: C.y + q[4] + shy(q[4], q[5]), y1: C.y + q[5] - shy(q[4], q[5]), c, s });
+    for (const q of SC.cyls) out.push({ t: 1, x: C.x + q[0] * c + q[1] * s, z: C.z - q[0] * s + q[1] * c, r: Math.max(0.005, q[2] - sh(q[2])), y0: C.y + q[3] + shy(q[3], q[4]), y1: C.y + q[4] - shy(q[3], q[4]) });
     return out;
   }
   check(C) {
-    const K = this.K, def = C.def, b = K.bounds, [w, h, d] = C.size, rad = Math.hypot(w, d) / 2;
+    const K = this.K, def = C.def, [w, h, d] = C.size, rad = Math.hypot(w, d) / 2;
     if (this.list.length >= MAX_N) return 'به سقف تعداد ساخت در این منطقه رسیدی (' + faNum(MAX_N) + ').';
-    if (C.x - rad < b.x0 + 1 || C.x + rad > b.x1 - 1 || C.z + rad > b.z1 - 1 || C.z - rad < Math.max(-47.5, b.z0 != null ? b.z0 + 1 : -47.5)) return 'اینجا بیرون از محوطه است.';
+    if (Math.abs(C.x) + rad > WORLD - 20 || Math.abs(C.z) + rad > WORLD - 20) return 'اینجا آخر دنیای بازی است.';
     if (C.y + h > 60) return 'از این بلندتر نمی‌شود ساخت.';
     if (def.vehicle && C.y > 0.05) return 'ماشین را روی زمین بگذار.';
-    if (C.y < 4) {
-      const x0 = C.x - rad, x1 = C.x + rad, z0 = C.z - rad, z1 = C.z + rad;
-      for (const r of K.mapPaint || []) if (r.t === 'road' && x1 > r.x0 && x0 < r.x1 && z1 > r.z0 && z0 < r.z1) return 'روی خیابان و مسیر ماشین‌ها نمی‌شود ساخت.';
-      for (const r of K.navBlocks || []) { const a0 = Math.min(r[0], r[2]), a1 = Math.max(r[0], r[2]), c0 = Math.min(r[1], r[3]), c1 = Math.max(r[1], r[3]); if (x1 > a0 && x0 < a1 && z1 > c0 && z0 < c1) return 'اینجا مسیر یا جای پارک ماشین‌هاست.'; }
-      if (K.spawn && Math.hypot(C.x - K.spawn.x, C.z - K.spawn.z) < 2.2 + rad) return 'جلوی محل ورود را نبند.';
+    for (const r of K.tunnels || []) if (footHits(C, r[0], r[1], r[2], r[3], 0)) return 'داخل تونل نمی‌شود ساخت؛ راه بقیه بسته می‌شود.';
+    if (C.y < 4.5) {
+      // the real footprint (turned with the piece), not a circle round it: a railing right beside
+      // the kerb is fine, only one standing on the road is not
+      for (const r of K.mapPaint || []) if (r.t === 'road' && footHits(C, r.x0, r.z0, r.x1, r.z1)) return 'روی خیابان و مسیر ماشین‌ها نمی‌شود ساخت.';
+      for (const r of K.navBlocks || []) if (footHits(C, Math.min(r[0], r[2]), Math.min(r[1], r[3]), Math.max(r[0], r[2]), Math.max(r[1], r[3]))) return 'اینجا مسیر یا جای پارک ماشین‌هاست.';
+      if (K.spawn && Math.hypot(C.x - K.spawn.x, C.z - K.spawn.z) < 1.6 + Math.min(w, d) / 2) return 'جلوی محل ورود را نبند.';
     }
     const sh = this.shapes(C);
     for (const A of sh) {
@@ -598,6 +605,12 @@ export class Builder {
   resetSize() { const S = this.sel; if (!S) return; delete this.scales[S.def.id]; this.sizeChanged(); }
   sizeChanged() { this.makeGhost(); this.ui && this.ui.refresh(); }
   toggleFree() { this.free = !this.free; Audio.play('click'); this.ui.refresh(); this.ui.status(this.free ? 'ساخت آزاد: جابجایی ۵ سانتی و چرخش ۱۵ درجه' : 'ساخت روی شبکه', true); }
+  // lock: the stick and the walk keys do nothing, so a tap anywhere only builds or aims
+  toggleLock(on = !this.lockMove) {
+    this.lockMove = on; Audio.play(on ? 'lock' : 'click');
+    $('hud').classList.toggle('lock', on && this.active); this.ui.refresh();
+    this.ui.status(on ? 'حرکت قفل شد؛ دسته حرکت دیگر کار نمی‌کند' : 'قفل حرکت باز شد', true);
+  }
   toggleFly() {
     this.fly = !this.fly; Audio.play(this.fly ? 'jump' : 'click');
     $('hud').classList.toggle('fly', this.fly && this.active); this.ui.refresh();
@@ -668,7 +681,7 @@ export class Builder {
     }
     if (!this.sel) { this.mat = G.save.bmat && matInfo(G.save.bmat).id === G.save.bmat ? G.save.bmat : 'brick'; this.select('piece', 'wall3'); }
     this.active = true; this.tool = 'build';
-    $('hud').classList.add('build'); $('buildBtn').classList.add('on'); $('hud').classList.toggle('fly', this.fly);
+    $('hud').classList.add('build'); $('buildBtn').classList.add('on'); $('hud').classList.toggle('fly', this.fly); $('hud').classList.toggle('lock', !!this.lockMove);
     G.game.cam.dist = Math.max(G.game.cam.dist, 6.5);
     this.makeGhost(); this.makeMark();
     this.ui.refresh();
@@ -676,7 +689,7 @@ export class Builder {
   }
   exit() {
     this.active = false; this.tool = 'build'; this.holdBtn = false;
-    $('hud').classList.remove('build', 'mouse', 'fly'); $('buildBtn').classList.remove('on');
+    $('hud').classList.remove('build', 'mouse', 'fly', 'lock'); $('buildBtn').classList.remove('on');
     if (this.ghost) this.ghost.visible = false;
     if (this.mark) this.mark.visible = false;
     if (G.game.cam.dist > 13) G.game.cam.dist = 13;
@@ -921,6 +934,17 @@ function cylHit(o, d, C, tmax) {
   return best;
 }
 // do two shapes overlap (boxes turned about y, upright cylinders); y ranges are checked by the caller
+// does a candidate's real footprint (turned with it), less some slack, cross an upright rectangle?
+function footHits(C, x0, z0, x1, z1, tol = 0.15) {
+  const yaw = (C.r * PI) / 4, c = Math.cos(yaw), s = Math.sin(yaw);
+  const hw = Math.max(0.01, C.size[0] / 2 - tol), hd = Math.max(0.01, C.size[2] / 2 - tol);
+  const ex = Math.abs(c) * hw + Math.abs(s) * hd, ez = Math.abs(s) * hw + Math.abs(c) * hd;
+  if (C.x + ex <= x0 || C.x - ex >= x1 || C.z + ez <= z0 || C.z - ez >= z1) return false;
+  const dx = (x0 + x1) / 2 - C.x, dz = (z0 + z1) / 2 - C.z, rhx = (x1 - x0) / 2, rhz = (z1 - z0) / 2;
+  if (Math.abs(dx * c - dz * s) >= hw + rhx * Math.abs(c) + rhz * Math.abs(s)) return false;
+  if (Math.abs(dx * s + dz * c) >= hd + rhx * Math.abs(s) + rhz * Math.abs(c)) return false;
+  return true;
+}
 function overlap(A, B) {
   if (A.t === 1 && B.t === 1) return Math.hypot(A.x - B.x, A.z - B.z) < A.r + B.r;
   if (A.t === 1 || B.t === 1) {
@@ -956,7 +980,7 @@ export class BuildUI {
     // tools
     const tap = (id, fn) => $(id).addEventListener('click', () => { Audio.init(); fn(); });
     tap('tMove', () => B.setTool('move')); tap('tPaint', () => B.setTool('paint')); tap('tCopy', () => B.setTool('copy'));
-    tap('tFly', () => B.toggleFly()); tap('tFree', () => B.toggleFree());
+    tap('tFly', () => B.toggleFly()); tap('tFree', () => B.toggleFree()); tap('tLock', () => B.toggleLock());
     tap('tSize', () => this.toggleSize()); tap('szDone', () => this.toggleSize(false)); tap('szReset', () => { B.resetSize(); Audio.play('click'); });
     // size rows: tap to step, hold to keep going faster; or type the metres
     document.querySelectorAll('#bSize .szr').forEach((row) => {
@@ -1015,8 +1039,8 @@ export class BuildUI {
     $('bPlaceL').textContent = { build: 'ساختن', del: 'خراب کردن', move: 'برداشتن', paint: 'رنگ زدن', copy: 'کپی' }[T];
     $('bDel').classList.toggle('on', T === 'del');
     $('tMove').classList.toggle('on', T === 'move'); $('tPaint').classList.toggle('on', T === 'paint'); $('tCopy').classList.toggle('on', T === 'copy');
-    $('tFly').classList.toggle('on', B.fly); $('tFree').classList.toggle('on', B.free);
-    $('hud').classList.toggle('fly', B.fly && B.active);
+    $('tFly').classList.toggle('on', B.fly); $('tFree').classList.toggle('on', B.free); $('tLock').classList.toggle('on', !!B.lockMove);
+    $('hud').classList.toggle('fly', B.fly && B.active); $('hud').classList.toggle('lock', !!B.lockMove && B.active);
     this.sizeRefresh();
     // quick bar: the last things used
     const q = $('bQuick'); q.textContent = '';

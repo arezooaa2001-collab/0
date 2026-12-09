@@ -16,6 +16,7 @@ import { UI, SKINS, HELMETS, VESTS } from './ui.js';
 import { Trip } from './trip.js';
 import { Highway, SeatSeq } from './vehicles.js';
 import { rayCast, ceilingAbove } from './physics.js';
+import { terrainAt, WORLD } from './terrain.js';
 import { Fires, Weather } from './events.js';
 import { Builder, BuildUI } from './builder.js';
 
@@ -152,6 +153,20 @@ game.enterZone = (index, opts = {}) => {
   game.newJobT = rand(50, 90);
 };
 
+// the call button works on whatever you stand by: the train at the rail station, or the worker
+// transport (bus or truck) at the stop by the road; anywhere else it says so
+game.callNear = () => {
+  if (G.state !== 'play' || G.paused) return;
+  const K = G.zone, p = player, q = p.drive ? p.drive.g.position : p.pos;
+  const T = K && K.train;
+  if (T && T.near(q)) { T.recall(); return; }
+  const st = (K && K.stop) || { x: 0, z: LANE_Z }, v = trip.veh;
+  const nearStop = Math.hypot(q.x - st.x, q.z - st.z) < 42;
+  const nearVeh = v && v.group && v.group.visible !== false && Math.hypot(q.x - v.group.position.x, q.z - v.group.position.z) < 30;
+  if (nearStop || nearVeh || trip.playerAboard) { trip.recall(); return; }
+  Audio.play('deny');
+  UI.toast('این دکمه فقط کنار ایستگاه ماشین اعزام، اتوبوس یا قطار کار می‌کند.', 'warn', null, 3600);
+};
 // riding something out of the zone (the delivery truck): fade and arrive in another zone
 game.rideTo = (index, text) => {
   if (game.riding) return;
@@ -167,15 +182,14 @@ game.rideTo = (index, text) => {
     game.fade(false);
   });
 };
-// anyone who ends up outside the site (pushed, flung, fell off something) is brought back
+// there are no invisible walls: anyone may walk out over the grass and up the hills. Only someone
+// who falls through the world or wanders off past the mountains is brought back to the station.
 let outT = 0;
 function keepInside(dt) {
   const K = G.zone, p = player;
-  if (!K || !K.bounds || !K.group.visible || game.riding || game.rescuing || p.noBound || p.seated || p.seq || trip.state === 'travel' || trip.state === 'travelFade') { outT = 0; return; }
-  const b = K.bounds, q = p.pos;
-  // the road corridors out to the tunnels count as inside
-  const inCorr = (K.corridors || []).some((r) => q.x > r[0] && q.x < r[2] && q.z > r[1] && q.z < r[3]);
-  const out = (!inCorr && (q.x < b.x0 - 1.5 || q.x > b.x1 + 1.5 || q.z > b.z1 + 1.5 || q.z < b.z0 - 1.5)) || q.y < -8;
+  if (!K || !K.group.visible || game.riding || game.rescuing || p.noBound || p.seated || p.seq || trip.state === 'travel' || trip.state === 'travelFade') { outT = 0; return; }
+  const q = p.drive ? p.drive.g.position : p.pos;
+  const out = Math.abs(q.x) > WORLD || Math.abs(q.z) > WORLD || p.pos.y < -8;
   if (!out) { outT = 0; return; }
   if ((outT += dt) < 0.6) return;
   outT = 0; game.rescuing = true;
@@ -183,7 +197,7 @@ function keepInside(dt) {
     game.rescuing = false;
     if (p.drive) p.drive.finishExit(true);
     p.place(K.spawn.x, 0, K.spawn.z, K.spawn.yaw); game.cam.yaw = K.spawn.yaw + PI;
-    UI.toast('از محدوده کار بیرون رفته بودی؛ به ایستگاه برگشتی.', '', null, 3500);
+    UI.toast(p.pos.y < -8 ? 'از زمین افتاده بودی؛ به ایستگاه برگشتی.' : 'خیلی دور شده بودی؛ به ایستگاه برگشتی.', '', null, 3500);
     game.fade(false);
   });
 }
@@ -315,6 +329,7 @@ addEventListener('keydown', (e) => {
       case 'KeyC': B.setTool('copy'); return;
       case 'KeyV': B.toggleFly(); return;
       case 'KeyL': B.toggleFree(); return;
+      case 'KeyK': B.toggleLock(); return;
       case 'KeyF': case 'KeyB': return;
       case 'Space': if (B.fly) { e.preventDefault(); return; } break;
       case 'ShiftLeft': case 'ShiftRight': if (B.fly) return; break;
@@ -348,28 +363,44 @@ addEventListener('keydown', (e) => {
 addEventListener('keyup', (e) => { keys[e.code] = false; });
 addEventListener('blur', () => { for (const k in keys) keys[k] = false; });
 
-// joystick: anywhere in the lower-left area
+// joystick: anywhere in the lower-left area. It wakes only once the finger really moves, so a tap
+// there (building, aiming) never jerks the player; in build mode a tap there builds like a tap on
+// the view, and the lock button switches the stick (and walking) off altogether
 const joyEl = $('joy'), joyBase = $('joyBase'), joyKnob = $('joyKnob');
+const JOY_WAKE = 12;
+const joyShow = () => {
+  const r = joyEl.getBoundingClientRect();
+  joyBase.classList.remove('hidden');
+  joyBase.style.left = (joy.x0 - r.left - 65) + 'px'; joyBase.style.top = (joy.y0 - r.top - 65) + 'px'; joyBase.style.bottom = 'auto';
+  joyKnob.style.transform = 'translate(0,0)';
+};
 joyEl.addEventListener('pointerdown', (e) => {
   if (joy.id !== null) return;
-  joy.id = e.pointerId; joy.x0 = e.clientX; joy.y0 = e.clientY; joy.x = joy.y = 0;
+  if (builder.active && builder.lockMove) return;
+  joy.id = e.pointerId; joy.x0 = e.clientX; joy.y0 = e.clientY; joy.x = joy.y = 0; joy.t = performance.now(); joy.live = !builder.active;
   joyEl.setPointerCapture(e.pointerId);
-  joyBase.classList.remove('hidden');
-  const r = joyEl.getBoundingClientRect();
-  joyBase.style.left = (e.clientX - r.left - 65) + 'px'; joyBase.style.top = (e.clientY - r.top - 65) + 'px'; joyBase.style.bottom = 'auto';
-  joyKnob.style.transform = 'translate(0,0)';
+  if (joy.live) joyShow();
   e.preventDefault();
 });
 joyEl.addEventListener('pointermove', (e) => {
   if (e.pointerId !== joy.id) return;
   let dx = e.clientX - joy.x0, dy = e.clientY - joy.y0;
-  const d = Math.hypot(dx, dy), m = 52;
-  if (d > m) { dx *= m / d; dy *= m / d; }
-  joy.x = dx / m; joy.y = -dy / m;
-  joyKnob.style.transform = `translate(${dx}px,${dy}px)`;
+  const d = Math.hypot(dx, dy), m = 52, dead = builder.active ? 9 : 4;
+  if (!joy.live) { if (d < JOY_WAKE) return; joy.live = true; joyShow(); }
+  if (builder.active && builder.lockMove) { joy.x = joy.y = 0; return; }
+  const k = d > dead ? Math.min(d - dead, m) / d : 0;
+  joy.x = (dx * k) / m; joy.y = (-dy * k) / m;
+  const v = d > m ? m / d : 1;
+  joyKnob.style.transform = `translate(${dx * v}px,${dy * v}px)`;
 });
-const joyEnd = (e) => { if (e.pointerId !== joy.id) return; joy.id = null; joy.x = joy.y = 0; joyBase.classList.add('hidden'); };
+const joyEnd = (e) => {
+  if (e.pointerId !== joy.id) return;
+  const tap = !joy.live && performance.now() - joy.t < 450;
+  joy.id = null; joy.x = joy.y = 0; joy.live = false; joyBase.classList.add('hidden');
+  if (tap && e.type === 'pointerup' && builder.active && !G.paused && G.state === 'play') { Audio.init(); builder.placeAt(e.clientX, e.clientY); }
+};
 joyEl.addEventListener('pointerup', joyEnd); joyEl.addEventListener('pointercancel', joyEnd);
+$('lockTag').addEventListener('click', () => builder.toggleLock());
 
 // camera drag on the 3D view
 const cv = renderer.domElement;
@@ -445,6 +476,7 @@ function readInput() {
   if (keys.KeyW || keys.ArrowUp) y += 1; if (keys.KeyS || keys.ArrowDown) y -= 1;
   if (keys.KeyD || keys.ArrowRight) x += 1; if (keys.KeyA || keys.ArrowLeft) x -= 1;
   if (joy.id !== null) { x = joy.x; y = joy.y; }
+  if (builder.active && builder.lockMove) x = y = 0;   // building with the position locked
   const m = Math.hypot(x, y); if (m > 1) { x /= m; y /= m; }
   input.x = x; input.y = y;
   return input;
@@ -460,7 +492,7 @@ function currentAction() {
     return null;
   }
   if (p.work || p.action) return null;
-  if (p.perch) return { label: 'بلند شدن', go: () => p.unperch() };
+  if (p.perch) return p.perch.lock ? null : { label: p.perch.train ? 'پیاده شدن از قطار' : 'بلند شدن', go: () => p.unperch() };
   if (builder.active) return null;
   if (v && v.parked && v.contains(p.pos, 0)) {
     const seat = v.nearestSeat(p.pos, 1.2);
@@ -530,6 +562,7 @@ function updateCamera(dt) {
     if (hit < want + 0.3) dist = Math.max(1.6, hit - 0.3);
     c.curDist = dist < c.curDist ? damp(c.curDist, dist, 22, dt) : damp(c.curDist, dist, 3.5, dt);
     camera.position.set(c.target.x + _d.x * c.curDist, Math.max(0.4, c.target.y + _d.y * c.curDist), c.target.z + _d.z * c.curDist);
+    hillCam(c);
     camera.lookAt(c.target);
     return;
   }
@@ -561,8 +594,14 @@ function updateCamera(dt) {
   if (!inside) {
     const top = Math.min(ceilingAbove(camera.position.x, c.target.y, camera.position.z), ceilingAbove(c.target.x, c.target.y, c.target.z));
     if (camera.position.y > top - 0.32) camera.position.y = Math.max(c.target.y - 0.3, top - 0.32);
+    hillCam(c);
   }
   camera.lookAt(c.target);
+}
+// the camera never dips into a hillside: it rides up over the slope behind you
+function hillCam(c) {
+  const t = terrainAt(camera.position.x, camera.position.z, Math.max(camera.position.y, c.target.y));
+  if (t > -Infinity && camera.position.y < t + 0.6) camera.position.y = t + 0.6;
 }
 
 // ------------------------------------------------------------------ start screen
@@ -606,7 +645,7 @@ async function boot() {
   const keepLight = new THREE.PointLight(0xffffff, 0, 1); keepLight.position.set(0, -50, 0); highway.group.add(keepLight); // keeps the light count constant
   UI.init(game);
   missions = new Missions(UI); game.missions = missions;
-  trip = new Trip(game); G.trip = trip; game.trip = trip;
+  trip = new Trip(game); G.trip = trip; game.trip = trip; game.zones = ZONES;
   player = new Player(playerLook()); G.player = player;
   G.ui = UI;
   fires = new Fires(); game.fires = fires;
@@ -665,7 +704,7 @@ function simulate(dt) {
   const p = player;
   // ---- player
   const inp = G.state === 'play' && !UI.anyOpen() ? readInput() : { x: 0, y: 0 };
-  p.fly = builder.active && builder.fly && !p.drive ? ((keys.Space || hold.fup) ? 1 : 0) - ((keys.ShiftLeft || keys.ShiftRight || hold.fdown) ? 1 : 0) : null;
+  p.fly = builder.active && builder.fly && !p.drive ? (builder.lockMove ? 0 : ((keys.Space || hold.fup) ? 1 : 0) - ((keys.ShiftLeft || keys.ShiftRight || hold.fdown) ? 1 : 0)) : null;
   builder.holdKey = builder.active && !UI.anyOpen() && !!(keys.KeyE || keys.Enter);
   if (p.drive) p.drive.ctl = { x: inp.x, y: inp.y, up: !!(keys.KeyR || hold.up), down: !!(keys.KeyF || hold.down), brake: !!(keys.Space || hold.brake) };
   else p.update(dt, inp, game.cam.yaw, (t) => (t.onDone ? t.onDone(p) : missions.workDone(t, p)));

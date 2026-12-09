@@ -53,6 +53,7 @@ export const Audio = {
       case 'complete': [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.4, 'triangle', 0.1, i * 0.1)); tone(2093, 0.6, 'sine', 0.04, 0.4); break;
       case 'big': [392, 523, 659, 784, 1047, 1319].forEach((f, i) => { tone(f, 0.6, 'triangle', 0.09, i * 0.11); tone(f * 2, 0.4, 'sine', 0.03, i * 0.11); }); break;
       case 'click': tone(1500, 0.04, 'square', 0.03); break;
+      case 'lock': tone(900, 0.05, 'square', 0.035); tone(600, 0.09, 'square', 0.035, 0.06); noise(0.04, 'highpass', 3000, 1, 0.05, 0.05); break;
       case 'deny': tone(220, 0.15, 'square', 0.06); tone(180, 0.2, 'square', 0.06, 0.12); break;
       case 'door': noise(0.8, 'highpass', 2500, 0.5, 0.18 * k, 0, 0.02); tone(120, 0.2, 'sine', 0.15 * k, 0.6); break;
       case 'horn': tone(330, 0.55, 'sawtooth', 0.06 * k); tone(415, 0.55, 'sawtooth', 0.06 * k); break;

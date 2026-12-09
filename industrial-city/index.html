@@ -67,6 +67,7 @@ svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.2;stro
 .toast{padding:10px 16px;border-radius:14px;background:var(--glass2);border:1px solid var(--line);font-size:14px;animation:tin .35s ease-out;text-align:center;box-shadow:0 8px 20px rgba(0,0,0,.35);display:flex;gap:10px;align-items:center}
 .toast.radio{border-color:rgba(255,194,26,.6)}
 .toast.good{border-color:rgba(61,220,132,.6)}
+.toast.warn{border-color:rgba(255,90,70,.75);background:rgba(70,18,14,.88)}
 .toast.out{animation:tout .4s forwards}
 .toast .tag{flex:none;font-size:11px;font-weight:800;padding:2px 7px;border-radius:6px;background:var(--yellow);color:#231a00;white-space:nowrap}
 @keyframes tin{from{opacity:0;transform:translateY(-12px) scale(.96)}}
@@ -254,6 +255,13 @@ svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.2;stro
 #tMove.on{background:linear-gradient(160deg,#4aa8ff,#1b5fd1);color:#fff}
 #tCopy.on{background:linear-gradient(160deg,#2ee6c8,#0f9a86);color:#04231e}
 #tFly.on{background:linear-gradient(160deg,#c39bff,#7a3fe0);color:#fff}
+#tLock.on{background:linear-gradient(160deg,#ff8a7a,#d63a2a);color:#fff}
+#hud.build.lock #joy{pointer-events:none}
+#hud.build.lock #joyBase{display:none}
+#lockTag{display:none;position:absolute;left:max(14px,env(safe-area-inset-left));bottom:max(18px,env(safe-area-inset-bottom));z-index:6;pointer-events:auto;align-items:center;gap:6px;padding:8px 12px;border-radius:12px;background:rgba(214,58,42,.88);color:#fff;font-weight:800;font-size:13px;box-shadow:0 4px 14px rgba(0,0,0,.35)}
+#lockTag .i{width:18px;height:18px}
+#hud.build.lock #lockTag{display:flex}
+#hud.build #joy{width:38vw;height:46vh}
 #bSize{margin-top:8px;display:flex;flex-direction:column;gap:5px}
 .bcolor{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;padding:10px 12px;border-radius:14px;background:rgba(255,255,255,.05);border:1px solid var(--line)}
 .bcolor>b{flex-basis:100%;font-size:13.5px}
@@ -350,6 +358,7 @@ svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.2;stro
  <symbol id="i-brush" viewBox="0 0 24 24"><path d="M4 4h12v5H4zM16 6.5h3v6h-8v3"/><path d="M10 15.5h2v5h-2z"/></symbol>
  <symbol id="i-copy" viewBox="0 0 24 24"><path d="M8 8h12v12H8z"/><path d="M16 8V4H4v12h4"/></symbol>
  <symbol id="i-fly" viewBox="0 0 24 24"><path d="M2 13c4-1 7-4 10-9 3 5 6 8 10 9"/><path d="M6 12.5c1.5 3 3.5 5 6 6.5 2.5-1.5 4.5-3.5 6-6.5"/><path d="M12 19v2"/></symbol>
+ <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/><circle cx="12" cy="16" r="1.3"/></symbol>
  <symbol id="i-grid" viewBox="0 0 24 24"><path d="M12 3v4M12 17v4M3 12h4M17 12h4"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/></symbol>
  <symbol id="i-down" viewBox="0 0 24 24"><path d="M12 4v15M6 13l6 6 6-6"/></symbol>
  <symbol id="i-helmet" viewBox="0 0 24 24"><path d="M3 17h18M5 17a7 7 0 0 1 14 0M12 6v5M9 7l1 4M15 7l-1 4"/></symbol>
@@ -360,6 +369,7 @@ svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.2;stro
 
 <div id="hud" class="hidden">
   <div id="joy"><div id="joyBase" class="hidden"><div id="joyKnob"></div></div></div>
+  <button id="lockTag" title="باز کردن قفل حرکت"><svg class="i"><use href="#i-lock"/></svg><span>حرکت قفل است · برای باز کردن بزن</span></button>
   <div id="topR">
     <div id="topRow"><div class="money panel" id="money"><span class="coin">$</span><span id="moneyV">۰</span></div>
     <div class="rank panel" id="rank"><b id="rkN">★ کارآموز</b><div class="bar"><i id="rkBar"></i></div></div>
@@ -386,6 +396,7 @@ svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.2;stro
         <button id="tCopy" title="کپی (C)"><svg class="i"><use href="#i-copy"/></svg><span>کپی</span></button>
         <button id="tFly" title="پرواز (V)"><svg class="i"><use href="#i-fly"/></svg><span>پرواز</span></button>
         <button id="tFree" title="ساخت آزاد بدون شبکه (L)"><svg class="i"><use href="#i-grid"/></svg><span>آزاد</span></button>
+        <button id="tLock" title="قفل حرکت (K): دسته حرکت خاموش می‌شود"><svg class="i"><use href="#i-lock"/></svg><span>قفل</span></button>
       </div>
       <div id="bSize" class="hidden">
         <div class="szr" data-a="0"><span>پهنا</span><button class="szm" aria-label="کمتر">−</button><input type="number" inputmode="decimal" step="0.05" min="0.05" max="50"><button class="szp" aria-label="بیشتر">+</button></div>

@@ -2,6 +2,7 @@ import { THREE, G, rand, randi, pick, PI, clamp, damp, dampAngle, angDiff, smoot
 import { M, paint } from './materials.js';
 import { box, cyl, cone, pipe, pipeLine, railing, stairs, crate, pallet, barrel, container, addGlow, colBox, colCyl, GEO } from './build.js';
 import { ownMat, road, pave, signBoard, tunnel, facadeBuilding } from './zonekit.js';
+import { signTexture } from './textures.js';
 import { Kit, truckCabKit } from './kit.js';
 import { Humanoid, randomLook, carryItemMesh } from './character.js';
 import { staticSteer, aheadOf, someoneAhead, Route } from './cars.js';
@@ -121,7 +122,7 @@ export function industryWings(K) {
 // =============================================================================================
 const RZ = -18, SZ = -24.5;            // main track, siding
 const HEAD_STOP = -88, TUN_X = -206, AWAY = TUN_X - 48;   // where the engine stops, the tunnel portal, where it waits
-const LOCO_L = 16, WAG_L = 13.5, NW = 4, PLAT_Y = 0.38, PLAT_Z = -16.35;
+const LOCO_L = 16, WAG_L = 13.5, NW = 4, NF = 3, PLAT_Y = 0.38, PLAT_Z = -16.35;   // four cars: three box wagons and a passenger coach
 function railway(K) {
   const B = K.B, b = K.bounds;
   // ballast, sleepers and rails: in the yard and out to the tunnel
@@ -166,6 +167,25 @@ function railway(K) {
   box(B, M.darkSteel, 2.2, 0.12, 1.0, -120, 2.6, 4.0);
   box(B, M.concrete, 2.0, 0.16, 1.0, -120, 0, 4.0, 0, { cast: false });
   signBoard(K, ['ورود فقط کارکنان'], -120, 3.6, 0, 1.6, 0.4, { bg: '#2d3a48', y: 2.85 });
+  // the passenger stop at the west end of the platform: boarding marks at the coach doors, a sign,
+  // benches and a departures board
+  for (const x of [HEAD_STOP - LOCO_L - NF * WAG_L - WAG_L / 2 + 4.15, HEAD_STOP - LOCO_L - NF * WAG_L - WAG_L / 2 - 4.15]) {
+    box(B, paint(0xffd21a, 0.5, 0.1), 1.6, 0.012, 0.9, x, PLAT_Y, PLAT_Z + 0.75, 0, { cast: false });
+    for (let k = 0; k < 3; k++) box(B, M.white, 0.12, 0.014, 0.5, x - 0.4 + k * 0.4, PLAT_Y, PLAT_Z + 0.75, 0, { cast: false });
+  }
+  signBoard(K, ['سکوی مسافری', 'سوار شدن به قطار'], -151.3, -9.56, PI, 3.6, 1.1, { bg: '#1d4ea8', y: 3.2, wall: true });
+  for (const bx of [-158.5, -144.6]) {
+    box(B, M.wood, 2.0, 0.07, 0.45, bx, PLAT_Y + 0.45, -10.3);
+    box(B, M.wood, 2.0, 0.4, 0.06, bx, PLAT_Y + 0.55, -10.05, 0, { cast: false });
+    for (const e of [-0.85, 0.85]) box(B, M.darkSteel, 0.06, 0.45, 0.4, bx + e, PLAT_Y, -10.3);
+    colBox(bx, -10.25, 1.0, 0.25, PLAT_Y, PLAT_Y + 0.5);
+  }
+  {
+    const t = signTexture(['حرکت بعدی قطار', 'مقصد: شهر · سکوی ۱'], { bg: '#101418', fg: '#ffb020', w: 512, h: 160 });
+    const mat = ownMat(new THREE.MeshStandardMaterial({ map: t, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 0.55, roughness: 0.5 }), true);
+    K.mesh(new THREE.PlaneGeometry(2.4, 0.75), mat, -151.3, 5.0, -9.55, 0, PI, 0, false);
+    pipe(B, M.darkSteel, -151.3, 5.4, -9.6, -151.3, 6.1, -9.6, 0.04, 6);
+  }
   // a siding with parked tank wagons and a flat wagon with containers
   for (let i = 0; i < 3; i++) tankWagon(K, -160 + i * 14.5, SZ);
   flatWagon(K, -116, SZ);
@@ -245,7 +265,7 @@ class FreightTrain {
     kit.box(dark, 0.6, 0.4, 0.4, -LOCO_L + 0.1, 1.05, 0);
     // ---- wagons
     const wb = paint(0x8a3a25, 0.75, 0.25), wr = paint(0x6a2a1a, 0.8, 0.3);
-    for (let i = 0; i < NW; i++) {
+    for (let i = 0; i < NF; i++) {
       const x0 = -LOCO_L - i * WAG_L, cx = x0 - WAG_L / 2;
       kit.box(dark, WAG_L - 0.8, 0.4, 2.7, cx, 1.1, 0);
       const L = WAG_L - 1.0, seg = (L - 2.8) / 2;
@@ -263,6 +283,7 @@ class FreightTrain {
       kit.box(dark, 0.9, 0.3, 0.3, x0 - 0.1, 1.05, 0);
       this.wagons.push(new Wagon(this, i));
     }
+    this.coach(kit, wb);
     kit.toGroup(g);
     // sliding doors and the crates you can see inside
     this.doors = this.wagons.map((w, i) => { const d = new THREE.Mesh(GEO.box, wr); d.scale.set(2.9, 2.6, 0.08); d.position.set(-LOCO_L - WAG_L * (i + 0.5), 2.65, 1.5); d.userData.x0 = d.position.x; d.castShadow = true; g.add(d); return d; });
@@ -277,13 +298,164 @@ class FreightTrain {
     // driver in the cab
     this.driver = new Humanoid(Object.assign(randomLook(), { helmet: '#f4f4f0' })); this.driver.root.position.set(-1.6, 1.4, -0.55); this.driver.root.rotation.y = PI / 2; g.add(this.driver.root);
     // colliders (one per vehicle, moving with the train)
-    this.cols = [{ lx: -LOCO_L / 2, hx: LOCO_L / 2 - 0.1, y1: 4.8 }, ...this.wagons.map((w, i) => ({ lx: -LOCO_L - WAG_L * (i + 0.5), hx: WAG_L / 2 - 0.45, y1: 4.25 }))]
+    this.cols = [{ lx: -LOCO_L / 2, hx: LOCO_L / 2 - 0.1, y1: 4.8 }, ...this.wagons.map((w, i) => ({ lx: -LOCO_L - WAG_L * (i + 0.5), hx: WAG_L / 2 - 0.45, y1: 4.25 })), { lx: this.cx, hx: WAG_L / 2 - 0.45, y1: 4.4 }]
       .map((c) => { const k = colBox(0, RZ, c.hx, 1.47, 0.3, c.y1); k.dyn = true; k.lx = c.lx; return k; });
-    this.head = AWAY; this.v = 0; this.state = 'away'; this.t = rand(6, 14); this.open = false; this.doorK = 0;
+    this.head = AWAY; this.v = 0; this.state = 'away'; this.t = rand(6, 14); this.open = false; this.doorK = 0; this.cDoorK = 0; this.departT = null; this.hold = 0;
+    this.boarding(K);
     this.load();
     g.position.set(this.head, 0.34, RZ);
     this.place();
     K.anim.push((dt, t) => this.update(dt, t));
+  }
+  // ---- the passenger coach at the back: two sliding doors on the platform side, seats in bays
+  // facing each other, luggage racks and ceiling lights. The roof (and ceiling) come off for the
+  // camera while you ride.
+  coach(kit) {
+    const cx = this.cx = -LOCO_L - NF * WAG_L - WAG_L / 2, L = WAG_L - 1.0, H0 = 1.4, H1 = 3.95, dark = M.darkSteel;
+    const cream = paint(0xece6d4, 0.5, 0.12), blue = paint(0x1d4f9c, 0.42, 0.3);
+    const seatM = paint(0x2b5bb0, 0.85, 0.02), seatB = paint(0x22489a, 0.85, 0.02), floorM = paint(0x5d6166, 0.9, 0.05);
+    const x0 = cx - L / 2, x1 = cx + L / 2, DW = 1.3, ZW = 1.43;
+    this.H0 = H0;
+    kit.box(dark, WAG_L - 0.8, 0.4, 2.7, cx, 1.1, 0);
+    kit.box(floorM, L, 0.1, 2.86, cx, H0 - 0.05, 0);
+    kit.box(paint(0x3a3d42, 0.9, 0.05), 0.5, 0.012, 2.6, cx, H0 + 0.006, 0, 0, 0, 0, false);
+    this.cDoors = [cx + 4.15, cx - 4.15];
+    const band = (za, xa, xb) => {
+      const w = xb - xa, m = (xa + xb) / 2; if (w < 0.05) return;
+      kit.box(cream, w, 0.9, 0.08, m, H0 + 0.45, za);
+      kit.box(cream, w, 0.6, 0.08, m, H1 - 0.3, za);
+      kit.box(blue, w + 0.01, 0.18, 0.1, m, H0 + 0.8, za);
+      kit.box(blue, w + 0.01, 0.06, 0.1, m, H1 - 0.62, za);
+      kit.box(M.carGlass, w, 1.05, 0.03, m, H0 + 1.42, za, 0, 0, 0, false);
+      for (let x = xa + 0.06; x < xb; x += 1.7) kit.box(cream, 0.12, 1.05, 0.09, x, H0 + 1.42, za);
+      kit.box(cream, 0.12, 1.05, 0.09, xb - 0.06, H0 + 1.42, za);
+    };
+    band(-ZW, x0, x1);
+    const [d1, d2] = this.cDoors;
+    band(ZW, x0, d2 - DW / 2); band(ZW, d2 + DW / 2, d1 - DW / 2); band(ZW, d1 + DW / 2, x1);
+    for (const d of this.cDoors) {
+      kit.box(cream, DW + 0.02, H1 - 3.55, 0.08, d, (3.55 + H1) / 2, ZW);
+      for (const e of [-1, 1]) kit.box(blue, 0.08, 2.2, 0.12, d + e * (DW / 2 + 0.04), H0 + 1.1, ZW);
+      // fold-out steps down to the low platform
+      kit.box(M.plate, DW - 0.1, 0.05, 0.34, d, 0.98, ZW + 0.12); kit.box(M.plate, DW - 0.1, 0.05, 0.3, d, 0.55, ZW + 0.2);
+      for (const e of [-1, 1]) kit.box(dark, 0.04, 0.9, 0.3, d + e * (DW / 2 - 0.07), 0.78, ZW + 0.16);
+      for (const e of [-1, 1]) kit.rod(M.chrome, d + e * (DW / 2 + 0.12), H0 + 0.2, ZW + 0.1, d + e * (DW / 2 + 0.12), H0 + 1.6, ZW + 0.1, 0.022, 6);
+    }
+    for (const e of [-1, 1]) {
+      const xe = e > 0 ? x1 - 0.04 : x0 + 0.04;
+      kit.box(cream, 0.08, H1 - H0, 2.9, xe, (H0 + H1) / 2, 0);
+      kit.box(dark, 0.1, 2.0, 0.9, xe + e * 0.03, H0 + 1.0, 0);   // gangway door
+      kit.box(paint(0x222428, 0.95, 0), 0.5, 2.3, 1.3, xe + e * 0.3, H0 + 1.15, 0);   // bellows
+    }
+    // seats: bays of four between the doors, a row at each end; luggage racks over the windows
+    this.seats = [];
+    const seat = (sx, f) => {
+      for (const sz of [-0.82, 0.82]) {
+        kit.box(dark, 0.42, 0.36, 0.8, sx, H0 + 0.18, sz);
+        kit.box(seatM, 0.5, 0.12, 0.96, sx, H0 + 0.41, sz);
+        kit.box(seatB, 0.1, 0.78, 0.96, sx - f * 0.27, H0 + 0.86, sz, 0, 0, f * 0.1);
+        kit.box(paint(0xf2f2ee, 0.6, 0.02), 0.11, 0.18, 0.5, sx - f * 0.3, H0 + 1.2, sz, 0, 0, f * 0.1, false);
+        for (const k of [-0.24, 0.24]) this.seats.push({ x: sx + f * 0.42, z: sz + k, yaw: f > 0 ? PI / 2 : -PI / 2, sx, taken: false });
+      }
+    };
+    seat(cx - 2.6, 1); seat(cx - 0.85, -1); seat(cx + 0.85, 1); seat(cx + 2.6, -1);
+    seat(x0 + 0.5, 1); seat(x1 - 0.5, -1);
+    for (const bx of [cx - 1.72, cx + 1.72]) for (const sz of [-1, 1]) { kit.box(M.wood, 0.62, 0.04, 0.36, bx, H0 + 0.72, sz * 1.2); kit.box(dark, 0.05, 0.3, 0.05, bx, H0 + 0.55, sz * 1.36); }
+    for (const sz of [-1, 1]) { kit.box(M.chrome, L - 0.4, 0.03, 0.34, cx, H1 - 0.5, sz * 1.18); kit.rod(M.chrome, x0 + 0.2, H1 - 0.46, sz * 1.02, x1 - 0.2, H1 - 0.46, sz * 1.02, 0.015, 6); }
+    bogie(kit, cx + WAG_L / 2 - 2.0); bogie(kit, cx - WAG_L / 2 + 2.0);
+    kit.box(dark, 0.9, 0.3, 0.3, cx + WAG_L / 2 - 0.1, 1.05, 0);
+    // roof and ceiling: their own mesh, hidden while you are aboard
+    const rk = new Kit();
+    rk.box(paint(0xdcd8cc, 0.7, 0.02), L - 0.1, 0.03, 2.8, cx, H1 - 0.02, 0, 0, 0, 0, false);
+    rk.box(M.lamp, L - 1.2, 0.03, 0.22, cx, H1 - 0.05, 0, 0, 0, 0, false);
+    rk.box(paint(0xb9bcc0, 0.55, 0.4), L + 0.2, 0.14, 3.0, cx, H1 + 0.07, 0);
+    const roofArc = new THREE.CylinderGeometry(1.0, 1.0, 1, 18, 1, false, -1.0, 2.0); roofArc.rotateZ(PI / 2);
+    rk.put(roofArc, paint(0xb9bcc0, 0.55, 0.4), cx, H1 + 0.02, 0, 0, 0, 0, L + 0.2, 0.32, 1.52);
+    rk.box(paint(0x8f959b, 0.5, 0.5), 3.2, 0.36, 1.5, cx, H1 + 0.42, 0);
+    for (const k of [-1, 1]) rk.cyl(M.darkSteel, 0.32, 0.06, cx + k * 0.8, H1 + 0.62, 0, 0, 0, 0, 12);
+    this.roofG = new THREE.Group(); rk.toGroup(this.roofG); this.g.add(this.roofG);
+    // sliding doors (outside the body, they slide back along it)
+    const dm = paint(0x1d4f9c, 0.42, 0.3);
+    this.cDoorM = this.cDoors.map((d) => {
+      const m = new THREE.Group(); m.position.set(d, 0, ZW + 0.07); this.g.add(m);
+      const k2 = new Kit();
+      k2.box(dm, DW, 2.25, 0.05, 0, H0 + 1.12, 0); k2.box(M.carGlass, 0.9, 0.8, 0.02, 0, H0 + 1.6, 0.02, 0, 0, 0, false);
+      k2.box(M.hazard, DW, 0.06, 0.06, 0, H0 + 0.05, 0.02); k2.toGroup(m);
+      m.userData.x0 = d; return m;
+    });
+    // a few passengers already aboard
+    const n = G.quality === 'low' ? 1 : 3;
+    this.riders = [];
+    for (let i = 0; i < n; i++) {
+      const st = this.seats[[2, 9, 17, 22][i]]; st.taken = true;
+      const h = new Humanoid(randomLook()); h.root.position.set(st.x, H0, st.z); h.root.rotation.y = st.yaw; this.g.add(h.root);
+      this.riders.push({ h, ph: rand(0, 6) });
+    }
+  }
+  // boarding: from the platform at either coach door while the train stands at it
+  boarding(K) {
+    this.doorUses = this.cDoors.map((d, k) => {
+      const u = { x: 0, z: PLAT_Z + 0.9, y: PLAT_Y, r: 2.0, label: (p) => (this.standing() && !this.rider ? 'سوار قطار مسافری شدن' : null), go: (p) => this.board(p, k) };
+      K.uses.push(u); return u;
+    });
+    // the camera looks in through the open roof while you ride
+    K.camInside = ((f) => (p) => { const on = !!(p.perch && p.perch.train === this); this.roofG.visible = !on; return on || (f ? f(p) : false); })(K.camInside);
+  }
+  standing() { return (this.state === 'unload' || (this.state === 'doors' && this.cDoorK > 0.6)) && this.head === HEAD_STOP; }
+  dest() {
+    const zs = G.game.zones, nd = G.save.nextDest;
+    if (nd != null && nd !== G.zoneIndex && zs[nd]) return nd;
+    const city = zs.findIndex((z) => z.id === 'city');
+    return city >= 0 ? city : (G.zoneIndex + 1) % zs.length;
+  }
+  board(p, k) {
+    const ui = G.ui;
+    if (p.carry.n > 0) { ui.toast('با بار در دست نمی‌شود سوار قطار شد. اول بار را بگذار.', '', null, 3000); Audio.play('deny'); return; }
+    if (!this.standing()) return;
+    const d = this.cDoors[k];
+    let best = null, bd = 1e9;
+    for (const st of this.seats) { if (st.taken) continue; const q = Math.abs(st.x - d) + Math.abs(st.z) * 0.3; if (q < bd) { bd = q; best = st; } }
+    if (!best) { ui.toast('همه صندلی‌های قطار پر است!', '', null, 2500); return; }
+    p.cancelWork(); p.emote = null; p.vel.set(0, 0, 0);
+    best.taken = true; this.seat = best; this.rider = p; this.door = k;
+    p.perch = { x: 0, y: 0, z: 0, yaw: best.yaw, train: this, lock: false, out: { x: 0, y: PLAT_Y, z: PLAT_Z + 1.2, yaw: 0 }, onLeave: () => this.leave() };
+    this.follow();
+    if (this.state === 'unload') this.departT = 12;
+    this.destI = this.dest();
+    Audio.play('sit', 0.7); Audio.play('radio');
+    ui.toast('سوار قطار شدی! ۱۲ ثانیه دیگر به سمت «' + G.game.zones[this.destI].name + '» حرکت می‌کند. برای پیاده شدن دکمهٔ «پیاده شدن از قطار» را بزن.', 'good', 'قطار', 6000);
+  }
+  leave() { if (this.seat) this.seat.taken = false; this.seat = null; this.rider = null; this.departT = null; }
+  // the player's seat, in the world, as the train moves
+  follow() {
+    const P = this.rider && this.rider.perch;
+    if (!P || P.train !== this) { if (this.rider) this.leave(); return; }
+    const st = this.seat, g = this.g;
+    P.x = g.position.x + st.x; P.y = g.position.y + this.H0; P.z = g.position.z + st.z; P.yaw = st.yaw;
+    P.lock = !this.standing();
+    this.rider.pos.set(P.x, P.y, P.z); this.rider.root.position.copy(this.rider.pos);
+    const d = this.cDoors[this.door];
+    P.out.x = g.position.x + d; P.out.z = PLAT_Z + 1.2;
+  }
+  // the near part of the call button: is (x, z) at the station or by the train?
+  near(q) {
+    if (this.rider) return true;
+    if (q.x > -180 && q.x < -78 && q.z > -32 && q.z < -2) return true;
+    return this.state !== 'away' && q.x < this.head + 8 && q.x > this.head - LOCO_L - NW * WAG_L - 8 && Math.abs(q.z - RZ) < 12;
+  }
+  // the call button by the train: one that is away comes now, one leaving comes back, one standing waits
+  recall() {
+    const say = (t, k = 'radio') => { Audio.play('radio'); G.ui.toast(t, k, 'بی‌سیم قطار', 4200); };
+    switch (this.state) {
+      case 'away': this.t = 0; say('قطار از تونل بیرون می‌آید؛ چند لحظه دیگر به سکوی ایستگاه راه‌آهن می‌رسد.', 'good'); return;
+      case 'in': say('قطار دارد به سکو می‌رسد. کنار سکو منتظر باش.'); return;
+      case 'doors': case 'unload': this.t = 0; this.hold = 120; say('قطار در ایستگاه منتظرت می‌ماند. از در واگن مسافری سوار شو!', 'good'); return;
+      case 'close': if (this.rider) return; this.state = 'doors'; this.hold = 120; say('راننده درهای قطار را دوباره باز کرد. زود سوار شو!', 'good'); return;
+      case 'out':
+        if (this.rider) { say('داری با قطار می‌روی!'); return; }
+        this.state = 'in'; this.hold = 120; Audio.near('horn', this.head, RZ, 140);
+        say('راننده قطار صدایت را شنید و دارد به سکو برمی‌گردد.', 'good'); return;
+    }
   }
   load() { for (const w of this.wagons) w.n = w.cap; this.sync(); }
   sync() { this.wagons.forEach((w, i) => { this.stock[i].count = w.n; }); }
@@ -315,20 +487,34 @@ class FreightTrain {
         break;
       }
       case 'doors': this.doorK = Math.min(1, this.doorK + dt / 2.5); if (this.doorK >= 1) { this.open = true; this.state = 'unload'; this.t = 0; } break;
-      case 'unload': // waits until it is empty, or 4 minutes; never shuts on someone carrying from it
-        this.t += dt;
-        if ((this.left === 0 && this.t > 6) || this.t > 240) { this.open = false; this.state = 'close'; Audio.near('hydraulic', this.head - 40, RZ, 50); }
+      case 'unload': { // waits until it is empty, or 4 minutes (longer when called); with a passenger aboard it leaves soon
+        this.t += dt; this.hold = Math.max(0, this.hold - dt);
+        const go = this.rider ? (this.departT != null && (this.departT -= dt) <= 0) : this.hold <= 0 && ((this.left === 0 && this.t > 6) || this.t > 240);
+        if (go) { this.open = false; this.state = 'close'; Audio.near('hydraulic', this.head - 40, RZ, 50); if (this.rider) { Audio.play('horn'); G.ui.toast('درها بسته شد؛ قطار حرکت می‌کند...', 'radio', 'قطار', 3000); } }
         break;
+      }
       case 'close': this.doorK = Math.max(0, this.doorK - dt / 2.5); if (this.doorK <= 0) { this.state = 'out'; this.t = 0; Audio.near('horn', this.head, RZ, 120); } break;
       case 'out': { // back into the tunnel
         let want = this.blocked(-1) ? 0 : 7;
         this.v = want < this.v ? Math.max(want, this.v - 3 * dt) : Math.min(want, this.v + 0.6 * dt);
         this.head -= this.v * dt;
         if (this.head <= AWAY) { this.head = AWAY; this.v = 0; this.state = 'away'; this.t = rand(40, 70); }
+        // a passenger aboard: once the coach is in the tunnel the trip goes on to the destination
+        if (this.rider && !this.gone && this.head + this.cx < TUN_X - 12) {
+          this.gone = true;
+          const di = this.destI != null ? this.destI : this.dest();
+          G.game.rideTo(di, 'با قطار به «' + G.game.zones[di].name + '» رسیدی. سفر خوبی بود!');
+        }
         break;
       }
     }
     this.place();
+    this.follow();
+    this.cDoorK = this.doorK;
+    for (const m of this.cDoorM) m.position.x = m.userData.x0 + smooth(this.cDoorK) * 1.3;
+    for (const r of this.riders) r.h.update(dt, { sit: 1, grounded: true, lookYaw: Math.sin(t * 0.25 + r.ph) * 0.6 });
+    if (this.rider) { const P = this.rider.perch; if (P) this.rider.sway = Math.sin(t * 7.3) * this.v * 0.004; }
+    for (const u of this.doorUses) u.x = this.head + this.cDoors[this.doorUses.indexOf(u)];
     // wheels turn, doors slide, the engine idles
     for (const d of this.doors) { d.position.x = d.userData.x0 + this.doorK * 2.85; d.position.z = 1.5 + Math.min(1, this.doorK * 6) * 0.06; }
     this.driver.update(dt, { sit: 1, drive: true, grounded: true, lookYaw: Math.sin(t * 0.3) * 0.5 });
