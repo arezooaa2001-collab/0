@@ -259,6 +259,11 @@ export const UI = {
     for (const r of K.mapPaint) if (r.t === 'shop' || r.t === 'home') { x.fillStyle = r.t === 'home' ? '#3ddc84' : '#ff5fa2'; x.fillRect(r.x0, r.z0, r.x1 - r.x0, r.z1 - r.z0); }
     x.strokeStyle = 'rgba(255,194,26,.5)'; x.lineWidth = 0.6; x.strokeRect(b.x0, -70, b.x1 - b.x0, b.z1 + 70);
     this.mapCanvas = c; this.mapRect = [mx0, mz0, mw, mh];
+    // the road corridors out to the tunnels lie outside that picture: drawn as plain shapes
+    const out = this.mapOut = [];
+    for (const r of K.corridors || []) out.push([r[0], r[1], r[2], r[3], '#26303a']);
+    for (const r of K.mapPaint) if (r.t === 'road' && (r.x0 < mx0 || r.x1 > mx0 + mw || r.z1 > mz0 + mh)) out.push([r.x0, r.z0, r.x1, r.z1, '#1b2026']);
+    for (const r of K.tunnels || []) out.push([r[0], r[1], r[2], r[3], '#06080a']);
   },
   drawMap(player, camYaw, missions, npcs, veh) {
     const ctx = this.mctx, W = 300, k = W / 80;
@@ -269,6 +274,7 @@ export const UI = {
     ctx.fillStyle = '#141a20'; ctx.fillRect(0, 0, W, W);
     const a = c * k, b = s * k, cc = -s * k, d = c * k;
     ctx.setTransform(a, b, cc, d, W / 2 - (a * px + cc * pz), W / 2 - (b * px + d * pz));
+    for (const o of this.mapOut || []) { ctx.fillStyle = o[4]; ctx.fillRect(o[0], o[1], o[2] - o[0], o[3] - o[1]); }
     if (this.mapCanvas) { const r = this.mapRect; ctx.drawImage(this.mapCanvas, r[0], r[1], r[2], r[3]); }
     const dot = (x, z, r, col) => { ctx.fillStyle = col; ctx.beginPath(); ctx.arc(x, z, r, 0, 7); ctx.fill(); };
     for (const n of npcs) if (!n.seated && !n.seq) dot(n.pos.x, n.pos.z, 0.9, '#e8edf2');
@@ -298,10 +304,10 @@ export const UI = {
     ctx.fillStyle = '#ffc21a'; ctx.font = '900 16px Vazirmatn, sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('ش', nx, ny + 1);
   },
   // ------------------------------------------------------------ vehicle + travel
-  vehPrompt(title, text, canDecline = true) {
+  vehPrompt(title, text, canDecline = true, mini = false) {
     const e = this.el;
     if (!title) { e.vp.classList.add('hidden'); return; }
-    e.vp.classList.remove('hidden');
+    e.vp.classList.remove('hidden'); e.vp.classList.toggle('mini', !!mini);
     if (e.vpTitle.textContent !== title) e.vpTitle.textContent = title;
     if (e.vpText.textContent !== text) e.vpText.textContent = text;
     $('vpDecline').classList.toggle('hidden', !canDecline);

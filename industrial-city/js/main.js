@@ -4,7 +4,9 @@ import { initMaterials } from './materials.js';
 import { Environment } from './env.js';
 import { initFX, FX, fxScale, updateEmitters } from './particles.js';
 import { Audio } from './audio.js';
-import { ZONES, buildZone } from './zones.js';
+import { ZONES, buildZone, zoneLink } from './zones.js';
+import { TUNNEL_X, NORTH_TUNNEL_Z, ROAD_Z, LANE_Z } from './zonekit.js';
+import { PlayerCar, PlayerForklift } from './drive.js';
 import { NavGrid } from './nav.js';
 import { Player } from './player.js';
 import { Worker } from './npc.js';
@@ -171,7 +173,9 @@ function keepInside(dt) {
   const K = G.zone, p = player;
   if (!K || !K.bounds || !K.group.visible || game.riding || game.rescuing || p.noBound || p.seated || p.seq || trip.state === 'travel' || trip.state === 'travelFade') { outT = 0; return; }
   const b = K.bounds, q = p.pos;
-  const out = q.x < b.x0 - 1.5 || q.x > b.x1 + 1.5 || q.z > b.z1 + 1.5 || q.z < b.z0 - 1.5 || q.y < -8;
+  // the road corridors out to the tunnels count as inside
+  const inCorr = (K.corridors || []).some((r) => q.x > r[0] && q.x < r[2] && q.z > r[1] && q.z < r[3]);
+  const out = (!inCorr && (q.x < b.x0 - 1.5 || q.x > b.x1 + 1.5 || q.z > b.z1 + 1.5 || q.z < b.z0 - 1.5)) || q.y < -8;
   if (!out) { outT = 0; return; }
   if ((outT += dt) < 0.6) return;
   outT = 0; game.rescuing = true;
@@ -183,6 +187,50 @@ function keepInside(dt) {
     game.fade(false);
   });
 }
+
+// walking or driving deep into a tunnel takes the player, and the car or forklift they drive, to
+// the zone the tunnel leads to: they come out of the matching tunnel there, still moving
+const ARRIVE = {
+  w: { x: -TUNNEL_X - 3, z: LANE_Z, yaw: PI / 2 },
+  e: { x: TUNNEL_X + 3, z: 2 * ROAD_Z - LANE_Z, yaw: -PI / 2 },
+  n: { x: -2.2, z: NORTH_TUNNEL_Z + 3, yaw: PI },
+};
+const TUNNEL_IN = 9;
+function tunnels() {
+  const K = G.zone, p = player;
+  if (!K || !K.links || !K.group.visible || G.state !== 'play' || game.riding || game.rescuing || p.seated || p.seq || trip.state === 'travel' || trip.state === 'travelFade') return;
+  const q = p.drive ? p.drive.g.position : p.pos;
+  let dir = null;
+  if (Math.abs(q.z - ROAD_Z) < 8) { if (q.x < -TUNNEL_X - TUNNEL_IN) dir = 'w'; else if (q.x > TUNNEL_X + TUNNEL_IN) dir = 'e'; }
+  else if (K.northGate && Math.abs(q.x) < 8 && q.z > NORTH_TUNNEL_Z + TUNNEL_IN) dir = 'n';
+  if (dir && K.links[dir]) game.throughTunnel(dir);
+}
+game.throughTunnel = (dir) => {
+  const link = zoneLink(G.zoneIndex, dir);
+  if (!link || game.riding) return;
+  game.riding = true;
+  const d = player.drive;
+  const veh = d ? { kind: d.kind, color: d.color, speed: clamp(d.speed, 0, 11) } : null;
+  UI.toast('داری از تونل به «' + link.name + '» می‌روی...', 'radio', 'تونل', 2200);
+  game.fade(true, () => {
+    if (trip.veh && !trip.withPlayer && !player.seated && !player.seq) trip.finish();
+    player.carry.n = 0; player.hum.setCarry(null, 0); player.cancelWork();
+    player.noBound = false; player.vel.set(0, 0, 0);
+    game.leaveZone(); game.enterZone(link.zone);
+    const a = ARRIVE[link.at];
+    if (veh) {
+      const V = veh.kind === 'fork' ? new PlayerForklift(G.zone, a.x, a.z, a.yaw, veh.color) : new PlayerCar(G.zone, a.x, a.z, a.yaw, veh.color);
+      V.guest = true; V.enter(player); V.speed = veh.speed;
+    } else player.place(a.x, 0, a.z, a.yaw);
+    game.cam.yaw = a.yaw + PI;
+    G.save.stats.trips = (G.save.stats.trips || 0) + 1;
+    game.riding = false;
+    UI.toast('به «' + link.name + '» رسیدی! جاده را بگیر و برو داخل.', 'good', null, 5000);
+    Audio.play('radio');
+    G.saveNow();
+    game.fade(false);
+  });
+};
 
 // ------------------------------------------------------------------ fade
 game.fade = (on, cb) => {
@@ -638,6 +686,7 @@ function simulate(dt) {
   // ---- transport
   trip.update(dt);
   keepInside(dt);
+  tunnels();
   // ---- zone animation and effects
   const K = G.zone;
   if (K && K.group.visible) { for (const f of K.anim) f(dt, G.t); if (K.tick && G.state === 'play') K.tick(dt, p); }

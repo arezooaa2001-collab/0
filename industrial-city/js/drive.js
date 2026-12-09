@@ -133,6 +133,7 @@ class Drivable {
     const s = this.o.seat;
     this.g.add(p.root); p.root.position.set(s.x, s.y, s.z); p.root.rotation.set(0, 0, 0); p.root.scale.setScalar(s.s || 1);
     Audio.play('door', 0.5); Audio.engine(true, 0);
+    G.ui && G.ui.driveHud(true, this.kind);
     this.onEnter && this.onEnter(p);
   }
   // ask to get out: brakes first, then steps out on a free side
@@ -151,6 +152,7 @@ class Drivable {
     p.drive = null; p.root.scale.setScalar(1);
     p.place(spot[0], 0, spot[1], g.rotation.y);
     Audio.engine(false); Audio.play('door', 0.5);
+    G.ui && G.ui.driveHud(false);
     this.onExit && this.onExit(p);
     return true;
   }
@@ -173,7 +175,7 @@ export class PlayerForklift extends Drivable {
   constructor(K, x, z, yaw, color = 0xff8a1f) {
     const F = new Forklift(K, x, z, yaw, color);
     super(K, F.g, { kind: 'fork', name: 'لیفتراک', vmax: 4.4, vrev: 2.6, accel: 2.6, brake: 7, roll: 3, steerMax: 0.75, steerFade: 0.06, wheelbase: 1.4, reach: 2.4, exitX: 1.05, back: 2.3, camDist: 6.4, camH: 2.75, seat: { x: 0, y: 0.64, z: 0.17 } });
-    this.F = F; F.driver.root.visible = false; F.idle = true;
+    this.F = F; this.color = color; F.driver.root.visible = false; F.idle = true;
     for (const c of F.cols) this.own.add(c);
     this.liftSnd = 0;
     this.body = { x: 0, z: -0.2, hx: 0.6, hz: 1.23, y0: 0, y1: 2.4 };
@@ -248,7 +250,7 @@ export class PlayerCar extends Drivable {
     car.group.position.set(x, 0, z); car.group.rotation.y = yaw;
     const info = car.info;
     super(K, car.group, { kind: 'car', name: 'ماشین', vmax: 17, vrev: 5, accel: 6.5, brake: 14, roll: 2.2, steerMax: 0.6, steerFade: 0.09, wheelbase: 2.76, reach: 2.9, exitX: 1.45, back: 3.2, camDist: 7.6, camH: 2.0, seat: { x: info.driver.x, y: info.driver.y, z: info.driver.z, s: info.driver.s } });
-    this.car = car; car.driver.root.visible = false;
+    this.car = car; this.color = color; car.driver.root.visible = false;
     this.cols = placeColliders(info.cols, x, z, yaw, true, 'pcar');
     for (const c of this.cols) this.own.add(c);
     this.o.boxes = [{ x: 0, z: 0, hx: 0.95, hz: 2.28, y0: 0, y1: 1.6 }];

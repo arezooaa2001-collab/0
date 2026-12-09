@@ -184,8 +184,10 @@ export class Trip {
         const boardersDone = !(this.boardQueue || []).some((q) => q.t > 0) && (this.boarders || []).every((w) => w.seated || !w.vehicle);
         if (!this.declined) {
           const inside = this.playerInside, seated = !!p.seated;
+          // far from the stop or at the wheel: a small note at the top instead of the whole card
+          const far = !inside && (!!p.drive || Math.hypot(p.pos.x - v.group.position.x, p.pos.z - v.group.position.z) > 28);
           UI.vehPrompt((v.type === 'bus' ? 'اتوبوس' : 'کامیون') + ' اعزام به «' + ZONES[this.dest].name + '»',
-            seated ? 'روی صندلی نشستی. منتظر بقیه کارگرها...' : inside ? 'نزدیک یک صندلی برو و دکمه «نشستن» را بزن.' : 'برای رفتن، سوار شو و بنشین. حرکت تا ' + faTime(this.boardT) + (this.boarders ? ' · سوار شده: ' + faNum(this.boarders.filter((w) => w.seated).length) + ' کارگر' : ''));
+            far ? 'منتظر توست تا ' + faTime(this.boardT) + ' · ایستگاه کنار جاده' : seated ? 'روی صندلی نشستی. منتظر بقیه کارگرها...' : inside ? 'نزدیک یک صندلی برو و دکمه «نشستن» را بزن.' : 'برای رفتن، سوار شو و بنشین. حرکت تا ' + faTime(this.boardT) + (this.boarders ? ' · سوار شده: ' + faNum(this.boarders.filter((w) => w.seated).length) + ' کارگر' : ''), true, far);
           if (seated && boardersDone) this.boardT = Math.min(this.boardT, 2.5);
           if (this.boardT <= 0) {
             if (seated) this.depart();

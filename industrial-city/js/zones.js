@@ -14,18 +14,31 @@ import { cityBuilding, doorSystem, shopSign, cityLife, playerCity, cityTick, cit
 import { industryWings } from './industry2.js';
 
 export const ZONES = [
-  { id: 'industrial', name: 'صنعت‌شهر مرکزی', short: 'صنعت‌شهر', color: '#ff7a00', desc: 'انبار، کانتینر، کارخانه و کارگاه ساختمانی' },
+  { id: 'industrial', name: 'صنعت‌شهر مرکزی', short: 'صنعت‌شهر', color: '#ff7a00', desc: 'انبار، کانتینر، کارخانه و کارگاه ساختمانی', north: 'city' },
   { id: 'power', name: 'نیروگاه برق', short: 'نیروگاه', color: '#38a3ff', desc: 'برج‌های خنک‌کن، پست برق و مزرعه خورشیدی' },
   { id: 'gas', name: 'پالایشگاه گاز', short: 'پالایشگاه گاز', color: '#3ddc84', desc: 'مخازن کروی، برج تقطیر و مشعل' },
   { id: 'water', name: 'تصفیه‌خانه آب', short: 'تصفیه‌خانه', color: '#38e1ff', desc: 'حوضچه‌های ته‌نشینی، هوادهی و برج آب' },
   { id: 'fuel', name: 'انبار نفت (بنزین و گازوئیل)', short: 'انبار سوخت', color: '#ffc21a', desc: 'مخازن بنزین و گازوئیل، سکوی بارگیری تانکر' },
-  { id: 'city', name: 'شهر', short: 'شهر', color: '#ff5fa2', desc: 'خیابان‌ها، ساختمان‌ها، چراغ‌ها و تاسیسات شهری' },
+  { id: 'city', name: 'شهر', short: 'شهر', color: '#ff5fa2', desc: 'خیابان‌ها، ساختمان‌ها، چراغ‌ها و تاسیسات شهری', north: 'industrial' },
 ];
+
+// where the tunnels lead: the transit road joins the zones in a ring (east tunnel to the next one,
+// west tunnel to the one before), and the north road joins the industrial zone and the city
+export function zoneLink(index, dir) {
+  const n = ZONES.length, def = ZONES[index];
+  let zone = -1;
+  if (dir === 'e') zone = (index + 1) % n;
+  else if (dir === 'w') zone = (index + n - 1) % n;
+  else if (dir === 'n' && def.north) zone = ZONES.findIndex((z) => z.id === def.north);
+  if (zone < 0) return null;
+  return { zone, at: dir === 'e' ? 'w' : dir === 'w' ? 'e' : 'n', name: ZONES[zone].name, short: ZONES[zone].short };
+}
 
 export function buildZone(index) {
   const def = ZONES[index];
   G.colliders.clear(); G.emitters.length = 0;
   const K = new ZoneCtx(def);
+  K.links = { w: zoneLink(index, 'w'), e: zoneLink(index, 'e'), n: zoneLink(index, 'n') };
   ({ industrial, power, gas, water, fuel, city })[def.id](K);
   K.finish();
   // in every zone a pair of surveyors walks the sidewalks with phones, mapping the streets
@@ -660,7 +673,7 @@ function tanker(K, x, z, color, driver = true) {
 // ===================================================== city
 function city(K) {
   const B = K.B;
-  baseZone(K, { title: 'شهر صنعت‌شهر', sub: 'خدمات شهری', ground: M.concrete, backdrop: 'both', signBg: '#7a1f55' });
+  baseZone(K, { title: 'شهر صنعت‌شهر', sub: 'خدمات شهری', ground: M.concrete, backdrop: 'both', signBg: '#7a1f55', northGate: true });
   road(K, -HALF + 2, 8, HALF - 2, 8, 10); road(K, -HALF + 2, 40, HALF - 2, 40, 10);
   raceCar(K, { car: [-2.5, -40, 0], color: 0x1d6fd8, par: 34, gates: [[0, -24], [1, 6], [54, 6], [62, 20], [62, 32], [44, 43], [0, 43], [-44, 43], [-62, 32], [-62, 18], [-50, 6], [-6, 6]] });
   // crosswalks over the avenue and over both streets
