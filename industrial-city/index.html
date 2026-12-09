@@ -196,7 +196,87 @@ svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.2;stro
 @keyframes callP{50%{transform:scale(1.12);box-shadow:0 0 0 6px rgba(255,210,26,.35)}}
 #hud.drive #pad .dbtn{display:grid}
 #hud.drive #pad #flipBtn,#hud.drive #pad #backBtn,#hud.drive #pad #runBtn,#hud.drive #pad #jumpBtn,#hud.drive #pad #emoteBtn,#hud.drive #emotes{display:none}
-#hud.drive:not(.fork) #pad .fbtn{display:none}
+#hud.drive:not(.fork):not(.heli) #pad .fbtn{display:none}
+#flyHud{position:absolute;left:50%;bottom:max(58px,env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;gap:14px;align-items:center;padding:8px 14px;border-radius:14px;direction:rtl;font-size:11px;color:var(--ink);z-index:3}
+#flyHud>div{display:flex;flex-direction:column;align-items:center;min-width:44px;line-height:1.15}
+#flyHud b{font-size:19px;font-weight:800;color:#ffd21a;font-variant-numeric:tabular-nums}
+#flyHud small{opacity:.75}
+#flyHud .fhRot i{display:block;width:70px;height:7px;border-radius:4px;background:rgba(255,255,255,.12);overflow:hidden;margin-top:5px}
+#flyHud .fhRot em{display:block;height:100%;width:0;background:linear-gradient(90deg,#3ddc84,#9dff6a);border-radius:4px}
+#flyHud .fhRot.low em{background:linear-gradient(90deg,#ff9a1a,#ffd21a)}
+.coarse #flyHud,#hud.trav #flyHud{bottom:max(14px,env(safe-area-inset-bottom))}
+@media (max-width:760px){#flyHud{bottom:auto;top:max(64px,env(safe-area-inset-top));gap:9px;padding:6px 10px}#flyHud b{font-size:16px}#flyHud .fhRot i{width:48px}}
+/* jetpack fuel */
+#jetFuel{position:absolute;left:50%;bottom:calc(150px + env(safe-area-inset-bottom));transform:translateX(-50%);display:flex;align-items:center;gap:8px;padding:6px 12px;border-radius:999px;background:rgba(10,14,20,.62);border:1px solid rgba(255,140,40,.45);z-index:3;pointer-events:none}
+#jetFuel svg{width:18px;height:18px;color:#ff9a3a}
+#jetFuel i{display:block;width:120px;height:9px;border-radius:5px;background:rgba(255,255,255,.12);overflow:hidden}
+#jetFuel em{display:block;height:100%;width:100%;border-radius:5px;background:linear-gradient(90deg,#ff3d1a,#ffb21a,#fff1a0);box-shadow:0 0 10px rgba(255,150,40,.8)}
+#jetFuel.low em{animation:pulse .35s infinite}
+/* achievements */
+#achBtn{position:relative}
+#achBtn em{position:absolute;top:5px;left:6px;width:10px;height:10px;border-radius:50%;background:var(--red);box-shadow:0 0 0 2px rgba(0,0,0,.4)}
+#achPop{position:fixed;left:50%;top:max(14px,env(safe-area-inset-top));transform:translate(-50%,-160%);z-index:30;pointer-events:none;transition:transform .55s cubic-bezier(.2,1.5,.4,1)}
+#achPop.on{transform:translate(-50%,0)}
+#achPop .apIn{position:relative;display:flex;align-items:center;gap:12px;padding:10px 18px 10px 14px;border-radius:18px;overflow:hidden;min-width:min(380px,88vw);background:linear-gradient(135deg,#3a2a05,#1d1505 55%,#3a2a05);border:2px solid #ffc21a;box-shadow:0 10px 40px rgba(0,0,0,.5),0 0 30px rgba(255,194,26,.45)}
+#achPop .apIn::after{content:"";position:absolute;inset:0;background:linear-gradient(105deg,transparent 30%,rgba(255,240,180,.55) 48%,transparent 62%);transform:translateX(-120%)}
+#achPop.on .apIn::after{animation:shine 1.4s .35s ease-out}
+@keyframes shine{to{transform:translateX(120%)}}
+#achPop #apI{font-style:normal;font-size:36px;line-height:1;filter:drop-shadow(0 2px 6px rgba(0,0,0,.6));animation:none}
+#achPop.on #apI{animation:apSpin .9s cubic-bezier(.2,1.6,.4,1)}
+@keyframes apSpin{from{transform:scale(.2) rotate(-200deg)}}
+#achPop small{display:block;color:#ffc21a;font-weight:800;font-size:11px;letter-spacing:.5px}
+#achPop b{display:block;font-size:18px;font-weight:900;line-height:1.25}
+#achPop span{display:block;font-size:12px;color:#e8dcc0}
+#achPop #apR{margin-inline-start:auto;font-style:normal;font-weight:900;color:#ffd84a;font-size:18px;white-space:nowrap}
+.achs{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:8px}
+.ach{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:14px;background:rgba(255,255,255,.05);border:1px solid var(--line);opacity:.72}
+.ach i{font-style:normal;font-size:26px;width:36px;text-align:center;filter:grayscale(1)}
+.ach b{display:block;font-size:14px}
+.ach span{display:block;font-size:12px;color:var(--muted)}
+.ach em{margin-inline-start:auto;font-style:normal;font-weight:800;color:var(--yellow);white-space:nowrap;font-size:13px}
+.ach.got{opacity:1;background:linear-gradient(135deg,rgba(255,194,26,.16),rgba(255,122,0,.07));border-color:rgba(255,194,26,.55)}
+.ach.got i{filter:none}
+.ach.got em{color:var(--green);font-size:18px}
+#achCount{font-size:14px;color:var(--yellow);font-weight:800;margin-inline-start:6px}
+/* photo mode */
+body.photo #hud>*:not(#joy){display:none!important}
+body.photo #toasts,body.photo #edge{display:none!important}
+#photo{position:fixed;inset:0;z-index:20;pointer-events:none}
+#photo>*{pointer-events:auto}
+#phFrame{position:absolute;inset:0;pointer-events:none!important;background:var(--tint);mix-blend-mode:var(--blend)}
+#phFrame::before{content:"";position:absolute;inset:0;background:radial-gradient(ellipse at center,transparent 45%,rgba(0,0,0,calc(var(--vig) * 1.1)) 100%)}
+#phFrame.bars::after{content:"";position:absolute;inset:0;background:linear-gradient(#000 0,#000 calc((100% - 100vw / 2.39) / 2),transparent 0,transparent calc(100% - (100% - 100vw / 2.39) / 2),#000 0)}
+#phFrame.grid{background-image:linear-gradient(90deg,transparent calc(33.3% - 1px),rgba(255,255,255,.4) 0,rgba(255,255,255,.4) 33.3%,transparent 0,transparent calc(66.6% - 1px),rgba(255,255,255,.4) 0,rgba(255,255,255,.4) 66.6%,transparent 0),linear-gradient(transparent calc(33.3% - 1px),rgba(255,255,255,.4) 0,rgba(255,255,255,.4) 33.3%,transparent 0,transparent calc(66.6% - 1px),rgba(255,255,255,.4) 0,rgba(255,255,255,.4) 66.6%,transparent 0)}
+#phTop{position:absolute;top:max(10px,env(safe-area-inset-top));left:max(10px,env(safe-area-inset-left));display:flex;align-items:center;gap:10px;padding:4px 6px;border-radius:999px;background:rgba(0,0,0,.45);font-size:12px;color:#ddd;white-space:nowrap;max-width:min(560px,calc(100vw - 20px))}
+#phTop span{overflow:hidden;text-overflow:ellipsis}
+#phTop button{width:38px;height:38px;border-radius:50%;background:rgba(255,255,255,.12);font-size:20px;font-weight:800}
+#phTop #phExit{background:rgba(255,77,77,.85)}
+#phGrid.on{background:var(--orange);color:#1a0e00}
+#phMin.on{background:var(--orange);color:#1a0e00}
+#photo.min #phFilters,#photo.min #phSl,#photo.min .tg{display:none}
+#photo.min #phPanel{width:auto;padding:8px}
+#phPanel{position:absolute;right:max(10px,env(safe-area-inset-right));bottom:calc(10px + env(safe-area-inset-bottom));width:min(560px,calc(100vw - 20px));padding:10px 12px;background:rgba(12,16,22,.72)}
+#phPanel .chips{margin-bottom:8px;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+#phPanel .chips button{white-space:nowrap}
+.phRow{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.phRow+.phRow{margin-top:8px}
+.phRow label{flex:1 1 120px;display:flex;flex-direction:column;font-size:11px;color:var(--muted)}
+.phRow input[type=range]{width:100%;accent-color:var(--orange);height:26px}
+.phRow .tg{padding:7px 11px;border-radius:12px;background:rgba(255,255,255,.08);font-size:12.5px;min-height:40px}
+.phRow .tg.on{background:rgba(255,194,26,.9);color:#1d1400;font-weight:800}
+#phShot{margin-inline-start:auto;width:66px;height:66px;border-radius:50%;background:radial-gradient(circle,#fff 52%,#d9dde3 54%,#fff 58%);box-shadow:0 0 0 4px rgba(255,255,255,.35),0 6px 18px rgba(0,0,0,.5);color:#222;display:grid;place-items:center}
+#phShot svg{width:30px;height:30px;opacity:.35}
+#phShot:active{transform:scale(.92)}
+#phFlash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none!important}
+#phFlash.go{animation:flash .55s ease-out}
+@keyframes flash{0%{opacity:.95}100%{opacity:0}}
+#phPrev{position:absolute;inset:0;display:grid;place-items:center;background:rgba(0,0,0,.55)}
+#phPrev .panel{padding:12px;max-width:min(92vw,900px);text-align:center;animation:pop .45s cubic-bezier(.2,1.5,.4,1)}
+#phPrev img{display:block;max-width:100%;max-height:62vh;border-radius:10px;box-shadow:0 8px 30px rgba(0,0,0,.6);transform:rotate(-1.2deg);border:6px solid #fff}
+#phPrev .acts{display:flex;gap:10px;justify-content:center;margin-top:12px}
+#phPrev .acts button:not(.buy){padding:10px 18px;border-radius:12px;background:rgba(255,255,255,.1);min-height:44px}
+#phPrev p{margin:8px 0 0;font-size:12.5px;color:var(--muted)}
+@media (max-height:520px){#phPanel{width:min(470px,calc(100vw - 230px));padding:8px}.phRow+.phRow{margin-top:4px}#phShot{width:56px;height:56px}#phPrev img{max-height:52vh}}
 .cbtn.dbtn{background:linear-gradient(160deg,#4a5563,#232a33)}
 .cbtn.brk{background:linear-gradient(160deg,#ff5a4f,#b3261e)}
 .cbtn.hrn{background:linear-gradient(160deg,#ffd21a,#d79b00);color:#231a00}
@@ -213,14 +293,14 @@ svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.2;stro
   #mapWrap{width:104px;height:104px}
   .money{font-size:17px}
   #toasts{top:auto;bottom:calc(205px + env(safe-area-inset-bottom));width:min(92vw,420px)}
-  .tools{flex-direction:column}
+  .tools{display:grid;grid-template-columns:repeat(4,auto)}
   #vehPrompt{width:min(92vw,420px);top:auto;bottom:calc(240px + env(safe-area-inset-bottom))}
   #prompt{bottom:calc(230px + env(safe-area-inset-bottom))}
   .cbtn{width:56px;height:56px}.cbtn.big{width:74px;height:74px}
   #side{display:none}
   #keys{display:none}
 }
-@media (max-height:520px){#side,#zoneProg{display:none}#mapWrap{width:96px;height:96px}#mission p{display:none}
+@media (max-height:520px){#emotes{bottom:auto;top:max(104px,env(safe-area-inset-top));right:auto;left:50%;transform:translateX(-50%);flex-wrap:wrap;justify-content:center;width:min(440px,62vw)}#emotes button{min-height:38px;padding:6px 10px}#side,#zoneProg{display:none}#mapWrap{width:96px;height:96px}.tools .tbtn{width:42px;height:42px;border-radius:12px}#mission p{display:none}
   #topR{width:min(260px,calc(100vw - 150px))}#mission{padding:8px 11px}#mission h3{font-size:14px}
   #toasts{top:auto;bottom:max(10px,env(safe-area-inset-bottom));width:min(360px,calc(100vw - 500px));min-width:220px}
   .toast{font-size:12.5px;padding:6px 10px}
@@ -363,6 +443,10 @@ svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.2;stro
  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/><circle cx="12" cy="16" r="1.3"/></symbol>
  <symbol id="i-grid" viewBox="0 0 24 24"><path d="M12 3v4M12 17v4M3 12h4M17 12h4"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/></symbol>
  <symbol id="i-down" viewBox="0 0 24 24"><path d="M12 4v15M6 13l6 6 6-6"/></symbol>
+  <symbol id="i-trophy" viewBox="0 0 24 24"><path d="M7 4h10v5a5 5 0 0 1-10 0zM7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4M12 14v4M8 21h8M9.5 18h5"/></symbol>
+ <symbol id="i-jet" viewBox="0 0 24 24"><rect x="6" y="3" width="4.5" height="13" rx="2"/><rect x="13.5" y="3" width="4.5" height="13" rx="2"/><path d="M10.5 7h3M7.5 18l.8 3M16.5 18l-.8 3"/></symbol>
+ <symbol id="i-paw" viewBox="0 0 24 24"><circle cx="6" cy="10" r="2"/><circle cx="10" cy="6" r="2"/><circle cx="14" cy="6" r="2"/><circle cx="18" cy="10" r="2"/><path d="M12 11c-3 0-6 4-6 7a2.5 2.5 0 0 0 3 2.3c1-.3 2-.6 3-.6s2 .3 3 .6a2.5 2.5 0 0 0 3-2.3c0-3-3-7-6-7z"/></symbol>
+ <symbol id="i-shutter" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.5"/></symbol>
  <symbol id="i-helmet" viewBox="0 0 24 24"><path d="M3 17h18M5 17a7 7 0 0 1 14 0M12 6v5M9 7l1 4M15 7l-1 4"/></symbol>
 </svg>
 
@@ -420,9 +504,13 @@ svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.2;stro
       <button class="tbtn panel" id="setBtn" aria-label="تنظیمات"><svg class="i"><use href="#i-gear"/></svg></button>
       <button class="tbtn panel" id="jobsBtn" aria-label="تابلو کارها" title="تابلو کارها"><svg class="i"><use href="#i-board"/></svg></button>
       <button class="tbtn panel" id="callBtn" aria-label="درخواست ماشین اعزام" title="درخواست ماشین اعزام"><svg class="i"><use href="#i-truck"/></svg></button>
+      <button class="tbtn panel" id="achBtn" aria-label="دستاوردها" title="دستاوردها"><svg class="i"><use href="#i-trophy"/></svg><em id="achDot" class="hidden"></em></button>
+      <button class="tbtn panel" id="camBtn" aria-label="حالت عکاسی" title="حالت عکاسی (P)"><svg class="i"><use href="#i-cam"/></svg></button>
       <button class="tbtn panel" id="buildBtn" aria-label="ساخت و ساز" title="ساخت و ساز (X)"><svg class="i"><use href="#i-hammer"/></svg></button>
     </div>
   </div>
+  <div id="flyHud" class="panel hidden"><div><small>ارتفاع</small><b id="fhAlt">۰</b><small>متر</small></div><div><small>سرعت</small><b id="fhSpd">۰</b><small>کیلومتر</small></div><div><small>اوج</small><b id="fhVs">•</b></div><div class="fhRot"><small>دور پره</small><i><em id="fhRpm"></em></i></div></div>
+  <div id="jetFuel" class="hidden"><svg class="i"><use href="#i-jet"/></svg><i><em id="jfBar"></em></i></div>
   <div id="race" class="panel hidden"><b id="rcT">0:00.0</b><span id="rcC"></span><span id="rcB"></span></div>
   <div id="toasts"></div>
   <div id="vehPrompt" class="panel hidden"><h4 id="vpTitle"></h4><p id="vpText"></p><button id="vpDecline">نمی‌آیم، همین‌جا می‌مانم</button></div>
@@ -430,7 +518,7 @@ svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.2;stro
   <svg id="workRing" class="hidden" viewBox="0 0 100 100"><circle class="bg" cx="50" cy="50" r="40"/><circle class="fg" id="ringFg" cx="50" cy="50" r="40" stroke-dasharray="251.3" stroke-dashoffset="251.3"/><text x="50" y="50" id="ringT">۰٪</text></svg>
   <div id="edge" class="hidden"><div class="ar"></div></div>
   <div id="edgeD" class="hidden"></div>
-  <div id="emotes" class="panel hidden"><button data-emote="wave">دست تکان دادن</button><button data-emote="dance">رقص</button><button data-emote="cheer">هورا</button></div>
+  <div id="emotes" class="panel hidden"><button data-emote="wave">دست تکان دادن</button><button data-emote="dance">رقص</button><button data-emote="cheer">هورا</button><button data-emote="fetch" class="dogE hidden">🎾 توپ برای پاپی</button><button data-emote="dogcall" class="dogE hidden">🐕 صدا زدن پاپی</button></div>
   <div id="pad">
     <button class="cbtn put" id="putBtn" aria-label="پس گذاشتن بار"><svg class="i"><use href="#i-putback"/></svg><span>پس گذاشتن</span></button>
     <button class="cbtn" id="emoteBtn" aria-label="حرکات"><svg class="i"><use href="#i-smile"/></svg></button>
@@ -458,6 +546,20 @@ svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.2;stro
   <h3 id="trTitle">در مسیر...</h3><p id="trText"></p>
   <div class="bar"><i id="trBar"></i></div>
   <div class="acts"><button id="trCam"><svg class="i" style="width:18px;height:18px;vertical-align:-4px"><use href="#i-cam"/></svg> تغییر دوربین</button><button id="trSkip">رسیدن سریع</button></div>
+</div>
+
+<div id="achPop"><div class="apIn"><i id="apI">🏆</i><div><small>دستاورد جدید!</small><b id="apN"></b><span id="apD"></span></div><em id="apR"></em></div></div>
+
+<div id="photo" class="hidden">
+  <div id="phFrame"></div>
+  <div id="phTop"><button id="phExit" aria-label="خروج از عکاسی">×</button><span>حالت عکاسی · دوربین را بکش، با دسته جابجا کن</span><button id="phGrid" aria-label="خطوط راهنما">#</button><button id="phMin" aria-label="جمع کردن ابزارها">▾</button></div>
+  <div id="phPanel" class="panel">
+    <div id="phFilters" class="chips"></div>
+    <div class="phRow" id="phSl"><label>زاویه دید<input id="phFov" type="range" min="18" max="95" value="60"></label><label>چرخش<input id="phRoll" type="range" min="-30" max="30" value="0"></label><label>ساعت<input id="phTime" type="range" min="0" max="24" step="0.1" value="12"></label></div>
+    <div class="phRow"><button id="phHide" class="tg">پنهان کردن کارگر</button><button id="phFreeze" class="tg on">توقف زمان</button><button id="phDof" class="tg">عمق میدان</button><button id="phPose" class="tg">ژست</button><button id="phShot" aria-label="گرفتن عکس"><svg class="i"><use href="#i-shutter"/></svg></button></div>
+  </div>
+  <div id="phFlash"></div>
+  <div id="phPrev" class="hidden"><div class="panel"><img id="phImg" alt="عکس گرفته شده"><div class="acts"><button id="phSave" class="buy">ذخیره در گالری</button><button id="phAgain">عکس دیگر</button></div><p id="phMsg"></p></div></div>
 </div>
 
 <div id="bigMsg" class="hidden"><div class="panel"><h2 id="bmT"></h2><p id="bmP"></p></div></div>
@@ -497,6 +599,11 @@ svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.2;stro
   <div class="tabs"><button data-t="mat" class="on">مصالح و رنگ</button><button data-t="obj">وسایل و دستگاه‌ها</button></div>
   <div id="bsChips" class="chips hidden"></div>
   <div id="bsList" class="items"></div>
+</div></div>
+
+<div id="ach" class="modal hidden"><div class="sheet">
+  <div class="shead"><div><h2>دستاوردها <small id="achCount"></small></h2><p class="sub">هر دستاورد یک بار جایزه دارد. پرواز کن، کار کن، بگرد و ماجراجویی کن!</p></div><button class="x" data-close="ach" aria-label="بستن">×</button></div>
+  <div id="achList" class="achs"></div>
 </div></div>
 
 <div id="settings" class="modal hidden"><div class="sheet">

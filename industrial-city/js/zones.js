@@ -14,6 +14,7 @@ import { cityBuilding, doorSystem, shopSign, cityLife, playerCity, cityTick, cit
 import { industryWings } from './industry2.js';
 import { terrainClear } from './terrain.js';
 import { hall } from './halls.js';
+import { helipad, HELIPADS } from './heli.js';
 
 export const ZONES = [
   { id: 'industrial', name: 'صنعت‌شهر مرکزی', short: 'صنعت‌شهر', color: '#ff7a00', desc: 'انبار، کانتینر، کارخانه و کارگاه ساختمانی', north: 'city' },
@@ -42,6 +43,8 @@ export function buildZone(index) {
   const K = new ZoneCtx(def);
   K.links = { w: zoneLink(index, 'w'), e: zoneLink(index, 'e'), n: zoneLink(index, 'n') };
   ({ industrial, power, gas, water, fuel, city })[def.id](K);
+  // every zone has a rescue helicopter on a pad near the station
+  const hp = HELIPADS[def.id]; if (hp) helipad(K, hp[0], hp[1], hp[2]);
   K.finish();
   // in every zone a pair of surveyors walks the sidewalks with phones, mapping the streets
   const sw = sidewalkPoints(K);

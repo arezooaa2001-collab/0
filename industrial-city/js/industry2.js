@@ -421,6 +421,7 @@ class FreightTrain {
     this.destI = this.dest();
     Audio.play('sit', 0.7); Audio.play('radio');
     ui.toast('سوار قطار شدی! ۱۲ ثانیه دیگر به سمت «' + G.game.zones[this.destI].name + '» حرکت می‌کند. برای پیاده شدن دکمهٔ «پیاده شدن از قطار» را بزن.', 'good', 'قطار', 6000);
+    G.game.achieve && G.game.achieve('train');
   }
   leave() { if (this.seat) this.seat.taken = false; this.seat = null; this.rider = null; this.departT = null; }
   // the player's seat, in the world, as the train moves

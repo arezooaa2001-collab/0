@@ -7,6 +7,7 @@ import { Audio } from './audio.js';
 import { ZONES, buildZone, zoneLink } from './zones.js';
 import { TUNNEL_X, NORTH_TUNNEL_Z, ROAD_Z, LANE_Z } from './zonekit.js';
 import { PlayerCar, PlayerForklift } from './drive.js';
+import { PlayerHeli } from './heli.js';
 import { NavGrid } from './nav.js';
 import { Player } from './player.js';
 import { Worker } from './npc.js';
@@ -20,6 +21,9 @@ import { terrainAt, WORLD } from './terrain.js';
 import { Fires, Weather } from './events.js';
 import { Builder, BuildUI } from './builder.js';
 import { Gfx, QL, LEVELS, LEVEL_FA, detectLevel } from './gfx.js';
+import { Achievements } from './achieve.js';
+import { PhotoMode } from './photo.js';
+import { Dog } from './dog.js';
 
 const $ = (id) => document.getElementById(id);
 const SAVE_KEY = 'sanatshahr.save.v1';
@@ -72,7 +76,7 @@ const scene = new THREE.Scene(); G.scene = scene;
 const camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.15, 1600); G.camera = camera;
 camera.position.set(9, 6, -54);
 
-let env, highway, missions, trip, player, fires, weather;
+let env, highway, missions, trip, player, fires, weather, photo = null, dog = null;
 const game = {
   cam: { yaw: PI, pitch: 0.3, dist: 6.2, travelMode: 0, target: new THREE.Vector3(), curDist: 6.2, lastDrag: -9 },
   npcId: 0,
@@ -233,11 +237,55 @@ function tunnels() {
   const K = G.zone, p = player;
   if (!K || !K.links || !K.group.visible || G.state !== 'play' || game.riding || game.rescuing || p.seated || p.seq || trip.state === 'travel' || trip.state === 'travelFade') return;
   const q = p.drive ? p.drive.g.position : p.pos;
+  if (p.drive && p.drive.air) { skyEdge(p.drive, q); return; }
   let dir = null;
   if (Math.abs(q.z - ROAD_Z) < 8) { if (q.x < -TUNNEL_X - TUNNEL_IN) dir = 'w'; else if (q.x > TUNNEL_X + TUNNEL_IN) dir = 'e'; }
   else if (K.northGate && Math.abs(q.x) < 8 && q.z > NORTH_TUNNEL_Z + TUNNEL_IN) dir = 'n';
   if (dir && K.links[dir]) game.throughTunnel(dir);
 }
+// flying out past the mountains: on to the next zone through the sky
+const SKY_OUT = 380;
+function skyEdge(V, q) {
+  const K = G.zone, r = Math.max(Math.abs(q.x), Math.abs(q.z));
+  if (r < SKY_OUT - 60) { if (game.skyHint) { game.skyHint = false; } return; }
+  let dir;
+  if (Math.abs(q.x) >= Math.abs(q.z)) dir = q.x > 0 ? 'e' : 'w';
+  else dir = q.z > 0 && K.links.n ? 'n' : q.x >= 0 ? 'e' : 'w';
+  const link = K.links[dir];
+  if (!link) return;
+  if (r < SKY_OUT) {
+    if (!game.skyHint) { game.skyHint = true; UI.toast('همین مسیر را ادامه بده تا با هلیکوپتر به «' + link.name + '» بروی.', 'radio', 'برج مراقبت', 3500); }
+    return;
+  }
+  game.flyAcross(dir);
+}
+const SKY_IN = { w: { x: -SKY_OUT + 70, z: ROAD_Z, yaw: PI / 2 }, e: { x: SKY_OUT - 70, z: ROAD_Z, yaw: -PI / 2 }, n: { x: 0, z: SKY_OUT - 70, yaw: PI } };
+game.flyAcross = (dir) => {
+  const link = zoneLink(G.zoneIndex, dir), V = player.drive;
+  if (!link || game.riding || !V) return;
+  game.riding = true; game.skyHint = false;
+  const st = { y: Math.max(45, V.g.position.y), sp: clamp(V.speed, 0, 27), spin: V.spin, light: V.light };
+  game.fade(true, () => {
+    if (trip.veh && !trip.withPlayer && !player.seated && !player.seq) trip.finish();
+    player.carry.n = 0; player.hum.setCarry(null, 0); player.cancelWork(); player.vel.set(0, 0, 0);
+    game.leaveZone(); game.enterZone(link.zone);
+    const a = SKY_IN[link.at] || SKY_IN.w;
+    const K = G.zone;
+    if (K.heli) K.heli.destroy();
+    const H = new PlayerHeli(K, a.x, a.z, a.yaw, st.y);
+    H.guest = true; H.spin = st.spin; H.light = st.light; K.heli = H;
+    H.enter(player);
+    H.vx = Math.sin(a.yaw) * st.sp; H.vz = Math.cos(a.yaw) * st.sp;
+    game.cam.yaw = a.yaw + PI; game.cam.target.set(a.x, st.y + 2, a.z);
+    G.save.stats.trips = (G.save.stats.trips || 0) + 1;
+    game.riding = false;
+    UI.toast('بر فراز «' + link.name + '» هستی! پد فرود با علامت H روی نقشه است.', 'good', null, 5000);
+    Audio.play('radio');
+    if (game.achieve) game.achieve('skytrip');
+    G.saveNow();
+    game.fade(false);
+  });
+};
 game.throughTunnel = (dir) => {
   const link = zoneLink(G.zoneIndex, dir);
   if (!link || game.riding) return;
@@ -288,7 +336,7 @@ game.resetSave = () => {
   game.enterZone(0);
   if (G.state === 'play') G.saveNow();
   UI.setMoney(0); UI.rank(); UI.zoneProgress(G.save.zp || { done: 0, need: 3 });
-  for (const m of ['shop', 'zmap', 'settings', 'jobs', 'bcat', 'bshop']) UI.close(m);
+  for (const m of ['shop', 'zmap', 'settings', 'jobs', 'bcat', 'bshop', 'ach']) UI.close(m);
   swatches('cHelmet', HELMETS, 'helmet'); swatches('cVest', VESTS, 'vest'); swatches('cSkin', SKINS, 'skin');
   UI.toast('همه چیز از اول شروع شد. موفق باشی!', 'good', null, 3500);
 };
@@ -331,7 +379,13 @@ addEventListener('keydown', (e) => {
   if (e.repeat) { keys[e.code] = true; return; }
   keys[e.code] = true;
   if (G.state !== 'play') return;
-  if (e.code === 'Escape') { if (!UI.anyOpen() && builder.active) builder.exit(); for (const m of ['shop', 'zmap', 'settings', 'jobs', 'bcat', 'bshop']) UI.close(m); return; }
+  if (photo && photo.on) {
+    if (e.code === 'Escape' || e.code === 'KeyP') photo.exit();
+    else if (e.code === 'Enter' || e.code === 'KeyK') photo.shoot();
+    if (e.code === 'Space') e.preventDefault();
+    return;
+  }
+  if (e.code === 'Escape') { if (!UI.anyOpen() && builder.active) builder.exit(); for (const m of ['shop', 'zmap', 'settings', 'jobs', 'bcat', 'bshop', 'ach']) UI.close(m); return; }
   if (UI.anyOpen()) return;
   if (builder.active) {
     const B = builder;
@@ -360,6 +414,7 @@ addEventListener('keydown', (e) => {
     else if (e.code === 'KeyH') player.drive.horn();
     else if (e.code === 'KeyM') UI.open('zmap');
     else if (e.code === 'KeyT') UI.open('shop');
+    else if (e.code === 'KeyP') togglePhoto();
     if (e.code === 'Space') e.preventDefault();
     return;
   }
@@ -377,6 +432,9 @@ addEventListener('keydown', (e) => {
     case 'Digit1': player.doEmote('wave'); break;
     case 'Digit2': player.doEmote('dance'); break;
     case 'Digit3': player.doEmote('cheer'); break;
+    case 'Digit4': dogEmote('fetch'); break;
+    case 'Digit5': dogEmote('dogcall'); break;
+    case 'KeyP': togglePhoto(); break;
   }
 });
 addEventListener('keyup', (e) => { keys[e.code] = false; });
@@ -431,14 +489,16 @@ cv.addEventListener('pointerdown', (e) => {
 cv.addEventListener('pointermove', (e) => {
   const p = camDrag.get(e.pointerId); if (!p) return;
   const dx = e.clientX - p.x, dy = e.clientY - p.y; p.x = e.clientX; p.y = e.clientY;
-  if (camDrag.size >= 2 && pinch) { const [a, b] = [...camDrag.values()]; const d = Math.hypot(a.x - b.x, a.y - b.y); game.cam.dist = clamp(pinch.dist * pinch.d / Math.max(20, d), 2.6, builder.active ? 30 : 13); return; }
+  if (camDrag.size >= 2 && pinch) { const [a, b] = [...camDrag.values()]; const d = Math.hypot(a.x - b.x, a.y - b.y); game.cam.dist = clamp(pinch.dist * pinch.d / Math.max(20, d), camMin(), camMax()); return; }
   const k = e.pointerType === 'touch' ? 0.0062 : 0.0046;
-  game.cam.yaw -= dx * k; game.cam.pitch = clamp(game.cam.pitch + dy * k * 0.8, -0.12, builder.active ? 1.45 : 1.3);
+  game.cam.yaw -= dx * k; game.cam.pitch = clamp(game.cam.pitch + dy * k * 0.8, photo && photo.on ? -1.2 : -0.12, photo && photo.on ? 1.52 : builder.active ? 1.45 : 1.3);
   game.cam.lastDrag = G.t;
 });
 const camEnd = (e) => { camDrag.delete(e.pointerId); if (camDrag.size < 2) pinch = null; };
 cv.addEventListener('pointerup', camEnd); cv.addEventListener('pointercancel', camEnd);
-cv.addEventListener('wheel', (e) => { e.preventDefault(); game.cam.dist = clamp(game.cam.dist * (1 + e.deltaY * 0.0012), 2.6, builder.active ? 30 : 13); }, { passive: false });
+cv.addEventListener('wheel', (e) => { e.preventDefault(); game.cam.dist = clamp(game.cam.dist * (1 + e.deltaY * 0.0012), camMin(), camMax()); }, { passive: false });
+function camMin() { return photo && photo.on ? 0.8 : 2.6; }
+function camMax() { return photo && photo.on ? 40 : builder.active ? 30 : 13; }
 // build mode: a click or a tap (no drag) builds there; right click takes away; middle click picks
 const taps = new Map();
 cv.addEventListener('pointerdown', (e) => { taps.set(e.pointerId, { x: e.clientX, y: e.clientY, t: performance.now(), b: e.button, moved: 0 }); });
@@ -486,8 +546,22 @@ holdBtn('dUp', 'up'); holdBtn('dDown', 'down'); holdBtn('dBrake', 'brake'); hold
 press('dHorn', () => player.drive && player.drive.horn());
 game.hold = hold;
 press('emoteBtn', () => $('emotes').classList.toggle('hidden'));
-document.querySelectorAll('#emotes button').forEach((b) => b.addEventListener('click', () => { player.doEmote(b.dataset.emote); $('emotes').classList.add('hidden'); }));
-if (coarse) $('keys').classList.add('hidden');
+document.querySelectorAll('#emotes button').forEach((b) => b.addEventListener('click', () => { const em = b.dataset.emote; if (em === 'fetch' || em === 'dogcall') dogEmote(em); else player.doEmote(em); $('emotes').classList.add('hidden'); }));
+function dogEmote(em) {
+  if (!dog || !dog.on) { UI.toast('اول از ابزارفروشی سگ همراه بخر.', '', null, 2400); return; }
+  if (em === 'dogcall') { dog.call(); return; }
+  if (!dog.throwBall(game.cam.yaw)) UI.toast('الان نمی‌شود توپ پرت کرد.', '', null, 2000);
+}
+function dogUi() { const own = (G.save.tools.dog || 0) > 0; document.querySelectorAll('.dogE').forEach((b) => b.classList.toggle('hidden', !own)); }
+game.onTool = (id) => { if (id === 'dog') { dogUi(); if (dog && !dog.on) dog.spawn(); } };
+function togglePhoto() {
+  if (!photo || G.state !== 'play' || G.paused) return;
+  if (builder.active && !photo.on) { UI.toast('اول از حالت ساخت بیرون بیا.', '', null, 2000); return; }
+  photo.toggle();
+}
+$('camBtn').addEventListener('click', () => { Audio.init(); togglePhoto(); });
+game.achieve = (id) => game.ach && game.ach.give(id);
+if (coarse) { $('keys').classList.add('hidden'); document.body.classList.add('coarse'); }
 
 function readInput() {
   if (game.testInput) { input.x = game.testInput.x; input.y = game.testInput.y; return input; }
@@ -521,7 +595,8 @@ function currentAction() {
   const ma = missions.findAction(p); if (ma) return ma;
   if (G.zone && G.zone.findUse) { const u = G.zone.findUse(p); if (u) return u; }
   { const u = builder.findAction(p); if (u) return u; }
-  if (p.carry.n === 0 && G.zone) for (const d of G.zone.drivables || []) if (!d.player && d.near(p)) return { label: d.kind === 'fork' ? 'سوار شدن به لیفتراک' : 'رانندگی با ماشین', go: () => d.enter(p) };
+  if (dog && p.carry.n === 0 && dog.canPet(p)) return { label: 'نوازش پاپی', go: () => dog.pet() };
+  if (p.carry.n === 0 && G.zone) for (const d of G.zone.drivables || []) if (!d.player && d.near(p)) return { label: d.kind === 'fork' ? 'سوار شدن به لیفتراک' : d.kind === 'heli' ? 'سوار هلیکوپتر شدن' : 'رانندگی با ماشین', go: () => { d.enter(p); if (d.kind === 'car' || d.kind === 'fork') game.achieve(d.kind); } };
   return null;
 }
 function sitDown(seat) {
@@ -542,6 +617,7 @@ const _t = new THREE.Vector3(), _d = new THREE.Vector3(), _l = new THREE.Vector3
 function updateCamera(dt) {
   const c = game.cam, v = G.vehicle;
   if (game.freeCam) { camera.position.copy(game.freeCam.pos); camera.lookAt(game.freeCam.look); return; }
+  if (photo && photo.on) { photo.camera(); return; }
   if (G.state === 'menu') {
     const P = player.root.position, a = Math.sin(G.t * 0.12) * 0.75;
     _t.set(P.x + Math.sin(a) * 5.2 - 1.2, 2.5, P.z - Math.cos(a) * 5.2);
@@ -571,18 +647,19 @@ function updateCamera(dt) {
   const p = player;
   if (p.drive) {
     const V = p.drive, g = V.g;
-    _t.set(g.position.x, V.o.camH, g.position.z);
+    _t.set(g.position.x, g.position.y + V.o.camH, g.position.z);
     if (c.target.distanceToSquared(_t) > 64) c.target.copy(_t); else c.target.lerp(_t, 1 - Math.exp(-dt * 10));
     if (G.t - c.lastDrag > 1.5) c.yaw += angDiff(c.yaw, g.rotation.y + PI) * (1 - Math.exp(-dt * (Math.abs(V.speed) > 0.5 ? 3 : 0.8)));
     const pitch = clamp(c.pitch, 0.1, 1.0), want = V.o.camDist * clamp(c.dist / 6.2, 0.6, 1.8);
     _d.set(Math.sin(c.yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(c.yaw) * Math.cos(pitch));
     let dist = want;
-    const hit = rayCast(c.target.x, c.target.y, c.target.z, _d.x, _d.y, _d.z, want + 0.3, G.colliders, V.kind === 'car' ? 'pcar' : 'fork');
+    const hit = rayCast(c.target.x, c.target.y, c.target.z, _d.x, _d.y, _d.z, want + 0.3, G.colliders, V.o.tag || (V.kind === 'car' ? 'pcar' : 'fork'));
     if (hit < want + 0.3) dist = Math.max(1.6, hit - 0.3);
     c.curDist = dist < c.curDist ? damp(c.curDist, dist, 22, dt) : damp(c.curDist, dist, 3.5, dt);
     camera.position.set(c.target.x + _d.x * c.curDist, Math.max(0.4, c.target.y + _d.y * c.curDist), c.target.z + _d.z * c.curDist);
     hillCam(c);
     camera.lookAt(c.target);
+    shakeCam(dt);
     return;
   }
   p.root.getWorldPosition(_t);
@@ -616,6 +693,15 @@ function updateCamera(dt) {
     hillCam(c);
   }
   camera.lookAt(c.target);
+  shakeCam(dt);
+}
+// a short jolt (a hard landing, a crash, an explosion nearby)
+game.shake = (k) => { game.shakeK = Math.max(game.shakeK || 0, k); };
+function shakeCam(dt) {
+  const k = game.shakeK || 0; if (k < 0.002) return;
+  game.shakeK = k * Math.exp(-dt * 5.5);
+  camera.rotation.x += (Math.random() - 0.5) * k * 0.05; camera.rotation.y += (Math.random() - 0.5) * k * 0.05;
+  camera.position.y += (Math.random() - 0.5) * k * 0.15;
 }
 // the camera never dips into a hillside: it rides up over the slope behind you
 function hillCam(c) {
@@ -664,6 +750,7 @@ async function boot() {
   highway = new Highway(scene); game.highway = highway;
   const keepLight = new THREE.PointLight(0xffffff, 0, 1); keepLight.position.set(0, -50, 0); highway.group.add(keepLight); // keeps the light count constant
   UI.init(game);
+  game.ach = new Achievements(UI);
   missions = new Missions(UI); game.missions = missions;
   trip = new Trip(game); G.trip = trip; game.trip = trip; game.zones = ZONES;
   player = new Player(playerLook()); G.player = player;
@@ -671,6 +758,17 @@ async function boot() {
   fires = new Fires(); game.fires = fires;
   weather = new Weather(scene, env); game.weather = weather;
   scene.add(player.root);
+  dog = new Dog(scene); game.dog = dog; dogUi();
+  photo = new PhotoMode({
+    camera, renderer, gfx, env, cam: game.cam, achieve: (id) => game.achieve(id),
+    // a sharper picture for the shutter: render once at a higher resolution, read it, go back
+    hiRes(fn) {
+      const px = innerWidth * innerHeight, want = Math.max(pixelRatio, Math.min(2, Math.max(devicePixelRatio || 1, 1.25), Math.sqrt(4.5e6 / px)));
+      renderer.setPixelRatio(want); gfx.resize(); if (FX.smoke) fxScale(innerHeight * want, camera.fov);
+      try { gfx.render(0, env.wet || 0); fn(); } finally { applyPR(); }
+    },
+  });
+  game.photo = photo;
   loadMsg.textContent = 'ساخت ' + ZONES[G.save.zone].name + '...';
   await new Promise((r) => setTimeout(r, 0));
   game.enterZone(G.save.zone);
@@ -702,14 +800,20 @@ function frame(now) {
   const rawDt = dt;
   dt = Math.min(dt, 0.05);
   G.dt = dt; G.frame++;
-  if (!G.paused) { G.t += dt; simulate(dt); }
+  const frozen = !!(photo && photo.frozen());
+  if (!G.paused && !frozen) { G.t += dt; simulate(dt); }
+  if (photo && photo.on && !G.paused) {
+    const up = ((keys.Space || keys.KeyE) ? 1 : 0) - ((keys.ShiftLeft || keys.ShiftRight || keys.KeyQ) ? 1 : 0);
+    photo.update(dt, readInput(), up);
+  }
+  if (G.state === 'play' && !G.paused && game.ach) game.ach.update(dt);
   builder.thumbs.pump(G.paused ? 4 : 1);
   updateCamera(dt);
-  if (!G.paused) weather.update(dt, camera.position);
-  const tgt = trip.state === 'travel' && G.vehicle ? G.vehicle.group.position : player.root.position;
+  if (!G.paused && !frozen) weather.update(dt, camera.position);
+  const tgt = photo && photo.on ? photo.target : trip.state === 'travel' && G.vehicle ? G.vehicle.group.position : player.drive || player.seated || player.seq ? player.pos : player.root.position;
   // indoors: a roof within a hall's height over the player's head
   if (!G.paused && (game.inT = (game.inT || 0) + dt) > 0.2) { game.inT = 0; const pp = player.pos; env.indoor = !p_trav() && (underRoof(pp.x, pp.y, pp.z) || ceilingAbove(pp.x, pp.y + 1.9, pp.z) < pp.y + 17); }
-  env.update(dt, tgt, camera.position);
+  env.update(frozen ? 0 : dt, tgt, camera.position);
   renderer.info.reset();
   gfx.render(dt, env.wet || 0);
   // frame pacing: adapt resolution so motion stays smooth
@@ -751,15 +855,18 @@ function autoLevel(fps, atFloor, atCap) {
 function simulate(dt) {
   const p = player;
   // ---- player
-  const inp = G.state === 'play' && !UI.anyOpen() ? readInput() : { x: 0, y: 0 };
+  const inp = G.state === 'play' && !UI.anyOpen() && !(photo && photo.on) ? readInput() : { x: 0, y: 0 };
   p.fly = builder.active && builder.fly && !p.drive ? (builder.lockMove ? 0 : ((keys.Space || hold.fup) ? 1 : 0) - ((keys.ShiftLeft || keys.ShiftRight || hold.fdown) ? 1 : 0)) : null;
   builder.holdKey = builder.active && !UI.anyOpen() && !!(keys.KeyE || keys.Enter);
-  if (p.drive) p.drive.ctl = { x: inp.x, y: inp.y, up: !!(keys.KeyR || hold.up), down: !!(keys.KeyF || hold.down), brake: !!(keys.Space || hold.brake) };
-  else p.update(dt, inp, game.cam.yaw, (t) => (t.onDone ? t.onDone(p) : missions.workDone(t, p)));
+  if (p.drive && p.drive.air) p.drive.ctl = { x: inp.x, y: inp.y, up: !!(keys.Space || keys.KeyR || hold.up), down: !!(keys.ShiftLeft || keys.ShiftRight || keys.KeyC || keys.KeyF || hold.down), brake: !!(keys.KeyQ || hold.brake) };
+  else if (p.drive) p.drive.ctl = { x: inp.x, y: inp.y, up: !!(keys.KeyR || hold.up), down: !!(keys.KeyF || hold.down), brake: !!(keys.Space || hold.brake) };
+  else { p.jetHold = !!(keys.Space || hold.fup) && !(photo && photo.on) && !UI.anyOpen(); }
+  if (!p.drive) p.update(dt, inp, game.cam.yaw, (t) => (t.onDone ? t.onDone(p) : missions.workDone(t, p)));
   if (p.seq || p.seated) p.root.getWorldPosition(p.pos);
   // the put-back button only while carrying on foot
   const carrying = p.carry.n > 0 && !p.drive && !p.seated && !p.seq;
   if (carrying !== game.carryUi) { game.carryUi = carrying; UI.el.hud.classList.toggle('carrying', carrying); }
+  if (dog) dog.update(dt, p);
   // ---- coworkers
   for (let i = 0; i < G.npcs.length; i++) G.npcs[i].update(dt, p);
   if (G.state === 'play') {
@@ -809,9 +916,16 @@ function simulate(dt) {
   UI.edge(tg && tg.d > 2.5 ? tg : null, camera);
   mapAcc += dt;
   if (mapAcc > 1 / 30) { mapAcc = 0; if (K && K.group.visible) UI.drawMap(p, game.cam.yaw, missions, G.npcs, v); }
+  if (p.drive && p.drive.air && (game.fhT = (game.fhT || 0) + dt) > 0.1) { game.fhT = 0; UI.flyHud(p.drive); }
+  if ((game.jfT = (game.jfT || 0) + dt) > 0.08) {
+    game.jfT = 0; const J = p.jet, show = !!(J && (G.save.tools.jetpack || 0) > 0 && !p.drive && !p.seated && (J.on > 0.05 || J.fuel < 0.995));
+    if (show !== game.jfShow) { game.jfShow = show; jetEl.classList.toggle('hidden', !show); }
+    if (show) { jfBar.style.width = (J.fuel * 100).toFixed(1) + '%'; jetEl.classList.toggle('low', J.fuel < 0.22); }
+  }
   saveAcc += dt; if (saveAcc > 15) { saveAcc = 0; G.saveNow(); }
 }
 
+const jetEl = $('jetFuel'), jfBar = $('jfBar');
 addEventListener('resize', () => {
   renderer.setSize(innerWidth, innerHeight);
   gfx.resize();
@@ -825,7 +939,8 @@ game.act = act; game.currentAction = () => currentAction();
 // Android back button (the APK wrapper calls this): close a window, else ask for a second press to quit
 let backT = -9;
 window.__back = () => {
-  if (UI.anyOpen()) { for (const m of ['shop', 'zmap', 'settings', 'jobs', 'bcat', 'bshop']) UI.close(m); return 'handled'; }
+  if (photo && photo.on) { if (!$('phPrev').classList.contains('hidden')) $('phPrev').classList.add('hidden'); else photo.exit(); return 'handled'; }
+  if (UI.anyOpen()) { for (const m of ['shop', 'zmap', 'settings', 'jobs', 'bcat', 'bshop', 'ach']) UI.close(m); return 'handled'; }
   if (!$('emotes').classList.contains('hidden')) { $('emotes').classList.add('hidden'); return 'handled'; }
   const now = performance.now();
   if (now - backT < 2200) { G.saveNow(); return 'exit'; }

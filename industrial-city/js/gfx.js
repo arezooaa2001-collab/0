@@ -9,6 +9,7 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { BokehPass } from 'three/addons/postprocessing/BokehPass.js';
 
 export const LEVELS = ['low', 'med', 'high', 'ultra'];
 export const LEVEL_FA = { low: 'روان', med: 'متوسط', high: 'فوق‌العاده', ultra: 'فوق‌العاده‌تر', auto: 'خودکار' };
@@ -90,7 +91,18 @@ export class Gfx {
     if (!this.composer) return;
     for (const p of this.composer.passes) if (p.dispose) p.dispose();
     this.composer.renderTarget1.dispose(); this.composer.renderTarget2.dispose();
-    this.composer = null; this.bloom = null; this.grade = null;
+    this.composer = null; this.bloom = null; this.grade = null; this.bokeh = null;
+  }
+  // depth of field for photo mode: a bokeh pass right after the scene render, made on first use
+  setDof(o) {
+    if (!this.composer) return;
+    if (!o) { if (this.bokeh) this.bokeh.enabled = false; return; }
+    if (!this.bokeh) {
+      this.bokeh = new BokehPass(this.scene, this.camera, { focus: 10, aperture: 0.0004, maxblur: 0.012 });
+      this.composer.insertPass(this.bokeh, 1);
+    }
+    const u = this.bokeh.uniforms;
+    this.bokeh.enabled = true; u.focus.value = o.focus; u.aperture.value = o.aperture; u.maxblur.value = 0.013;
   }
   resize() { if (this.composer) { this.composer.setPixelRatio(this.renderer.getPixelRatio()); this.composer.setSize(innerWidth, innerHeight); } }
   render(dt, wet = 0) {

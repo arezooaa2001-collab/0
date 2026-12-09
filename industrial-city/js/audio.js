@@ -1,6 +1,6 @@
 import { G } from './core.js';
 // Fully synthesised sound: no audio files.
-let ctx = null, master = null, noiseBuf = null, amb = null, engine = null, workLoop = null, rainN = null;
+let ctx = null, master = null, noiseBuf = null, amb = null, engine = null, workLoop = null, rainN = null, rotorN = null, jetN = null;
 let enabled = true;
 
 function ensure() {
@@ -79,6 +79,11 @@ export const Audio = {
       case 'boom': noise(1.4, 'lowpass', 320, 0.7, 0.42 * k, 0, 0.004); tone(60, 0.9, 'sine', 0.2 * k, 0, -30); for (let i = 0; i < 10; i++) noise(0.04, 'highpass', 5000, 1, 0.06 * k, 0.25 + Math.random() * 0.9); break;
       case 'tele': tone(260, 0.5, 'sine', 0.09, 0, 1300); tone(520, 0.55, 'triangle', 0.05, 0.06, 2400); noise(0.45, 'highpass', 3000, 0.7, 0.06, 0, 0.1); break;
       case 'ding': tone(1319, 0.5, 'sine', 0.08); tone(1760, 0.7, 'sine', 0.06, 0.16); break;
+      case 'shutter': noise(0.03, 'highpass', 4500, 1, 0.16); tone(2200, 0.03, 'square', 0.02); noise(0.06, 'bandpass', 1400, 2, 0.12, 0.07); tone(160, 0.08, 'sine', 0.08, 0.07, -60); break;
+      case 'bark': [0, 0.17].forEach((t, i) => { const o = tone(i ? 520 : 470, 0.11, 'sawtooth', 0.07 * k, t, -260); noise(0.09, 'bandpass', 900, 1.4, 0.13 * k, t); }); break;
+      case 'yip': { tone(820, 0.08, 'sawtooth', 0.05 * k, 0, -380); noise(0.06, 'bandpass', 1300, 1.6, 0.08 * k); break; }
+      case 'whistle': { const o = tone(1500, 0.42, 'sine', 0.06, 0, 0); if (o && o.frequency) { const t = ctx.currentTime; o.frequency.setValueAtTime(1300, t); o.frequency.linearRampToValueAtTime(2300, t + 0.16); o.frequency.linearRampToValueAtTime(1600, t + 0.4); } break; }
+      case 'boing': tone(220, 0.35, 'sine', 0.12, 0, 520); tone(330, 0.2, 'triangle', 0.04, 0.05, 300); break;
       case 'buy': tone(660, 0.1, 'square', 0.05); tone(990, 0.2, 'square', 0.05, 0.08); noise(0.2, 'highpass', 4000, 1, 0.04, 0.05); break;
     }
   },
@@ -129,6 +134,56 @@ export const Audio = {
       engine.o2.frequency.setTargetAtTime(72 + level * 80, t, 0.3);
       engine.f.frequency.setTargetAtTime(220 + level * 500, t, 0.3);
     }
+  },
+  // helicopter: the low thump of the blades (noise chopped at the blade-pass rate) and the high
+  // whine of the turbine. spin 0..1 is the rotor speed, vol the loudness by distance, load 0..1
+  rotor(spin, vol = 1, load = 0) {
+    if (!ctx) return;
+    if (spin > 0.001 && !rotorN) {
+      const g = ctx.createGain(); g.gain.value = 0; g.connect(master);
+      const s = ctx.createBufferSource(); s.buffer = noiseBuf; s.loop = true;
+      const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 300; f.Q.value = 0.9;
+      const chop = ctx.createGain(); chop.gain.value = 0.45;
+      const lfo = ctx.createOscillator(); lfo.type = 'sawtooth'; lfo.frequency.value = 4;
+      const lg = ctx.createGain(); lg.gain.value = -0.45; lfo.connect(lg); lg.connect(chop.gain);
+      s.connect(f); f.connect(chop); chop.connect(g);
+      const thump = ctx.createOscillator(); thump.type = 'sine'; thump.frequency.value = 48;
+      const tg = ctx.createGain(); tg.gain.value = 0.25; lg.connect(tg.gain); thump.connect(tg); tg.connect(g);
+      const wh = ctx.createOscillator(); wh.type = 'triangle'; wh.frequency.value = 900;
+      const wg = ctx.createGain(); wg.gain.value = 0; wh.connect(wg); wg.connect(master);
+      s.start(); lfo.start(); thump.start(); wh.start();
+      rotorN = { g, f, lfo, wh, wg, s, thump };
+    }
+    if (!rotorN) return;
+    const t = ctx.currentTime, r = rotorN;
+    if (spin <= 0.001) {
+      rotorN = null; r.g.gain.setTargetAtTime(0, t, 0.3); r.wg.gain.setTargetAtTime(0, t, 0.2);
+      setTimeout(() => { try { r.s.stop(); r.lfo.stop(); r.wh.stop(); r.thump.stop(); } catch (e) { /* stopped */ } }, 1500);
+      return;
+    }
+    r.g.gain.setTargetAtTime(spin * vol * (0.42 + load * 0.12), t, 0.15);
+    r.lfo.frequency.setTargetAtTime(3 + spin * 14.5, t, 0.2);
+    r.f.frequency.setTargetAtTime(160 + spin * 380 + load * 160, t, 0.25);
+    r.wh.frequency.setTargetAtTime(500 + spin * 1900 + load * 120, t, 0.4);
+    r.wg.gain.setTargetAtTime(spin * vol * 0.012, t, 0.3);
+  },
+  // jetpack thrust: a roar with crackle, level 0..1
+  jet(level) {
+    if (!ctx) return;
+    if (level > 0.01 && !jetN) {
+      const g = ctx.createGain(); g.gain.value = 0; g.connect(master);
+      const s = ctx.createBufferSource(); s.buffer = noiseBuf; s.loop = true; s.playbackRate.value = 0.8;
+      const f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 700; f.Q.value = 0.5;
+      const lo = ctx.createBiquadFilter(); lo.type = 'lowpass'; lo.frequency.value = 180;
+      const lg = ctx.createGain(); lg.gain.value = 1.6;
+      s.connect(f); f.connect(g); s.connect(lo); lo.connect(lg); lg.connect(g); s.start();
+      jetN = { g, f, s };
+    }
+    if (!jetN) return;
+    const t = ctx.currentTime, r = jetN;
+    if (level <= 0.01) { jetN = null; r.g.gain.setTargetAtTime(0, t, 0.08); setTimeout(() => { try { r.s.stop(); } catch (e) { /* stopped */ } }, 800); return; }
+    r.g.gain.setTargetAtTime(level * 0.3, t, 0.05);
+    r.f.frequency.setTargetAtTime(500 + level * 900, t, 0.1);
   },
   // steady rain hiss, level 0..1
   rain(level) {

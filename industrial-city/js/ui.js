@@ -2,7 +2,7 @@ import { THREE, G, clamp, faNum, faTime, fa1, PI } from './core.js';
 import { emit } from './particles.js';
 import { Audio } from './audio.js';
 import { ZONES } from './zones.js';
-const MODALS = ['shop', 'zmap', 'settings', 'jobs', 'bcat', 'bshop'];
+const MODALS = ['shop', 'zmap', 'settings', 'jobs', 'bcat', 'bshop', 'ach'];
 
 const $ = (id) => document.getElementById(id);
 const _p = new THREE.Vector3();
@@ -15,6 +15,8 @@ export const TOOLS = [
   { id: 'drill', icon: 'i-drill', name: 'دریل شارژی', desc: 'کارهای آچاری و دریلی را تقریباً دو برابر سریع می‌کند.', prices: [1500] },
   { id: 'radio', icon: 'i-radio', name: 'بی‌سیم پیشرفته', desc: 'هر سطح ۱۵٪ پاداش بیشتر برای همه کارها و ماموریت‌ها.', prices: [400, 900, 1600, 2600] },
   { id: 'scanner', icon: 'i-scan', name: 'اسکنر کار', desc: 'کارهای کوچک را روی نقشه و لبه صفحه نشان می‌دهد.', prices: [800] },
+  { id: 'jetpack', icon: 'i-jet', name: 'جت‌پک موشکی', desc: 'بپر و دکمهٔ پرش را نگه دار تا با شعله‌های موشک پرواز کنی! سطح ۲ سوخت بیشتر دارد. روی زمین خودش پر می‌شود.', prices: [600, 1500] },
+  { id: 'dog', icon: 'i-paw', name: 'سگ همراه (پاپی)', desc: 'یک سگ باهوش و مهربان که همه‌جا دنبالت می‌آید، کنارت در هلیکوپتر می‌نشیند، توپ می‌آورد و نوازش را دوست دارد.', prices: [350] },
 ];
 export const HELMETS = [['#ffc21a', 0], ['#f4f4f0', 0], ['#ff7a00', 120], ['#2f7fd0', 120], ['#d8262a', 120], ['#3aa655', 120], ['#1d1d1f', 200], ['#d4af37', 900]];
 export const VESTS = [['#ff7a00', 0], ['#d8ff1a', 0], ['#ffd21a', 120], ['#ff3b6b', 150], ['#38e1ff', 150], ['#9b5cff', 200]];
@@ -37,6 +39,7 @@ export const UI = {
     $('shopBtn').addEventListener('click', () => this.open('shop'));
     $('mapBtn').addEventListener('click', () => this.open('zmap'));
     $('setBtn').addEventListener('click', () => this.open('settings'));
+    $('achBtn').addEventListener('click', () => this.open('ach'));
     $('callBtn').addEventListener('click', () => { Audio.init(); Audio.play('click'); G.game && G.game.callNear(); });
     $('zCall').addEventListener('click', () => { Audio.play('click'); this.close('zmap'); G.trip && G.trip.recall(); });
     document.querySelectorAll('[data-close]').forEach((b) => b.addEventListener('click', () => this.close(b.dataset.close)));
@@ -73,6 +76,7 @@ export const UI = {
     if (id === 'zmap') this.renderZones();
     if (id === 'settings') this.syncSettings();
     if (id === 'jobs') this.renderJobs();
+    if (id === 'ach' && G.game.ach) G.game.ach.render();
     for (const m of MODALS) $(m).classList.toggle('hidden', m !== id);
     G.paused = true; Audio.play('click');
   },
@@ -128,10 +132,24 @@ export const UI = {
   // driving controls in place of the walking ones
   driveHud(on, kind) {
     const h = this.el.hud;
-    h.classList.toggle('drive', !!on); h.classList.toggle('fork', !!on && kind === 'fork');
+    const heli = !!on && kind === 'heli';
+    h.classList.toggle('drive', !!on); h.classList.toggle('fork', !!on && kind === 'fork'); h.classList.toggle('heli', heli);
+    const lbl = (id, t) => { const e = $(id).querySelector('span'); if (e) e.textContent = t; };
+    lbl('dUp', heli ? 'بالا' : 'چنگال بالا'); lbl('dDown', heli ? 'پایین' : 'چنگال پایین');
+    lbl('dHorn', heli ? 'نورافکن' : 'بوق'); lbl('dBrake', heli ? 'توقف' : 'ترمز');
+    $('flyHud').classList.toggle('hidden', !heli);
     const k = $('keys');
-    if (on) k.innerHTML = 'گاز / دنده عقب <kbd>W</kbd>/<kbd>S</kbd> · فرمان <kbd>A</kbd>/<kbd>D</kbd> · ترمز <kbd>Space</kbd> · بوق <kbd>H</kbd>' + (kind === 'fork' ? ' · چنگال <kbd>R</kbd>/<kbd>F</kbd>' : '') + ' · پیاده شدن <kbd>E</kbd>';
+    if (heli) k.innerHTML = 'جلو / عقب <kbd>W</kbd>/<kbd>S</kbd> · چرخش <kbd>A</kbd>/<kbd>D</kbd> · بالا <kbd>Space</kbd> · پایین <kbd>Shift</kbd> · توقف در هوا <kbd>Q</kbd> · نورافکن <kbd>H</kbd> · فرود و پیاده شدن <kbd>E</kbd>';
+    else if (on) k.innerHTML = 'گاز / دنده عقب <kbd>W</kbd>/<kbd>S</kbd> · فرمان <kbd>A</kbd>/<kbd>D</kbd> · ترمز <kbd>Space</kbd> · بوق <kbd>H</kbd>' + (kind === 'fork' ? ' · چنگال <kbd>R</kbd>/<kbd>F</kbd>' : '') + ' · پیاده شدن <kbd>E</kbd>';
     else k.innerHTML = this.el.keysHtml;
+  },
+  // altitude, speed and rotor speed while flying
+  flyHud(V) {
+    if (!this.fh) this.fh = { alt: $('fhAlt'), spd: $('fhSpd'), rpm: $('fhRpm'), vs: $('fhVs') };
+    const f = this.fh;
+    f.alt.textContent = faNum(Math.max(0, V.h)); f.spd.textContent = faNum(V.speed * 3.6);
+    f.rpm.style.width = Math.round(V.spin * 100) + '%'; f.rpm.parentNode.parentNode.classList.toggle('low', V.spin < 0.99);
+    f.vs.textContent = V.vy > 0.4 ? '▲' : V.vy < -0.4 ? '▼' : '•';
   },
   // race timer
   race(st) {
@@ -368,7 +386,10 @@ export const UI = {
     this.addMoney(-price);
     G.save.tools[t.id] = lv + 1;
     Audio.play('buy');
-    this.toast(t.name + ' ارتقا یافت به سطح ' + faNum(lv + 1), 'good', 'خرید', 3000);
+    if (t.id === 'dog') this.toast('پاپی حالا مال توست! دنبالت می‌آید. نوازشش کن یا از منوی حرکات برایش توپ پرت کن.', 'good', 'سگ همراه', 5200);
+    else if (t.id === 'jetpack' && lv === 0) this.toast('جت‌پک روی پشتت است! بپر و دکمهٔ پرش را نگه دار.', 'good', 'جت‌پک', 5200);
+    else this.toast(t.name + ' ارتقا یافت به سطح ' + faNum(lv + 1), 'good', 'خرید', 3000);
+    G.game && G.game.onTool && G.game.onTool(t.id);
     this.renderShop(); G.saveNow();
   },
   // ------------------------------------------------------------ job board

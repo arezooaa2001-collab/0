@@ -3,7 +3,9 @@ import { Humanoid } from './character.js';
 import { moveBody, GRAVITY, standSpot, STAND_OFF } from './physics.js';
 import { TERRAIN, terrainAt } from './terrain.js';
 import { Audio } from './audio.js';
-import { emit } from './particles.js';
+import { emit, FX } from './particles.js';
+import { M, paint } from './materials.js';
+import { GEO } from './build.js';
 
 const WALK = 3.1, RUN = 6.8, JUMP = 8.2, FLIP_VY = 7.4, FLIP_FWD = 8.8, BACK_VY = 10.4, BACK_BWD = 2.8;
 const _v = new THREE.Vector3(), _w = new THREE.Vector3();
@@ -20,6 +22,7 @@ export class Player {
     this.r = 0.28; this.h = 1.8; this.grounded = true; this.groundY = 0;
     // a person scrambles up a steep grassy bank (slowly); only a near-vertical face stops them
     this.climbMax = 2.75;
+    this.jet = { fuel: 1, on: 0, t: 0, out: false };
     this.facing = 0; this.running = false; this.action = null;
     this.carry = { kind: null, n: 0 };
     this.work = null; this.seq = null; this.seated = null; this.vehicle = null;
@@ -94,6 +97,48 @@ export class Player {
     emit.dust(this.pos.x, this.pos.y, this.pos.z, 10, 1.2);
   }
   cancelWork() { if (this.work) { this.work = null; Audio.work(null); } }
+  // the jetpack on the worker's back: two tanks, a frame, nozzles; rebuilt with a new look
+  jetGear() {
+    const chest = this.hum.B.chest;
+    if (this.jetModel && this.jetModel.parent === chest) { this.jetModel.visible = true; return; }
+    if (!this.jetModel) {
+      const g = new THREE.Group(), red = paint(0xb8231c, 0.3, 0.6);
+      const part = (geo, mat, x, y, z, sx, sy, sz, rx = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.scale.set(sx, sy, sz); m.rotation.x = rx; m.castShadow = true; g.add(m); return m; };
+      part(GEO.box, M.darkSteel, 0, 0.1, -0.16, 0.3, 0.4, 0.05);
+      for (const sx of [-0.095, 0.095]) {
+        part(GEO.cyl(14), red, sx, 0.12, -0.25, 0.075, 0.42, 0.075);
+        part(GEO.sph, red, sx, 0.33, -0.25, 0.075, 0.06, 0.075);
+        part(GEO.cyl(12), M.chrome, sx, -0.12, -0.25, 0.055, 0.08, 0.055);
+        part(GEO.cyl(12), M.darkSteel, sx, -0.19, -0.25, 0.045, 0.08, 0.06);
+        part(GEO.box, M.black, sx * 1.6, 0.18, -0.06, 0.04, 0.5, 0.03, 0.12);
+      }
+      part(GEO.box, M.chrome, 0, 0.3, -0.25, 0.12, 0.04, 0.05);
+      part(GEO.box, M.screen, 0, 0.02, -0.19, 0.08, 0.05, 0.01);
+      this.jetNoz = [new THREE.Object3D(), new THREE.Object3D()];
+      this.jetNoz[0].position.set(-0.095, -0.25, -0.25); this.jetNoz[1].position.set(0.095, -0.25, -0.25);
+      g.add(this.jetNoz[0], this.jetNoz[1]);
+      // the flames: two glowing cones per nozzle, bright enough to bloom
+      const flame = (r, h, cr, cg, cb, o) => { const m = new THREE.MeshBasicMaterial({ color: new THREE.Color(cr, cg, cb), transparent: true, opacity: o, blending: THREE.AdditiveBlending, depthWrite: false, fog: false }); const c = new THREE.Mesh(new THREE.ConeGeometry(r, h, 12, 1, true), m); c.rotation.x = PI; c.position.y = -h / 2; c.renderOrder = 3; return c; };
+      this.jetFl = this.jetNoz.map((n) => {
+        const f = new THREE.Group(); f.add(flame(0.075, 0.62, 2.6, 0.9, 0.18, 0.75), flame(0.042, 0.34, 3.2, 2.6, 1.6, 0.9));
+        f.visible = false; n.add(f); return f;
+      });
+      this.jetModel = g;
+    }
+    chest.add(this.jetModel); this.jetModel.visible = true;
+  }
+  jetFx(dt) {
+    const J = this.jet, q = G.quality === 'low' ? 0.5 : 1;
+    for (const f of this.jetFl || []) { f.visible = true; const k = J.on * (0.8 + Math.random() * 0.4); f.scale.set(0.85 + Math.random() * 0.3, k, 0.85 + Math.random() * 0.3); }
+    for (const n of this.jetNoz) {
+      n.getWorldPosition(_w);
+      for (let i = 0; i < 3 * q; i++) FX.add.spawn(_w.x, _w.y, _w.z, (Math.random() - 0.5) * 0.6, -7 - Math.random() * 4, (Math.random() - 0.5) * 0.6, 0.16 + Math.random() * 0.12, 0.42 * J.on, 0.06, 1, 0.55 + Math.random() * 0.25, 0.15, 0.9, 0.4, 0);
+      FX.add.spawn(_w.x, _w.y - 0.05, _w.z, 0, -5, 0, 0.08, 0.22, 0.05, 0.7, 0.85, 1, 0.8, 0, 0);
+      if (Math.random() < 0.35 * q) FX.smoke.spawn(_w.x, _w.y - 0.3, _w.z, (Math.random() - 0.5) * 0.8, -2.5 - Math.random(), (Math.random() - 0.5) * 0.8, 1 + Math.random() * 0.8, 0.3, 1.6, 0.55, 0.55, 0.57, 0.35, 1.2, -0.4);
+    }
+    // blasting the ground close below
+    if (this.pos.y - (this.groundY || 0) < 3 && Math.random() < 0.5) emit.dust(this.pos.x, this.groundY || 0, this.pos.z, 2, 1.4);
+  }
   doEmote(name) { if (this.busy || this.action || this.work) return; this.emote = name; this.emoteT = name === 'dance' ? 6 : 3; }
 
   update(dt, input, camYaw, onWorkDone) {
@@ -210,7 +255,25 @@ export class Player {
         else { const sp = Math.min(1.6, ad * 6 + 0.25); tx = (ax / ad) * sp; tz = (az / ad) * sp; lam = 16; }
       }
     }
+    // ---------- jetpack: hold jump in the air to fly ----------
+    const J = this.jet, jlv = G.save.tools.jetpack || 0;
+    if (jlv > 0) {
+      this.jetGear();
+      const dur = jlv > 1 ? 11 : 6;
+      if (this.grounded) { J.fuel = Math.min(1, J.fuel + dt / 3.2); J.out = false; }
+      const want = this.jetHold && !flying && !A && !this.work && !(this.boostT > 0) && !this.grounded && this.airTime > 0.2 && J.fuel > 0 && this.carry.n === 0 && this.pos.y < 95;
+      J.on = want ? Math.min(1, J.on + dt * 7) : Math.max(0, J.on - dt * 6);
+      if (J.on > 0) {
+        J.fuel = Math.max(0, J.fuel - (dt / dur) * J.on); J.t += dt;
+        tx = dx * maxSp * mag * 1.9; tz = dz * maxSp * mag * 1.9; lam = 2.6;
+        if (J.fuel <= 0 && !J.out) { J.out = true; G.ui && G.ui.toast('سوخت جت‌پک تمام شد! روی زمین که بنشینی دوباره پر می‌شود.', 'warn', null, 2600); }
+        if (J.t > 1 && G.game && G.game.achieve) { G.game.achieve('jet'); if (this.pos.y > 40) G.game.achieve('jethigh'); }
+      }
+      Audio.jet(J.on);
+    } else if (this.jetModel) { this.jetModel.visible = false; }
     this.vel.x = damp(this.vel.x, tx, lam, dt); this.vel.z = damp(this.vel.z, tz, lam, dt);
+    if (J.on > 0) { this.vel.y += (GRAVITY + (6.5 - this.vel.y) * 3.2) * J.on * dt; this.jetFx(dt); }
+    else if (this.jetFl && this.jetFl[0].visible) for (const f of this.jetFl) f.visible = false;
     const prevFacing = this.facing;
     if (this.work) {
       const L = this.work.target.look || this.work.target.pos;

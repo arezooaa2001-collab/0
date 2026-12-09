@@ -13,7 +13,7 @@ const CORNERS = [[-1, -1], [1, -1], [-1, 1], [1, 1], [0, 1], [0, -1]];
 // solid in the zone, so it stops at walls, containers, parked cars and people.
 // ---------------------------------------------------------------------------------------------
 const _v = new THREE.Vector3();
-const NOCTL = { x: 0, y: 0, up: false, down: false, brake: false };
+export const NOCTL = { x: 0, y: 0, up: false, down: false, brake: false };
 
 // does a box on the ground (centre, yaw, half sizes, height range) touch a collider?
 export function boxHit(cx, cz, yaw, hx, hz, y0, y1, own, skip) {
@@ -53,7 +53,7 @@ function personIn(cx, cz, yaw, hx, hz, skip) {
   return null;
 }
 
-class Drivable {
+export class Drivable {
   constructor(K, g, o) {
     this.K = K; this.g = g; this.o = o;
     this.speed = 0; this.steer = 0; this.ctl = null; this.player = null; this.exitReq = false;
@@ -76,7 +76,7 @@ class Drivable {
       if (hit) return hit;
       if (b.people !== false) { const w = personIn(bx, bz, yaw, b.hx, b.hz, esc ? pAway : null); if (w) return w; }
       // a hillside: wheels do not climb it (rolling back down off one is fine)
-      if (TERRAIN.list.length) {
+      if (TERRAIN.list.length && !this.air) {
         const g = this.g, c1 = Math.cos(g.rotation.y), s1 = Math.sin(g.rotation.y);
         const ox = g.position.x + b.x * c1 + b.z * s1, oz = g.position.z - b.x * s1 + b.z * c1;
         for (const [u, v] of CORNERS) {
