@@ -3,6 +3,7 @@ import { M, paint } from './materials.js';
 import { box, cyl, cone, pipe, pipeLine, railing, stairs, crate, pallet, barrel, container, addGlow, colBox, colCyl, GEO } from './build.js';
 import { ownMat, road, pave, signBoard, tunnel, facadeBuilding } from './zonekit.js';
 import { signTexture } from './textures.js';
+import { hall } from './halls.js';
 import { Kit, truckCabKit } from './kit.js';
 import { Humanoid, randomLook, carryItemMesh } from './character.js';
 import { staticSteer, aheadOf, someoneAhead, Route } from './cars.js';
@@ -149,16 +150,10 @@ function railway(K) {
   for (let x = -154; x <= -92; x += 8) { pipe(B, M.darkSteel, x, 8.2, -9.6, x, 6.2, -15.8, 0.08, 6); }
   box(B, M.sheetGrey, 66, 0.18, 7.0, -123, 6.1, -12.9, 0);
   box(B, M.lamp, 40, 0.06, 0.25, -123, 6.02, -13.5, 0, { cast: false });
-  // rail warehouse behind the platform (three roller doors)
-  box(B, M.sheetBlue, 48, 9, 13, -127, 0, -3, 0, { col: true });
-  box(B, M.sheetGrey, 48.8, 0.4, 13.8, -127, 9, -3);
-  box(B, M.sheetRed, 48.1, 1.0, 13.1, -127, 0, -3);
+  // rail warehouse behind the platform: three roller doors that open onto the platform
   const doors = [-142, -127, -112];
-  for (const dx of doors) {
-    box(B, M.sheetGrey, 4.6, 4.6, 0.12, dx, PLAT_Y, -9.52);
-    for (let k = 0; k < 9; k++) box(B, M.darkSteel, 4.6, 0.04, 0.02, dx, PLAT_Y + 0.4 + k * 0.5, -9.6, 0, { cast: false });
-    for (const s of [-2.5, 2.5]) box(B, M.hazard, 0.3, 5.0, 0.2, dx + s, PLAT_Y, -9.6);
-  }
+  hall(K, { x: -127, z: -3, w: 48, d: 13, h: 9, wall: M.sheetBlue, band: M.sheetRed, bandH: 1.0, floorY: PLAT_Y, front: -1, doors: doors.map((x) => ({ dx: x + 127, w: 4.6, h: 4.6 })), kind: 'rail', name: 'انبار ایستگاه', seed: 11 });
+  for (const dx of doors) for (const s of [-2.65, 2.65]) box(B, M.hazard, 0.3, 5.0, 0.2, dx + s, PLAT_Y, -9.62);
   signBoard(K, ['انبار ایستگاه راه‌آهن', 'تخلیه واگن‌ها'], -127, -9.56, PI, 7, 1.6, { bg: '#1d4ea8', y: 6.6, wall: true });
   // the side facing the road: a row of windows and the staff door
   for (let x = -147; x <= -107; x += 8) { box(B, M.darkSteel, 3.3, 1.5, 0.06, x, 4.85, 3.53, 0, { cast: false }); box(B, M.glassDark, 3.0, 1.2, 0.06, x, 5.0, 3.56, 0, { cast: false }); }
@@ -174,7 +169,7 @@ function railway(K) {
     for (let k = 0; k < 3; k++) box(B, M.white, 0.12, 0.014, 0.5, x - 0.4 + k * 0.4, PLAT_Y, PLAT_Z + 0.75, 0, { cast: false });
   }
   signBoard(K, ['سکوی مسافری', 'سوار شدن به قطار'], -151.3, -9.56, PI, 3.6, 1.1, { bg: '#1d4ea8', y: 3.2, wall: true });
-  for (const bx of [-158.5, -144.6]) {
+  for (const bx of [-158.5, -150.0]) {
     box(B, M.wood, 2.0, 0.07, 0.45, bx, PLAT_Y + 0.45, -10.3);
     box(B, M.wood, 2.0, 0.4, 0.06, bx, PLAT_Y + 0.55, -10.05, 0, { cast: false });
     for (const e of [-0.85, 0.85]) box(B, M.darkSteel, 0.06, 0.45, 0.4, bx + e, PLAT_Y, -10.3);
@@ -607,12 +602,31 @@ function foundry(K) {
   colBox(binX, binZ, 1.3, 1.0, 0, 1.2);
   const fill = K.mesh(GEO.box, C.scrap(), binX, 0.2, binZ, 0, 0, 0, true); fill.scale.set(2.4, 0.1, 1.8);
   signBoard(K, ['سطل شارژ کوره'], binX, binZ - 1.05, PI, 2.4, 0.5, { bg: '#2d3a48', y: 1.3 });
-  // ---- casting bed with ingot moulds, cooling rack
-  const mx = -134, mz = 36;
-  box(B, M.concreteDark, 9, 0.8, 3.4, mx, 0, mz, 0, { col: true });
-  for (let i = 0; i < 8; i++) box(B, paint(0x2a2c30, 0.5, 0.7), 0.8, 0.16, 2.4, mx - 3.85 + i * 1.1, 0.8, mz, 0);
-  const moltenMat = glowMat(0xff7a1a, 0);
-  const molten = K.mesh(GEO.box, moltenMat, mx, 0.93, mz, 0, 0, 0, false); molten.scale.set(8.6, 0.05, 2.0);
+  // ---- casting bed: eight open ingot moulds, each filled on its own and cooling on its own
+  const mx = -134, mz = 36, NM = 8, MW = 0.64, MD = 1.9, MY = 0.8, MDEEP = 0.16;
+  box(B, M.concreteDark, 9.4, MY - 0.12, 3.4, mx, 0, mz, 0, { col: true });
+  const iron = paint(0x2a2c30, 0.55, 0.75), ironE = paint(0x3a3c40, 0.5, 0.7);
+  const moulds = [];
+  for (let i = 0; i < NM; i++) {
+    const x = mx - 3.85 + i * 1.1;
+    box(B, iron, MW + 0.24, 0.12, MD + 0.24, x, MY - 0.12, mz, 0);
+    for (const e of [-1, 1]) { box(B, ironE, 0.12, MDEEP + 0.02, MD + 0.24, x + e * (MW / 2 + 0.06), MY, mz, 0); box(B, ironE, MW, MDEEP + 0.02, 0.12, x, MY, mz + e * (MD / 2 + 0.06), 0); }
+    const mat = ownMat(new THREE.MeshStandardMaterial({ color: 0x2c2e32, emissive: 0xff6a10, emissiveIntensity: 0, roughness: 0.45, metalness: 0.6 }));
+    const top = K.mesh(GEO.box, mat, x, MY, mz, 0, 0, 0, false); top.scale.set(MW - 0.02, 0.01, MD - 0.02); top.visible = false;
+    moulds.push({ x, top, mat, f: 0, age: 999 });
+  }
+  colBox(mx, mz, 4.7, 1.7, 0, MY + MDEEP);
+  const coolCol = new THREE.Color(), HOT = new THREE.Color(0xfff0b0), MID = new THREE.Color(0xff6a10), DULL = new THREE.Color(0x7a1400);
+  const cool = (m, dt) => {
+    if (!m.top.visible) return;
+    m.age += dt;
+    const k = clamp(m.age / 26, 0, 1);
+    if (k < 0.35) coolCol.copy(HOT).lerp(MID, k / 0.35); else coolCol.copy(MID).lerp(DULL, (k - 0.35) / 0.65);
+    m.mat.emissive.copy(coolCol); m.mat.emissiveIntensity = 2.8 * Math.pow(1 - k, 1.4) + 0.04;
+    m.mat.color.setHex(k > 0.9 ? 0x4a4d52 : 0x2c2e32);
+    if (k < 0.6 && Math.random() < dt * (1 - k) * 0.7) emit.steam(m.x, MY + 0.3, mz + rand(-0.6, 0.6), 0.1);
+  };
+  const setFill = (m, f) => { m.f = f; m.top.visible = f > 0.01; const hgt = Math.max(0.01, MDEEP * f); m.top.scale.y = hgt; m.top.position.y = MY - 0.02 + hgt / 2; };
   const rackX = -130, rackZ = 24;
   box(B, M.darkSteel, 3.2, 0.9, 1.6, rackX, 0, rackZ, 0, { col: true });
   const rack = new Stock(K, ugeo('ingot'), C.ingot(), grid(rackX - 1.15, 0.9, rackZ - 0.45, 4, 3, 2, 0.75, 0.45, 0.13), 6);
@@ -627,65 +641,164 @@ function foundry(K) {
   ck.box(M.hazard, 2.9, 0.5, 0.2, 0.9, 11.2, 34 - 8.3);
   ck.toGroup(crane);
   const trolley = new THREE.Group(); crane.add(trolley); trolley.position.set(0.9, 12.4, fz);
-  const tk = new Kit(); tk.box(M.darkSteel, 2.6, 0.9, 2.2, 0, 0, 0); tk.box(C.orange(), 2.2, 0.5, 1.8, 0, 0.6, 0); tk.toGroup(trolley);
-  const cables = new THREE.Mesh(GEO.box, M.chain); cables.castShadow = false; trolley.add(cables);
+  const tk = new Kit(); tk.box(M.darkSteel, 2.6, 0.9, 2.2, 0, 0, 0); tk.box(C.orange(), 2.2, 0.5, 1.8, 0, 0.6, 0);
+  for (const e of [-0.5, 0.5]) tk.cyl(M.darkSteel, 0.35, 1.9, e, -0.2, 0, PI / 2, 0, 0, 12);
+  tk.toGroup(trolley);
+  const cables = new THREE.Group(); trolley.add(cables);
+  for (const e of [-0.32, 0.32]) { const c = new THREE.Mesh(GEO.box, M.chain); c.position.x = e; c.castShadow = false; cables.add(c); }
+  // the ladle: a hook block on the ropes, a bail down to the trunnions, and the refractory-lined pot
+  // that turns on its trunnions to pour over its lip (the lip is on the -x side)
   const ladle = new THREE.Group(); trolley.add(ladle);
-  const lk = new Kit();
-  lk.cyl(paint(0x3a3e44, 0.7, 0.5), 1.15, 1.7, 0, -0.85, 0, 0, 0, 0, 18);
-  lk.cyl(M.darkSteel, 1.25, 0.18, 0, 0, 0, 0, 0, 0, 18);
-  lk.beam(M.darkSteel, -1.3, -0.4, 0, 0, 1.4, 0, 0.12, 0.12); lk.beam(M.darkSteel, 1.3, -0.4, 0, 0, 1.4, 0, 0.12, 0.12);
-  lk.box(M.darkSteel, 0.5, 0.25, 0.5, 0, 1.45, 0);
+  const lk = new Kit(), shell = paint(0x3a3e44, 0.7, 0.55), lining = paint(0x8a4a2a, 0.95, 0), PIV = 0.7;
+  lk.box(C.yellow(), 0.9, 0.45, 0.5, 0, 1.75, 0); lk.cyl(M.darkSteel, 0.3, 0.5, 0, 1.4, 0, PI / 2, 0, 0, 12);
+  lk.box(M.darkSteel, 0.24, 0.16, 2.95, 0, 1.4, 0);
+  for (const e of [-1, 1]) lk.box(M.darkSteel, 0.24, 2.1, 0.14, 0, 0.35, e * 1.4);
   lk.toGroup(ladle);
-  const melt = new THREE.Mesh(new THREE.CircleGeometry(1.05, 18), glowMat(0xff8a20, 0)); melt.rotation.x = -PI / 2; melt.position.y = 0.02; ladle.add(melt);
-  const stream = K.mesh(new THREE.CylinderGeometry(0.09, 0.14, 1, 8), glowMat(0xffa030, 2.4), 0, -50, 0, 0, 0, 0, false); stream.visible = false;
+  const pot = new THREE.Group(); pot.position.y = -PIV; ladle.add(pot);
+  const pk = new Kit();
+  const body = new THREE.CylinderGeometry(1.22, 1.02, 1.8, 22, 1, true);
+  pk.put(body, shell, 0, PIV - 0.9, 0, 0, 0, 0, 1, 1, 1);
+  pk.put(new THREE.CylinderGeometry(1.12, 0.94, 1.7, 22, 1, true).scale(-1, 1, 1), lining, 0, PIV - 0.88, 0, 0, 0, 0, 1, 1, 1, false);
+  pk.cyl(shell, 1.03, 0.08, 0, PIV - 1.8, 0, 0, 0, 0, 22);
+  pk.put(new THREE.TorusGeometry(1.18, 0.07, 6, 26), M.darkSteel, 0, PIV, 0, PI / 2, 0, 0, 1, 1, 1);
+  for (const yy of [-0.3, -1.2]) pk.put(new THREE.TorusGeometry(1.2 - (0.3 - yy) * 0.07, 0.05, 6, 26), M.darkSteel, 0, PIV + yy, 0, PI / 2, 0, 0, 1, 1, 1);
+  for (const e of [-1, 1]) { pk.cyl(M.darkSteel, 0.16, 0.34, 0, 0, e * 1.3, PI / 2, 0, 0, 10); pk.box(M.darkSteel, 0.5, 0.5, 0.2, 0, 0, e * 1.18); }
+  pk.box(shell, 0.4, 0.16, 0.5, -1.3, PIV - 0.02, 0); pk.box(lining, 0.42, 0.04, 0.34, -1.3, PIV + 0.05, 0);   // the pouring lip
+  pk.box(M.darkSteel, 0.3, 0.3, 0.3, 1.25, PIV - 1.5, 0);   // tipping lug
+  pk.toGroup(pot);
+  const meltMat = glowMat(0xff8a20, 0), melt = new THREE.Mesh(new THREE.CircleGeometry(1.08, 22), meltMat);
+  melt.rotation.x = -PI / 2; melt.visible = false; ladle.add(melt);
+  // a dark slag crust round the edge of the melt, thicker as it cools
+  const crust = new THREE.Mesh(new THREE.RingGeometry(0.6, 1.07, 22, 1), ownMat(new THREE.MeshStandardMaterial({ color: 0x2a2420, roughness: 1, transparent: true, opacity: 0.55 })));
+  crust.position.z = 0.002; melt.add(crust);
+  // the glowing streams: a falling jet drawn as a chain of short tapered pieces along its path
+  const jetMat = glowMat(0xffb040, 3.0);
+  const jet = (n) => {
+    const g = new THREE.Group(); K.add(g); g.visible = false;
+    const segs = []; for (let i = 0; i < n; i++) { const m = new THREE.Mesh(GEO.cyl ? GEO.cyl(8) : new THREE.CylinderGeometry(1, 1, 1, 8), jetMat); m.castShadow = false; g.add(m); segs.push(m); }
+    const gl2 = addGlow(g, 0, 0, 0, 2.6, 0xff9a30); ownMat(gl2.material);
+    return { g, segs, gl: gl2, pts: [] };
+  };
+  const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _up = new THREE.Vector3(0, 1, 0), _dq = new THREE.Vector3();
+  // a jet leaving (x, y, z) with horizontal speed (vx, vz) and falling to height yEnd; r0 thins to r1
+  const drawJet = (J, x, y, z, vx, vz, yEnd, r0, r1, t) => {
+    const fall = Math.max(0.05, y - yEnd), T = Math.sqrt((2 * fall) / 9.8), n = J.segs.length;
+    J.g.visible = true;
+    for (let i = 0; i < n; i++) {
+      const t0 = (T * i) / n, t1 = (T * (i + 1)) / n, w = Math.sin(t * 23 + i * 1.7) * 0.012;
+      _a.set(x + vx * t0 + w, y - 4.9 * t0 * t0, z + vz * t0);
+      _b.set(x + vx * t1 + w, y - 4.9 * t1 * t1, z + vz * t1);
+      const m = J.segs[i]; _dq.subVectors(_b, _a); const len = _dq.length();
+      m.position.addVectors(_a, _b).multiplyScalar(0.5);
+      m.quaternion.setFromUnitVectors(_up, _dq.multiplyScalar(1 / Math.max(1e-4, len)));
+      const r = r0 + (r1 - r0) * ((i + 0.5) / n);
+      m.scale.set(r, len * 1.04, r);
+    }
+    J.end = [_b.x, yEnd, _b.z];
+    J.gl.position.set(_b.x, yEnd + 0.25, _b.z); J.gl.material.opacity = 0.8 + Math.random() * 0.2;
+  };
+  const tapJet = jet(6), pourJet = jet(9);
   const S = K.steel = { charge: 4, pouring: false, phase: 0, t: 0, x: mx, rack };
   // the ladle hangs at its rim height y: high to travel, low beside the furnace, mid over the moulds
-  const HOME = mx, AT_F = fx + 6.0 - 0.9, HI = 5.6, LO_F = 2.55, LO_M = 3.2;
+  const HOME = mx, AT_F = fx + 6.0 - 0.9, HI = 5.6, LO_F = 2.45, LO_M = 3.7;
   crane.position.x = HOME;
-  let hy = HI;
-  const hang = (y) => { hy = y; ladle.position.y = -(12.4 - y); cables.position.set(0, (ladle.position.y + 1.5) / 2, 0); cables.scale.set(0.08, Math.max(0.1, -ladle.position.y - 1.5), 0.6); };
+  let hy = HI, level = 0;   // level: how full the ladle is (0..1)
+  const hang = (y) => {
+    hy = y; ladle.position.y = -(12.4 - y) + PIV - PIV;
+    const L = 12.4 - y - 1.95; cables.position.y = -0.2 - L / 2; for (const c of cables.children) c.scale.set(0.05, Math.max(0.1, L), 0.05);
+  };
   hang(HI);
-  const pour = () => { if (S.pouring || S.charge < 2 || rack.room < 4) return false; S.pouring = true; S.phase = 1; S.t = 0; S.charge -= 2; Audio.near('clank', crane.position.x, 34, 40); return true; };
+  const lipW = new THREE.Vector3();
+  // world point of the pouring lip, and the melt surface (kept level however far the pot is turned)
+  const lip = () => { lipW.set(-1.5, PIV + 0.06, 0); pot.localToWorld(lipW); return lipW; };
+  const showMelt = (tilt, k) => {
+    melt.visible = level > 0.02;
+    if (!melt.visible) return;
+    // surface height above the trunnions: full at 0.45 below the rim, lower as it empties; never above the lip
+    const ly = -Math.sin(tilt) * 1.5 + Math.cos(tilt) * (PIV + 0.06);
+    const full = PIV - 0.25 - (1 - level) * 1.5;
+    const yS = Math.min(full, ly - 0.01);
+    melt.position.set(-Math.tan(tilt) * Math.max(-0.4, yS + 0.0) * 0.6, yS - PIV, 0);
+    const sc = Math.min(1.55, 1 / Math.max(0.3, Math.cos(tilt))) * (0.55 + 0.45 * Math.min(1, level * 1.4));
+    melt.scale.set(sc, 0.92 + 0.08 * level, 1);
+    meltMat.emissiveIntensity = k;
+    crust.material.opacity = 0.25 + (1 - Math.min(1, k / 2.4)) * 0.6;
+  };
+  const pour = () => { if (S.pouring || S.charge < 2 || rack.room < 4) return false; S.pouring = true; S.phase = 1; S.t = 0; S.charge -= 2; S.mi = 0; Audio.near('clank', crane.position.x, 34, 40); return true; };
   S.pour = pour;
-  K.anim.push((dt) => {
+  const mouldX = (i) => moulds[i].x;
+  K.anim.push((dt, t) => {
     // the furnace glows brighter the more it holds
     const k = 0.5 + S.charge * 0.18 + (S.phase === 2 ? 1.2 : 0);
     glow.emissiveIntensity = damp(glow.emissiveIntensity, k, 2, dt); gl.material.opacity = clamp(0.35 + k * 0.25, 0, 1);
     em.on = S.charge > 0 || S.phase === 2;
     fill.scale.y = 0.1 + S.charge * 0.11; fill.position.y = 0.12 + fill.scale.y / 2;
-    moltenMat.emissiveIntensity = damp(moltenMat.emissiveIntensity, S.phase === 4 ? 2.2 : 0, S.phase === 4 ? 3 : 0.35, dt);
-    if (!S.pouring) return;
+    for (const m of moulds) cool(m, dt);
+    if (!S.pouring) { tapJet.g.visible = pourJet.g.visible = false; return; }
     S.t += dt;
     const P = S.phase;
-    const lx = crane.position.x + 0.9;   // the ladle's x in the world
     if (P === 1) { // ride over to the furnace, then let the ladle down beside the launder
       crane.position.x = HOME + (AT_F - HOME) * smooth(clamp(S.t / 6, 0, 1)); trolley.position.z = fz;
       hang(HI + (LO_F - HI) * smooth(clamp((S.t - 6) / 2, 0, 1)));
+      pot.rotation.z = 0;
       if (S.t > 8) { S.phase = 2; S.t = 0; Audio.near('hiss', fx, fz, 40); }
-    } else if (P === 2) { // tap the furnace: a glowing stream off the launder into the ladle
-      stream.visible = true; stream.position.set(fx + fr + 2.3, (2.75 + LO_F - 0.6) / 2, fz); stream.scale.set(1, 2.75 - LO_F + 0.6, 1);
-      melt.material.emissiveIntensity = Math.min(2.2, S.t * 0.5); melt.position.y = -1.4 + Math.min(1.25, S.t * 0.26);
-      if (Math.random() < dt * 12) emit.sparks(lx, LO_F + 0.2, fz, 3);
-      if (S.t > 5) { S.phase = 3; S.t = 0; stream.visible = false; }
-    } else if (P === 3) { // lift and ride over to the moulds
+    } else if (P === 2) { // tap the furnace: the stream leaves the launder spout and arcs into the ladle
+      const on = S.t > 0.4 && S.t < 6.2;
+      if (on) {
+        const sx2 = fx + fr + 2.42, sy = 2.95;
+        drawJet(tapJet, sx2, sy, fz, 1.1, 0, ladle.localToWorld(_b.set(0, -0.4 + level * 0.9 - PIV, 0)).y, 0.15, 0.1, t);
+        if (Math.random() < dt * 16) emit.sparks(tapJet.end[0], tapJet.end[1] + 0.1, fz, 3);
+        if (Math.random() < dt * 4) emit.smoke(tapJet.end[0], tapJet.end[1] + 0.5, fz, 0.6);
+        level = Math.min(1, level + dt / 5.6);
+      } else tapJet.g.visible = false;
+      showMelt(0, Math.min(2.6, 0.6 + level * 2));
+      if (S.t > 7) { S.phase = 3; S.t = 0; tapJet.g.visible = false; }
+    } else if (P === 3) { // lift and ride over to the first mould
       hang(LO_F + (HI - LO_F) * smooth(clamp(S.t / 2, 0, 1)));
-      crane.position.x = AT_F + (HOME - 3.5 - AT_F) * smooth(clamp((S.t - 2) / 6, 0, 1));
-      trolley.position.z = fz + (mz - 0.4 - fz) * smooth(clamp((S.t - 2) / 6, 0, 1));
-      if (S.t > 8) { S.phase = 4; S.t = 0; Audio.near('hiss', mx, mz, 40); }
-    } else if (P === 4) { // down a little, tip and pour along the moulds
-      const u = clamp((S.t - 1.2) / 6, 0, 1);
-      hang(HI + (LO_M - HI) * smooth(clamp(S.t / 1.2, 0, 1)));
-      ladle.rotation.z = Math.sin(u * PI) * 0.85;
-      crane.position.x = HOME - 3.5 + 7 * u;
-      const on = u > 0.08 && u < 0.92;
-      stream.visible = on; stream.position.set(lx - 1.05, (hy - 0.5 + 0.96) / 2, mz); stream.scale.set(1, hy - 0.5 - 0.96, 1);
-      melt.material.emissiveIntensity = 2.2 * (1 - u);
-      if (on && Math.random() < dt * 14) emit.sparks(lx - 1.05, 1.0, mz, 4);
-      if (S.t > 7.4) { S.phase = 5; S.t = 0; stream.visible = false; ladle.rotation.z = 0; melt.position.y = -1.4; }
-    } else if (P === 5) { // lift, let the steel set, then the ingots go on the rack
+      const u = smooth(clamp((S.t - 2) / 6, 0, 1));
+      crane.position.x = AT_F + (mouldX(0) + 1.55 - 0.9 - AT_F) * u;
+      trolley.position.z = fz + (mz - fz) * u;
+      showMelt(0, 2.4);
+      if (S.t > 8) { S.phase = 4; S.t = 0; S.mi = 0; S.pt = 0; Audio.near('hiss', mx, mz, 40); }
+    } else if (P === 4) { // over each mould in turn: tip until it runs over the lip, fill it, tip back, move on
+      hang(HI + (LO_M - HI) * smooth(clamp(S.t / 1.4, 0, 1)));
+      const m = moulds[S.mi];
+      if (!S.at) {
+        // the lip sits about 1.5 m in front of the pot's axis and the jet carries on a little
+        const want = m.x + 1.85 - 0.9;
+        crane.position.x = damp(crane.position.x, want, 5, dt);
+        if (Math.abs(crane.position.x - want) < 0.05 && S.t > 1.4) { S.at = true; S.pt = 0; S.dn = 0; }
+      }
+      let flowK = 0;
+      if (S.at) {
+        S.pt += dt;
+        if (m.f >= 1) S.dn += dt;
+        flowK = clamp(S.pt / 0.5, 0, 1) * (1 - clamp(S.dn / 0.35, 0, 1));
+      }
+      const base = 0.34 + (1 - level) * 0.85;   // the emptier the ladle, the further it has to turn
+      pot.rotation.z = damp(pot.rotation.z, base * (0.6 + 0.4 * flowK), 6, dt);
+      const L = lip();
+      if (flowK > 0.25) {
+        drawJet(pourJet, L.x, L.y, L.z, -0.55 * flowK, 0, MY - 0.02 + MDEEP * m.f, 0.06 + 0.06 * flowK, 0.045, t);
+        if (m.f < 1) { const df = Math.min(1 - m.f, dt / 1.2); setFill(m, m.f + df); level = Math.max(0, level - df / NM); }
+        m.age = 0;
+        crane.position.x += (m.x - pourJet.end[0]) * Math.min(1, dt * 3);   // keep the jet in the middle of the mould
+        if (Math.random() < dt * 22) emit.sparks(pourJet.end[0], MY + 0.15, mz + rand(-0.3, 0.3), 3);
+        if (Math.random() < dt * 5) emit.smoke(pourJet.end[0], MY + 0.4, mz, 0.5);
+        if (Math.random() < dt * 2) Audio.near('hiss', m.x, mz, 30);
+      } else pourJet.g.visible = false;
+      showMelt(pot.rotation.z, 2.4);
+      if (S.at && S.dn >= 0.35) { pourJet.g.visible = false; S.at = false; if (++S.mi >= NM) { S.phase = 5; S.t = 0; } }
+    } else if (P === 5) { // turn upright, lift and park; the steel sets in the moulds, then the ingots go on the rack
+      pot.rotation.z = damp(pot.rotation.z, 0, 3, dt);
       hang(LO_M + (HI - LO_M) * smooth(clamp(S.t / 1.5, 0, 1)));
-      crane.position.x = damp(crane.position.x, HOME, 2, dt); trolley.position.z = damp(trolley.position.z, fz, 2, dt);
-      if (S.t > 6) { rack.add(4); S.pouring = false; S.phase = 0; G.save.stats.pours = (G.save.stats.pours || 0) + 1; }
+      crane.position.x = damp(crane.position.x, HOME, 1.5, dt); trolley.position.z = damp(trolley.position.z, fz, 1.5, dt);
+      level = 0; showMelt(0, 0);
+      if (S.t > 24) {
+        for (const m of moulds) setFill(m, 0);
+        rack.add(Math.min(NM, rack.room)); Audio.near('clank', mx, mz, 30);
+        S.pouring = false; S.phase = 0; G.save.stats.pours = (G.save.stats.pours || 0) + 1;
+      }
     }
   });
   // ---- scrap yard outside the east opening, a flatbed for the ingots
@@ -836,9 +949,7 @@ function sawmill(K) {
 // =============================================================================================
 function coldStore(K) {
   const B = K.B, cx = 89, cz = -35, w = 28, d = 18, h = 11;
-  box(B, M.white, w, h, d, cx, 0, cz, 0, { col: true });
-  box(B, M.sheetGrey, w + 0.8, 0.4, d + 0.8, cx, h, cz);
-  box(B, M.sheetBlue, w + 0.1, 1.2, d + 0.1, cx, 0, cz);
+  hall(K, { x: cx, z: cz, w, d, h, wall: M.white, band: M.sheetBlue, bandH: 1.2, floorY: 1.2, front: 1, doors: [-8, 0, 8].map((dx) => ({ dx, w: 3.4, h: 3.6 })), kind: 'cold', name: 'سردخانه', seed: 5, shutterColor: 0xeef2f6 });
   for (let i = 0; i < 4; i++) { box(B, M.sheetGrey, 3, 1.4, 2, cx - 10 + i * 6.5, h + 0.4, cz - 3); for (let k = 0; k < 2; k++) cyl(B, M.darkSteel, 0.55, 0.12, cx - 10.7 + i * 6.5 + k * 1.4, h + 1.8, cz - 3, 14); }
   box(B, M.concreteDark, w, 1.2, 2.6, cx, 0, cz + d / 2 + 1.3, 0, { col: true });
   stairs(B, cx + w / 2 + 0.9, cz + d / 2 + 1.6, -PI / 2, 1.2, 1.2);
@@ -848,9 +959,8 @@ function coldStore(K) {
   K.anim.push((dt) => { for (const f of fans) f.rotation.y += dt * 9; });
   const docks = [cx - 8, cx, cx + 8];
   for (const dx of docks) {
-    box(B, M.sheetGrey, 3.4, 3.6, 0.12, dx, 1.2, cz + d / 2 + 0.05);
-    box(B, M.rubberBlack, 3.8, 0.4, 0.5, dx, 4.8, cz + d / 2 + 0.2);
-    for (const s of [-1.9, 1.9]) box(B, M.rubberBlack, 0.3, 3.6, 0.5, dx + s, 1.2, cz + d / 2 + 0.2);
+    box(B, M.rubberBlack, 4.2, 0.4, 0.5, dx, 5.3, cz + d / 2 + 0.45);
+    for (const s of [-2.15, 2.15]) box(B, M.rubberBlack, 0.3, 4.1, 0.5, dx + s, 1.2, cz + d / 2 + 0.45);
     reefer(K, dx, cz + d / 2 + 2.6 + 10.7);
     K.slot('reefer', dx + 1.9, -14.4, dx + 1.3, -14.4, { anim: 'panel', dur: 2.6, label: 'ثبت دمای یخچال کامیون', ly: 1.6 });
   }

@@ -624,9 +624,9 @@ function cook(F) {
 // ------------------------------------------------------------------ what the player can do in the city
 // returns an action {label, go} or null; p is the player
 export function cityAction(K, p, ui) {
-  const P = p.pos;
-  if (p.carry.n > 0 && p.carry.kind !== 'bag') return null;
+  const P = p.pos, loaded = p.carry.n > 0 && p.carry.kind !== 'bag';
   for (const u of K.uses) {
+    if (loaded && !u.carryOk) continue;
     if (Math.hypot(P.x - u.x, P.z - u.z) > (u.r || 1.1) || Math.abs(P.y - u.y) > 1.2) continue;
     const lab = u.label(p); if (!lab) continue;
     return { label: lab, go: () => u.go(p, ui) };

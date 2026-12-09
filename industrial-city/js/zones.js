@@ -13,6 +13,7 @@ import { spotAt, sidewalkPoints } from './freework.js';
 import { cityBuilding, doorSystem, shopSign, cityLife, playerCity, cityTick, cityAction } from './city.js';
 import { industryWings } from './industry2.js';
 import { terrainClear } from './terrain.js';
+import { hall } from './halls.js';
 
 export const ZONES = [
   { id: 'industrial', name: 'صنعت‌شهر مرکزی', short: 'صنعت‌شهر', color: '#ff7a00', desc: 'انبار، کانتینر، کارخانه و کارگاه ساختمانی', north: 'city' },
@@ -62,16 +63,13 @@ function industrial(K) {
   road(K, -168, 10, 168, 10, 8);
   // ---- warehouse ----
   const wx = -36, wz = -24, ww = 40, wd = 20, wh = 10;
-  box(B, M.sheetCream, ww, wh, wd, wx, 0, wz, 0, { col: true });
-  box(B, M.sheetGrey, ww + 0.8, 0.4, wd + 0.8, wx, wh, wz);
+  // a real hall: roller shutters that open (button beside each), racking and goods inside
+  hall(K, { x: wx, z: wz, w: ww, d: wd, h: wh, wall: M.sheetCream, band: M.sheetRed, bandH: 1.2, floorY: 1.2, front: 1, doors: [-12, 0, 12].map((dx) => ({ dx, w: 5, h: 5 })), kind: 'store', name: 'انبار مرکزی', seed: 3 });
   for (let i = 0; i < 5; i++) box(B, M.glass, 4, 0.1, 6, wx - 16 + i * 8, wh + 0.4, wz, 0, { cast: false });
   for (let i = 0; i < 4; i++) cyl(B, M.steel, 0.5, 1.2, wx - 12 + i * 8, wh + 0.4, wz + 6, 12);
-  box(B, M.sheetRed, ww + 0.1, 1.2, wd + 0.1, wx, 0, wz);
   for (const dx of [-12, 0, 12]) {
-    box(B, M.sheetGrey, 5, 5, 0.15, wx + dx, 1.2, wz + wd / 2 + 0.05);
-    box(B, M.hazard, 0.35, 6.2, 0.3, wx + dx - 2.7, 0, wz + wd / 2 + 0.1);
-    box(B, M.hazard, 0.35, 6.2, 0.3, wx + dx + 2.7, 0, wz + wd / 2 + 0.1);
-    box(B, M.darkSteel, 5.8, 0.5, 0.5, wx + dx, 6.2, wz + wd / 2 + 0.1);
+    box(B, M.hazard, 0.35, 6.2, 0.3, wx + dx - 2.95, 0, wz + wd / 2 + 0.15);
+    box(B, M.hazard, 0.35, 6.2, 0.3, wx + dx + 2.95, 0, wz + wd / 2 + 0.15);
     box(B, M.lamp, 0.8, 0.12, 0.3, wx + dx, 6.9, wz + wd / 2 + 0.3, 0, { cast: false });
     addGlow(K.group, wx + dx, 6.8, wz + wd / 2 + 0.5, 2.4);
   }
