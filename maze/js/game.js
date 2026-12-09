@@ -111,7 +111,7 @@ function paperHTML(cfg) {
     <li>با پیشرفت در مرحله‌ها سلاح‌های تازه باز می‌شوند: تفنگ پخشی (مرحلهٔ ${fa(3)})، لیزر رگباری (مرحلهٔ ${fa(6)}) و حباب‌انداز با انفجار حبابی (مرحلهٔ ${fa(10)}).</li>
     <li>موجودات بعد از شکست سکه جا می‌گذارند. در بن‌بست‌ها هم <b>صندوق گنج</b> پیدا می‌شود. با سکه‌ها در <b>کارگاه</b> تفنگ و لباست را ارتقا بده یا یک <b>دستیار پرنده</b> بخر.</li>
     <li>با <b>جاخالی</b> یک لحظه سریع می‌پری و هیچ ضربه‌ای به تو نمی‌خورد. پشت سر هم شکست دادن موجودات <b>کمبو</b> می‌سازد و امتیاز بیشتری دارد.</li>
-    <li>از مرحلهٔ ${fa(6)} به بعد هر مرحله چند <b>طبقه</b> دارد: از ${fa(2)} طبقه تا ${fa(16)} طبقه در مرحله‌های آخر. همیشه از طبقهٔ اول شروع می‌کنی. وقتی همهٔ موجودات یک طبقه شکست بخورند، <b>پله‌ها</b> باز می‌شوند و تو را به طبقهٔ بالا می‌برند. هر طبقه راه‌ها، محیط و موجودات خودش را دارد و در طبقه‌های بالا <b>سکوهای جادویی</b> هست که تو را به آن سر هزارتو می‌برند. دروازهٔ خروج فقط در آخرین طبقه است.</li>
+    <li>هر مرحله چند <b>طبقه</b> دارد: از ${fa(2)} طبقه در مرحله‌های اول تا ${fa(17)} طبقه در مرحله‌های آخر. همیشه از طبقهٔ اول شروع می‌کنی. جایی در هزارتو <b>پله‌هایی</b> هست که با تابلوی «پله به طبقهٔ بعد» و نشانهٔ پله روی نقشه پیدا می‌شوند. وقتی همهٔ موجودات آن طبقه شکست بخورند، پله‌ها باز می‌شوند و تو را به طبقهٔ بالا می‌برند. هر طبقه راه‌ها، محیط و موجودات خودش را دارد و در طبقه‌های بالا <b>سکوهای جادویی</b> هست که تو را به آن سر هزارتو می‌برند. دروازهٔ خروج فقط در آخرین طبقه است.</li>
     <li>کنار این میز دو <b>میز کامپیوتر</b> هست. کامپیوتر اول تصویر زندهٔ <b>دوربین‌های مخفی</b> و نقشهٔ زندهٔ کل هزارتو را نشان می‌دهد. با کامپیوتر دوم یک <b>دوربین پرندهٔ نامرئی</b> را با کشیدن روی صفحه هر جا که بخواهی می‌بری: بالا، پایین، چپ، راست، جلو و عقب.</li>
     <li>نقشهٔ کوچک گوشهٔ صفحه راه‌هایی را که رفته‌ای نشان می‌دهد. وقتی دروازه باز شود، مسیرش روی نقشه پیدا می‌شود. هر مرحله تا سه ستاره دارد: تمام کردن، آسیب کم و سرعت.</li>
   </ol>
@@ -412,7 +412,7 @@ function interact() {
   } else if (it.id === 'gun') {
     const c = World.crate, yaw = Math.atan2(c.crate.position.x - c.spot.x, c.crate.position.z - c.spot.z);
     G.state = 'auto'; G.auto = { to: c.spot, yaw, t: 0, then() { G.state = 'cine'; G.cine = gunCam; const home = gunMesh.getWorldPosition(new V3()); G.gunHomeQ = gunMesh.getWorldQuaternion(new THREE.Quaternion());
-      hero.startAction('gun', { gunHome: home, done() { mountGun(); G.state = 'play'; G.cine = null; World.crate.ring.visible = false; Sound.pickup(); toast('تفنگ نوری آماده است! حالا برو و موجودات هزارتو را پیدا کن.', 4.5); lock(); } }); } };
+      hero.startAction('gun', { gunHome: home, done() { mountGun(); G.state = 'play'; G.cine = null; World.crate.ring.visible = false; Sound.pickup(); toast('تفنگ نوری آماده است! این مرحله ' + fa(G.floors) + ' طبقه دارد. پله‌های طبقهٔ بالا روی نقشه با نشانهٔ بنفش پیدا است؛ همهٔ موجودات را پیدا کن تا باز شود.', 6); lock(); } }); } };
   }
 }
 function autopilot(dt) {
@@ -665,7 +665,7 @@ function drawMap() {
     for (let n = 0; n < 400; n++) { const d = G.exitFlow[j * W + i]; if (d <= 0) break; let nx = i, nz = j; for (const [a, b] of DIRS) { const v = G.exitFlow[(j + b) * W + i + a]; if (!World.isWall(i + a, j + b) && v >= 0 && v < d) { nx = i + a; nz = j + b; break; } } if (nx === i && nz === j) break; i = nx; j = nz; c.lineTo(X(i) + s / 2, Y(j) + s / 2); }
     c.stroke(); c.setLineDash([]);
   }
-  if (G.exitOpen || E[ej * W + ei]) { c.fillStyle = G.exitOpen ? '#ffd98a' : '#b58cff'; c.beginPath(); c.arc(X(ei) + s / 2, Y(ej) + s / 2, s * 0.45 + 2, 0, 7); c.fill();
+  if (G.exitOpen || E[ej * W + ei] || World.exit.stairs) { c.fillStyle = G.exitOpen ? '#ffd98a' : '#b58cff'; c.beginPath(); c.arc(X(ei) + s / 2, Y(ej) + s / 2, (s * 0.45 + 2) * (World.exit.stairs && !G.exitOpen ? 1.1 + 0.15 * Math.sin(time * 4) : 1), 0, 7); c.fill();
     if (World.exit.stairs) { c.fillStyle = '#2a1406'; const x0 = X(ei) + s / 2, y0 = Y(ej) + s / 2, u = Math.max(2, s * 0.14); for (let k = 0; k < 3; k++) c.fillRect(x0 - u * 2 + k * u, y0 + u * 1.5 - (k + 1) * u, u * (4 - k), u * 0.7); } }
   for (const p of World.pads) for (const q of [p.a, p.b]) { const [i, j] = World.tileOf(q.x, q.z); if (!E[j * W + i]) continue; c.strokeStyle = p.col; c.lineWidth = 2.5; c.beginPath(); c.arc(X(i) + s / 2, Y(j) + s / 2, s * 0.3 + 1.5, 0, 7); c.stroke(); }
   c.fillStyle = '#ffcf4a'; for (const ch of chests) { if (ch.open) continue; const [i, j] = World.tileOf(ch.x, ch.z); if (E[j * W + i]) { c.fillRect(X(i) + s / 2 - 4, Y(j) + s / 2 - 3, 8, 6); } }
@@ -700,8 +700,8 @@ function updateHud() {
 function update(dt) {
   const st = G.state;
   if (st === 'intro') { G.introT += dt; if (G.introT > 2.6) { G.state = 'play'; G.cine = null; const L0 = G.L, F0 = G.floor; setTimeout(() => { if (G.L !== L0 || G.floor !== F0 || G.state !== 'play') return; if (L0 === 1) toast('پشت سرت یک میز هست. برگرد، نزدیکش برو و کاغذ روی آن را بخوان.', 6);
-    else if (F0 > 0) toast(World.lastFloor ? 'آخرین طبقه! همهٔ موجودات را پیدا کن تا دروازهٔ خروج باز شود.' : 'طبقهٔ تازه با راه‌ها و موجودات تازه! همه را پیدا کن تا پله‌های طبقهٔ بعد باز شود.' + (World.pads.length ? ' سکوهای جادویی تو را به آن سر هزارتو می‌برند.' : ''), 5.5);
-    else if (G.newWeapon) { toast('سلاح تازه باز شد: ' + G.newWeapon.name + '! ' + (isTouch ? 'با دکمهٔ سلاح' : 'با کلید ' + fa(WEAPONS.indexOf(G.newWeapon) + 1)) + ' انتخابش کن.', 5.5); shout(G.newWeapon.name); } else toast(G.floors > 1 ? 'این مرحله ' + fa(G.floors) + ' طبقه دارد. همهٔ موجودات این طبقه را پیدا کن تا پله‌های طبقهٔ بالا باز شود.' : 'همهٔ موجودات این مرحله را پیدا کن تا دروازهٔ خروج باز شود.', 4.5); }, 1100); } }
+    else if (F0 > 0) toast(World.lastFloor ? 'آخرین طبقه! همهٔ موجودات را پیدا کن تا دروازهٔ خروج باز شود.' : 'طبقهٔ تازه با راه‌ها و موجودات تازه! پله‌های طبقهٔ بعد روی نقشه پیدا است؛ همه را پیدا کن تا باز شود.' + (World.pads.length ? ' سکوهای جادویی تو را به آن سر هزارتو می‌برند.' : ''), 5.5);
+    else if (G.newWeapon) { toast('سلاح تازه باز شد: ' + G.newWeapon.name + '! ' + (isTouch ? 'با دکمهٔ سلاح' : 'با کلید ' + fa(WEAPONS.indexOf(G.newWeapon) + 1)) + ' انتخابش کن.', 5.5); shout(G.newWeapon.name); } else toast(G.floors > 1 ? 'این مرحله ' + fa(G.floors) + ' طبقه دارد. پله‌های طبقهٔ بالا روی نقشه با نشانهٔ بنفش پیدا است؛ همهٔ موجودات این طبقه را پیدا کن تا باز شود.' : 'همهٔ موجودات این مرحله را پیدا کن تا دروازهٔ خروج باز شود.', 4.5); }, 1100); } }
   if (st === 'play' || st === 'cam') G.time += dt;
   if (st === 'play') control(dt); else if (st !== 'auto') { hero.vel.multiplyScalar(Math.exp(-12 * dt)); }
   if (G.auto) autopilot(dt);
@@ -793,7 +793,7 @@ function refreshMenu() {
   $('sens').value = save.sens; $('quality').value = save.quality;
 }
 function openLevels() {
-  const g = $('lvGrid'); $('lvSub').textContent = fa(save.max) + ' مرحله از ' + fa(MAX_LEVEL) + ' باز شده است. مرحله‌های طلایی‌دور رئیس دارند. از مرحلهٔ ' + fa(6) + ' هر مرحله چند طبقه دارد.';
+  const g = $('lvGrid'); $('lvSub').textContent = fa(save.max) + ' مرحله از ' + fa(MAX_LEVEL) + ' باز شده است. مرحله‌های طلایی‌دور رئیس دارند. هر مرحله چند طبقه دارد که با پله به هم راه دارند.';
   g.innerHTML = Array.from({ length: MAX_LEVEL }, (_, i) => { const n = i + 1, st = save.stars[n] | 0; return `<button data-l="${n}" class="${n < save.max ? 'done' : n === save.max ? 'cur' : ''}${n % 10 === 0 ? ' boss' : ''}" ${n > save.max ? 'disabled' : ''} aria-label="مرحله ${fa(n)}${st ? '، ' + fa(st) + ' ستاره' : ''}">${fa(n)}${st ? `<small>${'★'.repeat(st)}${'☆'.repeat(3 - st)}</small>` : ''}</button>`; }).join('');
   show('levels'); const cur = g.querySelector('.cur'); if (cur) cur.scrollIntoView({ block: 'center' });
 }

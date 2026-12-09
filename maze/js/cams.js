@@ -48,7 +48,7 @@ class CamSystem {
     if (!t || t.width !== w) {
       if (t) t.dispose();
       t = this.pool[k] = new THREE.WebGLRenderTarget(w, h, { samples: this.hi ? 4 : 0 });
-      t.texture.encoding = THREE.sRGBEncoding; t.texture.generateMipmaps = false; t.texture.minFilter = THREE.LinearFilter;
+      t.texture.encoding = this.r.capabilities.isWebGL2 ? THREE.sRGBEncoding : THREE.LinearEncoding; t.texture.generateMipmaps = false; t.texture.minFilter = THREE.LinearFilter;
     }
     return t;
   }

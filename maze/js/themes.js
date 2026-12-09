@@ -40,9 +40,9 @@ const CREATURE_ORDER = Object.keys(CREATURES);
 
 const MAX_LEVEL = 400;
 const CYCLE_NAMES = ['', 'بخش پنهان', 'بخش عمیق', 'بخش گمشده', 'بخش قدیمی', 'بخش جادویی', 'بخش افسانه‌ای', 'بخش ستاره‌ای', 'بخش طلایی', 'بخش بی‌پایان'];
-// floors (rooms) per level: you always start on the first, stairs lead up to the next
-const FLOOR_STEPS = [[5, 1], [10, 2], [20, 4], [50, 7], [150, 9], [250, 11], [400, 16]];
-function floorCount(L) { for (const [m, n] of FLOOR_STEPS) if (L <= m) return n; return 16; }
+// rooms up the stairs per level (levels 1–5: one room, 6–10: two, … 251–400: sixteen), on top of the floor you start on
+const ROOM_STEPS = [[5, 1], [10, 2], [20, 4], [50, 7], [150, 9], [250, 11], [400, 16]];
+function floorCount(L) { for (const [m, n] of ROOM_STEPS) if (L <= m) return n + 1; return 17; }
 const cycleName = c => c ? (CYCLE_NAMES[c] || ('بخش ' + fa(c + 1))) : '';
 function makeTheme(ti, cycle, L) {
   const base = THEMES[ti];

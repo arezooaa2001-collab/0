@@ -297,7 +297,15 @@ const World = {
     G.add(grp);
     const cx = i * T + side[0] * ((z0 + T / 2) / 2), cz = j * T + side[1] * ((z0 + T / 2) / 2), half = (T / 2 - z0) / 2;
     this.colliders.push({ box: true, x: cx, z: cz, hw: side[0] ? half : wide / 2 + 0.1, hd: side[1] ? half : wide / 2 + 0.1 });
-    this.exit = { grp, uni, light, gem, stairs: true, side, curtain, pos: new V3(i * T - side[0] * 1.55, 0, j * T - side[1] * 1.55),
+    // a glowing sign so the stairs read clearly from down the corridor
+    const sc = canv(512, 128), c2 = sc.getContext('2d'); c2.fillStyle = 'rgba(20,12,6,0.82)'; rrect(c2, 4, 4, 504, 120, 26); c2.fill();
+    c2.strokeStyle = '#ffd36b'; c2.lineWidth = 6; rrect(c2, 4, 4, 504, 120, 26); c2.stroke();
+    c2.font = '800 58px Vazirmatn, sans-serif'; c2.fillStyle = '#ffe9a8'; c2.textAlign = 'center'; c2.textBaseline = 'middle'; c2.direction = 'rtl';
+    c2.fillText('▲ پله به طبقهٔ ' + fa(this.floor + 2), 256, 68);
+    const st = keep(new THREE.CanvasTexture(sc)); st.encoding = THREE.sRGBEncoding;
+    const sign = new THREE.Mesh(keep(new THREE.PlaneGeometry(2.3, 0.575)), keep(new THREE.MeshBasicMaterial({ map: st, transparent: true, toneMapped: false, side: THREE.DoubleSide })));
+    sign.position.set(0, th.sky ? 4.2 : Math.min(4.35, WALL_H - 0.75), z0 - 0.25); sign.rotation.y = Math.PI; grp.add(sign);
+    this.exit = { grp, uni, light, gem, stairs: true, side, curtain, sign, pos: new V3(i * T - side[0] * 1.55, 0, j * T - side[1] * 1.55),
       climb: z => clamp((z - z0) / run, 0, n) * rise, local: (z, x) => new V3(i * T + side[0] * z + side[1] * (x || 0), 0, j * T + side[1] * z - side[0] * (x || 0)) };
   },
 
