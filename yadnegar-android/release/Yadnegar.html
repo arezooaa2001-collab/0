@@ -334,6 +334,31 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
   animation: recBlink 1s steps(2, start) infinite alternate;
 }
 @keyframes recBlink { to { background: #B8262A; } }
+.offscreen-arrow, .recenter-btn {
+  position: absolute; z-index: 2;
+  opacity: 0; visibility: hidden; pointer-events: none;
+  transition: opacity .18s, visibility 0s .18s;
+}
+.offscreen-arrow.show, .recenter-btn.show {
+  opacity: 1; visibility: visible; pointer-events: auto;
+  transition: opacity .18s;
+}
+.offscreen-arrow {
+  left: calc(50% - 23px); top: calc(50% - 23px);
+  width: 46px; height: 46px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  background: rgba(255, 213, 74, .95); color: #1C1A24;
+  border: 2px solid #fff; box-shadow: 0 2px 8px rgba(0, 0, 0, .35);
+}
+.offscreen-arrow svg { transform: rotate(var(--turn, 0deg)); }
+.recenter-btn {
+  left: 50%; top: 50%; transform: translate(-50%, -50%);
+  display: inline-flex; align-items: center; gap: 8px; white-space: nowrap;
+  background: rgba(255, 255, 255, .95); color: #1C1A24;
+  font: inherit; font-size: 15px; font-weight: 700;
+  border-radius: 24px; padding: 11px 20px 11px 18px;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, .35);
+}
 .pill-btn {
   width: 46px; height: 46px; border-radius: 50%;
   display: inline-flex; align-items: center; justify-content: center; gap: 6px;
@@ -438,7 +463,7 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
 </style>
 </head>
 <body>
-<svg xmlns="http://www.w3.org/2000/svg" style="display:none"><symbol id="i-add" viewBox="0 0 24 24"><path d="M19,13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></symbol><symbol id="i-ar" viewBox="0 0 24 24"><path d="M18.25,7.6l-5.5,-3.18c-0.46,-0.27 -1.04,-0.27 -1.5,0L5.75,7.6C5.29,7.87 5,8.36 5,8.9v6.35c0,0.54 0.29,1.03 0.75,1.3l5.5,3.18c0.46,0.27 1.04,0.27 1.5,0l5.5,-3.18c0.46,-0.27 0.75,-0.76 0.75,-1.3V8.9C19,8.36 18.71,7.87 18.25,7.6zM7,14.96v-4.62l4,2.32v4.61L7,14.96zM12,10.93L8,8.61l4,-2.31l4,2.31L12,10.93zM13,17.27v-4.61l4,-2.32v4.62L13,17.27zM7,2H3.5C2.67,2 2,2.67 2,3.5V7h2V4h3V2zM17,2h3.5C21.33,2 22,2.67 22,3.5V7h-2V4h-3V2zM7,22H3.5C2.67,22 2,21.33 2,20.5V17h2v3h3V22zM17,22h3.5c0.83,0 1.5,-0.67 1.5,-1.5V17h-2v3h-3V22z"/></symbol><symbol id="i-back" viewBox="0 0 24 24"><path d="M20,11H7.83l5.59,-5.59L12,4l-8,8 8,8 1.41,-1.41L7.83,13H20v-2z"/></symbol><symbol id="i-brush" viewBox="0 0 24 24"><path d="M7,14c-1.66,0 -3,1.34 -3,3 0,1.31 -1.16,2 -2,2 0.92,1.22 2.49,2 4,2 2.21,0 4,-1.79 4,-4 0,-1.66 -1.34,-3 -3,-3zM20.71,4.63l-1.34,-1.34c-0.39,-0.39 -1.02,-0.39 -1.41,0L9,12.25 11.75,15l8.96,-8.96c0.39,-0.39 0.39,-1.02 0,-1.41z"/></symbol><symbol id="i-check" viewBox="0 0 24 24"><path d="M9,16.17L4.83,12l-1.42,1.41L9,19 21,7l-1.41,-1.41z"/></symbol><symbol id="i-close" viewBox="0 0 24 24"><path d="M19,6.41L17.59,5 12,10.59 6.41,5 5,6.41 10.59,12 5,17.59 6.41,19 12,13.41 17.59,19 19,17.59 13.41,12z"/></symbol><symbol id="i-delete" viewBox="0 0 24 24"><path d="M6,19c0,1.1 0.9,2 2,2h8c1.1,0 2,-0.9 2,-2V7H6v12zM19,4h-3.5l-1,-1h-5l-1,1H5v2h14V4z"/></symbol><symbol id="i-eraser" viewBox="0 0 24 24"><path d="M16.24,3.56l4.95,4.94c0.78,0.79 0.78,2.05 0,2.84L12,20.53a4.008,4.008 0,0 1,-5.66 0L2.81,17c-0.78,-0.79 -0.78,-2.05 0,-2.84l10.6,-10.6c0.79,-0.78 2.05,-0.78 2.83,0M4.22,15.58l3.54,3.53c0.78,0.79 2.04,0.79 2.83,0l3.53,-3.53 -4.95,-4.95 -4.95,4.95z"/></symbol><symbol id="i-marker" viewBox="0 0 24 24"><path d="M18.5,1.15c-0.53,0 -1.04,0.19 -1.43,0.58L11.26,7.55l5.65,5.65 5.82,-5.81c0.77,-0.78 0.77,-2.04 0,-2.83l-2.84,-2.83C19.5,1.34 19,1.15 18.5,1.15zM10.3,8.5l-5.96,5.96c-0.78,0.78 -0.78,2.04 0.02,2.85L0.67,21h5.66l0.86,-0.86c0.78,0.76 2.03,0.75 2.81,-0.02l5.95,-5.96L10.3,8.5z"/></symbol><symbol id="i-neon" viewBox="0 0 24 24"><path d="M19,9l1.25,-2.75L23,5l-2.75,-1.25L19,1l-1.25,2.75L15,5l2.75,1.25L19,9zM11.5,9.5L9,4L6.5,9.5L1,12l5.5,2.5L9,20l2.5,-5.5L17,12L11.5,9.5zM19,15l-1.25,2.75L15,19l2.75,1.25L19,23l1.25,-2.75L23,19l-2.75,-1.25L19,15z"/></symbol><symbol id="i-note" viewBox="0 0 24 24"><path d="M14,2H6c-1.1,0 -1.99,0.9 -1.99,2L4,20c0,1.1 0.89,2 1.99,2H18c1.1,0 2,-0.9 2,-2V8l-6,-6zM16,18H8v-2h8v2zM16,14H8v-2h8v2zM13,9V3.5L18.5,9H13z"/></symbol><symbol id="i-palette" viewBox="0 0 24 24"><path d="M12,3c-4.97,0 -9,4.03 -9,9s4.03,9 9,9c0.83,0 1.5,-0.67 1.5,-1.5 0,-0.39 -0.15,-0.74 -0.39,-1.01 -0.23,-0.26 -0.38,-0.61 -0.38,-0.99 0,-0.83 0.67,-1.5 1.5,-1.5H16c2.76,0 5,-2.24 5,-5 0,-4.42 -4.03,-8 -9,-8zM6.5,12c-0.83,0 -1.5,-0.67 -1.5,-1.5S5.67,9 6.5,9 8,9.67 8,10.5 7.33,12 6.5,12zM9.5,8C8.67,8 8,7.33 8,6.5S8.67,5 9.5,5s1.5,0.67 1.5,1.5S10.33,8 9.5,8zM14.5,8c-0.83,0 -1.5,-0.67 -1.5,-1.5S13.67,5 14.5,5s1.5,0.67 1.5,1.5S15.33,8 14.5,8zM17.5,12c-0.83,0 -1.5,-0.67 -1.5,-1.5S16.67,9 17.5,9s1.5,0.67 1.5,1.5 -0.67,1.5 -1.5,1.5z"/></symbol><symbol id="i-pen" viewBox="0 0 24 24"><path d="M3,17.25V21h3.75L17.81,9.94l-3.75,-3.75L3,17.25zM20.71,7.04c0.39,-0.39 0.39,-1.02 0,-1.41l-2.34,-2.34c-0.39,-0.39 -1.02,-0.39 -1.41,0l-1.83,1.83 3.75,3.75 1.83,-1.83z"/></symbol><symbol id="i-pin" viewBox="0 0 24 24"><path d="M16,9V4l1,0c0.55,0 1,-0.45 1,-1v0c0,-0.55 -0.45,-1 -1,-1H7C6.45,2 6,2.45 6,3v0c0,0.55 0.45,1 1,1l1,0v5c0,1.66 -1.34,3 -3,3h0v2h5.97v7l1,1l1,-1v-7H19v-2h0C17.34,12 16,10.66 16,9z"/></symbol><symbol id="i-rainbow" viewBox="0 0 24 24"><path d="M12,7C6.48,7 2,11.48 2,17h2c0,-4.41 3.59,-8 8,-8s8,3.59 8,8h2c0,-5.52 -4.48,-10 -10,-10zM12,11c-3.31,0 -6,2.69 -6,6h2c0,-2.21 1.79,-4 4,-4s4,1.79 4,4h2c0,-3.31 -2.69,-6 -6,-6z"/></symbol><symbol id="i-redo" viewBox="0 0 24 24"><path d="M18.4,10.6C16.55,8.99 14.15,8 11.5,8c-4.65,0 -8.58,3.03 -9.96,7.22L3.9,16c1.05,-3.19 4.05,-5.5 7.6,-5.5 1.95,0 3.73,0.72 5.12,1.88L13,16h9V7l-3.6,3.6z"/></symbol><symbol id="i-search" viewBox="0 0 24 24"><path d="M15.5,14h-0.79l-0.28,-0.27C15.41,12.59 16,11.11 16,9.5 16,5.91 13.09,3 9.5,3S3,5.91 3,9.5 5.91,16 9.5,16c1.61,0 3.09,-0.59 4.23,-1.57l0.27,0.28v0.79l5,4.99L20.49,19l-4.99,-5zM9.5,14C7.01,14 5,11.99 5,9.5S7.01,5 9.5,5 14,7.01 14,9.5 11.99,14 9.5,14z"/></symbol><symbol id="i-share" viewBox="0 0 24 24"><path d="M18,16.08c-0.76,0 -1.44,0.3 -1.96,0.77L8.91,12.7c0.05,-0.23 0.09,-0.46 0.09,-0.7s-0.04,-0.47 -0.09,-0.7l7.05,-4.11c0.54,0.5 1.25,0.81 2.04,0.81 1.66,0 3,-1.34 3,-3s-1.34,-3 -3,-3 -3,1.34 -3,3c0,0.24 0.04,0.47 0.09,0.7L8.04,9.81C7.5,9.31 6.79,9 6,9c-1.66,0 -3,1.34 -3,3s1.34,3 3,3c0.79,0 1.5,-0.31 2.04,-0.81l7.12,4.16c-0.05,0.21 -0.08,0.43 -0.08,0.65 0,1.61 1.31,2.92 2.92,2.92 1.61,0 2.92,-1.31 2.92,-2.92s-1.31,-2.92 -2.92,-2.92z"/></symbol><symbol id="i-sweep" viewBox="0 0 24 24"><path d="M15,16h4v2h-4zM15,8h7v2h-7zM15,12h6v2h-6zM3,18c0,1.1 0.9,2 2,2h6c1.1,0 2,-0.9 2,-2V8H3v10zM14,5h-3l-1,-1H6L5,5H2v2h12z"/></symbol><symbol id="i-undo" viewBox="0 0 24 24"><path d="M12.5,8c-2.65,0 -5.05,0.99 -6.9,2.6L2,7v9h9l-3.62,-3.62c1.39,-1.16 3.16,-1.88 5.12,-1.88 3.54,0 6.55,2.31 7.6,5.5l2.37,-0.78C21.08,11.03 17.15,8 12.5,8z"/></symbol></svg>
+<svg xmlns="http://www.w3.org/2000/svg" style="display:none"><symbol id="i-add" viewBox="0 0 24 24"><path d="M19,13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></symbol><symbol id="i-ar" viewBox="0 0 24 24"><path d="M18.25,7.6l-5.5,-3.18c-0.46,-0.27 -1.04,-0.27 -1.5,0L5.75,7.6C5.29,7.87 5,8.36 5,8.9v6.35c0,0.54 0.29,1.03 0.75,1.3l5.5,3.18c0.46,0.27 1.04,0.27 1.5,0l5.5,-3.18c0.46,-0.27 0.75,-0.76 0.75,-1.3V8.9C19,8.36 18.71,7.87 18.25,7.6zM7,14.96v-4.62l4,2.32v4.61L7,14.96zM12,10.93L8,8.61l4,-2.31l4,2.31L12,10.93zM13,17.27v-4.61l4,-2.32v4.62L13,17.27zM7,2H3.5C2.67,2 2,2.67 2,3.5V7h2V4h3V2zM17,2h3.5C21.33,2 22,2.67 22,3.5V7h-2V4h-3V2zM7,22H3.5C2.67,22 2,21.33 2,20.5V17h2v3h3V22zM17,22h3.5c0.83,0 1.5,-0.67 1.5,-1.5V17h-2v3h-3V22z"/></symbol><symbol id="i-back" viewBox="0 0 24 24"><path d="M20,11H7.83l5.59,-5.59L12,4l-8,8 8,8 1.41,-1.41L7.83,13H20v-2z"/></symbol><symbol id="i-brush" viewBox="0 0 24 24"><path d="M7,14c-1.66,0 -3,1.34 -3,3 0,1.31 -1.16,2 -2,2 0.92,1.22 2.49,2 4,2 2.21,0 4,-1.79 4,-4 0,-1.66 -1.34,-3 -3,-3zM20.71,4.63l-1.34,-1.34c-0.39,-0.39 -1.02,-0.39 -1.41,0L9,12.25 11.75,15l8.96,-8.96c0.39,-0.39 0.39,-1.02 0,-1.41z"/></symbol><symbol id="i-check" viewBox="0 0 24 24"><path d="M9,16.17L4.83,12l-1.42,1.41L9,19 21,7l-1.41,-1.41z"/></symbol><symbol id="i-close" viewBox="0 0 24 24"><path d="M19,6.41L17.59,5 12,10.59 6.41,5 5,6.41 10.59,12 5,17.59 6.41,19 12,13.41 17.59,19 19,17.59 13.41,12z"/></symbol><symbol id="i-delete" viewBox="0 0 24 24"><path d="M6,19c0,1.1 0.9,2 2,2h8c1.1,0 2,-0.9 2,-2V7H6v12zM19,4h-3.5l-1,-1h-5l-1,1H5v2h14V4z"/></symbol><symbol id="i-eraser" viewBox="0 0 24 24"><path d="M16.24,3.56l4.95,4.94c0.78,0.79 0.78,2.05 0,2.84L12,20.53a4.008,4.008 0,0 1,-5.66 0L2.81,17c-0.78,-0.79 -0.78,-2.05 0,-2.84l10.6,-10.6c0.79,-0.78 2.05,-0.78 2.83,0M4.22,15.58l3.54,3.53c0.78,0.79 2.04,0.79 2.83,0l3.53,-3.53 -4.95,-4.95 -4.95,4.95z"/></symbol><symbol id="i-marker" viewBox="0 0 24 24"><path d="M18.5,1.15c-0.53,0 -1.04,0.19 -1.43,0.58L11.26,7.55l5.65,5.65 5.82,-5.81c0.77,-0.78 0.77,-2.04 0,-2.83l-2.84,-2.83C19.5,1.34 19,1.15 18.5,1.15zM10.3,8.5l-5.96,5.96c-0.78,0.78 -0.78,2.04 0.02,2.85L0.67,21h5.66l0.86,-0.86c0.78,0.76 2.03,0.75 2.81,-0.02l5.95,-5.96L10.3,8.5z"/></symbol><symbol id="i-neon" viewBox="0 0 24 24"><path d="M19,9l1.25,-2.75L23,5l-2.75,-1.25L19,1l-1.25,2.75L15,5l2.75,1.25L19,9zM11.5,9.5L9,4L6.5,9.5L1,12l5.5,2.5L9,20l2.5,-5.5L17,12L11.5,9.5zM19,15l-1.25,2.75L15,19l2.75,1.25L19,23l1.25,-2.75L23,19l-2.75,-1.25L19,15z"/></symbol><symbol id="i-note" viewBox="0 0 24 24"><path d="M14,2H6c-1.1,0 -1.99,0.9 -1.99,2L4,20c0,1.1 0.89,2 1.99,2H18c1.1,0 2,-0.9 2,-2V8l-6,-6zM16,18H8v-2h8v2zM16,14H8v-2h8v2zM13,9V3.5L18.5,9H13z"/></symbol><symbol id="i-palette" viewBox="0 0 24 24"><path d="M12,3c-4.97,0 -9,4.03 -9,9s4.03,9 9,9c0.83,0 1.5,-0.67 1.5,-1.5 0,-0.39 -0.15,-0.74 -0.39,-1.01 -0.23,-0.26 -0.38,-0.61 -0.38,-0.99 0,-0.83 0.67,-1.5 1.5,-1.5H16c2.76,0 5,-2.24 5,-5 0,-4.42 -4.03,-8 -9,-8zM6.5,12c-0.83,0 -1.5,-0.67 -1.5,-1.5S5.67,9 6.5,9 8,9.67 8,10.5 7.33,12 6.5,12zM9.5,8C8.67,8 8,7.33 8,6.5S8.67,5 9.5,5s1.5,0.67 1.5,1.5S10.33,8 9.5,8zM14.5,8c-0.83,0 -1.5,-0.67 -1.5,-1.5S13.67,5 14.5,5s1.5,0.67 1.5,1.5S15.33,8 14.5,8zM17.5,12c-0.83,0 -1.5,-0.67 -1.5,-1.5S16.67,9 17.5,9s1.5,0.67 1.5,1.5 -0.67,1.5 -1.5,1.5z"/></symbol><symbol id="i-pen" viewBox="0 0 24 24"><path d="M3,17.25V21h3.75L17.81,9.94l-3.75,-3.75L3,17.25zM20.71,7.04c0.39,-0.39 0.39,-1.02 0,-1.41l-2.34,-2.34c-0.39,-0.39 -1.02,-0.39 -1.41,0l-1.83,1.83 3.75,3.75 1.83,-1.83z"/></symbol><symbol id="i-pin" viewBox="0 0 24 24"><path d="M16,9V4l1,0c0.55,0 1,-0.45 1,-1v0c0,-0.55 -0.45,-1 -1,-1H7C6.45,2 6,2.45 6,3v0c0,0.55 0.45,1 1,1l1,0v5c0,1.66 -1.34,3 -3,3h0v2h5.97v7l1,1l1,-1v-7H19v-2h0C17.34,12 16,10.66 16,9z"/></symbol><symbol id="i-rainbow" viewBox="0 0 24 24"><path d="M12,7C6.48,7 2,11.48 2,17h2c0,-4.41 3.59,-8 8,-8s8,3.59 8,8h2c0,-5.52 -4.48,-10 -10,-10zM12,11c-3.31,0 -6,2.69 -6,6h2c0,-2.21 1.79,-4 4,-4s4,1.79 4,4h2c0,-3.31 -2.69,-6 -6,-6z"/></symbol><symbol id="i-redo" viewBox="0 0 24 24"><path d="M18.4,10.6C16.55,8.99 14.15,8 11.5,8c-4.65,0 -8.58,3.03 -9.96,7.22L3.9,16c1.05,-3.19 4.05,-5.5 7.6,-5.5 1.95,0 3.73,0.72 5.12,1.88L13,16h9V7l-3.6,3.6z"/></symbol><symbol id="i-search" viewBox="0 0 24 24"><path d="M15.5,14h-0.79l-0.28,-0.27C15.41,12.59 16,11.11 16,9.5 16,5.91 13.09,3 9.5,3S3,5.91 3,9.5 5.91,16 9.5,16c1.61,0 3.09,-0.59 4.23,-1.57l0.27,0.28v0.79l5,4.99L20.49,19l-4.99,-5zM9.5,14C7.01,14 5,11.99 5,9.5S7.01,5 9.5,5 14,7.01 14,9.5 11.99,14 9.5,14z"/></symbol><symbol id="i-share" viewBox="0 0 24 24"><path d="M18,16.08c-0.76,0 -1.44,0.3 -1.96,0.77L8.91,12.7c0.05,-0.23 0.09,-0.46 0.09,-0.7s-0.04,-0.47 -0.09,-0.7l7.05,-4.11c0.54,0.5 1.25,0.81 2.04,0.81 1.66,0 3,-1.34 3,-3s-1.34,-3 -3,-3 -3,1.34 -3,3c0,0.24 0.04,0.47 0.09,0.7L8.04,9.81C7.5,9.31 6.79,9 6,9c-1.66,0 -3,1.34 -3,3s1.34,3 3,3c0.79,0 1.5,-0.31 2.04,-0.81l7.12,4.16c-0.05,0.21 -0.08,0.43 -0.08,0.65 0,1.61 1.31,2.92 2.92,2.92 1.61,0 2.92,-1.31 2.92,-2.92s-1.31,-2.92 -2.92,-2.92z"/></symbol><symbol id="i-sweep" viewBox="0 0 24 24"><path d="M15,16h4v2h-4zM15,8h7v2h-7zM15,12h6v2h-6zM3,18c0,1.1 0.9,2 2,2h6c1.1,0 2,-0.9 2,-2V8H3v10zM14,5h-3l-1,-1H6L5,5H2v2h12z"/></symbol><symbol id="i-undo" viewBox="0 0 24 24"><path d="M12.5,8c-2.65,0 -5.05,0.99 -6.9,2.6L2,7v9h9l-3.62,-3.62c1.39,-1.16 3.16,-1.88 5.12,-1.88 3.54,0 6.55,2.31 7.6,5.5l2.37,-0.78C21.08,11.03 17.15,8 12.5,8z"/></symbol><symbol id="i-recenter" viewBox="0 0 24 24"><path d="M5,15H3v4c0,1.1 0.9,2 2,2h4v-2H5v-4zM5,5h4V3H5c-1.1,0 -2,0.9 -2,2v4h2V5zM19,3h-4v2h4v4h2V5c0,-1.1 -0.9,-2 -2,-2zM19,19h-4v2h4c1.1,0 2,-0.9 2,-2v-4h-2v4zM12,8.5c-1.93,0 -3.5,1.57 -3.5,3.5s1.57,3.5 3.5,3.5 3.5,-1.57 3.5,-3.5 -1.57,-3.5 -3.5,-3.5z"/></symbol><symbol id="i-arrow_point" viewBox="0 0 24 24"><path d="M12,4l-1.41,1.41L16.17,11H4v2h12.17l-5.58,5.59L12,20l8,-8z"/></symbol></svg>
 <svg xmlns="http://www.w3.org/2000/svg" style="display:none"><symbol id="i-download" viewBox="0 0 24 24"><path d="M5,20h14v-2H5V20zM19,9h-4V3H9v6H5l7,7L19,9z"/></symbol>
 <symbol id="i-flip" viewBox="0 0 24 24"><path d="M19 8l-4 4h3c0 3.31-2.69 6-6 6-1.01 0-1.97-.25-2.8-.7l-1.46 1.46C8.97 19.54 10.43 20 12 20c4.42 0 8-3.58 8-8h3l-4-4zM6 12c0-3.31 2.69-6 6-6 1.01 0 1.97.25 2.8.7l1.46-1.46C15.03 4.46 13.57 4 12 4c-4.42 0-8 3.58-8 8H1l4 4 4-4H6z"/></symbol>
 <symbol id="i-solid" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M3,12a9,9 0 1,0 18,0a9,9 0 1,0 -18,0z M6.5,9.5a3,1.8 -40 1,0 4.6,-3.9a3,1.8 -40 1,0 -4.6,3.9z"/></symbol>
@@ -540,6 +565,9 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
       <button class="mode-chip" id="arMode"></button>
     </div>
     <div class="rec-chip" id="arRec" hidden></div>
+    <!-- the drawing went out of the picture: which way it is, and a button to bring it back -->
+    <button class="offscreen-arrow" id="arArrow" aria-label="نقاشی این طرف است"><svg class="i"><use href="#i-arrow_point"/></svg></button>
+    <button class="recenter-btn" id="arRecenter"><svg class="i"><use href="#i-recenter"/></svg>برگرداندن نقاشی به کادر</button>
     <div class="side-tools" id="arSide">
       <button class="pill-btn on" data-style="normal" aria-label="معمولی" title="معمولی"><svg class="i"><use href="#i-pen"/></svg></button>
       <button class="pill-btn" data-style="neon" aria-label="نئون" title="نئون"><svg class="i"><use href="#i-neon"/></svg></button>
@@ -1918,6 +1946,15 @@ class DoodleEngine {
     this.firstStrokeDone = false;
     this.lineCount = 0;
     this.frames = 0;
+    /** New lines may start (off while the camera's place is only estimated). */
+    this.canStartLines = true;
+    /** (on, angle) when the whole drawing leaves the picture or comes back; angle 0 = right, 90 = down. */
+    this.onOffscreen = null;
+    this.offscreen = false;
+    this.offscreenAngle = 0;
+    this.hiddenSince = 0;
+    this.lastOffscreenCheck = 0;
+    this.glide = null;
   }
 
   // ---------- input (any thread of control: queued for the next frame) ----------
@@ -1946,11 +1983,171 @@ class DoodleEngine {
     this.globalScale = 1;
     this.lineCount = 0;
     this.lastDepth = -1;
+    this.glide = null;
+  }
+
+  /** Brings the whole drawing back in front of the camera with a short glide. */
+  recenter() {
+    this.endStroke();
+    const c = this.drawingCenter();
+    if (!c) return;
+    const cam = this.camPos;
+    let dx = c[0] - cam[0], dy = c[1] - cam[1], dz = c[2] - cam[2];
+    const dist = Math.hypot(dx, dy, dz);
+    if (dist < 1e-4) return;
+    dx /= dist; dy /= dist; dz /= dist;
+    // the camera looks along its -Z axis
+    const iv = this.invView;
+    const fx = -iv[8], fy = -iv[9], fz = -iv[10];
+    let ax = dy * fz - dz * fy, ay = dz * fx - dx * fz, az = dx * fy - dy * fx;
+    const sin = Math.hypot(ax, ay, az);
+    const cos = dx * fx + dy * fy + dz * fz;
+    if (sin < 1e-5) [ax, ay, az] = this.worldUp;
+    // keep its distance, but where it can be seen well, and far enough to fit in the picture
+    const front = this.mirrored;
+    const halfView = Math.atan(1 / Math.max(Math.abs(this.projM[0]), Math.abs(this.projM[5])));
+    const fit = (this.drawingRadius(c) * 1.35) / Math.sin(halfView);
+    const target = Math.max(Math.min(front ? 1.2 : 2.5, Math.max(front ? 0.25 : 0.35, dist)),
+      Math.min(fit, front ? 1.5 : 4));
+    const shift = target - dist;
+    this.glide = {
+      from: Float32Array.from(this.global),
+      axis: [ax, ay, az],
+      angle: (Math.atan2(sin, cos) * 180) / Math.PI,
+      pivot: [cam[0], cam[1], cam[2]],
+      shift: [fx * shift, fy * shift, fz * shift],
+      start: performance.now(),
+    };
+    this.hiddenSince = 0;
+    this.setOffscreen(false, this.offscreenAngle);
+  }
+
+  animateGlide() {
+    const g = this.glide;
+    if (!g) return;
+    const t = Math.min(1, Math.max(0, (performance.now() - g.start) / RECENTER_MS));
+    const e = 1 - (1 - t) * (1 - t) * (1 - t);
+    const p = g.pivot, sh = g.shift;
+    let m = M4.translation(p[0] + sh[0] * e, p[1] + sh[1] * e, p[2] + sh[2] * e);
+    if (g.angle > 1e-3) m = M4.multiply(m, m, M4.rotation(g.angle * e, g.axis[0], g.axis[1], g.axis[2]));
+    m = M4.multiply(m, m, M4.translation(-p[0], -p[1], -p[2]));
+    this.global = M4.multiply(new Float32Array(16), m, g.from);
+    if (t >= 1) this.glide = null;
+  }
+
+  /** Centre of the whole drawing in world space (lines weighted by length), or null. */
+  drawingCenter() {
+    let cx = 0, cy = 0, cz = 0, n = 0;
+    for (const s of this.solids) {
+      const c = M4.transform(this.global, s.center[0], s.center[1], s.center[2]);
+      cx += c[0] * 60;
+      cy += c[1] * 60;
+      cz += c[2] * 60;
+      n += 60;
+    }
+    for (const s of this.strokes) {
+      if (!s.count) continue;
+      const c = M4.transform(this.global, s.sum[0] / s.count, s.sum[1] / s.count, s.sum[2] / s.count);
+      cx += c[0] * s.count;
+      cy += c[1] * s.count;
+      cz += c[2] * s.count;
+      n += s.count;
+    }
+    return n ? [cx / n, cy / n, cz / n] : null;
+  }
+
+  /** How far the drawing reaches from c (world space), from a sample of its points. */
+  drawingRadius(c) {
+    const m = this.global;
+    let r2 = 0;
+    const reach = (x, y, z) => {
+      const dx = m[0] * x + m[4] * y + m[8] * z + m[12] - c[0];
+      const dy = m[1] * x + m[5] * y + m[9] * z + m[13] - c[1];
+      const dz = m[2] * x + m[6] * y + m[10] * z + m[14] - c[2];
+      r2 = Math.max(r2, dx * dx + dy * dy + dz * dz);
+    };
+    for (const s of this.strokes) {
+      if (!s.count) continue;
+      const step = Math.max(1, Math.floor(s.count / 16));
+      for (let i = 0; i < s.count; i += step) reach(s.x(i), s.y(i), s.z(i));
+      reach(s.x(s.count - 1), s.y(s.count - 1), s.z(s.count - 1));
+    }
+    for (const s of this.solids) {
+      const step = Math.max(1, Math.floor(s.count / 24));
+      for (let i = 0; i < s.count; i += step) reach(s.x(i), s.y(i), s.z(i));
+    }
+    return Math.sqrt(r2);
+  }
+
+  /** Is any of the drawing in the picture? Null when there is no drawing. */
+  drawingOnScreen() {
+    if (!this.strokes.length && !this.solids.length) return null;
+    const m = M4.multiply(new Float32Array(16), this.vp, this.global);
+    const seen = (x, y, z) => {
+      const w = m[3] * x + m[7] * y + m[11] * z + m[15];
+      if (w < 0.02) return false;
+      return Math.abs((m[0] * x + m[4] * y + m[8] * z + m[12]) / w) <= 1 &&
+        Math.abs((m[1] * x + m[5] * y + m[9] * z + m[13]) / w) <= 1;
+    };
+    for (const s of this.strokes) {
+      if (!s.count) continue;
+      const step = Math.max(1, Math.floor(s.count / 8));
+      for (let i = 0; i < s.count; i += step) if (seen(s.x(i), s.y(i), s.z(i))) return true;
+      const l = s.count - 1;
+      if (seen(s.x(l), s.y(l), s.z(l))) return true;
+    }
+    for (const s of this.solids) {
+      if (seen(s.center[0], s.center[1], s.center[2])) return true;
+      const step = Math.max(1, Math.floor(s.count / 12));
+      for (let i = 0; i < s.count; i += step) if (seen(s.x(i), s.y(i), s.z(i))) return true;
+    }
+    return false;
+  }
+
+  /** Tells the screen when the whole drawing has left the picture, and which way it went. */
+  watchOffscreen() {
+    const now = performance.now();
+    if (now - this.lastOffscreenCheck < 150) return;
+    this.lastOffscreenCheck = now;
+    const visible = this.drawingOnScreen();
+    if (visible !== false) {
+      this.hiddenSince = 0;
+      this.setOffscreen(false, this.offscreenAngle);
+      return;
+    }
+    if (!this.hiddenSince) this.hiddenSince = now;
+    const c = this.drawingCenter();
+    if (!c) return;
+    // the centre in camera space, turned into a direction on the screen (x right, y down)
+    const v = this.viewM;
+    const qx = v[0] * c[0] + v[4] * c[1] + v[8] * c[2] + v[12];
+    const qy = v[1] * c[0] + v[5] * c[1] + v[9] * c[2] + v[13];
+    let sx = this.projM[0] * qx * this.viewW;
+    let sy = -this.projM[5] * qy * this.viewH;
+    if (Math.abs(sx) + Math.abs(sy) < 1e-6) { sx = 0; sy = 1; }
+    // a quick glance away is not worth a sign
+    if (now - this.hiddenSince >= 400) this.setOffscreen(true, (Math.atan2(sy, sx) * 180) / Math.PI);
+  }
+
+  setOffscreen(on, angle) {
+    if (on === this.offscreen) {
+      if (!on) return;
+      let d = Math.abs(angle - this.offscreenAngle) % 360;
+      if (d > 180) d = 360 - d;
+      if (d < 6) return;
+    }
+    this.offscreen = on;
+    this.offscreenAngle = angle;
+    if (this.onOffscreen) this.onOffscreen(on, angle);
   }
 
   // ---------- frame ----------
-  /** Called every frame once the camera pose is known. Draws into the bound framebuffer. */
-  frame(viewM, projM, w, h) {
+  /**
+   * Called every frame once the camera pose is known. Draws into the bound framebuffer.
+   * [estimated]: the pose is only a guess for now (tracking lost): the drawing is shown, but no
+   * new line starts.
+   */
+  frame(viewM, projM, w, h, estimated = false) {
     this.frames++;
     this.viewM.set(viewM);
     this.projM.set(projM);
@@ -1962,11 +2159,15 @@ class DoodleEngine {
     this.camPos[0] = this.invView[12];
     this.camPos[1] = this.invView[13];
     this.camPos[2] = this.invView[14];
+    this.animateGlide();
+    this.canStartLines = !estimated;
+    if (estimated && this.active) this.endStroke();
     this.handleEvents();
     if (this.fingerDown) this.extend(this.fingerX, this.fingerY);
     const minK = (MIN_DIAMETER_DP / 2) * this.pxPerDp / this.focalPx();
     this.tubes.draw(this.strokes, this.solids, this.global, this.globalScale, this.viewM, this.projM,
       this.camPos, this.key, this.worldUp, minK, this.mirrored);
+    this.watchOffscreen();
   }
 
   /** Pose unknown (tracking lost): finish the current line. */
@@ -2007,6 +2208,7 @@ class DoodleEngine {
   }
 
   startStroke(x, y, depth) {
+    if (!this.canStartLines) return;
     this.lastDepth = depth;
     this.activeDepth = depth;
     this.fingerX = x;
@@ -2154,25 +2356,10 @@ class DoodleEngine {
 
   /** Turns the drawing around its centre (drag) and scales it (pinch). */
   turnAndZoom(dx, dy, ratio) {
-    if (!this.strokes.length && !this.solids.length) return;
-    let cx = 0, cy = 0, cz = 0, n = 0;
-    for (const s of this.solids) {
-      const c = M4.transform(this.global, s.center[0], s.center[1], s.center[2]);
-      cx += c[0] * 60;
-      cy += c[1] * 60;
-      cz += c[2] * 60;
-      n += 60;
-    }
-    for (const s of this.strokes) {
-      if (!s.count) continue;
-      const c = M4.transform(this.global, s.sum[0] / s.count, s.sum[1] / s.count, s.sum[2] / s.count);
-      cx += c[0] * s.count;
-      cy += c[1] * s.count;
-      cz += c[2] * s.count;
-      n += s.count;
-    }
-    if (!n) return;
-    cx /= n; cy /= n; cz /= n;
+    const c = this.drawingCenter();
+    if (!c) return;
+    this.glide = null;
+    const [cx, cy, cz] = c;
     const newScale = Math.min(MAX_SCALE, Math.max(MIN_SCALE, this.globalScale * ratio));
     const k = newScale / this.globalScale;
     this.globalScale = newScale;
@@ -2196,6 +2383,7 @@ const NEAR_LINE_DP = 40;
 const MIN_DIAMETER_DP = 4;
 const MIN_SCALE = 0.2;
 const MAX_SCALE = 6;
+const RECENTER_MS = 450;
 
 /** Back camera picture drawn full screen into WebGL with the crop the user sees. */
 class CameraBackground {
@@ -2359,6 +2547,7 @@ const AR = (() => {
   const HINT_FRONT = "دور خودت نقاشی کن؛ شکل بسته (مثل قلب) خودش حجم سه‌بعدی می‌گیرد";
   const HINT_XR = "بکش؛ برای خط سه‌بعدی انگشت را نگه دار و گوشی را جابه‌جا کن";
   const HINT_SCAN = "گوشی را آرام به اطراف حرکت بده تا فضا شناسایی شود…";
+  const HINT_SHAKE = "گوشی را آهسته‌تر حرکت بده؛ نقاشی سر جایش می‌ماند";
 
   let canvas, gl, engine, background;
   let mode = null; // "simple" | "xr"
@@ -2400,6 +2589,56 @@ const AR = (() => {
     }, 7000);
   }
 
+  // ---------- the drawing out of the picture ----------
+
+  let offscreenShown = false;
+
+  /** An arrow on the screen's edge points to the drawing, and a button brings it back. */
+  function showOffscreen(on, angle) {
+    if (on) placeOffscreenSigns(angle);
+    if (on === offscreenShown) return;
+    offscreenShown = on;
+    $("arArrow").classList.toggle("show", on);
+    $("arRecenter").classList.toggle("show", on);
+  }
+
+  function placeOffscreenSigns(angle) {
+    const ui = $("arUi").getBoundingClientRect();
+    const w = ui.width, h = ui.height;
+    if (!w || !h) return;
+    const half = 23, gap = 14;
+    const topBar = document.querySelector("#arUi .ar-top").getBoundingClientRect();
+    const bottom = $("arBottom").getBoundingClientRect();
+    let left = gap + half, right = w - gap - half;
+    const top = topBar.bottom - ui.top + gap + half;
+    const bot = bottom.top - ui.top - gap - half;
+    if (right <= left || bot <= top) return;
+    const cx = (left + right) / 2, cy = (top + bot) / 2;
+    const a = (angle * Math.PI) / 180;
+    const dx = Math.cos(a), dy = Math.sin(a);
+    let t = Infinity;
+    if (dx > 1e-4) t = Math.min(t, (right - cx) / dx);
+    if (dx < -1e-4) t = Math.min(t, (left - cx) / dx);
+    if (dy > 1e-4) t = Math.min(t, (bot - cy) / dy);
+    if (dy < -1e-4) t = Math.min(t, (top - cy) / dy);
+    if (!isFinite(t)) t = 0;
+    let px = cx + t * dx;
+    const py = cy + t * dy;
+    // keep clear of the tool column on the side
+    const side = $("arSide").getBoundingClientRect();
+    const sTop = side.top - ui.top, sBottom = side.bottom - ui.top;
+    const sLeft = side.left - ui.left, sRight = side.right - ui.left;
+    if (side.width && py + half > sTop && py - half < sBottom) {
+      if (sLeft > w / 2) px = Math.min(px, sLeft - gap - half);
+      else px = Math.max(px, sRight + gap + half);
+    }
+    const arrow = $("arArrow");
+    arrow.style.left = px - half + "px";
+    arrow.style.top = py - half + "px";
+    arrow.style.setProperty("--turn", angle + "deg");
+    $("arRecenter").style.top = cy + "px";
+  }
+
   function ensureGl() {
     if (gl) return true;
     canvas = $("arCanvas");
@@ -2407,6 +2646,7 @@ const AR = (() => {
     gl = canvas.getContext("webgl", attrs) || canvas.getContext("experimental-webgl", attrs);
     if (!gl) return false;
     engine = new DoodleEngine(gl);
+    engine.onOffscreen = showOffscreen;
     background = new CameraBackground(gl);
     engine.onFirstStroke = () =>
       showTip(mode === "xr"
@@ -2723,17 +2963,29 @@ const AR = (() => {
     gl.clearColor(0, 0, 0, 0);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     const pose = frame.getViewerPose(xr.refSpace);
-    if (!pose || pose.emulatedPosition) {
+    const sure = !!pose && !pose.emulatedPosition;
+    let viewM, projM, vp;
+    if (pose && (sure || xr.last)) {
+      // while only the turning is followed (a shake), the drawing is still shown where it was
+      const view = pose.views[0];
+      const v = layer.getViewport(view);
+      vp = { x: v.x, y: v.y, width: v.width, height: v.height };
+      viewM = view.transform.inverse.matrix;
+      projM = view.projectionMatrix;
+      xr.last = { viewM: Float32Array.from(viewM), projM: Float32Array.from(projM), vp };
+    } else if (!pose && xr.last) {
+      // no pose at all for a moment: keep the last picture of the drawing rather than none
+      ({ viewM, projM, vp } = xr.last);
+    } else {
       setHint(HINT_SCAN);
       engine.lost();
       return;
     }
-    if (hintText !== HINT_XR) setHint(HINT_XR);
-    const view = pose.views[0];
-    const vp = layer.getViewport(view);
+    if (sure) {
+      if (hintText !== HINT_XR) setHint(HINT_XR);
+    } else if (hintText !== HINT_SHAKE) setHint(HINT_SHAKE);
     gl.viewport(vp.x, vp.y, vp.width, vp.height);
-    const viewM = view.transform.inverse.matrix;
-    if (xr.hitSource) {
+    if (sure && xr.hitSource) {
       for (const r of frame.getHitTestResultsForTransientInput(xr.hitSource)) {
         if (!r.results.length) continue;
         const p = r.results[0].getPose(xr.refSpace);
@@ -2745,7 +2997,7 @@ const AR = (() => {
       }
     }
     engine.pxPerDp = vp.width / window.innerWidth;
-    engine.frame(viewM, view.projectionMatrix, vp.width, vp.height);
+    engine.frame(viewM, projM, vp.width, vp.height, !sure);
     if (captureCb) finishCapture(vp.width, vp.height, true);
   }
 
@@ -3070,6 +3322,7 @@ const AR = (() => {
     if (orientation) orientation.stop();
     orientation = null;
     if (engine) engine.clear();
+    showOffscreen(false, 0);
     mode = null;
   }
 
@@ -3081,6 +3334,8 @@ const AR = (() => {
     $("arFlip").onclick = () => flip();
     $("arMode").onclick = () => enterXr();
     $("arUndo").onclick = () => engine && engine.undo();
+    $("arRecenter").onclick = () => engine && engine.recenter();
+    $("arArrow").onclick = () => engine && engine.recenter();
     $("arClear").onclick = async () => {
       if (!engine || !engine.lineCount) return;
       if (await confirmDialog("همه نقاشی پاک شود؟", "", "پاک کردن همه", true)) engine.clear();
@@ -3126,6 +3381,7 @@ const AR = (() => {
     get zoom() { return zoom; },
     get recording() { return !!rec; },
     get cameraLive() { return !!(background && background.hasFrame); },
+    get offscreen() { return !!(engine && engine.offscreen); },
   };
 })();
 

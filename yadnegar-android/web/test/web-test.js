@@ -235,6 +235,46 @@ function assert(cond, msg) {
   await page.click("#arZoom .zoom-chip:nth-child(1)");
   await page.waitForFunction(() => AR.zoom === 1, null, { timeout: 5000 });
 
+  // ---------- a shake: the drawing leaves the picture, one tap brings it back ----------
+  await page.evaluate(() => (AR.test.fixedRotation = window.pose(0, 0)));
+  await wait(400);
+  assert(!(await page.evaluate(() => AR.offscreen)) && !(await page.locator("#arRecenter.show").count()),
+    "drawing in the picture, no arrow");
+  // the hand shakes: the phone ends up turned far to the left
+  await page.evaluate(() => (AR.test.fixedRotation = window.pose(110, -10)));
+  await page.waitForFunction(() => AR.offscreen, null, { timeout: 5000 });
+  await page.waitForSelector("#arArrow.show", { state: "visible", timeout: 5000 });
+  await page.waitForSelector("#arRecenter.show", { state: "visible", timeout: 5000 });
+  await wait(300);
+  const arrowTurn = () => page.evaluate(() => parseFloat($("arArrow").style.getPropertyValue("--turn")));
+  let turn = await arrowTurn();
+  assert(Math.cos((turn * Math.PI) / 180) > 0.5,
+    `drawing out of the picture: an arrow points to it (to the right, ${turn.toFixed(0)}°) with a button`);
+  await shot("web_16_ar_shaken_out");
+  // ...or pointing at the floor: the drawing is up
+  await page.evaluate(() => (AR.test.fixedRotation = window.pose(0, -75)));
+  await page.waitForFunction(() => {
+    const t = (parseFloat($("arArrow").style.getPropertyValue("--turn")) * Math.PI) / 180;
+    return Math.sin(t) < -0.7;
+  }, null, { timeout: 5000 });
+  turn = await arrowTurn();
+  assert(await page.evaluate(() => AR.offscreen), `phone tilted down: the arrow points up (${turn.toFixed(0)}°)`);
+  await page.click("#arRecenter");
+  await page.waitForFunction(() => !AR.offscreen, null, { timeout: 5000 });
+  await wait(700);
+  const back = await page.evaluate(() => AR.engine.drawingOnScreen());
+  assert(back === true && !(await page.locator("#arRecenter.show").count()) && !(await page.locator("#arArrow.show").count()),
+    "one tap glides the drawing back into the picture");
+  await shot("web_17_ar_back_in_frame");
+  assert((await page.evaluate(() => AR.engine.lineCount)) === 4, "bringing it back draws nothing");
+  // looking ahead again: the drawing is now below; a tap on the arrow brings it back too
+  await page.evaluate(() => (AR.test.fixedRotation = window.pose(0, 0)));
+  await page.waitForSelector("#arArrow.show", { state: "visible", timeout: 5000 });
+  await page.click("#arArrow");
+  await page.waitForFunction(() => !AR.offscreen, null, { timeout: 5000 });
+  await wait(700);
+  assert(await page.evaluate(() => AR.engine.drawingOnScreen()), "the arrow brings it back as well");
+
   // ---------- video ----------
   await page.click("#arCapMode [data-mode=video]");
   await page.click("#arShutter");

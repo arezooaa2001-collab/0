@@ -22,6 +22,7 @@ ANDROID = "{http://schemas.android.com/apk/res/android}"
 ICONS = [
     "add", "ar", "back", "brush", "check", "close", "delete", "eraser", "marker", "neon",
     "note", "palette", "pen", "pin", "rainbow", "redo", "search", "share", "sweep", "undo",
+    "recenter", "arrow_point",
 ]
 
 

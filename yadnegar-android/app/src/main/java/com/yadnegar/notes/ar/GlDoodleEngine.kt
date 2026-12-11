@@ -807,6 +807,37 @@ abstract class GlDoodleEngine(
         return true
     }
 
+    /** How far the drawing reaches from [c] (world space), from a sample of its points. */
+    private fun drawingRadius(c: FloatArray): Float {
+        var r2 = 0f
+        fun reach(m: FloatArray, x: Float, y: Float, z: Float) {
+            val dx = m[0] * x + m[4] * y + m[8] * z + m[12] - c[0]
+            val dy = m[1] * x + m[5] * y + m[9] * z + m[13] - c[1]
+            val dz = m[2] * x + m[6] * y + m[10] * z + m[14] - c[2]
+            r2 = max(r2, dx * dx + dy * dy + dz * dz)
+        }
+        for (s in strokes) {
+            if (s.count == 0 || !modelOf(s.pin, tmpB)) continue
+            val step = max(1, s.count / 16)
+            var i = 0
+            while (i < s.count) {
+                reach(tmpB, s.x(i), s.y(i), s.z(i))
+                i += step
+            }
+            reach(tmpB, s.x(s.count - 1), s.y(s.count - 1), s.z(s.count - 1))
+        }
+        for (s in solids) {
+            if (!modelOf(s.pin, tmpB)) continue
+            val step = max(1, s.count / 24)
+            var i = 0
+            while (i < s.count) {
+                reach(tmpB, s.x(i), s.y(i), s.z(i))
+                i += step
+            }
+        }
+        return sqrt(r2)
+    }
+
     private fun onScreen(m: FloatArray, x: Float, y: Float, z: Float): Boolean {
         val cw = m[3] * x + m[7] * y + m[11] * z + m[15]
         if (cw < 0.02f) return false
@@ -916,10 +947,13 @@ abstract class GlDoodleEngine(
         }
         recenterAxis[0] = ax; recenterAxis[1] = ay; recenterAxis[2] = az
         recenterAngle = Math.toDegrees(atan2(sin, cos).toDouble()).toFloat()
-        // keep its distance, but where it can be seen well
+        // keep its distance, but where it can be seen well, and far enough to fit in the picture
         val near = if (front) 0.25f else 0.35f
         val far = if (front) 1.2f else 2.5f
-        val shift = dist.coerceIn(near, far) - dist
+        val halfView = kotlin.math.atan(1f / max(abs(projM[0]), abs(projM[5])))
+        val fit = drawingRadius(center) * FIT_MARGIN / kotlin.math.sin(halfView)
+        val target = max(dist.coerceIn(near, far), fit.coerceAtMost(if (front) FIT_MAX_FRONT else FIT_MAX))
+        val shift = target - dist
         recenterShift[0] = fx * shift; recenterShift[1] = fy * shift; recenterShift[2] = fz * shift
         System.arraycopy(camPos, 0, recenterPivot, 0, 3)
         System.arraycopy(global, 0, recenterFrom, 0, 16)
@@ -1023,6 +1057,10 @@ abstract class GlDoodleEngine(
         const val OFFSCREEN_CHECK_MS = 150L
         const val OFFSCREEN_AFTER_MS = 400L
         const val RECENTER_MS = 450f
+        /** Room around the drawing when it is brought back, and how far it may be pushed for that. */
+        const val FIT_MARGIN = 1.35f
+        const val FIT_MAX = 4f
+        const val FIT_MAX_FRONT = 1.5f
         const val DOWN = 0f
         const val MOVE = 1f
         const val UP = 2f

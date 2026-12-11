@@ -52,6 +52,15 @@ class DoodleEngine {
     this.firstStrokeDone = false;
     this.lineCount = 0;
     this.frames = 0;
+    /** New lines may start (off while the camera's place is only estimated). */
+    this.canStartLines = true;
+    /** (on, angle) when the whole drawing leaves the picture or comes back; angle 0 = right, 90 = down. */
+    this.onOffscreen = null;
+    this.offscreen = false;
+    this.offscreenAngle = 0;
+    this.hiddenSince = 0;
+    this.lastOffscreenCheck = 0;
+    this.glide = null;
   }
 
   // ---------- input (any thread of control: queued for the next frame) ----------
@@ -80,11 +89,171 @@ class DoodleEngine {
     this.globalScale = 1;
     this.lineCount = 0;
     this.lastDepth = -1;
+    this.glide = null;
+  }
+
+  /** Brings the whole drawing back in front of the camera with a short glide. */
+  recenter() {
+    this.endStroke();
+    const c = this.drawingCenter();
+    if (!c) return;
+    const cam = this.camPos;
+    let dx = c[0] - cam[0], dy = c[1] - cam[1], dz = c[2] - cam[2];
+    const dist = Math.hypot(dx, dy, dz);
+    if (dist < 1e-4) return;
+    dx /= dist; dy /= dist; dz /= dist;
+    // the camera looks along its -Z axis
+    const iv = this.invView;
+    const fx = -iv[8], fy = -iv[9], fz = -iv[10];
+    let ax = dy * fz - dz * fy, ay = dz * fx - dx * fz, az = dx * fy - dy * fx;
+    const sin = Math.hypot(ax, ay, az);
+    const cos = dx * fx + dy * fy + dz * fz;
+    if (sin < 1e-5) [ax, ay, az] = this.worldUp;
+    // keep its distance, but where it can be seen well, and far enough to fit in the picture
+    const front = this.mirrored;
+    const halfView = Math.atan(1 / Math.max(Math.abs(this.projM[0]), Math.abs(this.projM[5])));
+    const fit = (this.drawingRadius(c) * 1.35) / Math.sin(halfView);
+    const target = Math.max(Math.min(front ? 1.2 : 2.5, Math.max(front ? 0.25 : 0.35, dist)),
+      Math.min(fit, front ? 1.5 : 4));
+    const shift = target - dist;
+    this.glide = {
+      from: Float32Array.from(this.global),
+      axis: [ax, ay, az],
+      angle: (Math.atan2(sin, cos) * 180) / Math.PI,
+      pivot: [cam[0], cam[1], cam[2]],
+      shift: [fx * shift, fy * shift, fz * shift],
+      start: performance.now(),
+    };
+    this.hiddenSince = 0;
+    this.setOffscreen(false, this.offscreenAngle);
+  }
+
+  animateGlide() {
+    const g = this.glide;
+    if (!g) return;
+    const t = Math.min(1, Math.max(0, (performance.now() - g.start) / RECENTER_MS));
+    const e = 1 - (1 - t) * (1 - t) * (1 - t);
+    const p = g.pivot, sh = g.shift;
+    let m = M4.translation(p[0] + sh[0] * e, p[1] + sh[1] * e, p[2] + sh[2] * e);
+    if (g.angle > 1e-3) m = M4.multiply(m, m, M4.rotation(g.angle * e, g.axis[0], g.axis[1], g.axis[2]));
+    m = M4.multiply(m, m, M4.translation(-p[0], -p[1], -p[2]));
+    this.global = M4.multiply(new Float32Array(16), m, g.from);
+    if (t >= 1) this.glide = null;
+  }
+
+  /** Centre of the whole drawing in world space (lines weighted by length), or null. */
+  drawingCenter() {
+    let cx = 0, cy = 0, cz = 0, n = 0;
+    for (const s of this.solids) {
+      const c = M4.transform(this.global, s.center[0], s.center[1], s.center[2]);
+      cx += c[0] * 60;
+      cy += c[1] * 60;
+      cz += c[2] * 60;
+      n += 60;
+    }
+    for (const s of this.strokes) {
+      if (!s.count) continue;
+      const c = M4.transform(this.global, s.sum[0] / s.count, s.sum[1] / s.count, s.sum[2] / s.count);
+      cx += c[0] * s.count;
+      cy += c[1] * s.count;
+      cz += c[2] * s.count;
+      n += s.count;
+    }
+    return n ? [cx / n, cy / n, cz / n] : null;
+  }
+
+  /** How far the drawing reaches from c (world space), from a sample of its points. */
+  drawingRadius(c) {
+    const m = this.global;
+    let r2 = 0;
+    const reach = (x, y, z) => {
+      const dx = m[0] * x + m[4] * y + m[8] * z + m[12] - c[0];
+      const dy = m[1] * x + m[5] * y + m[9] * z + m[13] - c[1];
+      const dz = m[2] * x + m[6] * y + m[10] * z + m[14] - c[2];
+      r2 = Math.max(r2, dx * dx + dy * dy + dz * dz);
+    };
+    for (const s of this.strokes) {
+      if (!s.count) continue;
+      const step = Math.max(1, Math.floor(s.count / 16));
+      for (let i = 0; i < s.count; i += step) reach(s.x(i), s.y(i), s.z(i));
+      reach(s.x(s.count - 1), s.y(s.count - 1), s.z(s.count - 1));
+    }
+    for (const s of this.solids) {
+      const step = Math.max(1, Math.floor(s.count / 24));
+      for (let i = 0; i < s.count; i += step) reach(s.x(i), s.y(i), s.z(i));
+    }
+    return Math.sqrt(r2);
+  }
+
+  /** Is any of the drawing in the picture? Null when there is no drawing. */
+  drawingOnScreen() {
+    if (!this.strokes.length && !this.solids.length) return null;
+    const m = M4.multiply(new Float32Array(16), this.vp, this.global);
+    const seen = (x, y, z) => {
+      const w = m[3] * x + m[7] * y + m[11] * z + m[15];
+      if (w < 0.02) return false;
+      return Math.abs((m[0] * x + m[4] * y + m[8] * z + m[12]) / w) <= 1 &&
+        Math.abs((m[1] * x + m[5] * y + m[9] * z + m[13]) / w) <= 1;
+    };
+    for (const s of this.strokes) {
+      if (!s.count) continue;
+      const step = Math.max(1, Math.floor(s.count / 8));
+      for (let i = 0; i < s.count; i += step) if (seen(s.x(i), s.y(i), s.z(i))) return true;
+      const l = s.count - 1;
+      if (seen(s.x(l), s.y(l), s.z(l))) return true;
+    }
+    for (const s of this.solids) {
+      if (seen(s.center[0], s.center[1], s.center[2])) return true;
+      const step = Math.max(1, Math.floor(s.count / 12));
+      for (let i = 0; i < s.count; i += step) if (seen(s.x(i), s.y(i), s.z(i))) return true;
+    }
+    return false;
+  }
+
+  /** Tells the screen when the whole drawing has left the picture, and which way it went. */
+  watchOffscreen() {
+    const now = performance.now();
+    if (now - this.lastOffscreenCheck < 150) return;
+    this.lastOffscreenCheck = now;
+    const visible = this.drawingOnScreen();
+    if (visible !== false) {
+      this.hiddenSince = 0;
+      this.setOffscreen(false, this.offscreenAngle);
+      return;
+    }
+    if (!this.hiddenSince) this.hiddenSince = now;
+    const c = this.drawingCenter();
+    if (!c) return;
+    // the centre in camera space, turned into a direction on the screen (x right, y down)
+    const v = this.viewM;
+    const qx = v[0] * c[0] + v[4] * c[1] + v[8] * c[2] + v[12];
+    const qy = v[1] * c[0] + v[5] * c[1] + v[9] * c[2] + v[13];
+    let sx = this.projM[0] * qx * this.viewW;
+    let sy = -this.projM[5] * qy * this.viewH;
+    if (Math.abs(sx) + Math.abs(sy) < 1e-6) { sx = 0; sy = 1; }
+    // a quick glance away is not worth a sign
+    if (now - this.hiddenSince >= 400) this.setOffscreen(true, (Math.atan2(sy, sx) * 180) / Math.PI);
+  }
+
+  setOffscreen(on, angle) {
+    if (on === this.offscreen) {
+      if (!on) return;
+      let d = Math.abs(angle - this.offscreenAngle) % 360;
+      if (d > 180) d = 360 - d;
+      if (d < 6) return;
+    }
+    this.offscreen = on;
+    this.offscreenAngle = angle;
+    if (this.onOffscreen) this.onOffscreen(on, angle);
   }
 
   // ---------- frame ----------
-  /** Called every frame once the camera pose is known. Draws into the bound framebuffer. */
-  frame(viewM, projM, w, h) {
+  /**
+   * Called every frame once the camera pose is known. Draws into the bound framebuffer.
+   * [estimated]: the pose is only a guess for now (tracking lost): the drawing is shown, but no
+   * new line starts.
+   */
+  frame(viewM, projM, w, h, estimated = false) {
     this.frames++;
     this.viewM.set(viewM);
     this.projM.set(projM);
@@ -96,11 +265,15 @@ class DoodleEngine {
     this.camPos[0] = this.invView[12];
     this.camPos[1] = this.invView[13];
     this.camPos[2] = this.invView[14];
+    this.animateGlide();
+    this.canStartLines = !estimated;
+    if (estimated && this.active) this.endStroke();
     this.handleEvents();
     if (this.fingerDown) this.extend(this.fingerX, this.fingerY);
     const minK = (MIN_DIAMETER_DP / 2) * this.pxPerDp / this.focalPx();
     this.tubes.draw(this.strokes, this.solids, this.global, this.globalScale, this.viewM, this.projM,
       this.camPos, this.key, this.worldUp, minK, this.mirrored);
+    this.watchOffscreen();
   }
 
   /** Pose unknown (tracking lost): finish the current line. */
@@ -141,6 +314,7 @@ class DoodleEngine {
   }
 
   startStroke(x, y, depth) {
+    if (!this.canStartLines) return;
     this.lastDepth = depth;
     this.activeDepth = depth;
     this.fingerX = x;
@@ -288,25 +462,10 @@ class DoodleEngine {
 
   /** Turns the drawing around its centre (drag) and scales it (pinch). */
   turnAndZoom(dx, dy, ratio) {
-    if (!this.strokes.length && !this.solids.length) return;
-    let cx = 0, cy = 0, cz = 0, n = 0;
-    for (const s of this.solids) {
-      const c = M4.transform(this.global, s.center[0], s.center[1], s.center[2]);
-      cx += c[0] * 60;
-      cy += c[1] * 60;
-      cz += c[2] * 60;
-      n += 60;
-    }
-    for (const s of this.strokes) {
-      if (!s.count) continue;
-      const c = M4.transform(this.global, s.sum[0] / s.count, s.sum[1] / s.count, s.sum[2] / s.count);
-      cx += c[0] * s.count;
-      cy += c[1] * s.count;
-      cz += c[2] * s.count;
-      n += s.count;
-    }
-    if (!n) return;
-    cx /= n; cy /= n; cz /= n;
+    const c = this.drawingCenter();
+    if (!c) return;
+    this.glide = null;
+    const [cx, cy, cz] = c;
     const newScale = Math.min(MAX_SCALE, Math.max(MIN_SCALE, this.globalScale * ratio));
     const k = newScale / this.globalScale;
     this.globalScale = newScale;
@@ -330,6 +489,7 @@ const NEAR_LINE_DP = 40;
 const MIN_DIAMETER_DP = 4;
 const MIN_SCALE = 0.2;
 const MAX_SCALE = 6;
+const RECENTER_MS = 450;
 
 /** Back camera picture drawn full screen into WebGL with the crop the user sees. */
 class CameraBackground {
@@ -493,6 +653,7 @@ const AR = (() => {
   const HINT_FRONT = "دور خودت نقاشی کن؛ شکل بسته (مثل قلب) خودش حجم سه‌بعدی می‌گیرد";
   const HINT_XR = "بکش؛ برای خط سه‌بعدی انگشت را نگه دار و گوشی را جابه‌جا کن";
   const HINT_SCAN = "گوشی را آرام به اطراف حرکت بده تا فضا شناسایی شود…";
+  const HINT_SHAKE = "گوشی را آهسته‌تر حرکت بده؛ نقاشی سر جایش می‌ماند";
 
   let canvas, gl, engine, background;
   let mode = null; // "simple" | "xr"
@@ -534,6 +695,56 @@ const AR = (() => {
     }, 7000);
   }
 
+  // ---------- the drawing out of the picture ----------
+
+  let offscreenShown = false;
+
+  /** An arrow on the screen's edge points to the drawing, and a button brings it back. */
+  function showOffscreen(on, angle) {
+    if (on) placeOffscreenSigns(angle);
+    if (on === offscreenShown) return;
+    offscreenShown = on;
+    $("arArrow").classList.toggle("show", on);
+    $("arRecenter").classList.toggle("show", on);
+  }
+
+  function placeOffscreenSigns(angle) {
+    const ui = $("arUi").getBoundingClientRect();
+    const w = ui.width, h = ui.height;
+    if (!w || !h) return;
+    const half = 23, gap = 14;
+    const topBar = document.querySelector("#arUi .ar-top").getBoundingClientRect();
+    const bottom = $("arBottom").getBoundingClientRect();
+    let left = gap + half, right = w - gap - half;
+    const top = topBar.bottom - ui.top + gap + half;
+    const bot = bottom.top - ui.top - gap - half;
+    if (right <= left || bot <= top) return;
+    const cx = (left + right) / 2, cy = (top + bot) / 2;
+    const a = (angle * Math.PI) / 180;
+    const dx = Math.cos(a), dy = Math.sin(a);
+    let t = Infinity;
+    if (dx > 1e-4) t = Math.min(t, (right - cx) / dx);
+    if (dx < -1e-4) t = Math.min(t, (left - cx) / dx);
+    if (dy > 1e-4) t = Math.min(t, (bot - cy) / dy);
+    if (dy < -1e-4) t = Math.min(t, (top - cy) / dy);
+    if (!isFinite(t)) t = 0;
+    let px = cx + t * dx;
+    const py = cy + t * dy;
+    // keep clear of the tool column on the side
+    const side = $("arSide").getBoundingClientRect();
+    const sTop = side.top - ui.top, sBottom = side.bottom - ui.top;
+    const sLeft = side.left - ui.left, sRight = side.right - ui.left;
+    if (side.width && py + half > sTop && py - half < sBottom) {
+      if (sLeft > w / 2) px = Math.min(px, sLeft - gap - half);
+      else px = Math.max(px, sRight + gap + half);
+    }
+    const arrow = $("arArrow");
+    arrow.style.left = px - half + "px";
+    arrow.style.top = py - half + "px";
+    arrow.style.setProperty("--turn", angle + "deg");
+    $("arRecenter").style.top = cy + "px";
+  }
+
   function ensureGl() {
     if (gl) return true;
     canvas = $("arCanvas");
@@ -541,6 +752,7 @@ const AR = (() => {
     gl = canvas.getContext("webgl", attrs) || canvas.getContext("experimental-webgl", attrs);
     if (!gl) return false;
     engine = new DoodleEngine(gl);
+    engine.onOffscreen = showOffscreen;
     background = new CameraBackground(gl);
     engine.onFirstStroke = () =>
       showTip(mode === "xr"
@@ -857,17 +1069,29 @@ const AR = (() => {
     gl.clearColor(0, 0, 0, 0);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     const pose = frame.getViewerPose(xr.refSpace);
-    if (!pose || pose.emulatedPosition) {
+    const sure = !!pose && !pose.emulatedPosition;
+    let viewM, projM, vp;
+    if (pose && (sure || xr.last)) {
+      // while only the turning is followed (a shake), the drawing is still shown where it was
+      const view = pose.views[0];
+      const v = layer.getViewport(view);
+      vp = { x: v.x, y: v.y, width: v.width, height: v.height };
+      viewM = view.transform.inverse.matrix;
+      projM = view.projectionMatrix;
+      xr.last = { viewM: Float32Array.from(viewM), projM: Float32Array.from(projM), vp };
+    } else if (!pose && xr.last) {
+      // no pose at all for a moment: keep the last picture of the drawing rather than none
+      ({ viewM, projM, vp } = xr.last);
+    } else {
       setHint(HINT_SCAN);
       engine.lost();
       return;
     }
-    if (hintText !== HINT_XR) setHint(HINT_XR);
-    const view = pose.views[0];
-    const vp = layer.getViewport(view);
+    if (sure) {
+      if (hintText !== HINT_XR) setHint(HINT_XR);
+    } else if (hintText !== HINT_SHAKE) setHint(HINT_SHAKE);
     gl.viewport(vp.x, vp.y, vp.width, vp.height);
-    const viewM = view.transform.inverse.matrix;
-    if (xr.hitSource) {
+    if (sure && xr.hitSource) {
       for (const r of frame.getHitTestResultsForTransientInput(xr.hitSource)) {
         if (!r.results.length) continue;
         const p = r.results[0].getPose(xr.refSpace);
@@ -879,7 +1103,7 @@ const AR = (() => {
       }
     }
     engine.pxPerDp = vp.width / window.innerWidth;
-    engine.frame(viewM, view.projectionMatrix, vp.width, vp.height);
+    engine.frame(viewM, projM, vp.width, vp.height, !sure);
     if (captureCb) finishCapture(vp.width, vp.height, true);
   }
 
@@ -1204,6 +1428,7 @@ const AR = (() => {
     if (orientation) orientation.stop();
     orientation = null;
     if (engine) engine.clear();
+    showOffscreen(false, 0);
     mode = null;
   }
 
@@ -1215,6 +1440,8 @@ const AR = (() => {
     $("arFlip").onclick = () => flip();
     $("arMode").onclick = () => enterXr();
     $("arUndo").onclick = () => engine && engine.undo();
+    $("arRecenter").onclick = () => engine && engine.recenter();
+    $("arArrow").onclick = () => engine && engine.recenter();
     $("arClear").onclick = async () => {
       if (!engine || !engine.lineCount) return;
       if (await confirmDialog("همه نقاشی پاک شود؟", "", "پاک کردن همه", true)) engine.clear();
@@ -1260,5 +1487,6 @@ const AR = (() => {
     get zoom() { return zoom; },
     get recording() { return !!rec; },
     get cameraLive() { return !!(background && background.hasFrame); },
+    get offscreen() { return !!(engine && engine.offscreen); },
   };
 })();

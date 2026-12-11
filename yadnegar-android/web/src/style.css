@@ -319,6 +319,31 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
   animation: recBlink 1s steps(2, start) infinite alternate;
 }
 @keyframes recBlink { to { background: #B8262A; } }
+.offscreen-arrow, .recenter-btn {
+  position: absolute; z-index: 2;
+  opacity: 0; visibility: hidden; pointer-events: none;
+  transition: opacity .18s, visibility 0s .18s;
+}
+.offscreen-arrow.show, .recenter-btn.show {
+  opacity: 1; visibility: visible; pointer-events: auto;
+  transition: opacity .18s;
+}
+.offscreen-arrow {
+  left: calc(50% - 23px); top: calc(50% - 23px);
+  width: 46px; height: 46px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  background: rgba(255, 213, 74, .95); color: #1C1A24;
+  border: 2px solid #fff; box-shadow: 0 2px 8px rgba(0, 0, 0, .35);
+}
+.offscreen-arrow svg { transform: rotate(var(--turn, 0deg)); }
+.recenter-btn {
+  left: 50%; top: 50%; transform: translate(-50%, -50%);
+  display: inline-flex; align-items: center; gap: 8px; white-space: nowrap;
+  background: rgba(255, 255, 255, .95); color: #1C1A24;
+  font: inherit; font-size: 15px; font-weight: 700;
+  border-radius: 24px; padding: 11px 20px 11px 18px;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, .35);
+}
 .pill-btn {
   width: 46px; height: 46px; border-radius: 50%;
   display: inline-flex; align-items: center; justify-content: center; gap: 6px;
