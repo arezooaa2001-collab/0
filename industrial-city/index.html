@@ -286,6 +286,50 @@ body.photo #toasts,body.photo #edge{display:none!important}
 #race #rcT{font-size:24px;color:var(--yellow);direction:ltr;min-width:72px;text-align:center}
 #race span{font-size:13px;color:var(--muted)}
 #hud.racing #toasts{top:calc(max(10px,env(safe-area-inset-top)) + 56px)}
+/* abilities, radar, daily, map, stats */
+#abBar{position:absolute;right:calc(max(14px,env(safe-area-inset-right)) + 236px);bottom:max(84px,calc(env(safe-area-inset-bottom) + 50px));display:flex;gap:8px;z-index:3;direction:rtl}
+.ab{position:relative;width:52px;height:52px;border-radius:16px;background:linear-gradient(160deg,rgba(40,48,60,.92),rgba(18,22,30,.92));border:1.5px solid rgba(255,255,255,.18);box-shadow:0 4px 12px rgba(0,0,0,.4);display:grid;place-items:center;font-size:22px;line-height:1}
+.ab small{position:absolute;bottom:-15px;font-size:10.5px;white-space:nowrap;text-shadow:0 1px 3px #000;font-weight:800}
+.ab em{position:absolute;top:2px;left:4px;font:700 9px monospace;color:#9aa6b4;font-style:normal}
+.ab.on{border-color:#38e1ff;box-shadow:0 0 14px rgba(56,225,255,.7)}
+.ab.cd{filter:grayscale(.8) brightness(.6)}
+.ab:active{transform:scale(.92)}
+body.coarse .ab em{display:none}
+#radar{display:flex;align-items:center;gap:8px;padding:5px 10px;border-radius:12px;font-size:12px;font-weight:800;margin-top:6px;width:max-content}
+#radar i{display:inline-block;font-style:normal;color:#ffd21a;font-size:16px;transition:transform .12s linear}
+#radar.off i{color:#3ddc84}
+#slowFx{position:fixed;inset:0;pointer-events:none;opacity:0;transition:opacity .4s;background:radial-gradient(ellipse at center,rgba(0,0,0,0) 55%,rgba(40,80,170,.45) 100%);z-index:2}
+body.slowmo #slowFx{opacity:1}
+#dailyBtn,#radioBtn{position:relative}
+#dailyDot{position:absolute;top:6px;right:6px;width:10px;height:10px;border-radius:50%;background:#ff3b30;box-shadow:0 0 0 2px #1b1f26}
+#radioBtn.on{color:#38e1ff;box-shadow:0 0 12px rgba(56,225,255,.5)}
+.cbtn.nit{background:linear-gradient(160deg,#ff7a1a,#c21f00);overflow:visible}
+.cbtn.nit i{position:absolute;left:8px;right:8px;bottom:6px;height:4px;border-radius:2px;background:#fff6;transform-origin:left;transform:scaleX(var(--k,1))}
+#hud.drive.fork #pad .nit,#hud.drive.heli #pad .nit{display:none}
+.ddays{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin:6px 0 10px;direction:rtl}
+.dday{display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 2px;border-radius:12px;background:rgba(255,255,255,.05);border:1px solid var(--line);font-size:12px}
+.dday b{font-size:20px}.dday i{font-style:normal;font-weight:800;color:var(--yellow)}
+.dday.got{opacity:.5}.dday.got b::after{content:' ✓';font-size:13px;color:#3ddc84}
+.dday.now{border-color:var(--orange);box-shadow:0 0 0 2px rgba(255,122,0,.4) inset;opacity:1}
+.dday.big b{font-size:24px}
+.dch .ic{font-size:26px}.dch .bar{height:7px;margin:5px 0 3px;border-radius:4px;background:rgba(255,255,255,.1);overflow:hidden}.dch .bar i{display:block;height:100%;background:linear-gradient(90deg,#ffc21a,#3ddc84)}
+.dch em{font-style:normal;font-weight:900;color:var(--yellow);min-width:60px;text-align:center}.dch.done em{color:#3ddc84;font-size:22px}
+.stats{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:6px}
+.stat{display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:12px;background:rgba(255,255,255,.05);border:1px solid var(--line);font-size:13px}
+.stat i{font-style:normal;font-size:18px}.stat span{flex:1;color:var(--muted)}.stat b{color:var(--ink)}
+.stats .jh{grid-column:1/-1}
+.zsum{margin:0 0 8px;font-size:13px;color:var(--yellow);font-weight:800}
+.zchips button{border:1px solid var(--c,transparent)}
+.zitem{grid-template-columns:52px minmax(0,1fr) auto}
+.zitem .zb{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}
+.zitem .zb span{font-size:11px;padding:2px 7px;border-radius:999px;background:rgba(255,255,255,.08)}
+.zitem .zb .ok{background:rgba(61,220,132,.18);color:#7dffb4}.zitem .zb .here{background:var(--orange);color:#1a0e00;font-weight:800}.zitem .zb .new{background:rgba(56,225,255,.15);color:#8ff0ff}
+.zitem .zbtn{display:flex;flex-direction:column;gap:6px}
+.buy.alt{background:rgba(255,255,255,.1);color:var(--ink);min-height:36px;font-size:12px}
+@media (max-width:760px){.zitem{grid-template-columns:40px minmax(0,1fr)}.zitem .ic{width:40px;height:40px}.zitem .zbtn{grid-column:1/-1;flex-direction:row}.zitem .zbtn .buy{flex:1}.ddays{gap:3px}.dday{font-size:10px;padding:6px 1px}}
+@media (max-height:520px){#zmap .shead .sub{display:none}#zCall{padding:8px;margin:2px 0 8px;font-size:14px}.zchips button{min-height:30px;padding:4px 10px;font-size:12px}#abBar{right:calc(max(10px,env(safe-area-inset-right)) + 222px);bottom:max(26px,calc(env(safe-area-inset-bottom) + 22px));gap:6px}.ab{width:44px;height:44px;font-size:19px;border-radius:13px}.ab small{font-size:9.5px;bottom:-13px}#radar{padding:3px 8px;font-size:11px;margin-top:4px}
+  #hud.abil #toasts{bottom:calc(86px + env(safe-area-inset-bottom))}}
+@media (max-width:760px) and (min-height:521px){#abBar{right:auto;left:50%;transform:translateX(-50%);bottom:calc(270px + env(safe-area-inset-bottom))}}
 #fps{position:fixed;left:8px;bottom:4px;font:11px monospace;color:#7d8794;z-index:5;pointer-events:none;direction:ltr}
 @media (max-width:760px){
   #topR{width:min(250px,calc(100vw - 130px))}
@@ -444,6 +488,16 @@ body.photo #toasts,body.photo #edge{display:none!important}
  <symbol id="i-grid" viewBox="0 0 24 24"><path d="M12 3v4M12 17v4M3 12h4M17 12h4"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/></symbol>
  <symbol id="i-down" viewBox="0 0 24 24"><path d="M12 4v15M6 13l6 6 6-6"/></symbol>
   <symbol id="i-trophy" viewBox="0 0 24 24"><path d="M7 4h10v5a5 5 0 0 1-10 0zM7 6H4a3 3 0 0 0 3 4M17 6h3a3 3 0 0 1-3 4M12 14v4M8 21h8M9.5 18h5"/></symbol>
+ <symbol id="i-glider" viewBox="0 0 24 24"><path d="M2 9l10-5 10 5-10 2z"/><path d="M9 10.5l2 6h2l2-6M12 16.5V21"/></symbol>
+ <symbol id="i-hook" viewBox="0 0 24 24"><path d="M12 2v9M12 11a4 4 0 1 0 4 4"/><path d="M16 15l2-2M8 15l-2-2"/><circle cx="12" cy="2.5" r="1"/></symbol>
+ <symbol id="i-djump" viewBox="0 0 24 24"><path d="M6 20h7l4-3v-3h-5l-2-3H6z"/><path d="M9 7l3-3 3 3M9 11l3-3 3 3"/></symbol>
+ <symbol id="i-board" viewBox="0 0 24 24"><path d="M3 13c0-1.5 1-2 2.5-2h13c1.5 0 2.5.5 2.5 2s-1 2-2.5 2h-13C4 15 3 14.5 3 13z"/><path d="M6 18h3M15 18h3"/></symbol>
+ <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M10 2h4M12 2v3"/></symbol>
+ <symbol id="i-magnet" viewBox="0 0 24 24"><path d="M5 3h4v9a3 3 0 0 0 6 0V3h4v9a7 7 0 0 1-14 0z"/><path d="M5 7h4M15 7h4"/></symbol>
+ <symbol id="i-radar" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><path d="M12 12l6-6"/><circle cx="16" cy="15" r="1"/></symbol>
+ <symbol id="i-binoc" viewBox="0 0 24 24"><circle cx="6.5" cy="15.5" r="4"/><circle cx="17.5" cy="15.5" r="4"/><path d="M10.5 15.5h3M5 11.5l2-7h3l1 5M19 11.5l-2-7h-3l-1 5"/></symbol>
+ <symbol id="i-cal" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M8 14h2M13 14h3M8 17h2"/></symbol>
+ <symbol id="i-music" viewBox="0 0 24 24"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></symbol>
  <symbol id="i-jet" viewBox="0 0 24 24"><rect x="6" y="3" width="4.5" height="13" rx="2"/><rect x="13.5" y="3" width="4.5" height="13" rx="2"/><path d="M10.5 7h3M7.5 18l.8 3M16.5 18l-.8 3"/></symbol>
  <symbol id="i-paw" viewBox="0 0 24 24"><circle cx="6" cy="10" r="2"/><circle cx="10" cy="6" r="2"/><circle cx="14" cy="6" r="2"/><circle cx="18" cy="10" r="2"/><path d="M12 11c-3 0-6 4-6 7a2.5 2.5 0 0 0 3 2.3c1-.3 2-.6 3-.6s2 .3 3 .6a2.5 2.5 0 0 0 3-2.3c0-3-3-7-6-7z"/></symbol>
  <symbol id="i-shutter" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.5"/></symbol>
@@ -498,6 +552,7 @@ body.photo #toasts,body.photo #edge{display:none!important}
     <div id="mapWrap"><canvas id="minimap" width="300" height="300"></canvas></div>
     <div id="survey" class="panel hidden"><div class="st"><svg class="i"><use href="#i-phone"/></svg><b id="svT">نقشه‌برداری</b></div><canvas id="svC" width="220" height="220"></canvas></div>
     <div class="clock panel"><svg class="i" style="width:18px;height:18px"><use href="#i-sun"/></svg><span id="clock">08:00</span></div>
+    <div id="radar" class="panel hidden" title="رادار گنج"><i id="rdAr">➤</i><span id="rdD">—</span></div>
     <div class="tools">
       <button class="tbtn panel" id="shopBtn" aria-label="ابزارفروشی"><svg class="i"><use href="#i-shop"/></svg></button>
       <button class="tbtn panel" id="mapBtn" aria-label="نقشه مناطق"><svg class="i"><use href="#i-map"/></svg></button>
@@ -507,9 +562,13 @@ body.photo #toasts,body.photo #edge{display:none!important}
       <button class="tbtn panel" id="achBtn" aria-label="دستاوردها" title="دستاوردها"><svg class="i"><use href="#i-trophy"/></svg><em id="achDot" class="hidden"></em></button>
       <button class="tbtn panel" id="camBtn" aria-label="حالت عکاسی" title="حالت عکاسی (P)"><svg class="i"><use href="#i-cam"/></svg></button>
       <button class="tbtn panel" id="buildBtn" aria-label="ساخت و ساز" title="ساخت و ساز (X)"><svg class="i"><use href="#i-hammer"/></svg></button>
+      <button class="tbtn panel" id="dailyBtn" aria-label="جایزه و چالش روزانه" title="جایزه و چالش روزانه"><svg class="i"><use href="#i-cal"/></svg><em id="dailyDot" class="hidden"></em></button>
+      <button class="tbtn panel" id="radioBtn" aria-label="رادیو" title="رادیو (U)"><svg class="i"><use href="#i-music"/></svg></button>
     </div>
   </div>
   <div id="flyHud" class="panel hidden"><div><small>ارتفاع</small><b id="fhAlt">۰</b><small>متر</small></div><div><small>سرعت</small><b id="fhSpd">۰</b><small>کیلومتر</small></div><div><small>اوج</small><b id="fhVs">•</b></div><div class="fhRot"><small>دور پره</small><i><em id="fhRpm"></em></i></div></div>
+  <div id="abBar" class="hidden"></div>
+  <div id="slowFx"></div>
   <div id="jetFuel" class="hidden"><svg class="i"><use href="#i-jet"/></svg><i><em id="jfBar"></em></i></div>
   <div id="race" class="panel hidden"><b id="rcT">0:00.0</b><span id="rcC"></span><span id="rcB"></span></div>
   <div id="toasts"></div>
@@ -530,6 +589,7 @@ body.photo #toasts,body.photo #edge{display:none!important}
     <button class="cbtn dbtn fbtn" id="dDown" aria-label="پایین آوردن چنگال"><b class="big2">▼</b><span>چنگال پایین</span></button>
     <button class="cbtn dbtn hrn" id="dHorn" aria-label="بوق"><svg class="i"><use href="#i-horn"/></svg><span>بوق</span></button>
     <button class="cbtn dbtn brk" id="dBrake" aria-label="ترمز"><b class="big2">■</b><span>ترمز</span></button>
+    <button class="cbtn dbtn nit" id="dNitro" aria-label="نیترو"><b class="big2">🔥</b><span>نیترو</span><i id="nitBar"></i></button>
     <button class="cbtn bbtn fdown" id="bDown" aria-label="پایین رفتن"><svg class="i"><use href="#i-down"/></svg><span>پایین</span></button>
     <button class="cbtn bbtn" id="bExit" aria-label="خروج از ساخت"><svg class="i"><use href="#i-exit"/></svg><span>خروج</span></button>
     <button class="cbtn bbtn bdel" id="bDel" aria-label="حالت حذف"><svg class="i"><use href="#i-trash"/></svg><span>حذف</span></button>
@@ -539,7 +599,7 @@ body.photo #toasts,body.photo #edge{display:none!important}
   </div>
   <div id="bCross"></div>
   <div id="bKeys" class="panel">ساختن: کلیک یا <kbd>E</kbd> (نگه‌دار: پشت سر هم) · حذف <kbd>Q</kbd> · چرخاندن <kbd>R</kbd> · فهرست <kbd>Tab</kbd> · برگرداندن <kbd>Z</kbd> · جابجا <kbd>G</kbd> · رنگ <kbd>P</kbd> · کپی <kbd>C</kbd> · پرواز <kbd>V</kbd> · آزاد <kbd>L</kbd><br>اندازه: پهنا <kbd>[ ]</kbd> · بلندی <kbd>- =</kbd> · درازا <kbd>; '</kbd> · همه <kbd>, .</kbd> · پرواز: بالا <kbd>Space</kbd> پایین <kbd>Shift</kbd> · خروج <kbd>X</kbd></div>
-  <div id="keys" class="panel">حرکت <kbd>WASD</kbd> · دوربین: کشیدن موس · پرش <kbd>Space</kbd> · دویدن <kbd>Shift</kbd> · ملق <kbd>F</kbd> · پشتک <kbd>B</kbd> · کار/نشستن <kbd>E</kbd> · پس گذاشتن بار <kbd>G</kbd> · ابزار <kbd>T</kbd> · ساخت و ساز <kbd>X</kbd></div>
+  <div id="keys" class="panel">حرکت <kbd>WASD</kbd> · دوربین: کشیدن موس · پرش <kbd>Space</kbd> · دویدن <kbd>Shift</kbd> · ملق <kbd>F</kbd> · پشتک <kbd>B</kbd> · کار/نشستن <kbd>E</kbd> · پس گذاشتن بار <kbd>G</kbd> · ابزار <kbd>T</kbd> · ساخت و ساز <kbd>X</kbd><br>توانایی‌ها: بال <kbd>Q</kbd> · قلاب <kbd>R</kbd> · هاوربرد <kbd>V</kbd> · آهسته <kbd>Z</kbd> · دوربین <kbd>Y</kbd> · کوبش زمین: <kbd>F</kbd> در هوا · نیترو <kbd>N</kbd> · رادیو <kbd>U</kbd></div>
 </div>
 
 <div id="travel" class="panel hidden">
@@ -572,8 +632,10 @@ body.photo #toasts,body.photo #edge{display:none!important}
 </div></div>
 
 <div id="zmap" class="modal hidden"><div class="sheet">
-  <div class="shead"><div><h2>مناطق صنعت‌شهر</h2><p class="sub">هر منطقه ماموریت‌ها و محیط خودش را دارد. وقتی کار یک بخش تمام شود، ماشین اعزام می‌آید؛ هر وقت هم خواستی می‌توانی صدایش کنی. یا خودت پیاده یا با ماشین و لیفتراک از دروازه‌ها برو: تونل شرق به منطقه بعدی می‌رود، تونل غرب به منطقه قبلی، و دروازه شمال صنعت‌شهر به شهر.</p></div><button class="x" data-close="zmap" aria-label="بستن">×</button></div>
+  <div class="shead"><div><h2>نقشهٔ جهان: ۱۰۶ منطقه</h2><p class="sub">هر منطقه ماموریت‌ها و محیط خودش را دارد. وقتی کار یک بخش تمام شود، ماشین اعزام می‌آید؛ هر وقت هم خواستی می‌توانی صدایش کنی. یا خودت پیاده یا با ماشین و لیفتراک از دروازه‌ها برو: تونل شرق به منطقه بعدی می‌رود، تونل غرب به منطقه قبلی، و دروازه شمال صنعت‌شهر به شهر.</p></div><button class="x" data-close="zmap" aria-label="بستن">×</button></div>
   <button class="buy wide" id="zCall"><svg class="i" style="width:20px;height:20px;vertical-align:-5px"><use href="#i-truck"/></svg> صدا زدن ماشین اعزام</button>
+  <p id="zSum" class="zsum"></p>
+  <div id="zChips" class="chips zchips"></div>
   <div id="zlist" class="items"></div>
 </div></div>
 
@@ -603,7 +665,18 @@ body.photo #toasts,body.photo #edge{display:none!important}
 
 <div id="ach" class="modal hidden"><div class="sheet">
   <div class="shead"><div><h2>دستاوردها <small id="achCount"></small></h2><p class="sub">هر دستاورد یک بار جایزه دارد. پرواز کن، کار کن، بگرد و ماجراجویی کن!</p></div><button class="x" data-close="ach" aria-label="بستن">×</button></div>
+  <div class="tabs" id="achTabs"><button class="on" data-t="ach">دستاوردها</button><button data-t="stat">آمار کارگر</button></div>
   <div id="achList" class="achs"></div>
+  <div id="statList" class="stats hidden"></div>
+</div></div>
+
+<div id="daily" class="modal hidden"><div class="sheet">
+  <div class="shead"><div><h2>جایزه و چالش روزانه</h2><p class="sub" id="dStreak"></p></div><button class="x" data-close="daily" aria-label="بستن">×</button></div>
+  <div id="dDays" class="ddays"></div>
+  <button class="buy wide" id="dClaim">گرفتن جایزه</button>
+  <h3 class="jh">چالش‌های امروز</h3>
+  <div id="dCh" class="items"></div>
+  <p class="sub" style="margin-top:10px">هر روز سه چالش تازه می‌آید. اگر هر سه را تمام کنی ۵۰۰ سکهٔ اضافه می‌گیری. هفت روز پشت سر هم بیا تا جعبهٔ هدیهٔ بزرگ را بگیری!</p>
 </div></div>
 
 <div id="settings" class="modal hidden"><div class="sheet">

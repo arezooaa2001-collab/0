@@ -170,7 +170,7 @@ export class Dog {
       return;
     }
     if (this.ride) { this.ride = null; this.place(p, -1); root.visible = true; this.barkT = 0.5; }
-    const away = !!(V || p.seated || p.seq || (p.perch && p.perch.train) || (G.trip && G.trip.state === 'travel'));
+    const away = !!(V || p.seated || p.seq || (p.perch && (p.perch.train || p.perch.hideDog)) || (G.trip && G.trip.state === 'travel'));
     if (away) { if (!this.hidden) { this.hidden = true; root.visible = false; if (this.ball) this.dropBall(false); } return; }
     if (this.hidden) { this.hidden = false; root.visible = true; this.place(p); this.happyT = 1; this.barkT = 0.6; }
     if (G.zone !== this.zone) { this.zone = G.zone; this.place(p); }

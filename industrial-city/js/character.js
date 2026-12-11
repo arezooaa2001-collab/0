@@ -138,6 +138,32 @@ export function carryItemMesh(kind) {
     for (const y of [-0.3, 0.3]) { const st = new THREE.Mesh(boxGeo, paint(0x5c3b25, 0.8, 0)); st.scale.set(1.02, 0.12, 1.02); st.position.y = y; m.add(st); }
   }
   else if (kind === 'bale') { m = new THREE.Mesh(boxGeo, paint(0x4f7a9a, 0.8, 0.1)); m.scale.set(0.46, 0.34, 0.34); }
+  else if (kind === 'ore') {
+    // a lump of ore with glinting metal veins
+    m = new THREE.Mesh(new THREE.DodecahedronGeometry(0.2, 0), paint(0x6b5a4c, 0.9, 0.1)); m.scale.set(1.1, 0.8, 0.95);
+    for (let i = 0; i < 3; i++) { const g = new THREE.Mesh(boxGeo, paint(0xd9a441, 0.3, 0.9)); g.scale.set(0.12, 0.1, 0.12); g.position.set(-0.6 + i * 0.6, 0.6 - i * 0.3, 0.7); g.rotation.set(i, i * 2, 0); m.add(g); }
+  }
+  else if (kind === 'log') {
+    m = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.15, 0.95, 10), M.bark || M.wood); m.rotation.z = PI / 2;
+    for (const s of [-1, 1]) { const e = new THREE.Mesh(boxGeo, paint(0xd8b27a, 0.8, 0)); e.scale.set(0.2, 0.012, 0.2); e.position.y = s * 0.48; m.add(e); }
+  }
+  else if (kind === 'crystal') {
+    m = new THREE.Mesh(new THREE.OctahedronGeometry(0.2, 0), new THREE.MeshStandardMaterial({ color: 0x7af0ff, emissive: 0x2aa8ff, emissiveIntensity: 1.2, roughness: 0.15, metalness: 0.1, transparent: true, opacity: 0.88 }));
+    m.material.userData.carryOwn = true; m.scale.set(0.8, 1.5, 0.8);
+  }
+  else if (kind === 'fish') {
+    m = new THREE.Mesh(new THREE.SphereGeometry(0.2, 12, 8), paint(0x6f9fb8, 0.3, 0.5)); m.scale.set(0.5, 0.42, 1.25);
+    const tail = new THREE.Mesh(boxGeo, paint(0x55819a, 0.4, 0.4)); tail.scale.set(0.05, 0.7, 0.45); tail.position.z = -1.1; m.add(tail);
+  }
+  else if (kind === 'ice') {
+    m = new THREE.Mesh(boxGeo, new THREE.MeshStandardMaterial({ color: 0xcfefff, roughness: 0.08, metalness: 0, transparent: true, opacity: 0.78 }));
+    m.material.userData.carryOwn = true; m.scale.set(0.42, 0.32, 0.36);
+  }
+  else if (kind === 'fruit') {
+    m = new THREE.Mesh(boxGeo, M.wood); m.scale.set(0.46, 0.2, 0.34);
+    for (let i = 0; i < 6; i++) { const f = new THREE.Mesh(boxGeo, paint([0xe8332a, 0xf2a71b, 0x8bc34a][i % 3], 0.5, 0)); f.scale.set(0.3, 0.6, 0.38); f.position.set(-0.32 + (i % 3) * 0.32, 0.75, i < 3 ? -0.22 : 0.22); m.add(f); }
+  }
+  else if (kind === 'salt') { m = new THREE.Mesh(boxGeo, paint(0xf4f1ea, 0.9, 0)); m.scale.set(0.44, 0.28, 0.34); }
   else if (kind === 'trash') { m = new THREE.Mesh(new THREE.SphereGeometry(0.2, 10, 8), new THREE.MeshStandardMaterial({ color: 0x1b1b1b, roughness: 0.5 })); m.material.userData.carryOwn = true; m.scale.y = 0.85; }
   else { m = new THREE.Mesh(boxGeo, M.cardboard); m.scale.set(0.42, 0.32, 0.34); }
   m.castShadow = true;
@@ -605,6 +631,30 @@ export class Humanoid {
       this.mix('fArmL', -0.3 * j, 0, 0, w); this.mix('fArmR', -0.3 * j, 0, 0, w);
       this.mix('neck', -0.25, 0, 0, w);
       py += 0.04 * j * w;
+    } else if (kind === 'hang') {
+      // hanging from a trolley or a rope: both hands up on the grip, legs swinging a little
+      const sw = Math.sin(t * 2.2) * 0.18;
+      this.mix('uArmL', -2.95, 0, 0.12, w); this.mix('uArmR', -2.95, 0, -0.12, w);
+      this.mix('fArmL', -0.25, 0, 0, w); this.mix('fArmR', -0.25, 0, 0, w);
+      this.mix('thighL', -0.3 + sw, 0, 0, w); this.mix('thighR', -0.12 - sw, 0, 0, w);
+      this.mix('shinL', 0.5, 0, 0, w); this.mix('shinR', 0.35, 0, 0, w);
+      this.mix('neck', -0.2, 0, 0, w);
+    } else if (kind === 'glide') {
+      // under a glider: arms up and out to the bar, body leaning forward, legs trailing
+      const fl = Math.sin(t * 3) * 0.05;
+      this.mix('spine', 0.35, 0, 0, w); this.mix('chest', 0.1, 0, 0, w);
+      this.mix('uArmL', -2.3, 0, 0.75 + fl, w); this.mix('uArmR', -2.3, 0, -0.75 - fl, w);
+      this.mix('fArmL', -0.2, 0, 0, w); this.mix('fArmR', -0.2, 0, 0, w);
+      this.mix('thighL', 0.32, 0, 0, w); this.mix('thighR', 0.22, 0, 0, w);
+      this.mix('shinL', 0.4, 0, 0, w); this.mix('shinR', 0.3, 0, 0, w);
+      this.mix('neck', -0.45, 0, 0, w);
+    } else if (kind === 'surf') {
+      // on the hoverboard: sideways stance, knees bent, arms out for balance
+      const b = Math.sin(t * 2.6) * 0.06;
+      this.mix('hips', 0, 0.9, 0, w); this.mix('spine', 0.12, -0.7, 0, w); this.mix('neck', 0, -0.25, 0, w);
+      this.mix('uArmL', -0.3, 0, 1.25 + b, w); this.mix('uArmR', -0.3, 0, -1.25 + b, w);
+      this.mix('fArmL', -0.35, 0, 0, w); this.mix('fArmR', -0.35, 0, 0, w);
+      this.crouch(0.16, w); py = lerp(py, this.cpy, w);
     }
     return py;
   }

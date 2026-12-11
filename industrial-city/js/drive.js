@@ -3,7 +3,7 @@ import { Forklift, FORK_Z } from './logistics.js';
 import { MovingCar, placeColliders, syncColliders } from './cars.js';
 import { isFree } from './physics.js';
 import { Audio } from './audio.js';
-import { emit } from './particles.js';
+import { emit, FX } from './particles.js';
 import { TERRAIN, terrainAt } from './terrain.js';
 const CORNERS = [[-1, -1], [1, -1], [-1, 1], [1, 1], [0, 1], [0, -1]];
 
@@ -106,7 +106,10 @@ export class Drivable {
     else a = thr * o.accel;
     let nv = v + a * dt;
     if ((brake || Math.abs(thr) < 0.05) && Math.sign(nv) !== Math.sign(v)) nv = 0;
-    nv = clamp(nv, -o.vrev, o.vmax);
+    // nitro: a push forward and a higher top speed for a few seconds; after it, the extra speed bleeds off
+    const nit = this.nitroT > 0;
+    if (nit) { this.nitroT -= dt; if (nv > -0.5) nv += 11 * dt; }
+    nv = clamp(nv, -o.vrev, nit ? o.vmax * 1.8 : Math.max(o.vmax, Math.min(nv, v - 5 * dt)));
     this.speed = nv;
     const want = (this.player ? -c.x : 0) * o.steerMax / (1 + Math.abs(nv) * o.steerFade);
     this.steer = damp(this.steer, want, 7, dt);
@@ -270,9 +273,26 @@ export class PlayerCar extends Drivable {
     (K.traffic || (K.traffic = [])).push({ g: car.group, player: true });
     K.anim.push((dt) => this.update(dt));
   }
+  // nitro (N): 2.5 s of flames; the bottle fills again in 8 s
+  nitro() {
+    if ((this.nCharge ?? 1) < 1 || !this.player) { Audio.play('deny'); return; }
+    this.nCharge = 0; this.nitroT = 2.5; Audio.play('whoosh'); Audio.play('boom', 0.25);
+    G.game && G.game.shake(0.35); G.game && G.game.achieve('nitro');
+    G.save.stats.nitro = (G.save.stats.nitro || 0) + 1;
+  }
   update(dt) {
     this.physics(dt);
     this.car.update(dt, this.speed, this.yawRate);
+    this.nCharge = Math.min(1, (this.nCharge ?? 1) + dt / 8);
+    if (this.nitroT > 0) {
+      // blue-orange flames from the exhaust
+      const g = this.g, s = Math.sin(g.rotation.y), c = Math.cos(g.rotation.y);
+      for (const k of [-0.45, 0.45]) {
+        const x = g.position.x - s * 2.35 + c * k, z = g.position.z - c * 2.35 - s * k;
+        for (let i = 0; i < 2; i++) FX.add.spawn(x, 0.42, z, -s * 9 + (Math.random() - 0.5), Math.random() * 0.6, -c * 9 + (Math.random() - 0.5), 0.18, 0.5, 0.05, i ? 0.4 : 1, i ? 0.6 : 0.55, i ? 1 : 0.15, 0.95, 1, 0);
+      }
+    }
+    if (this.player) { const d = Math.abs(this.speed) * dt; G.save.stats.driven = (G.save.stats.driven || 0) + d; if ((this.dAcc = (this.dAcc || 0) + d) > 10) { G.game && G.game.prog && G.game.prog.bump('drive', this.dAcc); this.dAcc = 0; } }
     // the hidden driver of a parked car still needs no pose; skid dust on hard braking
     if (this.player && this.ctl && this.ctl.brake && Math.abs(this.speed) > 6 && Math.random() < 0.5) emit.dust(this.g.position.x, 0.1, this.g.position.z, 1, 0.6);
     syncColliders(this.cols, this.g);

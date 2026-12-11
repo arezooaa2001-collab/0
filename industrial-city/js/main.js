@@ -24,6 +24,10 @@ import { Gfx, QL, LEVELS, LEVEL_FA, detectLevel } from './gfx.js';
 import { Achievements } from './achieve.js';
 import { PhotoMode } from './photo.js';
 import { Dog } from './dog.js';
+import { Abilities, ABIL_TOOLS } from './abilities.js';
+import { Progress } from './progress.js';
+import { Sky } from './sky.js';
+import { STATIONS } from './audio.js';
 
 const $ = (id) => document.getElementById(id);
 const SAVE_KEY = 'sanatshahr.save.v1';
@@ -76,7 +80,7 @@ const scene = new THREE.Scene(); G.scene = scene;
 const camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.15, 1600); G.camera = camera;
 camera.position.set(9, 6, -54);
 
-let env, highway, missions, trip, player, fires, weather, photo = null, dog = null;
+let env, highway, missions, trip, player, fires, weather, photo = null, dog = null, sky = null, abil = null;
 const game = {
   cam: { yaw: PI, pitch: 0.3, dist: 6.2, travelMode: 0, target: new THREE.Vector3(), curDist: 6.2, lastDrag: -9 },
   npcId: 0,
@@ -151,9 +155,13 @@ game.enterZone = (index, opts = {}) => {
   for (const w of G.npcs.slice()) if (!w.vehicle) removeWorker(w);
   FX.smoke.clear(); FX.add.clear();
   G.zoneIndex = index; G.save.zone = index;
+  game.newZoneFlag = !G.save.visited.includes(index);
   if (!G.save.visited.includes(index)) G.save.visited.push(index);
   if (G.save.nextDest === index) G.save.nextDest = null;
   const K = buildZone(index); G.zone = K; scene.add(K.group);
+  if (game.sky) game.sky.setZone(K);
+  if (game.abil) game.abil.reset(player);
+  if (G.state === 'play' && game.prog) { game.prog.bump('travel'); if (K.def.region && game.newZoneFlag) { game.prog.bump('newzone'); UI.big(K.def.name, 'منطقهٔ تازه کشف شد!', 4200); } }
   G.nav = new NavGrid(K.bounds);
   for (const r of K.navBlocks || []) G.nav.blockRect(r[0], r[1], r[2], r[3]);
   builder.load(K, index);
@@ -172,7 +180,7 @@ game.enterZone = (index, opts = {}) => {
     G.npcs.push(w); w.place(st.x, st.z, st.yaw, st.y || 0); w.setPlan(st.plan, st.title);
   }
   if (!opts.arriving) { player.place(K.spawn.x, 0, K.spawn.z, K.spawn.yaw); game.cam.yaw = K.spawn.yaw + PI; }
-  if (G.state === 'play') { missions.start(K, opts.arriving ? 16 : 5); Audio.ambient(K.def.id); }
+  if (G.state === 'play') { missions.start(K, opts.arriving ? 16 : 5); Audio.ambient(K.def.amb || K.def.id); }
   game.newJobT = rand(50, 90);
 };
 
@@ -336,7 +344,7 @@ game.resetSave = () => {
   game.enterZone(0);
   if (G.state === 'play') G.saveNow();
   UI.setMoney(0); UI.rank(); UI.zoneProgress(G.save.zp || { done: 0, need: 3 });
-  for (const m of ['shop', 'zmap', 'settings', 'jobs', 'bcat', 'bshop', 'ach']) UI.close(m);
+  for (const m of ['shop', 'zmap', 'settings', 'jobs', 'bcat', 'bshop', 'ach', 'daily']) UI.close(m);
   swatches('cHelmet', HELMETS, 'helmet'); swatches('cVest', VESTS, 'vest'); swatches('cSkin', SKINS, 'skin');
   UI.toast('همه چیز از اول شروع شد. موفق باشی!', 'good', null, 3500);
 };
@@ -370,6 +378,7 @@ function putBack() {
 }
 function doFlip(type) {
   if (G.state !== 'play' || G.paused) return;
+  if (!player.grounded && !player.perch && abil && abil.pound(player)) return;
   if (player.carry.n > 0) { UI.toast('با بار در دست نمی‌شود ملق زد! بار را تحویل بده یا با دکمهٔ «پس گذاشتن» سر جایش بگذار.', '', null, 3000); Audio.play('deny'); return; }
   player.flip(type);
 }
@@ -385,7 +394,7 @@ addEventListener('keydown', (e) => {
     if (e.code === 'Space') e.preventDefault();
     return;
   }
-  if (e.code === 'Escape') { if (!UI.anyOpen() && builder.active) builder.exit(); for (const m of ['shop', 'zmap', 'settings', 'jobs', 'bcat', 'bshop', 'ach']) UI.close(m); return; }
+  if (e.code === 'Escape') { if (!UI.anyOpen() && builder.active) builder.exit(); for (const m of ['shop', 'zmap', 'settings', 'jobs', 'bcat', 'bshop', 'ach', 'daily']) UI.close(m); return; }
   if (UI.anyOpen()) return;
   if (builder.active) {
     const B = builder;
@@ -412,6 +421,8 @@ addEventListener('keydown', (e) => {
   if (player.drive) {
     if (e.code === 'KeyE' || e.code === 'Enter') act();
     else if (e.code === 'KeyH') player.drive.horn();
+    else if (e.code === 'KeyN' && player.drive.nitro) player.drive.nitro();
+    else if (e.code === 'KeyU') radioNext();
     else if (e.code === 'KeyM') UI.open('zmap');
     else if (e.code === 'KeyT') UI.open('shop');
     else if (e.code === 'KeyP') togglePhoto();
@@ -435,6 +446,8 @@ addEventListener('keydown', (e) => {
     case 'Digit4': dogEmote('fetch'); break;
     case 'Digit5': dogEmote('dogcall'); break;
     case 'KeyP': togglePhoto(); break;
+    case 'KeyU': radioNext(); break;
+    default: abil.key(e.code);
   }
 });
 addEventListener('keyup', (e) => { keys[e.code] = false; });
@@ -544,6 +557,15 @@ const holdBtn = (id, key) => {
 holdBtn('dUp', 'up'); holdBtn('dDown', 'down'); holdBtn('dBrake', 'brake'); holdBtn('bDown', 'fdown');
 { const b = $('jumpBtn'), off = () => { hold.fup = false; }; b.addEventListener('pointerdown', () => { hold.fup = true; }); b.addEventListener('pointerup', off); b.addEventListener('pointerleave', off); b.addEventListener('pointercancel', off); }
 press('dHorn', () => player.drive && player.drive.horn());
+press('dNitro', () => player.drive && player.drive.nitro && player.drive.nitro());
+$('radioBtn').addEventListener('click', () => { Audio.init(); radioNext(); });
+function radioNext() {
+  const cur = G.save.settings.radio ?? -1, nx = cur + 1 >= STATIONS.length ? -1 : cur + 1;
+  G.save.settings.radio = nx; Audio.radio(nx);
+  $('radioBtn').classList.toggle('on', nx >= 0);
+  UI.toast(nx >= 0 ? '📻 رادیو: ' + STATIONS[nx].name : '📻 رادیو خاموش شد', '', null, 2200);
+  G.saveNow();
+}
 game.hold = hold;
 press('emoteBtn', () => $('emotes').classList.toggle('hidden'));
 document.querySelectorAll('#emotes button').forEach((b) => b.addEventListener('click', () => { const em = b.dataset.emote; if (em === 'fetch' || em === 'dogcall') dogEmote(em); else player.doEmote(em); $('emotes').classList.add('hidden'); }));
@@ -553,7 +575,7 @@ function dogEmote(em) {
   if (!dog.throwBall(game.cam.yaw)) UI.toast('الان نمی‌شود توپ پرت کرد.', '', null, 2000);
 }
 function dogUi() { const own = (G.save.tools.dog || 0) > 0; document.querySelectorAll('.dogE').forEach((b) => b.classList.toggle('hidden', !own)); }
-game.onTool = (id) => { if (id === 'dog') { dogUi(); if (dog && !dog.on) dog.spawn(); } };
+game.onTool = (id) => { if (id === 'dog') { dogUi(); if (dog && !dog.on) dog.spawn(); } if (ABIL_TOOLS.some((a) => a.id === id) && abil) { abil.renderBar(); UI.el.hud.classList.toggle('abil', !$('abBar').classList.contains('hidden')); } };
 function togglePhoto() {
   if (!photo || G.state !== 'play' || G.paused) return;
   if (builder.active && !photo.on) { UI.toast('اول از حالت ساخت بیرون بیا.', '', null, 2000); return; }
@@ -585,7 +607,7 @@ function currentAction() {
     return null;
   }
   if (p.work || p.action) return null;
-  if (p.perch) return p.perch.lock ? null : { label: p.perch.train ? 'پیاده شدن از قطار' : 'بلند شدن', go: () => p.unperch() };
+  if (p.perch) { const P = p.perch; if (P.exitLabel && P.exit) return { label: P.exitLabel, go: () => P.exit(p) }; return P.lock ? null : { label: P.train ? 'پیاده شدن از قطار' : P.fun ? 'پیاده شدن' : 'بلند شدن', go: () => p.unperch() }; }
   if (builder.active) return null;
   if (v && v.parked && v.contains(p.pos, 0)) {
     const seat = v.nearestSeat(p.pos, 1.2);
@@ -694,6 +716,8 @@ function updateCamera(dt) {
   }
   camera.lookAt(c.target);
   shakeCam(dt);
+  const fw = abil ? abil.fov(60) : 60;
+  if (Math.abs(camera.fov - fw) > 0.05) { camera.fov = damp(camera.fov, fw, 7, dt); camera.updateProjectionMatrix(); }
 }
 // a short jolt (a hard landing, a crash, an explosion nearby)
 game.shake = (k) => { game.shakeK = Math.max(game.shakeK || 0, k); };
@@ -727,12 +751,15 @@ function startGame() {
   G.state = 'play';
   game.cam.yaw = player.facing + PI; game.cam.target.set(player.pos.x, 1.45, player.pos.z);
   missions.start(G.zone, 4);
-  Audio.ambient(G.zone.def.id);
+  Audio.ambient(G.zone.def.amb || G.zone.def.id);
   UI.setMoney(G.save.money);
   UI.toast('به ' + ZONES[G.zoneIndex].name + ' خوش آمدی! بی‌سیم را گوش کن، ماموریت اول در راه است.', 'radio', 'سرکارگر', 6000);
   if (!coarse) UI.toast('حرکت با WASD، چرخاندن دوربین با کشیدن موس. دکمه دویدن را بزن تا رنگین‌کمانی شود!', '', null, 8000);
   else UI.toast('با انگشت چپ راه برو، با کشیدن صفحه دوربین را بچرخان. دکمه دویدن را بزن تا رنگین‌کمانی شود!', '', null, 8000);
   UI.el.fps.classList.toggle('hidden', !G.save.settings.fps);
+  abil.renderBar(); UI.el.hud.classList.toggle('abil', !$('abBar').classList.contains('hidden'));
+  game.prog.start();
+  if ((G.save.settings.radio ?? -1) >= 0) { Audio.radio(G.save.settings.radio); $('radioBtn').classList.add('on'); }
   G.saveNow();
 }
 
@@ -759,6 +786,9 @@ async function boot() {
   weather = new Weather(scene, env); game.weather = weather;
   scene.add(player.root);
   dog = new Dog(scene); game.dog = dog; dogUi();
+  sky = new Sky(scene, env); game.sky = sky;
+  abil = new Abilities(scene, game); game.abil = abil; player.ab = abil;
+  game.prog = new Progress(UI, game);
   photo = new PhotoMode({
     camera, renderer, gfx, env, cam: game.cam, achieve: (id) => game.achieve(id),
     // a sharper picture for the shutter: render once at a higher resolution, read it, go back
@@ -801,7 +831,8 @@ function frame(now) {
   dt = Math.min(dt, 0.05);
   G.dt = dt; G.frame++;
   const frozen = !!(photo && photo.frozen());
-  if (!G.paused && !frozen) { G.t += dt; simulate(dt); }
+  const ts = abil ? abil.timeScale : 1;
+  if (!G.paused && !frozen) { G.t += dt * ts; simulate(dt * ts, dt); }
   if (photo && photo.on && !G.paused) {
     const up = ((keys.Space || keys.KeyE) ? 1 : 0) - ((keys.ShiftLeft || keys.ShiftRight || keys.KeyQ) ? 1 : 0);
     photo.update(dt, readInput(), up);
@@ -809,7 +840,7 @@ function frame(now) {
   if (G.state === 'play' && !G.paused && game.ach) game.ach.update(dt);
   builder.thumbs.pump(G.paused ? 4 : 1);
   updateCamera(dt);
-  if (!G.paused && !frozen) weather.update(dt, camera.position);
+  if (!G.paused && !frozen) { weather.update(dt * ts, camera.position); sky.update(dt * ts, camera.position); }
   const tgt = photo && photo.on ? photo.target : trip.state === 'travel' && G.vehicle ? G.vehicle.group.position : player.drive || player.seated || player.seq ? player.pos : player.root.position;
   // indoors: a roof within a hall's height over the player's head
   if (!G.paused && (game.inT = (game.inT || 0) + dt) > 0.2) { game.inT = 0; const pp = player.pos; env.indoor = !p_trav() && (underRoof(pp.x, pp.y, pp.z) || ceilingAbove(pp.x, pp.y + 1.9, pp.z) < pp.y + 17); }
@@ -852,7 +883,7 @@ function autoLevel(fps, atFloor, atCap) {
   applyLevel(to);
   UI.toast('کیفیت خودکار: ' + LEVEL_FA[to], 'info', null, 2200);
 }
-function simulate(dt) {
+function simulate(dt, rdt = dt) {
   const p = player;
   // ---- player
   const inp = G.state === 'play' && !UI.anyOpen() && !(photo && photo.on) ? readInput() : { x: 0, y: 0 };
@@ -863,6 +894,7 @@ function simulate(dt) {
   else { p.jetHold = !!(keys.Space || hold.fup) && !(photo && photo.on) && !UI.anyOpen(); }
   if (!p.drive) p.update(dt, inp, game.cam.yaw, (t) => (t.onDone ? t.onDone(p) : missions.workDone(t, p)));
   if (p.seq || p.seated) p.root.getWorldPosition(p.pos);
+  abil.update(dt, rdt, p, game.cam.yaw);
   // the put-back button only while carrying on foot
   const carrying = p.carry.n > 0 && !p.drive && !p.seated && !p.seq;
   if (carrying !== game.carryUi) { game.carryUi = carrying; UI.el.hud.classList.toggle('carrying', carrying); }
@@ -922,8 +954,15 @@ function simulate(dt) {
     if (show !== game.jfShow) { game.jfShow = show; jetEl.classList.toggle('hidden', !show); }
     if (show) { jfBar.style.width = (J.fuel * 100).toFixed(1) + '%'; jetEl.classList.toggle('low', J.fuel < 0.22); }
   }
+  if ((game.abT = (game.abT || 0) + rdt) > 0.12) {
+    game.abT = 0;
+    const st = { glider: !!p.glide, hover: !!p.hover, binoc: abil.zoom, slowmo: abil.slowT > 0 }, cd = { grapple: abil.cd.grapple > 0, slowmo: abil.cd.slowmo > 0 && !(abil.slowT > 0) };
+    for (const k of ['glider', 'grapple', 'hover', 'slowmo', 'binoc']) { const b = document.getElementById('ab_' + k); if (b) { b.classList.toggle('on', !!st[k]); b.classList.toggle('cd', !!cd[k]); } }
+    const D = p.drive; if (D && D.kind === 'car') nitBtn.style.setProperty('--k', (D.nCharge ?? 1).toFixed(2));
+  }
   saveAcc += dt; if (saveAcc > 15) { saveAcc = 0; G.saveNow(); }
 }
+const nitBtn = $('nitBar');
 
 const jetEl = $('jetFuel'), jfBar = $('jfBar');
 addEventListener('resize', () => {
@@ -934,13 +973,13 @@ addEventListener('resize', () => {
 });
 addEventListener('pagehide', () => G.saveNow());
 document.addEventListener('visibilitychange', () => { if (document.hidden) G.saveNow(); last = performance.now(); });
-game.step = (n, dt = 1 / 30) => { for (let i = 0; i < n; i++) { G.t += dt; simulate(dt); } updateCamera(dt); };
+game.step = (n, dt = 1 / 30) => { for (let i = 0; i < n; i++) { G.t += dt; simulate(dt); sky.update(dt, camera.position); } updateCamera(dt); };
 game.act = act; game.currentAction = () => currentAction();
 // Android back button (the APK wrapper calls this): close a window, else ask for a second press to quit
 let backT = -9;
 window.__back = () => {
   if (photo && photo.on) { if (!$('phPrev').classList.contains('hidden')) $('phPrev').classList.add('hidden'); else photo.exit(); return 'handled'; }
-  if (UI.anyOpen()) { for (const m of ['shop', 'zmap', 'settings', 'jobs', 'bcat', 'bshop', 'ach']) UI.close(m); return 'handled'; }
+  if (UI.anyOpen()) { for (const m of ['shop', 'zmap', 'settings', 'jobs', 'bcat', 'bshop', 'ach', 'daily']) UI.close(m); return 'handled'; }
   if (!$('emotes').classList.contains('hidden')) { $('emotes').classList.add('hidden'); return 'handled'; }
   const now = performance.now();
   if (now - backT < 2200) { G.saveNow(); return 'exit'; }

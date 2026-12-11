@@ -5,7 +5,7 @@ import { QL } from './gfx.js';
 
 const skyVS = `varying vec3 vDir; void main(){ vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`;
 const skyFS = `
-uniform vec3 uTop, uHor, uGround, uSun, uSunCol; uniform float uTime, uNight, uCloud;
+uniform vec3 uTop, uHor, uGround, uSun, uSunCol; uniform float uTime, uNight, uCloud, uSpace;
 varying vec3 vDir;
 float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7)))*43758.5453); }
 float noise(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f); return mix(mix(hash(i),hash(i+vec2(1.,0.)),f.x), mix(hash(i+vec2(0.,1.)),hash(i+vec2(1.,1.)),f.x), f.y); }
@@ -16,17 +16,18 @@ void main(){
   vec3 col = mix(uHor, uTop, pow(clamp(h,0.,1.), 0.42));
   col = mix(col, uGround, smoothstep(0.0, -0.25, h));
   float sd = max(dot(d, uSun), 0.);
-  col += uSunCol * (pow(sd, 1400.)*40. + pow(sd, 60.)*0.5 + pow(sd, 6.)*0.18);
+  col += uSunCol * (pow(sd, 1400.)*40. + (pow(sd, 60.)*0.5 + pow(sd, 6.)*0.18) * (1.0 - uSpace*0.9));
   if(h > 0.){
     vec2 uv = d.xz / (h + 0.12);
     float c = fbm(uv*0.8 + vec2(uTime*0.006, uTime*0.002));
     c = smoothstep(0.52 - uCloud*0.22, 0.86, c) * smoothstep(0.0, 0.2, h);
     float shade = fbm(uv*0.8 + vec2(uTime*0.006+0.06, uTime*0.002+0.04));
     vec3 cc = mix(vec3(1.0), uHor, 0.3) * (1.0 - uNight*0.88) * (0.82 + 0.25*(1.0-shade)) + uSunCol*pow(sd,3.)*0.5;
+    c *= 1.0 - uSpace;
     col = mix(col, cc, c*0.92);
     vec3 sp = floor(d*240.);
     float st = fract(sin(dot(sp, vec3(12.9898,78.233,45.164)))*43758.5453);
-    col += vec3(smoothstep(0.9972, 1.0, st)) * uNight * (1.0 - c) * 2.0;
+    col += vec3(smoothstep(0.9972, 1.0, st)) * max(uNight, uSpace) * (1.0 - c) * 2.0;
   }
   gl_FragColor = vec4(col, 1.0);
   #include <tonemapping_fragment>
@@ -44,7 +45,7 @@ const PAL = {
 export class Environment {
   constructor(scene, renderer) {
     this.scene = scene; this.renderer = renderer;
-    this.uni = { uTop: { value: new THREE.Color() }, uHor: { value: new THREE.Color() }, uGround: { value: new THREE.Color(0x3a3530) }, uSun: { value: new THREE.Vector3(0, 1, 0) }, uSunCol: { value: new THREE.Color() }, uTime: { value: 0 }, uNight: { value: 0 }, uCloud: { value: 0.5 } };
+    this.uni = { uTop: { value: new THREE.Color() }, uHor: { value: new THREE.Color() }, uGround: { value: new THREE.Color(0x3a3530) }, uSun: { value: new THREE.Vector3(0, 1, 0) }, uSunCol: { value: new THREE.Color() }, uTime: { value: 0 }, uNight: { value: 0 }, uCloud: { value: 0.5 }, uSpace: { value: 0 } };
     const mat = new THREE.ShaderMaterial({ vertexShader: skyVS, fragmentShader: skyFS, uniforms: this.uni, side: THREE.BackSide, depthWrite: false, fog: false });
     this.sky = new THREE.Mesh(new THREE.SphereGeometry(1000, 32, 16), mat);
     this.sky.renderOrder = -10; this.sky.frustumCulled = false;
@@ -102,6 +103,16 @@ export class Environment {
     this.sun.color.copy(mix('sun')); this.sun.intensity = num('sunI');
     this.hemi.color.copy(mix('hemiS')); this.hemi.groundColor.copy(mix('hemiG')); this.hemi.intensity = num('hemiI');
     this.scene.fog.color.copy(mix('fog'));
+    // a themed region: its own sky and air (desert haze, icy blue, volcanic red, airless black)
+    const A = this.atmo, space = A && A.space ? 1 : 0;
+    this.uni.uSpace.value = space;
+    if (A) {
+      const k = A.k * (1 - night * 0.55);
+      this.uni.uTop.value.lerp(A.top, k); this.uni.uHor.value.lerp(A.hor, k);
+      this.scene.fog.color.lerp(A.fog, k); this.uni.uGround.value.lerp(A.fog, k * 0.6).multiplyScalar(1 - 0.3 * k);
+      this.hemi.color.lerp(A.hor, k * 0.4);
+      if (space) { this.uni.uTop.value.setRGB(0, 0, 0); this.uni.uHor.value.setRGB(0.02, 0.02, 0.04); this.scene.fog.color.setRGB(0.05, 0.05, 0.07); this.uni.uGround.value.setRGB(0.04, 0.04, 0.05); this.sun.intensity = Math.max(this.sun.intensity, 2.6); this.sun.color.setRGB(1, 0.97, 0.92); this.hemi.intensity *= 0.55; this.uni.uSunCol.value.setRGB(1, 0.95, 0.85); }
+    }
     // rain: grey sky, dim sun, thick fog
     const w = this.wet || 0;
     if (w > 0.001) {
@@ -112,7 +123,10 @@ export class Environment {
       this.scene.fog.color.lerp(grey, 0.65 * w);
       this.sun.intensity *= 1 - 0.7 * w; this.hemi.intensity *= 1 - 0.2 * w;
     }
-    this.scene.fog.near = 90 - 60 * w; this.scene.fog.far = 420 - 230 * w;
+    // a sand storm or a blizzard: the air closes in
+    const dz = this.dust || 0;
+    if (dz > 0.001 && A) { const dc = this.tmp3 || (this.tmp3 = new THREE.Color()); dc.copy(A.dustCol || A.fog).multiplyScalar(1 - night * 0.7); this.scene.fog.color.lerp(dc, dz * 0.85); this.uni.uHor.value.lerp(dc, dz * 0.8); this.uni.uTop.value.lerp(dc, dz * 0.6); this.sun.intensity *= 1 - 0.6 * dz; }
+    this.scene.fog.near = (90 - 60 * w) * (1 - 0.78 * dz) * (space ? 2 : 1); this.scene.fog.far = (420 - 230 * w) * (1 - 0.72 * dz) * (space ? 1.6 : 1);
     this.sun.shadow.intensity = 1 - 0.55 * w; // overcast: soft shadows
     this.hemiBase = this.hemi.intensity;
     (this.hemiS0 || (this.hemiS0 = new THREE.Color())).copy(this.hemi.color); (this.hemiG0 || (this.hemiG0 = new THREE.Color())).copy(this.hemi.groundColor);
@@ -121,8 +135,17 @@ export class Environment {
     G.night = night;
     updateNightMaterials(night);
     // refresh reflections when the sky changed enough
-    const key = Math.round(this.hours * 3) * 10 + Math.round(w * 3);
+    const key = Math.round(this.hours * 3) * 100 + Math.round(w * 3) * 10 + Math.round(dz * 3) + (this.atmoKey || 0) * 1000;
     if (key !== this.lastEnvSun) { this.lastEnvSun = key; this.refreshEnv(); }
+  }
+  // the themed air of a region (or null for the home zones)
+  setAtmo(a) {
+    const C = (h) => new THREE.Color(h);
+    this.atmo = a ? { top: C(a.top), hor: C(a.hor), fog: C(a.fog), k: a.k, space: !!a.space, dustCol: a.dust != null ? C(a.dust) : null } : null;
+    this.atmoKey = ((this.atmoKey || 0) + 1) % 97;
+    this.dust = 0;
+    this.birds.off = !!(a && a.space);
+    this.setTime(this.hours);
   }
   refreshEnv() {
     const rt = this.pmrem.fromScene(this.envScene, 0, 0.1, 500);
@@ -173,7 +196,7 @@ class Birds {
   }
   update(dt, target, night, cloud) {
     this.t += dt;
-    const show = night < 0.55 && cloud < 0.85;
+    const show = night < 0.55 && cloud < 0.85 && !this.off;
     this.mesh.visible = show;
     if (!show) return;
     // the flocks' common centre drifts after the player slowly

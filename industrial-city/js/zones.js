@@ -15,6 +15,7 @@ import { industryWings } from './industry2.js';
 import { terrainClear } from './terrain.js';
 import { hall } from './halls.js';
 import { helipad, HELIPADS } from './heli.js';
+import { REGIONS, buildRegion } from './regions.js';
 
 export const ZONES = [
   { id: 'industrial', name: 'صنعت‌شهر مرکزی', short: 'صنعت‌شهر', color: '#ff7a00', desc: 'انبار، کانتینر، کارخانه و کارگاه ساختمانی', north: 'city' },
@@ -23,6 +24,7 @@ export const ZONES = [
   { id: 'water', name: 'تصفیه‌خانه آب', short: 'تصفیه‌خانه', color: '#38e1ff', desc: 'حوضچه‌های ته‌نشینی، هوادهی و برج آب' },
   { id: 'fuel', name: 'انبار نفت (بنزین و گازوئیل)', short: 'انبار سوخت', color: '#ffc21a', desc: 'مخازن بنزین و گازوئیل، سکوی بارگیری تانکر' },
   { id: 'city', name: 'شهر', short: 'شهر', color: '#ff5fa2', desc: 'خیابان‌ها، ساختمان‌ها، چراغ‌ها و تاسیسات شهری', north: 'industrial' },
+  ...REGIONS,
 ];
 
 // where the tunnels lead: the transit road joins the zones in a ring (east tunnel to the next one,
@@ -42,9 +44,10 @@ export function buildZone(index) {
   G.colliders.clear(); G.emitters.length = 0; terrainClear(); G.roofs = [];
   const K = new ZoneCtx(def);
   K.links = { w: zoneLink(index, 'w'), e: zoneLink(index, 'e'), n: zoneLink(index, 'n') };
-  ({ industrial, power, gas, water, fuel, city })[def.id](K);
+  if (def.region) buildRegion(K, def);
+  else ({ industrial, power, gas, water, fuel, city })[def.id](K);
   // every zone has a rescue helicopter on a pad near the station
-  const hp = HELIPADS[def.id]; if (hp) helipad(K, hp[0], hp[1], hp[2]);
+  const hp = HELIPADS[def.id] || (def.region && [-54, -35, PI / 2]); if (hp) helipad(K, hp[0], hp[1], hp[2]);
   K.finish();
   // in every zone a pair of surveyors walks the sidewalks with phones, mapping the streets
   const sw = sidewalkPoints(K);

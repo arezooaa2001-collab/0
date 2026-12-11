@@ -61,6 +61,7 @@ export class ZoneCtx {
     this.disposers = null;
     this.group.traverse((o) => {
       if (o.isSkinnedMesh && o.skeleton) o.skeleton.dispose();
+      if (o.isInstancedMesh) o.dispose();
       if (o.isMesh || o.isSprite) {
         if (o.geometry && !o.geometry.userData.shared) o.geometry.dispose();
         const mats = Array.isArray(o.material) ? o.material : [o.material];
@@ -224,7 +225,8 @@ export function backdrop(K, kind, ridge) {
     let r = rand(380, 480);
     while (bores.some(([bx, bz]) => Math.hypot(Math.cos(a) * r - bx, Math.sin(a) * r - bz) < w * 0.5 + 40)) r += 10;
     const ry = rand(0, 3), k = rand(0.7, 1), mx = Math.cos(a) * r, mz = Math.sin(a) * r;
-    B.add(g, i % 3 ? M.mountain : M.rock, mx, h / 2 - 2, mz, 0, ry, 0, w, h, w * k, { cast: false });
+    B.add(g, i % 3 ? (K.mountMat || M.mountain) : (K.rockMat || M.rock), mx, h / 2 - 2, mz, 0, ry, 0, w, h, w * k, { cast: false });
+    if (K.snowCaps && h > 95) B.add(g, K.snowCaps, mx, h * 0.78 - 2, mz, 0, ry, 0, w * 0.44 * 1.02, h * 0.44, w * k * 0.44 * 1.02, { cast: false });
     addCone(mx, mz, ry, w, h, w * k, -2);
   }
   g.dispose();
@@ -275,7 +277,7 @@ export function tunnel(K, x, z, yaw, label, wide = 90, depth = 46, cfg = {}) {
   // (it starts just behind the headwall so it never covers the opening)
   const hill = new THREE.SphereGeometry(1, 32, 14, 0, PI * 2, 0, PI / 2);
   const rv = cfg.rv || 36 + wide * 0.2, [hx, hz] = W(0, rv + 1.5);
-  const m = K.mesh(hill, boredHill(x, z, yaw, w / 2 + 0.25, h + 0.2, depth + 0.5), hx, -3, hz, 0, yaw, 0, false);
+  const m = K.mesh(hill, boredHill(x, z, yaw, w / 2 + 0.25, h + 0.2, depth + 0.5, K.hillMat), hx, -3, hz, 0, yaw, 0, false);
   m.scale.set(wide, cfg.hh || 36, rv); m.receiveShadow = false;
   addDome(hx, hz, yaw, wide, cfg.hh || 36, rv, -3);
   // the portal head is solid too, so you can stand on it from the hill
@@ -284,8 +286,8 @@ export function tunnel(K, x, z, yaw, label, wide = 90, depth = 46, cfg = {}) {
   for (const k of [-1, 1]) { const [px, pz] = W(k * (w / 2 + 15.5), 3); box(B, conc, 1.2, 8, 9, px, 0, pz, yaw + k * 0.5); }
 }
 // hill material with the tunnel bore cut out of it (fragments inside the bore are dropped)
-function boredHill(x, z, yaw, hw, h, depth) {
-  const m = ownMat(M.hillGrass.clone());
+function boredHill(x, z, yaw, hw, h, depth, base) {
+  const m = ownMat((base || M.hillGrass).clone());
   const bore = new THREE.Vector4(x, z, Math.cos(yaw), Math.sin(yaw)), size = new THREE.Vector3(hw, h, depth);
   m.onBeforeCompile = (sh) => {
     sh.uniforms.uBore = { value: bore }; sh.uniforms.uBoreSize = { value: size };

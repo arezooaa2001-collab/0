@@ -30,6 +30,62 @@ function tone(freq, dur, type = 'sine', gain = 0.2, t0 = 0, slide = 0) {
   return o;
 }
 
+// ------------------------------------------------------------------ the radio: music made on the fly
+// four stations, each a small step sequencer (drums, bass, chords and a melody) that never repeats
+// exactly: the melody is drawn again from the scale every few bars.
+const midi = (n) => 440 * Math.pow(2, (n - 69) / 12);
+export const STATIONS = [
+  { name: 'پاپ صنعت‌شهر', bpm: 112, root: 60, scale: [0, 2, 4, 7, 9], prog: [[0, 4, 7], [7, 11, 14], [9, 12, 16], [5, 9, 12]], kick: [0, 4, 8, 12], snare: [4, 12], hat: 2, bass: 'eighth', lead: 'triangle', pad: 'sawtooth', swing: 0 },
+  { name: 'آرام و دلنشین', bpm: 80, root: 57, scale: [0, 3, 5, 7, 10], prog: [[0, 3, 7, 10], [5, 8, 12, 15], [10, 14, 17, 20], [3, 7, 10, 14]], kick: [0, 7, 10], snare: [4, 12], hat: 2, bass: 'half', lead: 'sine', pad: 'triangle', swing: 0.18, keys: true },
+  { name: 'الکترونیک کارخانه', bpm: 126, root: 57, scale: [0, 3, 5, 7, 10, 12], prog: [[0, 3, 7], [0, 3, 7], [8, 12, 15], [10, 14, 17]], kick: [0, 4, 8, 12], snare: [4, 12], hat: 1, bass: 'offbeat', lead: 'square', pad: 'sawtooth', swing: 0, arp: true },
+  { name: 'سنتی (سنتور و دف)', bpm: 96, root: 62, scale: [0, 1.5, 3, 5, 7, 8, 10], prog: [[0, 7], [5, 12], [3, 10], [0, 7]], kick: [0, 6, 9], snare: [3, 12], hat: 3, bass: 'half', lead: 'santur', pad: null, swing: 0.08, daf: true },
+];
+let music = null;
+function mOsc(t, f, dur, type, gain, dest, att = 0.006, slide = 0) {
+  const o = ctx.createOscillator(); o.type = type; o.frequency.setValueAtTime(f, t); if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(20, slide), t + dur * 0.6);
+  const g = ctx.createGain(); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(gain, t + att); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  o.connect(g); g.connect(dest); o.start(t); o.stop(t + dur + 0.05);
+}
+function mNoise(t, dur, type, freq, q, gain, dest) {
+  const s = ctx.createBufferSource(); s.buffer = noiseBuf; const f = ctx.createBiquadFilter(); f.type = type; f.frequency.value = freq; f.Q.value = q;
+  const g = ctx.createGain(); g.gain.setValueAtTime(gain, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  s.connect(f); f.connect(g); g.connect(dest); s.start(t, Math.random()); s.stop(t + dur + 0.05);
+}
+function newMelody(S) {
+  const m = [], n = S.scale.length;
+  let i = Math.floor(n / 2);
+  for (let k = 0; k < 16; k++) {
+    if (Math.random() < (S.arp ? 0.9 : 0.55)) { i = Math.max(0, Math.min(n * 2 - 1, i + Math.floor(Math.random() * 5) - 2)); m.push(S.scale[i % n] + 12 * Math.floor(i / n)); } else m.push(null);
+  }
+  return m;
+}
+function musicTick() {
+  if (!music || !ctx) return;
+  const S = STATIONS[music.st], spb = 60 / S.bpm / 4, M = music;
+  while (M.next < ctx.currentTime + 0.15) {
+    const step = M.step % 16, bar = Math.floor(M.step / 16), ch = S.prog[bar % S.prog.length], t = M.next + (step % 2 ? S.swing * spb : 0), out = M.bus;
+    if (step === 0 && bar % 4 === 0) M.mel = newMelody(S);
+    // drums
+    if (S.kick.includes(step)) { if (S.daf) { mOsc(t, 90, 0.25, 'sine', 0.5, out, 0.003, 55); mNoise(t, 0.12, 'bandpass', 900, 1.2, 0.18, out); } else mOsc(t, 150, 0.22, 'sine', 0.75, out, 0.002, 42); }
+    if (S.snare.includes(step)) { if (S.daf) { mNoise(t, 0.08, 'highpass', 3000, 0.7, 0.16, out); mOsc(t, 320, 0.06, 'triangle', 0.08, out); } else { mNoise(t, 0.16, 'bandpass', 1800, 0.8, S.keys ? 0.12 : 0.3, out); mOsc(t, 190, 0.08, 'triangle', 0.12, out); } }
+    if (step % S.hat === 0) mNoise(t, step % 4 === 2 ? 0.07 : 0.035, 'highpass', 7000, 0.7, S.keys ? 0.05 : 0.08, out);
+    // bass
+    const r = S.root - 24 + ch[0];
+    if ((S.bass === 'eighth' && step % 2 === 0) || (S.bass === 'half' && step % 8 === 0) || (S.bass === 'offbeat' && step % 4 === 2)) mOsc(t, midi(r), S.bass === 'half' ? spb * 7 : spb * 1.8, S.bass === 'offbeat' ? 'sawtooth' : 'triangle', S.bass === 'offbeat' ? 0.16 : 0.3, out, 0.01);
+    // chords: a soft pad on the bar (or electric-piano stabs)
+    if (S.pad && step === 0) for (const c of ch) mOsc(t, midi(S.root - 12 + c), spb * 15, S.pad, S.pad === 'sawtooth' ? 0.035 : 0.06, M.padBus, 0.25);
+    if (S.keys && (step === 0 || step === 6 || step === 10)) for (const c of ch) mOsc(t, midi(S.root + c), spb * 5, 'sine', 0.045, out, 0.005);
+    // melody / arpeggio / santur
+    if (S.arp) { const c = ch[step % ch.length] + (step % 8 >= 4 ? 12 : 0); mOsc(t, midi(S.root + c), spb * 0.9, 'square', 0.035, M.padBus); }
+    const nt = M.mel && M.mel[step];
+    if (nt != null && (bar % 8 >= 2 || S.lead === 'santur')) {
+      const f = midi(S.root + 12 + nt);
+      if (S.lead === 'santur') { mOsc(t, f, 0.5, 'triangle', 0.09, out, 0.002); mOsc(t + spb * 0.5, f, 0.3, 'triangle', 0.05, out, 0.002); mOsc(t, f * 2, 0.25, 'sine', 0.03, out, 0.002); }
+      else mOsc(t, f, spb * (S.arp ? 1 : 1.9), S.lead, S.lead === 'square' ? 0.03 : 0.08, out, 0.01);
+    }
+    M.next += spb; M.step++;
+  }
+}
 // silence everything while the page is hidden (app in background, tab switched)
 document.addEventListener('visibilitychange', () => {
   if (!ctx) return;
@@ -38,6 +94,16 @@ document.addEventListener('visibilitychange', () => {
 
 export const Audio = {
   init() { ensure(); if (ctx && ctx.state === 'suspended') ctx.resume(); },
+  // the radio: station index, or -1 for off
+  radio(st) {
+    ensure(); if (!ctx) return;
+    if (music) { const m = music; m.g.gain.setTargetAtTime(0, ctx.currentTime, 0.3); clearInterval(m.iv); setTimeout(() => { try { m.g.disconnect(); } catch (e) {} }, 1500); music = null; }
+    if (st == null || st < 0) return;
+    const g = ctx.createGain(); g.gain.value = 0; g.connect(master); g.gain.setTargetAtTime(0.34, ctx.currentTime, 0.4);
+    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 1600; lp.connect(g);
+    music = { st, g, bus: g, padBus: lp, step: 0, next: ctx.currentTime + 0.1, mel: null };
+    music.iv = setInterval(musicTick, 40); musicTick();
+  },
   setEnabled(on) { enabled = on; if (master) master.gain.setTargetAtTime(on ? 0.8 : 0, ctx.currentTime, 0.05); },
   get on() { return enabled; },
   play(name, k = 1) {
@@ -106,6 +172,18 @@ export const Audio = {
     if (kind === 'water') { band(900, 0.4, 0.07); band(2500, 0.6, 0.02); }
     if (kind === 'fuel') { hum(45, 'sine', 0.035); band(250, 0.8, 0.05); }
     if (kind === 'city') { band(500, 0.3, 0.06); hum(70, 'sine', 0.015); }
+    if (kind === 'desert') { band(700, 0.5, 0.06, 1.3); band(2200, 1, 0.012); }
+    if (kind === 'snow') { band(1200, 4, 0.03); band(450, 0.5, 0.08); }
+    if (kind === 'volcano') { hum(32, 'sine', 0.06); band(120, 0.8, 0.1); band(3000, 0.4, 0.01, 2); }
+    if (kind === 'space') { hum(55, 'sine', 0.02); hum(82.5, 'sine', 0.012); hum(110.3, 'sine', 0.008); wg.gain.value = 0.02; }
+    if (kind === 'harbor') { band(400, 0.4, 0.1, 0.6); band(1400, 0.5, 0.025); }
+    if (kind === 'wind') { band(600, 0.6, 0.12, 1.5); }
+    if (kind === 'forest') { band(3800, 6, 0.012); band(300, 0.4, 0.04); }
+    if (kind === 'crystal') { hum(523, 'sine', 0.004); hum(659, 'sine', 0.003); hum(784, 'sine', 0.003); band(5000, 4, 0.008); }
+    if (kind === 'fun') { band(800, 0.4, 0.05); hum(220, 'triangle', 0.003); }
+    if (kind === 'tech') { hum(60, 'sawtooth', 0.006); hum(120, 'sine', 0.01); band(6000, 2, 0.006); }
+    if (kind === 'air') { band(250, 0.5, 0.08); hum(90, 'sawtooth', 0.004); }
+    if (kind === 'farm') { band(3200, 5, 0.01); band(500, 0.4, 0.04); }
     amb = { g, nodes };
   },
   // a sound from a place in the world: quieter with distance, silent when far

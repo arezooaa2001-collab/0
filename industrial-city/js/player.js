@@ -67,9 +67,10 @@ export class Player {
   }
   jump() {
     if (this.perch) { if (!this.perch.lock) this.unperch(); return false; }
+    if (!this.grounded && !this.busy && !this.action && this.ab && this.ab.airJump(this)) return true;
     if (this.busy || this.action || !this.grounded) return false;
     this.work = null; this.emote = null;
-    const v0 = JUMP * this.mods().spring;
+    const v0 = JUMP * this.mods().spring * (this.buffT > 0 ? 1.18 : 1) * (this.hover ? 1.12 : 1);
     this.vel.y = G.save.settings.jumpPlus ? higher(v0, 1) : v0; this.grounded = false;
     Audio.play('jump'); emit.dust(this.pos.x, this.pos.y, this.pos.z, 5, 0.7);
     return true;
@@ -169,7 +170,7 @@ export class Player {
         if (!P.swing) { this.pos.set(P.x, P.y, P.z); this.root.position.copy(this.pos); }
         this.root.rotation.y = P.yaw;
         this.vel.set(0, 0, 0); this.facing = P.yaw; this.visY = this.pos.y; this.grounded = true;
-        h.update(dt, { speed: 0, sit: smooth(this.seatSit), grounded: true, lookYaw: Math.sin(G.t * 0.3) * 0.4 });
+        h.update(dt, { speed: 0, sit: smooth(this.seatSit), grounded: true, lookYaw: Math.sin(G.t * 0.3) * 0.4, emote: P.emote || null });
         return;
       }
     }
@@ -189,6 +190,10 @@ export class Player {
     const flying = this.fly != null;
     let maxSp = (this.running ? RUN : WALK) * m.speed * (this.carry.n ? 0.86 : 1) * (flying ? 1.5 : 1);
     let lam = this.grounded || flying ? 11 : 2.2;
+    // energy drink, hoverboard, ice underfoot
+    if (this.buffT > 0) { this.buffT -= dt; maxSp *= 1.3; if (G.quality !== 'low' && Math.random() < 0.3) emit.trail(this.pos.x, this.pos.y + 0.9, this.pos.z, 0.3, 1, 0.5); }
+    if (this.hover) { maxSp *= this.running ? 1.75 : 2.1; if (this.grounded) lam = 4.2; }
+    if (this.slip && this.grounded) lam = 0.9;
     // uphill on a hillside: slower the steeper it gets, down to a scramble
     if (this.grounded && !flying && TERRAIN.list.length && mag > 0.05) {
       const p = this.pos, h0 = terrainAt(p.x, p.z, p.y);
@@ -218,7 +223,7 @@ export class Player {
           const sx = Math.sin(this.facing), sz = Math.cos(this.facing);
           const hv = f ? FLIP_FWD * m.speed : -BACK_BWD;
           this.vel.x = sx * hv; this.vel.z = sz * hv;
-          A.flight = (2 * vy) / GRAVITY;
+          A.flight = (2 * vy) / (GRAVITY * (G.grav || 1));
           Audio.play('flip'); emit.dust(this.pos.x, this.pos.y, this.pos.z, 8, 1);
         }
       } else {
@@ -272,7 +277,7 @@ export class Player {
       Audio.jet(J.on);
     } else if (this.jetModel) { this.jetModel.visible = false; }
     this.vel.x = damp(this.vel.x, tx, lam, dt); this.vel.z = damp(this.vel.z, tz, lam, dt);
-    if (J.on > 0) { this.vel.y += (GRAVITY + (6.5 - this.vel.y) * 3.2) * J.on * dt; this.jetFx(dt); }
+    if (J.on > 0) { this.vel.y += (GRAVITY * (G.grav || 1) + (6.5 - this.vel.y) * 3.2) * J.on * dt; this.jetFx(dt); }
     else if (this.jetFl && this.jetFl[0].visible) for (const f of this.jetFl) f.visible = false;
     const prevFacing = this.facing;
     if (this.work) {
@@ -289,10 +294,12 @@ export class Player {
     if (gc && (gc.vx || gc.vz) && G.colliders.includes(gc)) { this.pos.x += (gc.vx || 0) * dt; this.pos.z += (gc.vz || 0) * dt; }
     if (flying) {
       // flying while building: no gravity, up and down by hand
-      this.vel.y = this.fly * 7 + GRAVITY * dt;
-      if (this.pos.y > 70 && this.fly > 0) this.vel.y = GRAVITY * dt;
+      const gk = GRAVITY * (G.grav || 1) * dt;
+      this.vel.y = this.fly * 7 + gk;
+      if (this.pos.y > 70 && this.fly > 0) this.vel.y = gk;
       this.action = null;
     }
+    if (this.ab) this.ab.phys(this, dt, dx, dz, mag);
     moveBody(this, dt, G.colliders, this.inVehicleSkip);
     if (this.pos.y < -20) { this.pos.set(G.zone.spawn.x, 0, G.zone.spawn.z); this.vel.set(0, 0, 0); }
     if (!wasG && this.grounded) {
@@ -303,7 +310,8 @@ export class Player {
     this.airTime = this.grounded ? 0 : this.airTime + dt;
     // smooth visual height on steps, but not while jumping
     if (this.grounded && Math.abs(this.pos.y - this.visY) < 0.5) this.visY = damp(this.visY, this.pos.y, 22, dt); else this.visY = this.pos.y;
-    this.root.position.set(this.pos.x, this.visY, this.pos.z);
+    this.hoverH = damp(this.hoverH || 0, this.hover ? 0.32 + Math.sin(G.t * 3) * 0.04 : 0, 8, dt);
+    this.root.position.set(this.pos.x, this.visY + this.hoverH, this.pos.z);
     this.root.rotation.y = this.facing;
     // ---------- work progress ----------
     if (this.work) {
@@ -320,7 +328,7 @@ export class Player {
     }
     // ---------- footsteps ----------
     const hs = Math.hypot(this.vel.x, this.vel.z);
-    if (this.grounded && hs > 0.6 && !this.action) {
+    if (this.grounded && hs > 0.6 && !this.action && !this.hover) {
       this.stepAcc += hs * dt;
       const stride = this.running ? 1.3 : 0.78;
       if (this.stepAcc > stride) {
@@ -330,10 +338,11 @@ export class Player {
       }
     }
     const runBlend = clamp((hs - WALK * m.speed) / ((RUN - WALK) * m.speed), 0, 1);
+    const pose = this.glide ? 'glide' : this.grap ? 'hang' : this.hover && !A ? 'surf' : this.emote;
     h.update(dt, {
-      speed: hs, run: runBlend, grounded: this.grounded || (A && !A.launched), vy: this.vel.y,
+      speed: this.hover || this.glide || this.grap ? 0 : hs, run: runBlend, grounded: this.grounded || (A && !A.launched) || !!this.glide || !!this.grap || (this.hover && !A), vy: this.vel.y,
       flip: flipInfo, carry: this.carry.n > 0, work: this.work && !this.work.approach ? this.work.anim : this.swingT > 0 && mag < 0.2 && !A ? 'hammer' : null,
-      emote: this.emote, landed: this.landed, turn: this.turnRate,
+      emote: pose, landed: this.hover ? 0 : this.landed, turn: this.turnRate,
     });
     this.landed = 0;
     if (this.swingT > 0) { this.swingT -= dt; if (this.swingT <= 0) this.faceAt = null; }

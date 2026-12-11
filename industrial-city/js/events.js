@@ -145,7 +145,8 @@ export class Weather {
     else say('هوا صاف شد. آفتاب درآمد!', 'radio', 'هواشناسی', 3500);
   }
   update(dt, cam) {
-    const on = G.save.settings.weather !== false;
+    const dry = !!(G.zone && G.zone.atmo && G.zone.atmo.noRain);
+    const on = G.save.settings.weather !== false && !dry;
     if (!on && (this.want || this.rain)) { this.want = 0; this.storm = false; }
     if (on && G.state === 'play') {
       this.nextT -= dt;

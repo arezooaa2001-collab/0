@@ -59,7 +59,7 @@ export function moveBody(body, dt, all = G.colliders, skipTag = null) {
     if (t > p.y + 0.05) { p.y = t; if (v.y < 0) v.y = 0; body.grounded = true; if (body.visY !== undefined && body.visY < t - 3) body.visY = t; }
   }
   for (let k = 0; k < steps; k++) {
-    v.y -= GRAVITY * sdt;
+    v.y -= GRAVITY * (G.grav || 1) * sdt;
     if (v.y < -40) v.y = -40;
     const ox = p.x, oz = p.z;
     p.x += v.x * sdt; p.z += v.z * sdt; p.y += v.y * sdt;

@@ -48,7 +48,7 @@ export class FreeWork {
     for (const J of this.jobs) for (const Pk of J.picks) {
       if (!Pk.near(P)) continue;
       if (Pk.ready && !Pk.ready()) continue;
-      return { label: Pk.label + ' (کار آزاد)', go: () => p.startWork(pickTarget(J, Pk, P), 0.5, 'crouch') };
+      return { label: Pk.label + ' (کار آزاد)', go: () => p.startWork(pickTarget(J, Pk, P), Pk.dur || 0.5, Pk.anim || 'crouch') };
     }
     return null;
   }

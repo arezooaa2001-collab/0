@@ -2,7 +2,9 @@ import { THREE, G, clamp, faNum, faTime, fa1, PI } from './core.js';
 import { emit } from './particles.js';
 import { Audio } from './audio.js';
 import { ZONES } from './zones.js';
-const MODALS = ['shop', 'zmap', 'settings', 'jobs', 'bcat', 'bshop', 'ach'];
+import { THEMES } from './regions.js';
+import { ABIL_TOOLS } from './abilities.js';
+const MODALS = ['shop', 'zmap', 'settings', 'jobs', 'bcat', 'bshop', 'ach', 'daily'];
 
 const $ = (id) => document.getElementById(id);
 const _p = new THREE.Vector3();
@@ -18,6 +20,7 @@ export const TOOLS = [
   { id: 'jetpack', icon: 'i-jet', name: 'جت‌پک موشکی', desc: 'بپر و دکمهٔ پرش را نگه دار تا با شعله‌های موشک پرواز کنی! سطح ۲ سوخت بیشتر دارد. روی زمین خودش پر می‌شود.', prices: [600, 1500] },
   { id: 'dog', icon: 'i-paw', name: 'سگ همراه (پاپی)', desc: 'یک سگ باهوش و مهربان که همه‌جا دنبالت می‌آید، کنارت در هلیکوپتر می‌نشیند، توپ می‌آورد و نوازش را دوست دارد.', prices: [350] },
 ];
+TOOLS.push(...ABIL_TOOLS);
 export const HELMETS = [['#ffc21a', 0], ['#f4f4f0', 0], ['#ff7a00', 120], ['#2f7fd0', 120], ['#d8262a', 120], ['#3aa655', 120], ['#1d1d1f', 200], ['#d4af37', 900]];
 export const VESTS = [['#ff7a00', 0], ['#d8ff1a', 0], ['#ffd21a', 120], ['#ff3b6b', 150], ['#38e1ff', 150], ['#9b5cff', 200]];
 export const SKINS = ['#f1c7a0', '#d9a77c', '#c08a5e', '#9a6a45', '#7a4f33'];
@@ -38,6 +41,9 @@ export const UI = {
     $('jobsBtn').addEventListener('click', () => this.open('jobs'));
     $('shopBtn').addEventListener('click', () => this.open('shop'));
     $('mapBtn').addEventListener('click', () => this.open('zmap'));
+    $('dailyBtn').addEventListener('click', () => this.open('daily'));
+    $('dClaim').addEventListener('click', () => G.game.prog && G.game.prog.claim());
+    $('achTabs').querySelectorAll('button').forEach((b) => b.addEventListener('click', () => { Audio.play('click'); this.achTab(b.dataset.t); }));
     $('setBtn').addEventListener('click', () => this.open('settings'));
     $('achBtn').addEventListener('click', () => this.open('ach'));
     $('callBtn').addEventListener('click', () => { Audio.init(); Audio.play('click'); G.game && G.game.callNear(); });
@@ -76,9 +82,15 @@ export const UI = {
     if (id === 'zmap') this.renderZones();
     if (id === 'settings') this.syncSettings();
     if (id === 'jobs') this.renderJobs();
-    if (id === 'ach' && G.game.ach) G.game.ach.render();
+    if (id === 'ach' && G.game.ach) { G.game.ach.render(); this.achTab('ach'); }
+    if (id === 'daily' && G.game.prog) { G.game.prog.roll(); G.game.prog.render(); }
     for (const m of MODALS) $(m).classList.toggle('hidden', m !== id);
     G.paused = true; Audio.play('click');
+  },
+  achTab(t) {
+    $('achTabs').querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.t === t));
+    $('achList').classList.toggle('hidden', t !== 'ach'); $('statList').classList.toggle('hidden', t !== 'stat');
+    if (t === 'stat' && G.game.prog) G.game.prog.renderStats();
   },
   close(id) { $(id).classList.add('hidden'); G.paused = MODALS.some((m) => !$(m).classList.contains('hidden')); },
   anyOpen() { return MODALS.some((m) => !$(m).classList.contains('hidden')); },
@@ -388,6 +400,7 @@ export const UI = {
     Audio.play('buy');
     if (t.id === 'dog') this.toast('پاپی حالا مال توست! دنبالت می‌آید. نوازشش کن یا از منوی حرکات برایش توپ پرت کن.', 'good', 'سگ همراه', 5200);
     else if (t.id === 'jetpack' && lv === 0) this.toast('جت‌پک روی پشتت است! بپر و دکمهٔ پرش را نگه دار.', 'good', 'جت‌پک', 5200);
+    else if (ABIL_TOOLS.some((a) => a.id === t.id)) this.toast(t.name + ' مال توست! ' + t.desc, 'good', 'توانایی جدید', 6500);
     else this.toast(t.name + ' ارتقا یافت به سطح ' + faNum(lv + 1), 'good', 'خرید', 3000);
     G.game && G.game.onTool && G.game.onTool(t.id);
     this.renderShop(); G.saveNow();
@@ -440,17 +453,56 @@ export const UI = {
   },
   renderZones() {
     const box = $('zlist'); box.textContent = '';
-    ZONES.forEach((z, i) => {
-      const it = document.createElement('div'); it.className = 'item';
-      const here = i === G.zoneIndex, visited = G.save.visited.includes(i), next = G.save.nextDest === i;
-      it.innerHTML = `<div class="ic" style="color:${z.color}"><svg class="i" style="width:28px;height:28px"><use href="#i-map"/></svg></div><div><h4></h4><p></p></div>`;
-      it.querySelector('h4').textContent = z.name;
-      it.querySelector('p').textContent = z.desc + (visited ? ' · بازدید شده' : '');
-      const b = document.createElement('button'); b.className = 'buy';
-      if (here) { b.textContent = 'اینجا هستی'; b.disabled = true; }
-      else if (next) { b.textContent = 'مقصد بعدی ✓'; b.disabled = true; }
-      else { b.textContent = 'مقصد بعدی'; b.addEventListener('click', () => { G.save.nextDest = i; Audio.play('click'); this.toast('ماشین اعزام بعدی به «' + z.name + '» می‌رود.', 'good', null, 3000); this.renderZones(); G.saveNow(); }); }
-      it.appendChild(b); box.appendChild(it);
-    });
+    const vis = G.save.visited || [], gold = G.save.gold || {}, chests = G.save.chests || [];
+    const bits = (m) => { let c = 0; while (m) { c += m & 1; m >>= 1; } return c; };
+    const regs = ZONES.filter((z) => z.region);
+    const found = vis.filter((i) => ZONES[i] && ZONES[i].region).length;
+    const goldAll = Object.values(gold).reduce((k, m) => k + bits(m), 0);
+    $('zSum').textContent = 'کشف شده: ' + faNum(found) + ' از ' + faNum(regs.length) + ' · کلاه طلایی: ' + faNum(goldAll) + ' از ' + faNum(regs.length * 5) + ' · صندوق گنج: ' + faNum(chests.length) + ' از ' + faNum(regs.length);
+    // the theme chips
+    const chips = $('zChips'); chips.textContent = '';
+    const filt = this.zFilt || 'here';
+    const chip = (key, label, color) => { const b = document.createElement('button'); b.textContent = label; if (color) b.style.setProperty('--c', color); b.classList.toggle('on', filt === key); b.addEventListener('click', () => { this.zFilt = key; Audio.play('click'); this.renderZones(); }); chips.appendChild(b); };
+    chip('here', 'نزدیک من'); chip('main', 'مناطق اصلی'); chip('new', 'کشف نشده'); chip('all', 'همه (' + faNum(ZONES.length) + ')');
+    for (const t of THEMES) chip(t.k, t.fa, t.color);
+    const n = ZONES.length, cur = G.zoneIndex;
+    let list = ZONES.map((z, i) => i);
+    if (filt === 'here') list = list.filter((i) => { const d = Math.min((i - cur + n) % n, (cur - i + n) % n); return d <= 4; }).sort((a, b) => ((a - cur + n + 4) % n) - ((b - cur + n + 4) % n));
+    else if (filt === 'main') list = list.filter((i) => !ZONES[i].region);
+    else if (filt === 'new') list = list.filter((i) => !vis.includes(i));
+    else if (filt !== 'all') list = list.filter((i) => ZONES[i].theme === filt);
+    const cost = (i) => (vis.includes(i) ? 120 : 250);
+    for (const i of list) {
+      const z = ZONES[i];
+      const it = document.createElement('div'); it.className = 'item zitem';
+      const here = i === cur, visited = vis.includes(i), next = G.save.nextDest === i;
+      it.innerHTML = `<div class="ic" style="color:${z.color}"><svg class="i" style="width:28px;height:28px"><use href="#i-map"/></svg></div><div class="zt"><h4></h4><p></p><div class="zb"></div></div><div class="zbtn"></div>`;
+      it.querySelector('h4').textContent = faNum(i + 1) + '. ' + z.name;
+      it.querySelector('p').textContent = z.desc;
+      const zb = it.querySelector('.zb');
+      const tag = (t, cls) => { const e = document.createElement('span'); e.textContent = t; if (cls) e.className = cls; zb.appendChild(e); };
+      if (here) tag('اینجا هستی', 'here');
+      else if (visited) tag('بازدید شده ✓', 'ok'); else tag('کشف نشده', 'new');
+      if (z.region) { tag('⛑️ ' + faNum(bits(gold[i] || 0)) + '/۵', bits(gold[i] || 0) >= 5 ? 'ok' : ''); tag(chests.includes(i) ? '🧰 ✓' : '🧰', chests.includes(i) ? 'ok' : ''); }
+      if (i === (cur + 1) % n) tag('تونل شرق →'); else if (i === (cur - 1 + n) % n) tag('← تونل غرب');
+      const btns = it.querySelector('.zbtn');
+      if (!here) {
+        const go = document.createElement('button'); go.className = 'buy'; const c = cost(i);
+        go.textContent = 'سفر سریع · ' + faNum(c) + ' سکه'; go.disabled = G.save.money < c || !!G.game.riding || !!(G.player && G.player.drive && G.player.drive.kind === 'heli');
+        go.addEventListener('click', () => {
+          if (G.save.money < c) { Audio.play('deny'); return; }
+          this.addMoney(-c); Audio.play('tele'); this.close('zmap');
+          G.game.rideTo(i, 'سفر سریع: به «' + z.name + '» رسیدی!');
+        });
+        btns.appendChild(go);
+        const b = document.createElement('button'); b.className = 'buy alt';
+        if (next) { b.textContent = 'مقصد بعدی ✓'; b.disabled = true; }
+        else { b.textContent = 'مقصد ماشین اعزام'; b.addEventListener('click', () => { G.save.nextDest = i; Audio.play('click'); this.toast('ماشین اعزام بعدی به «' + z.name + '» می‌رود.', 'good', null, 3000); this.renderZones(); G.saveNow(); }); }
+        btns.appendChild(b);
+      }
+      box.appendChild(it);
+    }
+    if (!list.length) { const p = document.createElement('p'); p.className = 'sub'; p.textContent = 'همهٔ مناطق را کشف کرده‌ای! 🎉'; box.appendChild(p); }
   },
+
 };
