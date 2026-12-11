@@ -13,14 +13,16 @@ import androidx.appcompat.app.AppCompatActivity
 import com.yadnegar.notes.R
 
 /**
- * Simple AR for phones without Google ARCore: the camera picture plus the phone's rotation
- * sensor. Lines are the same 3D tubes as in full mode and stay where you drew them when you
- * turn the phone. Walking does not move them (that needs ARCore), so two fingers turn the
- * drawing to show it from the other sides.
+ * Simple AR for phones without Google ARCore (and the selfie camera where ARCore has no face
+ * tracking): the camera picture plus the phone's rotation sensor. Lines are the same 3D tubes
+ * and shapes as in full mode and stay where you drew them when you turn the phone. Walking does
+ * not move them (that needs ARCore), so two fingers turn the drawing to show it from the other
+ * sides.
  */
-class SensorEngine(private val app: AppCompatActivity) : GlDoodleEngine(app), SensorEventListener {
+class SensorEngine(private val app: AppCompatActivity, front: Boolean = false) :
+    GlDoodleEngine(app, front), SensorEventListener {
 
-    private val feed = CameraFeed(app).apply {
+    private val feed = CameraFeed(app, front).apply {
         onError = { onHint?.invoke(R.string.ar_camera_error) }
     }
     private val sensors = app.getSystemService(Context.SENSOR_SERVICE) as SensorManager
@@ -46,7 +48,12 @@ class SensorEngine(private val app: AppCompatActivity) : GlDoodleEngine(app), Se
     var fixedRotation: FloatArray? = null
 
     override val worldUp = floatArrayOf(0f, 0f, 1f)
-    override val defaultDepth = 1f
+    /** Selfie: about where your face is. */
+    override val defaultDepth = if (front) 0.45f else 1f
+    /** Camera zoom used for this frame. */
+    private var frameCameraZoom = 1f
+    @Volatile private var zoomPosted = false
+    @Volatile private var latestZoom = 1f
     private val light = floatArrayOf(0.35f, -0.4f, 1f).also { normalize(it) }
 
     override fun resume() {
@@ -54,7 +61,7 @@ class SensorEngine(private val app: AppCompatActivity) : GlDoodleEngine(app), Se
         rotationSensor?.let { sensors.registerListener(this, it, SensorManager.SENSOR_DELAY_GAME, sensorHandler) }
         feed.start()
         glView.onResume()
-        onHint?.invoke(R.string.ar_hint_simple)
+        onHint?.invoke(if (front) R.string.ar_hint_front else R.string.ar_hint_simple)
     }
 
     override fun pause() {
@@ -63,6 +70,7 @@ class SensorEngine(private val app: AppCompatActivity) : GlDoodleEngine(app), Se
     }
 
     override fun destroy() {
+        super.destroy()
         sensors.unregisterListener(this)
         sensorThread.quitSafely()
         feed.release()
@@ -93,17 +101,41 @@ class SensorEngine(private val app: AppCompatActivity) : GlDoodleEngine(app), Se
         feed.update()
         val fixed = fixedRotation
         synchronized(lock) { System.arraycopy(fixed ?: rot, 0, frameRot, 0, 9) }
-        // the phone's own axes are the camera axes (x right, y up, looking along -z),
-        // so the view matrix is just the inverse (transpose) of the phone rotation
+        // back camera: the phone's own axes are the camera axes (x right, y up, looking along -z),
+        // so the view matrix is the inverse (transpose) of the phone rotation. The front camera
+        // looks out of the screen (+z) and its picture's right is the phone's left.
         android.opengl.Matrix.setIdentityM(viewM, 0)
-        for (i in 0..2) for (j in 0..2) viewM[j * 4 + i] = frameRot[j * 3 + i]
-        val rotation = screenRotation
-        feed.projection(projM, viewW, viewH, rotation, NEAR, FAR)
-        feed.draw(viewW, viewH, rotation)
+        val sx = if (front) -1f else 1f
+        for (j in 0..2) {
+            viewM[j * 4] = sx * frameRot[j * 3]
+            viewM[j * 4 + 1] = frameRot[j * 3 + 1]
+            viewM[j * 4 + 2] = sx * frameRot[j * 3 + 2]
+        }
+        feed.projection(projM, viewW, viewH, screenRotation, NEAR, FAR, frameCameraZoom)
+        // the selfie picture is a mirror image, and so is the drawing
+        if (front) for (c in 0..3) projM[c * 4] = -projM[c * 4]
         // wait for the real lens before placing lines, so they don't jump afterwards
         val ok = feed.ready
         ready = ok
         return ok
+    }
+
+    override fun drawBackground() = feed.draw(viewW, viewH, screenRotation, digitalZoom)
+
+    override fun cameraZoom(): Float {
+        frameCameraZoom = feed.zoomRatio
+        return frameCameraZoom
+    }
+
+    /** The camera follows the gliding zoom (it zooms optically where it can). */
+    override fun onZoom(z: Float) {
+        latestZoom = z
+        if (zoomPosted) return
+        zoomPosted = true
+        main.post {
+            zoomPosted = false
+            feed.setZoom(latestZoom)
+        }
     }
 
     /** Drawing is possible (for tests). */

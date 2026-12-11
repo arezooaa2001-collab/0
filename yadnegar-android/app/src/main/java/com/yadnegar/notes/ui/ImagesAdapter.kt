@@ -4,6 +4,7 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import androidx.recyclerview.widget.RecyclerView
+import com.yadnegar.notes.data.NoteRepository
 import com.yadnegar.notes.databinding.ItemImageBinding
 import com.yadnegar.notes.util.Thumbs
 import java.io.File
@@ -31,6 +32,7 @@ class ImagesAdapter(
     override fun onBindViewHolder(h: Holder, position: Int) {
         val (name, file) = items[position]
         Thumbs.load(h.b.image, file, 360)
+        h.b.play.visibility = if (NoteRepository.isVideo(name)) View.VISIBLE else View.GONE
         h.b.card.setOnClickListener { onClick(name) }
         h.b.card.setOnLongClickListener {
             onLongClick(name, it)

@@ -13,6 +13,7 @@ import kotlin.random.Random
  *   files/notes/<id>/meta.json      title, color, pin, dates, short preview
  *   files/notes/<id>/body.txt       full text (no length limit)
  *   files/notes/<id>/<name>.png     pictures (drawings / AR photos)
+ *   files/notes/<id>/<name>.mp4     AR videos
  *
  * Writes go through [AtomicFile], so a note is never left half-written,
  * and everything survives closing and reopening the app.
@@ -106,6 +107,7 @@ class NoteRepository private constructor(context: Context) {
     fun baseFile(id: String, name: String) = File(dir(id), name.removeSuffix(".png") + ".base.png")
 
     fun newImageName(prefix: String) = "${prefix}_${System.currentTimeMillis()}.png"
+    fun newVideoName(prefix: String) = "${prefix}_${System.currentTimeMillis()}.mp4"
 
     fun deleteImage(id: String, name: String) {
         imageFile(id, name).delete()
@@ -145,8 +147,11 @@ class NoteRepository private constructor(context: Context) {
         const val BODY = "body.txt"
         private const val PREVIEW_LEN = 400
 
+        /** Pictures and videos shown in a note (not the drawing layers kept for editing). */
         fun isMainImage(name: String) =
-            name.endsWith(".png") && !name.endsWith(".layer.png") && !name.endsWith(".base.png")
+            isVideo(name) || name.endsWith(".png") && !name.endsWith(".layer.png") && !name.endsWith(".base.png")
+
+        fun isVideo(name: String) = name.endsWith(".mp4")
 
         @Volatile
         private var instance: NoteRepository? = null

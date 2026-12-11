@@ -24,11 +24,12 @@ import kotlin.math.max
 import kotlin.math.tan
 
 /**
- * The back camera (CameraX) streamed into an OpenGL texture, drawn full screen with the same
- * crop the user sees, plus a projection matrix that matches the real lens. Used by the simple
- * AR mode so camera and 3D lines are drawn together (and photos contain both).
+ * The back or front camera (CameraX) streamed into an OpenGL texture, drawn full screen with
+ * the same crop the user sees, plus a projection matrix that matches the real lens. Used by the
+ * simple AR mode so camera and 3D lines are drawn together (and photos and videos contain both).
+ * The front camera is shown as a mirror image, like every selfie camera.
  */
-class CameraFeed(private val activity: AppCompatActivity) {
+class CameraFeed(private val activity: AppCompatActivity, private val front: Boolean = false) {
 
     var onError: (() -> Unit)? = null
 
@@ -46,6 +47,14 @@ class CameraFeed(private val activity: AppCompatActivity) {
     /** The real lens is known (or the camera failed and we go on without it). */
     @Volatile private var lensKnown = false
     private var glCreatedAt = 0L
+
+    // zoom done by the camera itself (lens switch or sensor crop: sharper than cropping the picture)
+    private var camera: androidx.camera.core.Camera? = null
+    /** Zoom of the pictures the camera delivers now. */
+    @Volatile var zoomRatio = 1f
+        private set
+    @Volatile private var maxZoom = 1f
+    private var wantedZoom = 1f
 
     // GL thread
     private var texId = 0
@@ -84,7 +93,14 @@ class CameraFeed(private val activity: AppCompatActivity) {
                     .build()
                 preview.setSurfaceProvider(executor) { provide(it) }
                 provider.unbindAll()
-                val camera = provider.bindToLifecycle(activity, CameraSelector.DEFAULT_BACK_CAMERA, preview)
+                val selector = if (front) CameraSelector.DEFAULT_FRONT_CAMERA else CameraSelector.DEFAULT_BACK_CAMERA
+                val camera = provider.bindToLifecycle(activity, selector, preview)
+                this.camera = camera
+                camera.cameraInfo.zoomState.observe(activity) { z ->
+                    zoomRatio = z.zoomRatio
+                    maxZoom = z.maxZoomRatio
+                }
+                if (wantedZoom != 1f) setZoom(wantedZoom)
                 // real lens field of view, so lines stay put while the phone turns
                 val info = Camera2CameraInfo.from(camera.cameraInfo)
                 val focal = info.getCameraCharacteristic(CameraCharacteristics.LENS_INFO_AVAILABLE_FOCAL_LENGTHS)?.firstOrNull()
@@ -117,6 +133,19 @@ class CameraFeed(private val activity: AppCompatActivity) {
         request.provideSurface(surface, executor) {
             Log.i(TAG, "camera surface done: ${it.resultCode}")
             surface.release()
+        }
+    }
+
+    /** Asks the camera for zoom [ratio] (as far as it can; the rest is done by cropping). Main thread. */
+    fun setZoom(ratio: Float) {
+        wantedZoom = ratio
+        val c = camera ?: return
+        val r = ratio.coerceIn(1f, maxOf(1f, maxZoom))
+        if (r == zoomRatio) return
+        try {
+            c.cameraControl.setZoomRatio(r)
+        } catch (e: Exception) {
+            Log.w(TAG, "zoom", e)
         }
     }
 
@@ -209,11 +238,11 @@ class CameraFeed(private val activity: AppCompatActivity) {
         return floatArrayOf(iw, ih, scale)
     }
 
-    /** Projection matching the lens and the crop shown on screen. */
-    fun projection(out: FloatArray, w: Int, h: Int, rotation: Int, near: Float, far: Float) {
+    /** Projection matching the lens (at camera zoom [cameraZoom]) and the crop shown on screen. */
+    fun projection(out: FloatArray, w: Int, h: Int, rotation: Int, near: Float, far: Float, cameraZoom: Float = 1f) {
         val (iw, ih, scale) = layout(w, h, rotation)
         val fImage = (max(iw, ih) / 2f) / tan(fovLong / 2f)
-        val f = fImage * scale
+        val f = fImage * scale * cameraZoom
         java.util.Arrays.fill(out, 0f)
         out[0] = 2f * f / w
         out[5] = 2f * f / h
@@ -222,15 +251,24 @@ class CameraFeed(private val activity: AppCompatActivity) {
         out[14] = -2f * far * near / (far - near)
     }
 
-    fun draw(w: Int, h: Int, rotation: Int) {
+    /**
+     * Draws the picture over the whole viewport; [zoom] crops into its middle. The front camera's
+     * picture is shown as a mirror image.
+     */
+    fun draw(w: Int, h: Int, rotation: Int, zoom: Float = 1f) {
         if (!hasFrame) return
         val (iw, ih, scale) = layout(w, h, rotation)
-        val fx = w / (iw * scale)
-        val fy = h / (ih * scale)
+        val fx = w / (iw * scale) / zoom
+        val fy = h / (ih * scale) / zoom
+        // SurfaceTexture transforms normally flip the rows (det < 0); a camera that already
+        // delivers a mirror image (most front cameras) cancels that out
+        val alreadyMirrored = st[0] * st[5] - st[1] * st[4] > 0f
+        val flip = front && !alreadyMirrored
         // screen corners (GL order: bottom-left, bottom-right, top-left, top-right)
         val corners = floatArrayOf(0f, 0f, 1f, 0f, 0f, 1f, 1f, 1f)
         for (i in 0 until 4) {
-            val sx = 0.5f + (corners[i * 2] - 0.5f) * fx
+            val cx = if (flip) 1f - corners[i * 2] else corners[i * 2]
+            val sx = 0.5f + (cx - 0.5f) * fx
             val sy = 0.5f + (corners[i * 2 + 1] - 0.5f) * fy
             // screen orientation -> phone's natural orientation
             val (u, v) = when (rotation) {

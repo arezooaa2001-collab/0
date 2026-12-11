@@ -2,6 +2,7 @@ package com.yadnegar.notes.ar
 
 import android.graphics.Bitmap
 import android.view.MotionEvent
+import android.view.Surface
 import android.view.View
 
 enum class DoodleStyle { NORMAL, NEON, RAINBOW }
@@ -16,6 +17,12 @@ interface DoodleEngine {
     var style: DoodleStyle
     /** 0..1 from the size slider. */
     var size: Float
+    /** A line that ends where it started becomes a filled 3D shape. */
+    var fill: Boolean
+    /** Wanted zoom (1 = none); the picture glides there like a camera lens. */
+    var zoom: Float
+    /** Front (selfie) camera. */
+    val front: Boolean
     /** Receives a string resource with a hint for the user (called on the main thread). */
     var onHint: ((Int) -> Unit)?
     /** Called once, on the main thread, when the first line is finished. */
@@ -26,6 +33,16 @@ interface DoodleEngine {
     fun clear()
     /** Takes a picture of camera + drawing. Callback runs on the main thread. */
     fun capture(callback: (Bitmap?) -> Unit)
+
+    /**
+     * Starts drawing every frame into [surface] too (a video encoder), [width] x [height].
+     * [done] runs on the main thread with false if that is not possible.
+     */
+    fun startRecording(surface: Surface, width: Int, height: Int, done: (Boolean) -> Unit)
+
+    /** Stops drawing into the video; [done] runs on the main thread once the surface is free. */
+    fun stopRecording(done: () -> Unit)
+
     fun resume()
     fun pause()
     fun destroy()

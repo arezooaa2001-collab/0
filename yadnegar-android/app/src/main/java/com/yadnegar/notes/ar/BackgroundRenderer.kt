@@ -5,7 +5,7 @@ import android.opengl.GLES20
 import com.google.ar.core.Coordinates2d
 import com.google.ar.core.Frame
 
-/** Draws the live camera image (from ARCore) as the full-screen background. */
+/** Draws the live camera image (from ARCore) as the full-screen background, cropped by the zoom. */
 class BackgroundRenderer {
     var textureId = -1
         private set
@@ -16,7 +16,10 @@ class BackgroundRenderer {
     private var uTex = 0
 
     private val quad = GlUtil.floats(floatArrayOf(-1f, -1f, 1f, -1f, -1f, 1f, 1f, 1f))
+    /** The part of the full picture shown when zoomed in. */
+    private val zoomQuad = GlUtil.floats(8)
     private val texCoords = GlUtil.floats(8)
+    private var lastZoom = 0f
 
     fun create() {
         val t = IntArray(1)
@@ -35,12 +38,15 @@ class BackgroundRenderer {
         uTex = GLES20.glGetUniformLocation(program, "u_Texture")
     }
 
-    fun draw(frame: Frame) {
-        if (frame.hasDisplayGeometryChanged()) {
-            quad.position(0)
+    fun draw(frame: Frame, zoom: Float = 1f) {
+        if (frame.hasDisplayGeometryChanged() || zoom != lastZoom) {
+            lastZoom = zoom
+            val z = 1f / zoom
+            zoomQuad.position(0)
+            zoomQuad.put(floatArrayOf(-z, -z, z, -z, -z, z, z, z)).position(0)
             texCoords.position(0)
             frame.transformCoordinates2d(
-                Coordinates2d.OPENGL_NORMALIZED_DEVICE_COORDINATES, quad,
+                Coordinates2d.OPENGL_NORMALIZED_DEVICE_COORDINATES, zoomQuad,
                 Coordinates2d.TEXTURE_NORMALIZED, texCoords,
             )
         }

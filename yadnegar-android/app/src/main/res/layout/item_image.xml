@@ -21,4 +21,16 @@
         android:layout_height="match_parent"
         android:contentDescription="@string/draw"
         android:scaleType="centerCrop" />
+
+    <ImageView
+        android:id="@+id/play"
+        android:layout_width="48dp"
+        android:layout_height="48dp"
+        android:layout_gravity="center"
+        android:background="@drawable/bg_play"
+        android:contentDescription="@string/video"
+        android:padding="10dp"
+        android:src="@drawable/ic_play"
+        android:visibility="gone"
+        app:tint="#FFFFFF" />
 </com.google.android.material.card.MaterialCardView>

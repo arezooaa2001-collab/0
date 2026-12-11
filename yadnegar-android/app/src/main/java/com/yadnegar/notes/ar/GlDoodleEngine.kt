@@ -3,6 +3,8 @@ package com.yadnegar.notes.ar
 import android.app.Activity
 import android.graphics.Bitmap
 import android.graphics.Color
+import android.opengl.EGL14
+import android.opengl.EGLExt
 import android.opengl.GLES20
 import android.opengl.GLSurfaceView
 import android.opengl.Matrix
@@ -14,13 +16,15 @@ import android.util.Log
 import android.view.MotionEvent
 import android.view.Surface
 import android.view.View
-import com.google.ar.core.Anchor
-import com.google.ar.core.TrackingState
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.util.concurrent.ConcurrentLinkedQueue
+import java.util.concurrent.Executors
+import javax.microedition.khronos.egl.EGL10
 import javax.microedition.khronos.egl.EGLConfig
+import javax.microedition.khronos.egl.EGLDisplay
 import javax.microedition.khronos.opengles.GL10
+import kotlin.math.abs
 import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.sqrt
@@ -33,23 +37,30 @@ import kotlin.math.sqrt
  * - A line starts at the depth of whatever is under the finger: an existing line, a real
  *   surface (full mode) or the last used distance.
  * - Two fingers turn the whole drawing (drag) and make it bigger or smaller (pinch).
+ * - A line that ends where it started (a circle, a heart…) becomes a filled 3D shape.
  *
- * Subclasses supply the camera picture and the camera pose for every frame.
+ * Subclasses supply the camera picture and the camera pose for every frame. The same frame can
+ * also be drawn into a video encoder (AR video recording).
  */
-abstract class GlDoodleEngine(protected val activity: Activity) : DoodleEngine, GLSurfaceView.Renderer {
+abstract class GlDoodleEngine(
+    protected val activity: Activity,
+    final override val front: Boolean = false,
+) : DoodleEngine, GLSurfaceView.Renderer {
 
     protected val glView: GLSurfaceView = GLSurfaceView(activity).apply {
         preserveEGLContextOnPause = true
         setEGLContextClientVersion(2)
-        setEGLConfigChooser(8, 8, 8, 8, 16, 0)
+        setEGLConfigChooser(RecordableConfigChooser())
         setRenderer(this@GlDoodleEngine)
         renderMode = GLSurfaceView.RENDERMODE_CONTINUOUSLY
     }
     override val view: View get() = glView
 
     @Volatile override var color: Int = Color.WHITE
-    @Volatile override var style: DoodleStyle = DoodleStyle.NEON
-    @Volatile override var size: Float = 0.35f
+    @Volatile override var style: DoodleStyle = DoodleStyle.NORMAL
+    @Volatile override var size: Float = 0.45f
+    @Volatile override var fill: Boolean = true
+    @Volatile override var zoom: Float = 1f
     override var onHint: ((Int) -> Unit)? = null
     override var onFirstStroke: (() -> Unit)? = null
 
@@ -74,18 +85,27 @@ abstract class GlDoodleEngine(protected val activity: Activity) : DoodleEngine, 
     /** GL context is (re)created. */
     protected abstract fun onGlCreated()
     protected abstract fun onGlSized(width: Int, height: Int)
-    /** Updates and draws the camera picture and fills [viewM] / [projM]. False while the pose is unknown. */
+    /** Updates the camera picture and fills [viewM] / [projM]. False while the pose is unknown. */
     protected abstract fun beginFrame(): Boolean
+    /** Draws the camera picture (cropped by [digitalZoom]) over the whole viewport. */
+    protected abstract fun drawBackground()
     /** Direction towards the main light, in world space (unit length). */
     protected abstract fun keyLight(out: FloatArray)
     /** Distance in front of the camera of a real surface under (x, y), if known. */
     protected open fun surfaceDepth(x: Float, y: Float): Float? = null
-    /** Anchor that keeps a line glued to the room (full mode only). */
-    protected open fun newAnchor(x: Float, y: Float, z: Float): Anchor? = null
+    /** What keeps a new line at world point (x, y, z) in place: a room anchor or a face (ARCore only). */
+    protected open fun newPin(x: Float, y: Float, z: Float): Pin? = null
+    /** Zoom the camera itself delivers right now (lens / sensor crop); the rest is done by cropping. */
+    protected open fun cameraZoom(): Float = 1f
+    /** The shown zoom changed (GL thread), so the camera can follow. */
+    protected open fun onZoom(z: Float) {}
 
     // ---------- GL thread state ----------
     private val tubes = TubeRenderer()
     private val strokes = ArrayList<Stroke3D>()
+    private val solids = ArrayList<Solid3D>()
+    /** Filled shapes are built here, away from the drawing. */
+    private val solidWorker = Executors.newSingleThreadExecutor()
     private var active: Stroke3D? = null
     private var groups = 0
     private var fingerDown = false
@@ -98,6 +118,21 @@ abstract class GlDoodleEngine(protected val activity: Activity) : DoodleEngine, 
     /** Two-finger turn / zoom applied to the whole drawing. */
     private val global = FloatArray(16).also { Matrix.setIdentityM(it, 0) }
     private var globalScale = 1f
+
+    /** Zoom shown right now; glides towards [zoom]. */
+    private var shownZoom = 1f
+    /** Part of the zoom done by cropping the camera picture. */
+    protected var digitalZoom = 1f
+        private set
+    /** The picture is a mirror image (front camera): left and right are swapped. */
+    private var mirrored = false
+
+    // video recording (GL thread)
+    private var recDisplay: android.opengl.EGLDisplay? = null
+    private var recSurface: android.opengl.EGLSurface? = null
+    private var recW = 0
+    private var recH = 0
+    private var lastRecFrame = 0L
 
     private val vp = FloatArray(16)
     private val invVp = FloatArray(16)
@@ -121,6 +156,18 @@ abstract class GlDoodleEngine(protected val activity: Activity) : DoodleEngine, 
 
     /** Number of lines (for tests). */
     @Volatile var lineCount = 0
+        private set
+
+    /** Number of filled shapes (for tests). */
+    @Volatile var solidCount = 0
+        private set
+
+    /** Vertical focal scale of the projection, zoom included (for tests). */
+    @Volatile var projScaleY = 0f
+        private set
+
+    /** The drawing is shown mirrored (for tests). */
+    @Volatile var isMirrored = false
         private set
 
     // ================= UI thread =================
@@ -194,20 +241,27 @@ abstract class GlDoodleEngine(protected val activity: Activity) : DoodleEngine, 
 
     override fun undo() = glView.queueEvent {
         endStroke()
-        val last = strokes.lastOrNull() ?: return@queueEvent
-        removeGroup(last.group)
+        val last = maxOf(strokes.maxOfOrNull { it.group } ?: 0, solids.maxOfOrNull { it.group } ?: 0)
+        if (last > 0) removeGroup(last)
     }
 
     override fun clear() = glView.queueEvent {
         endStroke()
+        val pins = HashSet<Pin>()
         strokes.forEach {
             tubes.release(it)
-            it.releaseAnchor()
+            it.pin?.let(pins::add)
         }
+        solids.forEach {
+            tubes.release(it)
+            it.pin?.let(pins::add)
+        }
+        pins.forEach { it.release() }
         strokes.clear()
+        solids.clear()
         Matrix.setIdentityM(global, 0)
         globalScale = 1f
-        lineCount = 0
+        countLines()
     }
 
     override fun capture(callback: (Bitmap?) -> Unit) {
@@ -223,6 +277,11 @@ abstract class GlDoodleEngine(protected val activity: Activity) : DoodleEngine, 
             it.vbo = 0
             it.dirty = true
         }
+        solids.forEach {
+            it.vbo = 0
+            it.ibo = 0
+        }
+        recSurface = null
         onGlCreated()
     }
 
@@ -237,13 +296,32 @@ abstract class GlDoodleEngine(protected val activity: Activity) : DoodleEngine, 
     override fun onDrawFrame(gl: GL10?) {
         val started = SystemClock.uptimeMillis()
         frames++
+        updateZoom()
         GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT or GLES20.GL_DEPTH_BUFFER_BIT)
         val ok = try {
             beginFrame()
         } catch (_: Exception) {
             false
         }
+        try {
+            drawBackground()
+        } catch (e: Exception) {
+            Log.w(TAG, "background", e)
+        }
         if (ok) {
+            // zoom by cropping: the lines grow exactly like the camera picture
+            val dz = digitalZoom
+            if (dz != 1f) for (c in 0..3) {
+                projM[c * 4] *= dz
+                projM[c * 4 + 1] *= dz
+            }
+            projScaleY = projM[5]
+            // a mirror image (selfie camera) turns every triangle the other way round
+            val det = viewM[0] * (viewM[5] * viewM[10] - viewM[6] * viewM[9]) -
+                viewM[4] * (viewM[1] * viewM[10] - viewM[2] * viewM[9]) +
+                viewM[8] * (viewM[1] * viewM[6] - viewM[2] * viewM[5])
+            mirrored = det * projM[0] * projM[5] < 0f
+            isMirrored = mirrored
             Matrix.multiplyMM(vp, 0, projM, 0, viewM, 0)
             Matrix.invertM(invVp, 0, vp, 0)
             Matrix.invertM(invView, 0, viewM, 0)
@@ -254,8 +332,7 @@ abstract class GlDoodleEngine(protected val activity: Activity) : DoodleEngine, 
             // the finger rests but the phone moves: keep drawing, this is how lines get depth
             if (fingerDown) extend(fingerX, fingerY)
             keyLight(key)
-            val minK = MIN_DIAMETER_DP / 2f * pxPerDp() / focalPx()
-            tubes.draw(strokes, global, globalScale, viewM, projM, camPos, key, worldUp, minK)
+            drawLines()
         } else {
             // position unknown (e.g. tracking lost): finish the current line
             events.clear()
@@ -267,8 +344,110 @@ abstract class GlDoodleEngine(protected val activity: Activity) : DoodleEngine, 
             val bmp = readPixels()
             main.post { cb(bmp) }
         }
+        record(ok)
         val took = SystemClock.uptimeMillis() - started
         if (took > 1000) Log.w(TAG, "slow frame: $took ms, ${strokes.size} pieces")
+    }
+
+    private fun drawLines() {
+        val minK = MIN_DIAMETER_DP / 2f * pxPerDp() / focalPx()
+        tubes.draw(strokes, solids, global, globalScale, viewM, projM, camPos, key, worldUp, minK, mirrored)
+    }
+
+    /** Glides the shown zoom to the wanted one, like a camera lens. */
+    private fun updateZoom() {
+        val target = zoom
+        if (shownZoom != target) {
+            shownZoom += (target - shownZoom) * 0.2f
+            if (abs(target - shownZoom) < 0.004f) shownZoom = target
+            onZoom(shownZoom)
+        }
+        digitalZoom = max(1f, shownZoom / max(cameraZoom(), 1f))
+    }
+
+    /** Zoom shown right now (for tests). */
+    val currentZoom: Float get() = shownZoom
+
+    // ---------- video ----------
+
+    override fun startRecording(surface: Surface, width: Int, height: Int, done: (Boolean) -> Unit) {
+        glView.queueEvent {
+            val ok = try {
+                openRecorderSurface(surface, width, height)
+            } catch (e: Exception) {
+                Log.w(TAG, "video surface", e)
+                false
+            }
+            main.post { done(ok) }
+        }
+    }
+
+    override fun stopRecording(done: () -> Unit) {
+        glView.queueEvent {
+            closeRecorderSurface()
+            main.post(done)
+        }
+    }
+
+    /** A window surface on the encoder's input, sharing this GL context. */
+    private fun openRecorderSurface(surface: Surface, w: Int, h: Int): Boolean {
+        closeRecorderSurface()
+        val display = EGL14.eglGetCurrentDisplay()
+        val context = EGL14.eglGetCurrentContext()
+        if (display == EGL14.EGL_NO_DISPLAY || context == EGL14.EGL_NO_CONTEXT) return false
+        val id = IntArray(1)
+        EGL14.eglQueryContext(display, context, EGL14.EGL_CONFIG_ID, id, 0)
+        val configs = arrayOfNulls<android.opengl.EGLConfig>(1)
+        val num = IntArray(1)
+        val attrs = intArrayOf(EGL14.EGL_CONFIG_ID, id[0], EGL14.EGL_NONE)
+        if (!EGL14.eglChooseConfig(display, attrs, 0, configs, 0, 1, num, 0) || num[0] == 0) return false
+        val es = EGL14.eglCreateWindowSurface(display, configs[0], surface, intArrayOf(EGL14.EGL_NONE), 0)
+        if (es == null || es == EGL14.EGL_NO_SURFACE) return false
+        recDisplay = display
+        recSurface = es
+        recW = w
+        recH = h
+        lastRecFrame = 0L
+        return true
+    }
+
+    private fun closeRecorderSurface() {
+        val es = recSurface ?: return
+        recSurface = null
+        try {
+            EGL14.eglDestroySurface(recDisplay, es)
+        } catch (_: Exception) {
+        }
+    }
+
+    /** Draws this frame again into the video (about 30 times a second). */
+    private fun record(ok: Boolean) {
+        val es = recSurface ?: return
+        val now = System.nanoTime()
+        if (now - lastRecFrame < 30_000_000L) return
+        lastRecFrame = now
+        val display = recDisplay
+        val context = EGL14.eglGetCurrentContext()
+        val draw = EGL14.eglGetCurrentSurface(EGL14.EGL_DRAW)
+        val read = EGL14.eglGetCurrentSurface(EGL14.EGL_READ)
+        if (!EGL14.eglMakeCurrent(display, es, es, context)) {
+            Log.w(TAG, "video surface lost: ${EGL14.eglGetError()}")
+            closeRecorderSurface()
+            return
+        }
+        try {
+            GLES20.glViewport(0, 0, recW, recH)
+            GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT or GLES20.GL_DEPTH_BUFFER_BIT)
+            drawBackground()
+            if (ok) drawLines()
+            EGLExt.eglPresentationTimeANDROID(display, es, now)
+            EGL14.eglSwapBuffers(display, es)
+        } catch (e: Exception) {
+            Log.w(TAG, "video frame", e)
+        } finally {
+            EGL14.eglMakeCurrent(display, draw, read, context)
+            GLES20.glViewport(0, 0, viewW, viewH)
+        }
     }
 
     private fun handleEvents() {
@@ -312,12 +491,12 @@ abstract class GlDoodleEngine(protected val activity: Activity) : DoodleEngine, 
 
         val world = pointAt(x, y, depth)
         val p = toDrawing(world)
-        val anchor = try {
-            newAnchor(p[0], p[1], p[2])
+        val pin = try {
+            newPin(p[0], p[1], p[2])
         } catch (_: Exception) {
             null
         }
-        val s = Stroke3D(++groups, anchor, color, style, radius / globalScale)
+        val s = Stroke3D(++groups, pin, color, style, radius / globalScale)
         strokes.add(s)
         active = s
         countLines()
@@ -328,6 +507,7 @@ abstract class GlDoodleEngine(protected val activity: Activity) : DoodleEngine, 
         val s = active
         fingerDown = false
         active = null
+        if (s != null && fill) fillGroup(s.group)
         if (s != null && !firstStrokeDone) {
             firstStrokeDone = true
             main.post { onFirstStroke?.invoke() }
@@ -337,13 +517,13 @@ abstract class GlDoodleEngine(protected val activity: Activity) : DoodleEngine, 
     private fun extend(x: Float, y: Float) {
         var s = active ?: return
         val world = pointAt(x, y, activeDepth)
-        val local = toStroke(s, world)
+        val local = toPin(s.pin, world)
         val step = s.radius * 0.45f
         if (!s.extendTo(local[0], local[1], local[2], max(step, MIN_STEP / globalScale), s.radius * 0.9f)) return
         if (s.isFull) {
             // long line: continue in a new piece that starts where this one ends
             val n = s.count - 1
-            val next = Stroke3D(s.group, s.anchor, s.color, s.style, s.radius, s.length)
+            val next = Stroke3D(s.group, s.pin, s.color, s.style, s.radius, s.length)
             next.add(s.x(n), s.y(n), s.z(n))
             strokes.add(next)
             active = next
@@ -351,25 +531,81 @@ abstract class GlDoodleEngine(protected val activity: Activity) : DoodleEngine, 
         }
     }
 
+    /**
+     * A line that ends near its start becomes a filled 3D shape. The shape is built on a worker
+     * thread; until it is ready the line shows as a tube.
+     */
+    private fun fillGroup(group: Int) {
+        val pieces = strokes.filter { it.group == group }
+        if (pieces.isEmpty()) return
+        var n = 0
+        for (p in pieces) n += p.count
+        if (n < 8) return
+        val pts = FloatArray(n * 3)
+        var k = 0
+        pieces.forEachIndexed { i, p ->
+            // later pieces start with the last point of the one before
+            for (j in (if (i == 0) 0 else 1) until p.count) {
+                pts[k++] = p.x(j)
+                pts[k++] = p.y(j)
+                pts[k++] = p.z(j)
+            }
+        }
+        val first = pieces[0]
+        if (!modelOf(first.pin, tmpB)) return
+        Matrix.invertM(tmpA, 0, tmpB, 0)
+        val eye = transform(tmpA, camPos)
+        val count = k / 3
+        if (solidWorker.isShutdown) return
+        solidWorker.execute {
+            val mesh = try {
+                SolidMesh.build(pts, count, eye, first.radius, first.color, first.style)
+            } catch (e: Throwable) {
+                Log.w(TAG, "solid", e)
+                null
+            } ?: return@execute
+            glView.queueEvent {
+                // undone or cleared in the meantime
+                if (strokes.none { it.group == group }) return@queueEvent
+                strokes.removeAll { s ->
+                    (s.group == group).also { if (it) tubes.release(s) }
+                }
+                if (active?.group == group) active = null
+                solids.add(Solid3D(group, first.pin, first.style, mesh))
+                countLines()
+            }
+        }
+    }
+
     private fun removeGroup(group: Int) {
+        var pin: Pin? = null
         val it = strokes.iterator()
-        var anchorReleased = false
         while (it.hasNext()) {
             val s = it.next()
             if (s.group != group) continue
             tubes.release(s)
-            if (!anchorReleased) {
-                s.releaseAnchor()
-                anchorReleased = true
-            }
+            pin = pin ?: s.pin
             it.remove()
         }
+        val si = solids.iterator()
+        while (si.hasNext()) {
+            val s = si.next()
+            if (s.group != group) continue
+            tubes.release(s)
+            pin = pin ?: s.pin
+            si.remove()
+        }
+        pin?.release()
         if (active?.group == group) active = null
         countLines()
     }
 
     private fun countLines() {
-        lineCount = strokes.map { it.group }.distinct().size
+        val groups = HashSet<Int>()
+        strokes.forEach { groups.add(it.group) }
+        solids.forEach { groups.add(it.group) }
+        lineCount = groups.size
+        solidCount = solids.size
     }
 
     // ---------- geometry ----------
@@ -407,21 +643,22 @@ abstract class GlDoodleEngine(protected val activity: Activity) : DoodleEngine, 
         return transform(tmpA, world)
     }
 
-    /** World point -> coordinates of stroke [s] (its anchor, under the two-finger transform). */
-    private fun toStroke(s: Stroke3D, world: FloatArray): FloatArray {
-        strokeModel(s, tmpB)
+    /** World point -> coordinates of a line on [pin] (under the two-finger transform). */
+    private fun toPin(pin: Pin?, world: FloatArray): FloatArray {
+        modelOf(pin, tmpB)
         Matrix.invertM(tmpA, 0, tmpB, 0)
         return transform(tmpA, world)
     }
 
-    private fun strokeModel(s: Stroke3D, out: FloatArray) {
-        val anchor = s.anchor
-        if (anchor != null) {
-            anchor.pose.toMatrix(tmpC, 0)
+    /** Line coordinates -> world, for lines on [pin]; false while the pin is lost. */
+    private fun modelOf(pin: Pin?, out: FloatArray): Boolean {
+        if (pin != null) {
+            pin.matrix(tmpC)
             Matrix.multiplyMM(out, 0, global, 0, tmpC, 0)
-        } else {
-            System.arraycopy(global, 0, out, 0, 16)
+            return pin.tracking
         }
+        System.arraycopy(global, 0, out, 0, 16)
+        return true
     }
 
     private fun transform(m: FloatArray, p: FloatArray): FloatArray {
@@ -442,34 +679,37 @@ abstract class GlDoodleEngine(protected val activity: Activity) : DoodleEngine, 
         val limit = NEAR_LINE_DP * pxPerDp()
         var best = limit * limit
         var depth: Float? = null
-        for (s in strokes) {
-            if (s.anchor != null && s.anchor.trackingState != TrackingState.TRACKING) continue
-            strokeModel(s, tmpB)
-            Matrix.multiplyMM(tmpA, 0, vp, 0, tmpB, 0)
-            val m = tmpA
-            for (i in 0 until s.count) {
-                val px = s.x(i)
-                val py = s.y(i)
-                val pz = s.z(i)
-                val cw = m[3] * px + m[7] * py + m[11] * pz + m[15]
-                if (cw < 0.05f) continue
-                val cx = m[0] * px + m[4] * py + m[8] * pz + m[12]
-                val cy = m[1] * px + m[5] * py + m[9] * pz + m[13]
-                val sx = (cx / cw * 0.5f + 0.5f) * viewW
-                val sy = (0.5f - cy / cw * 0.5f) * viewH
-                val d = (sx - x) * (sx - x) + (sy - y) * (sy - y)
-                if (d < best) {
-                    best = d
-                    depth = cw
-                }
+        fun check(m: FloatArray, px: Float, py: Float, pz: Float) {
+            val cw = m[3] * px + m[7] * py + m[11] * pz + m[15]
+            if (cw < 0.05f) return
+            val cx = m[0] * px + m[4] * py + m[8] * pz + m[12]
+            val cy = m[1] * px + m[5] * py + m[9] * pz + m[13]
+            val sx = (cx / cw * 0.5f + 0.5f) * viewW
+            val sy = (0.5f - cy / cw * 0.5f) * viewH
+            val d = (sx - x) * (sx - x) + (sy - y) * (sy - y)
+            if (d < best) {
+                best = d
+                depth = cw
             }
+        }
+        for (s in strokes) {
+            if (!modelOf(s.pin, tmpB)) continue
+            Matrix.multiplyMM(tmpA, 0, vp, 0, tmpB, 0)
+            for (i in 0 until s.count) check(tmpA, s.x(i), s.y(i), s.z(i))
+        }
+        for (s in solids) {
+            if (!modelOf(s.pin, tmpB)) continue
+            Matrix.multiplyMM(tmpA, 0, vp, 0, tmpB, 0)
+            for (i in 0 until s.count step 3) check(tmpA, s.x(i), s.y(i), s.z(i))
         }
         return depth
     }
 
     /** Turns the drawing around its centre (drag) and scales it (pinch). */
-    private fun turnAndZoom(dx: Float, dy: Float, ratio: Float) {
-        if (strokes.isEmpty()) return
+    private fun turnAndZoom(dxIn: Float, dy: Float, ratio: Float) {
+        if (strokes.isEmpty() && solids.isEmpty()) return
+        // in a mirror image, dragging right turns the drawing the way it looks
+        val dx = if (mirrored) -dxIn else dxIn
         // centre of the whole drawing, in world space
         var cx = 0f
         var cy = 0f
@@ -477,12 +717,20 @@ abstract class GlDoodleEngine(protected val activity: Activity) : DoodleEngine, 
         var n = 0
         for (s in strokes) {
             if (s.count == 0) continue
-            strokeModel(s, tmpB)
+            modelOf(s.pin, tmpB)
             val c = transform(tmpB, floatArrayOf(s.sum[0] / s.count, s.sum[1] / s.count, s.sum[2] / s.count))
             cx += c[0] * s.count
             cy += c[1] * s.count
             cz += c[2] * s.count
             n += s.count
+        }
+        for (s in solids) {
+            modelOf(s.pin, tmpB)
+            val c = transform(tmpB, s.center)
+            cx += c[0] * SOLID_WEIGHT
+            cy += c[1] * SOLID_WEIGHT
+            cz += c[2] * SOLID_WEIGHT
+            n += SOLID_WEIGHT
         }
         if (n == 0) return
         cx /= n; cy /= n; cz /= n
@@ -533,6 +781,10 @@ abstract class GlDoodleEngine(protected val activity: Activity) : DoodleEngine, 
         null
     }
 
+    override fun destroy() {
+        solidWorker.shutdownNow()
+    }
+
     protected fun displayRotation(): Int {
         val r = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) activity.display?.rotation
         else @Suppress("DEPRECATION") activity.windowManager.defaultDisplay.rotation
@@ -555,6 +807,8 @@ abstract class GlDoodleEngine(protected val activity: Activity) : DoodleEngine, 
         const val MIN_DIAMETER_DP = 4f
         const val MIN_SCALE = 0.2f
         const val MAX_SCALE = 6f
+        /** How much a filled shape counts, against line points, for the centre of the drawing. */
+        const val SOLID_WEIGHT = 60
 
         fun normalize(v: FloatArray) {
             val l = sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2])
@@ -562,5 +816,39 @@ abstract class GlDoodleEngine(protected val activity: Activity) : DoodleEngine, 
                 v[0] /= l; v[1] /= l; v[2] /= l
             }
         }
+    }
+}
+
+/**
+ * Like GLSurfaceView's default (8-8-8-8 colour, 16-bit depth), but asks for a config that can
+ * also draw into a video encoder (EGL_RECORDABLE_ANDROID) when the phone has one.
+ */
+private class RecordableConfigChooser : GLSurfaceView.EGLConfigChooser {
+    override fun chooseConfig(egl: EGL10, display: EGLDisplay): EGLConfig {
+        val base = intArrayOf(
+            EGL10.EGL_RED_SIZE, 8, EGL10.EGL_GREEN_SIZE, 8, EGL10.EGL_BLUE_SIZE, 8, EGL10.EGL_ALPHA_SIZE, 8,
+            EGL10.EGL_DEPTH_SIZE, 16, EGL10.EGL_RENDERABLE_TYPE, EGL_OPENGL_ES2_BIT,
+        )
+        for (recordable in booleanArrayOf(true, false)) {
+            val attrs = base + (if (recordable) intArrayOf(EGL_RECORDABLE_ANDROID, 1) else IntArray(0)) + EGL10.EGL_NONE
+            val num = IntArray(1)
+            if (!egl.eglChooseConfig(display, attrs, null, 0, num) || num[0] == 0) continue
+            val configs = arrayOfNulls<EGLConfig>(num[0])
+            if (!egl.eglChooseConfig(display, attrs, configs, num[0], num)) continue
+            val v = IntArray(1)
+            fun attr(c: EGLConfig, a: Int) = if (egl.eglGetConfigAttrib(display, c, a, v)) v[0] else 0
+            val exact = configs.filterNotNull().firstOrNull {
+                attr(it, EGL10.EGL_RED_SIZE) == 8 && attr(it, EGL10.EGL_GREEN_SIZE) == 8 &&
+                    attr(it, EGL10.EGL_BLUE_SIZE) == 8 && attr(it, EGL10.EGL_ALPHA_SIZE) == 8 &&
+                    attr(it, EGL10.EGL_DEPTH_SIZE) >= 16
+            }
+            (exact ?: configs.firstOrNull())?.let { return it }
+        }
+        throw IllegalArgumentException("no EGL config")
+    }
+
+    private companion object {
+        const val EGL_OPENGL_ES2_BIT = 4
+        const val EGL_RECORDABLE_ANDROID = 0x3142
     }
 }

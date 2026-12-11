@@ -4,12 +4,16 @@
 
     <!-- Camera is only needed for the AR section; the user is asked when they open it. -->
     <uses-permission android:name="android.permission.CAMERA" />
+    <!-- optional: sound in AR videos (asked the first time a video is recorded) -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <!-- only for "save to gallery" on Android 9 and older -->
     <uses-permission
         android:name="android.permission.WRITE_EXTERNAL_STORAGE"
         android:maxSdkVersion="28" />
 
     <uses-feature android:name="android.hardware.camera" android:required="false" />
+    <uses-feature android:name="android.hardware.camera.front" android:required="false" />
+    <uses-feature android:name="android.hardware.microphone" android:required="false" />
     <uses-feature android:name="android.hardware.camera.ar" android:required="false" />
     <uses-feature android:glEsVersion="0x00020000" android:required="true" />
 

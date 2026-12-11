@@ -31,6 +31,17 @@ object Fa {
 
     fun num(n: Number): String = numbers.get()!!.format(n)
 
+    /** Persian digits in any text ("1.5" -> "۱٫۵", "02:07" -> "۰۲:۰۷"). */
+    fun digits(text: String): String = buildString(text.length) {
+        for (c in text) append(
+            when (c) {
+                in '0'..'9' -> '۰' + (c - '0')
+                '.' -> '٫'
+                else -> c
+            },
+        )
+    }
+
     fun dateForFile(ms: Long): String =
         SimpleDateFormat("yyyy-MM-dd", ULocale("en_US@calendar=persian")).format(Date(ms))
 }

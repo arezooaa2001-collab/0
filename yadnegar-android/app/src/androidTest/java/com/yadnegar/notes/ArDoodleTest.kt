@@ -16,11 +16,14 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.yadnegar.notes.ar.ArActivity
 import com.yadnegar.notes.ar.DoodleStyle
 import com.yadnegar.notes.ar.SensorEngine
+import com.yadnegar.notes.ar.SolidMesh
 import com.yadnegar.notes.ar.Stroke3D
 import com.yadnegar.notes.data.NoteRepository
 import com.yadnegar.notes.data.Writer
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -35,8 +38,9 @@ import kotlin.math.sin
 import kotlin.math.sqrt
 
 /**
- * The AR lines are solid 3D tubes: checks the tube geometry, then draws on the AR screen
- * (simple mode on the emulator) and looks at the drawing from the front and from the side.
+ * Everything drawn in AR is 3D: checks the tube and filled-shape geometry, then draws on the AR
+ * screen (simple mode on the emulator) and looks at the drawing from the front and from the side,
+ * zooms, records a video and draws with the selfie camera.
  * Pictures go to Android/data/com.yadnegar.notes/files/shots3d.
  */
 @RunWith(AndroidJUnit4::class)
@@ -131,6 +135,78 @@ class ArDoodleTest {
                 assertTrue("triangle $ring/$k faces inwards", dot > 0f)
             }
         }
+    }
+
+    @Test
+    fun closedLine_becomesPuffed3dSolid_openLineDoesNot() {
+        // a circle of 10 cm, 1 m in front of a camera at the origin looking along -z
+        val n = 80
+        val pts = FloatArray(n * 3)
+        for (i in 0 until n) {
+            val a = i * 2 * Math.PI / (n - 1)
+            pts[i * 3] = (0.1 * cos(a)).toFloat()
+            pts[i * 3 + 1] = (0.1 * sin(a)).toFloat()
+            pts[i * 3 + 2] = -1f
+        }
+        val eye = floatArrayOf(0f, 0f, 0f)
+        val m = SolidMesh.build(pts, n, eye, 0.005f, Color.RED, DoodleStyle.NORMAL)
+        assertNotNull("circle -> solid", m)
+        val mesh = m!!
+        val f = Stroke3D.FLOATS
+        val count = mesh.verts.size / f
+        // it faces the camera and is as thick as a real object (not a flat disc)
+        assertEquals(1f, mesh.normal[2], 1e-3f)
+        var lo = 1f
+        var hi = -1f
+        for (i in 0 until count) {
+            val z = mesh.verts[i * f + 2] - mesh.center[2]
+            lo = minOf(lo, z)
+            hi = maxOf(hi, z)
+            // unit normals
+            val nx = mesh.verts[i * f + 3]
+            val ny = mesh.verts[i * f + 4]
+            val nz = mesh.verts[i * f + 5]
+            assertEquals(1f, sqrt(nx * nx + ny * ny + nz * nz), 1e-3f)
+        }
+        assertTrue("thickness ${hi - lo}", hi - lo > 0.1f)
+        assertTrue("front and back", hi > 0.04f && lo < -0.04f)
+        // every triangle faces outwards, away from the middle of the shape
+        var outward = 0
+        val tris = mesh.idx.size / 3
+        for (t in 0 until tris) {
+            val ia = (mesh.idx[t * 3].toInt() and 0xFFFF) * f
+            val ib = (mesh.idx[t * 3 + 1].toInt() and 0xFFFF) * f
+            val ic = (mesh.idx[t * 3 + 2].toInt() and 0xFFFF) * f
+            val v = mesh.verts
+            val ux = v[ib] - v[ia]; val uy = v[ib + 1] - v[ia + 1]; val uz = v[ib + 2] - v[ia + 2]
+            val wx = v[ic] - v[ia]; val wy = v[ic + 1] - v[ia + 1]; val wz = v[ic + 2] - v[ia + 2]
+            val nx = uy * wz - uz * wy
+            val ny = uz * wx - ux * wz
+            val nz = ux * wy - uy * wx
+            val cx = (v[ia] + v[ib] + v[ic]) / 3 - mesh.center[0]
+            val cy = (v[ia + 1] + v[ib + 1] + v[ic + 1]) / 3 - mesh.center[1]
+            val cz = (v[ia + 2] + v[ib + 2] + v[ic + 2]) / 3 - mesh.center[2]
+            if (nx * cx + ny * cy + nz * cz > 0f) outward++
+        }
+        assertTrue("outward $outward of $tris", outward > tris * 0.97f)
+
+        // an open wave stays a line
+        val wave = FloatArray(n * 3)
+        for (i in 0 until n) {
+            wave[i * 3] = -0.2f + 0.4f * i / n
+            wave[i * 3 + 1] = 0.05f * sin(i * 0.3f)
+            wave[i * 3 + 2] = -1f
+        }
+        assertNull("open line", SolidMesh.build(wave, n, eye, 0.005f, Color.RED, DoodleStyle.NORMAL))
+        // a line drawn out and back again has no inside
+        val back = FloatArray(n * 3)
+        for (i in 0 until n) {
+            val t = if (i < n / 2) i / (n / 2f) else (n - 1 - i) / (n / 2f)
+            back[i * 3] = 0.2f * t
+            back[i * 3 + 1] = 0.002f * (i % 2)
+            back[i * 3 + 2] = -1f
+        }
+        assertNull("out and back", SolidMesh.build(back, n, eye, 0.005f, Color.RED, DoodleStyle.NORMAL))
     }
 
     private fun pos(m: FloatArray, o: Int, r: Float) =
@@ -285,6 +361,30 @@ class ArDoodleTest {
         return hit.toFloat() / n
     }
 
+    private fun waitUntil(what: String, ms: Long = 60_000, ok: () -> Boolean) {
+        val end = SystemClock.uptimeMillis() + ms
+        while (!ok() && SystemClock.uptimeMillis() < end) Thread.sleep(100)
+        assertTrue(what, ok())
+    }
+
+    /** Opens the AR screen in simple mode and waits for the camera picture. */
+    private fun openAr(noteId: String): Pair<ArActivity, SensorEngine> {
+        val ui = InstrumentationRegistry.getInstrumentation().uiAutomation
+        ui.grantRuntimePermission(ctx.packageName, Manifest.permission.CAMERA)
+        ui.grantRuntimePermission(ctx.packageName, Manifest.permission.RECORD_AUDIO)
+        val a = startAr(Intent(ctx, ArActivity::class.java).putExtra(ArActivity.EXTRA_NOTE_ID, noteId))
+        var e: SensorEngine? = null
+        waitUntil("simple AR engine") {
+            e = a.engineForTest as? SensorEngine
+            e != null
+        }
+        val engine = e!!
+        engine.fixedRotation = pose(0f)
+        waitUntil("camera picture", 120_000) { engine.cameraLive }
+        Thread.sleep(2000)
+        return a to engine
+    }
+
     private fun waitLines(e: SensorEngine, n: Int) {
         val end = SystemClock.uptimeMillis() + 60_000
         while (e.lineCount < n && SystemClock.uptimeMillis() < end) Thread.sleep(100)
@@ -308,6 +408,8 @@ class ArDoodleTest {
         }
         assertNotNull(e)
         val engine = e!!
+        assertEquals(DoodleStyle.NORMAL, engine.style)
+        assertTrue(engine.fill)
         engine.fixedRotation = pose(0f)
         // the emulator's camera takes a while to start
         val camEnd = SystemClock.uptimeMillis() + 120_000
@@ -330,6 +432,8 @@ class ArDoodleTest {
         engine.color = 0xFFFF3D3D.toInt()
         drag(touch, circle(w * 0.36f, h * 0.36f, w * 0.18f))
         waitLines(engine, 1)
+        // the closed circle becomes a filled 3D shape
+        waitUntil("circle filled") { engine.solidCount == 1 }
 
         engine.style = DoodleStyle.NEON
         engine.color = 0xFF00E5FF.toInt()
@@ -396,5 +500,130 @@ class ArDoodleTest {
         // the lines are thick enough to see, and still visible when seen from the side
         assertTrue("front coverage $frontCover", frontCover > 0.04f)
         assertTrue("side coverage $sideCover vs $frontCover", sideCover > frontCover * 0.25f)
+    }
+
+    @Test
+    fun arZoom_upTo5x_scalesCameraAndDrawingTogether() {
+        val note = repo.create("AR زوم")
+        val (a, engine) = openAr(note.id)
+        val touch = a.findViewById<View>(R.id.touchLayer)
+        val w = touch.width.toFloat()
+        val h = touch.height.toFloat()
+        drag(touch, wave(w * 0.2f, h * 0.45f, w * 0.6f, h * 0.04f))
+        waitLines(engine, 1)
+        val row = a.findViewById<android.widget.LinearLayout>(R.id.zoomRow)
+        assertEquals(4, row.childCount) // 1x 2x 3x 5x
+        val f1 = engine.projScaleY
+        onMain { row.getChildAt(3).performClick() }
+        waitUntil("zoom 5x", 30_000) { engine.currentZoom == 5f }
+        Thread.sleep(1500)
+        val f5 = engine.projScaleY
+        assertEquals(5f, f5 / f1, 0.05f)
+        val zoomed = grab(engine)
+        // drawing while zoomed: the line is as thick on screen as the pen shows
+        drag(touch, wave(w * 0.25f, h * 0.35f, w * 0.5f, h * 0.03f))
+        waitLines(engine, 2)
+        onMain { row.getChildAt(0).performClick() }
+        waitUntil("back to 1x", 30_000) { engine.currentZoom == 1f }
+        Thread.sleep(1500)
+        val back = grab(engine)
+        onMain { a.finish() }
+        Thread.sleep(2000)
+        save(zoomed, "ar3d_6_zoom5x")
+        save(back, "ar3d_7_zoom1x")
+    }
+
+    @Test
+    fun arVideo_isRecordedIntoTheNote() {
+        val note = repo.create("AR ویدیو")
+        val (a, engine) = openAr(note.id)
+        val touch = a.findViewById<View>(R.id.touchLayer)
+        val w = touch.width.toFloat()
+        val h = touch.height.toFloat()
+        onMain { a.findViewById<View>(R.id.modeVideo).performClick() }
+        onMain { a.findViewById<View>(R.id.shutter).performClick() }
+        waitUntil("recording", 30_000) { a.findViewById<View>(R.id.recChip).visibility == View.VISIBLE }
+        engine.color = 0xFF00E5FF.toInt()
+        drag(touch, circle(w * 0.5f, h * 0.4f, w * 0.2f))
+        waitLines(engine, 1)
+        for (i in 1..12) {
+            engine.fixedRotation = pose(-i * 1f, i * 0.4f)
+            Thread.sleep(250)
+        }
+        Thread.sleep(2000)
+        onMain { a.findViewById<View>(R.id.shutter).performClick() }
+        waitUntil("video saved", 60_000) { repo.images(note.id).any { NoteRepository.isVideo(it) } }
+        onMain { a.finish() }
+        Thread.sleep(2000)
+        val name = repo.images(note.id).first { NoteRepository.isVideo(it) }
+        val file = repo.imageFile(note.id, name)
+        file.copyTo(File(shots, "ar3d_8_video.mp4"), true)
+        val r = android.media.MediaMetadataRetriever()
+        try {
+            r.setDataSource(file.path)
+            val ms = r.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_DURATION)!!.toLong()
+            val vw = r.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)!!.toInt()
+            val vh = r.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)!!.toInt()
+            assertTrue("duration $ms", ms > 1000)
+            assertTrue("portrait like the screen: ${vw}x$vh", vh > vw)
+            val frame = r.getFrameAtTime(ms * 1000 / 2)
+            assertNotNull("a picture from the video", frame)
+            save(frame!!, "ar3d_9_video_frame")
+        } finally {
+            r.release()
+        }
+        // no half-written file is left behind
+        assertFalse(File(file.path + ".part").exists())
+    }
+
+    @Test
+    fun arFrontCamera_drawsMirrored3dSelfie() {
+        val note = repo.create("AR سلفی")
+        val (a, back) = openAr(note.id)
+        assertFalse(back.front)
+        onMain { a.findViewById<View>(R.id.btnFlip).performClick() }
+        var e: SensorEngine? = null
+        waitUntil("selfie engine") {
+            e = (a.engineForTest as? SensorEngine)?.takeIf { it.front }
+            e != null
+        }
+        val engine = e!!
+        engine.fixedRotation = pose(0f)
+        waitUntil("selfie camera picture", 120_000) { engine.cameraLive }
+        Thread.sleep(2500)
+        assertTrue("drawing mirrored like the picture", engine.isMirrored)
+        val row = a.findViewById<android.widget.LinearLayout>(R.id.zoomRow)
+        assertEquals(3, row.childCount) // 1x 1.5x 2x
+        val touch = a.findViewById<View>(R.id.touchLayer)
+        val w = touch.width.toFloat()
+        val h = touch.height.toFloat()
+        val empty = grab(engine)
+        // a heart: a closed shape, so it becomes a 3D object
+        val heart = (0..80).map { i ->
+            val t = i / 80f * 6.2832f
+            val x = 16 * sin(t) * sin(t) * sin(t)
+            val y = 13 * cos(t) - 5 * cos(2 * t) - 2 * cos(3 * t) - cos(4 * t)
+            (w * 0.5f + x * w * 0.014f) to (h * 0.34f - y * w * 0.014f)
+        }
+        engine.color = 0xFFFF3D3D.toInt()
+        drag(touch, heart)
+        waitLines(engine, 1)
+        waitUntil("heart filled") { engine.solidCount == 1 }
+        engine.style = DoodleStyle.RAINBOW
+        drag(touch, wave(w * 0.15f, h * 0.56f, w * 0.7f, h * 0.035f))
+        waitLines(engine, 2)
+        Thread.sleep(1500)
+        val front = grab(engine)
+        onMain { row.getChildAt(2).performClick() }
+        waitUntil("zoom 2x", 30_000) { engine.currentZoom == 2f }
+        twoFingers(touch, w * 0.5f, h * 0.45f, w * 0.35f, 0f)
+        Thread.sleep(2000)
+        val turned = grab(engine)
+        val ui = uiLayer(a)
+        onMain { a.finish() }
+        Thread.sleep(2000)
+        save(withUi(front, ui), "ar3d_10_selfie")
+        save(withUi(turned, ui), "ar3d_11_selfie_zoom_turned")
+        assertTrue("selfie drawing visible", coverage(empty, front) > 0.03f)
     }
 }

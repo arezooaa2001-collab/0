@@ -93,7 +93,7 @@ class NoteEditorActivity : BaseActivity() {
         }
         refreshPin()
 
-        images = ImagesAdapter(onClick = { openDrawing(it) }, onLongClick = ::imageMenu)
+        images = ImagesAdapter(onClick = ::openImage, onLongClick = ::imageMenu)
         b.images.layoutManager = LinearLayoutManager(this, LinearLayoutManager.HORIZONTAL, false)
         b.images.adapter = images
 
@@ -212,6 +212,15 @@ class NoteEditorActivity : BaseActivity() {
         }
     }
 
+    /** A picture opens for drawing on it; a video plays. */
+    private fun openImage(name: String) {
+        if (!NoteRepository.isVideo(name)) {
+            openDrawing(name)
+        } else if (!Share.play(this, repo.imageFile(note.id, name))) {
+            toast(R.string.no_video_player)
+        }
+    }
+
     private fun openDrawing(imageName: String?) {
         save()
         childLauncher.launch(DrawingActivity.intent(this, note.id, imageName))
@@ -219,18 +228,19 @@ class NoteEditorActivity : BaseActivity() {
 
     private fun imageMenu(name: String, anchor: View) {
         val file = repo.imageFile(note.id, name)
+        val video = NoteRepository.isVideo(name)
         val pm = PopupMenu(this, anchor)
-        pm.menu.add(0, 1, 0, R.string.edit_drawing)
+        pm.menu.add(0, 1, 0, if (video) R.string.play_video else R.string.edit_drawing)
         pm.menu.add(0, 2, 1, R.string.share)
         pm.menu.add(0, 3, 2, R.string.save_to_gallery)
         pm.menu.add(0, 4, 3, R.string.delete)
         pm.setOnMenuItemClickListener {
             when (it.itemId) {
-                1 -> openDrawing(name)
+                1 -> openImage(name)
                 2 -> Share.image(this, file)
                 3 -> saveToGallery(file)
                 4 -> MaterialAlertDialogBuilder(this)
-                    .setTitle(R.string.delete_image_q)
+                    .setTitle(if (video) R.string.delete_video_q else R.string.delete_image_q)
                     .setNegativeButton(R.string.cancel, null)
                     .setPositiveButton(R.string.delete) { _, _ ->
                         lifecycleScope.launch {

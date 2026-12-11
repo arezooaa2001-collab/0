@@ -2,7 +2,6 @@ package com.yadnegar.notes.ar
 
 import android.graphics.Color
 import android.os.SystemClock
-import com.google.ar.core.Anchor
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
@@ -13,12 +12,12 @@ import kotlin.math.sqrt
 /**
  * One piece of a line drawn in the air, shown as a solid 3D tube with rounded ends.
  *
- * Points are in the coordinates of [anchor] (full ARCore mode) or of the room (simple mode).
+ * Points are in the coordinates of [pin] (an ARCore anchor or a face) or of the room (simple mode).
  * Long lines are split into several pieces of the same [group] so each mesh stays small.
  */
 class Stroke3D(
     val group: Int,
-    val anchor: Anchor?,
+    val pin: Pin?,
     val color: Int,
     val style: DoodleStyle,
     /** Tube radius, in the drawing's own units (metres before any pinch-zoom). */
@@ -216,11 +215,8 @@ class Stroke3D(
         return out
     }
 
-    fun releaseAnchor() {
-        try {
-            anchor?.detach()
-        } catch (_: Exception) {
-        }
+    fun releasePin() {
+        pin?.release()
     }
 
     companion object {

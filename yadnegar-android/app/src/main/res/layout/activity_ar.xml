@@ -74,11 +74,28 @@
             android:visibility="gone" />
     </LinearLayout>
 
+    <TextView
+        android:id="@+id/recChip"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="top|center_horizontal"
+        android:layout_marginTop="20dp"
+        android:background="@drawable/bg_rec_chip"
+        android:paddingStart="14dp"
+        android:paddingTop="5dp"
+        android:paddingEnd="14dp"
+        android:paddingBottom="5dp"
+        android:textColor="@android:color/white"
+        android:textSize="15sp"
+        android:textStyle="bold"
+        android:visibility="gone" />
+
     <LinearLayout
         android:id="@+id/sideTools"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_gravity="center_vertical|end"
+        android:layout_gravity="top|end"
+        android:layout_marginTop="96dp"
         android:layout_marginEnd="12dp"
         android:background="@drawable/bg_panel_dark"
         android:gravity="center_horizontal"
@@ -119,10 +136,19 @@
             android:background="#55FFFFFF" />
 
         <com.google.android.material.button.MaterialButton
+            android:id="@+id/btnFill"
+            style="@style/Widget.Yadnegar.ArRound"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:contentDescription="@string/ar_fill"
+            app:icon="@drawable/ic_solid" />
+
+        <com.google.android.material.button.MaterialButton
             android:id="@+id/btnUndo"
             style="@style/Widget.Yadnegar.ArRound"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
             android:contentDescription="@string/undo"
             app:icon="@drawable/ic_undo" />
 
@@ -190,7 +216,7 @@
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
                 android:contentDescription="@string/size"
-                android:value="0.35"
+                android:value="0.45"
                 android:valueFrom="0"
                 android:valueTo="1"
                 app:labelBehavior="gone"
@@ -199,10 +225,38 @@
                 app:trackColorInactive="#55FFFFFF" />
         </LinearLayout>
 
+        <LinearLayout
+            android:id="@+id/zoomRow"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center_horizontal"
+            android:layout_marginTop="10dp"
+            android:gravity="center"
+            android:layoutDirection="ltr"
+            android:orientation="horizontal" />
+
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center_horizontal"
+            android:layout_marginTop="6dp"
+            android:orientation="horizontal">
+
+            <TextView
+                android:id="@+id/modePhoto"
+                style="@style/Widget.Yadnegar.ArCaptureMode"
+                android:text="@string/ar_mode_photo" />
+
+            <TextView
+                android:id="@+id/modeVideo"
+                style="@style/Widget.Yadnegar.ArCaptureMode"
+                android:text="@string/ar_mode_video" />
+        </LinearLayout>
+
         <FrameLayout
             android:layout_width="match_parent"
-            android:layout_height="96dp"
-            android:layout_marginTop="8dp">
+            android:layout_height="88dp"
+            android:layout_marginTop="2dp">
 
             <ImageView
                 android:id="@+id/thumb"
@@ -223,6 +277,17 @@
                 android:layout_gravity="center"
                 android:background="@drawable/bg_shutter"
                 android:contentDescription="@string/ar_capture" />
+
+            <com.google.android.material.button.MaterialButton
+                android:id="@+id/btnFlip"
+                style="@style/Widget.Yadnegar.ArRound"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="end|center_vertical"
+                android:layout_marginEnd="12dp"
+                android:contentDescription="@string/ar_flip"
+                app:backgroundTint="@color/ar_panel"
+                app:icon="@drawable/ic_flip" />
         </FrameLayout>
     </LinearLayout>
 </FrameLayout>

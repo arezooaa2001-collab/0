@@ -11,9 +11,13 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
+import android.util.TypedValue
+import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
+import android.widget.LinearLayout
+import android.widget.TextView
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.widget.PopupMenu
 import androidx.core.content.ContextCompat
@@ -31,6 +35,8 @@ import com.google.ar.core.CameraConfigFilter
 import com.google.ar.core.Config
 import com.google.ar.core.Session
 import com.yadnegar.notes.R
+import com.yadnegar.notes.util.Fa
+import com.yadnegar.notes.util.Thumbs
 import com.yadnegar.notes.data.NoteRepository
 import com.yadnegar.notes.databinding.ActivityArBinding
 import com.yadnegar.notes.ui.NoteEditorActivity
@@ -49,7 +55,9 @@ import kotlin.math.roundToInt
 /**
  * AR Doodle: draw with your finger in the real world seen through the camera.
  * Needs the camera permission. Uses Google ARCore when the phone supports it
- * (lines are pinned in space), otherwise a simpler rotation-sensor mode.
+ * (lines are pinned in space, or to your face with the selfie camera), otherwise a simpler
+ * rotation-sensor mode. Every line is a 3D tube and every closed shape a filled 3D object.
+ * Takes photos and videos of camera + drawing, with zoom up to 5x (2x on the selfie camera).
  */
 class ArActivity : BaseActivity() {
 
@@ -68,13 +76,27 @@ class ArActivity : BaseActivity() {
     private var showingTip = false
 
     private var color = ColorDots.AR_COLORS[0]
-    private var style = DoodleStyle.NEON
-    private var size = 0.35f
+    private var style = DoodleStyle.NORMAL
+    private var size = 0.45f
+    private var fill = true
+
+    /** Front (selfie) camera. */
+    private var front = false
+    private var zoom = 1f
+    private var videoMode = false
+    private var recorder: VideoRecorder? = null
+    private var recordStarted = 0L
+    private var startingVideo = false
+    private var askedAudio = false
+    private val recHandler = Handler(Looper.getMainLooper())
 
     /** Note that receives the photos: the one we came from, or one created on the first photo. */
     private var targetNoteId: String? = null
     private var fromEditor = false
     private var lastPhoto: File? = null
+
+    private val audioLauncher =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { startVideo() }
 
     private val permissionLauncher =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -123,6 +145,8 @@ class ArActivity : BaseActivity() {
     override fun onPause() {
         super.onPause()
         resumed = false
+        // a video ends when the screen is left
+        stopVideo()
         handler.removeCallbacksAndMessages(null)
         if (showingTip) {
             showingTip = false
@@ -193,11 +217,11 @@ class ArActivity : BaseActivity() {
             // the check normally takes a moment; give up after ~5 s and use the simple mode
             ArState.INSTALLING -> b.hint.setText(R.string.ar_installing) // we come back in onResume
             ArState.READY -> {
-                val session = createSession()
-                if (session != null) attach(ArCoreEngine(this, session), full = true)
-                else attach(SensorEngine(this), full = false)
+                val session = createSession(front)
+                if (session != null) attach(ArCoreEngine(this, session, front), full = true)
+                else attach(SensorEngine(this, front), full = false)
             }
-            ArState.UNAVAILABLE -> attach(SensorEngine(this), full = false)
+            ArState.UNAVAILABLE -> attach(SensorEngine(this, front), full = false)
         }
     }
 
@@ -228,7 +252,7 @@ class ArActivity : BaseActivity() {
         }
     }
 
-    private fun createSession(): Session? = try {
+    private fun createSession(front: Boolean): Session? = if (front) createFaceSession() else try {
         val session = Session(this)
         // best looking camera picture the phone offers for AR
         val filter = CameraConfigFilter(session)
@@ -266,6 +290,33 @@ class ArActivity : BaseActivity() {
         null
     }
 
+    /** Selfie camera with ARCore face tracking (Augmented Faces), if this phone has it. */
+    private fun createFaceSession(): Session? {
+        var session: Session? = null
+        return try {
+            session = Session(this, EnumSet.noneOf(Session.Feature::class.java))
+            val filter = CameraConfigFilter(session).setFacingDirection(CameraConfig.FacingDirection.FRONT)
+            val configs = session.getSupportedCameraConfigs(filter)
+            if (configs.isEmpty()) throw IllegalStateException("no front camera for ARCore")
+            session.cameraConfig = configs.maxBy { it.textureSize.width * it.textureSize.height }
+            session.configure(
+                Config(session).apply {
+                    augmentedFaceMode = Config.AugmentedFaceMode.MESH3D
+                    updateMode = Config.UpdateMode.LATEST_CAMERA_IMAGE
+                    planeFindingMode = Config.PlaneFindingMode.DISABLED
+                    lightEstimationMode = Config.LightEstimationMode.DISABLED
+                },
+            )
+            session
+        } catch (_: Exception) {
+            try {
+                session?.close()
+            } catch (_: Exception) {
+            }
+            null
+        }
+    }
+
     private fun attach(e: DoodleEngine, full: Boolean) {
         engine = e
         b.engineContainer.removeAllViews()
@@ -273,14 +324,23 @@ class ArActivity : BaseActivity() {
         e.color = color
         e.style = style
         e.size = size
+        e.fill = fill
+        e.zoom = zoom
         e.onHint = { res ->
             hintRes = res
             if (!showingTip) b.hint.setText(res)
         }
-        e.onFirstStroke = { showTip(if (full) R.string.ar_tip_full else R.string.ar_tip_simple) }
+        e.onFirstStroke = { showTip(if (full && !front) R.string.ar_tip_full else R.string.ar_tip_simple) }
         b.modeChip.visibility = View.VISIBLE
-        b.modeChip.setText(if (full) R.string.ar_mode_full else R.string.ar_mode_simple)
-        if (!full) {
+        b.modeChip.setText(
+            when {
+                front && full -> R.string.ar_mode_face
+                front -> R.string.ar_mode_selfie
+                full -> R.string.ar_mode_full
+                else -> R.string.ar_mode_simple
+            },
+        )
+        if (!full && !front) {
             Snackbar.make(b.root, R.string.ar_simple_info, Snackbar.LENGTH_LONG).show()
         }
         resumeEngine(e)
@@ -355,8 +415,236 @@ class ArActivity : BaseActivity() {
         }
         refreshSizeDot()
 
-        b.shutter.setOnClickListener { capture() }
+        b.btnFill.setOnClickListener {
+            fill = !fill
+            engine?.fill = fill
+            highlight(b.btnFill, fill)
+            Snackbar.make(b.root, if (fill) R.string.ar_fill_on else R.string.ar_fill_off, Snackbar.LENGTH_SHORT).show()
+        }
+        highlight(b.btnFill, fill)
+
+        b.btnFlip.visibility =
+            if (packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_FRONT)) View.VISIBLE else View.GONE
+        b.btnFlip.setOnClickListener { switchCamera() }
+        buildZoomChips()
+
+        b.modePhoto.setOnClickListener { setVideoMode(false) }
+        b.modeVideo.setOnClickListener { setVideoMode(true) }
+        setVideoMode(false)
+
+        b.shutter.setOnClickListener {
+            when {
+                !videoMode -> capture()
+                recorder == null -> startVideo()
+                else -> stopVideo()
+            }
+        }
         b.thumb.setOnClickListener { photoMenu() }
+    }
+
+    // ---------------- zoom ----------------
+
+    /** 1x, 2x, 3x, 5x on the back camera; 1x, 1.5x, 2x on the selfie camera. */
+    private fun buildZoomChips() {
+        val row = b.zoomRow
+        row.removeAllViews()
+        val d = resources.displayMetrics.density
+        for (z in if (front) FRONT_ZOOMS else BACK_ZOOMS) {
+            val label = Fa.digits(if (z % 1f == 0f) z.toInt().toString() else z.toString()) + "×"
+            val chip = TextView(this).apply {
+                text = label
+                gravity = Gravity.CENTER
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+                setTypeface(typeface, android.graphics.Typeface.BOLD)
+                setBackgroundResource(R.drawable.bg_zoom_chip)
+                contentDescription = getString(R.string.ar_zoom, label)
+                tag = z
+                setOnClickListener { setZoom(z) }
+            }
+            row.addView(chip, LinearLayout.LayoutParams((40 * d).roundToInt(), (40 * d).roundToInt()).apply {
+                marginStart = (5 * d).roundToInt()
+                marginEnd = (5 * d).roundToInt()
+            })
+        }
+        refreshZoomChips()
+    }
+
+    private fun setZoom(z: Float) {
+        zoom = z
+        engine?.zoom = z
+        refreshZoomChips()
+    }
+
+    private fun refreshZoomChips() {
+        for (i in 0 until b.zoomRow.childCount) {
+            val chip = b.zoomRow.getChildAt(i) as TextView
+            val on = chip.tag == zoom
+            chip.isSelected = on
+            chip.setTextColor(if (on) 0xFF1C1A24.toInt() else 0xFFFFFFFF.toInt())
+            chip.animate().scaleX(if (on) 1.12f else 1f).scaleY(if (on) 1.12f else 1f).setDuration(150).start()
+        }
+    }
+
+    // ---------------- front / back camera ----------------
+
+    private fun switchCamera() {
+        if (recorder != null || startingVideo) return
+        val e = engine
+        if (e is GlDoodleEngine && e.lineCount > 0) {
+            MaterialAlertDialogBuilder(this)
+                .setTitle(R.string.ar_switch_q)
+                .setMessage(R.string.ar_switch_msg)
+                .setNegativeButton(R.string.cancel, null)
+                .setPositiveButton(R.string.ar_switch) { _, _ -> doSwitchCamera() }
+                .show()
+        } else {
+            doSwitchCamera()
+        }
+    }
+
+    private fun doSwitchCamera() {
+        front = !front
+        zoom = 1f
+        buildZoomChips()
+        engine?.let {
+            it.pause()
+            it.destroy()
+        }
+        engine = null
+        b.engineContainer.removeAllViews()
+        hintRes = 0
+        b.hint.text = ""
+        startEngine()
+    }
+
+    // ---------------- video ----------------
+
+    private fun setVideoMode(on: Boolean) {
+        if (recorder != null || startingVideo) return
+        videoMode = on
+        b.modePhoto.isSelected = !on
+        b.modeVideo.isSelected = on
+        b.shutter.setBackgroundResource(if (on) R.drawable.bg_shutter_video else R.drawable.bg_shutter)
+        b.shutter.contentDescription = getString(if (on) R.string.ar_record_start else R.string.ar_capture)
+    }
+
+    private fun startVideo() {
+        val e = engine ?: return
+        if (recorder != null || startingVideo) return
+        // sound is optional: asked once, the video records either way
+        val audio = ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) ==
+            PackageManager.PERMISSION_GRANTED
+        if (!audio && !askedAudio) {
+            askedAudio = true
+            audioLauncher.launch(Manifest.permission.RECORD_AUDIO)
+            return
+        }
+        if (!resumed) return
+        startingVideo = true
+        lifecycleScope.launch {
+            val file = withContext(Dispatchers.IO) {
+                try {
+                    val id = targetNoteId ?: repo.create(getString(R.string.ar_note_title)).id.also { targetNoteId = it }
+                    repo.imageFile(id, repo.newVideoName("ar"))
+                } catch (_: Exception) {
+                    null
+                }
+            }
+            fun recorder(sound: Boolean) = try {
+                file?.let { VideoRecorder(this@ArActivity, it, sound, e.view.width, e.view.height) }
+            } catch (ex: Exception) {
+                android.util.Log.w("YadnegarVideo", "recorder (sound: $sound)", ex)
+                null
+            }
+            // the microphone may be busy: then the video is recorded without sound
+            val rec = recorder(audio) ?: if (audio) recorder(false) else null
+            if (rec == null || engine !== e || !resumed) {
+                rec?.finish()
+                startingVideo = false
+                toast(R.string.ar_video_failed)
+                return@launch
+            }
+            e.startRecording(rec.surface, rec.width, rec.height) { ok ->
+                startingVideo = false
+                if (!ok || engine !== e) {
+                    lifecycleScope.launch(Dispatchers.IO) { rec.finish() }
+                    toast(R.string.ar_video_failed)
+                    return@startRecording
+                }
+                recorder = rec
+                recordStarted = android.os.SystemClock.uptimeMillis()
+                showRecording(true)
+            }
+        }
+    }
+
+    /** Ends the video (if one is being recorded) and saves it into the note. */
+    private fun stopVideo() {
+        val rec = recorder ?: return
+        recorder = null
+        showRecording(false)
+        var finished = false
+        val noteId = targetNoteId
+        val finish = Runnable {
+            if (finished) return@Runnable
+            finished = true
+            recHandler.removeCallbacksAndMessages(null)
+            // not tied to this screen: the video is saved even if the screen is closing
+            Thread {
+                val ok = rec.finish()
+                if (ok) noteId?.let { repo.touch(it) }
+                val thumb = if (ok) Thumbs.decode(rec.file, 160) else null
+                runOnUiThread {
+                    if (isDestroyed) return@runOnUiThread
+                    if (!ok) {
+                        toast(R.string.ar_video_failed)
+                        return@runOnUiThread
+                    }
+                    lastPhoto = rec.file
+                    showThumb(thumb)
+                    val bar = Snackbar.make(b.root, R.string.ar_video_saved, Snackbar.LENGTH_SHORT)
+                    if (!fromEditor) bar.setAction(R.string.ar_open_note) { openNote() }
+                    bar.show()
+                }
+            }.start()
+        }
+        val e = engine
+        if (e != null) e.stopRecording { finish.run() } else finish.run()
+        // the drawing thread may already be gone: finish anyway
+        recHandler.postDelayed(finish, 2000)
+    }
+
+    private val recTick = object : Runnable {
+        override fun run() {
+            val s = (android.os.SystemClock.uptimeMillis() - recordStarted) / 1000
+            b.recChip.text = "● " + Fa.digits("%02d:%02d".format(java.util.Locale.ROOT, s / 60, s % 60))
+            b.recChip.postDelayed(this, 500)
+        }
+    }
+
+    private fun showRecording(on: Boolean) {
+        b.recChip.removeCallbacks(recTick)
+        b.recChip.visibility = if (on) View.VISIBLE else View.GONE
+        if (on) recTick.run()
+        b.shutter.setBackgroundResource(
+            if (on) R.drawable.bg_shutter_recording else if (videoMode) R.drawable.bg_shutter_video else R.drawable.bg_shutter,
+        )
+        b.shutter.contentDescription = getString(if (on) R.string.ar_record_stop else R.string.ar_record_start)
+        val v = if (on) View.INVISIBLE else View.VISIBLE
+        b.hint.visibility = v
+        b.btnFlip.visibility = if (on || !packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_FRONT)) View.INVISIBLE else View.VISIBLE
+        b.modePhoto.visibility = v
+        b.modeVideo.visibility = v
+        b.modeChip.visibility = v
+        b.btnClose.isEnabled = !on
+    }
+
+    private fun showThumb(bmp: Bitmap?) {
+        if (bmp != null) b.thumb.setImageBitmap(bmp)
+        b.thumb.visibility = View.VISIBLE
+        b.thumb.scaleX = 0.6f
+        b.thumb.scaleY = 0.6f
+        b.thumb.animate().scaleX(1f).scaleY(1f).setDuration(200).start()
     }
 
     private fun highlight(btn: MaterialButton, on: Boolean) {
@@ -424,11 +712,7 @@ class ArActivity : BaseActivity() {
                 return@launch
             }
             lastPhoto = file
-            b.thumb.setImageBitmap(Bitmap.createScaledBitmap(bmp, bmp.width / 6, bmp.height / 6, true))
-            b.thumb.visibility = View.VISIBLE
-            b.thumb.scaleX = 0.6f
-            b.thumb.scaleY = 0.6f
-            b.thumb.animate().scaleX(1f).scaleY(1f).setDuration(200).start()
+            showThumb(Bitmap.createScaledBitmap(bmp, bmp.width / 6, bmp.height / 6, true))
             val bar = Snackbar.make(b.root, R.string.ar_captured, Snackbar.LENGTH_SHORT)
             if (!fromEditor) bar.setAction(R.string.ar_open_note) { openNote() }
             bar.show()
@@ -441,8 +725,10 @@ class ArActivity : BaseActivity() {
         pm.menu.add(0, 1, 0, R.string.ar_open_note)
         pm.menu.add(0, 2, 1, R.string.share)
         pm.menu.add(0, 3, 2, R.string.save_to_gallery)
+        if (NoteRepository.isVideo(f.name)) pm.menu.add(0, 4, 3, R.string.play_video)
         pm.setOnMenuItemClickListener {
             when (it.itemId) {
+                4 -> if (!Share.play(this, f)) toast(R.string.no_video_player)
                 1 -> openNote()
                 2 -> Share.image(this, f)
                 3 -> saveToGallery(f)
@@ -464,5 +750,7 @@ class ArActivity : BaseActivity() {
 
     companion object {
         const val EXTRA_NOTE_ID = "note_id"
+        val BACK_ZOOMS = floatArrayOf(1f, 2f, 3f, 5f)
+        val FRONT_ZOOMS = floatArrayOf(1f, 1.5f, 2f)
     }
 }

@@ -83,6 +83,23 @@
         <item name="android:padding">12dp</item>
     </style>
 
+    <style name="Widget.Yadnegar.ArCaptureMode" parent="">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginStart">3dp</item>
+        <item name="android:layout_marginEnd">3dp</item>
+        <item name="android:background">@drawable/bg_capture_mode</item>
+        <item name="android:paddingStart">16dp</item>
+        <item name="android:paddingEnd">16dp</item>
+        <item name="android:paddingTop">5dp</item>
+        <item name="android:paddingBottom">5dp</item>
+        <item name="android:textColor">@color/ar_capture_mode_text</item>
+        <item name="android:textSize">14sp</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:clickable">true</item>
+        <item name="android:focusable">true</item>
+    </style>
+
     <style name="Widget.Yadnegar.ToolToggle" parent="Widget.Material3.Button.OutlinedButton">
         <item name="android:paddingStart">10dp</item>
         <item name="android:paddingEnd">12dp</item>

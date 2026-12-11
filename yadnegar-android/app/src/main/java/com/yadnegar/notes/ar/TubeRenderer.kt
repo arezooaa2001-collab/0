@@ -2,15 +2,14 @@ package com.yadnegar.notes.ar
 
 import android.opengl.GLES20
 import android.opengl.Matrix
-import com.google.ar.core.TrackingState
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.nio.FloatBuffer
 
 /**
- * Draws the lines as real 3D tubes: lit and glossy for the normal and rainbow pens,
- * a bright core inside a soft glow for neon. Tubes hide each other correctly (depth test),
- * so the drawing looks solid from every side.
+ * Draws the lines as real 3D tubes and the closed shapes as filled 3D solids: lit and glossy
+ * for the normal and rainbow pens, a glowing glass tube inside a soft halo for neon. Everything
+ * hides everything else correctly (depth test), so the drawing looks solid from every side.
  */
 class TubeRenderer {
     private var program = 0
@@ -32,8 +31,10 @@ class TubeRenderer {
     private var uKey = 0
     private var uUp = 0
 
-    private val anchorM = FloatArray(16)
+    private val pinM = FloatArray(16)
     private val model = FloatArray(16)
+    private val squash = FloatArray(16)
+    private val grown = FloatArray(16)
 
     fun create() {
         program = GlUtil.program(VS, FS)
@@ -81,9 +82,11 @@ class TubeRenderer {
      * @param global extra transform of the whole drawing (two-finger turn / zoom)
      * @param scale size factor contained in [global]
      * @param minK smallest radius per metre of distance, so far lines never vanish
+     * @param mirrored the picture is flipped like a mirror (front camera): triangles turn the other way
      */
     fun draw(
         strokes: List<Stroke3D>,
+        solids: List<Solid3D>,
         global: FloatArray,
         scale: Float,
         view: FloatArray,
@@ -92,13 +95,15 @@ class TubeRenderer {
         key: FloatArray,
         up: FloatArray,
         minK: Float,
+        mirrored: Boolean,
     ) {
-        if (strokes.isEmpty()) return
+        if (strokes.isEmpty() && solids.isEmpty()) return
         GLES20.glEnable(GLES20.GL_DEPTH_TEST)
         GLES20.glDepthFunc(GLES20.GL_LEQUAL)
         GLES20.glDepthMask(true)
         GLES20.glEnable(GLES20.GL_CULL_FACE)
         GLES20.glCullFace(GLES20.GL_BACK)
+        GLES20.glFrontFace(if (mirrored) GLES20.GL_CW else GLES20.GL_CCW)
         GLES20.glDisable(GLES20.GL_BLEND)
 
         GLES20.glUseProgram(program)
@@ -113,15 +118,25 @@ class TubeRenderer {
         GLES20.glEnableVertexAttribArray(aNormal)
         GLES20.glEnableVertexAttribArray(aColor)
 
-        // solid tubes (and the white-hot core of neon lines)
+        // tubes (and the glass core of neon lines)
         var anyNeon = false
+        GLES20.glUniform1f(uInflate, 1f)
+        GLES20.glUniform1f(uMinK, minK)
         for (s in strokes) {
             if (!prepare(s, global, scale)) continue
             val neon = s.style == DoodleStyle.NEON
             anyNeon = anyNeon || neon
             GLES20.glUniform1f(uMode, if (neon) 1f else 0f)
-            GLES20.glUniform1f(uInflate, 1f)
             drawElements(s)
+        }
+        // filled shapes: their vertices are the surface itself
+        GLES20.glUniform1f(uMinK, 0f)
+        GLES20.glUniform1f(uRadius, 0f)
+        for (s in solids) {
+            if (!prepareSolid(s, global)) continue
+            anyNeon = anyNeon || s.style == DoodleStyle.NEON
+            GLES20.glUniform1f(uMode, if (s.style == DoodleStyle.NEON) 1f else 0f)
+            GLES20.glDrawElements(GLES20.GL_TRIANGLES, s.idx.size, GLES20.GL_UNSIGNED_SHORT, 0)
         }
 
         // neon glow: two soft shells around the core, added on top of the picture
@@ -130,16 +145,16 @@ class TubeRenderer {
             GLES20.glEnable(GLES20.GL_BLEND)
             GLES20.glBlendFuncSeparate(GLES20.GL_ONE, GLES20.GL_ONE, GLES20.GL_ZERO, GLES20.GL_ONE)
             GLES20.glUniform1f(uMode, 2f)
+            GLES20.glUniform1f(uMinK, minK)
             for (s in strokes) {
                 if (s.style != DoodleStyle.NEON || !prepare(s, global, scale)) continue
-                GLES20.glUniform1f(uInflate, 2.1f)
-                GLES20.glUniform1f(uGlow, 0.55f)
-                GLES20.glUniform1f(uGlowPow, 1.4f)
-                drawElements(s)
-                GLES20.glUniform1f(uInflate, 3.7f)
-                GLES20.glUniform1f(uGlow, 0.22f)
-                GLES20.glUniform1f(uGlowPow, 2.2f)
-                drawElements(s)
+                shells { drawElements(s) }
+            }
+            GLES20.glUniform1f(uMinK, 0f)
+            for (s in solids) {
+                if (s.style != DoodleStyle.NEON || !prepareSolid(s, global)) continue
+                GLES20.glUniform1f(uRadius, s.size * 0.05f * scale)
+                shells { GLES20.glDrawElements(GLES20.GL_TRIANGLES, s.idx.size, GLES20.GL_UNSIGNED_SHORT, 0) }
             }
         }
 
@@ -151,25 +166,83 @@ class TubeRenderer {
         GLES20.glDepthMask(true)
         GLES20.glDisable(GLES20.GL_BLEND)
         GLES20.glDisable(GLES20.GL_CULL_FACE)
+        GLES20.glFrontFace(GLES20.GL_CCW)
         GLES20.glDisable(GLES20.GL_DEPTH_TEST)
+    }
+
+    private inline fun shells(draw: () -> Unit) {
+        GLES20.glUniform1f(uInflate, 2.1f)
+        GLES20.glUniform1f(uGlow, 0.55f)
+        GLES20.glUniform1f(uGlowPow, 1.4f)
+        draw()
+        GLES20.glUniform1f(uInflate, 3.7f)
+        GLES20.glUniform1f(uGlow, 0.22f)
+        GLES20.glUniform1f(uGlowPow, 2.2f)
+        draw()
+        GLES20.glUniform1f(uInflate, 1f)
+    }
+
+    /** model = global * pin; false while the pin is lost. */
+    private fun modelOf(pin: Pin?, global: FloatArray): Boolean {
+        if (pin != null) {
+            if (!pin.tracking) return false
+            pin.matrix(pinM)
+            Matrix.multiplyMM(model, 0, global, 0, pinM, 0)
+        } else {
+            System.arraycopy(global, 0, model, 0, 16)
+        }
+        return true
     }
 
     /** Uploads the mesh if needed and sets the per-line uniforms. False if the line can't be shown. */
     private fun prepare(s: Stroke3D, global: FloatArray, scale: Float): Boolean {
         if (s.count == 0) return false
-        val anchor = s.anchor
-        if (anchor != null) {
-            if (anchor.trackingState != TrackingState.TRACKING) return false
-            anchor.pose.toMatrix(anchorM, 0)
-            Matrix.multiplyMM(model, 0, global, 0, anchorM, 0)
-        } else {
-            System.arraycopy(global, 0, model, 0, 16)
-        }
+        if (!modelOf(s.pin, global)) return false
         upload(s)
+        GLES20.glBindBuffer(GLES20.GL_ELEMENT_ARRAY_BUFFER, ibo)
         GLES20.glUniformMatrix4fv(uModel, 1, false, model, 0)
         GLES20.glUniform1f(uRadius, s.radius * scale)
         val stride = Stroke3D.FLOATS * 4
         GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, s.vbo)
+        GLES20.glVertexAttribPointer(aCenter, 3, GLES20.GL_FLOAT, false, stride, 0)
+        GLES20.glVertexAttribPointer(aNormal, 3, GLES20.GL_FLOAT, false, stride, 3 * 4)
+        GLES20.glVertexAttribPointer(aColor, 3, GLES20.GL_FLOAT, false, stride, 6 * 4)
+        return true
+    }
+
+    /** Uploads a filled shape once and sets its uniforms (it puffs up just after it is made). */
+    private fun prepareSolid(s: Solid3D, global: FloatArray): Boolean {
+        if (!modelOf(s.pin, global)) return false
+        if (s.vbo == 0) {
+            val ids = IntArray(2)
+            GLES20.glGenBuffers(2, ids, 0)
+            s.vbo = ids[0]
+            s.ibo = ids[1]
+            GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, s.vbo)
+            GLES20.glBufferData(GLES20.GL_ARRAY_BUFFER, s.verts.size * 4, GlUtil.floats(s.verts), GLES20.GL_STATIC_DRAW)
+            val ib = ByteBuffer.allocateDirect(s.idx.size * 2).order(ByteOrder.nativeOrder()).asShortBuffer()
+            ib.put(s.idx).position(0)
+            GLES20.glBindBuffer(GLES20.GL_ELEMENT_ARRAY_BUFFER, s.ibo)
+            GLES20.glBufferData(GLES20.GL_ELEMENT_ARRAY_BUFFER, s.idx.size * 2, ib, GLES20.GL_STATIC_DRAW)
+        }
+        val g = s.growth
+        if (g < 1f) {
+            // squash along the shape's normal: M = T(c) (I + (g - 1) n n^T) T(-c)
+            val n = s.normal
+            val c = s.center
+            val k = g - 1f
+            Matrix.setIdentityM(squash, 0)
+            for (i in 0..2) for (j in 0..2) squash[j * 4 + i] += k * n[i] * n[j]
+            val dot = n[0] * c[0] + n[1] * c[1] + n[2] * c[2]
+            for (i in 0..2) squash[12 + i] = -k * n[i] * dot
+            Matrix.multiplyMM(grown, 0, model, 0, squash, 0)
+            GLES20.glUniformMatrix4fv(uModel, 1, false, grown, 0)
+        } else {
+            GLES20.glUniformMatrix4fv(uModel, 1, false, model, 0)
+        }
+        val stride = Stroke3D.FLOATS * 4
+        GLES20.glBindBuffer(GLES20.GL_ARRAY_BUFFER, s.vbo)
+        GLES20.glBindBuffer(GLES20.GL_ELEMENT_ARRAY_BUFFER, s.ibo)
         GLES20.glVertexAttribPointer(aCenter, 3, GLES20.GL_FLOAT, false, stride, 0)
         GLES20.glVertexAttribPointer(aNormal, 3, GLES20.GL_FLOAT, false, stride, 3 * 4)
         GLES20.glVertexAttribPointer(aColor, 3, GLES20.GL_FLOAT, false, stride, 6 * 4)
@@ -208,6 +281,14 @@ class TubeRenderer {
         if (s.vbo != 0) {
             GLES20.glDeleteBuffers(1, intArrayOf(s.vbo), 0)
             s.vbo = 0
+        }
+    }
+
+    fun release(s: Solid3D) {
+        if (s.vbo != 0) {
+            GLES20.glDeleteBuffers(2, intArrayOf(s.vbo, s.ibo), 0)
+            s.vbo = 0
+            s.ibo = 0
         }
     }
 
@@ -264,9 +345,13 @@ class TubeRenderer {
                     return;
                 }
                 if (u_Mode > 0.5) {
-                    // neon core: lit from inside, white-hot in the middle
-                    vec3 core = mix(v_Color, vec3(1.0), 0.35 + 0.6 * facing * facing);
-                    gl_FragColor = vec4(core, 1.0);
+                    // neon: a glowing glass tube, white-hot in the middle, deep colour at the sides
+                    float core = pow(facing, 2.5);
+                    vec3 c = mix(v_Color * 0.8, vec3(1.0), 0.12 + 0.78 * core);
+                    vec3 H = normalize(u_Key + V);
+                    float spec = pow(max(dot(N, H), 0.0), 60.0) * 0.55;
+                    c = c * (0.78 + 0.22 * max(dot(N, u_Key), 0.0)) + vec3(spec);
+                    gl_FragColor = vec4(c, 1.0);
                     return;
                 }
                 // glossy paint: sky/ground ambient, a key light from above, a soft fill from
