@@ -162,12 +162,8 @@ function assert(cond, msg) {
     };
     AR.test.fixedRotation = window.pose(0, 0);
   });
-  assert(!(await page.evaluate(() => AR.anchored)) && (await page.textContent("#arMode")).includes("ثابت در کادر"),
-    "the back camera starts with the drawing fixed in the frame");
-  // the drawing in depth and the views from the side below need it pinned in the room
-  await page.click("#arMode");
-  await page.waitForFunction(() => AR.anchored, null, { timeout: 5000 });
-  assert((await page.textContent("#arMode")).includes("چسبیده به فضا"), "the mode chip pins the drawing in the room");
+  assert(await page.evaluate(() => AR.anchored) && (await page.textContent("#arMode")).includes("چسبیده به فضا"),
+    "the back camera starts with the drawing in the room, like a real thing");
   await wait(500);
   const empty = await page.screenshot();
   await page.click("#arSide [data-style=normal]");
@@ -281,16 +277,8 @@ function assert(cond, msg) {
   await wait(700);
   assert(await page.evaluate(() => AR.engine.drawingOnScreen()), "the arrow brings it back as well");
 
-  // ---------- fixed in the frame (the usual way): a shaking phone moves nothing ----------
-  await page.click("#arMode");
-  await page.waitForSelector("#dialogBg:not([hidden])");
-  await page.click("#dlgActions .btn:last-child");
-  await page.waitForFunction(() => !AR.anchored && AR.engine.lineCount === 0, null, { timeout: 5000 });
-  assert((await page.textContent("#arMode")).includes("ثابت در کادر"), "back to the drawing fixed in the frame (drawing cleared)");
-  await page.click("#arSide [data-style=neon]");
-  await page.click("#arColors .dot:nth-child(9)"); // cyan
-  await drag(wave(90, 330, 240, 35));
-  await wait(300);
+  // ---------- in the room: a trembling hand barely moves it, turning away takes it out ----------
+  /** Where the last line's start, middle and end are on the screen (-1..1). */
   const where = () => page.evaluate(() => {
     const e = AR.engine;
     const s = e.strokes[e.strokes.length - 1];
@@ -300,14 +288,47 @@ function assert(cond, msg) {
       return [p[0] / p[3], p[1] / p[3]];
     });
   });
+  const movedFrom = (a, b) => Math.max(...a.map((p, i) => Math.hypot(p[0] - b[i][0], p[1] - b[i][1])));
+  await page.click("#arSide [data-style=neon]");
+  await page.click("#arColors .dot:nth-child(9)"); // cyan
+  await drag(wave(90, 260, 240, 30));
+  await wait(300);
+  const held = await where();
+  let most = 0;
+  for (let i = 0; i < 14; i++) {
+    await page.evaluate((i) => (AR.test.fixedRotation = window.pose(i % 2 ? 0.4 : -0.35, i % 3 ? 0.3 : -0.25)), i);
+    await wait(50);
+    most = Math.max(most, movedFrom(held, await where()));
+  }
+  // a tremble of 0.4 degrees moves the camera picture about 1-2 % of the screen: the drawing as much
+  assert(most < 0.05 && !(await page.evaluate(() => AR.offscreen)),
+    `in the room: a trembling hand moves the drawing only as much as the picture (at most ${(most * 50).toFixed(1)} % of the screen)`);
+  await page.evaluate(() => (AR.test.fixedRotation = window.pose(60, 0)));
+  await page.waitForFunction(() => AR.offscreen, null, { timeout: 5000 });
+  assert(true, "in the room: turned far away, the drawing leaves the picture like a real thing");
+  await page.evaluate(() => (AR.test.fixedRotation = window.pose(0, 0)));
+  await page.waitForFunction(() => !AR.offscreen, null, { timeout: 5000 });
+  const again = movedFrom(held, await where());
+  assert(again < 1e-4, `in the room: turned back, it is exactly where it was (moved ${again.toExponential(1)})`);
+  await shot("web_18_ar_hand_trembles");
+
+  // ---------- fixed in the frame (a choice): a shaking phone moves nothing ----------
+  await page.click("#arMode");
+  await page.waitForSelector("#dialogBg:not([hidden])");
+  await page.click("#dlgActions .btn:last-child");
+  await page.waitForFunction(() => !AR.anchored && AR.engine.lineCount === 0, null, { timeout: 5000 });
+  assert((await page.textContent("#arMode")).includes("ثابت در کادر"), "the mode chip keeps the drawing fixed in the frame (drawing cleared)");
+  await page.click("#arSide [data-style=neon]");
+  await page.click("#arColors .dot:nth-child(9)"); // cyan
+  await drag(wave(90, 330, 240, 35));
+  await wait(300);
   const placed = await where();
   for (let i = 0; i < 14; i++) {
     await page.evaluate((i) => (AR.test.fixedRotation = window.pose(i % 2 ? 45 : -40, i % 3 ? 25 : -30)), i);
     await wait(50);
   }
   await wait(300);
-  const after = await where();
-  const moved = Math.max(...placed.map((p, i) => Math.hypot(p[0] - after[i][0], p[1] - after[i][1])));
+  const moved = movedFrom(placed, await where());
   assert(moved < 1e-4 && !(await page.evaluate(() => AR.offscreen)),
     `fixed in the frame: shaking the phone does not move the drawing (moved ${moved.toExponential(1)})`);
   await page.click("#arColors .dot:nth-child(4)"); // red
@@ -315,7 +336,7 @@ function assert(cond, msg) {
   await drag(circle(206, 520, 55));
   await wait(400);
   assert((await page.evaluate(() => AR.engine.lineCount)) === 2, "after the shake, lines are drawn as usual");
-  await shot("web_18_ar_steady_after_shake");
+  await shot("web_19_ar_fixed_in_the_frame");
 
   // ---------- video ----------
   await page.click("#arCapMode [data-mode=video]");
@@ -347,6 +368,11 @@ function assert(cond, msg) {
   await page.evaluate(() => (AR.test.fixedRotation = window.pose(0, 0)));
   assert((await page.locator("#arZoom .zoom-chip").count()) === 3, "front camera zoom: 1×, 1.5×, 2×");
   assert(await page.evaluate(() => AR.engine.mirrored && AR.engine.lineCount === 0), "front camera is mirrored, drawing cleared");
+  // the choice made with the back camera stays; the selfie drawing can stay in the room too
+  assert((await page.textContent("#arMode")).includes("ثابت در کادر"), "front camera: still fixed in the frame, as chosen");
+  await page.click("#arMode");
+  await page.waitForFunction(() => AR.anchored, null, { timeout: 5000 });
+  assert((await page.textContent("#arMode")).includes("AR سلفی"), "front camera: the drawing in the room");
   const heart = Array.from({ length: 61 }, (_, i) => {
     const t = (i / 60) * 2 * Math.PI;
     return [206 + 4.2 * 16 * Math.pow(Math.sin(t), 3),
@@ -359,6 +385,16 @@ function assert(cond, msg) {
   await wait(400);
   await shot("web_13_ar_selfie");
   assert(await page.evaluate(() => AR.engine.solids.length === 1 && AR.engine.lineCount === 2), "front camera: 3D heart and a 3D line");
+  const selfie = await where();
+  await page.evaluate(() => (AR.test.fixedRotation = window.pose(0.4, -0.3)));
+  await wait(100);
+  const selfieShake = movedFrom(selfie, await where());
+  await page.evaluate(() => (AR.test.fixedRotation = window.pose(-60, 0)));
+  await page.waitForFunction(() => AR.offscreen, null, { timeout: 5000 });
+  await page.evaluate(() => (AR.test.fixedRotation = window.pose(0, 0)));
+  await page.waitForFunction(() => !AR.offscreen, null, { timeout: 5000 });
+  assert(selfieShake < 0.05 && movedFrom(selfie, await where()) < 1e-4,
+    "front camera: a tremble barely moves it, turning away takes it out, turning back brings it back");
   await page.click("#arZoom .zoom-chip:nth-child(3)");
   await page.waitForFunction(() => AR.zoom === 2, null, { timeout: 5000 });
   await twoFingers(206, 400, 150, 0);

@@ -1895,11 +1895,15 @@ class Solid3D {
 // ===================== ar.js: AR doodle — draw 3D tubes in the room around you =====================
 //
 // Two modes, like the Android app:
-//  - full AR (WebXR, Chrome on Android with Google Play Services for AR): the phone knows where it
-//    is in the room, lines stay pinned in space and you can walk around them. New lines start on
-//    the real surface under the finger when one is found.
-//  - simple AR (any phone): the camera picture plus the phone's rotation sensor. Lines stay where
-//    they were drawn while the phone turns; two fingers turn the drawing to see its other sides.
+//  - simple AR (any phone, the usual way): the camera picture plus the phone's rotation sensor.
+//    Lines stay in the room where they were drawn, like real things: a shaking hand moves them
+//    only as much as the picture moves, turning far away takes them out of the picture, and
+//    turning back brings them back. Two fingers turn the drawing to see its other sides.
+//  - full AR (WebXR, Chrome on Android with Google Play Services for AR): the phone also knows
+//    where it is in the room, so you can walk around the drawing. New lines start on the real
+//    surface under the finger when one is found. A jump in the phone's position (lost tracking)
+//    is not followed, so the drawing never flies away.
+//  - fixed in the frame (a choice): the drawing stays on the screen however the phone moves.
 
 const penDiameterDp = (size) => 5 + size * 31;
 
@@ -1946,8 +1950,6 @@ class DoodleEngine {
     this.firstStrokeDone = false;
     this.lineCount = 0;
     this.frames = 0;
-    /** New lines may start (off while the camera's place is only estimated). */
-    this.canStartLines = true;
     /** (on, angle) when the whole drawing leaves the picture or comes back; angle 0 = right, 90 = down. */
     this.onOffscreen = null;
     this.offscreen = false;
@@ -2143,11 +2145,10 @@ class DoodleEngine {
 
   // ---------- frame ----------
   /**
-   * Called every frame once the camera pose is known. Draws into the bound framebuffer.
-   * [estimated]: the pose is only a guess for now (tracking lost): the drawing is shown, but no
-   * new line starts.
+   * Called every frame once the camera pose is known. Draws into the bound framebuffer. Drawing
+   * goes on even while only the phone's turning is followed (WebXR lost the room for a moment).
    */
-  frame(viewM, projM, w, h, estimated = false) {
+  frame(viewM, projM, w, h) {
     this.frames++;
     this.viewM.set(viewM);
     this.projM.set(projM);
@@ -2160,8 +2161,6 @@ class DoodleEngine {
     this.camPos[1] = this.invView[13];
     this.camPos[2] = this.invView[14];
     this.animateGlide();
-    this.canStartLines = !estimated;
-    if (estimated && this.active) this.endStroke();
     this.handleEvents();
     if (this.fingerDown) this.extend(this.fingerX, this.fingerY);
     const minK = (MIN_DIAMETER_DP / 2) * this.pxPerDp / this.focalPx();
@@ -2208,7 +2207,6 @@ class DoodleEngine {
   }
 
   startStroke(x, y, depth) {
-    if (!this.canStartLines) return;
     this.lastDepth = depth;
     this.activeDepth = depth;
     this.fingerX = x;
@@ -2549,15 +2547,17 @@ const AR = (() => {
   const HINT_XR = "بکش؛ برای خط سه‌بعدی انگشت را نگه دار و گوشی را جابه‌جا کن";
   const HINT_SCAN = "گوشی را آرام به اطراف حرکت بده تا فضا شناسایی شود…";
   const HINT_SHAKE = "گوشی را آهسته‌تر حرکت بده؛ نقاشی سر جایش می‌ماند";
+  /** Faster than this (metres a second) a phone in the hand does not move: WebXR jumped. */
+  const XR_MAX_SPEED = 2.5;
 
   let canvas, gl, engine, background;
   let mode = null; // "simple" | "xr"
   let facing = "environment";
   /**
-   * Back camera: the drawing pinned in the room (rotation sensor, or WebXR) instead of fixed in
-   * the frame. Off by default: a shaking hand or a moving place cannot make it run away then.
+   * The drawing stays in the room where it was drawn (the usual way, both cameras: rotation
+   * sensor, or WebXR). Off: it stays fixed in the frame however the phone moves.
    */
-  let anchored = false;
+  let anchored = true;
   let running = false;
   let raf = 0;
   let noteId = null;
@@ -2803,16 +2803,17 @@ const AR = (() => {
       ih = 4;
     }
     background.draw(w, h, iw, ih, zoom, front);
-    // the camera's axes from the phone's: the back camera looks out of the back (-z),
-    // the front camera out of the screen (+z), with its right towards the phone's left
-    // fixed in the frame, the drawing lives in the camera's own space: nothing the phone does moves it
+    // in the room: the camera's axes from the phone's. The back camera looks out of the back
+    // (-z), the front camera out of the screen (+z), with its right towards the phone's left.
+    // Fixed in the frame, the drawing lives in the camera's own space: nothing the phone does moves it
     const view = M4.identity();
-    if (anchored && !front) {
+    if (anchored) {
       const r = test.fixedRotation || orientation.rot;
+      const sx = front ? -1 : 1;
       for (let j = 0; j < 3; j++) {
-        view[j * 4] = r[j * 3];
+        view[j * 4] = sx * r[j * 3];
         view[j * 4 + 1] = r[j * 3 + 1];
-        view[j * 4 + 2] = r[j * 3 + 2];
+        view[j * 4 + 2] = sx * r[j * 3 + 2];
       }
     }
     // projection matching the lens, the crop on screen and the zoom; mirrored for the front camera
@@ -2861,8 +2862,6 @@ const AR = (() => {
     running = false;
     stopCamera();
     facing = facing === "user" ? "environment" : "user";
-    // back again: the steady way first
-    anchored = false;
     const ok = await startSimple(null);
     if (!ok) {
       // this phone has only one camera: go back to it
@@ -2875,27 +2874,27 @@ const AR = (() => {
 
   // ---------- full AR (WebXR) ----------
 
-  /** Camera picture + drawing: fixed in the frame, or (back camera, anchored) turned by the rotation sensor. */
+  /** Camera picture + drawing: in the room (turned by the rotation sensor), or fixed in the frame. */
   function applySimpleMode() {
     const front = facing === "user";
-    const fixed = front || !anchored;
+    const fixed = !anchored;
     engine.worldUp = new Float32Array(fixed ? [0, 1, 0] : [0, 0, 1]);
     engine.defaultDepth = front ? 0.45 : 1;
     engine.key = normalize3(new Float32Array(fixed ? [-0.35, 0.8, 0.5] : [0.35, -0.4, 1]));
     engine.surfaceDepth = null;
     engine.mirrored = front;
     updateModeChip();
-    setHint(front ? HINT_FRONT : fixed ? HINT_FIXED : HINT_SIMPLE);
+    setHint(fixed ? HINT_FIXED : front ? HINT_FRONT : HINT_SIMPLE);
   }
 
-  /** Back camera: fixed in the frame <-> pinned in the room (full WebXR AR where the browser has it). */
+  /** In the room (back camera: full WebXR AR where the browser has it) <-> fixed in the frame. */
   async function toggleAnchored() {
-    if (!running || facing !== "environment" || rec) return;
+    if (!running || rec) return;
     const on = !anchored;
     if (engine.lineCount &&
       !(await confirmDialog(on ? "نقاشی به فضا بچسبد؟" : "نقاشی در کادر ثابت بماند؟", "نقاشی فعلی پاک می‌شود.", "عوض کن", false))) return;
     anchored = on;
-    if (on && xrSupported && mode === "simple") {
+    if (on && xrSupported && mode === "simple" && facing === "environment") {
       await enterXr(true);
       return;
     }
@@ -2908,7 +2907,7 @@ const AR = (() => {
       applySimpleMode();
     }
     toast(on
-      ? "نقاشی به فضا می‌چسبد؛ گوشی را بچرخان، سر جایش می‌ماند"
+      ? "نقاشی مثل یک چیز واقعی در فضا سر جایش می‌ماند"
       : "نقاشی در کادر ثابت می‌ماند و با تکان گوشی جابه‌جا نمی‌شود");
   }
 
@@ -2919,9 +2918,10 @@ const AR = (() => {
       return;
     }
     if (mode === "xr") chip.textContent = "چسبیده به فضا ▾";
-    else if (facing === "user") chip.textContent = "AR سلفی";
-    else chip.textContent = anchored ? "چسبیده به فضا (ساده) ▾" : "ثابت در کادر ▾";
-    chip.classList.toggle("tap", facing === "environment");
+    else if (!anchored) chip.textContent = "ثابت در کادر ▾";
+    else if (facing === "user") chip.textContent = "AR سلفی ▾";
+    else chip.textContent = "چسبیده به فضا (ساده) ▾";
+    chip.classList.add("tap");
   }
 
   async function enterXr(confirmed = false) {
@@ -2941,16 +2941,16 @@ const AR = (() => {
       const layer = new XRWebGLLayer(session, gl, { alpha: true, antialias: true, depth: true });
       session.updateRenderState({ baseLayer: layer });
       const refSpace = await session.requestReferenceSpace("local");
-      xr = { session, refSpace, layer, hitSource: null, hit: null, frame: 0 };
+      // offset: the drawing's room -> WebXR's (moved by jumps in the phone's position, see xrFrame)
+      xr = { session, refSpace, layer, hitSource: null, hit: null, frame: 0, offset: [0, 0, 0], lastPos: null, lastTime: 0 };
       if (session.requestHitTestSourceForTransientInput) {
         session.requestHitTestSourceForTransientInput({ profile: "generic-touchscreen" })
           .then((s) => xr && (xr.hitSource = s), () => {});
       }
       session.addEventListener("end", () => {
         if (mode !== "xr") return;
-        // back from full AR (system back button): continue with the drawing fixed in the frame
+        // back from full AR (system back button): continue in the room with the rotation sensor
         xr = null;
-        anchored = false;
         document.documentElement.classList.remove("xr-active");
         engine.clear();
         if ($("ar").hidden) return;
@@ -3010,12 +3010,30 @@ const AR = (() => {
     const pose = frame.getViewerPose(xr.refSpace);
     const sure = !!pose && !pose.emulatedPosition;
     let viewM, projM, vp;
+    let xrView = null;
     if (pose && (sure || xr.last)) {
       // while only the turning is followed (a shake), the drawing is still shown where it was
       const view = pose.views[0];
       const v = layer.getViewport(view);
       vp = { x: v.x, y: v.y, width: v.width, height: v.height };
-      viewM = view.transform.inverse.matrix;
+      xrView = view.transform.inverse.matrix;
+      if (sure) {
+        // a phone in the hand does not move this fast: WebXR lost the room and found it again
+        // somewhere else. Moves like that are not followed, so the drawing never flies away.
+        const p = view.transform.position;
+        if (xr.lastPos) {
+          const dt = Math.min(Math.max((time - xr.lastTime) / 1000, 0.005), 0.1);
+          const dx = p.x - xr.lastPos[0], dy = p.y - xr.lastPos[1], dz = p.z - xr.lastPos[2];
+          if (Math.hypot(dx, dy, dz) > XR_MAX_SPEED * dt + 0.015) {
+            xr.offset[0] += dx;
+            xr.offset[1] += dy;
+            xr.offset[2] += dz;
+          }
+        }
+        xr.lastPos = [p.x, p.y, p.z];
+        xr.lastTime = time;
+      }
+      viewM = M4.multiply(new Float32Array(16), xrView, M4.translation(xr.offset[0], xr.offset[1], xr.offset[2]));
       projM = view.projectionMatrix;
       xr.last = { viewM: Float32Array.from(viewM), projM: Float32Array.from(projM), vp };
     } else if (!pose && xr.last) {
@@ -3036,13 +3054,13 @@ const AR = (() => {
         const p = r.results[0].getPose(xr.refSpace);
         if (!p) continue;
         const t = p.transform.position;
-        const eyeZ = viewM[2] * t.x + viewM[6] * t.y + viewM[10] * t.z + viewM[14];
+        const eyeZ = xrView[2] * t.x + xrView[6] * t.y + xrView[10] * t.z + xrView[14];
         xr.hit = { depth: -eyeZ, frame: xr.frame };
         break;
       }
     }
     engine.pxPerDp = vp.width / window.innerWidth;
-    engine.frame(viewM, projM, vp.width, vp.height, !sure);
+    engine.frame(viewM, projM, vp.width, vp.height);
     if (captureCb) finishCapture(vp.width, vp.height, true);
   }
 
@@ -3369,7 +3387,7 @@ const AR = (() => {
     if (engine) engine.clear();
     showOffscreen(false, 0);
     mode = null;
-    anchored = false;
+    anchored = true;
   }
 
   function init() {
