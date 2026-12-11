@@ -54,7 +54,7 @@ export function fileNameFor(item) {
   const d = new Date(item.created || Date.now());
   const p = (n) => String(n).padStart(2, '0');
   const stamp = `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`;
-  const tag = { fast: '_FAST', slow: '_SLOW', enhanced: '_HD', portrait: '_PORTRAIT', cinema: '_CINEMA' }[item.mode] || '';
+  const tag = { fast: '_FAST', slow: '_SLOW', enhanced: '_HD', portrait: '_PORTRAIT', cinema: '_CINEMA', ultrawide: '_UW' }[item.mode] || '';
   return `Camera_${stamp}${tag}.${extFor(item.mime || item.blob?.type)}`;
 }
 

@@ -170,6 +170,7 @@ svg { width: 24px; height: 24px; fill: currentColor; }
 .custom-color { position: relative; }
 .beauty-status { grid-column: 1 / -1; margin: 0; color: var(--muted); font-size: .75rem; }
 #beautyBtn.on { color: #ff6fae; }
+#stabBtn.on { background: rgba(52, 199, 89, .25); border-color: #34c759; color: #7ee39a; }
 #aiBtn.on { background: linear-gradient(135deg, #7c4dff, #ff6fae); border-color: transparent; color: #fff; }
 
 .zoom-panel { width: min(560px, 100%); display: grid; gap: 6px; justify-items: center; }
@@ -382,6 +383,7 @@ svg { width: 24px; height: 24px; fill: currentColor; }
         <span class="slash"></span>
       </button>
       <button id="resBtn" class="chip" type="button" title="کیفیت تصویر">4K</button>
+ <button id="stabBtn" class="chip" type="button" title="لرزشگیر" aria-pressed="true">لرزشگیر</button>
       <button id="lensBtn" class="chip" type="button" title="تعویض لنز دوربین عقب (اولترا واید)" hidden>لنز</button>
       <span id="fpsInfo" class="chip ghost-chip" hidden></span>
       <button id="helpBtn" class="icon-btn" type="button" title="راهنما" aria-label="راهنما">
@@ -447,7 +449,7 @@ svg { width: 24px; height: 24px; fill: currentColor; }
       <h2>گالری</h2>
       <span id="galleryCount" class="muted"></span>
     </header>
-    <p class="note">عکس‌ها و ویدیوها داخل حافظه همین برنامه روی دستگاه خودت ذخیره می‌شوند. برای انتقال به گالری گوشی/تبلت روی «ذخیره در دستگاه» یا «اشتراک‌گذاری» بزن.</p>
+    <p class="note">عکس‌ها و ویدیوها فقط داخل خود برنامه نگه داشته می‌شوند (حتی اگر برنامه بسته شود یا خطا بدهد پاک نمی‌شوند). تا وقتی روی «ذخیره در دستگاه» نزنی، در گالری گوشی/تبلت ذخیره نمی‌شوند.</p>
     <div id="galleryGrid" class="gallery-grid"></div>
     <p id="galleryEmpty" class="empty" hidden>هنوز چیزی ثبت نشده.</p>
   </section>
@@ -3046,7 +3048,7 @@ function fileNameFor(item) {
   const d = new Date(item.created || Date.now());
   const p = (n) => String(n).padStart(2, '0');
   const stamp = `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`;
-  const tag = { fast: '_FAST', slow: '_SLOW', enhanced: '_HD', portrait: '_PORTRAIT', cinema: '_CINEMA' }[item.mode] || '';
+  const tag = { fast: '_FAST', slow: '_SLOW', enhanced: '_HD', portrait: '_PORTRAIT', cinema: '_CINEMA', ultrawide: '_UW' }[item.mode] || '';
   return `Camera_${stamp}${tag}.${extFor(item.mime || item.blob?.type)}`;
 }
 
@@ -3217,6 +3219,7 @@ uniform vec4 u_irisCol;   // rgb, amount
 uniform sampler2D u_mask; // person mask, same framing as the camera frame
 uniform float u_bokeh;    // background blur radius in source pixels (0 = off)
 uniform float u_grade;    // 1 = cinematic film look
+uniform float u_roll;     // stabilizer: rotation of the picture around its centre (radians)
 varying vec2 v_uv;
 
 const vec3 LUMA = vec3(0.299, 0.587, 0.114);
@@ -3410,7 +3413,19 @@ vec3 grade(vec3 c, vec2 outUv) {
 }
 
 void main() {
-  vec2 uv0 = u_crop.xy + v_uv * u_crop.zw;
+  vec2 vo = v_uv;
+  if (u_roll != 0.0) {
+    // Rotate in square pixels around the centre (y up), so the horizon stays level.
+    vec2 scale = u_crop.zw * u_texSize;
+    vec2 p = (v_uv - 0.5) * scale;
+    p.y = -p.y;
+    float cs = cos(u_roll);
+    float sn = sin(u_roll);
+    p = vec2(cs * p.x - sn * p.y, sn * p.x + cs * p.y);
+    p.y = -p.y;
+    vo = p / scale + 0.5;
+  }
+  vec2 uv0 = u_crop.xy + vo * u_crop.zw;
   vec2 uv = u_beauty > 0.5 ? beautyWarp(uv0) : uv0;
   vec3 c = sampleSource(u_cur, uv);
   if (u_sharp > 0.001) {
@@ -3488,7 +3503,7 @@ class Renderer {
 
       this.u = {};
       for (const name of ['u_cur', 'u_prev', 'u_texSize', 'u_crop', 'u_mag', 'u_sharp', 'u_blend', 'u_beauty', 'u_face', 'u_faceAng',
-        'u_eyeL', 'u_eyeR', 'u_irisL', 'u_irisR', 'u_nose', 'u_noseW', 'u_amt', 'u_irisCol', 'u_mask', 'u_bokeh', 'u_grade']) this.u[name] = gl.getUniformLocation(prog, name);
+        'u_eyeL', 'u_eyeR', 'u_irisL', 'u_irisR', 'u_nose', 'u_noseW', 'u_amt', 'u_irisCol', 'u_mask', 'u_bokeh', 'u_grade', 'u_roll']) this.u[name] = gl.getUniformLocation(prog, name);
       gl.uniform1i(this.u.u_cur, 0);
       gl.uniform1i(this.u.u_prev, 1);
       gl.uniform1i(this.u.u_mask, 2);
@@ -3629,6 +3644,7 @@ class Renderer {
       gl.bindTexture(gl.TEXTURE_2D, this.maskTex);
       gl.uniform1f(this.u.u_bokeh, this.bokehRadius || 0);
       gl.uniform1f(this.u.u_grade, this.gradeOn ? 1 : 0);
+      gl.uniform1f(this.u.u_roll, this.roll || 0);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     } else if (this.kind === '2d' && this.source) {
       const ctx = this.ctx;
@@ -3909,6 +3925,89 @@ class Mp4Writer {
 }
 
 return { webCodecsSupported, createMp4Writer };
+})();
+
+__m['stabilizer'] = (() => {
+// Electronic image stabilization from the gyroscope.
+// The phone's rotation is integrated from DeviceMotion rotation rates; a smoothed "intended"
+// camera path follows it (Holt filter: no lag during steady pans), and the difference — the
+// shake — is cancelled by moving and rotating the crop the opposite way inside a small margin.
+const D2R = Math.PI / 180;
+const AXES = ['x', 'y', 'z'];
+
+class Stabilizer {
+  constructor() {
+    this.on = false;
+    this.gotData = false;
+    this.handler = (e) => this.onMotion(e);
+    this.reset();
+  }
+
+  reset() {
+    this.last = 0;
+    this.angle = { x: 0, y: 0, z: 0 };
+    this.level = { x: 0, y: 0, z: 0 };
+    this.trend = { x: 0, y: 0, z: 0 };
+    this.hist = [];
+  }
+
+  start() {
+    if (this.on || typeof window.DeviceMotionEvent === 'undefined') return;
+    this.on = true;
+    this.reset();
+    window.addEventListener('devicemotion', this.handler);
+  }
+
+  stop() {
+    this.on = false;
+    window.removeEventListener('devicemotion', this.handler);
+    this.reset();
+  }
+
+  onMotion(e) {
+    const r = e.rotationRate;
+    if (!r || (r.alpha == null && r.beta == null && r.gamma == null)) return;
+    this.gotData = true;
+    const t = performance.now();
+    const dt = this.last ? Math.min(0.1, (t - this.last) / 1000) : 0;
+    this.last = t;
+    if (!dt) return;
+    this.angle.x += (r.beta || 0) * D2R * dt;   // around the device x axis (tilt up/down)
+    this.angle.y += (r.gamma || 0) * D2R * dt;  // around the device y axis (turn left/right)
+    this.angle.z += (r.alpha || 0) * D2R * dt;  // around the screen axis (roll)
+    // Holt smoothing, ~0.35 s: follows deliberate moves (including steady pans) but not shake.
+    const a = 1 - Math.exp(-dt / 0.35);
+    const b = a * a * 0.5;
+    for (const k of AXES) {
+      const predicted = this.level[k] + this.trend[k] * dt;
+      const err = this.angle[k] - predicted;
+      this.level[k] = predicted + a * err;
+      this.trend[k] += (b * err) / dt;
+    }
+    this.hist.push({ t, x: this.angle.x - this.level.x, y: this.angle.y - this.level.y, z: this.angle.z - this.level.z });
+    while (this.hist.length > 2 && t - this.hist[0].t > 600) this.hist.shift();
+  }
+
+  // Shake (radians) at the time the frame now on screen was captured: camera frames arrive
+  // a little after the motion that shook them.
+  shake(lagMs = 60) {
+    const h = this.hist;
+    if (!h.length) return null;
+    const t = performance.now() - lagMs;
+    if (t <= h[0].t) return h[0];
+    for (let i = h.length - 1; i > 0; i--) {
+      if (h[i - 1].t <= t) {
+        const p = h[i - 1];
+        const q = h[i];
+        const f = q.t > p.t ? Math.min(1, (t - p.t) / (q.t - p.t)) : 1;
+        return { x: p.x + (q.x - p.x) * f, y: p.y + (q.y - p.y) * f, z: p.z + (q.z - p.z) * f };
+      }
+    }
+    return h[h.length - 1];
+  }
+}
+
+return { Stabilizer };
 })();
 
 __m['ai'] = (() => {
@@ -4562,7 +4661,8 @@ const { store } = __m['storage'];
 const { createMp4Writer, webCodecsSupported } = __m['encoder'];
 const { initEnhancer, loadFile: loadIntoEnhancer } = __m['enhancer'];
 const { FaceTracker, Segmenter, superResolve } = __m['ai'];
-const { $, toast, showBusy, hideBusy, fmtTime, fmtBytes, fileNameFor, downloadBlob, shareBlob, canvasToBlob, thumbFromSource, thumbFromVideoBlob, clamp, faNum, ltr, inApp, saveToDevice, deviceSaveError } = __m['ui'];
+const { Stabilizer } = __m['stabilizer'];
+const { $, toast, showBusy, hideBusy, fmtTime, fmtBytes, fileNameFor, downloadBlob, shareBlob, canvasToBlob, thumbFromSource, thumbFromVideoBlob, thumbFromImageBlob, clamp, faNum, ltr, inApp } = __m['ui'];
 
 const MAX_ZOOM = { environment: 15, user: 6 };
 const PRESETS = { environment: [1, 2, 5, 10, 15], user: [1, 2, 3, 6] };
@@ -4580,7 +4680,7 @@ const QUALITIES = {
 const TL_INTERVALS = [0.5, 1, 2, 5, 10];
 const SLOW_FACTORS = [2, 4, 8];
 const OUT_FPS = 30;
-const MODE_LABEL = { photo: 'عکس', portrait: 'پرتره', video: 'ویدیو', cinema: 'سینمایی', fast: 'سریع', slow: 'آهسته', enhanced: 'HD' };
+const MODE_LABEL = { ultrawide: 'اولترا واید', photo: 'عکس', portrait: 'پرتره', video: 'ویدیو', cinema: 'سینمایی', fast: 'سریع', slow: 'آهسته', enhanced: 'HD' };
 // Portrait and cinematic modes have their own zoom steps; values below 1x are ultra-wide and
 // appear wherever the phone's camera can actually go that wide.
 const MODE_ZOOM = {
@@ -4609,6 +4709,7 @@ const state = {
   micWanted: !!saved.mic,
   beauty: { on: false, smooth: 60, foundation: 45, nose: 40, eyes: 35, iris: '', ...(saved.beauty || {}) },
   aiZoom: saved.aiZoom !== false,
+  stab: saved.stab !== false,
   stream: null,
   track: null,
   profile: null,
@@ -4648,7 +4749,7 @@ function saveSettings() {
     localStorage.setItem('camera.settings', JSON.stringify({
       quality: state.quality, facing: state.facing, mode: state.mode,
       tlInterval: state.tlInterval, slowFactor: state.slowFactor, mic: state.micOn,
-      beauty: state.beauty, aiZoom: state.aiZoom,
+      beauty: state.beauty, aiZoom: state.aiZoom, stab: state.stab,
     }));
   } catch { /* storage may be blocked */ }
 }
@@ -4956,6 +5057,41 @@ function zoomMin() {
   return useNativeUltra() ? Math.max(0.3, getNativeUltra().min) : 1;
 }
 
+// Photos/videos from the native ultra-wide screen wait in the app's private inbox folder; they
+// move into the in-app gallery and the inbox copy is deleted only once it is safely stored.
+let importing = false;
+async function importInbox() {
+  const bridge = window.CameraBridge;
+  if (importing || !bridge || !bridge.listInbox) return;
+  importing = true;
+  try {
+    const names = JSON.parse(bridge.listInbox() || '[]');
+    for (const name of names) {
+      try {
+        const res = await fetch(`inbox/${encodeURIComponent(name)}`);
+        if (!res.ok) continue;
+        const blob = await res.blob();
+        const video = /\.mp4$/i.test(name);
+        const thumb = await (video ? thumbFromVideoBlob(blob) : thumbFromImageBlob(blob)).catch(() => null);
+        const m = name.match(/_(\d{8})_(\d{6})/);
+        const created = m ? new Date(`${m[1].slice(0, 4)}-${m[1].slice(4, 6)}-${m[1].slice(6)}T${m[2].slice(0, 2)}:${m[2].slice(2, 4)}:${m[2].slice(4)}`).getTime() || Date.now() : Date.now();
+        await store.addMedia({
+          id: `uw-${name}`, kind: video ? 'video' : 'photo', mode: 'ultrawide', mime: blob.type || (video ? 'video/mp4' : 'image/jpeg'),
+          blob, thumb, created, size: blob.size,
+        });
+        bridge.deleteInbox(name);
+      } catch (err) {
+        console.warn('inbox import failed; kept for next time', name, err);
+      }
+    }
+    if (names.length) { refreshGalleryThumb(); if (state.screen === 'galleryScreen') renderGallery(); }
+  } catch (err) {
+    console.warn(err);
+  } finally {
+    importing = false;
+  }
+}
+
 function openNativeUltra(z) {
   // Free the camera for the native screen; the page reopens it when the app comes back.
   stopLoop();
@@ -5113,7 +5249,7 @@ function videoSize(vw, vh) {
   return fitBox(vw, vh, box);
 }
 
-function computeCrop(vw, vh, W, H, digital) {
+function computeCrop(vw, vh, W, H, digital, offX = 0, offY = 0) {
   const srcA = vw / vh;
   const outA = W / H;
   let bw = 1;
@@ -5124,7 +5260,10 @@ function computeCrop(vw, vh, W, H, digital) {
   const h = bh / digital;
   state.panX = clamp(state.panX, w / 2, 1 - w / 2);
   state.panY = clamp(state.panY, h / 2, 1 - h / 2);
-  return { x: state.panX - w / 2, y: state.panY - h / 2, w, h };
+  // The stabilizer's offset moves only this frame's crop, never the user's own framing.
+  const cx = clamp(state.panX + offX, w / 2, 1 - w / 2);
+  const cy = clamp(state.panY + offY, h / 2, 1 - h / 2);
+  return { x: cx - w / 2, y: cy - h / 2, w, h };
 }
 
 function sharpFor(mag) {
@@ -5261,7 +5400,9 @@ function drawCurrent() {
   if (!vw || !vh) return null;
   const hwApplied = state.hw.supported && state.lens === 'main' ? state.hw.applied : 1;
   state.digital = Math.max(1, state.zoom / (hwApplied * lensFactor()));
-  const crop = computeCrop(vw, vh, canvas.width, canvas.height, state.digital);
+  const st = stabOffset(vw, vh, hwApplied);
+  const crop = computeCrop(vw, vh, canvas.width, canvas.height, state.digital * (st ? STAB_MARGIN : 1), st ? st.x : 0, st ? st.y : 0);
+  renderer.roll = st ? st.roll : 0;
   state.crop = crop;
   const sharp = sharpFor(canvas.width / (crop.w * vw));
   applyBeauty();
@@ -5336,6 +5477,7 @@ function resumeCamera() {
   acquireWakeLock();
   if (state.beauty.on) startTracker();
   syncSegmenter();
+  syncStabilizer();
   if (state.track && state.track.readyState === 'live') {
     if (!loop.running) startLoop();
   } else if (state.stream || state.screen === 'camScreen') {
@@ -5347,6 +5489,7 @@ function pauseCamera() {
   stopLoop();
   stopTracker();
   if (segmenter) segmenter.stop();
+  stabilizer.stop();
   releaseWakeLock();
   if (state.torch) setTorch(false);
 }
@@ -5702,8 +5845,6 @@ async function aiUpgradePhoto(item, raw, W, H) {
   } catch (err) {
     console.warn('AI zoom unavailable', err);
     toast('هوش مصنوعی آماده نبود؛ همان عکس معمولی ذخیره ماند.', 3000);
-  } finally {
-    if (inApp()) saveToDevice(item.blob, fileNameFor(item)).catch((err) => toast(deviceSaveError(err), 5000));
   }
 }
 
@@ -5720,7 +5861,7 @@ async function takePhoto() {
     });
     const { W, H } = shot;
     const [blob, thumb] = await Promise.all([shot.blob, shot.thumb]);
-    const item = await saveMedia({ kind: 'photo', mode: state.mode, mime: 'image/jpeg', blob, thumb, width: W, height: H }, { device: !shot.raw });
+    const item = await saveMedia({ kind: 'photo', mode: state.mode, mime: 'image/jpeg', blob, thumb, width: W, height: H });
     if (shot.raw) {
       toast('عکس ذخیره شد · هوش مصنوعی در حال واضح‌کردن آن…', 2000);
       const raw = shot.raw;
@@ -6001,7 +6142,7 @@ const galleryUrls = [];
 let viewerItem = null;
 let viewerUrl = '';
 
-async function saveMedia(item, { device = true } = {}) {
+async function saveMedia(item) {
   item.id = item.id || `${item.kind}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
   item.created = item.created || Date.now();
   item.size = item.blob.size;
@@ -6012,10 +6153,8 @@ async function saveMedia(item, { device = true } = {}) {
     toast('حافظه برنامه پر است؛ این مورد فقط تا بسته شدن برنامه نگه داشته می‌شود. آن را از گالری «ذخیره در دستگاه» کن.', 6000);
   }
   setGalleryThumb(item.thumb);
-  // In the Android app every photo and video also goes into the tablet's own gallery.
-  if (device && inApp() && item.mode !== 'enhanced') {
-    saveToDevice(item.blob, fileNameFor(item)).catch((err) => toast(deviceSaveError(err), 5000));
-  }
+  // Photos and videos stay in the app (IndexedDB, kept across crashes and restarts) until
+  // "Save to device" is pressed in the gallery.
   return item;
 }
 
@@ -6125,6 +6264,44 @@ let tracker = null;
 const hexToRgb = (hex) => (hex ? [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255) : null);
 
 function beautyActive() { return !!(state.beauty.on && tracker && tracker.face); }
+
+// ---------------------------------------------------------------- stabilizer
+// Electronic stabilization (gyroscope): the picture is cropped 20% tighter and the crop moves
+// and turns against each shake. Deliberate moves and pans are followed smoothly.
+const STAB_MARGIN = 1.2;
+const STAB_MAX_ROLL = 4 * Math.PI / 180;
+const stabilizer = new Stabilizer();
+const BACK_HFOV = 66 * Math.PI / 180; // typical main camera, long side
+const FRONT_HFOV = 78 * Math.PI / 180;
+
+function stabOffset(vw, vh, hwZoom) {
+  if (!state.stab || !stabilizer.gotData || state.screen !== 'camScreen') return null;
+  const d = stabilizer.shake();
+  if (!d) return null;
+  const front = state.facing === 'user';
+  const fov = (front ? FRONT_HFOV : BACK_HFOV) / (lensFactor() < 1 ? 0.55 : 1);
+  // Focal length in camera pixels (long side), larger with hardware zoom.
+  const f = (Math.max(vw, vh) / 2 / Math.tan(fov / 2)) * hwZoom;
+  // Crop shift in the device's own axes (x right, y up): follow the scene, which moves
+  // opposite to the camera's turn. The front camera faces the other way.
+  let dx = (front ? -1 : 1) * f * Math.tan(d.y);
+  let dy = (front ? 1 : -1) * f * Math.tan(d.x);
+  // Device axes -> screen axes (the camera picture is upright on screen). With the screen
+  // turned by `a` (e.g. 90 = landscape, top of the device to the left) the device's x axis
+  // points up the screen and its y axis to the left: a rotation by +a.
+  const a = ((screen.orientation && screen.orientation.angle) || window.orientation || 0) * Math.PI / 180;
+  let sx = dx * Math.cos(a) - dy * Math.sin(a);
+  const sy = dx * Math.sin(a) + dy * Math.cos(a);
+  if (front) sx = -sx; // the front picture is the camera's view, left-right flipped vs. the screen
+  const roll = clamp((front ? 1 : -1) * d.z, -STAB_MAX_ROLL, STAB_MAX_ROLL);
+  return { x: sx / vw, y: -sy / vh, roll };
+}
+
+function syncStabilizer() {
+  if (state.stab && state.screen === 'camScreen') stabilizer.start(); else stabilizer.stop();
+  $('stabBtn').classList.toggle('on', state.stab);
+  $('stabBtn').setAttribute('aria-pressed', String(state.stab));
+}
 
 // ---------------------------------------------------------------- portrait / cinematic
 let segmenter = null;
@@ -6275,6 +6452,12 @@ function bindUI() {
   $('torchBtn').addEventListener('click', () => setTorch(!state.torch));
   $('resBtn').addEventListener('click', showQualityInfo);
   $('lensBtn').addEventListener('click', cycleLens);
+  $('stabBtn').addEventListener('click', () => {
+    state.stab = !state.stab;
+    saveSettings();
+    syncStabilizer();
+    toast(state.stab ? 'لرزشگیر روشن شد: لرزش دست از عکس و فیلم حذف می‌شود.' : 'لرزشگیر خاموش شد.', 3000);
+  });
   $('galleryBtn').addEventListener('click', () => openPage('galleryScreen'));
   $('enhanceBtn').addEventListener('click', () => openPage('enhanceScreen'));
   $('helpBtn').addEventListener('click', () => { $('helpDlg').hidden = false; });
@@ -6325,6 +6508,7 @@ function bindUI() {
       if (state.rec) stopRecording('hidden');
       if (wakeLock) { wakeLock.release().catch(() => {}); wakeLock = null; }
     } else {
+      importInbox();
       if (state.screen === 'camScreen') {
         acquireWakeLock();
         if (!state.track || state.track.readyState !== 'live') reopenCamera();
@@ -6364,6 +6548,7 @@ async function boot() {
     if (n) toast(`${faNum(n)} ویدیوی نیمه‌کاره (قطع‌شده) بازیابی و در گالری ذخیره شد.`, 6000);
   } catch { /* ignore */ }
   refreshGalleryThumb();
+  importInbox();
   if (!window.isSecureContext || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
     showPermissionError(new Error('insecure'));
     return;

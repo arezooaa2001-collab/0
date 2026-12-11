@@ -134,6 +134,16 @@ public class MainActivity extends Activity {
     private WebResourceResponse serveAsset(String path) {
         if (path == null || path.equals("/") || path.isEmpty()) path = "/Camera.html";
         if (path.contains("..")) return notFound();
+        if (path.startsWith("/inbox/")) {
+            // Ultra-wide photos/videos waiting to be moved into the in-app gallery.
+            File f = new File(UltraWideActivity.inboxDir(this), Uri.decode(path.substring(7)));
+            if (!f.isFile() || f.getName().endsWith(".part")) return notFound();
+            try {
+                return new WebResourceResponse(f.getName().endsWith(".mp4") ? "video/mp4" : "image/jpeg", null, new FileInputStream(f));
+            } catch (IOException e) {
+                return notFound();
+            }
+        }
         try {
             InputStream in = getAssets().open("www" + path);
             WebResourceResponse res = new WebResourceResponse(mimeFor(path), "UTF-8", in);
@@ -294,6 +304,26 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public boolean isApp() {
             return true;
+        }
+
+        @JavascriptInterface
+        public String listInbox() {
+            StringBuilder sb = new StringBuilder("[");
+            File[] files = UltraWideActivity.inboxDir(MainActivity.this).listFiles();
+            if (files != null) {
+                for (File f : files) {
+                    if (!f.isFile() || f.getName().endsWith(".part")) continue;
+                    if (sb.length() > 1) sb.append(',');
+                    sb.append('"').append(f.getName().replace("\\", "").replace("\"", "")).append('"');
+                }
+            }
+            return sb.append(']').toString();
+        }
+
+        @JavascriptInterface
+        public boolean deleteInbox(String name) {
+            if (name == null || name.contains("/") || name.contains("..")) return false;
+            return new File(UltraWideActivity.inboxDir(MainActivity.this), name).delete();
         }
 
         // Real ultra-wide lens the WebView cannot open itself (see UltraWide), or "" if none.

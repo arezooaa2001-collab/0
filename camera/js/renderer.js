@@ -40,6 +40,7 @@ uniform vec4 u_irisCol;   // rgb, amount
 uniform sampler2D u_mask; // person mask, same framing as the camera frame
 uniform float u_bokeh;    // background blur radius in source pixels (0 = off)
 uniform float u_grade;    // 1 = cinematic film look
+uniform float u_roll;     // stabilizer: rotation of the picture around its centre (radians)
 varying vec2 v_uv;
 
 const vec3 LUMA = vec3(0.299, 0.587, 0.114);
@@ -233,7 +234,19 @@ vec3 grade(vec3 c, vec2 outUv) {
 }
 
 void main() {
-  vec2 uv0 = u_crop.xy + v_uv * u_crop.zw;
+  vec2 vo = v_uv;
+  if (u_roll != 0.0) {
+    // Rotate in square pixels around the centre (y up), so the horizon stays level.
+    vec2 scale = u_crop.zw * u_texSize;
+    vec2 p = (v_uv - 0.5) * scale;
+    p.y = -p.y;
+    float cs = cos(u_roll);
+    float sn = sin(u_roll);
+    p = vec2(cs * p.x - sn * p.y, sn * p.x + cs * p.y);
+    p.y = -p.y;
+    vo = p / scale + 0.5;
+  }
+  vec2 uv0 = u_crop.xy + vo * u_crop.zw;
   vec2 uv = u_beauty > 0.5 ? beautyWarp(uv0) : uv0;
   vec3 c = sampleSource(u_cur, uv);
   if (u_sharp > 0.001) {
@@ -311,7 +324,7 @@ export class Renderer {
 
       this.u = {};
       for (const name of ['u_cur', 'u_prev', 'u_texSize', 'u_crop', 'u_mag', 'u_sharp', 'u_blend', 'u_beauty', 'u_face', 'u_faceAng',
-        'u_eyeL', 'u_eyeR', 'u_irisL', 'u_irisR', 'u_nose', 'u_noseW', 'u_amt', 'u_irisCol', 'u_mask', 'u_bokeh', 'u_grade']) this.u[name] = gl.getUniformLocation(prog, name);
+        'u_eyeL', 'u_eyeR', 'u_irisL', 'u_irisR', 'u_nose', 'u_noseW', 'u_amt', 'u_irisCol', 'u_mask', 'u_bokeh', 'u_grade', 'u_roll']) this.u[name] = gl.getUniformLocation(prog, name);
       gl.uniform1i(this.u.u_cur, 0);
       gl.uniform1i(this.u.u_prev, 1);
       gl.uniform1i(this.u.u_mask, 2);
@@ -452,6 +465,7 @@ export class Renderer {
       gl.bindTexture(gl.TEXTURE_2D, this.maskTex);
       gl.uniform1f(this.u.u_bokeh, this.bokehRadius || 0);
       gl.uniform1f(this.u.u_grade, this.gradeOn ? 1 : 0);
+      gl.uniform1f(this.u.u_roll, this.roll || 0);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     } else if (this.kind === '2d' && this.source) {
       const ctx = this.ctx;

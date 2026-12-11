@@ -2,8 +2,6 @@ package com.camera250.app;
 
 import android.Manifest;
 import android.app.Activity;
-import android.content.ContentResolver;
-import android.content.ContentValues;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.graphics.ImageFormat;
@@ -19,14 +17,9 @@ import android.hardware.camera2.params.StreamConfigurationMap;
 import android.media.Image;
 import android.media.ImageReader;
 import android.media.MediaRecorder;
-import android.media.MediaScannerConnection;
-import android.net.Uri;
-import android.os.Build;
 import android.os.Bundle;
-import android.os.Environment;
 import android.os.Handler;
 import android.os.HandlerThread;
-import android.provider.MediaStore;
 import android.util.Size;
 import android.view.Gravity;
 import android.view.OrientationEventListener;
@@ -76,6 +69,7 @@ public class UltraWideActivity extends Activity implements TextureView.SurfaceTe
     private Size previewSize;
     private Size videoSize;
     private Rect activeArray;
+    private CameraCharacteristics characteristics;
     private int sensorOrientation;
     private int deviceOrientation;
     private HandlerThread thread;
@@ -280,6 +274,7 @@ public class UltraWideActivity extends Activity implements TextureView.SurfaceTe
         CameraManager manager = (CameraManager) getSystemService(CAMERA_SERVICE);
         try {
             CameraCharacteristics c = manager.getCameraCharacteristics(info.id);
+            characteristics = c;
             StreamConfigurationMap map = c.get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP);
             Integer so = c.get(CameraCharacteristics.SENSOR_ORIENTATION);
             sensorOrientation = so == null ? 90 : so;
@@ -369,6 +364,24 @@ public class UltraWideActivity extends Activity implements TextureView.SurfaceTe
         });
     }
 
+    // The lens's optical stabilizer (if it has one) and the camera's own video stabilization.
+    private void applyStabilization(CaptureRequest.Builder b) {
+        if (hasMode(CameraCharacteristics.LENS_INFO_AVAILABLE_OPTICAL_STABILIZATION, CaptureRequest.LENS_OPTICAL_STABILIZATION_MODE_ON)) {
+            b.set(CaptureRequest.LENS_OPTICAL_STABILIZATION_MODE, CaptureRequest.LENS_OPTICAL_STABILIZATION_MODE_ON);
+        }
+        if (hasMode(CameraCharacteristics.CONTROL_AVAILABLE_VIDEO_STABILIZATION_MODES, CaptureRequest.CONTROL_VIDEO_STABILIZATION_MODE_ON)) {
+            b.set(CaptureRequest.CONTROL_VIDEO_STABILIZATION_MODE, CaptureRequest.CONTROL_VIDEO_STABILIZATION_MODE_ON);
+        }
+    }
+
+    private boolean hasMode(CameraCharacteristics.Key<int[]> key, int mode) {
+        if (characteristics == null) return false;
+        int[] modes = characteristics.get(key);
+        if (modes == null) return false;
+        for (int m : modes) if (m == mode) return true;
+        return false;
+    }
+
     private void applyZoom(CaptureRequest.Builder b) {
         if (info.zoomRatio) {
             setZoomRatio(b, zoom);
@@ -408,6 +421,7 @@ public class UltraWideActivity extends Activity implements TextureView.SurfaceTe
             previewRequest = device.createCaptureRequest(CameraDevice.TEMPLATE_PREVIEW);
             previewRequest.addTarget(surface);
             previewRequest.set(CaptureRequest.CONTROL_AF_MODE, CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_PICTURE);
+            applyStabilization(previewRequest);
             applyZoom(previewRequest);
             device.createCaptureSession(Arrays.asList(surface, jpegReader.getSurface()), new CameraCaptureSession.StateCallback() {
                 @Override
@@ -448,6 +462,7 @@ public class UltraWideActivity extends Activity implements TextureView.SurfaceTe
             b.set(CaptureRequest.CONTROL_AF_MODE, CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_PICTURE);
             b.set(CaptureRequest.JPEG_ORIENTATION, captureOrientation());
             b.set(CaptureRequest.JPEG_QUALITY, (byte) 95);
+            applyStabilization(b);
             applyZoom(b);
             session.capture(b.build(), null, bg);
             shutter.animate().alpha(0.4f).setDuration(80).withEndAction(new Runnable() {
@@ -472,9 +487,8 @@ public class UltraWideActivity extends Activity implements TextureView.SurfaceTe
             FileOutputStream out = new FileOutputStream(tmp);
             out.write(bytes);
             out.close();
-            boolean ok = saveToGallery(tmp, fileName("jpg"), "image/jpeg");
-            tmp.delete();
-            toast(ok ? "عکس اولترا واید در گالری ذخیره شد" : "ذخیره عکس ناموفق بود");
+            boolean ok = saveToInbox(tmp, fileName("jpg"));
+            toast(ok ? "عکس اولترا واید در برنامه ذخیره شد" : "ذخیره عکس ناموفق بود");
         } catch (Exception e) {
             toast("ذخیره عکس ناموفق بود");
         } finally {
@@ -510,6 +524,7 @@ public class UltraWideActivity extends Activity implements TextureView.SurfaceTe
             b.addTarget(preview);
             b.addTarget(rec);
             b.set(CaptureRequest.CONTROL_AF_MODE, CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_VIDEO);
+            applyStabilization(b);
             applyZoom(b);
             previewRequest = b;
             device.createCaptureSession(Arrays.asList(preview, rec), new CameraCaptureSession.StateCallback() {
@@ -569,9 +584,8 @@ public class UltraWideActivity extends Activity implements TextureView.SurfaceTe
             new Thread(new Runnable() {
                 @Override
                 public void run() {
-                    boolean saved = saveToGallery(done, fileName("mp4"), "video/mp4");
-                    done.delete();
-                    toast(saved ? "فیلم اولترا واید در گالری ذخیره شد" : "ذخیره فیلم ناموفق بود");
+                    boolean saved = saveToInbox(done, fileName("mp4"));
+                    toast(saved ? "فیلم اولترا واید در برنامه ذخیره شد" : "ذخیره فیلم ناموفق بود");
                 }
             }).start();
         } else {
@@ -635,37 +649,24 @@ public class UltraWideActivity extends Activity implements TextureView.SurfaceTe
         return "Camera_" + new SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(new Date()) + "_UW." + ext;
     }
 
-    // ------------------------------------------------------------------ gallery
-    private boolean saveToGallery(File file, String name, String mime) {
+    // ------------------------------------------------------------------ app storage
+    // Photos/videos go into the app's private inbox (files/inbox); the Camera page moves them
+    // into its own gallery. Nothing reaches the device gallery until "Save to device" is pressed.
+    static File inboxDir(android.content.Context c) {
+        File dir = new File(c.getFilesDir(), "inbox");
+        if (!dir.isDirectory()) dir.mkdirs();
+        return dir;
+    }
+
+    private boolean saveToInbox(File file, String name) {
+        File target = new File(inboxDir(this), name);
+        File part = new File(inboxDir(this), name + ".part");
         try {
-            boolean video = mime.startsWith("video/");
-            if (Build.VERSION.SDK_INT >= 29) {
-                ContentResolver resolver = getContentResolver();
-                ContentValues values = new ContentValues();
-                values.put(MediaStore.MediaColumns.DISPLAY_NAME, name);
-                values.put(MediaStore.MediaColumns.MIME_TYPE, mime);
-                values.put("relative_path", Environment.DIRECTORY_DCIM + "/Camera");
-                values.put("is_pending", 1);
-                Uri uri = resolver.insert(video ? MediaStore.Video.Media.EXTERNAL_CONTENT_URI : MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values);
-                if (uri == null) return false;
-                OutputStream out = resolver.openOutputStream(uri);
-                if (out == null) return false;
-                copy(file, out);
-                values.clear();
-                values.put("is_pending", 0);
-                resolver.update(uri, values, null, null);
-                return true;
+            if (!file.renameTo(part)) {
+                copy(file, new FileOutputStream(part));
+                file.delete();
             }
-            if (checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED) {
-                requestPermissions(new String[]{Manifest.permission.WRITE_EXTERNAL_STORAGE}, 7);
-                return false;
-            }
-            File dir = new File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DCIM), "Camera");
-            if (!dir.isDirectory() && !dir.mkdirs()) return false;
-            File target = new File(dir, name);
-            copy(file, new FileOutputStream(target));
-            MediaScannerConnection.scanFile(this, new String[]{target.getAbsolutePath()}, new String[]{mime}, null);
-            return true;
+            return part.renameTo(target);
         } catch (IOException e) {
             return false;
         }

@@ -156,6 +156,7 @@ svg { width: 24px; height: 24px; fill: currentColor; }
 .custom-color { position: relative; }
 .beauty-status { grid-column: 1 / -1; margin: 0; color: var(--muted); font-size: .75rem; }
 #beautyBtn.on { color: #ff6fae; }
+#stabBtn.on { background: rgba(52, 199, 89, .25); border-color: #34c759; color: #7ee39a; }
 #aiBtn.on { background: linear-gradient(135deg, #7c4dff, #ff6fae); border-color: transparent; color: #fff; }
 
 .zoom-panel { width: min(560px, 100%); display: grid; gap: 6px; justify-items: center; }
