@@ -173,13 +173,15 @@ object SolidMesh {
             for (i in 0 until m) {
                 val ex = bx[i] - bx[j]
                 val ey = by[i] - by[j]
-                val l2 = (ex * ex + ey * ey).takeIf { it > 0 } ?: 1e-12
+                val l2 = max(ex * ex + ey * ey, 1e-12)
                 val t = (((x - bx[j]) * ex + (y - by[j]) * ey) / l2).coerceIn(0.0, 1.0)
-                val d = len2(x - (bx[j] + ex * t), y - (by[j] + ey * t))
-                if (d < best) best = d
+                val dx = x - (bx[j] + ex * t)
+                val dy = y - (by[j] + ey * t)
+                val d2 = dx * dx + dy * dy
+                if (d2 < best) best = d2
                 j = i
             }
-            return best
+            return sqrt(best)
         }
 
         // inner points on a triangular lattice
@@ -225,19 +227,23 @@ object SolidMesh {
             height[i] = 0.9 * sqrt(max(0.0, 2 * dMax * d - d * d))
         }
         // smooth the creases over the middle line of long shapes
-        val nb = Array(p) { HashSet<Int>(8) }
-        for (t in tris) {
-            nb[t[0]].add(t[1]); nb[t[0]].add(t[2])
-            nb[t[1]].add(t[0]); nb[t[1]].add(t[2])
-            nb[t[2]].add(t[0]); nb[t[2]].add(t[1])
-        }
+        // (every inner edge lies in two triangles, so summing over triangles weighs each
+        // neighbour twice: the same average as over the neighbours themselves)
+        val sum = DoubleArray(p)
+        val cnt = IntArray(p)
+        val next = DoubleArray(p)
         repeat(4) {
-            val next = height.copyOf()
+            sum.fill(0.0)
+            cnt.fill(0)
+            for (t in tris) {
+                val a = t[0]; val b = t[1]; val c = t[2]
+                sum[a] += height[b] + height[c]; cnt[a] += 2
+                sum[b] += height[a] + height[c]; cnt[b] += 2
+                sum[c] += height[a] + height[b]; cnt[c] += 2
+            }
+            height.copyInto(next)
             for (i in m until p) {
-                if (nb[i].isEmpty()) continue
-                var s = 0.0
-                for (j in nb[i]) s += height[j]
-                next[i] = height[i] * 0.5 + s / nb[i].size * 0.5
+                if (cnt[i] > 0) next[i] = height[i] * 0.5 + sum[i] / cnt[i] * 0.5
             }
             next.copyInto(height)
         }
