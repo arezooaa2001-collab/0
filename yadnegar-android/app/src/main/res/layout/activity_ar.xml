@@ -59,15 +59,18 @@
             android:textColor="@android:color/white"
             android:textSize="13sp" />
 
+        <!-- at the top of the bar: a long hint must not push it down behind the tools -->
         <TextView
             android:id="@+id/modeChip"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
+            android:layout_gravity="top"
+            android:layout_marginTop="2dp"
             android:background="@drawable/bg_pill_dark"
             android:paddingStart="12dp"
-            android:paddingTop="6dp"
+            android:paddingTop="9dp"
             android:paddingEnd="12dp"
-            android:paddingBottom="6dp"
+            android:paddingBottom="9dp"
             android:textColor="#FFD54A"
             android:textSize="11sp"
             android:textStyle="bold"
