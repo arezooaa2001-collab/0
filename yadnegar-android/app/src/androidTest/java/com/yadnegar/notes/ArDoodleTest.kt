@@ -343,8 +343,10 @@ class ArDoodleTest {
         return out
     }
 
-    private fun save(b: Bitmap, name: String) =
+    private fun save(b: Bitmap, name: String) {
+        shots.mkdirs()
         File(shots, "$name.png").outputStream().use { b.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
 
     /** Share of the picture that differs clearly from the empty camera view. */
     private fun coverage(bg: Bitmap, b: Bitmap): Float {
@@ -542,7 +544,7 @@ class ArDoodleTest {
         val h = touch.height.toFloat()
         onMain { a.findViewById<View>(R.id.modeVideo).performClick() }
         onMain { a.findViewById<View>(R.id.shutter).performClick() }
-        waitUntil("recording", 30_000) { a.findViewById<View>(R.id.recChip).visibility == View.VISIBLE }
+        waitUntil("recording", 120_000) { a.findViewById<View>(R.id.recChip).visibility == View.VISIBLE }
         engine.color = 0xFF00E5FF.toInt()
         drag(touch, circle(w * 0.5f, h * 0.4f, w * 0.2f))
         waitLines(engine, 1)

@@ -541,41 +541,50 @@ class ArActivity : BaseActivity() {
         }
         if (!resumed) return
         startingVideo = true
-        lifecycleScope.launch {
-            val file = withContext(Dispatchers.IO) {
-                try {
-                    val id = targetNoteId ?: repo.create(getString(R.string.ar_note_title)).id.also { targetNoteId = it }
-                    repo.imageFile(id, repo.newVideoName("ar"))
-                } catch (_: Exception) {
-                    null
-                }
+        val viewW = e.view.width
+        val viewH = e.view.height
+        val noteId = targetNoteId
+        val title = getString(R.string.ar_note_title)
+        // setting up the encoder can take a moment: never on the main thread. A plain thread,
+        // so a recorder that is ready after the screen closed is still finished properly.
+        Thread {
+            val file = try {
+                val id = noteId ?: repo.create(title).id
+                repo.imageFile(id, repo.newVideoName("ar")) to id
+            } catch (_: Exception) {
+                null
             }
             fun recorder(sound: Boolean) = try {
-                file?.let { VideoRecorder(this@ArActivity, it, sound, e.view.width, e.view.height) }
+                file?.let { VideoRecorder(this, it.first, sound, viewW, viewH) }
             } catch (ex: Exception) {
                 android.util.Log.w("YadnegarVideo", "recorder (sound: $sound)", ex)
                 null
             }
             // the microphone may be busy: then the video is recorded without sound
-            val rec = recorder(audio) ?: if (audio) recorder(false) else null
-            if (rec == null || engine !== e || !resumed) {
-                rec?.finish()
-                startingVideo = false
-                toast(R.string.ar_video_failed)
-                return@launch
-            }
-            e.startRecording(rec.surface, rec.width, rec.height) { ok ->
-                startingVideo = false
-                if (!ok || engine !== e) {
-                    lifecycleScope.launch(Dispatchers.IO) { rec.finish() }
-                    toast(R.string.ar_video_failed)
-                    return@startRecording
+            val video = recorder(audio) ?: if (audio) recorder(false) else null
+            runOnUiThread {
+                if (file != null && targetNoteId == null) targetNoteId = file.second
+                if (video == null || engine !== e || !resumed || isDestroyed) {
+                    video?.let { Thread { it.finish() }.start() }
+                    startingVideo = false
+                    if (!isDestroyed) toast(R.string.ar_video_failed)
+                    return@runOnUiThread
                 }
-                recorder = rec
-                recordStarted = android.os.SystemClock.uptimeMillis()
-                showRecording(true)
+                e.startRecording(video.surface, video.width, video.height) { ok ->
+                    startingVideo = false
+                    if (!ok || engine !== e || isDestroyed || !resumed) {
+                        // failed, or the screen was left meanwhile: no video
+                        val drop = Runnable { Thread { video.finish() }.start() }
+                        if (ok) e.stopRecording { drop.run() } else drop.run()
+                        if (!ok && !isDestroyed) toast(R.string.ar_video_failed)
+                        return@startRecording
+                    }
+                    recorder = video
+                    recordStarted = android.os.SystemClock.uptimeMillis()
+                    showRecording(true)
+                }
             }
-        }
+        }.start()
     }
 
     /** Ends the video (if one is being recorded) and saves it into the note. */
