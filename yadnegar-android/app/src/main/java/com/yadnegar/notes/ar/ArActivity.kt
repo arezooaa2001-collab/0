@@ -697,6 +697,7 @@ class ArActivity : BaseActivity() {
 
     private fun savePhoto(bmp: Bitmap) {
         lifecycleScope.launch {
+            val t0 = android.os.SystemClock.uptimeMillis()
             val file = withContext(Dispatchers.IO) {
                 try {
                     val id = targetNoteId ?: repo.create(getString(R.string.ar_note_title)).id.also {
@@ -711,11 +712,13 @@ class ArActivity : BaseActivity() {
                     }
                     repo.touch(id)
                     f
-                } catch (_: Exception) {
+                } catch (e: Exception) {
+                    android.util.Log.w("YadnegarAR", "photo", e)
                     null
                 }
             }
             b.shutter.isEnabled = true
+            android.util.Log.i("YadnegarAR", "photo saved: ${file != null}, ${android.os.SystemClock.uptimeMillis() - t0} ms")
             if (file == null) {
                 toast(R.string.ar_capture_failed)
                 return@launch

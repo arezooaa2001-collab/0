@@ -341,7 +341,9 @@ abstract class GlDoodleEngine(
 
         captureCallback?.let { cb ->
             captureCallback = null
+            val t0 = SystemClock.uptimeMillis()
             val bmp = readPixels()
+            Log.i(TAG, "photo ${bmp?.width}x${bmp?.height} read in ${SystemClock.uptimeMillis() - t0} ms")
             main.post { cb(bmp) }
         }
         record(ok)
