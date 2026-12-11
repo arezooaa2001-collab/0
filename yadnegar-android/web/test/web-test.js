@@ -162,6 +162,12 @@ function assert(cond, msg) {
     };
     AR.test.fixedRotation = window.pose(0, 0);
   });
+  assert(!(await page.evaluate(() => AR.anchored)) && (await page.textContent("#arMode")).includes("ثابت در کادر"),
+    "the back camera starts with the drawing fixed in the frame");
+  // the drawing in depth and the views from the side below need it pinned in the room
+  await page.click("#arMode");
+  await page.waitForFunction(() => AR.anchored, null, { timeout: 5000 });
+  assert((await page.textContent("#arMode")).includes("چسبیده به فضا"), "the mode chip pins the drawing in the room");
   await wait(500);
   const empty = await page.screenshot();
   await page.click("#arSide [data-style=normal]");
@@ -274,6 +280,42 @@ function assert(cond, msg) {
   await page.waitForFunction(() => !AR.offscreen, null, { timeout: 5000 });
   await wait(700);
   assert(await page.evaluate(() => AR.engine.drawingOnScreen()), "the arrow brings it back as well");
+
+  // ---------- fixed in the frame (the usual way): a shaking phone moves nothing ----------
+  await page.click("#arMode");
+  await page.waitForSelector("#dialogBg:not([hidden])");
+  await page.click("#dlgActions .btn:last-child");
+  await page.waitForFunction(() => !AR.anchored && AR.engine.lineCount === 0, null, { timeout: 5000 });
+  assert((await page.textContent("#arMode")).includes("ثابت در کادر"), "back to the drawing fixed in the frame (drawing cleared)");
+  await page.click("#arSide [data-style=neon]");
+  await page.click("#arColors .dot:nth-child(9)"); // cyan
+  await drag(wave(90, 330, 240, 35));
+  await wait(300);
+  const where = () => page.evaluate(() => {
+    const e = AR.engine;
+    const s = e.strokes[e.strokes.length - 1];
+    const m = M4.multiply(new Float32Array(16), e.vp, e.global);
+    return [0, s.count >> 1, s.count - 1].map((i) => {
+      const p = M4.transform(m, s.x(i), s.y(i), s.z(i));
+      return [p[0] / p[3], p[1] / p[3]];
+    });
+  });
+  const placed = await where();
+  for (let i = 0; i < 14; i++) {
+    await page.evaluate((i) => (AR.test.fixedRotation = window.pose(i % 2 ? 45 : -40, i % 3 ? 25 : -30)), i);
+    await wait(50);
+  }
+  await wait(300);
+  const after = await where();
+  const moved = Math.max(...placed.map((p, i) => Math.hypot(p[0] - after[i][0], p[1] - after[i][1])));
+  assert(moved < 1e-4 && !(await page.evaluate(() => AR.offscreen)),
+    `fixed in the frame: shaking the phone does not move the drawing (moved ${moved.toExponential(1)})`);
+  await page.click("#arColors .dot:nth-child(4)"); // red
+  await page.click("#arSide [data-style=normal]");
+  await drag(circle(206, 520, 55));
+  await wait(400);
+  assert((await page.evaluate(() => AR.engine.lineCount)) === 2, "after the shake, lines are drawn as usual");
+  await shot("web_18_ar_steady_after_shake");
 
   // ---------- video ----------
   await page.click("#arCapMode [data-mode=video]");

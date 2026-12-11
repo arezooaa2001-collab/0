@@ -649,6 +649,7 @@ const AR = (() => {
   const FOV_BACK = (70 * Math.PI) / 180;
   const FOV_FRONT = (78 * Math.PI) / 180;
   const ZOOMS = { environment: [1, 2, 3, 5], user: [1, 1.5, 2] };
+  const HINT_FIXED = "بکش؛ نقاشی در کادر ثابت می‌ماند و با تکان گوشی جابه‌جا نمی‌شود. شکل بسته (مثل دایره) خودش حجم می‌گیرد";
   const HINT_SIMPLE = "بکش؛ برای خط سه‌بعدی انگشت را نگه دار و گوشی را بچرخان. شکل بسته (مثل دایره) خودش حجم می‌گیرد";
   const HINT_FRONT = "دور خودت نقاشی کن؛ شکل بسته (مثل قلب) خودش حجم سه‌بعدی می‌گیرد";
   const HINT_XR = "بکش؛ برای خط سه‌بعدی انگشت را نگه دار و گوشی را جابه‌جا کن";
@@ -658,6 +659,11 @@ const AR = (() => {
   let canvas, gl, engine, background;
   let mode = null; // "simple" | "xr"
   let facing = "environment";
+  /**
+   * Back camera: the drawing pinned in the room (rotation sensor, or WebXR) instead of fixed in
+   * the frame. Off by default: a shaking hand or a moving place cannot make it run away then.
+   */
+  let anchored = false;
   let running = false;
   let raf = 0;
   let noteId = null;
@@ -850,19 +856,12 @@ const AR = (() => {
       orientation.start();
     }
     mode = "simple";
-    const front = facing === "user";
-    engine.worldUp = new Float32Array([0, 0, 1]);
-    engine.defaultDepth = front ? 0.45 : 1;
-    engine.key = normalize3(new Float32Array([0.35, -0.4, 1]));
-    engine.surfaceDepth = null;
-    engine.mirrored = front;
     zoom = zoomTarget = 1;
     buildZoomChips();
     $("arStart").hidden = true;
-    updateModeChip();
-    setHint(front ? HINT_FRONT : HINT_SIMPLE);
+    applySimpleMode();
     setTimeout(() => {
-      if (mode === "simple" && orientation && !orientation.live && !test.fixedRotation) {
+      if (mode === "simple" && anchored && orientation && !orientation.live && !test.fixedRotation) {
         setHint("سنسور چرخش پیدا نشد؛ بکش و با دو انگشت (یا Shift و موس) نقاشی را بچرخان");
       }
     }, 2500);
@@ -912,13 +911,15 @@ const AR = (() => {
     background.draw(w, h, iw, ih, zoom, front);
     // the camera's axes from the phone's: the back camera looks out of the back (-z),
     // the front camera out of the screen (+z), with its right towards the phone's left
-    const r = test.fixedRotation || orientation.rot;
+    // fixed in the frame, the drawing lives in the camera's own space: nothing the phone does moves it
     const view = M4.identity();
-    const sx = front ? -1 : 1, sz = front ? -1 : 1;
-    for (let j = 0; j < 3; j++) {
-      view[j * 4] = sx * r[j * 3];
-      view[j * 4 + 1] = r[j * 3 + 1];
-      view[j * 4 + 2] = sz * r[j * 3 + 2];
+    if (anchored && !front) {
+      const r = test.fixedRotation || orientation.rot;
+      for (let j = 0; j < 3; j++) {
+        view[j * 4] = r[j * 3];
+        view[j * 4 + 1] = r[j * 3 + 1];
+        view[j * 4 + 2] = r[j * 3 + 2];
+      }
     }
     // projection matching the lens, the crop on screen and the zoom; mirrored for the front camera
     const scale = Math.max(w / iw, h / ih);
@@ -966,6 +967,8 @@ const AR = (() => {
     running = false;
     stopCamera();
     facing = facing === "user" ? "environment" : "user";
+    // back again: the steady way first
+    anchored = false;
     const ok = await startSimple(null);
     if (!ok) {
       // this phone has only one camera: go back to it
@@ -978,21 +981,58 @@ const AR = (() => {
 
   // ---------- full AR (WebXR) ----------
 
+  /** Camera picture + drawing: fixed in the frame, or (back camera, anchored) turned by the rotation sensor. */
+  function applySimpleMode() {
+    const front = facing === "user";
+    const fixed = front || !anchored;
+    engine.worldUp = new Float32Array(fixed ? [0, 1, 0] : [0, 0, 1]);
+    engine.defaultDepth = front ? 0.45 : 1;
+    engine.key = normalize3(new Float32Array(fixed ? [-0.35, 0.8, 0.5] : [0.35, -0.4, 1]));
+    engine.surfaceDepth = null;
+    engine.mirrored = front;
+    updateModeChip();
+    setHint(front ? HINT_FRONT : fixed ? HINT_FIXED : HINT_SIMPLE);
+  }
+
+  /** Back camera: fixed in the frame <-> pinned in the room (full WebXR AR where the browser has it). */
+  async function toggleAnchored() {
+    if (!running || facing !== "environment" || rec) return;
+    const on = !anchored;
+    if (engine.lineCount &&
+      !(await confirmDialog(on ? "نقاشی به فضا بچسبد؟" : "نقاشی در کادر ثابت بماند؟", "نقاشی فعلی پاک می‌شود.", "عوض کن", false))) return;
+    anchored = on;
+    if (on && xrSupported && mode === "simple") {
+      await enterXr(true);
+      return;
+    }
+    if (!on && mode === "xr") {
+      endXr();
+      engine.clear();
+      await startSimple(null);
+    } else {
+      engine.clear();
+      applySimpleMode();
+    }
+    toast(on
+      ? "نقاشی به فضا می‌چسبد؛ گوشی را بچرخان، سر جایش می‌ماند"
+      : "نقاشی در کادر ثابت می‌ماند و با تکان گوشی جابه‌جا نمی‌شود");
+  }
+
   function updateModeChip() {
     const chip = $("arMode");
     if (!mode) {
       chip.textContent = "";
       return;
     }
-    if (mode === "xr") chip.textContent = "AR کامل";
-    else if (xrSupported && facing === "environment") chip.textContent = "AR ساده · رفتن به AR کامل";
-    else chip.textContent = facing === "user" ? "AR سلفی" : "AR ساده";
-    chip.classList.toggle("tap", mode === "simple" && xrSupported && facing === "environment");
+    if (mode === "xr") chip.textContent = "چسبیده به فضا ▾";
+    else if (facing === "user") chip.textContent = "AR سلفی";
+    else chip.textContent = anchored ? "چسبیده به فضا (ساده) ▾" : "ثابت در کادر ▾";
+    chip.classList.toggle("tap", facing === "environment");
   }
 
-  async function enterXr() {
+  async function enterXr(confirmed = false) {
     if (mode !== "simple" || !xrSupported || facing !== "environment" || rec) return;
-    if (engine.lineCount && !(await confirmDialog("رفتن به AR کامل؟", "نقاشی فعلی پاک می‌شود.", "برو", false))) return;
+    if (!confirmed && engine.lineCount && !(await confirmDialog("رفتن به AR کامل؟", "نقاشی فعلی پاک می‌شود.", "برو", false))) return;
     try {
       const session = await navigator.xr.requestSession("immersive-ar", {
         requiredFeatures: ["local", "dom-overlay"],
@@ -1014,8 +1054,9 @@ const AR = (() => {
       }
       session.addEventListener("end", () => {
         if (mode !== "xr") return;
-        // back from full AR (system back button): continue in simple AR
+        // back from full AR (system back button): continue with the drawing fixed in the frame
         xr = null;
+        anchored = false;
         document.documentElement.classList.remove("xr-active");
         engine.clear();
         if ($("ar").hidden) return;
@@ -1041,6 +1082,10 @@ const AR = (() => {
       console.warn("WebXR AR failed", e);
       toast("AR کامل روی این گوشی باز نشد؛ AR ساده ادامه دارد");
       if (mode !== "simple") startSimple(null);
+      else {
+        engine.clear();
+        applySimpleMode();
+      }
     }
   }
 
@@ -1430,6 +1475,7 @@ const AR = (() => {
     if (engine) engine.clear();
     showOffscreen(false, 0);
     mode = null;
+    anchored = false;
   }
 
   function init() {
@@ -1438,7 +1484,7 @@ const AR = (() => {
     $("arCancel").onclick = () => App.back();
     $("arClose").onclick = () => App.back();
     $("arFlip").onclick = () => flip();
-    $("arMode").onclick = () => enterXr();
+    $("arMode").onclick = () => toggleAnchored();
     $("arUndo").onclick = () => engine && engine.undo();
     $("arRecenter").onclick = () => engine && engine.recenter();
     $("arArrow").onclick = () => engine && engine.recenter();
@@ -1484,6 +1530,7 @@ const AR = (() => {
     get engine() { return engine; },
     get mode() { return mode; },
     get facing() { return facing; },
+    get anchored() { return anchored; },
     get zoom() { return zoom; },
     get recording() { return !!rec; },
     get cameraLive() { return !!(background && background.hasFrame); },
