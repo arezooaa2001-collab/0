@@ -435,7 +435,8 @@ class ArDoodleTest {
         drag(touch, circle(w * 0.36f, h * 0.36f, w * 0.18f))
         waitLines(engine, 1)
         // the closed circle becomes a filled 3D shape
-        waitUntil("circle filled") { engine.solidCount == 1 }
+        // (seconds on a phone; the emulator without hardware acceleration is far slower)
+        waitUntil("circle filled", 240_000) { engine.solidCount == 1 }
 
         engine.style = DoodleStyle.NEON
         engine.color = 0xFF00E5FF.toInt()
@@ -610,7 +611,7 @@ class ArDoodleTest {
         engine.color = 0xFFFF3D3D.toInt()
         drag(touch, heart)
         waitLines(engine, 1)
-        waitUntil("heart filled") { engine.solidCount == 1 }
+        waitUntil("heart filled", 240_000) { engine.solidCount == 1 }
         engine.style = DoodleStyle.RAINBOW
         drag(touch, wave(w * 0.15f, h * 0.56f, w * 0.7f, h * 0.035f))
         waitLines(engine, 2)

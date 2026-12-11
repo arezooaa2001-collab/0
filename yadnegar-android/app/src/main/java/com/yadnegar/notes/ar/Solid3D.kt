@@ -124,7 +124,7 @@ object SolidMesh {
 
         // outline: evenly spaced points (closing the small gap)
         val total = length + gap
-        val m = (total / (diag / 40)).roundToInt().coerceIn(24, 120)
+        val m = (total / (diag / 32)).roundToInt().coerceIn(24, 100)
         val bx = DoubleArray(m)
         val by = DoubleArray(m)
         run {
