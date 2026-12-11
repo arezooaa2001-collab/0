@@ -69,6 +69,9 @@ class ArCoreEngine(
     private var lostAt = 0L
     private var backAt = 0L
 
+    private var trackedOnce = false
+    private var notTrackedSince = 0L
+
     /** The view is estimated with the gyroscope right now (for tests and hints). */
     @Volatile var estimating = false
         private set
@@ -272,8 +275,18 @@ class ArCoreEngine(
         else AnchorPin(session.createAnchor(Pose.makeTranslation(x, y, z)))
 
     private fun hint(camera: Camera) {
+        val now = SystemClock.uptimeMillis()
+        if (camera.trackingState == TrackingState.TRACKING) {
+            trackedOnce = true
+            notTrackedSince = 0L
+        } else if (notTrackedSince == 0L) {
+            notTrackedSince = now
+        }
+        // the room cannot be followed here (dark, moving car, blank wall): offer the steady way
+        val stuck = notTrackedSince != 0L && now - notTrackedSince > if (trackedOnce) STUCK_MS else STUCK_FIRST_MS
         hint(
             if (camera.trackingState == TrackingState.TRACKING) R.string.ar_hint_draw
+            else if (stuck) R.string.ar_hint_try_fixed
             else when (camera.trackingFailureReason) {
                 TrackingFailureReason.INSUFFICIENT_LIGHT -> R.string.ar_hint_light
                 TrackingFailureReason.EXCESSIVE_MOTION -> R.string.ar_hint_motion
@@ -295,6 +308,9 @@ class ArCoreEngine(
         private const val FAR = 60f
         /** How long to wait for ARCore to find the drawing's old place before pinning it anew. */
         private const val FIND_AGAIN_MS = 1200L
+        /** After this long without following the room, the hint suggests "fixed in the frame". */
+        private const val STUCK_MS = 3000L
+        private const val STUCK_FIRST_MS = 8000L
 
         /**
          * How the camera has turned between two sensor readings (phone -> world, row-major 3x3),
