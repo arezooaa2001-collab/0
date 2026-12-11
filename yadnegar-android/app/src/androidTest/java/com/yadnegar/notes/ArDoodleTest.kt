@@ -448,18 +448,17 @@ class ArDoodleTest {
         val note = repo.create("AR سه‌بعدی")
         val a = startAr(Intent(ctx, ArActivity::class.java).putExtra(ArActivity.EXTRA_NOTE_ID, note.id))
 
-        // the back camera starts fixed in the frame; this test pins the drawing in the room
-        // (no ARCore on the emulator: the rotation-sensor way, after the availability check)
-        waitUntil("steady engine") { (a.engineForTest as? SensorEngine)?.fixedToScreen == true }
-        onMain { a.setAnchored(true) }
+        // the back camera starts with the drawing fixed in the frame (pinning it in the room is
+        // checked in arShake_…)
         var e: SensorEngine? = null
         val end = SystemClock.uptimeMillis() + 60_000
         while (e == null && SystemClock.uptimeMillis() < end) {
-            e = (a.engineForTest as? SensorEngine)?.takeIf { !it.fixedToScreen }
+            e = a.engineForTest as? SensorEngine
             Thread.sleep(200)
         }
         assertNotNull(e)
         val engine = e!!
+        assertTrue(engine.fixedToScreen)
         assertEquals(DoodleStyle.NORMAL, engine.style)
         assertTrue(engine.fill)
         engine.fixedRotation = pose(0f)
@@ -497,21 +496,20 @@ class ArDoodleTest {
         drag(touch, spiral(w * 0.68f, h * 0.30f, w * 0.15f))
         waitLines(engine, 3)
 
-        // a line drawn in depth: finger held still while the phone turns
+        // a line drawn while the hand shakes: it goes where the finger goes
         engine.style = DoodleStyle.NORMAL
         engine.color = 0xFFFFD54A.toInt()
         val t = SystemClock.uptimeMillis()
-        val cx = w * 0.5f
         val cy = h * 0.74f
-        onMain { touch.dispatchTouchEvent(ev(t, t, MotionEvent.ACTION_DOWN, listOf(cx to cy))) }
+        onMain { touch.dispatchTouchEvent(ev(t, t, MotionEvent.ACTION_DOWN, listOf(w * 0.2f to cy))) }
         waitLines(engine, 4)
         for (i in 1..24) {
-            engine.fixedRotation = pose(-i * 1.5f, i * 0.6f)
+            engine.fixedRotation = pose(if (i % 2 == 0) 25f else -20f, if (i % 3 == 0) 15f else -10f)
+            val x = w * (0.2f + 0.6f * i / 24f)
+            onMain { touch.dispatchTouchEvent(ev(t, SystemClock.uptimeMillis(), MotionEvent.ACTION_MOVE, listOf(x to cy))) }
             Thread.sleep(250)
         }
-        onMain { touch.dispatchTouchEvent(ev(t, SystemClock.uptimeMillis(), MotionEvent.ACTION_UP, listOf(cx to cy))) }
-        Thread.sleep(800)
-        engine.fixedRotation = pose(-14f, 5f)
+        onMain { touch.dispatchTouchEvent(ev(t, SystemClock.uptimeMillis(), MotionEvent.ACTION_UP, listOf(w * 0.8f to cy))) }
         Thread.sleep(2500)
         snap("ar3d_1_front")
 
