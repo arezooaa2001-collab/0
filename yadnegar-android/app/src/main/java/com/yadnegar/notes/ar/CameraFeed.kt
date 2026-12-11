@@ -50,6 +50,9 @@ class CameraFeed(private val activity: AppCompatActivity, private val front: Boo
 
     // zoom done by the camera itself (lens switch or sensor crop: sharper than cropping the picture)
     private var camera: androidx.camera.core.Camera? = null
+    private var provider: ProcessCameraProvider? = null
+    private var preview: Preview? = null
+    private var released = false
     /** Zoom of the pictures the camera delivers now. */
     @Volatile var zoomRatio = 1f
         private set
@@ -83,6 +86,7 @@ class CameraFeed(private val activity: AppCompatActivity, private val front: Boo
         val future = ProcessCameraProvider.getInstance(activity)
         future.addListener({
             try {
+                if (released) return@addListener
                 val provider = future.get()
                 val preview = Preview.Builder()
                     .setResolutionSelector(
@@ -96,6 +100,8 @@ class CameraFeed(private val activity: AppCompatActivity, private val front: Boo
                 val selector = if (front) CameraSelector.DEFAULT_FRONT_CAMERA else CameraSelector.DEFAULT_BACK_CAMERA
                 val camera = provider.bindToLifecycle(activity, selector, preview)
                 this.camera = camera
+                this.provider = provider
+                this.preview = preview
                 camera.cameraInfo.zoomState.observe(activity) { z ->
                     zoomRatio = z.zoomRatio
                     maxZoom = z.maxZoomRatio
@@ -149,7 +155,18 @@ class CameraFeed(private val activity: AppCompatActivity, private val front: Boo
         }
     }
 
+    /** Stops this camera picture (another engine, or the screen closes). Main thread. */
     fun release() {
+        released = true
+        // the camera stops sending pictures before the surface they go to is gone
+        try {
+            preview?.let { provider?.unbind(it) }
+        } catch (e: Exception) {
+            Log.w(TAG, "unbind", e)
+        }
+        preview = null
+        provider = null
+        camera = null
         surfaceTexture?.release()
         surfaceTexture = null
     }
