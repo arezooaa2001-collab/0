@@ -59,7 +59,7 @@ def main() -> None:
     )
     js = "\n".join(
         (SRC / f).read_text(encoding="utf-8")
-        for f in ("util.js", "store.js", "tubes.js", "ar.js", "draw.js", "app.js")
+        for f in ("util.js", "store.js", "tubes.js", "solid.js", "ar.js", "draw.js", "app.js")
     )
     html = html.replace("/*STYLE*/", css)
     html = html.replace("<!--ICONS-->", icon_symbols())

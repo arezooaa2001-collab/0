@@ -15,7 +15,10 @@
 </head>
 <body>
 <!--ICONS-->
-<svg xmlns="http://www.w3.org/2000/svg" style="display:none"><symbol id="i-download" viewBox="0 0 24 24"><path d="M5,20h14v-2H5V20zM19,9h-4V3H9v6H5l7,7L19,9z"/></symbol></svg>
+<svg xmlns="http://www.w3.org/2000/svg" style="display:none"><symbol id="i-download" viewBox="0 0 24 24"><path d="M5,20h14v-2H5V20zM19,9h-4V3H9v6H5l7,7L19,9z"/></symbol>
+<symbol id="i-flip" viewBox="0 0 24 24"><path d="M19 8l-4 4h3c0 3.31-2.69 6-6 6-1.01 0-1.97-.25-2.8-.7l-1.46 1.46C8.97 19.54 10.43 20 12 20c4.42 0 8-3.58 8-8h3l-4-4zM6 12c0-3.31 2.69-6 6-6 1.01 0 1.97.25 2.8.7l1.46-1.46C15.03 4.46 13.57 4 12 4c-4.42 0-8 3.58-8 8H1l4 4 4-4H6z"/></symbol>
+<symbol id="i-solid" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M3,12a9,9 0 1,0 18,0a9,9 0 1,0 -18,0z M6.5,9.5a3,1.8 -40 1,0 4.6,-3.9a3,1.8 -40 1,0 -4.6,3.9z"/></symbol>
+<symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></symbol></svg>
 
 <!-- ================= notes list ================= -->
 <section id="main" class="screen" hidden>
@@ -110,13 +113,15 @@
     <div class="ar-top">
       <button class="pill-btn" id="arClose" aria-label="بستن"><svg class="i"><use href="#i-close"/></svg></button>
       <div class="ar-hint" id="arHint"></div>
-      <span class="mode-chip" id="arMode"></span>
+      <button class="mode-chip" id="arMode"></button>
     </div>
+    <div class="rec-chip" id="arRec" hidden></div>
     <div class="side-tools" id="arSide">
-      <button class="pill-btn" data-style="normal" aria-label="معمولی" title="معمولی"><svg class="i"><use href="#i-pen"/></svg></button>
-      <button class="pill-btn on" data-style="neon" aria-label="نئون" title="نئون"><svg class="i"><use href="#i-neon"/></svg></button>
+      <button class="pill-btn on" data-style="normal" aria-label="معمولی" title="معمولی"><svg class="i"><use href="#i-pen"/></svg></button>
+      <button class="pill-btn" data-style="neon" aria-label="نئون" title="نئون"><svg class="i"><use href="#i-neon"/></svg></button>
       <button class="pill-btn" data-style="rainbow" aria-label="رنگین‌کمان" title="رنگین‌کمان"><svg class="i"><use href="#i-rainbow"/></svg></button>
       <span class="sep"></span>
+      <button class="pill-btn on" id="arFill" aria-label="حجم دادن به شکل‌های بسته" title="حجم دادن به شکل‌های بسته"><svg class="i"><use href="#i-solid"/></svg></button>
       <button class="pill-btn" id="arUndo" aria-label="برگرداندن"><svg class="i"><use href="#i-undo"/></svg></button>
       <button class="pill-btn" id="arClear" aria-label="پاک کردن همه"><svg class="i"><use href="#i-sweep"/></svg></button>
     </div>
@@ -124,11 +129,17 @@
       <div class="colors ar-colors" id="arColors"></div>
       <div class="size-row">
         <span class="size-dot light" id="arSizeDot"></span>
-        <input type="range" id="arSize" min="0" max="100" value="35" aria-label="اندازه قلم">
+        <input type="range" id="arSize" min="0" max="100" value="45" aria-label="اندازه قلم">
+      </div>
+      <div class="zoom-row" id="arZoom"></div>
+      <div class="cap-mode" id="arCapMode">
+        <button data-mode="photo" class="on">عکس</button>
+        <button data-mode="video">ویدیو</button>
       </div>
       <div class="shutter-row">
         <img class="ar-thumb" id="arThumb" alt="" hidden>
         <button class="shutter" id="arShutter" aria-label="عکس گرفتن"></button>
+        <button class="pill-btn flip-btn" id="arFlip" aria-label="دوربین جلو / عقب" title="دوربین جلو / عقب"><svg class="i"><use href="#i-flip"/></svg></button>
       </div>
     </div>
     <div class="ar-start" id="arStart" hidden>
@@ -147,6 +158,7 @@
 <!-- ================= picture viewer ================= -->
 <div class="viewer" id="viewer" hidden>
   <img id="viewerImg" alt="">
+  <video id="viewerVideo" controls playsinline loop hidden></video>
   <div class="viewer-bar">
     <button class="pill-btn" id="vClose" aria-label="بستن"><svg class="i"><use href="#i-close"/></svg></button>
     <span class="grow"></span>

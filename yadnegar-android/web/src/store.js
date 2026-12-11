@@ -76,16 +76,22 @@ const Store = (() => {
     const n = notes.get(id);
     if (!n) return;
     notes.delete(id);
-    for (const img of n.images) dropUrl(img);
+    const keys = n.images.flatMap(blobKeys);
+    for (const k of keys) dropUrl(k);
     if (memoryOnly) {
-      n.images.forEach((i) => memImages.delete(i));
+      keys.forEach((i) => memImages.delete(i));
       return;
     }
     const { t, done } = tx(["notes", "images"], "readwrite");
     t.objectStore("notes").delete(id);
-    for (const img of n.images) t.objectStore("images").delete(img);
+    for (const k of keys) t.objectStore("images").delete(k);
     await done;
   }
+
+  /** Videos (AR recordings) live next to the pictures, each with a cover picture. */
+  const isVideo = (id) => id.startsWith("vid-");
+  const posterKey = (id) => id + ":poster";
+  const blobKeys = (id) => (isVideo(id) ? [id, posterKey(id)] : [id]);
 
   const isEmpty = (n) => !n.title.trim() && !n.body.trim() && n.images.length === 0;
 
@@ -107,6 +113,15 @@ const Store = (() => {
     return id;
   }
 
+  async function addVideo(note, blob, poster) {
+    const id = "vid-" + newId();
+    await putImage(id, blob);
+    if (poster) await putImage(posterKey(id), poster);
+    note.images.push(id);
+    await save(note);
+    return id;
+  }
+
   async function replaceImage(note, id, blob) {
     await putImage(id, blob);
     dropUrl(id);
@@ -115,11 +130,12 @@ const Store = (() => {
 
   async function removeImage(note, id) {
     note.images = note.images.filter((i) => i !== id);
-    dropUrl(id);
-    if (memoryOnly) memImages.delete(id);
+    const keys = blobKeys(id);
+    keys.forEach(dropUrl);
+    if (memoryOnly) keys.forEach((k) => memImages.delete(k));
     else {
       const { t, done } = tx(["images"], "readwrite");
-      t.objectStore("images").delete(id);
+      for (const k of keys) t.objectStore("images").delete(k);
       await done;
     }
     await save(note);
@@ -139,6 +155,11 @@ const Store = (() => {
     const u = URL.createObjectURL(b);
     urls.set(id, u);
     return u;
+  }
+
+  /** A picture to show for a picture or a video (its cover). */
+  function thumbUrl(id) {
+    return imageUrl(isVideo(id) ? posterKey(id) : id);
   }
 
   function dropUrl(id) {
@@ -162,7 +183,13 @@ const Store = (() => {
       const images = [];
       for (const id of n.images) {
         const b = await imageBlob(id);
-        if (b) images.push({ id, data: await blobToDataUrl(b) });
+        if (!b) continue;
+        const item = { id, data: await blobToDataUrl(b) };
+        if (isVideo(id)) {
+          const p = await imageBlob(posterKey(id));
+          if (p) item.poster = await blobToDataUrl(p);
+        }
+        images.push(item);
       }
       out.notes.push({ ...n, images });
     }
@@ -186,11 +213,17 @@ const Store = (() => {
         images: [],
       };
       const old = notes.get(n.id);
-      if (old) for (const i of old.images) dropUrl(i);
+      if (old) for (const i of old.images.flatMap(blobKeys)) dropUrl(i);
       for (const img of raw.images || []) {
-        if (!img || typeof img.data !== "string" || !img.data.startsWith("data:image/")) continue;
-        const id = typeof img.id === "string" ? img.id : "img-" + newId();
+        if (!img || typeof img.data !== "string") continue;
+        const video = img.data.startsWith("data:video/");
+        if (!video && !img.data.startsWith("data:image/")) continue;
+        let id = typeof img.id === "string" && img.id.length < 80 && !img.id.includes(":") ? img.id : "";
+        if (!id || isVideo(id) !== video) id = (video ? "vid-" : "img-") + newId();
         await putImage(id, await dataUrlToBlob(img.data));
+        if (video && typeof img.poster === "string" && img.poster.startsWith("data:image/")) {
+          await putImage(posterKey(id), await dataUrlToBlob(img.poster));
+        }
         n.images.push(id);
       }
       await save(n, false);
@@ -200,8 +233,8 @@ const Store = (() => {
   }
 
   return {
-    init, create, save, remove, isEmpty, addImage, replaceImage, removeImage,
-    imageBlob, imageUrl, list, exportAll, importAll,
+    init, create, save, remove, isEmpty, addImage, addVideo, replaceImage, removeImage,
+    imageBlob, imageUrl, thumbUrl, isVideo, list, exportAll, importAll,
     get: (id) => notes.get(id),
     get memoryOnly() { return memoryOnly; },
   };

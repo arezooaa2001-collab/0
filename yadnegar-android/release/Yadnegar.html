@@ -202,6 +202,13 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
   border: 1px solid var(--outline); background: #fff;
 }
 .thumbs img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.thumbs button.video { position: relative; background: #1C1A24; }
+.play-badge {
+  position: absolute; inset: 0; margin: auto; width: 40px; height: 40px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  background: rgba(0, 0, 0, .55); color: #fff; box-shadow: 0 0 0 2px rgba(255, 255, 255, .8);
+}
+.play-badge .i { width: 26px; height: 26px; }
 .ed-foot {
   padding: 8px 18px calc(8px + var(--safe-bottom));
   font-size: 12px; color: var(--muted);
@@ -317,6 +324,16 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
   background: rgba(0, 0, 0, .42); border-radius: 14px; padding: 6px 10px;
 }
 .mode-chip:empty { display: none; }
+.mode-chip { color: #fff; font-family: inherit; }
+.mode-chip:not(.tap) { pointer-events: none; }
+.mode-chip.tap { background: rgba(106, 76, 242, .85); box-shadow: 0 0 0 1px rgba(255, 255, 255, .5); }
+.rec-chip {
+  position: absolute; top: calc(20px + var(--safe-top)); left: 50%; transform: translateX(-50%);
+  background: #E5383B; color: #fff; font-weight: 700; font-size: 15px; direction: ltr;
+  border-radius: 16px; padding: 5px 14px; pointer-events: none;
+  animation: recBlink 1s steps(2, start) infinite alternate;
+}
+@keyframes recBlink { to { background: #B8262A; } }
 .pill-btn {
   width: 46px; height: 46px; border-radius: 50%;
   display: inline-flex; align-items: center; justify-content: center; gap: 6px;
@@ -327,13 +344,13 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
 .pill-btn.wide { width: auto; padding: 0 16px; border-radius: 23px; font-size: 14px; }
 .pill-btn.on { background: #fff; color: #1C1A24; }
 .side-tools {
-  position: absolute; inset-inline-end: 12px; top: 50%; transform: translateY(-50%);
-  display: flex; flex-direction: column; gap: 10px; align-items: center;
+  position: absolute; inset-inline-end: 12px; top: calc(104px + var(--safe-top));
+  display: flex; flex-direction: column; gap: 9px; align-items: center;
   pointer-events: none;
 }
 /* only the controls themselves take touches; the gaps between them are for drawing */
-.side-tools > *, .ar-bottom > *, .shutter-row > * { pointer-events: auto; }
-.ar-bottom .shutter-row { pointer-events: none; }
+.side-tools > *, .ar-bottom > *, .shutter-row > *, .zoom-row > *, .cap-mode > * { pointer-events: auto; }
+.ar-bottom .shutter-row, .ar-bottom .zoom-row, .ar-bottom .cap-mode { pointer-events: none; }
 .side-tools .sep { width: 24px; height: 1px; background: rgba(255, 255, 255, .4); }
 .ar-bottom {
   position: absolute; inset-inline: 0; bottom: 0;
@@ -352,6 +369,30 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
   box-shadow: 0 2px 14px rgba(0, 0, 0, .4);
 }
 .shutter:active { transform: scale(.93); }
+.shutter { position: relative; transition: background .2s; }
+.shutter.video { background: #E5383B; }
+.shutter.recording { background: rgba(255, 255, 255, .15); }
+.shutter.recording::after {
+  content: ""; position: absolute; inset: 0; margin: auto;
+  width: 26px; height: 26px; border-radius: 6px; background: #E5383B;
+}
+.flip-btn { position: absolute; inset-inline-end: 18px; width: 54px; height: 54px; }
+.ar-ui.recording .flip-btn, .ar-ui.recording .cap-mode, .ar-ui.recording .mode-chip,
+.ar-ui.recording .ar-hint { visibility: hidden; }
+.zoom-row { display: flex; justify-content: center; gap: 8px; direction: ltr; }
+.zoom-row[hidden] { display: none; }
+.zoom-chip {
+  min-width: 40px; height: 34px; padding: 0 8px; border-radius: 17px;
+  background: rgba(0, 0, 0, .45); color: #fff; font-size: 13px; font-weight: 700;
+  backdrop-filter: blur(6px); transition: transform .15s;
+}
+.zoom-chip.on { background: #fff; color: #1C1A24; transform: scale(1.12); }
+.cap-mode { display: flex; justify-content: center; gap: 4px; }
+.cap-mode button {
+  padding: 4px 14px; border-radius: 14px; color: rgba(255, 255, 255, .8);
+  font-family: inherit; font-size: 14px; font-weight: 700;
+}
+.cap-mode button.on { color: #FFD54A; background: rgba(0, 0, 0, .35); }
 .ar-thumb {
   position: absolute; inset-inline-start: 18px;
   width: 54px; height: 54px; border-radius: 12px; object-fit: cover;
@@ -385,7 +426,8 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
   position: fixed; inset: 0; z-index: 20; background: #0D0B14;
   display: flex; align-items: center; justify-content: center;
 }
-.viewer img { max-width: 100%; max-height: 100%; object-fit: contain; }
+.viewer img, .viewer video { max-width: 100%; max-height: 100%; object-fit: contain; }
+.viewer video { width: 100%; height: calc(100% - 140px); background: #000; }
 .viewer-bar {
   position: absolute; inset-inline: 0; top: 0;
   display: flex; gap: 8px; align-items: center;
@@ -397,7 +439,10 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
 </head>
 <body>
 <svg xmlns="http://www.w3.org/2000/svg" style="display:none"><symbol id="i-add" viewBox="0 0 24 24"><path d="M19,13h-6v6h-2v-6H5v-2h6V5h2v6h6v2z"/></symbol><symbol id="i-ar" viewBox="0 0 24 24"><path d="M18.25,7.6l-5.5,-3.18c-0.46,-0.27 -1.04,-0.27 -1.5,0L5.75,7.6C5.29,7.87 5,8.36 5,8.9v6.35c0,0.54 0.29,1.03 0.75,1.3l5.5,3.18c0.46,0.27 1.04,0.27 1.5,0l5.5,-3.18c0.46,-0.27 0.75,-0.76 0.75,-1.3V8.9C19,8.36 18.71,7.87 18.25,7.6zM7,14.96v-4.62l4,2.32v4.61L7,14.96zM12,10.93L8,8.61l4,-2.31l4,2.31L12,10.93zM13,17.27v-4.61l4,-2.32v4.62L13,17.27zM7,2H3.5C2.67,2 2,2.67 2,3.5V7h2V4h3V2zM17,2h3.5C21.33,2 22,2.67 22,3.5V7h-2V4h-3V2zM7,22H3.5C2.67,22 2,21.33 2,20.5V17h2v3h3V22zM17,22h3.5c0.83,0 1.5,-0.67 1.5,-1.5V17h-2v3h-3V22z"/></symbol><symbol id="i-back" viewBox="0 0 24 24"><path d="M20,11H7.83l5.59,-5.59L12,4l-8,8 8,8 1.41,-1.41L7.83,13H20v-2z"/></symbol><symbol id="i-brush" viewBox="0 0 24 24"><path d="M7,14c-1.66,0 -3,1.34 -3,3 0,1.31 -1.16,2 -2,2 0.92,1.22 2.49,2 4,2 2.21,0 4,-1.79 4,-4 0,-1.66 -1.34,-3 -3,-3zM20.71,4.63l-1.34,-1.34c-0.39,-0.39 -1.02,-0.39 -1.41,0L9,12.25 11.75,15l8.96,-8.96c0.39,-0.39 0.39,-1.02 0,-1.41z"/></symbol><symbol id="i-check" viewBox="0 0 24 24"><path d="M9,16.17L4.83,12l-1.42,1.41L9,19 21,7l-1.41,-1.41z"/></symbol><symbol id="i-close" viewBox="0 0 24 24"><path d="M19,6.41L17.59,5 12,10.59 6.41,5 5,6.41 10.59,12 5,17.59 6.41,19 12,13.41 17.59,19 19,17.59 13.41,12z"/></symbol><symbol id="i-delete" viewBox="0 0 24 24"><path d="M6,19c0,1.1 0.9,2 2,2h8c1.1,0 2,-0.9 2,-2V7H6v12zM19,4h-3.5l-1,-1h-5l-1,1H5v2h14V4z"/></symbol><symbol id="i-eraser" viewBox="0 0 24 24"><path d="M16.24,3.56l4.95,4.94c0.78,0.79 0.78,2.05 0,2.84L12,20.53a4.008,4.008 0,0 1,-5.66 0L2.81,17c-0.78,-0.79 -0.78,-2.05 0,-2.84l10.6,-10.6c0.79,-0.78 2.05,-0.78 2.83,0M4.22,15.58l3.54,3.53c0.78,0.79 2.04,0.79 2.83,0l3.53,-3.53 -4.95,-4.95 -4.95,4.95z"/></symbol><symbol id="i-marker" viewBox="0 0 24 24"><path d="M18.5,1.15c-0.53,0 -1.04,0.19 -1.43,0.58L11.26,7.55l5.65,5.65 5.82,-5.81c0.77,-0.78 0.77,-2.04 0,-2.83l-2.84,-2.83C19.5,1.34 19,1.15 18.5,1.15zM10.3,8.5l-5.96,5.96c-0.78,0.78 -0.78,2.04 0.02,2.85L0.67,21h5.66l0.86,-0.86c0.78,0.76 2.03,0.75 2.81,-0.02l5.95,-5.96L10.3,8.5z"/></symbol><symbol id="i-neon" viewBox="0 0 24 24"><path d="M19,9l1.25,-2.75L23,5l-2.75,-1.25L19,1l-1.25,2.75L15,5l2.75,1.25L19,9zM11.5,9.5L9,4L6.5,9.5L1,12l5.5,2.5L9,20l2.5,-5.5L17,12L11.5,9.5zM19,15l-1.25,2.75L15,19l2.75,1.25L19,23l1.25,-2.75L23,19l-2.75,-1.25L19,15z"/></symbol><symbol id="i-note" viewBox="0 0 24 24"><path d="M14,2H6c-1.1,0 -1.99,0.9 -1.99,2L4,20c0,1.1 0.89,2 1.99,2H18c1.1,0 2,-0.9 2,-2V8l-6,-6zM16,18H8v-2h8v2zM16,14H8v-2h8v2zM13,9V3.5L18.5,9H13z"/></symbol><symbol id="i-palette" viewBox="0 0 24 24"><path d="M12,3c-4.97,0 -9,4.03 -9,9s4.03,9 9,9c0.83,0 1.5,-0.67 1.5,-1.5 0,-0.39 -0.15,-0.74 -0.39,-1.01 -0.23,-0.26 -0.38,-0.61 -0.38,-0.99 0,-0.83 0.67,-1.5 1.5,-1.5H16c2.76,0 5,-2.24 5,-5 0,-4.42 -4.03,-8 -9,-8zM6.5,12c-0.83,0 -1.5,-0.67 -1.5,-1.5S5.67,9 6.5,9 8,9.67 8,10.5 7.33,12 6.5,12zM9.5,8C8.67,8 8,7.33 8,6.5S8.67,5 9.5,5s1.5,0.67 1.5,1.5S10.33,8 9.5,8zM14.5,8c-0.83,0 -1.5,-0.67 -1.5,-1.5S13.67,5 14.5,5s1.5,0.67 1.5,1.5S15.33,8 14.5,8zM17.5,12c-0.83,0 -1.5,-0.67 -1.5,-1.5S16.67,9 17.5,9s1.5,0.67 1.5,1.5 -0.67,1.5 -1.5,1.5z"/></symbol><symbol id="i-pen" viewBox="0 0 24 24"><path d="M3,17.25V21h3.75L17.81,9.94l-3.75,-3.75L3,17.25zM20.71,7.04c0.39,-0.39 0.39,-1.02 0,-1.41l-2.34,-2.34c-0.39,-0.39 -1.02,-0.39 -1.41,0l-1.83,1.83 3.75,3.75 1.83,-1.83z"/></symbol><symbol id="i-pin" viewBox="0 0 24 24"><path d="M16,9V4l1,0c0.55,0 1,-0.45 1,-1v0c0,-0.55 -0.45,-1 -1,-1H7C6.45,2 6,2.45 6,3v0c0,0.55 0.45,1 1,1l1,0v5c0,1.66 -1.34,3 -3,3h0v2h5.97v7l1,1l1,-1v-7H19v-2h0C17.34,12 16,10.66 16,9z"/></symbol><symbol id="i-rainbow" viewBox="0 0 24 24"><path d="M12,7C6.48,7 2,11.48 2,17h2c0,-4.41 3.59,-8 8,-8s8,3.59 8,8h2c0,-5.52 -4.48,-10 -10,-10zM12,11c-3.31,0 -6,2.69 -6,6h2c0,-2.21 1.79,-4 4,-4s4,1.79 4,4h2c0,-3.31 -2.69,-6 -6,-6z"/></symbol><symbol id="i-redo" viewBox="0 0 24 24"><path d="M18.4,10.6C16.55,8.99 14.15,8 11.5,8c-4.65,0 -8.58,3.03 -9.96,7.22L3.9,16c1.05,-3.19 4.05,-5.5 7.6,-5.5 1.95,0 3.73,0.72 5.12,1.88L13,16h9V7l-3.6,3.6z"/></symbol><symbol id="i-search" viewBox="0 0 24 24"><path d="M15.5,14h-0.79l-0.28,-0.27C15.41,12.59 16,11.11 16,9.5 16,5.91 13.09,3 9.5,3S3,5.91 3,9.5 5.91,16 9.5,16c1.61,0 3.09,-0.59 4.23,-1.57l0.27,0.28v0.79l5,4.99L20.49,19l-4.99,-5zM9.5,14C7.01,14 5,11.99 5,9.5S7.01,5 9.5,5 14,7.01 14,9.5 11.99,14 9.5,14z"/></symbol><symbol id="i-share" viewBox="0 0 24 24"><path d="M18,16.08c-0.76,0 -1.44,0.3 -1.96,0.77L8.91,12.7c0.05,-0.23 0.09,-0.46 0.09,-0.7s-0.04,-0.47 -0.09,-0.7l7.05,-4.11c0.54,0.5 1.25,0.81 2.04,0.81 1.66,0 3,-1.34 3,-3s-1.34,-3 -3,-3 -3,1.34 -3,3c0,0.24 0.04,0.47 0.09,0.7L8.04,9.81C7.5,9.31 6.79,9 6,9c-1.66,0 -3,1.34 -3,3s1.34,3 3,3c0.79,0 1.5,-0.31 2.04,-0.81l7.12,4.16c-0.05,0.21 -0.08,0.43 -0.08,0.65 0,1.61 1.31,2.92 2.92,2.92 1.61,0 2.92,-1.31 2.92,-2.92s-1.31,-2.92 -2.92,-2.92z"/></symbol><symbol id="i-sweep" viewBox="0 0 24 24"><path d="M15,16h4v2h-4zM15,8h7v2h-7zM15,12h6v2h-6zM3,18c0,1.1 0.9,2 2,2h6c1.1,0 2,-0.9 2,-2V8H3v10zM14,5h-3l-1,-1H6L5,5H2v2h12z"/></symbol><symbol id="i-undo" viewBox="0 0 24 24"><path d="M12.5,8c-2.65,0 -5.05,0.99 -6.9,2.6L2,7v9h9l-3.62,-3.62c1.39,-1.16 3.16,-1.88 5.12,-1.88 3.54,0 6.55,2.31 7.6,5.5l2.37,-0.78C21.08,11.03 17.15,8 12.5,8z"/></symbol></svg>
-<svg xmlns="http://www.w3.org/2000/svg" style="display:none"><symbol id="i-download" viewBox="0 0 24 24"><path d="M5,20h14v-2H5V20zM19,9h-4V3H9v6H5l7,7L19,9z"/></symbol></svg>
+<svg xmlns="http://www.w3.org/2000/svg" style="display:none"><symbol id="i-download" viewBox="0 0 24 24"><path d="M5,20h14v-2H5V20zM19,9h-4V3H9v6H5l7,7L19,9z"/></symbol>
+<symbol id="i-flip" viewBox="0 0 24 24"><path d="M19 8l-4 4h3c0 3.31-2.69 6-6 6-1.01 0-1.97-.25-2.8-.7l-1.46 1.46C8.97 19.54 10.43 20 12 20c4.42 0 8-3.58 8-8h3l-4-4zM6 12c0-3.31 2.69-6 6-6 1.01 0 1.97.25 2.8.7l1.46-1.46C15.03 4.46 13.57 4 12 4c-4.42 0-8 3.58-8 8H1l4 4 4-4H6z"/></symbol>
+<symbol id="i-solid" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M3,12a9,9 0 1,0 18,0a9,9 0 1,0 -18,0z M6.5,9.5a3,1.8 -40 1,0 4.6,-3.9a3,1.8 -40 1,0 -4.6,3.9z"/></symbol>
+<symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></symbol></svg>
 
 <!-- ================= notes list ================= -->
 <section id="main" class="screen" hidden>
@@ -492,13 +537,15 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
     <div class="ar-top">
       <button class="pill-btn" id="arClose" aria-label="بستن"><svg class="i"><use href="#i-close"/></svg></button>
       <div class="ar-hint" id="arHint"></div>
-      <span class="mode-chip" id="arMode"></span>
+      <button class="mode-chip" id="arMode"></button>
     </div>
+    <div class="rec-chip" id="arRec" hidden></div>
     <div class="side-tools" id="arSide">
-      <button class="pill-btn" data-style="normal" aria-label="معمولی" title="معمولی"><svg class="i"><use href="#i-pen"/></svg></button>
-      <button class="pill-btn on" data-style="neon" aria-label="نئون" title="نئون"><svg class="i"><use href="#i-neon"/></svg></button>
+      <button class="pill-btn on" data-style="normal" aria-label="معمولی" title="معمولی"><svg class="i"><use href="#i-pen"/></svg></button>
+      <button class="pill-btn" data-style="neon" aria-label="نئون" title="نئون"><svg class="i"><use href="#i-neon"/></svg></button>
       <button class="pill-btn" data-style="rainbow" aria-label="رنگین‌کمان" title="رنگین‌کمان"><svg class="i"><use href="#i-rainbow"/></svg></button>
       <span class="sep"></span>
+      <button class="pill-btn on" id="arFill" aria-label="حجم دادن به شکل‌های بسته" title="حجم دادن به شکل‌های بسته"><svg class="i"><use href="#i-solid"/></svg></button>
       <button class="pill-btn" id="arUndo" aria-label="برگرداندن"><svg class="i"><use href="#i-undo"/></svg></button>
       <button class="pill-btn" id="arClear" aria-label="پاک کردن همه"><svg class="i"><use href="#i-sweep"/></svg></button>
     </div>
@@ -506,11 +553,17 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
       <div class="colors ar-colors" id="arColors"></div>
       <div class="size-row">
         <span class="size-dot light" id="arSizeDot"></span>
-        <input type="range" id="arSize" min="0" max="100" value="35" aria-label="اندازه قلم">
+        <input type="range" id="arSize" min="0" max="100" value="45" aria-label="اندازه قلم">
+      </div>
+      <div class="zoom-row" id="arZoom"></div>
+      <div class="cap-mode" id="arCapMode">
+        <button data-mode="photo" class="on">عکس</button>
+        <button data-mode="video">ویدیو</button>
       </div>
       <div class="shutter-row">
         <img class="ar-thumb" id="arThumb" alt="" hidden>
         <button class="shutter" id="arShutter" aria-label="عکس گرفتن"></button>
+        <button class="pill-btn flip-btn" id="arFlip" aria-label="دوربین جلو / عقب" title="دوربین جلو / عقب"><svg class="i"><use href="#i-flip"/></svg></button>
       </div>
     </div>
     <div class="ar-start" id="arStart" hidden>
@@ -529,6 +582,7 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
 <!-- ================= picture viewer ================= -->
 <div class="viewer" id="viewer" hidden>
   <img id="viewerImg" alt="">
+  <video id="viewerVideo" controls playsinline loop hidden></video>
   <div class="viewer-bar">
     <button class="pill-btn" id="vClose" aria-label="بستن"><svg class="i"><use href="#i-close"/></svg></button>
     <span class="grow"></span>
@@ -904,16 +958,22 @@ const Store = (() => {
     const n = notes.get(id);
     if (!n) return;
     notes.delete(id);
-    for (const img of n.images) dropUrl(img);
+    const keys = n.images.flatMap(blobKeys);
+    for (const k of keys) dropUrl(k);
     if (memoryOnly) {
-      n.images.forEach((i) => memImages.delete(i));
+      keys.forEach((i) => memImages.delete(i));
       return;
     }
     const { t, done } = tx(["notes", "images"], "readwrite");
     t.objectStore("notes").delete(id);
-    for (const img of n.images) t.objectStore("images").delete(img);
+    for (const k of keys) t.objectStore("images").delete(k);
     await done;
   }
+
+  /** Videos (AR recordings) live next to the pictures, each with a cover picture. */
+  const isVideo = (id) => id.startsWith("vid-");
+  const posterKey = (id) => id + ":poster";
+  const blobKeys = (id) => (isVideo(id) ? [id, posterKey(id)] : [id]);
 
   const isEmpty = (n) => !n.title.trim() && !n.body.trim() && n.images.length === 0;
 
@@ -935,6 +995,15 @@ const Store = (() => {
     return id;
   }
 
+  async function addVideo(note, blob, poster) {
+    const id = "vid-" + newId();
+    await putImage(id, blob);
+    if (poster) await putImage(posterKey(id), poster);
+    note.images.push(id);
+    await save(note);
+    return id;
+  }
+
   async function replaceImage(note, id, blob) {
     await putImage(id, blob);
     dropUrl(id);
@@ -943,11 +1012,12 @@ const Store = (() => {
 
   async function removeImage(note, id) {
     note.images = note.images.filter((i) => i !== id);
-    dropUrl(id);
-    if (memoryOnly) memImages.delete(id);
+    const keys = blobKeys(id);
+    keys.forEach(dropUrl);
+    if (memoryOnly) keys.forEach((k) => memImages.delete(k));
     else {
       const { t, done } = tx(["images"], "readwrite");
-      t.objectStore("images").delete(id);
+      for (const k of keys) t.objectStore("images").delete(k);
       await done;
     }
     await save(note);
@@ -967,6 +1037,11 @@ const Store = (() => {
     const u = URL.createObjectURL(b);
     urls.set(id, u);
     return u;
+  }
+
+  /** A picture to show for a picture or a video (its cover). */
+  function thumbUrl(id) {
+    return imageUrl(isVideo(id) ? posterKey(id) : id);
   }
 
   function dropUrl(id) {
@@ -990,7 +1065,13 @@ const Store = (() => {
       const images = [];
       for (const id of n.images) {
         const b = await imageBlob(id);
-        if (b) images.push({ id, data: await blobToDataUrl(b) });
+        if (!b) continue;
+        const item = { id, data: await blobToDataUrl(b) };
+        if (isVideo(id)) {
+          const p = await imageBlob(posterKey(id));
+          if (p) item.poster = await blobToDataUrl(p);
+        }
+        images.push(item);
       }
       out.notes.push({ ...n, images });
     }
@@ -1014,11 +1095,17 @@ const Store = (() => {
         images: [],
       };
       const old = notes.get(n.id);
-      if (old) for (const i of old.images) dropUrl(i);
+      if (old) for (const i of old.images.flatMap(blobKeys)) dropUrl(i);
       for (const img of raw.images || []) {
-        if (!img || typeof img.data !== "string" || !img.data.startsWith("data:image/")) continue;
-        const id = typeof img.id === "string" ? img.id : "img-" + newId();
+        if (!img || typeof img.data !== "string") continue;
+        const video = img.data.startsWith("data:video/");
+        if (!video && !img.data.startsWith("data:image/")) continue;
+        let id = typeof img.id === "string" && img.id.length < 80 && !img.id.includes(":") ? img.id : "";
+        if (!id || isVideo(id) !== video) id = (video ? "vid-" : "img-") + newId();
         await putImage(id, await dataUrlToBlob(img.data));
+        if (video && typeof img.poster === "string" && img.poster.startsWith("data:image/")) {
+          await putImage(posterKey(id), await dataUrlToBlob(img.poster));
+        }
         n.images.push(id);
       }
       await save(n, false);
@@ -1028,8 +1115,8 @@ const Store = (() => {
   }
 
   return {
-    init, create, save, remove, isEmpty, addImage, replaceImage, removeImage,
-    imageBlob, imageUrl, list, exportAll, importAll,
+    init, create, save, remove, isEmpty, addImage, addVideo, replaceImage, removeImage,
+    imageBlob, imageUrl, thumbUrl, isVideo, list, exportAll, importAll,
     get: (id) => notes.get(id),
     get memoryOnly() { return memoryOnly; },
   };
@@ -1256,8 +1343,12 @@ class TubeRenderer {
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, null);
   }
 
-  draw(strokes, model, scale, view, proj, camPos, key, up, minK) {
-    if (!strokes.length) return;
+  /**
+   * Draws tubes and filled shapes. mirrored: the picture is flipped like a mirror (front
+   * camera), which turns the triangles around on screen.
+   */
+  draw(strokes, solids, model, scale, view, proj, camPos, key, up, minK, mirrored = false) {
+    if (!strokes.length && !solids.length) return;
     const gl = this.gl;
     const u = this.u;
     gl.enable(gl.DEPTH_TEST);
@@ -1265,46 +1356,65 @@ class TubeRenderer {
     gl.depthMask(true);
     gl.enable(gl.CULL_FACE);
     gl.cullFace(gl.BACK);
+    gl.frontFace(mirrored ? gl.CW : gl.CCW);
     gl.disable(gl.BLEND);
     gl.useProgram(this.program);
-    gl.uniformMatrix4fv(u.u_Model, false, model);
     gl.uniformMatrix4fv(u.u_View, false, view);
     gl.uniformMatrix4fv(u.u_Proj, false, proj);
     gl.uniform3fv(u.u_CamPos, camPos);
     gl.uniform3fv(u.u_Key, key);
     gl.uniform3fv(u.u_Up, up);
-    gl.uniform1f(u.u_MinK, minK);
-    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this.ibo);
     const a = this.a;
     gl.enableVertexAttribArray(a.a_Center);
     gl.enableVertexAttribArray(a.a_Normal);
     gl.enableVertexAttribArray(a.a_Color);
 
-    let anyNeon = false;
+    // solid paint (and the bright core of neon)
+    gl.uniformMatrix4fv(u.u_Model, false, model);
+    gl.uniform1f(u.u_MinK, minK);
+    gl.uniform1f(u.u_Inflate, 1);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this.ibo);
     for (const s of strokes) {
       if (!this.prepare(s, scale)) continue;
-      const neon = s.style === "neon";
-      anyNeon = anyNeon || neon;
-      gl.uniform1f(u.u_Mode, neon ? 1 : 0);
-      gl.uniform1f(u.u_Inflate, 1);
+      gl.uniform1f(u.u_Mode, s.style === "neon" ? 1 : 0);
       this.elements(s);
     }
-    if (anyNeon) {
-      // neon glow: two soft shells added on top of the picture (alpha untouched)
+    gl.uniform1f(u.u_MinK, 0);
+    gl.uniform1f(u.u_Radius, 0);
+    for (const s of solids) {
+      this.prepareSolid(s, model);
+      gl.uniform1f(u.u_Mode, s.style === "neon" ? 1 : 0);
+      gl.drawElements(gl.TRIANGLES, s.idx.length, gl.UNSIGNED_SHORT, 0);
+    }
+
+    // neon glow: two soft shells added on top of the picture (alpha untouched)
+    if (strokes.some((s) => s.style === "neon") || solids.some((s) => s.style === "neon")) {
       gl.depthMask(false);
       gl.enable(gl.BLEND);
       gl.blendFuncSeparate(gl.ONE, gl.ONE, gl.ZERO, gl.ONE);
       gl.uniform1f(u.u_Mode, 2);
-      for (const s of strokes) {
-        if (s.style !== "neon" || !this.prepare(s, scale)) continue;
+      const shells = (draw) => {
         gl.uniform1f(u.u_Inflate, 2.1);
         gl.uniform1f(u.u_Glow, 0.55);
         gl.uniform1f(u.u_GlowPow, 1.4);
-        this.elements(s);
+        draw();
         gl.uniform1f(u.u_Inflate, 3.7);
         gl.uniform1f(u.u_Glow, 0.22);
         gl.uniform1f(u.u_GlowPow, 2.2);
-        this.elements(s);
+        draw();
+      };
+      gl.uniformMatrix4fv(u.u_Model, false, model);
+      gl.uniform1f(u.u_MinK, minK);
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this.ibo);
+      for (const s of strokes) {
+        if (s.style === "neon" && this.prepare(s, scale)) shells(() => this.elements(s));
+      }
+      gl.uniform1f(u.u_MinK, 0);
+      for (const s of solids) {
+        if (s.style !== "neon") continue;
+        this.prepareSolid(s, model);
+        gl.uniform1f(u.u_Radius, s.size * 0.05 * scale);
+        shells(() => gl.drawElements(gl.TRIANGLES, s.idx.length, gl.UNSIGNED_SHORT, 0));
       }
     }
     gl.disableVertexAttribArray(a.a_Center);
@@ -1314,6 +1424,7 @@ class TubeRenderer {
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, null);
     gl.depthMask(true);
     gl.disable(gl.BLEND);
+    gl.frontFace(gl.CCW);
     gl.disable(gl.CULL_FACE);
     gl.disable(gl.DEPTH_TEST);
   }
@@ -1328,11 +1439,42 @@ class TubeRenderer {
       s.dirty = false;
     }
     gl.uniform1f(this.u.u_Radius, s.radius * scale);
+    this.pointers();
+    return true;
+  }
+
+  /** Binds a filled shape; while it puffs up it is squashed towards its flat outline. */
+  prepareSolid(s, model) {
+    const gl = this.gl;
+    if (!s.vbo) {
+      s.vbo = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, s.vbo);
+      gl.bufferData(gl.ARRAY_BUFFER, s.verts, gl.STATIC_DRAW);
+      s.ibo = gl.createBuffer();
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, s.ibo);
+      gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, s.idx, gl.STATIC_DRAW);
+    }
+    gl.bindBuffer(gl.ARRAY_BUFFER, s.vbo);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, s.ibo);
+    const g = s.growth;
+    if (g < 1) {
+      // M = T(c) (I + (g - 1) n n^T) T(-c)
+      const n = s.normal, c = s.center, k = g - 1;
+      const sq = M4.identity();
+      for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) sq[j * 4 + i] += k * n[i] * n[j];
+      const dot = n[0] * c[0] + n[1] * c[1] + n[2] * c[2];
+      for (let i = 0; i < 3; i++) sq[12 + i] = -k * n[i] * dot;
+      gl.uniformMatrix4fv(this.u.u_Model, false, M4.multiply(new Float32Array(16), model, sq));
+    } else gl.uniformMatrix4fv(this.u.u_Model, false, model);
+    this.pointers();
+  }
+
+  pointers() {
+    const gl = this.gl;
     const stride = FLOATS * 4;
     gl.vertexAttribPointer(this.a.a_Center, 3, gl.FLOAT, false, stride, 0);
     gl.vertexAttribPointer(this.a.a_Normal, 3, gl.FLOAT, false, stride, 12);
     gl.vertexAttribPointer(this.a.a_Color, 3, gl.FLOAT, false, stride, 24);
-    return true;
   }
 
   elements(s) {
@@ -1342,7 +1484,9 @@ class TubeRenderer {
 
   release(s) {
     if (s.vbo) this.gl.deleteBuffer(s.vbo);
+    if (s.ibo) this.gl.deleteBuffer(s.ibo);
     s.vbo = null;
+    s.ibo = null;
   }
 }
 
@@ -1396,8 +1540,13 @@ void main() {
     return;
   }
   if (u_Mode > 0.5) {
-    vec3 core = mix(v_Color, vec3(1.0), 0.35 + 0.6 * facing * facing);
-    gl_FragColor = vec4(core, 1.0);
+    // neon: a glowing glass tube, white-hot in the middle, deep colour at the sides
+    float core = pow(facing, 2.5);
+    vec3 c = mix(v_Color * 0.8, vec3(1.0), 0.12 + 0.78 * core);
+    vec3 H = normalize(u_Key + V);
+    float spec = pow(max(dot(N, H), 0.0), 60.0) * 0.55;
+    c = c * (0.78 + 0.22 * max(dot(N, u_Key), 0.0)) + vec3(spec);
+    gl_FragColor = vec4(c, 1.0);
     return;
   }
   vec3 albedo = v_Color * v_Color;
@@ -1413,6 +1562,294 @@ void main() {
   lit = lit * 1.3 / (1.0 + lit * 0.3);
   gl_FragColor = vec4(sqrt(lit), 1.0);
 }`;
+
+// ===================== solid.js: closed shapes become puffy 3D solids =====================
+//
+// When a line ends where it started, the outline is filled and "inflated" like a balloon:
+// a circle becomes a ball, a heart a plump 3D heart. The outline is laid in the plane facing
+// the camera, filled with a triangle mesh, and every point is lifted by its distance from the
+// edge (round at the edge, flat on top), on the front and the back. Same algorithm as Solid3D.kt.
+
+/**
+ * @param pts   Float32Array x,y,z,... in the line's own coordinates
+ * @param n     number of points
+ * @param eye   camera position in the same coordinates (the shape faces it)
+ * @param radius tube radius of the line (used for the smallest shapes)
+ * @returns { verts: Float32Array (pos3 normal3 color3), idx: Uint16Array, center, normal, size } or null
+ */
+function buildSolid(pts, n, eye, radius, color, style) {
+  if (n < 8) return null;
+  // centre and plane
+  let cx = 0, cy = 0, cz = 0;
+  for (let i = 0; i < n; i++) {
+    cx += pts[i * 3]; cy += pts[i * 3 + 1]; cz += pts[i * 3 + 2];
+  }
+  cx /= n; cy /= n; cz /= n;
+  const N = normalize3([eye[0] - cx, eye[1] - cy, eye[2] - cz]);
+  const helper = Math.abs(N[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0];
+  // U = helper x N, V = N x U  (so U x V = N)
+  const U = normalize3([helper[1] * N[2] - helper[2] * N[1], helper[2] * N[0] - helper[0] * N[2], helper[0] * N[1] - helper[1] * N[0]]);
+  const V = [N[1] * U[2] - N[2] * U[1], N[2] * U[0] - N[0] * U[2], N[0] * U[1] - N[1] * U[0]];
+
+  const xs = new Float64Array(n), ys = new Float64Array(n);
+  let off = 0;
+  let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+  for (let i = 0; i < n; i++) {
+    const dx = pts[i * 3] - cx, dy = pts[i * 3 + 1] - cy, dz = pts[i * 3 + 2] - cz;
+    xs[i] = dx * U[0] + dy * U[1] + dz * U[2];
+    ys[i] = dx * V[0] + dy * V[1] + dz * V[2];
+    off = Math.max(off, Math.abs(dx * N[0] + dy * N[1] + dz * N[2]));
+    minX = Math.min(minX, xs[i]); maxX = Math.max(maxX, xs[i]);
+    minY = Math.min(minY, ys[i]); maxY = Math.max(maxY, ys[i]);
+  }
+  const diag = Math.hypot(maxX - minX, maxY - minY);
+  if (diag < radius * 4) return null;
+  if (off > diag * 0.35) return null; // a line drawn in depth, not a flat outline
+
+  // is it closed? the end comes back near the start, and the loop encloses real area
+  let length = 0;
+  for (let i = 1; i < n; i++) length += Math.hypot(xs[i] - xs[i - 1], ys[i] - ys[i - 1]);
+  const gap = Math.hypot(xs[n - 1] - xs[0], ys[n - 1] - ys[0]);
+  if (gap > Math.max(diag * 0.22, radius * 3)) return null;
+  // a circle is 2.2 times its bounding diagonal; a line drawn out and back is 2 (and has no area)
+  if (length < diag * 1.8) return null;
+  let area = 0;
+  for (let i = 0; i < n; i++) {
+    const j = (i + 1) % n;
+    area += xs[i] * ys[j] - xs[j] * ys[i];
+  }
+  if (Math.abs(area / 2) < diag * diag * 0.06) return null;
+
+  // outline: evenly spaced points (closing the small gap)
+  const total = length + gap;
+  const M = Math.max(24, Math.min(120, Math.round(total / (diag / 40))));
+  const bx = [], by = [];
+  {
+    let seg = 0, segStart = 0;
+    const segLen = (k) => k < n - 1 ? Math.hypot(xs[k + 1] - xs[k], ys[k + 1] - ys[k]) : gap;
+    for (let m = 0; m < M; m++) {
+      const t = (m / M) * total;
+      while (seg < n && segStart + segLen(seg) < t) {
+        segStart += segLen(seg);
+        seg++;
+      }
+      const a = seg % n, b = (seg + 1) % n;
+      const l = segLen(seg) || 1;
+      const f = Math.min(1, Math.max(0, (t - segStart) / l));
+      bx.push(xs[a] + (xs[b] - xs[a]) * f);
+      by.push(ys[a] + (ys[b] - ys[a]) * f);
+    }
+  }
+  // counter-clockwise outline, so the front faces the camera
+  let a2 = 0;
+  for (let i = 0; i < M; i++) {
+    const j = (i + 1) % M;
+    a2 += bx[i] * by[j] - bx[j] * by[i];
+  }
+  if (a2 < 0) {
+    bx.reverse();
+    by.reverse();
+  }
+
+  const inside = (x, y) => {
+    let c = false;
+    for (let i = 0, j = M - 1; i < M; j = i++) {
+      if ((by[i] > y) !== (by[j] > y) && x < ((bx[j] - bx[i]) * (y - by[i])) / (by[j] - by[i]) + bx[i]) c = !c;
+    }
+    return c;
+  };
+  /** distance to the outline, and the direction from the nearest edge point to (x, y) */
+  const edge = (x, y) => {
+    let best = Infinity, gx = 0, gy = 0;
+    for (let i = 0, j = M - 1; i < M; j = i++) {
+      const ex = bx[i] - bx[j], ey = by[i] - by[j];
+      const l2 = ex * ex + ey * ey || 1e-12;
+      const t = Math.max(0, Math.min(1, ((x - bx[j]) * ex + (y - by[j]) * ey) / l2));
+      const px = bx[j] + ex * t, py = by[j] + ey * t;
+      const d = Math.hypot(x - px, y - py);
+      if (d < best) {
+        best = d;
+        gx = x - px;
+        gy = y - py;
+      }
+    }
+    return [best, gx, gy];
+  };
+
+  // inner points on a triangular lattice
+  const h = (total / M) * 1.05;
+  const px = bx.slice(), py = by.slice();
+  const dist = new Array(M).fill(0);
+  let row = 0;
+  for (let y = minY - h; y <= maxY + h; y += h * 0.866, row++) {
+    for (let x = minX - h + (row % 2 ? h / 2 : 0); x <= maxX + h; x += h) {
+      // a tiny wobble keeps the triangulation free of exact ties
+      const jx = x + h * 0.003 * Math.sin(row * 12.9898 + x * 78.233);
+      const jy = y + h * 0.003 * Math.cos(row * 4.1414 + x * 9.151);
+      if (!inside(jx, jy)) continue;
+      const [d] = edge(jx, jy);
+      if (d < h * 0.45) continue;
+      px.push(jx);
+      py.push(jy);
+      dist.push(d);
+      if (px.length > 1400) break;
+    }
+  }
+  const P = px.length;
+  let tris = delaunay(px, py).filter(([a, b, c]) => inside((px[a] + px[b] + px[c]) / 3, (py[a] + py[b] + py[c]) / 3));
+  if (!tris.length) return null;
+
+  // height: round like a balloon at the edge, gentle over the middle
+  let D = 0;
+  for (const d of dist) D = Math.max(D, d);
+  D = Math.max(D, radius);
+  const height = new Float64Array(P);
+  for (let i = M; i < P; i++) {
+    const d = Math.min(dist[i], D);
+    height[i] = 0.9 * Math.sqrt(Math.max(0, 2 * D * d - d * d));
+  }
+  // smooth the creases over the middle line of long shapes
+  const nb = Array.from({ length: P }, () => new Set());
+  for (const [a, b, c] of tris) {
+    nb[a].add(b); nb[a].add(c); nb[b].add(a); nb[b].add(c); nb[c].add(a); nb[c].add(b);
+  }
+  for (let it = 0; it < 4; it++) {
+    const next = Float64Array.from(height);
+    for (let i = M; i < P; i++) {
+      if (!nb[i].size) continue;
+      let s = 0;
+      for (const j of nb[i]) s += height[j];
+      next[i] = height[i] * 0.5 + (s / nb[i].size) * 0.5;
+    }
+    height.set(next);
+  }
+
+  // vertices: outline (shared by front and back), front inner, back inner
+  const inner = P - M;
+  const count = M + inner * 2;
+  if (count > 65000) return null;
+  const pos = new Float64Array(count * 3);
+  const put = (k, x, y, z) => {
+    pos[k * 3] = cx + U[0] * x + V[0] * y + N[0] * z;
+    pos[k * 3 + 1] = cy + U[1] * x + V[1] * y + N[1] * z;
+    pos[k * 3 + 2] = cz + U[2] * x + V[2] * y + N[2] * z;
+  };
+  for (let i = 0; i < M; i++) put(i, px[i], py[i], 0);
+  for (let i = M; i < P; i++) {
+    put(i, px[i], py[i], height[i]);
+    put(i + inner, px[i], py[i], -height[i]);
+  }
+  const front = (i) => i;
+  const back = (i) => (i < M ? i : i + inner);
+  const idx = new Uint16Array(tris.length * 6);
+  let o = 0;
+  for (const t of tris) {
+    // make each triangle counter-clockwise in the plane
+    let [a, b, c] = t;
+    if ((px[b] - px[a]) * (py[c] - py[a]) - (py[b] - py[a]) * (px[c] - px[a]) < 0) [b, c] = [c, b];
+    idx[o++] = front(a); idx[o++] = front(b); idx[o++] = front(c);
+    idx[o++] = back(a); idx[o++] = back(c); idx[o++] = back(b);
+  }
+
+  // smooth normals from the faces around each vertex
+  const nor = new Float64Array(count * 3);
+  for (let k = 0; k < idx.length; k += 3) {
+    const a = idx[k] * 3, b = idx[k + 1] * 3, c = idx[k + 2] * 3;
+    const ux = pos[b] - pos[a], uy = pos[b + 1] - pos[a + 1], uz = pos[b + 2] - pos[a + 2];
+    const vx = pos[c] - pos[a], vy = pos[c + 1] - pos[a + 1], vz = pos[c + 2] - pos[a + 2];
+    const fx = uy * vz - uz * vy, fy = uz * vx - ux * vz, fz = ux * vy - uy * vx;
+    for (const v of [a, b, c]) {
+      nor[v] += fx; nor[v + 1] += fy; nor[v + 2] += fz;
+    }
+  }
+  const verts = new Float32Array(count * FLOATS);
+  for (let k = 0; k < count; k++) {
+    const l = Math.hypot(nor[k * 3], nor[k * 3 + 1], nor[k * 3 + 2]) || 1;
+    let col = color;
+    if (style === "rainbow") {
+      const i = k < M ? k : k < P ? k : k - inner;
+      col = hsvToRgb((Math.atan2(py[i], px[i]) * 180) / Math.PI + 180 + (dist[i] / D) * 120, 0.85, 1);
+    }
+    const w = k * FLOATS;
+    verts[w] = pos[k * 3]; verts[w + 1] = pos[k * 3 + 1]; verts[w + 2] = pos[k * 3 + 2];
+    verts[w + 3] = nor[k * 3] / l; verts[w + 4] = nor[k * 3 + 1] / l; verts[w + 5] = nor[k * 3 + 2] / l;
+    verts[w + 6] = col[0]; verts[w + 7] = col[1]; verts[w + 8] = col[2];
+  }
+  return { verts, idx, center: [cx, cy, cz], normal: N, size: D };
+}
+
+/** Bowyer–Watson Delaunay triangulation; returns [[a, b, c], ...]. */
+function delaunay(xs, ys) {
+  const n = xs.length;
+  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+  for (let i = 0; i < n; i++) {
+    minX = Math.min(minX, xs[i]); maxX = Math.max(maxX, xs[i]);
+    minY = Math.min(minY, ys[i]); maxY = Math.max(maxY, ys[i]);
+  }
+  const d = Math.max(maxX - minX, maxY - minY) * 20 || 1;
+  const mx = (minX + maxX) / 2, my = (minY + maxY) / 2;
+  const X = Array.from(xs), Y = Array.from(ys);
+  X.push(mx - d, mx, mx + d);
+  Y.push(my - d, my + d, my - d);
+  const circ = (a, b, c) => {
+    const ax = X[a], ay = Y[a], bx = X[b], by = Y[b], cx = X[c], cy = Y[c];
+    const dd = 2 * (ax * (by - cy) + bx * (cy - ay) + cx * (ay - by));
+    if (Math.abs(dd) < 1e-18) return { a, b, c, x: 0, y: 0, r2: Infinity };
+    const a2 = ax * ax + ay * ay, b2 = bx * bx + by * by, c2 = cx * cx + cy * cy;
+    const ux = (a2 * (by - cy) + b2 * (cy - ay) + c2 * (ay - by)) / dd;
+    const uy = (a2 * (cx - bx) + b2 * (ax - cx) + c2 * (bx - ax)) / dd;
+    return { a, b, c, x: ux, y: uy, r2: (ax - ux) ** 2 + (ay - uy) ** 2 };
+  };
+  let tris = [circ(n, n + 1, n + 2)];
+  for (let i = 0; i < n; i++) {
+    const x = X[i], y = Y[i];
+    const keep = [];
+    const edges = new Map();
+    const addEdge = (p, q) => {
+      const k = p < q ? p * 100003 + q : q * 100003 + p;
+      if (edges.has(k)) edges.delete(k);
+      else edges.set(k, [p, q]);
+    };
+    for (const t of tris) {
+      if ((x - t.x) ** 2 + (y - t.y) ** 2 < t.r2) {
+        addEdge(t.a, t.b);
+        addEdge(t.b, t.c);
+        addEdge(t.c, t.a);
+      } else keep.push(t);
+    }
+    for (const [p, q] of edges.values()) keep.push(circ(p, q, i));
+    tris = keep;
+  }
+  return tris.filter((t) => t.a < n && t.b < n && t.c < n).map((t) => [t.a, t.b, t.c]);
+}
+
+/** A filled 3D shape made from a closed line (drawn with the same shader as the tubes). */
+class Solid3D {
+  constructor(group, mesh, style, color) {
+    this.group = group;
+    this.style = style;
+    this.color = color;
+    this.verts = mesh.verts;
+    this.idx = mesh.idx;
+    this.center = mesh.center;
+    this.normal = mesh.normal;
+    this.size = mesh.size;
+    this.count = mesh.verts.length / FLOATS;
+    this.born = performance.now();
+    this.vbo = null;
+    this.ibo = null;
+  }
+
+  x(i) { return this.verts[i * FLOATS]; }
+  y(i) { return this.verts[i * FLOATS + 1]; }
+  z(i) { return this.verts[i * FLOATS + 2]; }
+
+  /** 0..1 while the shape puffs up after the finger is lifted. */
+  get growth() {
+    const t = Math.min(1, (performance.now() - this.born) / 280);
+    return 1 - (1 - t) * (1 - t) * (1 - t);
+  }
+}
 
 // ===================== ar.js: AR doodle — draw 3D tubes in the room around you =====================
 //
@@ -1431,6 +1868,12 @@ class DoodleEngine {
     this.gl = gl;
     this.tubes = new TubeRenderer(gl);
     this.strokes = [];
+    /** Closed shapes, filled into 3D solids. */
+    this.solids = [];
+    /** Fill closed shapes (a circle becomes a ball). */
+    this.fill = true;
+    /** The picture is shown like a mirror (front camera). */
+    this.mirrored = false;
     this.active = null;
     this.groups = 0;
     this.events = [];
@@ -1454,8 +1897,8 @@ class DoodleEngine {
     this.defaultDepth = 1;
     this.key = new Float32Array([0, 0, 1]);
     this.color = [1, 1, 1];
-    this.style = "neon";
-    this.size = 0.35;
+    this.style = "normal";
+    this.size = 0.45;
     /** (x, y, attempt) -> depth in metres, null when unknown, undefined to wait one more frame. */
     this.surfaceDepth = null;
     this.onFirstStroke = null;
@@ -1473,15 +1916,19 @@ class DoodleEngine {
 
   undo() {
     this.endStroke();
-    const last = this.strokes[this.strokes.length - 1];
-    if (last) this.removeGroup(last.group);
+    let last = 0;
+    for (const s of this.strokes) last = Math.max(last, s.group);
+    for (const s of this.solids) last = Math.max(last, s.group);
+    if (last) this.removeGroup(last);
   }
 
   clear() {
     this.endStroke();
     this.events.length = 0;
     for (const s of this.strokes) this.tubes.release(s);
+    for (const s of this.solids) this.tubes.release(s);
     this.strokes = [];
+    this.solids = [];
     this.global = M4.identity();
     this.globalScale = 1;
     this.lineCount = 0;
@@ -1505,8 +1952,8 @@ class DoodleEngine {
     this.handleEvents();
     if (this.fingerDown) this.extend(this.fingerX, this.fingerY);
     const minK = (MIN_DIAMETER_DP / 2) * this.pxPerDp / this.focalPx();
-    this.tubes.draw(this.strokes, this.global, this.globalScale, this.viewM, this.projM,
-      this.camPos, this.key, this.worldUp, minK);
+    this.tubes.draw(this.strokes, this.solids, this.global, this.globalScale, this.viewM, this.projM,
+      this.camPos, this.key, this.worldUp, minK, this.mirrored);
   }
 
   /** Pose unknown (tracking lost): finish the current line. */
@@ -1566,6 +2013,7 @@ class DoodleEngine {
     const s = this.active;
     this.fingerDown = false;
     this.active = null;
+    if (s && this.fill) this.fillGroup(s.group);
     if (s && !this.firstStrokeDone) {
       this.firstStrokeDone = true;
       this.onFirstStroke && setTimeout(this.onFirstStroke, 0);
@@ -1590,8 +2038,40 @@ class DoodleEngine {
     }
   }
 
+  /** A line that ends where it started becomes a filled 3D shape. */
+  fillGroup(group) {
+    const pieces = this.strokes.filter((s) => s.group === group);
+    if (!pieces.length) return;
+    let n = 0;
+    for (const p of pieces) n += p.count;
+    const pts = new Float32Array(n * 3);
+    let k = 0;
+    pieces.forEach((p, i) => {
+      // later pieces start with the last point of the one before
+      for (let j = i ? 1 : 0; j < p.count; j++) {
+        pts[k++] = p.x(j);
+        pts[k++] = p.y(j);
+        pts[k++] = p.z(j);
+      }
+    });
+    const inv = M4.invert(new Float32Array(16), this.global);
+    const eye = M4.transform(inv, this.camPos[0], this.camPos[1], this.camPos[2]);
+    const first = pieces[0];
+    const mesh = buildSolid(pts, k / 3, eye, first.radius, first.color, first.style);
+    if (!mesh) return;
+    for (const p of pieces) this.tubes.release(p);
+    this.strokes = this.strokes.filter((s) => s.group !== group);
+    this.solids.push(new Solid3D(group, mesh, first.style, first.color));
+    this.countLines();
+  }
+
   removeGroup(group) {
     this.strokes = this.strokes.filter((s) => {
+      if (s.group !== group) return true;
+      this.tubes.release(s);
+      return false;
+    });
+    this.solids = this.solids.filter((s) => {
       if (s.group !== group) return true;
       this.tubes.release(s);
       return false;
@@ -1601,7 +2081,7 @@ class DoodleEngine {
   }
 
   countLines() {
-    this.lineCount = new Set(this.strokes.map((s) => s.group)).size;
+    this.lineCount = new Set([...this.strokes, ...this.solids].map((s) => s.group)).size;
   }
 
   /** Point in the room behind buffer pixel (x, y), depth metres in front of the camera. */
@@ -1640,8 +2120,8 @@ class DoodleEngine {
     let best = limit * limit;
     let depth = null;
     const m = M4.multiply(new Float32Array(16), this.vp, this.global);
-    for (const s of this.strokes) {
-      for (let i = 0; i < s.count; i++) {
+    for (const s of [...this.strokes, ...this.solids]) {
+      for (let i = 0; i < s.count; i += s instanceof Solid3D ? 3 : 1) {
         const px = s.x(i), py = s.y(i), pz = s.z(i);
         const cw = m[3] * px + m[7] * py + m[11] * pz + m[15];
         if (cw < 0.05) continue;
@@ -1661,8 +2141,15 @@ class DoodleEngine {
 
   /** Turns the drawing around its centre (drag) and scales it (pinch). */
   turnAndZoom(dx, dy, ratio) {
-    if (!this.strokes.length) return;
+    if (!this.strokes.length && !this.solids.length) return;
     let cx = 0, cy = 0, cz = 0, n = 0;
+    for (const s of this.solids) {
+      const c = M4.transform(this.global, s.center[0], s.center[1], s.center[2]);
+      cx += c[0] * 60;
+      cy += c[1] * 60;
+      cz += c[2] * 60;
+      n += 60;
+    }
     for (const s of this.strokes) {
       if (!s.count) continue;
       const c = M4.transform(this.global, s.sum[0] / s.count, s.sum[1] / s.count, s.sum[2] / s.count);
@@ -1735,19 +2222,20 @@ class CameraBackground {
     this.hasFrame = true;
   }
 
-  /** [scale, fx, fy]: screen pixels per picture pixel and the visible part of the picture. */
-  layout(w, h, iw, ih) {
-    const scale = Math.max(w / iw, h / ih);
-    return [scale, w / (iw * scale), h / (ih * scale)];
-  }
-
-  draw(w, h, iw, ih) {
+  /**
+   * Draws the picture cropped to the screen. zoom crops further around the centre (digital
+   * zoom); mirror flips it left-right like a mirror (front camera).
+   */
+  draw(w, h, iw, ih, zoom = 1, mirror = false) {
     if (!this.hasFrame) return;
     const gl = this.gl;
-    const [, fx, fy] = this.layout(w, h, iw, ih);
+    const scale = Math.max(w / iw, h / ih);
+    const fx = w / (iw * scale) / zoom;
+    const fy = h / (ih * scale) / zoom;
     const uv = [];
     for (const [sx, sy] of [[0, 0], [1, 0], [0, 1], [1, 1]]) {
-      uv.push(0.5 + (sx - 0.5) * fx, 0.5 - (sy - 0.5) * fy);
+      const u = 0.5 + (sx - 0.5) * fx;
+      uv.push(mirror ? 1 - u : u, 0.5 - (sy - 0.5) * fy);
     }
     gl.disable(gl.DEPTH_TEST);
     gl.depthMask(false);
@@ -1848,12 +2336,20 @@ class Orientation {
 }
 
 const AR = (() => {
-  const FOV_LONG = (70 * Math.PI) / 180; // typical main camera, along the long side
   const NEAR = 0.05;
   const FAR = 60;
+  /** Typical lenses, along the long side of the picture. */
+  const FOV_BACK = (70 * Math.PI) / 180;
+  const FOV_FRONT = (78 * Math.PI) / 180;
+  const ZOOMS = { environment: [1, 2, 3, 5], user: [1, 1.5, 2] };
+  const HINT_SIMPLE = "بکش؛ برای خط سه‌بعدی انگشت را نگه دار و گوشی را بچرخان. شکل بسته (مثل دایره) خودش حجم می‌گیرد";
+  const HINT_FRONT = "دور خودت نقاشی کن؛ شکل بسته (مثل قلب) خودش حجم سه‌بعدی می‌گیرد";
+  const HINT_XR = "بکش؛ برای خط سه‌بعدی انگشت را نگه دار و گوشی را جابه‌جا کن";
+  const HINT_SCAN = "گوشی را آرام به اطراف حرکت بده تا فضا شناسایی شود…";
 
   let canvas, gl, engine, background;
   let mode = null; // "simple" | "xr"
+  let facing = "environment";
   let running = false;
   let raf = 0;
   let noteId = null;
@@ -1866,8 +2362,15 @@ const AR = (() => {
   let hintText = "";
   let tipTimer = 0;
   let color = AR_COLORS[0];
-  let style = "neon";
-  let size = 0.35;
+  let style = "normal";
+  let size = 0.45;
+  let fill = true;
+  let zoom = 1;
+  let zoomTarget = 1;
+  let captureMode = "photo";
+  let rec = null; // { recorder, chunks, started, timer }
+  let mic = null; // microphone track for videos (if allowed)
+  let askedMic = false;
   const test = { fixedRotation: null };
 
   function setHint(text) {
@@ -1900,33 +2403,39 @@ const AR = (() => {
     canvas.addEventListener("webglcontextlost", (e) => {
       e.preventDefault();
       toast("صفحه نمایش AR از دست رفت؛ دوباره باز کن");
-      close();
+      App.back();
     });
     return true;
   }
 
   function applyPen() {
+    const dot = $("arSizeDot");
+    dot.style.setProperty("--d", Math.min(32, penDiameterDp(size)) + "px");
+    dot.style.setProperty("--c", color);
     if (!engine) return;
     engine.color = hexToRgb(color);
     engine.style = style;
     engine.size = size;
-    const dot = $("arSizeDot");
-    dot.style.setProperty("--d", Math.min(32, penDiameterDp(size)) + "px");
-    dot.style.setProperty("--c", color);
+    engine.fill = fill;
   }
 
   // ---------- open / close ----------
 
-  async function open(id) {
+  function open(id) {
     noteId = id || null;
+    facing = "environment";
     $("arStart").hidden = false;
     $("arStartErr").hidden = true;
     $("arMode").textContent = "";
     $("arThumb").hidden = true;
+    setCaptureMode("photo");
     setHint("");
     xrSupported = false;
     if (navigator.xr && navigator.xr.isSessionSupported) {
-      navigator.xr.isSessionSupported("immersive-ar").then((ok) => (xrSupported = ok), () => {});
+      navigator.xr.isSessionSupported("immersive-ar").then((ok) => {
+        xrSupported = ok;
+        updateModeChip();
+      }, () => {});
     }
   }
 
@@ -1937,7 +2446,7 @@ const AR = (() => {
     $("arStart").hidden = false;
   }
 
-  /** Runs on the "allow" tap (a user gesture, needed for the camera, sensors and WebXR). */
+  /** Runs on the "allow" tap (a user gesture, needed for the camera and the motion sensors). */
   async function start() {
     if (!ensureGl()) {
       startError("این مرورگر از WebGL پشتیبانی نمی‌کند؛ AR در دسترس نیست.");
@@ -1948,33 +2457,25 @@ const AR = (() => {
     if (window.DeviceOrientationEvent && typeof DeviceOrientationEvent.requestPermission === "function") {
       motionAsk = DeviceOrientationEvent.requestPermission().catch(() => "denied");
     }
-    if (xrSupported) {
-      try {
-        await startXr();
-        return;
-      } catch (e) {
-        console.warn("WebXR AR failed, using simple AR", e);
-      }
-    }
     await startSimple(motionAsk);
   }
 
   async function startSimple(motionAsk) {
     if (!window.isSecureContext || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
       startError("مرورگر اجازه دوربین را فقط به صفحه‌های امن (https) می‌دهد. این فایل را از یک آدرس https یا با Chrome باز کن.");
-      return;
+      return false;
     }
     try {
       stream = await navigator.mediaDevices.getUserMedia({
         audio: false,
-        video: { facingMode: { ideal: "environment" }, width: { ideal: 1280 }, height: { ideal: 960 } },
+        video: { facingMode: { ideal: facing }, width: { ideal: 1440 }, height: { ideal: 1080 } },
       });
     } catch (e) {
       console.warn("camera", e);
       startError(e && e.name === "NotAllowedError"
         ? "بدون اجازه دوربین، حالت AR فعال نمی‌شود. اجازه دوربین را از تنظیمات مرورگر برای این صفحه روشن کن."
         : "دوربین در دسترس نیست. برنامه‌های دیگری که از دوربین استفاده می‌کنند را ببند.");
-      return;
+      return false;
     }
     if (motionAsk) await motionAsk;
     video = document.createElement("video");
@@ -1985,23 +2486,39 @@ const AR = (() => {
     try {
       await video.play();
     } catch (_) { /* starts on the next frame */ }
-    orientation = new Orientation();
-    orientation.start();
+    if (!orientation) {
+      orientation = new Orientation();
+      orientation.start();
+    }
     mode = "simple";
+    const front = facing === "user";
     engine.worldUp = new Float32Array([0, 0, 1]);
-    engine.defaultDepth = 1;
+    engine.defaultDepth = front ? 0.45 : 1;
     engine.key = normalize3(new Float32Array([0.35, -0.4, 1]));
     engine.surfaceDepth = null;
+    engine.mirrored = front;
+    zoom = zoomTarget = 1;
+    buildZoomChips();
     $("arStart").hidden = true;
-    $("arMode").textContent = "AR ساده";
-    setHint("بکش؛ برای خط سه‌بعدی انگشت را نگه دار و گوشی را بچرخان");
+    updateModeChip();
+    setHint(front ? HINT_FRONT : HINT_SIMPLE);
     setTimeout(() => {
-      if (mode === "simple" && !orientation.live && !test.fixedRotation) {
+      if (mode === "simple" && orientation && !orientation.live && !test.fixedRotation) {
         setHint("سنسور چرخش پیدا نشد؛ بکش و با دو انگشت (یا Shift و موس) نقاشی را بچرخان");
       }
     }, 2500);
     running = true;
+    cancelAnimationFrame(raf);
     raf = requestAnimationFrame(simpleFrame);
+    return true;
+  }
+
+  function stopCamera() {
+    if (stream) stream.getTracks().forEach((t) => t.stop());
+    stream = null;
+    if (video) video.srcObject = null;
+    video = null;
+    if (background) background.hasFrame = false;
   }
 
   function resizeCanvas() {
@@ -2019,26 +2536,36 @@ const AR = (() => {
     raf = requestAnimationFrame(simpleFrame);
     resizeCanvas();
     const w = canvas.width, h = canvas.height;
+    // smooth zoom, like a camera lens
+    zoom += (zoomTarget - zoom) * 0.22;
+    if (Math.abs(zoomTarget - zoom) < 0.004) zoom = zoomTarget;
+    const front = facing === "user";
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.viewport(0, 0, w, h);
     gl.clearColor(0, 0, 0, 1);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-    background.update(video);
-    let iw = video.videoWidth, ih = video.videoHeight;
+    if (video) background.update(video);
+    let iw = video && video.videoWidth, ih = video && video.videoHeight;
     if (!iw || !ih) {
       iw = 3;
       ih = 4;
     }
-    background.draw(w, h, iw, ih);
-    // view: the phone's own axes are the camera axes, so view = transpose(phone rotation)
+    background.draw(w, h, iw, ih, zoom, front);
+    // the camera's axes from the phone's: the back camera looks out of the back (-z),
+    // the front camera out of the screen (+z), with its right towards the phone's left
     const r = test.fixedRotation || orientation.rot;
     const view = M4.identity();
-    for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) view[j * 4 + i] = r[j * 3 + i];
-    // projection that matches the lens and the crop shown on screen
+    const sx = front ? -1 : 1, sz = front ? -1 : 1;
+    for (let j = 0; j < 3; j++) {
+      view[j * 4] = sx * r[j * 3];
+      view[j * 4 + 1] = r[j * 3 + 1];
+      view[j * 4 + 2] = sz * r[j * 3 + 2];
+    }
+    // projection matching the lens, the crop on screen and the zoom; mirrored for the front camera
     const scale = Math.max(w / iw, h / ih);
-    const f = (Math.max(iw, ih) / 2 / Math.tan(FOV_LONG / 2)) * scale;
+    const f = (Math.max(iw, ih) / 2 / Math.tan((front ? FOV_FRONT : FOV_BACK) / 2)) * scale * zoom;
     const proj = new Float32Array(16);
-    proj[0] = (2 * f) / w;
+    proj[0] = ((front ? -2 : 2) * f) / w;
     proj[5] = (2 * f) / h;
     proj[10] = -(FAR + NEAR) / (FAR - NEAR);
     proj[11] = -1;
@@ -2048,15 +2575,75 @@ const AR = (() => {
     if (captureCb) finishCapture(w, h, null);
   }
 
+  // ---------- zoom ----------
+
+  function buildZoomChips() {
+    const box = $("arZoom");
+    box.textContent = "";
+    box.hidden = mode === "xr";
+    for (const z of ZOOMS[facing]) {
+      const b = document.createElement("button");
+      b.className = "zoom-chip" + (z === zoomTarget ? " on" : "");
+      b.textContent = faNum(z) + "×";
+      b.dataset.zoom = z;
+      b.setAttribute("aria-label", "زوم " + faNum(z));
+      b.onclick = () => setZoom(z);
+      box.appendChild(b);
+    }
+  }
+
+  function setZoom(z) {
+    zoomTarget = z;
+    for (const b of $("arZoom").children) b.classList.toggle("on", +b.dataset.zoom === z);
+  }
+
+  // ---------- front / back camera ----------
+
+  async function flip() {
+    if (!running || rec) return;
+    if (engine.lineCount && !(await confirmDialog("دوربین عوض شود؟", "نقاشی فعلی پاک می‌شود.", "عوض کن", false))) return;
+    engine.clear();
+    if (mode === "xr") endXr();
+    running = false;
+    stopCamera();
+    facing = facing === "user" ? "environment" : "user";
+    const ok = await startSimple(null);
+    if (!ok) {
+      // this phone has only one camera: go back to it
+      facing = facing === "user" ? "environment" : "user";
+      $("arStart").hidden = true;
+      await startSimple(null);
+      toast("دوربین دیگری پیدا نشد");
+    }
+  }
+
   // ---------- full AR (WebXR) ----------
 
-  async function startXr() {
-    const session = await navigator.xr.requestSession("immersive-ar", {
-      requiredFeatures: ["local", "dom-overlay"],
-      optionalFeatures: ["hit-test"],
-      domOverlay: { root: $("arUi") },
-    });
+  function updateModeChip() {
+    const chip = $("arMode");
+    if (!mode) {
+      chip.textContent = "";
+      return;
+    }
+    if (mode === "xr") chip.textContent = "AR کامل";
+    else if (xrSupported && facing === "environment") chip.textContent = "AR ساده · رفتن به AR کامل";
+    else chip.textContent = facing === "user" ? "AR سلفی" : "AR ساده";
+    chip.classList.toggle("tap", mode === "simple" && xrSupported && facing === "environment");
+  }
+
+  async function enterXr() {
+    if (mode !== "simple" || !xrSupported || facing !== "environment" || rec) return;
+    if (engine.lineCount && !(await confirmDialog("رفتن به AR کامل؟", "نقاشی فعلی پاک می‌شود.", "برو", false))) return;
     try {
+      const session = await navigator.xr.requestSession("immersive-ar", {
+        requiredFeatures: ["local", "dom-overlay"],
+        optionalFeatures: ["hit-test"],
+        domOverlay: { root: $("arUi") },
+      });
+      running = false;
+      cancelAnimationFrame(raf);
+      stopCamera();
+      engine.clear();
       await gl.makeXRCompatible();
       const layer = new XRWebGLLayer(session, gl, { alpha: true, antialias: true, depth: true });
       session.updateRenderState({ baseLayer: layer });
@@ -2066,35 +2653,45 @@ const AR = (() => {
         session.requestHitTestSourceForTransientInput({ profile: "generic-touchscreen" })
           .then((s) => xr && (xr.hitSource = s), () => {});
       }
-    } catch (e) {
-      session.end().catch(() => {});
-      throw e;
-    }
-    session.addEventListener("end", () => {
-      if (mode === "xr") {
+      session.addEventListener("end", () => {
+        if (mode !== "xr") return;
+        // back from full AR (system back button): continue in simple AR
         xr = null;
-        mode = null;
-        if (running) {
-          running = false;
-          App.back();
-        }
+        document.documentElement.classList.remove("xr-active");
+        engine.clear();
+        if ($("ar").hidden) return;
+        startSimple(null);
+      });
+      for (const el of document.querySelectorAll("#arUi button, #arUi input")) {
+        el.addEventListener("beforexrselect", (e) => e.preventDefault());
       }
-    });
-    // keep taps on buttons for the page, not for the AR scene
-    for (const el of document.querySelectorAll("#arUi button, #arUi input")) {
-      el.addEventListener("beforexrselect", (e) => e.preventDefault());
+      mode = "xr";
+      document.documentElement.classList.add("xr-active");
+      engine.worldUp = new Float32Array([0, 1, 0]);
+      engine.defaultDepth = 0.75;
+      engine.key = normalize3(new Float32Array([0.3, 1, 0.45]));
+      engine.surfaceDepth = xrSurfaceDepth;
+      engine.mirrored = false;
+      zoom = zoomTarget = 1;
+      buildZoomChips();
+      updateModeChip();
+      setHint(HINT_SCAN);
+      running = true;
+      session.requestAnimationFrame(xrFrame);
+    } catch (e) {
+      console.warn("WebXR AR failed", e);
+      toast("AR کامل روی این گوشی باز نشد؛ AR ساده ادامه دارد");
+      if (mode !== "simple") startSimple(null);
     }
-    mode = "xr";
-    document.documentElement.classList.add("xr-active");
-    engine.worldUp = new Float32Array([0, 1, 0]);
-    engine.defaultDepth = 0.75;
-    engine.key = normalize3(new Float32Array([0.3, 1, 0.45]));
-    engine.surfaceDepth = xrSurfaceDepth;
-    $("arStart").hidden = true;
-    $("arMode").textContent = "AR کامل";
-    setHint("گوشی را آرام به اطراف حرکت بده تا فضا شناسایی شود…");
-    running = true;
-    session.requestAnimationFrame(xrFrame);
+  }
+
+  function endXr() {
+    if (!xr) return;
+    const s = xr.session;
+    xr = null;
+    mode = null;
+    document.documentElement.classList.remove("xr-active");
+    s.end().catch(() => {});
   }
 
   /** Distance to the real surface under the finger, from WebXR hit tests (waits a few frames). */
@@ -2114,20 +2711,17 @@ const AR = (() => {
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     const pose = frame.getViewerPose(xr.refSpace);
     if (!pose || pose.emulatedPosition) {
-      setHint("گوشی را آرام به اطراف حرکت بده تا فضا شناسایی شود…");
+      setHint(HINT_SCAN);
       engine.lost();
       return;
     }
-    if (hintText !== "بکش؛ برای خط سه‌بعدی انگشت را نگه دار و گوشی را جابه‌جا کن") {
-      setHint("بکش؛ برای خط سه‌بعدی انگشت را نگه دار و گوشی را جابه‌جا کن");
-    }
+    if (hintText !== HINT_XR) setHint(HINT_XR);
     const view = pose.views[0];
     const vp = layer.getViewport(view);
     gl.viewport(vp.x, vp.y, vp.width, vp.height);
     const viewM = view.transform.inverse.matrix;
     if (xr.hitSource) {
-      const results = frame.getHitTestResultsForTransientInput(xr.hitSource);
-      for (const r of results) {
+      for (const r of frame.getHitTestResultsForTransientInput(xr.hitSource)) {
         if (!r.results.length) continue;
         const p = r.results[0].getPose(xr.refSpace);
         if (!p) continue;
@@ -2139,14 +2733,18 @@ const AR = (() => {
     }
     engine.pxPerDp = vp.width / window.innerWidth;
     engine.frame(viewM, view.projectionMatrix, vp.width, vp.height);
-    if (captureCb) finishCapture(vp.width, vp.height, { viewM, proj: view.projectionMatrix });
+    if (captureCb) finishCapture(vp.width, vp.height, true);
   }
 
   // ---------- photo ----------
 
-  function capture() {
+  function capture(cb) {
     if (!running) return;
-    captureCb = savePhoto;
+    captureCb = cb;
+  }
+
+  function takePhoto() {
+    capture(savePhoto);
     const f = $("arFlash");
     f.classList.add("on");
     setTimeout(() => f.classList.remove("on"), 60);
@@ -2156,12 +2754,12 @@ const AR = (() => {
    * Reads the picture just drawn. In full AR the camera image belongs to the system, so the photo
    * shows the drawing on a dark background.
    */
-  function finishCapture(w, h, xrView) {
+  function finishCapture(w, h, inXr) {
     const cb = captureCb;
     captureCb = null;
     let fbo = null, rb = null, tex = null;
     try {
-      if (xrView) {
+      if (inXr) {
         // draw the lines again into our own picture
         tex = gl.createTexture();
         gl.bindTexture(gl.TEXTURE_2D, tex);
@@ -2178,8 +2776,8 @@ const AR = (() => {
         gl.clearColor(0.08, 0.07, 0.13, 1);
         gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
         const minK = (MIN_DIAMETER_DP / 2) * engine.pxPerDp / engine.focalPx();
-        engine.tubes.draw(engine.strokes, engine.global, engine.globalScale, engine.viewM,
-          engine.projM, engine.camPos, engine.key, engine.worldUp, minK);
+        engine.tubes.draw(engine.strokes, engine.solids, engine.global, engine.globalScale, engine.viewM,
+          engine.projM, engine.camPos, engine.key, engine.worldUp, minK, false);
       }
       const px = new Uint8Array(w * h * 4);
       gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px);
@@ -2192,7 +2790,7 @@ const AR = (() => {
       for (let y = 0; y < h; y++) img.data.set(px.subarray((h - 1 - y) * row, (h - y) * row), y * row);
       for (let i = 3; i < img.data.length; i += 4) img.data[i] = 255;
       ctx.putImageData(img, 0, 0);
-      cb(c, !!xrView);
+      cb(c, !!inXr);
     } catch (e) {
       console.warn("capture", e);
       toast("گرفتن عکس انجام نشد");
@@ -2206,26 +2804,152 @@ const AR = (() => {
     }
   }
 
+  async function targetNote() {
+    let note = noteId && Store.get(noteId);
+    if (!note) {
+      note = Store.create("نقاشی AR");
+      await Store.save(note);
+      noteId = note.id;
+    }
+    return note;
+  }
+
+  async function showThumb(id) {
+    const thumb = $("arThumb");
+    thumb.src = await Store.thumbUrl(id);
+    thumb.hidden = false;
+  }
+
   async function savePhoto(c, noCamera) {
     try {
       const blob = await canvasToBlob(c, "image/jpeg", 0.92);
-      let note = noteId && Store.get(noteId);
-      if (!note) {
-        note = Store.create("نقاشی AR");
-        await Store.save(note);
-        noteId = note.id;
-      }
-      await Store.addImage(note, blob);
-      const thumb = $("arThumb");
-      thumb.src = await Store.imageUrl(note.images[note.images.length - 1]);
-      thumb.hidden = false;
-      const id = note.id;
+      const note = await targetNote();
+      const id = await Store.addImage(note, blob);
+      await showThumb(id);
+      const nid = note.id;
       toast(noCamera ? "عکس نقاشی ذخیره شد (در AR کامل، تصویر دوربین در عکس نمی‌آید)" : "عکس در یادداشت‌ها ذخیره شد",
-        "باز کردن یادداشت", () => App.openNoteFromAr(id));
+        "باز کردن یادداشت", () => App.openNoteFromAr(nid));
     } catch (e) {
       console.warn("save photo", e);
       toast("گرفتن عکس انجام نشد");
     }
+  }
+
+  // ---------- video ----------
+
+  function videoType() {
+    const types = ["video/mp4;codecs=avc1", "video/mp4", "video/webm;codecs=vp9", "video/webm;codecs=vp8", "video/webm"];
+    for (const t of types) if (window.MediaRecorder && MediaRecorder.isTypeSupported(t)) return t;
+    return "";
+  }
+
+  async function startRecording() {
+    if (!running || rec) return;
+    if (mode === "xr") {
+      toast("در AR کامل ضبط ویدیو ممکن نیست؛ از ضبط صفحهٔ گوشی استفاده کن یا به AR ساده برگرد");
+      return;
+    }
+    if (!window.MediaRecorder || !canvas.captureStream) {
+      toast("این مرورگر ضبط ویدیو ندارد");
+      return;
+    }
+    // sound from the microphone, if allowed (asked once)
+    if (!askedMic) {
+      askedMic = true;
+      try {
+        const s = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+        mic = s.getAudioTracks()[0] || null;
+      } catch (_) {
+        mic = null;
+      }
+    }
+    const out = canvas.captureStream(30);
+    if (mic && mic.readyState === "live") out.addTrack(mic);
+    const type = videoType();
+    let recorder;
+    try {
+      recorder = new MediaRecorder(out, { mimeType: type || undefined, videoBitsPerSecond: 8_000_000 });
+    } catch (e) {
+      console.warn("recorder", e);
+      toast("ضبط ویدیو شروع نشد");
+      return;
+    }
+    const chunks = [];
+    recorder.ondataavailable = (e) => e.data && e.data.size && chunks.push(e.data);
+    recorder.start(500);
+    const started = performance.now();
+    const chip = $("arRec");
+    const tick = () => {
+      const s = Math.floor((performance.now() - started) / 1000);
+      chip.textContent = "● " + faNum(String(Math.floor(s / 60)).padStart(2, "0")) + ":" + faNum(String(s % 60).padStart(2, "0"));
+    };
+    tick();
+    rec = { recorder, chunks, type, started, poster: null, timer: setInterval(tick, 500) };
+    chip.hidden = false;
+    $("arShutter").classList.add("recording");
+    $("arShutter").setAttribute("aria-label", "پایان ضبط");
+    $("arUi").classList.add("recording");
+  }
+
+  /** Stops the video; it is saved into the note, with its last frame as the cover picture. */
+  function stopRecording() {
+    if (!rec) return;
+    const r = rec;
+    rec = null;
+    clearInterval(r.timer);
+    $("arRec").hidden = true;
+    $("arShutter").classList.remove("recording");
+    $("arShutter").setAttribute("aria-label", "شروع ضبط ویدیو");
+    $("arUi").classList.remove("recording");
+    let done = false;
+    const stop = () => {
+      if (done) return;
+      done = true;
+      try {
+        r.recorder.stop();
+      } catch (_) { /* already stopped */ }
+    };
+    r.recorder.onstop = async () => {
+      const type = (r.recorder.mimeType || r.type || "video/webm").split(";")[0];
+      await saveVideo(new Blob(r.chunks, { type }), r.poster || null);
+    };
+    if (running) {
+      capture((c) => {
+        r.poster = c;
+        stop();
+      });
+      setTimeout(stop, 400); // no frame came (screen hidden)
+    } else stop();
+  }
+
+  async function saveVideo(blob, posterCanvas) {
+    try {
+      if (!blob.size) throw new Error("empty video");
+      const poster = posterCanvas ? await canvasToBlob(posterCanvas, "image/jpeg", 0.85) : null;
+      const note = await targetNote();
+      const id = await Store.addVideo(note, blob, poster);
+      if (!$("ar").hidden) await showThumb(id);
+      const nid = note.id;
+      toast("ویدیو در یادداشت‌ها ذخیره شد", "باز کردن یادداشت", () => App.openNoteFromAr(nid));
+    } catch (e) {
+      console.warn("save video", e);
+      toast("ذخیره ویدیو انجام نشد");
+    }
+  }
+
+  function setCaptureMode(m) {
+    if (rec) return;
+    captureMode = m;
+    for (const b of document.querySelectorAll("#arCapMode button")) b.classList.toggle("on", b.dataset.mode === m);
+    const sh = $("arShutter");
+    sh.classList.toggle("video", m === "video");
+    sh.setAttribute("aria-label", m === "video" ? "شروع ضبط ویدیو" : "عکس گرفتن");
+  }
+
+  function shutter() {
+    if (captureMode === "photo") takePhoto();
+    else if (rec) stopRecording();
+    else startRecording();
   }
 
   // ---------- touch ----------
@@ -2288,7 +3012,9 @@ const AR = (() => {
         const span0 = lastSpan, c0 = lastC;
         measure();
         const ratio = span0 > 20 && lastSpan > 20 ? lastSpan / span0 : 1;
-        engine.two((lastC[0] - c0[0]) * k, (lastC[1] - c0[1]) * k, ratio);
+        // in a mirror, dragging right turns the drawing the way it looks
+        const dx = (lastC[0] - c0[0]) * k * (engine.mirrored ? -1 : 1);
+        engine.two(dx, (lastC[1] - c0[1]) * k, ratio);
       } else {
         const list = e.getCoalescedEvents ? e.getCoalescedEvents() : [e];
         for (const ce of list.length ? list : [e]) {
@@ -2316,26 +3042,21 @@ const AR = (() => {
   }
 
   function close() {
+    if (rec) stopRecording();
     running = false;
     cancelAnimationFrame(raf);
     clearTimeout(tipTimer);
     tipTimer = 0;
     captureCb = null;
     pointers.clear();
-    if (xr) {
-      const s = xr.session;
-      xr = null;
-      s.end().catch(() => {});
-    }
-    document.documentElement.classList.remove("xr-active");
-    if (stream) stream.getTracks().forEach((t) => t.stop());
-    stream = null;
-    if (video) video.srcObject = null;
-    video = null;
+    endXr();
+    stopCamera();
+    if (mic) mic.stop();
+    mic = null;
+    askedMic = false;
     if (orientation) orientation.stop();
     orientation = null;
     if (engine) engine.clear();
-    if (background) background.hasFrame = false;
     mode = null;
   }
 
@@ -2344,31 +3065,42 @@ const AR = (() => {
     $("arAllow").onclick = () => start();
     $("arCancel").onclick = () => App.back();
     $("arClose").onclick = () => App.back();
+    $("arFlip").onclick = () => flip();
+    $("arMode").onclick = () => enterXr();
     $("arUndo").onclick = () => engine && engine.undo();
     $("arClear").onclick = async () => {
       if (!engine || !engine.lineCount) return;
       if (await confirmDialog("همه نقاشی پاک شود؟", "", "پاک کردن همه", true)) engine.clear();
     };
-    $("arShutter").onclick = () => capture();
+    $("arShutter").onclick = shutter;
+    for (const b of document.querySelectorAll("#arCapMode button")) b.onclick = () => setCaptureMode(b.dataset.mode);
     $("arThumb").onclick = () => noteId && App.openNoteFromAr(noteId);
     colorDots($("arColors"), AR_COLORS, color, (c) => {
       color = c;
       applyPen();
     });
-    for (const b of document.querySelectorAll("#arSide [data-style]")) {
+    const styleButtons = document.querySelectorAll("#arSide [data-style]");
+    for (const b of styleButtons) {
+      b.classList.toggle("on", b.dataset.style === style);
       b.onclick = () => {
         style = b.dataset.style;
-        document.querySelectorAll("#arSide [data-style]").forEach((x) => x.classList.toggle("on", x === b));
+        styleButtons.forEach((x) => x.classList.toggle("on", x === b));
         applyPen();
       };
     }
+    $("arFill").classList.toggle("on", fill);
+    $("arFill").onclick = () => {
+      fill = !fill;
+      $("arFill").classList.toggle("on", fill);
+      applyPen();
+      toast(fill ? "شکل‌های بسته حجم سه‌بعدی می‌گیرند" : "شکل‌های بسته فقط خط دور می‌مانند");
+    };
+    $("arSize").value = Math.round(size * 100);
     $("arSize").oninput = (e) => {
       size = e.target.value / 100;
       applyPen();
     };
-    const dot = $("arSizeDot");
-    dot.style.setProperty("--d", penDiameterDp(size) + "px");
-    dot.style.setProperty("--c", color);
+    applyPen();
   }
 
   return {
@@ -2377,6 +3109,9 @@ const AR = (() => {
     test,
     get engine() { return engine; },
     get mode() { return mode; },
+    get facing() { return facing; },
+    get zoom() { return zoom; },
+    get recording() { return !!rec; },
     get cameraLive() { return !!(background && background.hasFrame); },
   };
 })();
@@ -2831,10 +3566,16 @@ const App = (() => {
   });
 
   function show(r) {
+    if (r.name === "draw" && r.image && Store.isVideo(r.image)) {
+      // a video cannot be drawn on: show it instead
+      r = { name: "editor", id: r.id, image: r.image };
+      history.replaceState(null, "", hashOf(r));
+    }
     if (r.name !== route.name && !$("toastAction").hidden) $("toast").hidden = true;
     route = r;
     for (const s of screens) $(s).hidden = s !== r.name;
     $("viewer").hidden = !(r.name === "editor" && r.image);
+    if ($("viewer").hidden) stopViewerVideo();
     document.querySelector('meta[name="theme-color"]').content =
       r.name === "ar" ? "#000000" : r.name === "draw" ? "#2A2833" : "#5B47E0";
     if (r.name === "main") renderMain();
@@ -2874,7 +3615,7 @@ const App = (() => {
         img.className = "thumb-img";
         img.alt = "";
         img.loading = "lazy";
-        Store.imageUrl(n.images[n.images.length - 1]).then((u) => (img.src = u));
+        Store.thumbUrl(n.images[n.images.length - 1]).then((u) => u && (img.src = u));
         card.appendChild(img);
       }
       const body = document.createElement("span");
@@ -2985,15 +3726,44 @@ const App = (() => {
       const img = document.createElement("img");
       img.alt = "";
       b.appendChild(img);
+      if (Store.isVideo(id)) {
+        b.classList.add("video");
+        b.setAttribute("aria-label", "ویدیو");
+        b.insertAdjacentHTML("beforeend", '<span class="play-badge"><svg class="i"><use href="#i-play"/></svg></span>');
+      }
       b.onclick = () => go(`#/view/${noteId}/${id}`);
       box.appendChild(b);
-      Store.imageUrl(id).then((u) => (img.src = u));
+      Store.thumbUrl(id).then((u) => u && (img.src = u));
     }
   }
 
   async function openViewer(id) {
     viewerImage = id;
-    $("viewerImg").src = await Store.imageUrl(id);
+    const video = Store.isVideo(id);
+    const v = $("viewerVideo"), img = $("viewerImg");
+    v.hidden = !video;
+    img.hidden = video;
+    $("vEdit").hidden = video;
+    $("vSave").title = video ? "دانلود ویدیو" : "ذخیره در گالری";
+    $("vSave").setAttribute("aria-label", $("vSave").title);
+    if (video) {
+      img.removeAttribute("src");
+      v.poster = await Store.thumbUrl(id);
+      v.src = await Store.imageUrl(id);
+      v.play().catch(() => {});
+    } else {
+      stopViewerVideo();
+      img.src = await Store.imageUrl(id);
+    }
+  }
+
+  function stopViewerVideo() {
+    const v = $("viewerVideo");
+    if (!v.getAttribute("src")) return;
+    v.pause();
+    v.removeAttribute("src");
+    v.removeAttribute("poster");
+    v.load();
   }
 
   function bindEditor() {
@@ -3066,14 +3836,14 @@ const App = (() => {
     $("vSave").onclick = async () => {
       const b = await Store.imageBlob(viewerImage);
       if (!b) return;
-      const ext = b.type === "image/jpeg" ? "jpg" : "png";
+      const ext = fileExt(b.type);
       downloadBlob(b, `yadnegar-${new Date().toISOString().slice(0, 10)}-${Date.now() % 100000}.${ext}`);
-      toast("تصویر دانلود شد");
+      toast(Store.isVideo(viewerImage) ? "ویدیو دانلود شد" : "تصویر دانلود شد");
     };
     $("vShare").onclick = async () => {
       const b = await Store.imageBlob(viewerImage);
       if (!b) return;
-      const file = new File([b], b.type === "image/jpeg" ? "yadnegar.jpg" : "yadnegar.png", { type: b.type });
+      const file = new File([b], "yadnegar." + fileExt(b.type), { type: b.type });
       if (navigator.canShare && navigator.canShare({ files: [file] })) {
         try {
           await navigator.share({ files: [file] });
@@ -3083,11 +3853,16 @@ const App = (() => {
       }
     };
     $("vDelete").onclick = async () => {
-      if (!(await confirmDialog("این تصویر حذف شود؟", "", "حذف", true))) return;
+      const what = Store.isVideo(viewerImage) ? "این ویدیو" : "این تصویر";
+      if (!(await confirmDialog(what + " حذف شود؟", "", "حذف", true))) return;
       const n = Store.get(route.id);
       if (n) await Store.removeImage(n, viewerImage);
       back();
     };
+  }
+
+  function fileExt(type) {
+    return { "image/jpeg": "jpg", "video/mp4": "mp4", "video/webm": "webm" }[type] || "png";
   }
 
   // ---------- menu: backup, restore, about ----------

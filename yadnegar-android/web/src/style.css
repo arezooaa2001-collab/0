@@ -187,6 +187,13 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
   border: 1px solid var(--outline); background: #fff;
 }
 .thumbs img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.thumbs button.video { position: relative; background: #1C1A24; }
+.play-badge {
+  position: absolute; inset: 0; margin: auto; width: 40px; height: 40px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  background: rgba(0, 0, 0, .55); color: #fff; box-shadow: 0 0 0 2px rgba(255, 255, 255, .8);
+}
+.play-badge .i { width: 26px; height: 26px; }
 .ed-foot {
   padding: 8px 18px calc(8px + var(--safe-bottom));
   font-size: 12px; color: var(--muted);
@@ -302,6 +309,16 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
   background: rgba(0, 0, 0, .42); border-radius: 14px; padding: 6px 10px;
 }
 .mode-chip:empty { display: none; }
+.mode-chip { color: #fff; font-family: inherit; }
+.mode-chip:not(.tap) { pointer-events: none; }
+.mode-chip.tap { background: rgba(106, 76, 242, .85); box-shadow: 0 0 0 1px rgba(255, 255, 255, .5); }
+.rec-chip {
+  position: absolute; top: calc(20px + var(--safe-top)); left: 50%; transform: translateX(-50%);
+  background: #E5383B; color: #fff; font-weight: 700; font-size: 15px; direction: ltr;
+  border-radius: 16px; padding: 5px 14px; pointer-events: none;
+  animation: recBlink 1s steps(2, start) infinite alternate;
+}
+@keyframes recBlink { to { background: #B8262A; } }
 .pill-btn {
   width: 46px; height: 46px; border-radius: 50%;
   display: inline-flex; align-items: center; justify-content: center; gap: 6px;
@@ -312,13 +329,13 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
 .pill-btn.wide { width: auto; padding: 0 16px; border-radius: 23px; font-size: 14px; }
 .pill-btn.on { background: #fff; color: #1C1A24; }
 .side-tools {
-  position: absolute; inset-inline-end: 12px; top: 50%; transform: translateY(-50%);
-  display: flex; flex-direction: column; gap: 10px; align-items: center;
+  position: absolute; inset-inline-end: 12px; top: calc(104px + var(--safe-top));
+  display: flex; flex-direction: column; gap: 9px; align-items: center;
   pointer-events: none;
 }
 /* only the controls themselves take touches; the gaps between them are for drawing */
-.side-tools > *, .ar-bottom > *, .shutter-row > * { pointer-events: auto; }
-.ar-bottom .shutter-row { pointer-events: none; }
+.side-tools > *, .ar-bottom > *, .shutter-row > *, .zoom-row > *, .cap-mode > * { pointer-events: auto; }
+.ar-bottom .shutter-row, .ar-bottom .zoom-row, .ar-bottom .cap-mode { pointer-events: none; }
 .side-tools .sep { width: 24px; height: 1px; background: rgba(255, 255, 255, .4); }
 .ar-bottom {
   position: absolute; inset-inline: 0; bottom: 0;
@@ -337,6 +354,30 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
   box-shadow: 0 2px 14px rgba(0, 0, 0, .4);
 }
 .shutter:active { transform: scale(.93); }
+.shutter { position: relative; transition: background .2s; }
+.shutter.video { background: #E5383B; }
+.shutter.recording { background: rgba(255, 255, 255, .15); }
+.shutter.recording::after {
+  content: ""; position: absolute; inset: 0; margin: auto;
+  width: 26px; height: 26px; border-radius: 6px; background: #E5383B;
+}
+.flip-btn { position: absolute; inset-inline-end: 18px; width: 54px; height: 54px; }
+.ar-ui.recording .flip-btn, .ar-ui.recording .cap-mode, .ar-ui.recording .mode-chip,
+.ar-ui.recording .ar-hint { visibility: hidden; }
+.zoom-row { display: flex; justify-content: center; gap: 8px; direction: ltr; }
+.zoom-row[hidden] { display: none; }
+.zoom-chip {
+  min-width: 40px; height: 34px; padding: 0 8px; border-radius: 17px;
+  background: rgba(0, 0, 0, .45); color: #fff; font-size: 13px; font-weight: 700;
+  backdrop-filter: blur(6px); transition: transform .15s;
+}
+.zoom-chip.on { background: #fff; color: #1C1A24; transform: scale(1.12); }
+.cap-mode { display: flex; justify-content: center; gap: 4px; }
+.cap-mode button {
+  padding: 4px 14px; border-radius: 14px; color: rgba(255, 255, 255, .8);
+  font-family: inherit; font-size: 14px; font-weight: 700;
+}
+.cap-mode button.on { color: #FFD54A; background: rgba(0, 0, 0, .35); }
 .ar-thumb {
   position: absolute; inset-inline-start: 18px;
   width: 54px; height: 54px; border-radius: 12px; object-fit: cover;
@@ -370,7 +411,8 @@ button { cursor: pointer; border: 0; background: none; padding: 0; }
   position: fixed; inset: 0; z-index: 20; background: #0D0B14;
   display: flex; align-items: center; justify-content: center;
 }
-.viewer img { max-width: 100%; max-height: 100%; object-fit: contain; }
+.viewer img, .viewer video { max-width: 100%; max-height: 100%; object-fit: contain; }
+.viewer video { width: 100%; height: calc(100% - 140px); background: #000; }
 .viewer-bar {
   position: absolute; inset-inline: 0; top: 0;
   display: flex; gap: 8px; align-items: center;

@@ -219,8 +219,12 @@ class TubeRenderer {
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, null);
   }
 
-  draw(strokes, model, scale, view, proj, camPos, key, up, minK) {
-    if (!strokes.length) return;
+  /**
+   * Draws tubes and filled shapes. mirrored: the picture is flipped like a mirror (front
+   * camera), which turns the triangles around on screen.
+   */
+  draw(strokes, solids, model, scale, view, proj, camPos, key, up, minK, mirrored = false) {
+    if (!strokes.length && !solids.length) return;
     const gl = this.gl;
     const u = this.u;
     gl.enable(gl.DEPTH_TEST);
@@ -228,46 +232,65 @@ class TubeRenderer {
     gl.depthMask(true);
     gl.enable(gl.CULL_FACE);
     gl.cullFace(gl.BACK);
+    gl.frontFace(mirrored ? gl.CW : gl.CCW);
     gl.disable(gl.BLEND);
     gl.useProgram(this.program);
-    gl.uniformMatrix4fv(u.u_Model, false, model);
     gl.uniformMatrix4fv(u.u_View, false, view);
     gl.uniformMatrix4fv(u.u_Proj, false, proj);
     gl.uniform3fv(u.u_CamPos, camPos);
     gl.uniform3fv(u.u_Key, key);
     gl.uniform3fv(u.u_Up, up);
-    gl.uniform1f(u.u_MinK, minK);
-    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this.ibo);
     const a = this.a;
     gl.enableVertexAttribArray(a.a_Center);
     gl.enableVertexAttribArray(a.a_Normal);
     gl.enableVertexAttribArray(a.a_Color);
 
-    let anyNeon = false;
+    // solid paint (and the bright core of neon)
+    gl.uniformMatrix4fv(u.u_Model, false, model);
+    gl.uniform1f(u.u_MinK, minK);
+    gl.uniform1f(u.u_Inflate, 1);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this.ibo);
     for (const s of strokes) {
       if (!this.prepare(s, scale)) continue;
-      const neon = s.style === "neon";
-      anyNeon = anyNeon || neon;
-      gl.uniform1f(u.u_Mode, neon ? 1 : 0);
-      gl.uniform1f(u.u_Inflate, 1);
+      gl.uniform1f(u.u_Mode, s.style === "neon" ? 1 : 0);
       this.elements(s);
     }
-    if (anyNeon) {
-      // neon glow: two soft shells added on top of the picture (alpha untouched)
+    gl.uniform1f(u.u_MinK, 0);
+    gl.uniform1f(u.u_Radius, 0);
+    for (const s of solids) {
+      this.prepareSolid(s, model);
+      gl.uniform1f(u.u_Mode, s.style === "neon" ? 1 : 0);
+      gl.drawElements(gl.TRIANGLES, s.idx.length, gl.UNSIGNED_SHORT, 0);
+    }
+
+    // neon glow: two soft shells added on top of the picture (alpha untouched)
+    if (strokes.some((s) => s.style === "neon") || solids.some((s) => s.style === "neon")) {
       gl.depthMask(false);
       gl.enable(gl.BLEND);
       gl.blendFuncSeparate(gl.ONE, gl.ONE, gl.ZERO, gl.ONE);
       gl.uniform1f(u.u_Mode, 2);
-      for (const s of strokes) {
-        if (s.style !== "neon" || !this.prepare(s, scale)) continue;
+      const shells = (draw) => {
         gl.uniform1f(u.u_Inflate, 2.1);
         gl.uniform1f(u.u_Glow, 0.55);
         gl.uniform1f(u.u_GlowPow, 1.4);
-        this.elements(s);
+        draw();
         gl.uniform1f(u.u_Inflate, 3.7);
         gl.uniform1f(u.u_Glow, 0.22);
         gl.uniform1f(u.u_GlowPow, 2.2);
-        this.elements(s);
+        draw();
+      };
+      gl.uniformMatrix4fv(u.u_Model, false, model);
+      gl.uniform1f(u.u_MinK, minK);
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, this.ibo);
+      for (const s of strokes) {
+        if (s.style === "neon" && this.prepare(s, scale)) shells(() => this.elements(s));
+      }
+      gl.uniform1f(u.u_MinK, 0);
+      for (const s of solids) {
+        if (s.style !== "neon") continue;
+        this.prepareSolid(s, model);
+        gl.uniform1f(u.u_Radius, s.size * 0.05 * scale);
+        shells(() => gl.drawElements(gl.TRIANGLES, s.idx.length, gl.UNSIGNED_SHORT, 0));
       }
     }
     gl.disableVertexAttribArray(a.a_Center);
@@ -277,6 +300,7 @@ class TubeRenderer {
     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, null);
     gl.depthMask(true);
     gl.disable(gl.BLEND);
+    gl.frontFace(gl.CCW);
     gl.disable(gl.CULL_FACE);
     gl.disable(gl.DEPTH_TEST);
   }
@@ -291,11 +315,42 @@ class TubeRenderer {
       s.dirty = false;
     }
     gl.uniform1f(this.u.u_Radius, s.radius * scale);
+    this.pointers();
+    return true;
+  }
+
+  /** Binds a filled shape; while it puffs up it is squashed towards its flat outline. */
+  prepareSolid(s, model) {
+    const gl = this.gl;
+    if (!s.vbo) {
+      s.vbo = gl.createBuffer();
+      gl.bindBuffer(gl.ARRAY_BUFFER, s.vbo);
+      gl.bufferData(gl.ARRAY_BUFFER, s.verts, gl.STATIC_DRAW);
+      s.ibo = gl.createBuffer();
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, s.ibo);
+      gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, s.idx, gl.STATIC_DRAW);
+    }
+    gl.bindBuffer(gl.ARRAY_BUFFER, s.vbo);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, s.ibo);
+    const g = s.growth;
+    if (g < 1) {
+      // M = T(c) (I + (g - 1) n n^T) T(-c)
+      const n = s.normal, c = s.center, k = g - 1;
+      const sq = M4.identity();
+      for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) sq[j * 4 + i] += k * n[i] * n[j];
+      const dot = n[0] * c[0] + n[1] * c[1] + n[2] * c[2];
+      for (let i = 0; i < 3; i++) sq[12 + i] = -k * n[i] * dot;
+      gl.uniformMatrix4fv(this.u.u_Model, false, M4.multiply(new Float32Array(16), model, sq));
+    } else gl.uniformMatrix4fv(this.u.u_Model, false, model);
+    this.pointers();
+  }
+
+  pointers() {
+    const gl = this.gl;
     const stride = FLOATS * 4;
     gl.vertexAttribPointer(this.a.a_Center, 3, gl.FLOAT, false, stride, 0);
     gl.vertexAttribPointer(this.a.a_Normal, 3, gl.FLOAT, false, stride, 12);
     gl.vertexAttribPointer(this.a.a_Color, 3, gl.FLOAT, false, stride, 24);
-    return true;
   }
 
   elements(s) {
@@ -305,7 +360,9 @@ class TubeRenderer {
 
   release(s) {
     if (s.vbo) this.gl.deleteBuffer(s.vbo);
+    if (s.ibo) this.gl.deleteBuffer(s.ibo);
     s.vbo = null;
+    s.ibo = null;
   }
 }
 
@@ -359,8 +416,13 @@ void main() {
     return;
   }
   if (u_Mode > 0.5) {
-    vec3 core = mix(v_Color, vec3(1.0), 0.35 + 0.6 * facing * facing);
-    gl_FragColor = vec4(core, 1.0);
+    // neon: a glowing glass tube, white-hot in the middle, deep colour at the sides
+    float core = pow(facing, 2.5);
+    vec3 c = mix(v_Color * 0.8, vec3(1.0), 0.12 + 0.78 * core);
+    vec3 H = normalize(u_Key + V);
+    float spec = pow(max(dot(N, H), 0.0), 60.0) * 0.55;
+    c = c * (0.78 + 0.22 * max(dot(N, u_Key), 0.0)) + vec3(spec);
+    gl_FragColor = vec4(c, 1.0);
     return;
   }
   vec3 albedo = v_Color * v_Color;

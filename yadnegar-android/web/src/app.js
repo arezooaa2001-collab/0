@@ -59,10 +59,16 @@ const App = (() => {
   });
 
   function show(r) {
+    if (r.name === "draw" && r.image && Store.isVideo(r.image)) {
+      // a video cannot be drawn on: show it instead
+      r = { name: "editor", id: r.id, image: r.image };
+      history.replaceState(null, "", hashOf(r));
+    }
     if (r.name !== route.name && !$("toastAction").hidden) $("toast").hidden = true;
     route = r;
     for (const s of screens) $(s).hidden = s !== r.name;
     $("viewer").hidden = !(r.name === "editor" && r.image);
+    if ($("viewer").hidden) stopViewerVideo();
     document.querySelector('meta[name="theme-color"]').content =
       r.name === "ar" ? "#000000" : r.name === "draw" ? "#2A2833" : "#5B47E0";
     if (r.name === "main") renderMain();
@@ -102,7 +108,7 @@ const App = (() => {
         img.className = "thumb-img";
         img.alt = "";
         img.loading = "lazy";
-        Store.imageUrl(n.images[n.images.length - 1]).then((u) => (img.src = u));
+        Store.thumbUrl(n.images[n.images.length - 1]).then((u) => u && (img.src = u));
         card.appendChild(img);
       }
       const body = document.createElement("span");
@@ -213,15 +219,44 @@ const App = (() => {
       const img = document.createElement("img");
       img.alt = "";
       b.appendChild(img);
+      if (Store.isVideo(id)) {
+        b.classList.add("video");
+        b.setAttribute("aria-label", "ویدیو");
+        b.insertAdjacentHTML("beforeend", '<span class="play-badge"><svg class="i"><use href="#i-play"/></svg></span>');
+      }
       b.onclick = () => go(`#/view/${noteId}/${id}`);
       box.appendChild(b);
-      Store.imageUrl(id).then((u) => (img.src = u));
+      Store.thumbUrl(id).then((u) => u && (img.src = u));
     }
   }
 
   async function openViewer(id) {
     viewerImage = id;
-    $("viewerImg").src = await Store.imageUrl(id);
+    const video = Store.isVideo(id);
+    const v = $("viewerVideo"), img = $("viewerImg");
+    v.hidden = !video;
+    img.hidden = video;
+    $("vEdit").hidden = video;
+    $("vSave").title = video ? "دانلود ویدیو" : "ذخیره در گالری";
+    $("vSave").setAttribute("aria-label", $("vSave").title);
+    if (video) {
+      img.removeAttribute("src");
+      v.poster = await Store.thumbUrl(id);
+      v.src = await Store.imageUrl(id);
+      v.play().catch(() => {});
+    } else {
+      stopViewerVideo();
+      img.src = await Store.imageUrl(id);
+    }
+  }
+
+  function stopViewerVideo() {
+    const v = $("viewerVideo");
+    if (!v.getAttribute("src")) return;
+    v.pause();
+    v.removeAttribute("src");
+    v.removeAttribute("poster");
+    v.load();
   }
 
   function bindEditor() {
@@ -294,14 +329,14 @@ const App = (() => {
     $("vSave").onclick = async () => {
       const b = await Store.imageBlob(viewerImage);
       if (!b) return;
-      const ext = b.type === "image/jpeg" ? "jpg" : "png";
+      const ext = fileExt(b.type);
       downloadBlob(b, `yadnegar-${new Date().toISOString().slice(0, 10)}-${Date.now() % 100000}.${ext}`);
-      toast("تصویر دانلود شد");
+      toast(Store.isVideo(viewerImage) ? "ویدیو دانلود شد" : "تصویر دانلود شد");
     };
     $("vShare").onclick = async () => {
       const b = await Store.imageBlob(viewerImage);
       if (!b) return;
-      const file = new File([b], b.type === "image/jpeg" ? "yadnegar.jpg" : "yadnegar.png", { type: b.type });
+      const file = new File([b], "yadnegar." + fileExt(b.type), { type: b.type });
       if (navigator.canShare && navigator.canShare({ files: [file] })) {
         try {
           await navigator.share({ files: [file] });
@@ -311,11 +346,16 @@ const App = (() => {
       }
     };
     $("vDelete").onclick = async () => {
-      if (!(await confirmDialog("این تصویر حذف شود؟", "", "حذف", true))) return;
+      const what = Store.isVideo(viewerImage) ? "این ویدیو" : "این تصویر";
+      if (!(await confirmDialog(what + " حذف شود؟", "", "حذف", true))) return;
       const n = Store.get(route.id);
       if (n) await Store.removeImage(n, viewerImage);
       back();
     };
+  }
+
+  function fileExt(type) {
+    return { "image/jpeg": "jpg", "video/mp4": "mp4", "video/webm": "webm" }[type] || "png";
   }
 
   // ---------- menu: backup, restore, about ----------

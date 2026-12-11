@@ -30,7 +30,7 @@ function assert(cond, msg) {
     args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream", "--enable-unsafe-swiftshader"],
   });
   const context = await browser.newContext({ ...devices["Pixel 7"], locale: "fa-IR", acceptDownloads: true });
-  await context.grantPermissions(["camera"], { origin: url });
+  await context.grantPermissions(["camera", "microphone"], { origin: url });
   const page = await context.newPage();
   const errors = [];
   page.on("pageerror", (e) => errors.push(String(e)));
@@ -169,13 +169,13 @@ function assert(cond, msg) {
   await drag(circle(150, 300, 75));
   await page.click("#arSide [data-style=neon]");
   await page.click("#arColors .dot:nth-child(9)"); // cyan
-  await drag(wave(90, 500, 280, 40));
+  await drag(wave(90, 480, 280, 40));
   await page.click("#arSide [data-style=rainbow]");
   await drag(spiral(285, 280, 65));
   // a line drawn in depth: the finger stays still while the phone turns
   await page.click("#arSide [data-style=normal]");
   await page.click("#arColors .dot:nth-child(2)"); // yellow
-  await touch("touchStart", [[206, 590]]);
+  await touch("touchStart", [[206, 560]]);
   for (let i = 1; i <= 24; i++) {
     await page.evaluate((i) => (AR.test.fixedRotation = window.pose(-i * 1.5, i * 0.6)), i);
     await wait(40);
@@ -187,6 +187,21 @@ function assert(cond, msg) {
   await shot("web_4_ar_front");
   const lines = await page.evaluate(() => AR.engine.lineCount);
   assert(lines === 4, `four 3D lines (${lines}, frames ${await page.evaluate(() => AR.engine.frames)})`);
+  // the closed circle became a solid: as thick as a real object, not a flat disc
+  const solid = await page.evaluate(() => {
+    const e = AR.engine;
+    if (e.solids.length !== 1) return { n: e.solids.length };
+    const s = e.solids[0];
+    let lo = 1e9, hi = -1e9;
+    for (let i = 0; i < s.count; i++) {
+      const d = (s.x(i) - s.center[0]) * s.normal[0] + (s.y(i) - s.center[1]) * s.normal[1] + (s.z(i) - s.center[2]) * s.normal[2];
+      lo = Math.min(lo, d);
+      hi = Math.max(hi, d);
+    }
+    return { n: 1, thick: (hi - lo) / s.size, tris: s.idx.length / 3, tubes: e.strokes.length };
+  });
+  assert(solid.n === 1 && solid.thick > 0.35,
+    `closed shape became a 3D solid (thickness ${solid.thick && solid.thick.toFixed(2)} of its width, ${solid.tris} triangles)`);
   const front = await page.screenshot();
 
   await twoFingers(206, 450, 170, 0);
@@ -203,14 +218,79 @@ function assert(cond, msg) {
   await page.click("#arUndo");
   assert((await page.evaluate(() => AR.engine.lineCount)) === 3, "undo removes the last line");
 
+  // ---------- zoom ----------
+  const zoomChips = await page.locator("#arZoom .zoom-chip").count();
+  assert(zoomChips === 4, "back camera zoom: 1×, 2×, 3×, 5×");
+  const f1 = await page.evaluate(() => AR.engine.projM[5]);
+  await page.click("#arZoom .zoom-chip:nth-child(4)");
+  await page.waitForFunction(() => AR.zoom === 5, null, { timeout: 5000 });
+  await wait(200);
+  const f5 = await page.evaluate(() => AR.engine.projM[5]);
+  await shot("web_11_ar_zoom5");
+  assert(Math.abs(f5 / f1 - 5) < 0.05, `5× zoom enlarges camera and drawing together (${(f5 / f1).toFixed(2)}×)`);
+  await page.click("#arZoom .zoom-chip:nth-child(2)");
+  await page.waitForFunction(() => AR.zoom === 2, null, { timeout: 5000 });
+  await drag(wave(110, 420, 200, 30));
+  assert((await page.evaluate(() => AR.engine.lineCount)) === 4, "drawing while zoomed in");
+  await page.click("#arZoom .zoom-chip:nth-child(1)");
+  await page.waitForFunction(() => AR.zoom === 1, null, { timeout: 5000 });
+
+  // ---------- video ----------
+  await page.click("#arCapMode [data-mode=video]");
+  await page.click("#arShutter");
+  await page.waitForFunction(() => AR.recording, null, { timeout: 5000 });
+  await drag(circle(210, 330, 60));
+  await page.evaluate(() => (AR.test.fixedRotation = window.pose(-4, 2)));
+  await wait(600);
+  await shot("web_12_ar_recording");
+  await twoFingers(206, 400, 120, 0);
+  await page.click("#arShutter");
+  await page.waitForFunction(() => Store.list().some((n) => n.images.some((i) => i.startsWith("vid-"))), null, { timeout: 15000 });
+  const vid = await page.evaluate(async () => {
+    const n = Store.list().find((x) => x.images.some((i) => i.startsWith("vid-")));
+    const id = n.images.find((i) => i.startsWith("vid-"));
+    const b = await Store.imageBlob(id);
+    const p = await Store.imageBlob(id + ":poster");
+    return { size: b.size, type: b.type, poster: p ? p.size : 0, count: n.images.length };
+  });
+  assert(vid.size > 5000 && vid.type.startsWith("video/") && vid.poster > 0,
+    `AR video saved into the note (${vid.type}, ${(vid.size / 1024).toFixed(0)} KB, with cover)`);
+  await page.click("#arCapMode [data-mode=photo]");
+
+  // ---------- front camera ----------
+  await page.click("#arFlip");
+  await page.waitForSelector("#dialogBg:not([hidden])");
+  await page.click("#dlgActions .btn:last-child");
+  await page.waitForFunction(() => AR.facing === "user" && AR.cameraLive, null, { timeout: 15000 });
+  await page.evaluate(() => (AR.test.fixedRotation = window.pose(0, 0)));
+  assert((await page.locator("#arZoom .zoom-chip").count()) === 3, "front camera zoom: 1×, 1.5×, 2×");
+  assert(await page.evaluate(() => AR.engine.mirrored && AR.engine.lineCount === 0), "front camera is mirrored, drawing cleared");
+  const heart = Array.from({ length: 61 }, (_, i) => {
+    const t = (i / 60) * 2 * Math.PI;
+    return [206 + 4.2 * 16 * Math.pow(Math.sin(t), 3),
+      300 - 4.2 * (13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t))];
+  });
+  await page.click("#arColors .dot:nth-child(4)"); // red
+  await drag(heart);
+  await page.click("#arSide [data-style=rainbow]");
+  await drag(wave(90, 470, 230, 30));
+  await wait(400);
+  await shot("web_13_ar_selfie");
+  assert(await page.evaluate(() => AR.engine.solids.length === 1 && AR.engine.lineCount === 2), "front camera: 3D heart and a 3D line");
+  await page.click("#arZoom .zoom-chip:nth-child(3)");
+  await page.waitForFunction(() => AR.zoom === 2, null, { timeout: 5000 });
+  await twoFingers(206, 400, 150, 0);
+  await shot("web_14_ar_selfie_zoom_turned");
+
   await page.click("#arClose");
   await page.waitForSelector("#editor:not([hidden])");
-  await page.waitForFunction(() => document.querySelectorAll("#edImages img[src^=blob]").length === 2, null, { timeout: 5000 })
+  await page.waitForFunction(() => document.querySelectorAll("#edImages img[src^=blob]").length === 3, null, { timeout: 5000 })
     .catch(() => {});
-  assert((await page.locator("#edImages img").count()) === 2, "editor shows drawing and AR photo");
+  assert((await page.locator("#edImages img").count()) === 3, "editor shows drawing, AR photo and AR video");
+  assert((await page.locator("#edImages button.video .play-badge").count()) === 1, "the video has a play badge");
   // the photo, as stored
   const photo = await page.evaluate(async () => {
-    const n = Store.list().find((x) => x.images.length === 2);
+    const n = Store.list().find((x) => x.images.length === 3);
     const b = await Store.imageBlob(n.images[1]);
     const d = await blobToDataUrl(b);
     return d;
@@ -220,6 +300,15 @@ function assert(cond, msg) {
   await page.waitForSelector("#viewer:not([hidden])");
   await wait(300);
   await shot("web_9_viewer");
+  await page.goBack();
+  await page.click("#edImages button:nth-child(3)");
+  await page.waitForSelector("#viewerVideo:not([hidden])");
+  const playing = await page.waitForFunction(() => {
+    const v = $("viewerVideo");
+    return v.readyState >= 2 && v.currentTime > 0;
+  }, null, { timeout: 10000 }).then(() => true, () => false);
+  await shot("web_15_video_viewer");
+  assert(playing && (await page.locator("#vEdit").isHidden()), "the video plays in the viewer");
   await page.goBack();
   await page.goBack();
   await page.waitForSelector("#main:not([hidden])");
@@ -232,7 +321,8 @@ function assert(cond, msg) {
   const backupFile = path.join(SHOTS, "backup.json");
   await download.saveAs(backupFile);
   const backup = JSON.parse(fs.readFileSync(backupFile, "utf8"));
-  assert(backup.notes.length === 2 && backup.notes.some((n) => n.images.length === 2), "backup has both notes and pictures");
+  assert(backup.notes.length === 2 && backup.notes.some((n) => n.images.length === 3 && n.images[2].poster),
+    "backup has both notes, pictures and the video");
   await page.evaluate(async () => {
     for (const n of Store.list()) await Store.remove(n.id);
   });
@@ -245,6 +335,11 @@ function assert(cond, msg) {
   await page.waitForSelector("#main:not([hidden])");
   await wait(500);
   assert((await page.locator(".card img").count()) === 1, "pictures are stored again after restore");
+  assert(await page.evaluate(async () => {
+    const n = Store.list().find((x) => x.images.length === 3);
+    const b = n && (await Store.imageBlob(n.images[2]));
+    return !!(b && b.type.startsWith("video/") && (await Store.imageBlob(n.images[2] + ":poster")));
+  }), "the video comes back after restore");
 
   // ---------- coverage of the AR shots ----------
   const coverage = await page.evaluate(async ([a, b]) => {
