@@ -34,6 +34,7 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import kotlin.math.abs
 import kotlin.math.cos
+import kotlin.math.hypot
 import kotlin.math.sin
 import kotlin.math.sqrt
 
@@ -393,6 +394,20 @@ class ArDoodleTest {
         return hit.toFloat() / n
     }
 
+    /** Middle of the neon cyan line's pixels (x, y). */
+    private fun cyanCentre(b: Bitmap): FloatArray {
+        var sx = 0.0
+        var sy = 0.0
+        var n = 0
+        for (y in 0 until b.height step 2) for (x in 0 until b.width step 2) {
+            if (!isCyan(b.getPixel(x, y))) continue
+            sx += x
+            sy += y
+            n++
+        }
+        return if (n == 0) floatArrayOf(-1f, -1f) else floatArrayOf((sx / n).toFloat(), (sy / n).toFloat())
+    }
+
     /** Share of the picture in the neon cyan of a line (the camera picture has none of it). */
     private fun cyanShare(b: Bitmap): Float {
         var n = 0
@@ -412,19 +427,19 @@ class ArDoodleTest {
     }
 
     /**
-     * Opens the AR screen and waits for the camera picture: fixed in the frame (the usual way), or
-     * with [room] pinned in the room (rotation sensor; there is no ARCore on the emulator).
+     * Opens the AR screen and waits for the camera picture: the drawing in the room (the usual
+     * way; the rotation sensor, there is no ARCore on the emulator), or [fixed] in the frame.
      */
-    private fun openAr(noteId: String, room: Boolean = false): Pair<ArActivity, SensorEngine> {
+    private fun openAr(noteId: String, fixed: Boolean = false): Pair<ArActivity, SensorEngine> {
         val ui = InstrumentationRegistry.getInstrumentation().uiAutomation
         ui.grantRuntimePermission(ctx.packageName, Manifest.permission.CAMERA)
         ui.grantRuntimePermission(ctx.packageName, Manifest.permission.RECORD_AUDIO)
         val a = startAr(Intent(ctx, ArActivity::class.java).putExtra(ArActivity.EXTRA_NOTE_ID, noteId))
-        waitUntil("steady engine") { (a.engineForTest as? SensorEngine)?.fixedToScreen == true }
-        if (room) onMain { a.setAnchored(true) }
+        waitUntil("engine in the room") { (a.engineForTest as? SensorEngine)?.fixedToScreen == false }
+        if (fixed) onMain { a.setAnchored(false) }
         var e: SensorEngine? = null
         waitUntil("AR engine") {
-            e = (a.engineForTest as? SensorEngine)?.takeIf { it.fixedToScreen != room }
+            e = (a.engineForTest as? SensorEngine)?.takeIf { it.fixedToScreen == fixed }
             e != null
         }
         val engine = e!!
@@ -448,8 +463,7 @@ class ArDoodleTest {
         val note = repo.create("AR سه‌بعدی")
         val a = startAr(Intent(ctx, ArActivity::class.java).putExtra(ArActivity.EXTRA_NOTE_ID, note.id))
 
-        // the back camera starts with the drawing fixed in the frame (pinning it in the room is
-        // checked in arShake_…)
+        // the back camera starts with the drawing in the room (rotation sensor on the emulator)
         var e: SensorEngine? = null
         val end = SystemClock.uptimeMillis() + 60_000
         while (e == null && SystemClock.uptimeMillis() < end) {
@@ -458,7 +472,7 @@ class ArDoodleTest {
         }
         assertNotNull(e)
         val engine = e!!
-        assertTrue(engine.fixedToScreen)
+        assertFalse(engine.fixedToScreen)
         assertEquals(DoodleStyle.NORMAL, engine.style)
         assertTrue(engine.fill)
         engine.fixedRotation = pose(0f)
@@ -496,7 +510,7 @@ class ArDoodleTest {
         drag(touch, spiral(w * 0.68f, h * 0.30f, w * 0.15f))
         waitLines(engine, 3)
 
-        // a line drawn while the hand shakes: it goes where the finger goes
+        // a line drawn while the hand trembles: it goes where the finger goes
         engine.style = DoodleStyle.NORMAL
         engine.color = 0xFFFFD54A.toInt()
         val t = SystemClock.uptimeMillis()
@@ -504,12 +518,13 @@ class ArDoodleTest {
         onMain { touch.dispatchTouchEvent(ev(t, t, MotionEvent.ACTION_DOWN, listOf(w * 0.2f to cy))) }
         waitLines(engine, 4)
         for (i in 1..24) {
-            engine.fixedRotation = pose(if (i % 2 == 0) 25f else -20f, if (i % 3 == 0) 15f else -10f)
+            engine.fixedRotation = pose(if (i % 2 == 0) 0.4f else -0.3f, if (i % 3 == 0) 0.3f else -0.2f)
             val x = w * (0.2f + 0.6f * i / 24f)
             onMain { touch.dispatchTouchEvent(ev(t, SystemClock.uptimeMillis(), MotionEvent.ACTION_MOVE, listOf(x to cy))) }
             Thread.sleep(250)
         }
         onMain { touch.dispatchTouchEvent(ev(t, SystemClock.uptimeMillis(), MotionEvent.ACTION_UP, listOf(w * 0.8f to cy))) }
+        engine.fixedRotation = pose(0f)
         Thread.sleep(2500)
         snap("ar3d_1_front")
 
@@ -642,6 +657,11 @@ class ArDoodleTest {
         engine.fixedRotation = pose(0f)
         waitUntil("selfie camera picture", 120_000) { engine.cameraLive }
         Thread.sleep(2500)
+        assertFalse("the selfie drawing stays in the room too", engine.fixedToScreen)
+        assertEquals(
+            a.getString(R.string.ar_mode_selfie),
+            a.findViewById<android.widget.TextView>(R.id.modeChip).text.toString(),
+        )
         assertTrue("drawing mirrored like the picture", engine.isMirrored)
         val row = a.findViewById<android.widget.LinearLayout>(R.id.zoomRow)
         assertEquals(3, row.childCount) // 1x 1.5x 2x
@@ -678,14 +698,18 @@ class ArDoodleTest {
         assertTrue("selfie drawing visible", coverage(empty, front) > 0.03f)
     }
 
+    /** A hand that trembles a few tenths of a degree, frame [i]. */
+    private fun tremor(i: Int) = pose(if (i % 2 == 0) 0.4f else -0.35f, if (i % 3 == 0) 0.3f else -0.25f)
+
     @Test
-    fun arBackCamera_drawingStaysInTheFrame_whenThePhoneShakes() {
-        val note = repo.create("AR ثابت در کادر")
+    fun arBackCamera_aShakingHand_keepsTheDrawingInPlace_turningAwayTakesItOut() {
+        val note = repo.create("AR لرزش دست")
         val (a, engine) = openAr(note.id)
-        assertTrue("the back camera starts fixed in the frame", engine.fixedToScreen)
+        assertFalse("the drawing stays in the room", engine.fixedToScreen)
         assertFalse(engine.front)
         val chip = a.findViewById<android.widget.TextView>(R.id.modeChip)
-        assertEquals(a.getString(R.string.ar_mode_fixed), chip.text.toString())
+        // no ARCore on the emulator: the rotation sensor keeps the drawing in the room
+        assertEquals(a.getString(R.string.ar_mode_simple), chip.text.toString())
         assertTrue("the mode can be changed", chip.isClickable)
         val touch = a.findViewById<View>(R.id.touchLayer)
         val w = touch.width.toFloat()
@@ -697,42 +721,111 @@ class ArDoodleTest {
         waitLines(engine, 1)
         val drawn = grab(engine)
 
-        // the hand shakes hard, again and again: nothing moves
-        for (i in 0 until 12) {
+        // the hand trembles while the phone is held: the drawing stays where it is
+        for (i in 0 until 16) {
+            engine.fixedRotation = tremor(i)
+            Thread.sleep(120)
+        }
+        engine.fixedRotation = tremor(1)
+        Thread.sleep(1500)
+        assertFalse("still in the picture", engine.isOffscreen)
+        val shaken = grab(engine)
+        val shakenUi = uiLayer(a)
+
+        // the next line, drawn while the hand trembles, goes right where the finger goes
+        engine.style = DoodleStyle.NORMAL
+        engine.color = 0xFFFF00FF.toInt()
+        val t = SystemClock.uptimeMillis()
+        val cy = h * 0.55f
+        onMain { touch.dispatchTouchEvent(ev(t, t, MotionEvent.ACTION_DOWN, listOf(w * 0.2f to cy))) }
+        waitLines(engine, 2)
+        for (i in 1..20) {
+            engine.fixedRotation = tremor(i)
+            val x = w * (0.2f + 0.6f * i / 20f)
+            onMain { touch.dispatchTouchEvent(ev(t, SystemClock.uptimeMillis(), MotionEvent.ACTION_MOVE, listOf(x to cy))) }
+            Thread.sleep(200)
+        }
+        onMain { touch.dispatchTouchEvent(ev(t, SystemClock.uptimeMillis(), MotionEvent.ACTION_UP, listOf(w * 0.8f to cy))) }
+        engine.fixedRotation = tremor(1)
+        Thread.sleep(2000)
+        val more = grab(engine)
+
+        // turned far away, the drawing leaves the picture like a real thing...
+        engine.fixedRotation = pose(55f)
+        waitUntil("out of the picture", 60_000) { engine.isOffscreen }
+        Thread.sleep(800)
+        val away = grab(engine)
+        val awayUi = uiLayer(a)
+        // ...and turned back, it is right where it was
+        engine.fixedRotation = pose(0f)
+        waitUntil("back in the picture", 60_000) { !engine.isOffscreen }
+        Thread.sleep(2000)
+        val back = grab(engine)
+        val backUi = uiLayer(a)
+        onMain { a.finish() }
+        Thread.sleep(2000)
+        save(withUi(shaken, shakenUi), "ar3d_14_hand_trembles")
+        save(withUi(more, shakenUi), "ar3d_15_next_line_while_trembling")
+        save(withUi(away, awayUi), "ar3d_16_turned_away")
+        save(withUi(back, backUi), "ar3d_17_turned_back")
+
+        val before = cyanShare(drawn)
+        assertTrue("line drawn ($before)", before > 0.002f)
+        val c0 = cyanCentre(drawn)
+        val after = cyanShare(shaken)
+        assertEquals("all of it still in the picture ($after vs $before)", before, after, before * 0.25f)
+        val c1 = cyanCentre(shaken)
+        val moved = hypot(c1[0] - c0[0], c1[1] - c0[1]) / drawn.width
+        // a tremble of a few tenths of a degree moves the camera picture about 1 % of the width
+        assertTrue("a tremble moves it only a tiny bit ($moved of the width)", moved < 0.03f)
+        // the magenta line is where it was drawn: around 55 % down the screen, not elsewhere
+        val there = magentaShare(more, more.height * 0.45f, more.height * 0.65f)
+        assertTrue("next line drawn where the finger was ($there)", there > 0.004f)
+        assertTrue("nothing of it elsewhere", magentaShare(more, 0f, more.height * 0.4f) < there * 0.1f)
+        val gone = cyanShare(away)
+        assertTrue("turned away, it is out of the picture ($gone of $before)", gone < before * 0.1f)
+        val again = cyanShare(back)
+        assertEquals("turned back, all of it is there again ($again vs $before)", before, again, before * 0.25f)
+        val c2 = cyanCentre(back)
+        val off = hypot(c2[0] - c0[0], c2[1] - c0[1]) / back.width
+        assertTrue("turned back, right where it was ($off of the width)", off < 0.01f)
+        assertTrue("camera picture behind it", coverage(empty, back) < 0.5f)
+    }
+
+    @Test
+    fun arFixedInTheFrame_choice_keepsTheDrawingOnTheScreen() {
+        val note = repo.create("AR ثابت در کادر")
+        val (a, engine) = openAr(note.id, fixed = true)
+        assertTrue(engine.fixedToScreen)
+        val chip = a.findViewById<android.widget.TextView>(R.id.modeChip)
+        assertEquals(a.getString(R.string.ar_mode_fixed), chip.text.toString())
+        val touch = a.findViewById<View>(R.id.touchLayer)
+        val w = touch.width.toFloat()
+        val h = touch.height.toFloat()
+        engine.style = DoodleStyle.NEON
+        engine.color = 0xFF00E5FF.toInt()
+        drag(touch, wave(w * 0.15f, h * 0.38f, w * 0.7f, h * 0.05f))
+        waitLines(engine, 1)
+        val drawn = grab(engine)
+        // the phone turns hard, again and again: nothing moves
+        for (i in 0 until 10) {
             engine.fixedRotation = pose(if (i % 2 == 0) 40f else -35f, if (i % 3 == 0) -25f else 20f)
             Thread.sleep(150)
         }
         Thread.sleep(1500)
         assertFalse("still in the picture", engine.isOffscreen)
         val shaken = grab(engine)
-
-        // and the next line is drawn right where the finger goes
-        engine.style = DoodleStyle.NORMAL
-        engine.color = 0xFFFF00FF.toInt()
-        drag(touch, wave(w * 0.2f, h * 0.55f, w * 0.6f, h * 0.04f))
-        waitLines(engine, 2)
-        val more = grab(engine)
         val ui = uiLayer(a)
         onMain { a.finish() }
         Thread.sleep(2000)
-        save(withUi(shaken, ui), "ar3d_14_steady_after_shake")
-        save(withUi(more, ui), "ar3d_15_steady_next_line")
-        val before = cyanShare(drawn)
-        val after = cyanShare(shaken)
-        assertTrue("line drawn ($before)", before > 0.002f)
-        assertEquals("the line did not move with the shake ($after vs $before)", before, after, before * 0.15f)
+        save(withUi(shaken, ui), "ar3d_18_fixed_in_the_frame")
         assertTrue("the same pixels: the line did not move", sameCyan(drawn, shaken) > 0.85f)
-        // the magenta line is where it was drawn: around 55 % down the screen, not elsewhere
-        val there = magentaShare(more, more.height * 0.45f, more.height * 0.65f)
-        assertTrue("next line drawn where the finger was ($there)", there > 0.004f)
-        assertTrue("nothing of it elsewhere", magentaShare(more, 0f, more.height * 0.4f) < there * 0.1f)
-        assertTrue("camera picture behind it", coverage(empty, more) < 0.5f)
     }
 
     @Test
     fun arShake_drawingOutOfThePicture_comesBackWithOneTap() {
         val note = repo.create("AR تکان دست")
-        val (a, engine) = openAr(note.id, room = true)
+        val (a, engine) = openAr(note.id)
         val touch = a.findViewById<View>(R.id.touchLayer)
         val arrow = a.findViewById<View>(R.id.offscreenArrow)
         val button = a.findViewById<View>(R.id.btnRecenter)

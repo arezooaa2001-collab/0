@@ -79,7 +79,7 @@ abstract class GlDoodleEngine(
     protected var viewH = 1
         private set
 
-    /** World "up" (ARCore: +Y, rotation sensor: +Z). */
+    /** World "up" (+Y: the room is level, or the screen's up when fixed in the frame). */
     protected abstract val worldUp: FloatArray
     /** Drawing distance (metres) when nothing tells us better. */
     protected abstract val defaultDepth: Float
@@ -95,8 +95,8 @@ abstract class GlDoodleEngine(
     protected abstract fun keyLight(out: FloatArray)
     /** Distance in front of the camera of a real surface under (x, y), if known. */
     protected open fun surfaceDepth(x: Float, y: Float): Float? = null
-    /** What keeps a new line at world point (x, y, z) in place: a room anchor or a face (ARCore only). */
-    protected open fun newPin(x: Float, y: Float, z: Float): Pin? = null
+    /** What a new line starting at [world] goes with, other than the room: a face (ARCore only). */
+    protected open fun newPin(world: FloatArray): Pin? = null
     /** Zoom the camera itself delivers right now (lens / sensor crop); the rest is done by cropping. */
     protected open fun cameraZoom(): Float = 1f
     /** The shown zoom changed (GL thread), so the camera can follow. */
@@ -128,12 +128,6 @@ abstract class GlDoodleEngine(
         private set
     /** The picture is a mirror image (front camera): left and right are swapped. */
     private var mirrored = false
-
-    /**
-     * New lines may start. A subclass turns this off while it only estimates where the phone is
-     * (tracking lost): the drawing stays on the screen, but nothing new is pinned to a guess.
-     */
-    protected var canStartLines = true
 
     // the drawing out of the picture (GL thread)
     private var offscreen = false
@@ -358,8 +352,6 @@ abstract class GlDoodleEngine(
             camPos[1] = invView[13]
             camPos[2] = invView[14]
             animateRecenter()
-            // the pose is only estimated: finish the line being drawn, start no new one
-            if (!canStartLines && active != null) endStroke()
             handleEvents()
             // the finger rests but the phone moves: keep drawing, this is how lines get depth
             if (fingerDown) extend(fingerX, fingerY)
@@ -514,7 +506,6 @@ abstract class GlDoodleEngine(
     private fun pxPerDp() = density * touchScale
 
     private fun startStroke(x: Float, y: Float) {
-        if (!canStartLines) return
         val depth = pickDepth(x, y)
         lastDepth = depth
         activeDepth = depth
@@ -526,9 +517,8 @@ abstract class GlDoodleEngine(
         val radius = radiusPx * depth / focalPx()
 
         val world = pointAt(x, y, depth)
-        val p = toDrawing(world)
         val pin = try {
-            newPin(p[0], p[1], p[2])
+            newPin(world)
         } catch (_: Exception) {
             null
         }
@@ -674,12 +664,6 @@ abstract class GlDoodleEngine(
         Matrix.multiplyMV(r4, 0, invVp, 0, v4, 0)
         val w = if (r4[3] != 0f) r4[3] else 1f
         return floatArrayOf(r4[0] / w, r4[1] / w, r4[2] / w)
-    }
-
-    /** World point -> drawing coordinates (before the two-finger transform). */
-    private fun toDrawing(world: FloatArray): FloatArray {
-        Matrix.invertM(tmpA, 0, global, 0)
-        return transform(tmpA, world)
     }
 
     /** World point -> coordinates of a line on [pin] (under the two-finger transform). */
@@ -976,47 +960,6 @@ abstract class GlDoodleEngine(
         Matrix.translateM(m, 0, -p[0], -p[1], -p[2])
         Matrix.multiplyMM(global, 0, m, 0, recenterFrom, 0)
         if (t >= 1f) recenterStart = 0L
-    }
-
-    /**
-     * Tracking came back, but some pins did not (ARCore could not find their old place in the
-     * room). Fixes them anew so the drawing stays exactly where it is on the screen: it was shown
-     * with [shownView] and the camera is now at [nowView]. [repin] gets each lost pin and its new
-     * pin -> world matrix.
-     */
-    protected fun keepLostPinsInPlace(shownView: FloatArray, nowView: FloatArray, repin: (Pin, FloatArray) -> Unit) {
-        val lost = LinkedHashSet<Pin>()
-        for (s in strokes) s.pin?.let { if (!it.tracking) lost.add(it) }
-        for (s in solids) s.pin?.let { if (!it.tracking) lost.add(it) }
-        if (lost.isEmpty()) return
-        // new = global^-1 * nowView^-1 * shownView * global * old
-        val gi = FloatArray(16)
-        val ni = FloatArray(16)
-        if (!Matrix.invertM(gi, 0, global, 0) || !Matrix.invertM(ni, 0, nowView, 0)) return
-        val a = FloatArray(16)
-        val b = FloatArray(16)
-        val move = FloatArray(16)
-        Matrix.multiplyMM(a, 0, shownView, 0, global, 0)
-        Matrix.multiplyMM(b, 0, ni, 0, a, 0)
-        Matrix.multiplyMM(move, 0, gi, 0, b, 0)
-        val old = FloatArray(16)
-        for (pin in lost) {
-            if (!pin.matrix(old)) continue
-            val placed = FloatArray(16)
-            Matrix.multiplyMM(placed, 0, move, 0, old, 0)
-            try {
-                repin(pin, placed)
-            } catch (e: Exception) {
-                Log.w(TAG, "repin", e)
-            }
-        }
-    }
-
-    /** All lines' pins have their place followed right now (or there are none). */
-    protected fun pinsTracking(): Boolean {
-        for (s in strokes) if (s.pin?.tracking == false) return false
-        for (s in solids) if (s.pin?.tracking == false) return false
-        return true
     }
 
     private fun readPixels(): Bitmap? = try {

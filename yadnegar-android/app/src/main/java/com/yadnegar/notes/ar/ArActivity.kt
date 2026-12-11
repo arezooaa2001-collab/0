@@ -83,11 +83,12 @@ class ArActivity : BaseActivity() {
     /** Front (selfie) camera. */
     private var front = false
     /**
-     * Back camera: lines pinned in the room (ARCore) instead of fixed in the frame. Off by
-     * default: a shaking hand, a dark or moving place (a car) make the room hard to follow,
-     * while a drawing fixed in the frame never runs away.
+     * The drawing stays in the room where it was drawn, like a real thing (the usual way, both
+     * cameras). Off: it stays fixed in the frame however the phone moves.
      */
-    private var anchored = false
+    private var anchored = true
+    /** "No ARCore on this phone" was said once already. */
+    private var simpleInfoShown = false
     private var zoom = 1f
     private var videoMode = false
     private var recorder: VideoRecorder? = null
@@ -218,9 +219,9 @@ class ArActivity : BaseActivity() {
             resumeEngine(current)
             return
         }
-        if (!front && !anchored) {
-            // the usual way: the drawing stays in the frame, nothing needs to follow the room
-            attach(SensorEngine(this, front = false, fixedToScreen = true), full = false)
+        if (!anchored) {
+            // fixed in the frame: nothing needs to follow the room
+            attach(SensorEngine(this, front, fixedToScreen = true), full = false)
             return
         }
         when (arCoreState()) {
@@ -230,9 +231,9 @@ class ArActivity : BaseActivity() {
             ArState.READY -> {
                 val session = createSession(front)
                 if (session != null) attach(ArCoreEngine(this, session, front), full = true)
-                else attach(SensorEngine(this, front, fixedToScreen = front), full = false)
+                else attach(SensorEngine(this, front), full = false)
             }
-            ArState.UNAVAILABLE -> attach(SensorEngine(this, front, fixedToScreen = front), full = false)
+            ArState.UNAVAILABLE -> attach(SensorEngine(this, front), full = false)
         }
     }
 
@@ -345,7 +346,7 @@ class ArActivity : BaseActivity() {
         e.onFirstStroke = {
             showTip(
                 when {
-                    fixed && !front -> R.string.ar_tip_fixed
+                    fixed -> R.string.ar_tip_fixed
                     full && !front -> R.string.ar_tip_full
                     else -> R.string.ar_tip_simple
                 },
@@ -355,18 +356,19 @@ class ArActivity : BaseActivity() {
         b.modeChip.visibility = View.VISIBLE
         b.modeChip.setText(
             when {
+                fixed -> R.string.ar_mode_fixed
                 front && full -> R.string.ar_mode_face
                 front -> R.string.ar_mode_selfie
-                fixed -> R.string.ar_mode_fixed
                 full -> R.string.ar_mode_full
                 else -> R.string.ar_mode_simple
             },
         )
-        // the back camera's chip opens the choice: fixed in the frame / pinned in the room
-        b.modeChip.isClickable = !front
-        b.modeChip.isFocusable = !front
-        b.modeChip.setBackgroundResource(if (front) R.drawable.bg_pill_dark else R.drawable.bg_pill_choice)
-        if (anchored && !full && !front) {
+        // the chip opens the choice: in the room / fixed in the frame
+        b.modeChip.isClickable = true
+        b.modeChip.isFocusable = true
+        b.modeChip.setBackgroundResource(R.drawable.bg_pill_choice)
+        if (!full && !fixed && !front && !simpleInfoShown) {
+            simpleInfoShown = true
             Snackbar.make(b.root, R.string.ar_simple_info, Snackbar.LENGTH_LONG).show()
         }
         resumeEngine(e)
@@ -454,7 +456,7 @@ class ArActivity : BaseActivity() {
         b.btnFlip.visibility =
             if (packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_FRONT)) View.VISIBLE else View.GONE
         b.btnFlip.setOnClickListener { switchCamera() }
-        b.modeChip.setOnClickListener { if (!front) chooseMode() }
+        b.modeChip.setOnClickListener { chooseMode() }
         buildZoomChips()
 
         b.modePhoto.setOnClickListener { setVideoMode(false) }
@@ -533,25 +535,23 @@ class ArActivity : BaseActivity() {
 
     private fun doSwitchCamera() {
         front = !front
-        // back again: the steady way first
-        anchored = false
         zoom = 1f
         buildZoomChips()
         restartEngine()
     }
 
-    // ---------------- fixed in the frame / pinned in the room ----------------
+    // ---------------- in the room / fixed in the frame ----------------
 
     private fun chooseMode() {
         if (recorder != null || startingVideo) return
         val menu = PopupMenu(this, b.modeChip)
-        menu.menu.add(0, 1, 0, R.string.ar_choose_fixed).apply {
-            isCheckable = true
-            isChecked = !anchored
-        }
-        menu.menu.add(0, 2, 1, R.string.ar_choose_room).apply {
+        menu.menu.add(0, 2, 0, R.string.ar_choose_room).apply {
             isCheckable = true
             isChecked = anchored
+        }
+        menu.menu.add(0, 1, 1, R.string.ar_choose_fixed).apply {
+            isCheckable = true
+            isChecked = !anchored
         }
         menu.setOnMenuItemClickListener {
             setAnchored(it.itemId == 2)
@@ -560,9 +560,9 @@ class ArActivity : BaseActivity() {
         menu.show()
     }
 
-    /** Back camera: pin the drawing in the room, or keep it fixed in the frame. */
+    /** The drawing stays in the room (on), or fixed in the frame. */
     internal fun setAnchored(on: Boolean) {
-        if (on == anchored || front || recorder != null || startingVideo) return
+        if (on == anchored || recorder != null || startingVideo) return
         val e = engine
         if (e is GlDoodleEngine && e.lineCount > 0) {
             MaterialAlertDialogBuilder(this)

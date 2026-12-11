@@ -13,14 +13,16 @@ import androidx.appcompat.app.AppCompatActivity
 import com.yadnegar.notes.R
 
 /**
- * The camera picture with the 3D drawing on it, from CameraX.
+ * The camera picture with the 3D drawing on it, from CameraX (phones without Google ARCore, and
+ * the "fixed in the frame" choice).
  *
- * [fixedToScreen] (the usual way): the drawing stays in the frame however the phone moves or
- * shakes, like a 3D sticker on the picture; two fingers turn it to show its other sides.
+ * The usual way, the drawing stays in the room where it was drawn: the phone's rotation sensor
+ * ([SteadyView]) turns the view as the phone turns, so a shaking hand moves the drawing only as
+ * much as the picture moves, and turning far away takes it out of the picture like a real thing.
+ * Walking does not move it (that needs ARCore).
  *
- * Otherwise (pinned in the room, for phones without Google ARCore): the phone's rotation sensor
- * keeps lines where you drew them when you turn the phone. Walking does not move them (that
- * needs ARCore).
+ * [fixedToScreen]: the drawing stays in the frame however the phone moves, like a 3D sticker on
+ * the picture; two fingers turn it to show its other sides.
  */
 class SensorEngine(
     private val app: AppCompatActivity,
@@ -41,20 +43,25 @@ class SensorEngine(
         sensors.getDefaultSensor(Sensor.TYPE_GAME_ROTATION_VECTOR)
             ?: sensors.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR)
 
-    /** phone -> world rotation (row-major 3x3), world Z is up. Identity until the sensor reports. */
-    private val rot = floatArrayOf(1f, 0f, 0f, 0f, 1f, 0f, 0f, 0f, 1f)
+    /** phone -> world rotation (row-major 3x3), world Z is up. */
+    private val rot = FloatArray(9)
+    @Volatile private var rotLive = false
     private val raw = FloatArray(9)
     private val remapped = FloatArray(9)
     private val frameRot = FloatArray(9)
     private val lock = Any()
+    private val steady = SteadyView(
+        if (front) SteadyView.FRONT_AXES else SteadyView.BACK_AXES,
+        hasGyro = rotationSensor != null,
+    )
 
     /** Tests can hold the phone still at a chosen rotation. */
     @VisibleForTesting
     @Volatile
     var fixedRotation: FloatArray? = null
 
-    /** Fixed to the screen, "world" is the camera's own space: up is the screen's up. */
-    override val worldUp = if (fixedToScreen) floatArrayOf(0f, 1f, 0f) else floatArrayOf(0f, 0f, 1f)
+    /** Up in the room (fixed to the screen, "world" is the camera's own space: the screen's up). */
+    override val worldUp = floatArrayOf(0f, 1f, 0f)
     /** Selfie: about where your face is. */
     override val defaultDepth = if (front) 0.45f else 1f
     /** Camera zoom used for this frame. */
@@ -62,20 +69,22 @@ class SensorEngine(
     @Volatile private var zoomPosted = false
     @Volatile private var latestZoom = 1f
     /** Towards the light: from above (and, fixed to the screen, a little from the left and front). */
-    private val light = (if (fixedToScreen) floatArrayOf(-0.35f, 0.8f, 0.5f) else floatArrayOf(0.35f, -0.4f, 1f))
+    private val light = (if (fixedToScreen) floatArrayOf(-0.35f, 0.8f, 0.5f) else floatArrayOf(0.35f, 1f, 0.4f))
         .also { normalize(it) }
 
     override fun resume() {
         screenRotation = displayRotation()
         if (!fixedToScreen) {
+            // the sensor may count from a new direction after a pause: go on from the view shown
+            steady.rebase()
             rotationSensor?.let { sensors.registerListener(this, it, SensorManager.SENSOR_DELAY_GAME, sensorHandler) }
         }
         feed.start()
         glView.onResume()
         onHint?.invoke(
             when {
-                front -> R.string.ar_hint_front
                 fixedToScreen -> R.string.ar_hint_fixed
+                front -> R.string.ar_hint_front
                 else -> R.string.ar_hint_simple
             },
         )
@@ -83,6 +92,7 @@ class SensorEngine(
 
     override fun pause() {
         sensors.unregisterListener(this)
+        rotLive = false
         glView.onPause()
     }
 
@@ -104,6 +114,7 @@ class SensorEngine(
             else -> System.arraycopy(raw, 0, remapped, 0, 9)
         }
         synchronized(lock) { System.arraycopy(remapped, 0, rot, 0, 9) }
+        rotLive = true
     }
 
     override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) {}
@@ -116,35 +127,30 @@ class SensorEngine(
 
     override fun beginFrame(): Boolean {
         feed.update()
-        if (fixedToScreen) {
+        val placed = if (fixedToScreen) {
             // the drawing lives in the camera's own space: nothing the phone does moves it
             android.opengl.Matrix.setIdentityM(viewM, 0)
+            true
         } else {
             placeCamera()
         }
         feed.projection(projM, viewW, viewH, screenRotation, NEAR, FAR, frameCameraZoom)
         // the selfie picture is a mirror image, and so is the drawing
         if (front) for (c in 0..3) projM[c * 4] = -projM[c * 4]
-        // wait for the real lens before placing lines, so they don't jump afterwards
-        val ok = feed.ready
+        // wait for the real lens (and the sensor) before placing lines, so they don't jump afterwards
+        val ok = feed.ready && placed
         ready = ok
         return ok
     }
 
-    /** The view from the phone's rotation sensor (pinned in the room). */
-    private fun placeCamera() {
+    /** The view from the phone's rotation sensor (the drawing stays in the room). */
+    private fun placeCamera(): Boolean {
         val fixed = fixedRotation
-        synchronized(lock) { System.arraycopy(fixed ?: rot, 0, frameRot, 0, 9) }
-        // back camera: the phone's own axes are the camera axes (x right, y up, looking along -z),
-        // so the view matrix is the inverse (transpose) of the phone rotation. The front camera
-        // looks out of the screen (+z) and its picture's right is the phone's left.
-        android.opengl.Matrix.setIdentityM(viewM, 0)
-        val sx = if (front) -1f else 1f
-        for (j in 0..2) {
-            viewM[j * 4] = sx * frameRot[j * 3]
-            viewM[j * 4 + 1] = frameRot[j * 3 + 1]
-            viewM[j * 4 + 2] = sx * frameRot[j * 3 + 2]
-        }
+        val live = fixed != null || rotLive
+        if (live) synchronized(lock) { System.arraycopy(fixed ?: rot, 0, frameRot, 0, 9) }
+        if (!steady.update(if (live) frameRot else null, null, 0L)) return false
+        System.arraycopy(steady.view, 0, viewM, 0, 16)
+        return true
     }
 
     override fun drawBackground() = feed.draw(viewW, viewH, screenRotation, digitalZoom)
