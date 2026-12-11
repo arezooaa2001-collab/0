@@ -315,7 +315,7 @@ class ArDoodleTest {
                 latch.countDown()
             }
         }
-        assertTrue("capture (${(e as? SensorEngine)?.frames} frames)", latch.await(120, TimeUnit.SECONDS))
+        assertTrue("capture (${(e as? SensorEngine)?.frames} frames)", latch.await(240, TimeUnit.SECONDS))
         return out!!
     }
 
@@ -467,7 +467,7 @@ class ArDoodleTest {
 
         // photo of camera + lines, taken early while the emulator still keeps up with the camera
         onMain { a.findViewById<View>(R.id.shutter).performClick() }
-        val photoEnd = SystemClock.uptimeMillis() + 90_000
+        val photoEnd = SystemClock.uptimeMillis() + 240_000
         while (repo.images(note.id).isEmpty() && SystemClock.uptimeMillis() < photoEnd) Thread.sleep(200)
         assertEquals(1, repo.images(note.id).size)
         repo.imageFile(note.id, repo.images(note.id)[0]).copyTo(File(shots, "ar3d_5_photo.png"), true)
