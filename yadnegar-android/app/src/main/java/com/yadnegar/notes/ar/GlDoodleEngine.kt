@@ -558,12 +558,15 @@ abstract class GlDoodleEngine(
         val count = k / 3
         if (solidWorker.isShutdown) return
         solidWorker.execute {
+            val t0 = SystemClock.uptimeMillis()
             val mesh = try {
                 SolidMesh.build(pts, count, eye, first.radius, first.color, first.style)
             } catch (e: Throwable) {
                 Log.w(TAG, "solid", e)
                 null
-            } ?: return@execute
+            }
+            Log.i(TAG, "solid from $count points: ${if (mesh == null) "open line" else "${mesh.idx.size / 3} triangles"}, ${SystemClock.uptimeMillis() - t0} ms")
+            if (mesh == null) return@execute
             glView.queueEvent {
                 // undone or cleared in the meantime
                 if (strokes.none { it.group == group }) return@queueEvent

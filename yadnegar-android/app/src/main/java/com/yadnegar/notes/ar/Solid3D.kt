@@ -6,7 +6,6 @@ import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.atan2
 import kotlin.math.cos
-import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
@@ -105,14 +104,14 @@ object SolidMesh {
             minX = min(minX, xs[i]); maxX = max(maxX, xs[i])
             minY = min(minY, ys[i]); maxY = max(maxY, ys[i])
         }
-        val diag = hypot(maxX - minX, maxY - minY)
+        val diag = len2(maxX - minX, maxY - minY)
         if (diag < radius * 4) return null
         if (off > diag * 0.35) return null // a line drawn in depth, not a flat outline
 
         // is it closed? the end comes back near the start, and the loop encloses real area
         var length = 0.0
-        for (i in 1 until n) length += hypot(xs[i] - xs[i - 1], ys[i] - ys[i - 1])
-        val gap = hypot(xs[n - 1] - xs[0], ys[n - 1] - ys[0])
+        for (i in 1 until n) length += len2(xs[i] - xs[i - 1], ys[i] - ys[i - 1])
+        val gap = len2(xs[n - 1] - xs[0], ys[n - 1] - ys[0])
         if (gap > max(diag * 0.22, radius * 3.0)) return null
         // a circle is 2.2 times its bounding diagonal; a line drawn out and back is 2 (and has no area)
         if (length < diag * 1.8) return null
@@ -129,7 +128,7 @@ object SolidMesh {
         val bx = DoubleArray(m)
         val by = DoubleArray(m)
         run {
-            fun segLen(k: Int) = if (k < n - 1) hypot(xs[k + 1] - xs[k], ys[k + 1] - ys[k]) else gap
+            fun segLen(k: Int) = if (k < n - 1) len2(xs[k + 1] - xs[k], ys[k + 1] - ys[k]) else gap
             var seg = 0
             var segStart = 0.0
             for (q in 0 until m) {
@@ -176,7 +175,7 @@ object SolidMesh {
                 val ey = by[i] - by[j]
                 val l2 = (ex * ex + ey * ey).takeIf { it > 0 } ?: 1e-12
                 val t = (((x - bx[j]) * ex + (y - by[j]) * ey) / l2).coerceIn(0.0, 1.0)
-                val d = hypot(x - (bx[j] + ex * t), y - (by[j] + ey * t))
+                val d = len2(x - (bx[j] + ex * t), y - (by[j] + ey * t))
                 if (d < best) best = d
                 j = i
             }
@@ -285,9 +284,9 @@ object SolidMesh {
             val fx = uy * vz - uz * vy
             val fy = uz * vx - ux * vz
             val fz = ux * vy - uy * vx
-            for (v in intArrayOf(ia, ib, ic)) {
-                nor[v] += fx; nor[v + 1] += fy; nor[v + 2] += fz
-            }
+            nor[ia] += fx; nor[ia + 1] += fy; nor[ia + 2] += fz
+            nor[ib] += fx; nor[ib + 1] += fy; nor[ib + 2] += fz
+            nor[ic] += fx; nor[ic + 1] += fy; nor[ic + 2] += fz
             k += 3
         }
         val f = Stroke3D.FLOATS
@@ -330,7 +329,12 @@ object SolidMesh {
         )
     }
 
-    /** Bowyer–Watson Delaunay triangulation; returns triangles as vertex index triples. */
+    /**
+     * Bowyer–Watson Delaunay triangulation; returns triangles as vertex index triples.
+     * Points are added from left to right, so a triangle whose circle lies wholly to the left
+     * of the new point can never change again and is set aside: only a narrow band of
+     * triangles is searched for each point.
+     */
     fun delaunay(xs: DoubleArray, ys: DoubleArray): List<IntArray> {
         val n = xs.size
         if (n < 3) return emptyList()
@@ -351,57 +355,101 @@ object SolidMesh {
         x[n + 1] = mx; y[n + 1] = my + d
         x[n + 2] = mx + d; y[n + 2] = my - d
 
-        class Tri(val a: Int, val b: Int, val c: Int) {
-            val ux: Double
-            val uy: Double
-            val r2: Double
+        // open triangles, structure of arrays: corners, circle centre, radius², right edge of the circle
+        var cap = 64
+        var ta = IntArray(cap)
+        var tb = IntArray(cap)
+        var tc = IntArray(cap)
+        var tux = DoubleArray(cap)
+        var tuy = DoubleArray(cap)
+        var tr2 = DoubleArray(cap)
+        var tright = DoubleArray(cap)
+        var open = 0
+        val done = ArrayList<IntArray>(n * 2)
 
-            init {
-                val ax = x[a]; val ay = y[a]
-                val bx = x[b]; val by = y[b]
-                val cx = x[c]; val cy = y[c]
-                val dd = 2 * (ax * (by - cy) + bx * (cy - ay) + cx * (ay - by))
-                if (abs(dd) < 1e-18) {
-                    ux = 0.0; uy = 0.0; r2 = Double.MAX_VALUE
-                } else {
-                    val a2 = ax * ax + ay * ay
-                    val b2 = bx * bx + by * by
-                    val c2 = cx * cx + cy * cy
-                    ux = (a2 * (by - cy) + b2 * (cy - ay) + c2 * (ay - by)) / dd
-                    uy = (a2 * (cx - bx) + b2 * (ax - cx) + c2 * (bx - ax)) / dd
-                    r2 = (ax - ux) * (ax - ux) + (ay - uy) * (ay - uy)
+        fun add(a: Int, b: Int, c: Int) {
+            if (open == cap) {
+                cap *= 2
+                ta = ta.copyOf(cap); tb = tb.copyOf(cap); tc = tc.copyOf(cap)
+                tux = tux.copyOf(cap); tuy = tuy.copyOf(cap); tr2 = tr2.copyOf(cap); tright = tright.copyOf(cap)
+            }
+            val ax = x[a]; val ay = y[a]
+            val bx = x[b]; val by = y[b]
+            val cx = x[c]; val cy = y[c]
+            val dd = 2 * (ax * (by - cy) + bx * (cy - ay) + cx * (ay - by))
+            ta[open] = a; tb[open] = b; tc[open] = c
+            if (abs(dd) < 1e-18) {
+                tux[open] = 0.0; tuy[open] = 0.0
+                tr2[open] = Double.MAX_VALUE; tright[open] = Double.MAX_VALUE
+            } else {
+                val a2 = ax * ax + ay * ay
+                val b2 = bx * bx + by * by
+                val c2 = cx * cx + cy * cy
+                val ux = (a2 * (by - cy) + b2 * (cy - ay) + c2 * (ay - by)) / dd
+                val uy = (a2 * (cx - bx) + b2 * (ax - cx) + c2 * (bx - ax)) / dd
+                val r2 = (ax - ux) * (ax - ux) + (ay - uy) * (ay - uy)
+                tux[open] = ux; tuy[open] = uy; tr2[open] = r2
+                tright[open] = ux + sqrt(r2)
+            }
+            open++
+        }
+
+        // edges of the hole a new point makes (an edge shared by two removed triangles goes)
+        var ecap = 32
+        var ea = IntArray(ecap)
+        var eb = IntArray(ecap)
+        var edges = 0
+        fun edge(p: Int, q: Int) {
+            for (k in 0 until edges) {
+                if (ea[k] == q && eb[k] == p || ea[k] == p && eb[k] == q) {
+                    edges--
+                    ea[k] = ea[edges]; eb[k] = eb[edges]
+                    return
                 }
             }
+            if (edges == ecap) {
+                ecap *= 2
+                ea = ea.copyOf(ecap); eb = eb.copyOf(ecap)
+            }
+            ea[edges] = p; eb[edges] = q
+            edges++
         }
 
-        var tris = ArrayList<Tri>()
-        tris.add(Tri(n, n + 1, n + 2))
-        val edges = LinkedHashMap<Long, Long>()
-        fun addEdge(p: Int, q: Int) {
-            val key = if (p < q) p.toLong() * 100003 + q else q.toLong() * 100003 + p
-            if (edges.remove(key) == null) edges[key] = (p.toLong() shl 32) or q.toLong()
-        }
-        for (i in 0 until n) {
+        add(n, n + 1, n + 2)
+        val order = (0 until n).sortedBy { xs[it] }
+        for (i in order) {
             val px = x[i]
             val py = y[i]
-            val keep = ArrayList<Tri>(tris.size + 4)
-            edges.clear()
-            for (t in tris) {
-                val dx = px - t.ux
-                val dy = py - t.uy
-                if (dx * dx + dy * dy < t.r2) {
-                    addEdge(t.a, t.b)
-                    addEdge(t.b, t.c)
-                    addEdge(t.c, t.a)
-                } else {
-                    keep.add(t)
+            edges = 0
+            var w = 0
+            for (t in 0 until open) {
+                val a = ta[t]; val b = tb[t]; val c = tc[t]
+                if (tright[t] < px) {
+                    // left behind for good
+                    done.add(intArrayOf(a, b, c))
+                    continue
                 }
+                val dx = px - tux[t]
+                val dy = py - tuy[t]
+                if (dx * dx + dy * dy < tr2[t]) {
+                    edge(a, b); edge(b, c); edge(c, a)
+                    continue
+                }
+                if (w != t) {
+                    ta[w] = a; tb[w] = b; tc[w] = c
+                    tux[w] = tux[t]; tuy[w] = tuy[t]; tr2[w] = tr2[t]; tright[w] = tright[t]
+                }
+                w++
             }
-            for (e in edges.values) keep.add(Tri((e shr 32).toInt(), (e and 0xFFFFFFFFL).toInt(), i))
-            tris = keep
+            open = w
+            for (k in 0 until edges) add(ea[k], eb[k], i)
         }
-        return tris.filter { it.a < n && it.b < n && it.c < n }.map { intArrayOf(it.a, it.b, it.c) }
+        for (t in 0 until open) done.add(intArrayOf(ta[t], tb[t], tc[t]))
+        return done.filter { it[0] < n && it[1] < n && it[2] < n }
     }
+
+    /** Length of (x, y); much faster than Math.hypot. */
+    private fun len2(x: Double, y: Double) = sqrt(x * x + y * y)
 
     private fun cross(a: DoubleArray, b: DoubleArray) = doubleArrayOf(
         a[1] * b[2] - a[2] * b[1],

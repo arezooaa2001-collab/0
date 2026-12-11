@@ -229,33 +229,46 @@ function delaunay(xs, ys) {
   const circ = (a, b, c) => {
     const ax = X[a], ay = Y[a], bx = X[b], by = Y[b], cx = X[c], cy = Y[c];
     const dd = 2 * (ax * (by - cy) + bx * (cy - ay) + cx * (ay - by));
-    if (Math.abs(dd) < 1e-18) return { a, b, c, x: 0, y: 0, r2: Infinity };
+    if (Math.abs(dd) < 1e-18) return { a, b, c, x: 0, y: 0, r2: Infinity, right: Infinity };
     const a2 = ax * ax + ay * ay, b2 = bx * bx + by * by, c2 = cx * cx + cy * cy;
     const ux = (a2 * (by - cy) + b2 * (cy - ay) + c2 * (ay - by)) / dd;
     const uy = (a2 * (cx - bx) + b2 * (ax - cx) + c2 * (bx - ax)) / dd;
-    return { a, b, c, x: ux, y: uy, r2: (ax - ux) ** 2 + (ay - uy) ** 2 };
+    const r2 = (ax - ux) ** 2 + (ay - uy) ** 2;
+    return { a, b, c, x: ux, y: uy, r2, right: ux + Math.sqrt(r2) };
   };
-  let tris = [circ(n, n + 1, n + 2)];
-  for (let i = 0; i < n; i++) {
+  // points go in from left to right: a triangle whose circle lies wholly to the left of the
+  // new point can never change again, so only a narrow band of triangles is searched
+  const order = Array.from({ length: n }, (_, i) => i).sort((p, q) => xs[p] - xs[q]);
+  let open = [circ(n, n + 1, n + 2)];
+  const done = [];
+  const ea = [], eb = [];
+  const addEdge = (p, q) => {
+    for (let k = 0; k < ea.length; k++) {
+      if ((ea[k] === q && eb[k] === p) || (ea[k] === p && eb[k] === q)) {
+        ea[k] = ea[ea.length - 1]; eb[k] = eb[eb.length - 1];
+        ea.pop(); eb.pop();
+        return;
+      }
+    }
+    ea.push(p); eb.push(q);
+  };
+  for (const i of order) {
     const x = X[i], y = Y[i];
     const keep = [];
-    const edges = new Map();
-    const addEdge = (p, q) => {
-      const k = p < q ? p * 100003 + q : q * 100003 + p;
-      if (edges.has(k)) edges.delete(k);
-      else edges.set(k, [p, q]);
-    };
-    for (const t of tris) {
+    ea.length = 0; eb.length = 0;
+    for (const t of open) {
+      if (t.right < x) { done.push(t); continue; }
       if ((x - t.x) ** 2 + (y - t.y) ** 2 < t.r2) {
         addEdge(t.a, t.b);
         addEdge(t.b, t.c);
         addEdge(t.c, t.a);
       } else keep.push(t);
     }
-    for (const [p, q] of edges.values()) keep.push(circ(p, q, i));
-    tris = keep;
+    for (let k = 0; k < ea.length; k++) keep.push(circ(ea[k], eb[k], i));
+    open = keep;
   }
-  return tris.filter((t) => t.a < n && t.b < n && t.c < n).map((t) => [t.a, t.b, t.c]);
+  for (const t of open) done.push(t);
+  return done.filter((t) => t.a < n && t.b < n && t.c < n).map((t) => [t.a, t.b, t.c]);
 }
 
 /** A filled 3D shape made from a closed line (drawn with the same shader as the tubes). */
