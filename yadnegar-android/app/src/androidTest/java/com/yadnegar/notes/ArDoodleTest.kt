@@ -47,7 +47,9 @@ import kotlin.math.sqrt
 class ArDoodleTest {
     private val ctx: Context = ApplicationProvider.getApplicationContext()
     private val repo = NoteRepository.get(ctx)
-    private val shots = File(ctx.getExternalFilesDir(null), "shots3d").apply { mkdirs() }
+    // looked up when used: just after the emulator boots, shared storage may not be ready yet
+    private val shots: File
+        get() = File(ctx.getExternalFilesDir(null) ?: ctx.filesDir, "shots3d").apply { mkdirs() }
 
     @get:Rule
     val showOverLock = ShowOverLockRule()
