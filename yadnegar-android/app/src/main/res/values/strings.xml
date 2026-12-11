@@ -86,7 +86,9 @@
     <string name="ar_hint_no_face">صورتت را جلوی دوربین بیاور تا نقاشی روی آن بنشیند</string>
     <string name="ar_tip_simple">با دو انگشت نقاشی را بچرخان تا سه‌بعدی ببینی‌اش؛ با باز و بسته کردن انگشت‌ها بزرگ و کوچک می‌شود</string>
     <string name="ar_hint_light">نور محیط کم است</string>
-    <string name="ar_hint_motion">گوشی را آهسته‌تر حرکت بده</string>
+    <string name="ar_hint_motion">گوشی را آهسته‌تر حرکت بده؛ نقاشی سر جایش می‌ماند</string>
+    <string name="ar_recenter">برگرداندن نقاشی به کادر</string>
+    <string name="ar_offscreen_arrow">نقاشی این طرف است</string>
     <string name="ar_hint_features">به سطحی با جزئیات بیشتر نگاه کن</string>
     <string name="ar_capture">عکس گرفتن</string>
     <string name="ar_captured">عکس در یادداشت‌ها ذخیره شد</string>

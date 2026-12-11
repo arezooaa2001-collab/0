@@ -27,8 +27,15 @@ interface DoodleEngine {
     var onHint: ((Int) -> Unit)?
     /** Called once, on the main thread, when the first line is finished. */
     var onFirstStroke: (() -> Unit)?
+    /**
+     * The whole drawing went out of the picture (true) or came back (false), on the main thread.
+     * The angle (degrees, 0 = right, 90 = down) says which way it is from the middle of the screen.
+     */
+    var onOffscreen: ((Boolean, Float) -> Unit)?
 
     fun onTouch(e: MotionEvent)
+    /** Brings the drawing back in front of the camera (it glides there) and keeps it there. */
+    fun recenter()
     fun undo()
     fun clear()
     /** Takes a picture of camera + drawing. Callback runs on the main thread. */

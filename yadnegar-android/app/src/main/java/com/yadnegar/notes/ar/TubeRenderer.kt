@@ -182,11 +182,10 @@ class TubeRenderer {
         GLES20.glUniform1f(uInflate, 1f)
     }
 
-    /** model = global * pin; false while the pin is lost. */
+    /** model = global * pin; false while the pin's place is unknown. */
     private fun modelOf(pin: Pin?, global: FloatArray): Boolean {
         if (pin != null) {
-            if (!pin.tracking) return false
-            pin.matrix(pinM)
+            if (!pin.matrix(pinM)) return false
             Matrix.multiplyMM(model, 0, global, 0, pinM, 0)
         } else {
             System.arraycopy(global, 0, model, 0, 16)

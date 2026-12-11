@@ -25,6 +25,7 @@ import javax.microedition.khronos.egl.EGLConfig
 import javax.microedition.khronos.egl.EGLDisplay
 import javax.microedition.khronos.opengles.GL10
 import kotlin.math.abs
+import kotlin.math.atan2
 import kotlin.math.hypot
 import kotlin.math.max
 import kotlin.math.sqrt
@@ -63,6 +64,7 @@ abstract class GlDoodleEngine(
     @Volatile override var zoom: Float = 1f
     override var onHint: ((Int) -> Unit)? = null
     override var onFirstStroke: (() -> Unit)? = null
+    override var onOffscreen: ((Boolean, Float) -> Unit)? = null
 
     protected val main = Handler(Looper.getMainLooper())
     private val density = activity.resources.displayMetrics.density
@@ -127,6 +129,28 @@ abstract class GlDoodleEngine(
     /** The picture is a mirror image (front camera): left and right are swapped. */
     private var mirrored = false
 
+    /**
+     * New lines may start. A subclass turns this off while it only estimates where the phone is
+     * (tracking lost): the drawing stays on the screen, but nothing new is pinned to a guess.
+     */
+    protected var canStartLines = true
+
+    // the drawing out of the picture (GL thread)
+    private var offscreen = false
+    private var offscreenAngle = 0f
+    private var hiddenSince = 0L
+    private var lastOffscreenCheck = 0L
+    private val center = FloatArray(3)
+
+    // "bring the drawing back": a short glide of the whole drawing around the camera
+    private val recenterFrom = FloatArray(16)
+    private val recenterAxis = FloatArray(3)
+    private val recenterPivot = FloatArray(3)
+    private val recenterShift = FloatArray(3)
+    private var recenterAngle = 0f
+    private var recenterStart = 0L
+    private val recenterStep = FloatArray(16)
+
     // video recording (GL thread)
     private var recDisplay: android.opengl.EGLDisplay? = null
     private var recSurface: android.opengl.EGLSurface? = null
@@ -168,6 +192,10 @@ abstract class GlDoodleEngine(
 
     /** The drawing is shown mirrored (for tests). */
     @Volatile var isMirrored = false
+        private set
+
+    /** The whole drawing is out of the picture (for tests). */
+    @Volatile var isOffscreen = false
         private set
 
     // ================= UI thread =================
@@ -259,6 +287,7 @@ abstract class GlDoodleEngine(
         pins.forEach { it.release() }
         strokes.clear()
         solids.clear()
+        recenterStart = 0L
         Matrix.setIdentityM(global, 0)
         globalScale = 1f
         countLines()
@@ -328,11 +357,15 @@ abstract class GlDoodleEngine(
             camPos[0] = invView[12]
             camPos[1] = invView[13]
             camPos[2] = invView[14]
+            animateRecenter()
+            // the pose is only estimated: finish the line being drawn, start no new one
+            if (!canStartLines && active != null) endStroke()
             handleEvents()
             // the finger rests but the phone moves: keep drawing, this is how lines get depth
             if (fingerDown) extend(fingerX, fingerY)
             keyLight(key)
             drawLines()
+            watchOffscreen()
         } else {
             // position unknown (e.g. tracking lost): finish the current line
             events.clear()
@@ -481,6 +514,7 @@ abstract class GlDoodleEngine(
     private fun pxPerDp() = density * touchScale
 
     private fun startStroke(x: Float, y: Float) {
+        if (!canStartLines) return
         val depth = pickDepth(x, y)
         lastDepth = depth
         activeDepth = depth
@@ -658,9 +692,9 @@ abstract class GlDoodleEngine(
     /** Line coordinates -> world, for lines on [pin]; false while the pin is lost. */
     private fun modelOf(pin: Pin?, out: FloatArray): Boolean {
         if (pin != null) {
-            pin.matrix(tmpC)
+            if (!pin.matrix(tmpC)) return false
             Matrix.multiplyMM(out, 0, global, 0, tmpC, 0)
-            return pin.tracking
+            return true
         }
         System.arraycopy(global, 0, out, 0, 16)
         return true
@@ -715,30 +749,11 @@ abstract class GlDoodleEngine(
         if (strokes.isEmpty() && solids.isEmpty()) return
         // in a mirror image, dragging right turns the drawing the way it looks
         val dx = if (mirrored) -dxIn else dxIn
-        // centre of the whole drawing, in world space
-        var cx = 0f
-        var cy = 0f
-        var cz = 0f
-        var n = 0
-        for (s in strokes) {
-            if (s.count == 0) continue
-            modelOf(s.pin, tmpB)
-            val c = transform(tmpB, floatArrayOf(s.sum[0] / s.count, s.sum[1] / s.count, s.sum[2] / s.count))
-            cx += c[0] * s.count
-            cy += c[1] * s.count
-            cz += c[2] * s.count
-            n += s.count
-        }
-        for (s in solids) {
-            modelOf(s.pin, tmpB)
-            val c = transform(tmpB, s.center)
-            cx += c[0] * SOLID_WEIGHT
-            cy += c[1] * SOLID_WEIGHT
-            cz += c[2] * SOLID_WEIGHT
-            n += SOLID_WEIGHT
-        }
-        if (n == 0) return
-        cx /= n; cy /= n; cz /= n
+        if (!drawingCenter(center)) return
+        recenterStart = 0L
+        val cx = center[0]
+        val cy = center[1]
+        val cz = center[2]
 
         val newScale = (globalScale * ratio).coerceIn(MIN_SCALE, MAX_SCALE)
         val k = newScale / globalScale
@@ -761,6 +776,213 @@ abstract class GlDoodleEngine(
         val g = FloatArray(16)
         Matrix.multiplyMM(g, 0, m, 0, global, 0)
         System.arraycopy(g, 0, global, 0, 16)
+    }
+
+    /** Centre of the whole drawing in world space (lines weighted by length). False if none is placed. */
+    private fun drawingCenter(out: FloatArray): Boolean {
+        var cx = 0f
+        var cy = 0f
+        var cz = 0f
+        var n = 0
+        for (s in strokes) {
+            if (s.count == 0 || !modelOf(s.pin, tmpB)) continue
+            val c = transform(tmpB, floatArrayOf(s.sum[0] / s.count, s.sum[1] / s.count, s.sum[2] / s.count))
+            cx += c[0] * s.count
+            cy += c[1] * s.count
+            cz += c[2] * s.count
+            n += s.count
+        }
+        for (s in solids) {
+            if (!modelOf(s.pin, tmpB)) continue
+            val c = transform(tmpB, s.center)
+            cx += c[0] * SOLID_WEIGHT
+            cy += c[1] * SOLID_WEIGHT
+            cz += c[2] * SOLID_WEIGHT
+            n += SOLID_WEIGHT
+        }
+        if (n == 0) return false
+        out[0] = cx / n
+        out[1] = cy / n
+        out[2] = cz / n
+        return true
+    }
+
+    private fun onScreen(m: FloatArray, x: Float, y: Float, z: Float): Boolean {
+        val cw = m[3] * x + m[7] * y + m[11] * z + m[15]
+        if (cw < 0.02f) return false
+        val cx = (m[0] * x + m[4] * y + m[8] * z + m[12]) / cw
+        val cy = (m[1] * x + m[5] * y + m[9] * z + m[13]) / cw
+        return abs(cx) <= 1f && abs(cy) <= 1f
+    }
+
+    /**
+     * Is any of the drawing in the picture? Null when none of it has a known place (a face drawing
+     * while no face is seen): then there is nothing to point at.
+     */
+    private fun drawingOnScreen(): Boolean? {
+        var placed = false
+        for (s in strokes) {
+            if (s.count == 0 || !modelOf(s.pin, tmpB)) continue
+            placed = true
+            Matrix.multiplyMM(tmpA, 0, vp, 0, tmpB, 0)
+            val step = max(1, s.count / 8)
+            var i = 0
+            while (i < s.count) {
+                if (onScreen(tmpA, s.x(i), s.y(i), s.z(i))) return true
+                i += step
+            }
+            val last = s.count - 1
+            if (onScreen(tmpA, s.x(last), s.y(last), s.z(last))) return true
+        }
+        for (s in solids) {
+            if (!modelOf(s.pin, tmpB)) continue
+            placed = true
+            Matrix.multiplyMM(tmpA, 0, vp, 0, tmpB, 0)
+            if (onScreen(tmpA, s.center[0], s.center[1], s.center[2])) return true
+            val step = max(1, s.count / 12)
+            var i = 0
+            while (i < s.count) {
+                if (onScreen(tmpA, s.x(i), s.y(i), s.z(i))) return true
+                i += step
+            }
+        }
+        return if (placed) false else null
+    }
+
+    /** Tells the screen when the whole drawing has left the picture, and which way it went. */
+    private fun watchOffscreen() {
+        val now = SystemClock.uptimeMillis()
+        if (now - lastOffscreenCheck < OFFSCREEN_CHECK_MS) return
+        lastOffscreenCheck = now
+        val visible = drawingOnScreen() ?: true
+        if (visible) {
+            hiddenSince = 0L
+            setOffscreen(false, offscreenAngle)
+            return
+        }
+        if (hiddenSince == 0L) hiddenSince = now
+        if (!drawingCenter(center)) return
+        // the centre in camera space, turned into a direction on the screen (x right, y down)
+        val qx = viewM[0] * center[0] + viewM[4] * center[1] + viewM[8] * center[2] + viewM[12]
+        val qy = viewM[1] * center[0] + viewM[5] * center[1] + viewM[9] * center[2] + viewM[13]
+        var sx = projM[0] * qx * viewW
+        var sy = -projM[5] * qy * viewH
+        if (abs(sx) + abs(sy) < 1e-6f) {
+            sx = 0f
+            sy = 1f
+        }
+        val angle = Math.toDegrees(atan2(sy, sx).toDouble()).toFloat()
+        // a quick glance away is not worth a sign
+        if (now - hiddenSince >= OFFSCREEN_AFTER_MS) setOffscreen(true, angle)
+    }
+
+    private fun setOffscreen(on: Boolean, angle: Float) {
+        if (on == offscreen) {
+            if (!on) return
+            var d = abs(angle - offscreenAngle) % 360f
+            if (d > 180f) d = 360f - d
+            if (d < 6f) return
+        }
+        offscreen = on
+        offscreenAngle = angle
+        isOffscreen = on
+        main.post { onOffscreen?.invoke(on, angle) }
+    }
+
+    override fun recenter() = glView.queueEvent { startRecenter() }
+
+    /** Turns the whole drawing around the camera until it is straight ahead again. */
+    private fun startRecenter() {
+        endStroke()
+        if (!drawingCenter(center)) return
+        var dx = center[0] - camPos[0]
+        var dy = center[1] - camPos[1]
+        var dz = center[2] - camPos[2]
+        val dist = sqrt(dx * dx + dy * dy + dz * dz)
+        if (dist < 1e-4f) return
+        dx /= dist; dy /= dist; dz /= dist
+        // camera looks along its -Z axis
+        val fx = -invView[8]
+        val fy = -invView[9]
+        val fz = -invView[10]
+        var ax = dy * fz - dz * fy
+        var ay = dz * fx - dx * fz
+        var az = dx * fy - dy * fx
+        val sin = sqrt(ax * ax + ay * ay + az * az)
+        val cos = dx * fx + dy * fy + dz * fz
+        if (sin < 1e-5f) {
+            // straight ahead already, or straight behind: then turn it around "up"
+            ax = worldUp[0]; ay = worldUp[1]; az = worldUp[2]
+        }
+        recenterAxis[0] = ax; recenterAxis[1] = ay; recenterAxis[2] = az
+        recenterAngle = Math.toDegrees(atan2(sin, cos).toDouble()).toFloat()
+        // keep its distance, but where it can be seen well
+        val near = if (front) 0.25f else 0.35f
+        val far = if (front) 1.2f else 2.5f
+        val shift = dist.coerceIn(near, far) - dist
+        recenterShift[0] = fx * shift; recenterShift[1] = fy * shift; recenterShift[2] = fz * shift
+        System.arraycopy(camPos, 0, recenterPivot, 0, 3)
+        System.arraycopy(global, 0, recenterFrom, 0, 16)
+        recenterStart = SystemClock.uptimeMillis()
+        // it will be in view: no need to point at it any more
+        hiddenSince = 0L
+        setOffscreen(false, offscreenAngle)
+    }
+
+    private fun animateRecenter() {
+        if (recenterStart == 0L) return
+        val t = ((SystemClock.uptimeMillis() - recenterStart) / RECENTER_MS).coerceIn(0f, 1f)
+        val e = 1f - (1f - t) * (1f - t) * (1f - t)
+        val m = recenterStep
+        Matrix.setIdentityM(m, 0)
+        val p = recenterPivot
+        val sh = recenterShift
+        Matrix.translateM(m, 0, p[0] + sh[0] * e, p[1] + sh[1] * e, p[2] + sh[2] * e)
+        if (recenterAngle > 1e-3f) Matrix.rotateM(m, 0, recenterAngle * e, recenterAxis[0], recenterAxis[1], recenterAxis[2])
+        Matrix.translateM(m, 0, -p[0], -p[1], -p[2])
+        Matrix.multiplyMM(global, 0, m, 0, recenterFrom, 0)
+        if (t >= 1f) recenterStart = 0L
+    }
+
+    /**
+     * Tracking came back, but some pins did not (ARCore could not find their old place in the
+     * room). Fixes them anew so the drawing stays exactly where it is on the screen: it was shown
+     * with [shownView] and the camera is now at [nowView]. [repin] gets each lost pin and its new
+     * pin -> world matrix.
+     */
+    protected fun keepLostPinsInPlace(shownView: FloatArray, nowView: FloatArray, repin: (Pin, FloatArray) -> Unit) {
+        val lost = LinkedHashSet<Pin>()
+        for (s in strokes) s.pin?.let { if (!it.tracking) lost.add(it) }
+        for (s in solids) s.pin?.let { if (!it.tracking) lost.add(it) }
+        if (lost.isEmpty()) return
+        // new = global^-1 * nowView^-1 * shownView * global * old
+        val gi = FloatArray(16)
+        val ni = FloatArray(16)
+        if (!Matrix.invertM(gi, 0, global, 0) || !Matrix.invertM(ni, 0, nowView, 0)) return
+        val a = FloatArray(16)
+        val b = FloatArray(16)
+        val move = FloatArray(16)
+        Matrix.multiplyMM(a, 0, shownView, 0, global, 0)
+        Matrix.multiplyMM(b, 0, ni, 0, a, 0)
+        Matrix.multiplyMM(move, 0, gi, 0, b, 0)
+        val old = FloatArray(16)
+        for (pin in lost) {
+            if (!pin.matrix(old)) continue
+            val placed = FloatArray(16)
+            Matrix.multiplyMM(placed, 0, move, 0, old, 0)
+            try {
+                repin(pin, placed)
+            } catch (e: Exception) {
+                Log.w(TAG, "repin", e)
+            }
+        }
+    }
+
+    /** All lines' pins have their place followed right now (or there are none). */
+    protected fun pinsTracking(): Boolean {
+        for (s in strokes) if (s.pin?.tracking == false) return false
+        for (s in solids) if (s.pin?.tracking == false) return false
+        return true
     }
 
     private fun readPixels(): Bitmap? = try {
@@ -798,6 +1020,9 @@ abstract class GlDoodleEngine(
 
     protected companion object {
         const val TAG = "YadnegarAR"
+        const val OFFSCREEN_CHECK_MS = 150L
+        const val OFFSCREEN_AFTER_MS = 400L
+        const val RECENTER_MS = 450f
         const val DOWN = 0f
         const val MOVE = 1f
         const val UP = 2f

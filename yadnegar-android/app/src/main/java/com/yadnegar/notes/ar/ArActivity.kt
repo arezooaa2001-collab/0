@@ -331,6 +331,7 @@ class ArActivity : BaseActivity() {
             if (!showingTip) b.hint.setText(res)
         }
         e.onFirstStroke = { showTip(if (full && !front) R.string.ar_tip_full else R.string.ar_tip_simple) }
+        e.onOffscreen = { on, angle -> if (engine === e) showOffscreen(on, angle) }
         b.modeChip.visibility = View.VISIBLE
         b.modeChip.setText(
             when {
@@ -378,6 +379,8 @@ class ArActivity : BaseActivity() {
         }
         b.btnClose.setOnClickListener { finish() }
         b.btnUndo.setOnClickListener { engine?.undo() }
+        b.btnRecenter.setOnClickListener { engine?.recenter() }
+        b.offscreenArrow.setOnClickListener { engine?.recenter() }
         b.btnClear.setOnClickListener {
             MaterialAlertDialogBuilder(this)
                 .setTitle(R.string.clear_q)
@@ -511,10 +514,79 @@ class ArActivity : BaseActivity() {
             it.destroy()
         }
         engine = null
+        showOffscreen(false, 0f)
         b.engineContainer.removeAllViews()
         hintRes = 0
         b.hint.text = ""
         startEngine()
+    }
+
+    // ---------------- drawing out of the picture ----------------
+
+    private var offscreenShown = false
+
+    /**
+     * The drawing left the picture (a shake, or the phone turned away): an arrow on the edge of
+     * the screen points to it, and a button brings it back in front of the camera.
+     */
+    private fun showOffscreen(on: Boolean, angle: Float) {
+        if (on) placeOffscreenSigns(angle)
+        if (on == offscreenShown) return
+        offscreenShown = on
+        fadeView(b.offscreenArrow, on)
+        fadeView(b.btnRecenter, on)
+    }
+
+    private fun fadeView(v: View, show: Boolean) {
+        v.animate().cancel()
+        if (show) {
+            if (v.visibility != View.VISIBLE) {
+                v.alpha = 0f
+                v.visibility = View.VISIBLE
+            }
+            v.animate().alpha(1f).setDuration(180).start()
+        } else {
+            v.animate().alpha(0f).setDuration(180).withEndAction { v.visibility = View.GONE }.start()
+        }
+    }
+
+    /** Puts the arrow on the edge of the free part of the screen, pointing [angle] degrees (0 = right, 90 = down). */
+    private fun placeOffscreenSigns(angle: Float) {
+        val w = b.root.width.toFloat()
+        val h = b.root.height.toFloat()
+        if (w <= 0f || h <= 0f) return
+        val d = resources.displayMetrics.density
+        val half = 23 * d
+        val gap = 14 * d
+        val left = gap + half
+        val right = w - gap - half
+        val top = (if (b.topBar.isShown) b.topBar.bottom.toFloat() else 0f) + gap + half
+        val bottom = (if (b.bottomPanel.isShown) b.bottomPanel.top.toFloat() else h) - gap - half
+        if (right <= left || bottom <= top) return
+        val cx = (left + right) / 2f
+        val cy = (top + bottom) / 2f
+        val a = Math.toRadians(angle.toDouble())
+        val dx = kotlin.math.cos(a).toFloat()
+        val dy = kotlin.math.sin(a).toFloat()
+        var t = Float.MAX_VALUE
+        if (dx > 1e-4f) t = minOf(t, (right - cx) / dx)
+        if (dx < -1e-4f) t = minOf(t, (left - cx) / dx)
+        if (dy > 1e-4f) t = minOf(t, (bottom - cy) / dy)
+        if (dy < -1e-4f) t = minOf(t, (top - cy) / dy)
+        if (t == Float.MAX_VALUE) t = 0f
+        var px = cx + t * dx
+        val py = cy + t * dy
+        // keep clear of the tool column on the side
+        val tools = b.sideTools
+        if (tools.isShown && py + half > tools.top && py - half < tools.bottom) {
+            if (tools.left > w / 2f) px = minOf(px, tools.left - gap - half)
+            else px = maxOf(px, tools.right + gap + half)
+        }
+        b.offscreenArrow.translationX = px - w / 2f
+        b.offscreenArrow.translationY = py - h / 2f
+        b.offscreenArrow.rotation = angle
+        // the button sits in the middle of the free space
+        b.btnRecenter.translationY = cy - h / 2f
     }
 
     // ---------------- video ----------------

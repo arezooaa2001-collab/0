@@ -90,6 +90,36 @@
         android:textStyle="bold"
         android:visibility="gone" />
 
+    <!-- the drawing went out of the picture: which way it is, and a button to bring it back -->
+    <ImageView
+        android:id="@+id/offscreenArrow"
+        android:layout_width="46dp"
+        android:layout_height="46dp"
+        android:layout_gravity="center"
+        android:background="@drawable/bg_offscreen_arrow"
+        android:contentDescription="@string/ar_offscreen_arrow"
+        android:elevation="4dp"
+        android:padding="10dp"
+        android:src="@drawable/ic_arrow_point"
+        android:visibility="gone" />
+
+    <com.google.android.material.button.MaterialButton
+        android:id="@+id/btnRecenter"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="center"
+        android:backgroundTint="#F2FFFFFF"
+        android:elevation="4dp"
+        android:paddingStart="18dp"
+        android:paddingEnd="20dp"
+        android:text="@string/ar_recenter"
+        android:textColor="#FF1C1A24"
+        android:textSize="15sp"
+        android:visibility="gone"
+        app:icon="@drawable/ic_recenter"
+        app:iconPadding="8dp"
+        app:iconTint="#FF1C1A24" />
+
     <LinearLayout
         android:id="@+id/sideTools"
         android:layout_width="wrap_content"

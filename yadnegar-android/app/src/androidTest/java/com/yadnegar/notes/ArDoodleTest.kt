@@ -327,10 +327,12 @@ class ArDoodleTest {
         val out = Bitmap.createBitmap(root.width, root.height, Bitmap.Config.ARGB_8888)
         onMain {
             val c = Canvas(out)
-            for (id in intArrayOf(R.id.topBar, R.id.sideTools, R.id.bottomPanel)) {
+            for (id in intArrayOf(R.id.topBar, R.id.sideTools, R.id.bottomPanel, R.id.offscreenArrow, R.id.btnRecenter)) {
                 val v = a.findViewById<View>(id)
+                if (v.visibility != View.VISIBLE) continue
                 c.save()
-                c.translate(v.left.toFloat(), v.top.toFloat())
+                c.translate(v.left + v.translationX, v.top + v.translationY)
+                c.rotate(v.rotation, v.width / 2f, v.height / 2f)
                 v.draw(c)
                 c.restore()
             }
@@ -630,5 +632,61 @@ class ArDoodleTest {
         save(withUi(front, ui), "ar3d_10_selfie")
         save(withUi(turned, ui), "ar3d_11_selfie_zoom_turned")
         assertTrue("selfie drawing visible", coverage(empty, front) > 0.03f)
+    }
+
+    @Test
+    fun arShake_drawingOutOfThePicture_comesBackWithOneTap() {
+        val note = repo.create("AR تکان دست")
+        val (a, engine) = openAr(note.id)
+        val touch = a.findViewById<View>(R.id.touchLayer)
+        val arrow = a.findViewById<View>(R.id.offscreenArrow)
+        val button = a.findViewById<View>(R.id.btnRecenter)
+        val w = touch.width.toFloat()
+        val h = touch.height.toFloat()
+        val empty = grab(engine)
+        engine.style = DoodleStyle.NEON
+        engine.color = 0xFF00E5FF.toInt()
+        drag(touch, wave(w * 0.15f, h * 0.38f, w * 0.7f, h * 0.05f))
+        waitLines(engine, 1)
+        engine.style = DoodleStyle.NORMAL
+        engine.color = 0xFFFF3D3D.toInt()
+        drag(touch, wave(w * 0.2f, h * 0.5f, w * 0.6f, h * 0.04f))
+        waitLines(engine, 2)
+        val drawn = grab(engine)
+        assertFalse("drawing in the picture", engine.isOffscreen)
+        assertEquals(View.GONE, arrow.visibility)
+        assertEquals(View.GONE, button.visibility)
+
+        // the hand shakes and the phone ends up turned far to the left and down
+        engine.fixedRotation = pose(110f, -35f)
+        waitUntil("drawing noticed out of the picture", 60_000) { engine.isOffscreen }
+        waitUntil("arrow and button shown", 20_000) {
+            arrow.visibility == View.VISIBLE && button.visibility == View.VISIBLE && button.alpha > 0.95f
+        }
+        // turned left: the drawing is off to the right, and up (the phone points down)
+        val dir = Math.toRadians(arrow.rotation.toDouble())
+        assertTrue("arrow points right (${arrow.rotation})", cos(dir) > 0.2)
+        assertTrue("arrow points up (${arrow.rotation})", sin(dir) < 0.0)
+        val lost = grab(engine)
+        val lostUi = uiLayer(a)
+
+        // one tap brings the whole drawing back in front of the camera
+        onMain { button.performClick() }
+        waitUntil("drawing back in the picture", 30_000) { !engine.isOffscreen }
+        waitUntil("signs hidden", 20_000) { arrow.visibility == View.GONE && button.visibility == View.GONE }
+        Thread.sleep(2500)
+        assertFalse("drawing stays in the picture", engine.isOffscreen)
+        val back = grab(engine)
+        val backUi = uiLayer(a)
+        onMain { a.finish() }
+        Thread.sleep(2000)
+        save(withUi(lost, lostUi), "ar3d_12_shaken_out_of_frame")
+        save(withUi(back, backUi), "ar3d_13_back_in_frame")
+        val seen = coverage(empty, drawn)
+        assertTrue("lines drawn ($seen)", seen > 0.01f)
+        val gone = coverage(empty, lost)
+        assertTrue("nothing of it in the picture after the shake ($gone of $seen)", gone < seen * 0.25f)
+        val again = coverage(empty, back)
+        assertTrue("the drawing is back in the picture ($again of $seen)", again > seen * 0.5f)
     }
 }
