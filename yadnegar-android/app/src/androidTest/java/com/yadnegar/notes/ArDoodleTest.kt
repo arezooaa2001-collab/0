@@ -367,6 +367,18 @@ class ArDoodleTest {
         return hit.toFloat() / n
     }
 
+    /** Share of the picture in the neon cyan of a line (the camera picture has none of it). */
+    private fun cyanShare(b: Bitmap): Float {
+        var n = 0
+        var hit = 0
+        for (y in 0 until b.height step 4) for (x in 0 until b.width step 4) {
+            val p = b.getPixel(x, y)
+            if (Color.blue(p) > 190 && Color.green(p) > 160 && Color.red(p) < 140) hit++
+            n++
+        }
+        return hit.toFloat() / n
+    }
+
     private fun waitUntil(what: String, ms: Long = 60_000, ok: () -> Boolean) {
         val end = SystemClock.uptimeMillis() + ms
         while (!ok() && SystemClock.uptimeMillis() < end) Thread.sleep(100)
@@ -657,18 +669,20 @@ class ArDoodleTest {
         assertEquals(View.GONE, arrow.visibility)
         assertEquals(View.GONE, button.visibility)
 
-        // the hand shakes and the phone ends up turned far to the left and down
-        engine.fixedRotation = pose(110f, -35f)
+        // the hand shakes and the phone ends up turned far to the left
+        engine.fixedRotation = pose(110f, -10f)
         waitUntil("drawing noticed out of the picture", 60_000) { engine.isOffscreen }
         waitUntil("arrow and button shown", 20_000) {
             arrow.visibility == View.VISIBLE && button.visibility == View.VISIBLE && button.alpha > 0.95f
         }
-        // turned left: the drawing is off to the right, and up (the phone points down)
-        val dir = Math.toRadians(arrow.rotation.toDouble())
-        assertTrue("arrow points right (${arrow.rotation})", cos(dir) > 0.2)
-        assertTrue("arrow points up (${arrow.rotation})", sin(dir) < 0.0)
+        // turned left: the drawing is off to the right
+        assertTrue("arrow points right (${arrow.rotation})", cos(Math.toRadians(arrow.rotation.toDouble())) > 0.5)
         val lost = grab(engine)
         val lostUi = uiLayer(a)
+        // pointing at the floor: the drawing is up
+        engine.fixedRotation = pose(0f, -75f)
+        waitUntil("arrow points up", 60_000) { sin(Math.toRadians(arrow.rotation.toDouble())) < -0.7 }
+        assertTrue("still out of the picture", engine.isOffscreen)
 
         // one tap brings the whole drawing back in front of the camera
         onMain { button.performClick() }
@@ -682,11 +696,13 @@ class ArDoodleTest {
         Thread.sleep(2000)
         save(withUi(lost, lostUi), "ar3d_12_shaken_out_of_frame")
         save(withUi(back, backUi), "ar3d_13_back_in_frame")
-        val seen = coverage(empty, drawn)
-        assertTrue("lines drawn ($seen)", seen > 0.01f)
-        val gone = coverage(empty, lost)
-        assertTrue("nothing of it in the picture after the shake ($gone of $seen)", gone < seen * 0.25f)
-        val again = coverage(empty, back)
-        assertTrue("the drawing is back in the picture ($again of $seen)", again > seen * 0.5f)
+        // the virtual room's TV on the emulator flickers: count the neon line's own colour instead
+        val seen = cyanShare(drawn)
+        assertTrue("lines drawn ($seen)", seen > 0.002f)
+        val gone = cyanShare(lost)
+        assertTrue("nothing of it in the picture after the shake ($gone of $seen)", gone < seen * 0.1f)
+        val again = cyanShare(back)
+        assertTrue("the drawing is back in the picture ($again of $seen)", again > seen * 0.4f)
+        assertTrue("camera picture behind it", coverage(empty, back) < 0.5f)
     }
 }
