@@ -1,0 +1,123 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.Yadnegar" parent="Theme.Material3.DayNight.NoActionBar">
+        <item name="colorPrimary">@color/brand</item>
+        <item name="colorOnPrimary">@android:color/white</item>
+        <item name="colorPrimaryContainer">@color/primary_container</item>
+        <item name="colorOnPrimaryContainer">@color/on_primary_container</item>
+        <item name="colorSecondary">@color/accent</item>
+        <item name="colorTertiary">@color/accent</item>
+        <item name="android:colorBackground">@color/bg</item>
+        <item name="colorSurface">@color/bg</item>
+        <item name="colorSurfaceContainer">@color/surface</item>
+        <item name="colorSurfaceContainerLow">@color/surface</item>
+        <item name="colorSurfaceContainerHigh">@color/surface</item>
+        <item name="colorOnSurface">@color/on_bg</item>
+        <item name="colorOnSurfaceVariant">@color/on_bg_muted</item>
+        <item name="colorOutline">@color/outline</item>
+        <item name="colorOutlineVariant">@color/outline</item>
+
+        <item name="android:fontFamily">@font/vazirmatn</item>
+        <item name="fontFamily">@font/vazirmatn</item>
+
+        <item name="textAppearanceDisplayLarge">@style/Text.Yadnegar.DisplayLarge</item>
+        <item name="textAppearanceDisplayMedium">@style/Text.Yadnegar.DisplayMedium</item>
+        <item name="textAppearanceDisplaySmall">@style/Text.Yadnegar.DisplaySmall</item>
+        <item name="textAppearanceHeadlineLarge">@style/Text.Yadnegar.HeadlineLarge</item>
+        <item name="textAppearanceHeadlineMedium">@style/Text.Yadnegar.HeadlineMedium</item>
+        <item name="textAppearanceHeadlineSmall">@style/Text.Yadnegar.HeadlineSmall</item>
+        <item name="textAppearanceTitleLarge">@style/Text.Yadnegar.TitleLarge</item>
+        <item name="textAppearanceTitleMedium">@style/Text.Yadnegar.TitleMedium</item>
+        <item name="textAppearanceTitleSmall">@style/Text.Yadnegar.TitleSmall</item>
+        <item name="textAppearanceBodyLarge">@style/Text.Yadnegar.BodyLarge</item>
+        <item name="textAppearanceBodyMedium">@style/Text.Yadnegar.BodyMedium</item>
+        <item name="textAppearanceBodySmall">@style/Text.Yadnegar.BodySmall</item>
+        <item name="textAppearanceLabelLarge">@style/Text.Yadnegar.LabelLarge</item>
+        <item name="textAppearanceLabelMedium">@style/Text.Yadnegar.LabelMedium</item>
+        <item name="textAppearanceLabelSmall">@style/Text.Yadnegar.LabelSmall</item>
+
+        <item name="materialAlertDialogTheme">@style/ThemeOverlay.Yadnegar.Dialog</item>
+        <item name="snackbarTextViewStyle">@style/Widget.Yadnegar.SnackbarText</item>
+    </style>
+
+    <style name="Theme.Yadnegar.Ar" parent="Theme.Yadnegar">
+        <item name="android:windowBackground">@android:color/black</item>
+    </style>
+
+    <style name="ThemeOverlay.Yadnegar.Dialog" parent="ThemeOverlay.Material3.MaterialAlertDialog">
+        <item name="android:fontFamily">@font/vazirmatn</item>
+        <item name="fontFamily">@font/vazirmatn</item>
+        <item name="colorSurfaceContainerHigh">@color/surface</item>
+    </style>
+
+    <style name="Widget.Yadnegar.SnackbarText" parent="Widget.Material3.Snackbar.TextView">
+        <item name="android:fontFamily">@font/vazirmatn</item>
+        <item name="fontFamily">@font/vazirmatn</item>
+    </style>
+
+    <style name="Text.Yadnegar.DisplayLarge" parent="TextAppearance.Material3.DisplayLarge"><item name="android:fontFamily">@font/vazirmatn</item><item name="fontFamily">@font/vazirmatn</item></style>
+    <style name="Text.Yadnegar.DisplayMedium" parent="TextAppearance.Material3.DisplayMedium"><item name="android:fontFamily">@font/vazirmatn</item><item name="fontFamily">@font/vazirmatn</item></style>
+    <style name="Text.Yadnegar.DisplaySmall" parent="TextAppearance.Material3.DisplaySmall"><item name="android:fontFamily">@font/vazirmatn</item><item name="fontFamily">@font/vazirmatn</item></style>
+    <style name="Text.Yadnegar.HeadlineLarge" parent="TextAppearance.Material3.HeadlineLarge"><item name="android:fontFamily">@font/vazirmatn</item><item name="fontFamily">@font/vazirmatn</item></style>
+    <style name="Text.Yadnegar.HeadlineMedium" parent="TextAppearance.Material3.HeadlineMedium"><item name="android:fontFamily">@font/vazirmatn</item><item name="fontFamily">@font/vazirmatn</item></style>
+    <style name="Text.Yadnegar.HeadlineSmall" parent="TextAppearance.Material3.HeadlineSmall"><item name="android:fontFamily">@font/vazirmatn</item><item name="fontFamily">@font/vazirmatn</item></style>
+    <style name="Text.Yadnegar.TitleLarge" parent="TextAppearance.Material3.TitleLarge"><item name="android:fontFamily">@font/vazirmatn</item><item name="fontFamily">@font/vazirmatn</item></style>
+    <style name="Text.Yadnegar.TitleMedium" parent="TextAppearance.Material3.TitleMedium"><item name="android:fontFamily">@font/vazirmatn</item><item name="fontFamily">@font/vazirmatn</item></style>
+    <style name="Text.Yadnegar.TitleSmall" parent="TextAppearance.Material3.TitleSmall"><item name="android:fontFamily">@font/vazirmatn</item><item name="fontFamily">@font/vazirmatn</item></style>
+    <style name="Text.Yadnegar.BodyLarge" parent="TextAppearance.Material3.BodyLarge"><item name="android:fontFamily">@font/vazirmatn</item><item name="fontFamily">@font/vazirmatn</item></style>
+    <style name="Text.Yadnegar.BodyMedium" parent="TextAppearance.Material3.BodyMedium"><item name="android:fontFamily">@font/vazirmatn</item><item name="fontFamily">@font/vazirmatn</item></style>
+    <style name="Text.Yadnegar.BodySmall" parent="TextAppearance.Material3.BodySmall"><item name="android:fontFamily">@font/vazirmatn</item><item name="fontFamily">@font/vazirmatn</item></style>
+    <style name="Text.Yadnegar.LabelLarge" parent="TextAppearance.Material3.LabelLarge"><item name="android:fontFamily">@font/vazirmatn</item><item name="fontFamily">@font/vazirmatn</item></style>
+    <style name="Text.Yadnegar.LabelMedium" parent="TextAppearance.Material3.LabelMedium"><item name="android:fontFamily">@font/vazirmatn</item><item name="fontFamily">@font/vazirmatn</item></style>
+    <style name="Text.Yadnegar.LabelSmall" parent="TextAppearance.Material3.LabelSmall"><item name="android:fontFamily">@font/vazirmatn</item><item name="fontFamily">@font/vazirmatn</item></style>
+
+    <!-- round translucent buttons on the AR camera screen -->
+    <style name="Widget.Yadnegar.ArRound" parent="Widget.Material3.Button.IconButton.Filled">
+        <item name="backgroundTint">@color/ar_panel</item>
+        <item name="iconTint">@android:color/white</item>
+        <item name="iconSize">24dp</item>
+        <item name="android:insetTop">0dp</item>
+        <item name="android:insetBottom">0dp</item>
+        <item name="android:minWidth">48dp</item>
+        <item name="android:minHeight">48dp</item>
+        <item name="android:padding">12dp</item>
+    </style>
+
+    <style name="Widget.Yadnegar.ArCaptureMode" parent="">
+        <item name="android:layout_width">wrap_content</item>
+        <item name="android:layout_height">wrap_content</item>
+        <item name="android:layout_marginStart">3dp</item>
+        <item name="android:layout_marginEnd">3dp</item>
+        <item name="android:background">@drawable/bg_capture_mode</item>
+        <item name="android:paddingStart">16dp</item>
+        <item name="android:paddingEnd">16dp</item>
+        <item name="android:paddingTop">5dp</item>
+        <item name="android:paddingBottom">5dp</item>
+        <item name="android:textColor">@color/ar_capture_mode_text</item>
+        <item name="android:textSize">14sp</item>
+        <item name="android:textStyle">bold</item>
+        <item name="android:clickable">true</item>
+        <item name="android:focusable">true</item>
+    </style>
+
+    <style name="Widget.Yadnegar.ToolToggle" parent="Widget.Material3.Button.OutlinedButton">
+        <item name="android:paddingStart">10dp</item>
+        <item name="android:paddingEnd">12dp</item>
+        <item name="android:minWidth">0dp</item>
+        <item name="iconPadding">4dp</item>
+        <item name="iconSize">18dp</item>
+        <item name="android:textSize">12sp</item>
+    </style>
+
+    <style name="Text.Yadnegar.AppTitle" parent="Text.Yadnegar.HeadlineSmall">
+        <item name="android:textStyle">bold</item>
+        <item name="android:textColor">@color/brand</item>
+    </style>
+
+    <style name="Widget.Yadnegar.ToolButton" parent="Widget.Material3.Button.IconButton">
+        <item name="iconTint">@color/tool_icon_tint</item>
+        <item name="iconSize">24dp</item>
+        <item name="android:insetTop">0dp</item>
+        <item name="android:insetBottom">0dp</item>
+    </style>
+</resources>
