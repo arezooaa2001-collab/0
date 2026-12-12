@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """
 Makes testing/media/hand.mp4: what the virtual phone's camera sees in the hand tests,
-and testing/media/hand.png: the same hand held still in the middle (for a slow emulator, where
-finding the hand in one picture can take longer than the hand stays in one place).
+and testing/media/hand.png: the same hand, held still, small, several times across the picture (for
+a slow emulator, where finding a hand in one picture takes longer than the hand stays in one place;
+the emulator's camera shows only part of the picture, so wherever that part is, whole hands are in it).
 
 A real open hand (a photo from Google MediaPipe's own test pictures, Apache 2.0, downloaded once)
 is cut out of its white background and moved over a rug-like pattern: it comes up from the bottom
@@ -101,10 +102,22 @@ def frame(hand: Image.Image, back: Image.Image, t: float) -> Image.Image:
     return f
 
 
+def still(hand: Image.Image, back: Image.Image) -> Image.Image:
+    """Small still hands in two rows of three, a little different in size."""
+    f = back.copy()
+    for row, cy in enumerate((0.45, 0.8)):
+        for col, cx in enumerate((0.2, 0.5, 0.8)):
+            hw = int(W * (0.17 + 0.02 * ((row + col) % 2)))
+            hh = int(hand.height * hw / hand.width)
+            h = hand.resize((hw, hh), Image.LANCZOS)
+            f.paste(h, (int(W * cx - hw / 2), int(H * cy - hh * 0.32)), h)
+    return f
+
+
 def main() -> None:
     hand = cut_hand(photo())
     back = rug()
-    frame(hand, back, 0.5).save(os.path.join(MEDIA, "hand.png"))
+    still(hand, back).save(os.path.join(MEDIA, "hand.png"))
     frames = os.path.join(MEDIA, "frames")
     os.makedirs(frames, exist_ok=True)
     n = FPS * SECONDS
