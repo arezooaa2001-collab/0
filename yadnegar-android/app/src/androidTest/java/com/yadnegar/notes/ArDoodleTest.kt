@@ -837,7 +837,8 @@ class ArDoodleTest {
         Thread.sleep(2500)
         val behind = grab(engine)
         val behindPalm = engine.palmDepths.firstOrNull() ?: -1f
-        engine.testHands = hand(0.88f, HandShapes.cupped(), -0.035f)
+        // (low enough that the bent fingertips, the part in front of the line, are on it, not above it)
+        engine.testHands = hand(0.88f, HandShapes.cupped(), -0.055f)
         Thread.sleep(4000)
         val held = grab(engine)
         val heldPalm = engine.palmDepths.firstOrNull() ?: -1f

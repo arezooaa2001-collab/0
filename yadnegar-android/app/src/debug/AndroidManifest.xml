@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Debug builds only (the test environment): the AR screen can be opened straight from a computer
+     with adb shell am start (see testing/README-fa.md). -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+    <application>
+        <activity
+            android:name=".ar.ArActivity"
+            android:exported="true"
+            tools:replace="android:exported" />
+    </application>
+</manifest>
