@@ -339,7 +339,12 @@ class ArActivity : BaseActivity() {
         e.size = size
         e.fill = fill
         e.zoom = zoom
-        if (e is GlDoodleEngine) e.handsOn = handsOn
+        if (e is GlDoodleEngine) {
+            e.handsOn = handsOn
+            // test environment, debug builds only: the invisible hand painted see-through, to look at its fit
+            val debuggable = applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0
+            if (debuggable && intent.getBooleanExtra(EXTRA_SHOW_HANDS, false)) e.showHands = true
+        }
         e.onHint = { res ->
             hintRes = res
             if (!showingTip) b.hint.setText(res)
@@ -925,6 +930,8 @@ class ArActivity : BaseActivity() {
 
     companion object {
         const val EXTRA_NOTE_ID = "note_id"
+        /** Debug builds only (testing/): paint the hand finder's hands see-through. */
+        const val EXTRA_SHOW_HANDS = "show_hands"
         private const val PREFS = "ar"
         private const val PREF_HANDS = "hands"
         val BACK_ZOOMS = floatArrayOf(1f, 2f, 3f, 5f)
