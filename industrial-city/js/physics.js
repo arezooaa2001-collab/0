@@ -98,6 +98,7 @@ function pushOut(body, list, skipTag) {
       if (d < m && d > 1e-6) {
         const nx = dx / d, nz = dz / d, push = m - d;
         p.x += nx * push; p.z += nz * push;
+        if (body.wallSense && c.y1 > p.y + 1.2 && c.r > 0.7) body.wallHit = { nx, nz, c };
         const vn = v.x * nx + v.z * nz; if (vn < 0) { v.x -= vn * nx; v.z -= vn * nz; }
       }
     } else {
@@ -116,6 +117,7 @@ function pushOut(body, list, skipTag) {
       // back to world
       const wx = nx * c.c + nz * c.s, wz = -nx * c.s + nz * c.c;
       p.x += wx * push; p.z += wz * push;
+      if (body.wallSense && c.y1 > p.y + 1.2 && (c.hx > 0.6 || c.hz > 0.6)) body.wallHit = { nx: wx, nz: wz, c };
       const vn = v.x * wx + v.z * wz; if (vn < 0) { v.x -= vn * wx; v.z -= vn * wz; }
     }
   }

@@ -52,8 +52,13 @@ export const UI = {
     document.querySelectorAll('.modal').forEach((m) => m.addEventListener('pointerdown', (e) => { if (e.target === m) this.close(m.id); }));
     document.querySelectorAll('#shop .tabs button').forEach((b) => b.addEventListener('click', () => {
       document.querySelectorAll('#shop .tabs button').forEach((x) => x.classList.toggle('on', x === b));
+      this.shopTab = b.dataset.tab;
       $('shopTools').classList.toggle('hidden', b.dataset.tab !== 'tools');
       $('shopLook').classList.toggle('hidden', b.dataset.tab !== 'look');
+      $('shopGarage').classList.toggle('hidden', b.dataset.tab !== 'garage');
+      $('shopStyle').classList.toggle('hidden', b.dataset.tab !== 'style');
+      if (b.dataset.tab === 'garage' && G.game.garage) G.game.garage.render($('shopGarage'));
+      if (b.dataset.tab === 'style' && G.game.wardrobe) G.game.wardrobe.render($('shopStyle'));
       Audio.play('click');
     }));
     // settings
@@ -144,16 +149,24 @@ export const UI = {
   // driving controls in place of the walking ones
   driveHud(on, kind) {
     const h = this.el.hud;
-    const heli = !!on && kind === 'heli';
-    h.classList.toggle('drive', !!on); h.classList.toggle('fork', !!on && kind === 'fork'); h.classList.toggle('heli', heli);
+    const heli = !!on && kind === 'heli', bike = !!on && kind === 'bike';
+    h.classList.toggle('drive', !!on); h.classList.toggle('fork', !!on && kind === 'fork'); h.classList.toggle('heli', heli); h.classList.toggle('bike', bike);
     const lbl = (id, t) => { const e = $(id).querySelector('span'); if (e) e.textContent = t; };
-    lbl('dUp', heli ? 'بالا' : 'چنگال بالا'); lbl('dDown', heli ? 'پایین' : 'چنگال پایین');
+    lbl('dUp', heli ? 'بالا' : bike ? 'تک‌چرخ' : 'چنگال بالا'); lbl('dDown', heli ? 'پایین' : 'چنگال پایین');
     lbl('dHorn', heli ? 'نورافکن' : 'بوق'); lbl('dBrake', heli ? 'توقف' : 'ترمز');
     $('flyHud').classList.toggle('hidden', !heli);
     const k = $('keys');
     if (heli) k.innerHTML = 'جلو / عقب <kbd>W</kbd>/<kbd>S</kbd> · چرخش <kbd>A</kbd>/<kbd>D</kbd> · بالا <kbd>Space</kbd> · پایین <kbd>Shift</kbd> · توقف در هوا <kbd>Q</kbd> · نورافکن <kbd>H</kbd> · فرود و پیاده شدن <kbd>E</kbd>';
-    else if (on) k.innerHTML = 'گاز / دنده عقب <kbd>W</kbd>/<kbd>S</kbd> · فرمان <kbd>A</kbd>/<kbd>D</kbd> · ترمز <kbd>Space</kbd> · بوق <kbd>H</kbd>' + (kind === 'fork' ? ' · چنگال <kbd>R</kbd>/<kbd>F</kbd>' : '') + ' · پیاده شدن <kbd>E</kbd>';
+    else if (on) k.innerHTML = 'گاز / دنده عقب <kbd>W</kbd>/<kbd>S</kbd> · فرمان <kbd>A</kbd>/<kbd>D</kbd> · ترمز <kbd>Space</kbd> · بوق <kbd>H</kbd>' + (kind === 'fork' ? ' · چنگال <kbd>R</kbd>/<kbd>F</kbd>' : ' · نیترو <kbd>N</kbd> · دریفت: ترمز + فرمان در سرعت') + (bike ? ' · تک‌چرخ <kbd>R</kbd>' : '') + ' · پیاده شدن <kbd>E</kbd>';
     else k.innerHTML = this.el.keysHtml;
+  },
+  // the drone: the forklift's up / down buttons climb and sink, the stick flies it
+  droneHud(on) {
+    const lbl = (id, t) => { const e = $(id).querySelector('span'); if (e) e.textContent = t; };
+    if (on) { lbl('dUp', 'بالا'); lbl('dDown', 'پایین'); }
+    const k = $('keys');
+    if (on) k.innerHTML = 'پرواز پهپاد <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> · بالا <kbd>Space</kbd> · پایین <kbd>Shift</kbd> · برگشت پهپاد <kbd>J</kbd> یا <kbd>E</kbd>';
+    else if (!this.el.hud.classList.contains('drive')) k.innerHTML = this.el.keysHtml;
   },
   // altitude, speed and rotor speed while flying
   flyHud(V) {
@@ -352,6 +365,8 @@ export const UI = {
   },
   // ------------------------------------------------------------ shop
   renderShop() {
+    if (this.shopTab === 'garage' && G.game.garage) G.game.garage.render($('shopGarage'));
+    if (this.shopTab === 'style' && G.game.wardrobe) G.game.wardrobe.render($('shopStyle'));
     const box = $('shopTools'); box.textContent = '';
     for (const t of TOOLS) {
       const lv = G.save.tools[t.id] || 0, max = t.prices.length, price = t.prices[lv];

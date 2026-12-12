@@ -655,6 +655,42 @@ export class Humanoid {
       this.mix('uArmL', -0.3, 0, 1.25 + b, w); this.mix('uArmR', -0.3, 0, -1.25 + b, w);
       this.mix('fArmL', -0.35, 0, 0, w); this.mix('fArmR', -0.35, 0, 0, w);
       this.crouch(0.16, w); py = lerp(py, this.cpy, w);
+    } else if (kind === 'spin') {
+      // an air spin: arms thrown wide, knees tucked
+      this.mix('uArmL', -0.2, 0, 1.45, w); this.mix('uArmR', -0.2, 0, -1.45, w);
+      this.mix('fArmL', -0.2, 0, 0, w); this.mix('fArmR', -0.2, 0, 0, w);
+      this.mix('thighL', -0.75, 0, 0.08, w); this.mix('thighR', -0.6, 0, -0.08, w);
+      this.mix('shinL', 1.2, 0, 0, w); this.mix('shinR', 1.0, 0, 0, w);
+      this.mix('spine', 0.1, 0, 0, w); this.mix('neck', -0.15, 0, 0, w);
+    } else if (kind === 'slide') {
+      // a power slide: leaning back, the front leg out straight, one hand down
+      this.crouch(0.5, w); py = lerp(py, this.cpy, w);
+      this.mix('hips', -0.55, 0.25, 0, w); this.mix('spine', -0.15, -0.2, 0, w); this.mix('neck', 0.45, 0.15, 0, w);
+      this.mix('thighL', -1.25, 0, 0.05, w); this.mix('shinL', 0.15, 0, 0, w);
+      this.mix('thighR', -0.35, 0, -0.1, w); this.mix('shinR', 1.65, 0, 0, w);
+      this.mix('uArmL', 0.5, 0, 0.55, w); this.mix('fArmL', -0.2, 0, 0, w);
+      this.mix('uArmR', -1.3, 0, -0.45, w); this.mix('fArmR', -0.6, 0, 0, w);
+    } else if (kind === 'dash') {
+      // a dash: flat out forward like a superhero, arms swept back
+      this.mix('spine', 0.75, 0, 0, w); this.mix('chest', 0.2, 0, 0, w); this.mix('neck', -0.6, 0, 0, w);
+      this.mix('uArmL', 1.0, 0, 0.35, w); this.mix('uArmR', 1.0, 0, -0.35, w);
+      this.mix('fArmL', -0.1, 0, 0, w); this.mix('fArmR', -0.1, 0, 0, w);
+      this.mix('thighL', 0.5, 0, 0, w); this.mix('thighR', 0.25, 0, 0, w);
+      this.mix('shinL', 0.6, 0, 0, w); this.mix('shinR', 0.5, 0, 0, w);
+    } else if (kind === 'kick') {
+      // a football kick: the right leg swung through, arms out for balance
+      this.mix('thighR', -1.35, 0, -0.05, w); this.mix('shinR', 0.15, 0, 0, w);
+      this.mix('thighL', 0.15, 0, 0.05, w); this.mix('shinL', 0.35, 0, 0, w);
+      this.mix('spine', -0.2, 0.25, 0, w);
+      this.mix('uArmL', -0.4, 0, 1.0, w); this.mix('uArmR', 0.3, 0, -0.7, w);
+    } else if (kind === 'flail') {
+      // caught by a whirlwind or a beam: arms and legs going everywhere
+      const a = Math.sin(t * 11), b = Math.cos(t * 9);
+      this.mix('uArmL', -2.2 + a, 0, 0.9 + b * 0.4, w); this.mix('uArmR', -2.2 - a, 0, -0.9 + b * 0.4, w);
+      this.mix('fArmL', -0.6, 0, 0, w); this.mix('fArmR', -0.6, 0, 0, w);
+      this.mix('thighL', -0.6 + a * 0.5, 0, 0.2, w); this.mix('thighR', -0.6 - a * 0.5, 0, -0.2, w);
+      this.mix('shinL', 0.8, 0, 0, w); this.mix('shinR', 0.8, 0, 0, w);
+      this.mix('neck', 0.2 * b, 0.3 * a, 0, w);
     }
     return py;
   }

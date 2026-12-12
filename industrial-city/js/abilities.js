@@ -4,6 +4,7 @@ import { emit, FX } from './particles.js';
 import { M, paint } from './materials.js';
 import { GEO } from './build.js';
 import { terrainAt } from './terrain.js';
+import { ceilingAbove } from './physics.js';
 
 // ---------------------------------------------------------------------------------------------
 // Player abilities bought in the tool shop: a glider, a grappling hook, double-jump boots, a
@@ -19,6 +20,9 @@ export const ABIL_TOOLS = [
   { id: 'magnet', icon: 'i-magnet', name: 'آهنربای سکه', desc: 'سکه‌ها و کلاه‌های طلایی از دور به سمتت کشیده می‌شوند.', prices: [450] },
   { id: 'radar', icon: 'i-radar', name: 'رادار گنج', desc: 'نزدیک‌ترین کلاه طلایی یا صندوق گنج منطقه را با فلش و فاصله نشان می‌دهد و نزدیکش بوق می‌زند.', prices: [650] },
   { id: 'binoc', icon: 'i-binoc', name: 'دوربین شکاری', desc: 'با دکمهٔ دوربین (Y) دور را بزرگ ببین: گنج‌ها و جاهای دیدنی را پیدا کن.', prices: [250] },
+  { id: 'dash', icon: 'i-dash', name: 'کفش داش', desc: 'دکمهٔ داش (K): در هوا مثل برق به جلو شلیک شو؛ روی زمین در حال دویدن سُر بخور و از زیر موانع رد شو. سطح ۲: دو داش در هر پرش.', prices: [800, 1600] },
+  { id: 'wallrun', icon: 'i-wall', name: 'کفش پارکور (دیوارروی)', desc: 'با سرعت و کمی مورب به دیوار بلند بپر تا روی دیوار بدوی! روی دیوار دکمهٔ پرش را بزن تا از دیوار بپری؛ بعد از هر پرش از دیوار پرش دوبل و داش دوباره پر می‌شوند.', prices: [1100] },
+  { id: 'drone', icon: 'i-drone', name: 'پهپاد کنترلی', desc: 'پهپاد را پرواز بده (J): از بالا منطقه را ببین و سکه‌ها و کلاه‌های طلایی را با پهپاد جمع کن. سطح ۲: باتری دو برابر و سرعت بیشتر.', prices: [1500, 2600] },
 ];
 // the buttons of the ability bar, in order
 const BAR = [
@@ -27,6 +31,8 @@ const BAR = [
   { id: 'hover', key: 'V', emoji: '🛹', fa: 'هاوربرد' },
   { id: 'slowmo', key: 'Z', emoji: '⏱️', fa: 'آهسته' },
   { id: 'binoc', key: 'Y', emoji: '🔭', fa: 'دوربین' },
+  { id: 'dash', key: 'K', emoji: '💨', fa: 'داش' },
+  { id: 'drone', key: 'J', emoji: '🛸', fa: 'پهپاد' },
 ];
 const $ = (id) => document.getElementById(id);
 const has = (id) => (G.save.tools[id] || 0) > 0;
@@ -34,12 +40,16 @@ const ach = (id) => G.game && G.game.achieve && G.game.achieve(id);
 const stat = (k, n = 1) => { const s = G.save.stats; s[k] = (s[k] || 0) + n; };
 const bump = (k, n = 1) => G.game && G.game.prog && G.game.prog.bump(k, n);
 const ui = () => G.ui;
+const trick = (id, pts, label) => G.game && G.game.tricks && G.game.tricks.add(id, pts, label);
+const holdT = (id, dt) => G.game && G.game.tricks && G.game.tricks.hold(id, dt);
+const TAU = PI * 2;
 const _v = new THREE.Vector3(), _w = new THREE.Vector3();
 
 export class Abilities {
   constructor(scene, game) {
     this.game = game; this.scene = scene;
-    this.cd = { grapple: 0, slowmo: 0 };
+    this.cd = { grapple: 0, slowmo: 0, dash: 0 };
+    this.dir = { dx: 0, dz: 1, mag: 0 };
     this.slowT = 0; this.zoom = false; this.radarT = 0; this.beepT = 0;
     // the hoverboard: a glowing deck under the feet
     const bg = this.board = new THREE.Group();
@@ -94,6 +104,8 @@ export class Abilities {
     if (id === 'grapple') return this.fire(p);
     if (id === 'hover') return this.toggleHover(p);
     if (id === 'slowmo') return this.slowmo();
+    if (id === 'dash') return this.dash(p);
+    if (id === 'drone') return this.game.drone && this.game.drone.toggle();
     if (id === 'binoc') { this.zoom = !this.zoom; Audio.play('click'); if (this.zoom) { ach('binoc'); ui().toast('دوربین شکاری: دور را بزرگ می‌بینی. دوباره بزن تا ببندی.', '', null, 2200); } return; }
   }
   // ---------------------------------------------------------------- glider
@@ -112,14 +124,14 @@ export class Abilities {
     p.vel.y = Math.max(p.vel.y, 0) * 0.2 + 8.6 * p.mods().spring; p.grounded = false;
     Audio.play('boing');
     for (let i = 0; i < 14; i++) { const a = (i / 14) * PI * 2; FX.add.spawn(p.pos.x, p.pos.y + 0.1, p.pos.z, Math.cos(a) * 4, 0.3, Math.sin(a) * 4, 0.35, 0.35, 0.05, 0.6, 0.9, 1, 0.9, 2, 0); }
-    stat('djumps'); bump('djump'); if ((G.save.stats.djumps || 0) >= 1) ach('djump');
+    stat('djumps'); bump('djump'); if ((G.save.stats.djumps || 0) >= 1) ach('djump'); trick('djump');
     return true;
   }
   // ---------------------------------------------------------------- ground pound (the flip button in the air)
   pound(p) {
-    if (p.grounded || p.drive || p.perch || p.glide || p.grap || p.pound || p.airTime < 0.12) return false;
+    if (p.grounded || p.drive || p.perch || p.glide || p.grap || p.pound || p.wallrun || p.airTime < 0.12) return false;
     if (p.pos.y - Math.max(0, p.groundY || 0) < 1.2 && p.vel.y < 0) return false;
-    p.pound = { t: 0, y0: p.pos.y }; p.action = null; p.jet.on = 0;
+    p.pound = { t: 0, y0: p.pos.y }; p.action = null; p.jet.on = 0; p.spin = null; p.dash = null;
     p.vel.set(0, 3, 0); Audio.play('whoosh');
     return true;
   }
@@ -133,7 +145,8 @@ export class Abilities {
     const K = G.zone;
     for (const A of (K && K.herds) || []) A.scare && A.scare(p.pos.x, p.pos.z, 9 + h * 6);
     if (K && K.coinPull) K.coinPull(p.pos.x, p.pos.z, 4 + h * 3);
-    stat('pounds'); bump('pound'); ach('pound');
+    stat('pounds'); bump('pound'); ach('pound'); trick('pound', Math.round(60 + h * 120));
+    if (G.game && G.game.props) G.game.props.blast(p.pos.x, p.pos.y, p.pos.z, 5 + h * 4, 8 + h * 6);
     p.pound = null;
   }
   // ---------------------------------------------------------------- grappling hook
@@ -145,7 +158,7 @@ export class Abilities {
     if (!t) { ui().toast('لبهٔ بلندی پیدا نشد. دوربین را به سمت بام، سکو یا مخزنی در ۴۰ متری بگیر.', '', null, 2600); Audio.play('deny'); return; }
     p.grap = { x: t.x, y: t.y, z: t.z, t: 0, shot: 0 }; p.glide = false; p.action = null; p.work = null; p.emote = null;
     this.cd.grapple = 1.2; Audio.play('whoosh'); Audio.play('ratchet');
-    stat('grapples'); bump('grapple'); ach('grapple');
+    stat('grapples'); bump('grapple'); ach('grapple'); trick('grapple');
   }
   // the best ledge in front of the camera: the top of a collider, 1.5..40 m away and above the feet
   aim(p) {
@@ -206,6 +219,7 @@ export class Abilities {
         Gl.vy = damp(Gl.vy, -2.2, 2.4, dt);
         p.vel.x = Gl.vx; p.vel.z = Gl.vz; p.vel.y = Gl.vy + GRAVITY_COMP * g * dt;
         if (Gl.t > 3 && !Gl.long) { Gl.long = true; ach('glide'); stat('glides'); bump('glide'); }
+        holdT('glide', dt);
         if (G.quality !== 'low' && Math.random() < 0.5) { this.wing.getWorldPosition(_w); emit.trail(_w.x - sz * 2.2, _w.y, _w.z + sx * 2.2, 1, 1, 1); emit.trail(_w.x + sz * 2.2, _w.y, _w.z - sx * 2.2, 1, 1, 1); }
       }
     }
@@ -228,8 +242,126 @@ export class Abilities {
       p.pound.t += dt;
       if (p.pound.t > 0.12) { p.vel.x = 0; p.vel.z = 0; p.vel.y = Math.min(p.vel.y, -30); }
     }
+    this.dir.dx = dx; this.dir.dz = dz; this.dir.mag = mag;
+    if (p.grounded) { p.airD = 0; p.spinUsed = false; p.wallN = 0; }
+    this.movePhys(p, dt, g);
+    // caught by a tornado or the UFO's beam: the world event moves the body
+    if (p.fling && G.game && G.game.wild) G.game.wild.force(p, dt);
     // hoverboard: glides over the bumps, sparks and a hum under the deck
     if (p.hover && p.grounded && Math.hypot(p.vel.x, p.vel.z) > 3 && G.quality !== 'low' && Math.random() < 0.4) FX.add.spawn(p.pos.x + (Math.random() - 0.5) * 0.4, p.pos.y + 0.1, p.pos.z + (Math.random() - 0.5) * 0.4, -p.vel.x * 0.15, 0.4, -p.vel.z * 0.15, 0.4, 0.25, 0.05, 0.3, 0.9, 1, 0.8, 0.5, 0);
+  }
+  // ---------------------------------------------------------------- air spin (the back-flip button in the air)
+  spin(p) {
+    if (p.grounded || p.drive || p.perch || p.glide || p.grap || p.pound || p.wallrun || p.action || p.airTime < 0.06) return false;
+    const S = p.spin;
+    if (S) { if (S.n < 3 && S.a > (S.n - 0.7) * TAU) { S.n++; Audio.play('whoosh', 0.5); } return true; }
+    if (p.spinUsed) return false;
+    p.spinUsed = true;
+    p.spin = { a: 0, n: 1, dir: p.turnRate > 0.3 ? 1 : p.turnRate < -0.3 ? -1 : Math.random() < 0.5 ? 1 : -1 };
+    if (p.vel.y < 3.5) p.vel.y = 3.5;
+    Audio.play('whoosh', 0.6); p.emote = null;
+    return true;
+  }
+  // ---------------------------------------------------------------- dash (air) and power slide (ground)
+  dash(p) {
+    const lv = G.save.tools.dash || 0;
+    if (!lv || this.cd.dash > 0) return;
+    if (p.drive || p.perch || p.seated || p.seq || p.work || p.grap || p.pound) { Audio.play('deny'); return; }
+    if (p.carry.n > 0) { ui().toast('با بار در دست نمی‌شود داش زد.', '', null, 2000); Audio.play('deny'); return; }
+    const d = this.dir, ux = d.mag > 0.2 ? d.dx : Math.sin(p.facing), uz = d.mag > 0.2 ? d.dz : Math.cos(p.facing);
+    p.glide = false; p.action = null; p.emote = null; p.spin = null;
+    if (p.grounded) {
+      if (Math.hypot(p.vel.x, p.vel.z) > 4.2) { p.slide = { t: 0, ux, uz }; p.h = 0.95; this.cd.dash = 0.7; trick('slide'); emit.dust(p.pos.x, p.pos.y, p.pos.z, 8, 1); }
+      else { p.dash = { t: 0, ux, uz, dur: 0.17, sp: 15, ground: true }; this.cd.dash = 0.45; trick('gdash'); }
+    } else {
+      if ((p.airD || 0) >= lv) { Audio.play('deny'); return; }
+      p.airD = (p.airD || 0) + 1; p.wallrun = null;
+      p.dash = { t: 0, ux, uz, dur: 0.25, sp: 21 }; this.cd.dash = 0.28; trick('dash');
+    }
+    p.facing = Math.atan2(ux, uz); Audio.play('whoosh'); Audio.play('tele', 0.35);
+    stat('dashes'); ach('dash'); bump('dash');
+  }
+  // ---------------------------------------------------------------- wall jump (jump on a wall, or just after touching one)
+  wallJump(p) {
+    if (!has('wallrun') || p.grounded || p.drive || p.perch || p.carry.n > 0 || p.pound) return false;
+    const R = p.wallrun, L = p.lastWall;
+    let nx, nz, tx = 0, tz = 0;
+    if (R) { nx = R.nx; nz = R.nz; tx = R.tx; tz = R.tz; }
+    else if (L && G.t - L.t < 0.22) { nx = L.nx; nz = L.nz; }
+    else return false;
+    p.wallrun = null; p.wallEnd = G.t; p.lastWall = null; p.glide = false; p.spin = null; p.dash = null;
+    p.vel.set(nx * 8.5 + tx * 6, 10.2 * p.mods().spring, nz * 8.5 + tz * 6);
+    p.facing = Math.atan2(p.vel.x, p.vel.z); p.grounded = false;
+    p.airJ = 0; p.airD = 0; p.spinUsed = false;
+    Audio.play('jump'); Audio.play('whoosh', 0.5);
+    emit.dust(p.pos.x - nx * 0.3, p.pos.y + 0.6, p.pos.z - nz * 0.3, 8, 0.8);
+    stat('walljumps'); bump('walljump'); ach('walljump'); trick('walljump');
+    return true;
+  }
+  // the parkour moves inside the physics step
+  movePhys(p, dt, g) {
+    // spin: the turn runs on its own; landing early is a fall
+    if (p.spin) {
+      const S = p.spin; S.a += dt * 15;
+      if (S.a >= S.n * TAU) { trick(['spin', 'spin2', 'spin3'][S.n - 1]); stat('spins'); bump('spin'); if (S.n >= 2) ach('spin720'); p.spin = null; }
+      else if (p.drive || p.perch || p.glide || p.grap) p.spin = null;
+    }
+    // dash: a straight burst, gravity held off in the air
+    if (p.dash) {
+      const D = p.dash; D.t += dt;
+      if (D.t >= D.dur || p.drive || p.perch || p.grap) { p.dash = null; p.vel.x *= 0.5; p.vel.z *= 0.5; if (!p.grounded) p.vel.y = Math.max(p.vel.y, 1); }
+      else {
+        p.vel.x = D.ux * D.sp; p.vel.z = D.uz * D.sp;
+        p.vel.y = D.ground ? Math.min(p.vel.y, 0) : 0.4 + GRAVITY_COMP * g * dt;
+        this.ghost(p, 0.55, 0.85, 1);
+      }
+    }
+    // power slide: low, fast, slowing down; stays low under a low ceiling
+    if (p.slide) {
+      const S = p.slide; S.t += dt;
+      const low = ceilingAbove(p.pos.x, p.pos.y + 0.5, p.pos.z) < p.pos.y + 1.85;
+      if ((S.t > 0.8 && !low) || S.t > 3 || p.drive || p.perch || !has('dash')) { p.slide = null; p.h = 1.8; }
+      else {
+        const sp = Math.max(low ? 4.5 : 3, 13 * (1 - S.t / 0.95));
+        if (p.grounded) { p.vel.x = S.ux * sp; p.vel.z = S.uz * sp; }
+        if (p.grounded && Math.random() < 0.6) emit.dust(p.pos.x, p.pos.y, p.pos.z, 1, 0.7);
+      }
+    }
+    // wall run: touched a tall wall while moving along it
+    const W = p.wallHit; p.wallHit = null;
+    p.wallSense = has('wallrun') && !p.grounded && !p.drive && !p.perch;
+    if (W) p.lastWall = { nx: W.nx, nz: W.nz, c: W.c, t: G.t };
+    if (p.wallrun) {
+      const R = p.wallrun; R.t += dt;
+      if (W && (W.c === R.c || W.nx * R.nx + W.nz * R.nz > 0.9)) R.miss = 0; else R.miss += dt;
+      if (p.grounded || R.t > 1.6 || R.miss > 0.14 || p.drive || p.perch || p.glide || p.grap || p.pound || p.dash) { this.endWall(p); }
+      else if (R.c.y1 < p.pos.y + 0.45 && R.c.y1 - R.c.y0 < 40) {
+        // the top of the wall: up and over onto it
+        p.vel.set(-R.nx * 3.5 + R.tx * 3, 7.5, -R.nz * 3.5 + R.tz * 3); trick('vault'); this.endWall(p);
+      } else {
+        const sp = Math.max(R.sp, 8.5);
+        p.vel.x = R.tx * sp - R.nx * 1.6; p.vel.z = R.tz * sp - R.nz * 1.6;
+        p.vel.y = R.vy0 - R.t * 7.5 + GRAVITY_COMP * g * dt;
+        p.facing = Math.atan2(R.tx, R.tz);
+        holdT('wallhold', dt);
+        if (Math.random() < 0.5) { p.hum.B.footL.getWorldPosition(_w); emit.dust(_w.x, _w.y, _w.z, 1, 0.4); }
+      }
+    } else if (W && p.wallSense && !p.glide && !p.grap && !p.pound && !p.dash && !p.action && p.carry.n === 0) {
+      const vn = p.vel.x * W.nx + p.vel.z * W.nz, vx = p.vel.x - vn * W.nx, vz = p.vel.z - vn * W.nz, ts = Math.hypot(vx, vz);
+      if (ts > 3.2 && p.vel.y > -7 && p.airTime > 0.05 && (p.wallN || 0) < 4 && G.t - (p.wallEnd || -9) > 0.25 && W.c.y1 > p.pos.y + 1.5) {
+        p.wallN = (p.wallN || 0) + 1; p.spin = null;
+        p.wallrun = { nx: W.nx, nz: W.nz, tx: vx / ts, tz: vz / ts, sp: ts, c: W.c, t: 0, miss: 0, vy0: Math.max(p.vel.y, 4.5) };
+        Audio.play('land', 0.4); trick('wallrun'); stat('wallruns'); bump('wallrun'); ach('wallrun');
+      }
+    }
+  }
+  endWall(p) { p.wallrun = null; p.wallEnd = G.t; }
+  lowCeil(p) { return ceilingAbove(p.pos.x, p.pos.y + 0.5, p.pos.z) < p.pos.y + 1.85; }
+  // a ghost trail along the body (dash, the speed boots)
+  ghost(p, r, g, b) {
+    if (G.quality === 'low' && Math.random() < 0.5) return;
+    const B = p.hum.B;
+    for (const k of ['head', 'chest', 'hips', 'handL', 'handR', 'footL', 'footR']) { B[k].getWorldPosition(_w); FX.add.spawn(_w.x, _w.y, _w.z, 0, 0, 0, 0.32, k === 'chest' || k === 'hips' ? 0.42 : 0.28, 0.05, r, g, b, 0.55, 0, 0); }
   }
   // ---------------------------------------------------------------- per frame (after the player moved)
   update(dt, rdt, p, camYaw) {
@@ -239,6 +371,20 @@ export class Abilities {
     if (p.hover && (p.drive || p.perch || p.seated || p.seq || !has('hover'))) p.hover = false;
     if (p.pound && p.grounded) this.shockwave(p);
     if (p.pound && (p.drive || p.perch)) p.pound = null;
+    // landing in the middle of a spin: done if nearly round, a fall if not
+    if (p.spin && p.grounded) {
+      const S = p.spin, left = S.n * TAU - S.a;
+      if (left < 1.1) { trick(['spin', 'spin2', 'spin3'][S.n - 1]); stat('spins'); bump('spin'); }
+      else { G.game && G.game.tricks && G.game.tricks.bail('افتادی!'); p.landed = 1; this.game.shake(0.3); }
+      p.spin = null;
+    }
+    if (p.wallrun && p.grounded) this.endWall(p);
+    if (!p.drive && !p.perch && !p.seated && !p.seq) {
+      if (p.spin) p.root.rotation.y = p.facing + p.spin.a * p.spin.dir;
+      let roll = 0;
+      if (p.wallrun) { const R = p.wallrun, side = -Math.cos(p.facing) * R.nx + Math.sin(p.facing) * R.nz; roll = side > 0 ? 0.45 : -0.45; }
+      p.roll = damp(p.roll || 0, roll, 10, rdt); p.root.rotation.z = Math.abs(p.roll) < 0.002 ? 0 : p.roll;
+    }
     // the board under the feet
     const B = this.board;
     B.visible = !!p.hover && !p.drive && !p.seated && !p.seq;
@@ -289,7 +435,7 @@ export class Abilities {
   // the camera's field of view for the binoculars
   fov(base) { return this.zoom ? 18 : base; }
   reset(p) {
-    if (p) { p.glide = false; p.grap = null; p.pound = null; }
+    if (p) { p.glide = false; p.grap = null; p.pound = null; p.spin = null; p.dash = null; p.slide = null; p.wallrun = null; p.h = 1.8; p.roll = 0; p.root.rotation.z = 0; }
     this.zoom = false; this.slowT = 0; document.body.classList.remove('slowmo');
   }
 }

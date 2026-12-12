@@ -30,6 +30,15 @@ const POOL = [
   { k: 'ride', keys: ['ferris', 'slide', 'balloon', 'cable', 'rocket', 'carousel'], n: 2, r: 300, t: 'سوار وسیلهٔ تفریحی شو (چرخ و فلک، سرسره، بالن...)', ic: '🎡' },
   { k: 'chest', n: 1, r: 500, t: 'یک صندوق گنج باز کن', ic: '🧰' },
   { k: 'drive', n: 600, r: 220, t: 'رانندگی کن (متر)', ic: '🚗' },
+  { k: 'combo', n: 5, r: 220, t: 'کامبو بزن (چند حرکت پشت سر هم و فرود)', ic: '🔥' },
+  { k: 'bigcombo', n: 1, r: 450, t: 'یک کامبوی ۲۰۰۰ امتیازی بزن', ic: '🏆' },
+  { k: 'spin', n: 8, r: 180, t: 'چرخش هوایی بزن (در هوا دکمهٔ پشتک)', ic: '🌀' },
+  { k: 'smash', n: 15, r: 200, t: 'با ماشین یا موتور مخروط و بشکه و جعبه را بزن و پخش کن', ic: '🚧' },
+  { k: 'goal', n: 2, r: 300, t: 'در زمین فوتبال گل بزن', ic: '⚽' },
+  { k: 'kick', n: 10, r: 150, t: 'به توپ فوتبال ضربه بزن', ic: '🦶' },
+  { k: 'wallrun', n: 4, r: 260, t: 'روی دیوار بدو (کفش پارکور)', ic: '🧱' },
+  { k: 'dash', n: 10, r: 200, t: 'داش بزن (کفش داش)', ic: '💨' },
+  { k: 'drone', n: 1, r: 220, t: 'پهپاد را پرواز بده', ic: '🛸' },
 ];
 const $ = (id) => document.getElementById(id);
 const today = () => { const d = new Date(); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); };
@@ -59,6 +68,7 @@ export class Progress {
     this.badge();
   }
   bump(key, n = 1) {
+    if (this.game.tricks) this.game.tricks.event(key);
     const D = this.D; if (!D.ch) return;
     if (D.day !== today()) { this.roll(); this.badge(); }
     for (const c of D.ch) {
@@ -132,6 +142,9 @@ export class Progress {
       ['🍄', 'پرش روی ترامپولین', s.bounces], ['⚡', 'سکوی سرعت', s.pads], ['💥', 'شلیک با توپ', s.cannon], ['🧗', 'زیپ‌لاین', s.zips],
       ['🪂', 'پرواز با بال', s.glides], ['🪝', 'قلاب پرتابی', s.grapples], ['⛏️', 'سنگ معدن', s.ore], ['🪵', 'چوب', s.wood], ['🎣', 'ماهی', s.fish],
       ['💎', 'کریستال', s.crystal], ['🍎', 'میوه', s.fruit], ['🧂', 'نمک', s.salt], ['🧊', 'یخ', s.ice], ['🚌', 'سفرها', s.trips], ['🧯', 'آتش خاموش شده', s.fires], ['🚗', 'رانندگی (متر)', Math.round(s.driven || 0)],
+      ['🔥', 'کامبوها', s.combos], ['🏆', 'بهترین کامبو', s.bestCombo], ['🪙', 'سکه از کامبو', s.comboCoins], ['🌀', 'چرخش هوایی', s.spins], ['💨', 'داش', s.dashes], ['🧱', 'دیوارروی', s.wallruns],
+      ['🦘', 'پرش از دیوار', s.walljumps], ['⚽', 'گل', s.goals], ['🦶', 'ضربه به توپ', s.kicks], ['🚧', 'خراب‌کاری با ماشین', s.smashes], ['🏍️', 'تک‌چرخ (ثانیه)', Math.round(s.wheelieT || 0)], ['🛞', 'دریفت (ثانیه)', Math.round(s.driftT || 0)],
+      ['🛸', 'پرواز پهپاد', s.droneFlights], ['🌪️', 'سواری با گردباد', s.tornado], ['👽', 'دیدار با بشقاب‌پرنده', s.ufo],
     ];
     for (const [ic, t, v] of rows) {
       const el = document.createElement('div'); el.className = 'stat';

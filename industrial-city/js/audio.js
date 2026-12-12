@@ -151,6 +151,21 @@ export const Audio = {
       case 'whistle': { const o = tone(1500, 0.42, 'sine', 0.06, 0, 0); if (o && o.frequency) { const t = ctx.currentTime; o.frequency.setValueAtTime(1300, t); o.frequency.linearRampToValueAtTime(2300, t + 0.16); o.frequency.linearRampToValueAtTime(1600, t + 0.4); } break; }
       case 'boing': tone(220, 0.35, 'sine', 0.12, 0, 520); tone(330, 0.2, 'triangle', 0.04, 0.05, 300); break;
       case 'buy': tone(660, 0.1, 'square', 0.05); tone(990, 0.2, 'square', 0.05, 0.08); noise(0.2, 'highpass', 4000, 1, 0.04, 0.05); break;
+      // tyres squealing in a drift
+      case 'screech': { const n = noise(0.35, 'bandpass', 2600 + Math.random() * 600, 6, 0.06 * k, 0, 0.02); tone(1900 + Math.random() * 300, 0.3, 'sawtooth', 0.012 * k, 0, -200); break; }
+      // a trick added to the combo: a short rising blip, higher with the multiplier
+      case 'combo': { const f = 520 * Math.pow(1.0595, Math.min(24, k * 2)); tone(f, 0.09, 'square', 0.035); tone(f * 1.5, 0.14, 'triangle', 0.04, 0.05); break; }
+      case 'zap': tone(1600, 0.18, 'sawtooth', 0.04, 0, -1200); noise(0.2, 'highpass', 5000, 1, 0.08, 0, 0.01); break;
+      // the saucer: a warbling hum
+      case 'ufo': for (let i = 0; i < 6; i++) tone(420 + (i % 2) * 140, 0.22, 'sine', 0.05 * k, i * 0.18, i % 2 ? -120 : 120); break;
+      // a crowd cheering
+      case 'cheer': noise(1.8, 'bandpass', 1400, 0.6, 0.16 * k, 0, 0.15); noise(1.2, 'bandpass', 2600, 1, 0.06 * k, 0.2, 0.1); for (let i = 0; i < 3; i++) tone(900 + i * 200, 0.3, 'triangle', 0.02, 0.3 + i * 0.15); break;
+      // horns from the garage
+      case 'hornTrain': tone(311, 1.1, 'sawtooth', 0.05 * k); tone(370, 1.1, 'sawtooth', 0.05 * k); tone(466, 1.1, 'sawtooth', 0.04 * k); break;
+      case 'hornTune': [523, 659, 784, 659, 784, 1047].forEach((f, i) => tone(f, 0.16, 'square', 0.04 * k, i * 0.14)); break;
+      case 'hornClown': tone(500, 0.18, 'sine', 0.1 * k, 0, 300); tone(400, 0.25, 'sine', 0.1 * k, 0.2, -150); break;
+      case 'bikeRev': tone(110, 0.5, 'sawtooth', 0.06 * k, 0, 140); noise(0.4, 'lowpass', 700, 1, 0.06 * k); break;
+      case 'drone': tone(180, 0.6, 'sawtooth', 0.02 * k, 0, 220); noise(0.6, 'bandpass', 2400, 2, 0.04 * k, 0, 0.1); break;
     }
   },
   ambient(kind) {

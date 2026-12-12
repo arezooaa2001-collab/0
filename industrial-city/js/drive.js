@@ -100,7 +100,8 @@ export class Drivable {
     const thr = this.player && !this.exitReq ? c.y : 0;
     const brake = c.brake || this.exitReq;
     let a;
-    if (brake) a = -Math.sign(v) * o.brake;
+    if (this.drifting) a = Math.abs(thr) > 0.05 && thr * v > 0 ? thr * o.accel * 0.55 : -Math.sign(v) * 2.4;
+    else if (brake) a = -Math.sign(v) * o.brake;
     else if (thr * v < -0.05) a = thr * o.brake;
     else if (Math.abs(thr) < 0.05) a = -Math.sign(v) * o.roll;
     else a = thr * o.accel;
@@ -117,8 +118,10 @@ export class Drivable {
     let esc = null;
     for (let i = 0; i < n; i++) {
       const h = dt / n;
-      const yaw = g.rotation.y + (nv * Math.tan(this.steer) / o.wheelbase) * h;
-      const x = g.position.x + Math.sin(yaw) * nv * h, z = g.position.z + Math.cos(yaw) * nv * h;
+      const yaw = g.rotation.y + (nv * Math.tan(this.steer) / o.wheelbase) * h * (this.drifting ? 1.6 : 1);
+      // drifting: the car points into the turn while it still travels the old way, catching up slowly
+      this.slip = this.drifting ? this.slip + angDiff(this.slip, yaw) * (1 - Math.exp(-h * 2.2)) : yaw;
+      const x = g.position.x + Math.sin(this.slip) * nv * h, z = g.position.z + Math.cos(this.slip) * nv * h;
       let hit = Math.abs(nv) > 0.001 ? this.blocked(x, z, yaw, esc) : null;
       // already stuck in something where it stands? then moving out of it is allowed
       if (hit && !esc) {
@@ -133,7 +136,8 @@ export class Drivable {
     if (this.player && Math.abs(this.speed) < 0.05 && this.exitReq) this.finishExit();
   }
   bump(hit, v) {
-    this.speed = -v * 0.15;
+    this.speed = -v * 0.15; this.drifting = false; this.slip = this.g.rotation.y;
+    if (this.player && Math.abs(v) > 11 && G.game && G.game.tricks && G.game.tricks.C) G.game.tricks.bail('تصادف!');
     if (Math.abs(v) > 1.6 && G.t > this.bumpT) {
       this.bumpT = G.t + 0.4;
       Audio.play('land', clamp(Math.abs(v) / 8, 0.3, 1));
@@ -172,7 +176,7 @@ export class Drivable {
     this.onExit && this.onExit(p);
     return true;
   }
-  horn() { Audio.play('horn', this.kind === 'car' ? 1 : 0.6); for (const w of G.npcs) if (!w.vehicle && Math.hypot(w.pos.x - this.g.position.x, w.pos.z - this.g.position.z) < 9 && Math.random() < 0.5) w.say && w.say('باشه، رد شو!'); }
+  horn() { const gh = (this.kind === 'car' || this.kind === 'bike') && G.save.garage && G.save.garage.horn; Audio.play(gh && gh !== 'std' ? gh : 'horn', this.kind === 'fork' ? 0.6 : 1); for (const w of G.npcs) if (!w.vehicle && Math.hypot(w.pos.x - this.g.position.x, w.pos.z - this.g.position.z) < 9 && Math.random() < 0.5) w.say && w.say('باشه، رد شو!'); }
   // the driver: posed at the wheel, world position kept for everything that looks at the player
   carry(dt) {
     const p = this.player; if (!p) return;
@@ -182,6 +186,43 @@ export class Drivable {
     Audio.engine(true, clamp(Math.abs(this.speed) / this.o.vmax, 0, 1) * 0.9 + (this.ctl && Math.abs(this.ctl.y) > 0.1 ? 0.1 : 0));
   }
   get pos() { return this.g.position; }
+  // nitro (N): 2.5 s of flames; the bottle fills again in 8 s
+  nitro() {
+    if ((this.nCharge ?? 1) < 1 || !this.player || !this.o.exhaust) { Audio.play('deny'); return; }
+    this.nCharge = 0; this.nitroT = 2.5; Audio.play('whoosh'); Audio.play('boom', 0.25);
+    G.game && G.game.shake(0.35); G.game && G.game.achieve('nitro');
+    G.save.stats.nitro = (G.save.stats.nitro || 0) + 1;
+    G.game && G.game.tricks && G.game.tricks.add('nitro');
+  }
+  // blue-orange flames from the exhausts while the nitro burns; recharging
+  nitroFx(dt) {
+    this.nCharge = Math.min(1, (this.nCharge ?? 1) + dt / 8);
+    if (!(this.nitroT > 0)) return;
+    const g = this.g, s = Math.sin(g.rotation.y), c = Math.cos(g.rotation.y);
+    for (const [ex, ey, ez] of this.o.exhaust) {
+      const x = g.position.x + s * ez + c * ex, z = g.position.z + c * ez - s * ex;
+      for (let i = 0; i < 2; i++) FX.add.spawn(x, ey, z, -s * 9 + (Math.random() - 0.5), Math.random() * 0.6, -c * 9 + (Math.random() - 0.5), 0.18, 0.5, 0.05, i ? 0.4 : 1, i ? 0.6 : 0.55, i ? 1 : 0.15, 0.95, 1, 0);
+    }
+  }
+  // drift: brake while steering hard at speed; it lasts while the wheel is held over
+  driftCtl(dt) {
+    const c = this.ctl || NOCTL;
+    if (!this.player) { this.drifting = false; return; }
+    if (!this.drifting && c.brake && Math.abs(c.x) > 0.3 && this.speed > 7) { this.drifting = true; this.slip = this.g.rotation.y; Audio.play('screech'); }
+    else if (this.drifting && (Math.abs(c.x) < 0.12 || this.speed < 4.5)) this.drifting = false;
+    if (!this.drifting) return;
+    const ang = Math.abs(angDiff(this.slip ?? this.g.rotation.y, this.g.rotation.y));
+    G.game && G.game.tricks && G.game.tricks.hold('drift', dt, 0.5 + Math.min(1.5, ang * 2.5));
+    if ((this.scrT = (this.scrT || 0) - dt) <= 0) { this.scrT = 0.32; Audio.play('screech', 0.7); }
+    G.save.stats.driftT = (G.save.stats.driftT || 0) + dt;
+    if (G.save.stats.driftT > 20) G.game && G.game.achieve('drift');
+    const g = this.g, s = Math.sin(g.rotation.y), cc = Math.cos(g.rotation.y), back = this.o.rearAxle ?? -1.35;
+    for (const k of this.o.rearWheels || [-0.8, 0.8]) {
+      const x = g.position.x + s * back + cc * k, z = g.position.z + cc * back - s * k;
+      if (Math.random() < 0.7) FX.smoke.spawn(x, 0.25, z, (Math.random() - 0.5) * 1.5, 0.6 + Math.random(), (Math.random() - 0.5) * 1.5, 1.2 + Math.random(), 0.5, 2.6, 0.85, 0.85, 0.87, 0.4, 1.4, -0.25);
+      G.game && G.game.skids && G.game.skids.add(x, z, g.rotation.y);
+    }
+  }
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -270,28 +311,18 @@ export class PlayerCar extends Drivable {
     this.cols = placeColliders(info.cols, x, z, yaw, true, 'pcar');
     for (const c of this.cols) this.own.add(c);
     this.o.boxes = [{ x: 0, z: 0, hx: 0.95, hz: 2.28, y0: 0, y1: 1.6 }];
+    this.o.exhaust = [[-0.45, 0.42, -2.35], [0.45, 0.42, -2.35]]; this.o.tag = 'pcar';
+    this.base = { vmax: this.o.vmax, accel: this.o.accel, color };
     (K.traffic || (K.traffic = [])).push({ g: car.group, player: true });
     K.anim.push((dt) => this.update(dt));
-  }
-  // nitro (N): 2.5 s of flames; the bottle fills again in 8 s
-  nitro() {
-    if ((this.nCharge ?? 1) < 1 || !this.player) { Audio.play('deny'); return; }
-    this.nCharge = 0; this.nitroT = 2.5; Audio.play('whoosh'); Audio.play('boom', 0.25);
-    G.game && G.game.shake(0.35); G.game && G.game.achieve('nitro');
-    G.save.stats.nitro = (G.save.stats.nitro || 0) + 1;
+    G.game && G.game.garage && G.game.garage.apply(this);
   }
   update(dt) {
+    this.driftCtl(dt);
     this.physics(dt);
     this.car.update(dt, this.speed, this.yawRate);
-    this.nCharge = Math.min(1, (this.nCharge ?? 1) + dt / 8);
-    if (this.nitroT > 0) {
-      // blue-orange flames from the exhaust
-      const g = this.g, s = Math.sin(g.rotation.y), c = Math.cos(g.rotation.y);
-      for (const k of [-0.45, 0.45]) {
-        const x = g.position.x - s * 2.35 + c * k, z = g.position.z - c * 2.35 - s * k;
-        for (let i = 0; i < 2; i++) FX.add.spawn(x, 0.42, z, -s * 9 + (Math.random() - 0.5), Math.random() * 0.6, -c * 9 + (Math.random() - 0.5), 0.18, 0.5, 0.05, i ? 0.4 : 1, i ? 0.6 : 0.55, i ? 1 : 0.15, 0.95, 1, 0);
-      }
-    }
+    this.nitroFx(dt);
+    this.garageFx && this.garageFx(dt);
     if (this.player) { const d = Math.abs(this.speed) * dt; G.save.stats.driven = (G.save.stats.driven || 0) + d; if ((this.dAcc = (this.dAcc || 0) + d) > 10) { G.game && G.game.prog && G.game.prog.bump('drive', this.dAcc); this.dAcc = 0; } }
     // the hidden driver of a parked car still needs no pose; skid dust on hard braking
     if (this.player && this.ctl && this.ctl.brake && Math.abs(this.speed) > 6 && Math.random() < 0.5) emit.dust(this.g.position.x, 0.1, this.g.position.z, 1, 0.6);

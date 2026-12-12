@@ -1,4 +1,5 @@
 import { THREE, G, rand, randi, pick, PI, clamp } from './core.js';
+import { furnish } from './extras.js';
 import { M, paint, flat, nightEmissive } from './materials.js';
 import { T, tankLabel } from './textures.js';
 import { box, boxR, cyl, cone, sphere, pipe, pipeLine, railing, stairs, platform, pylon, cable, tree, crate, pallet, barrel, container, fence, lamp, addGlow, colBox, colCyl, GEO, building } from './build.js';
@@ -48,6 +49,8 @@ export function buildZone(index) {
   else ({ industrial, power, gas, water, fuel, city })[def.id](K);
   // every zone has a rescue helicopter on a pad near the station
   const hp = HELIPADS[def.id] || (def.region && [-54, -35, PI / 2]); if (hp) helipad(K, hp[0], hp[1], hp[2]);
+  // a football pitch, cones, crates, drums and a motorbike
+  try { K.extras = furnish(K, def); } catch (e) { console.error('extras', e); }
   K.finish();
   // in every zone a pair of surveyors walks the sidewalks with phones, mapping the streets
   const sw = sidewalkPoints(K);

@@ -728,8 +728,8 @@ export function goldHelmets(K, spots) {
     for (let k = items.length - 1; k >= 0; k--) {
       const it = items[k]; it.g.rotation.y = t * 2 + it.i; it.g.position.y = it.y + 0.9 + Math.sin(t * 2.4 + it.i) * 0.15;
       if (!p || !play()) continue;
-      const q = p.drive ? p.drive.g.position : p.pos;
-      const r = p.magnet ? 3.2 : 1.4;
+      const D = G.game && G.game.drone, dr = D && D.on, q = dr ? D.pos : p.drive ? p.drive.g.position : p.pos;
+      const r = dr ? 2.2 : p.magnet ? 3.2 : 1.4;
       if (Math.hypot(q.x - it.x, q.z - it.z) < r && Math.abs(q.y + 0.9 - (it.y + 0.9)) < 1.8) {
         items.splice(k, 1); K.group.remove(it.g);
         const G2 = G.save.gold; G2[idx] = (G2[idx] || 0) | (1 << it.i);
@@ -738,7 +738,7 @@ export function goldHelmets(K, spots) {
         const left = items.length;
         ui().big('کلاه طلایی!', (left ? faNum(left) + ' کلاه دیگر در این منطقه' : 'همه کلاه‌های این منطقه را پیدا کردی!') + ' · مجموع: ' + faNum(total) + ' · +۱۵۰ سکه', 3600);
         ach('gold1'); if (total >= 25) ach('gold25'); if (total >= 100) ach('gold100'); if (!left) ach('goldzone');
-        bump('gold'); G.saveNow && G.saveNow();
+        bump('gold'); if (dr) ach('dronegold'); G.saveNow && G.saveNow();
       }
     }
   });
@@ -764,7 +764,7 @@ export function coinTrails(K, trails) {
     if (prev) prev(x, z, r);
   };
   K.anim.push((dt, t) => {
-    const p = P0(); const q = p ? (p.drive ? p.drive.g.position : p.pos) : null;
+    const p = P0(), D = G.game && G.game.drone, q = p ? (D && D.on ? D.pos : p.drive ? p.drive.g.position : p.pos) : null;
     const mag = p && p.magnet ? 9 : 0;
     for (const c of live) {
       if (!c.on) { dummy.position.set(0, -50, 0); dummy.scale.setScalar(0.001); dummy.updateMatrix(); im.setMatrixAt(c.i, dummy.matrix); continue; }

@@ -67,7 +67,8 @@ export class Player {
   }
   jump() {
     if (this.perch) { if (!this.perch.lock) this.unperch(); return false; }
-    if (!this.grounded && !this.busy && !this.action && this.ab && this.ab.airJump(this)) return true;
+    if (!this.grounded && !this.busy && !this.action && this.ab && (this.ab.wallJump(this) || this.ab.airJump(this))) return true;
+    if (this.slide) { if (this.ab && this.ab.lowCeil(this)) return false; this.slide = null; this.h = 1.8; }
     if (this.busy || this.action || !this.grounded) return false;
     this.work = null; this.emote = null;
     const v0 = JUMP * this.mods().spring * (this.buffT > 0 ? 1.18 : 1) * (this.hover ? 1.12 : 1);
@@ -95,6 +96,7 @@ export class Player {
   endFlip() {
     const A = this.action; this.action = null; this.landed = 1; this.flipLandT = G.t; this.r = R_BODY;
     const st = G.save.stats; if (A.type === 'flip') st.flips = (st.flips || 0) + 1; else st.backflips = (st.backflips || 0) + 1;
+    G.game && G.game.tricks && G.game.tricks.add(A.type === 'flip' ? 'flip' : 'back');
     emit.dust(this.pos.x, this.pos.y, this.pos.z, 10, 1.2);
   }
   cancelWork() { if (this.work) { this.work = null; Audio.work(null); } }
@@ -338,9 +340,10 @@ export class Player {
       }
     }
     const runBlend = clamp((hs - WALK * m.speed) / ((RUN - WALK) * m.speed), 0, 1);
-    const pose = this.glide ? 'glide' : this.grap ? 'hang' : this.hover && !A ? 'surf' : this.emote;
+    const wr = !!this.wallrun, still = this.hover || this.glide || this.grap || this.slide || this.dash;
+    const pose = this.glide ? 'glide' : this.grap ? 'hang' : this.slide ? 'slide' : this.dash ? 'dash' : this.spin ? 'spin' : this.hover && !A ? 'surf' : this.fling ? 'flail' : this.emote;
     h.update(dt, {
-      speed: this.hover || this.glide || this.grap ? 0 : hs, run: runBlend, grounded: this.grounded || (A && !A.launched) || !!this.glide || !!this.grap || (this.hover && !A), vy: this.vel.y,
+      speed: wr ? 7.5 : still ? 0 : hs, run: wr ? 1 : runBlend, grounded: wr || this.grounded || (A && !A.launched) || !!this.glide || !!this.grap || !!this.slide || !!this.dash || (this.hover && !A), vy: this.vel.y,
       flip: flipInfo, carry: this.carry.n > 0, work: this.work && !this.work.approach ? this.work.anim : this.swingT > 0 && mag < 0.2 && !A ? 'hammer' : null,
       emote: pose, landed: this.hover ? 0 : this.landed, turn: this.turnRate,
     });

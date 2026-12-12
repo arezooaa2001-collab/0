@@ -28,6 +28,12 @@ import { Abilities, ABIL_TOOLS } from './abilities.js';
 import { Progress } from './progress.js';
 import { Sky } from './sky.js';
 import { STATIONS } from './audio.js';
+import { Tricks } from './tricks.js';
+import { Props } from './props.js';
+import { Garage, carParts, Skids } from './garage.js';
+import { Wardrobe } from './style.js';
+import { Drone } from './drone.js';
+import { Wild } from './wild.js';
 
 const $ = (id) => document.getElementById(id);
 const SAVE_KEY = 'sanatshahr.save.v1';
@@ -149,6 +155,10 @@ game.leaveZone = () => {
 game.enterZone = (index, opts = {}) => {
   if (player && player.drive) player.drive.finishExit(true);
   if (player && player.perch) player.unperch();
+  if (game.drone) game.drone.reset();
+  if (game.wild) game.wild.reset(player);
+  if (game.tricks) game.tricks.reset();
+  if (game.skids) game.skids.clear();
   if (fires) fires.reset();
   builder.unload();
   if (G.zone) { G.zone.dispose(); G.zone = null; }
@@ -341,6 +351,7 @@ game.resetSave = () => {
   trip.state = 'none'; UI.travel(false); highway.show(false);
   player.carry.n = 0; player.hum.setCarry(null, 0); player.cancelWork();
   game.applyLook();
+  if (game.wardrobe) game.wardrobe.dirty = true;
   game.enterZone(0);
   if (G.state === 'play') G.saveNow();
   UI.setMoney(0); UI.rank(); UI.zoneProgress(G.save.zp || { done: 0, need: 3 });
@@ -378,7 +389,11 @@ function putBack() {
 }
 function doFlip(type) {
   if (G.state !== 'play' || G.paused) return;
-  if (!player.grounded && !player.perch && abil && abil.pound(player)) return;
+  if (!player.grounded && !player.perch && abil) {
+    // in the air: the back-flip button spins (press again for 720 and 1080), the flip button pounds
+    if (type === 'back' && abil.spin(player)) return;
+    if (abil.pound(player)) return;
+  }
   if (player.carry.n > 0) { UI.toast('با بار در دست نمی‌شود ملق زد! بار را تحویل بده یا با دکمهٔ «پس گذاشتن» سر جایش بگذار.', '', null, 3000); Audio.play('deny'); return; }
   player.flip(type);
 }
@@ -417,6 +432,14 @@ addEventListener('keydown', (e) => {
       case 'ShiftLeft': case 'ShiftRight': if (B.fly) return; break;
     }
     if (/^Digit[1-7]$/.test(e.code)) { const k = (G.save.brecent || [])[+e.code.slice(5) - 1]; if (k) { const [kind, id] = k.split(':'); B.select(kind, id); } return; }
+  }
+  if (game.drone && game.drone.on) {
+    if (e.code === 'Space') e.preventDefault();
+    if (e.code === 'KeyE' || e.code === 'Enter' || e.code === 'KeyJ') game.drone.recall();
+    else if (e.code === 'KeyM') UI.open('zmap');
+    else if (e.code === 'KeyU') radioNext();
+    else if (e.code === 'KeyP') togglePhoto();
+    return;
   }
   if (player.drive) {
     if (e.code === 'KeyE' || e.code === 'Enter') act();
@@ -601,6 +624,7 @@ function readInput() {
 function currentAction() {
   const p = player, v = G.vehicle;
   if (p.drive) return p.drive.action();
+  if (game.drone && game.drone.on) return { label: 'برگشت پهپاد', go: () => game.drone.recall() };
   if (p.seq || trip.state === 'travel' || trip.state === 'travelFade') return null;
   if (p.seated) {
     if (v && v.parked && (trip.state === 'boarding' || trip.state === 'unload')) return { label: 'بلند شدن', go: standUp };
@@ -616,9 +640,10 @@ function currentAction() {
   const fa = fires.findAction(p); if (fa) return fa;
   const ma = missions.findAction(p); if (ma) return ma;
   if (G.zone && G.zone.findUse) { const u = G.zone.findUse(p); if (u) return u; }
+  { const u = game.props && game.props.findAction(p); if (u) return u; }
   { const u = builder.findAction(p); if (u) return u; }
   if (dog && p.carry.n === 0 && dog.canPet(p)) return { label: 'نوازش پاپی', go: () => dog.pet() };
-  if (p.carry.n === 0 && G.zone) for (const d of G.zone.drivables || []) if (!d.player && d.near(p)) return { label: d.kind === 'fork' ? 'سوار شدن به لیفتراک' : d.kind === 'heli' ? 'سوار هلیکوپتر شدن' : 'رانندگی با ماشین', go: () => { d.enter(p); if (d.kind === 'car' || d.kind === 'fork') game.achieve(d.kind); } };
+  if (p.carry.n === 0 && G.zone) for (const d of G.zone.drivables || []) if (!d.player && d.near(p)) return { label: d.kind === 'fork' ? 'سوار شدن به لیفتراک' : d.kind === 'heli' ? 'سوار هلیکوپتر شدن' : d.kind === 'bike' ? 'سوار موتور شدن' : 'رانندگی با ماشین', go: () => { d.enter(p); if (d.kind === 'car' || d.kind === 'fork') game.achieve(d.kind); } };
   return null;
 }
 function sitDown(seat) {
@@ -667,6 +692,22 @@ function updateCamera(dt) {
     return;
   }
   const p = player;
+  const Dr = game.drone;
+  if (Dr && Dr.on) {
+    _t.set(Dr.pos.x, Dr.pos.y + 0.5, Dr.pos.z);
+    if (c.target.distanceToSquared(_t) > 64) c.target.copy(_t); else c.target.lerp(_t, 1 - Math.exp(-dt * 9));
+    const pitch = clamp(c.pitch, -0.05, 1.2), want = clamp(c.dist * 0.8, 3, 9);
+    _d.set(Math.sin(c.yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(c.yaw) * Math.cos(pitch));
+    let dist = want;
+    const hit = rayCast(c.target.x, c.target.y, c.target.z, _d.x, _d.y, _d.z, want + 0.3, G.colliders);
+    if (hit != null && hit < want + 0.3) dist = Math.max(0.8, hit - 0.3);
+    c.curDist = dist < c.curDist ? damp(c.curDist, dist, 22, dt) : damp(c.curDist, dist, 3.5, dt);
+    camera.position.set(c.target.x + _d.x * c.curDist, c.target.y + _d.y * c.curDist, c.target.z + _d.z * c.curDist);
+    hillCam(c);
+    camera.lookAt(c.target);
+    speedFov(dt, Math.hypot(Dr.vel.x, Dr.vel.z), 12, 0);
+    return;
+  }
   if (p.drive) {
     const V = p.drive, g = V.g;
     _t.set(g.position.x, g.position.y + V.o.camH, g.position.z);
@@ -682,6 +723,7 @@ function updateCamera(dt) {
     hillCam(c);
     camera.lookAt(c.target);
     shakeCam(dt);
+    speedFov(dt, Math.abs(V.speed), V.kind === 'heli' ? 40 : 16, V.nitroT > 0 ? 1 : 0);
     return;
   }
   p.root.getWorldPosition(_t);
@@ -716,8 +758,20 @@ function updateCamera(dt) {
   }
   camera.lookAt(c.target);
   shakeCam(dt);
-  const fw = abil ? abil.fov(60) : 60;
-  if (Math.abs(camera.fov - fw) > 0.05) { camera.fov = damp(camera.fov, fw, 7, dt); camera.updateProjectionMatrix(); }
+  const fall = !p.grounded && !p.glide && !p.perch ? Math.max(0, -p.vel.y - 14) : 0;
+  speedFov(dt, Math.hypot(p.vel.x, p.vel.z) + fall * 0.5, 10.5, p.dash ? 1 : 0);
+}
+// speed you can feel: the view widens and lines streak past the edges of the screen
+const speedEl = $('speedFx');
+function speedFov(dt, sp, from, boost) {
+  const k = clamp((sp - from) / 14, 0, 1);
+  const kick = abil && abil.zoom ? 0 : k * 11 + boost * 5;
+  const fw = (abil ? abil.fov(60) : 60) + kick;
+  if (Math.abs(camera.fov - fw) > 0.05) { camera.fov = damp(camera.fov, fw, 5, dt); camera.updateProjectionMatrix(); }
+  const o = clamp(k * 0.75 + boost * 0.3, 0, 0.85);
+  game.spdO = damp(game.spdO || 0, o, 6, dt);
+  const v = game.spdO < 0.03 ? '0' : game.spdO.toFixed(2);
+  if (v !== game.spdV) { game.spdV = v; speedEl.style.opacity = v; }
 }
 // a short jolt (a hard landing, a crash, an explosion nearby)
 game.shake = (k) => { game.shakeK = Math.max(game.shakeK || 0, k); };
@@ -789,6 +843,13 @@ async function boot() {
   sky = new Sky(scene, env); game.sky = sky;
   abil = new Abilities(scene, game); game.abil = abil; player.ab = abil;
   game.prog = new Progress(UI, game);
+  game.tricks = new Tricks(UI, game);
+  game.props = new Props(game);
+  game.garage = new Garage(UI); carParts(PlayerCar);
+  game.skids = new Skids(scene);
+  game.wardrobe = new Wardrobe(scene, UI);
+  game.drone = new Drone(scene, game);
+  game.wild = new Wild(scene, env, weather);
   photo = new PhotoMode({
     camera, renderer, gfx, env, cam: game.cam, achieve: (id) => game.achieve(id),
     // a sharper picture for the shutter: render once at a higher resolution, read it, go back
@@ -887,14 +948,24 @@ function simulate(dt, rdt = dt) {
   const p = player;
   // ---- player
   const inp = G.state === 'play' && !UI.anyOpen() && !(photo && photo.on) ? readInput() : { x: 0, y: 0 };
+  // flying the drone: the stick moves the drone, the worker waits
+  const Dr = game.drone, dOn = !!(Dr && Dr.on);
+  const pin = dOn ? { x: 0, y: 0 } : inp;
   p.fly = builder.active && builder.fly && !p.drive ? (builder.lockMove ? 0 : ((keys.Space || hold.fup) ? 1 : 0) - ((keys.ShiftLeft || keys.ShiftRight || hold.fdown) ? 1 : 0)) : null;
   builder.holdKey = builder.active && !UI.anyOpen() && !!(keys.KeyE || keys.Enter);
   if (p.drive && p.drive.air) p.drive.ctl = { x: inp.x, y: inp.y, up: !!(keys.Space || keys.KeyR || hold.up), down: !!(keys.ShiftLeft || keys.ShiftRight || keys.KeyC || keys.KeyF || hold.down), brake: !!(keys.KeyQ || hold.brake) };
   else if (p.drive) p.drive.ctl = { x: inp.x, y: inp.y, up: !!(keys.KeyR || hold.up), down: !!(keys.KeyF || hold.down), brake: !!(keys.Space || hold.brake) };
-  else { p.jetHold = !!(keys.Space || hold.fup) && !(photo && photo.on) && !UI.anyOpen(); }
-  if (!p.drive) p.update(dt, inp, game.cam.yaw, (t) => (t.onDone ? t.onDone(p) : missions.workDone(t, p)));
+  else { p.jetHold = !dOn && !!(keys.Space || hold.fup) && !(photo && photo.on) && !UI.anyOpen(); }
+  if (!p.drive) p.update(dt, pin, game.cam.yaw, (t) => (t.onDone ? t.onDone(p) : missions.workDone(t, p)));
   if (p.seq || p.seated) p.root.getWorldPosition(p.pos);
   abil.update(dt, rdt, p, game.cam.yaw);
+  if (Dr) {
+    const open = G.state === 'play' && !UI.anyOpen() && !(photo && photo.on);
+    const up = open ? ((keys.Space || hold.up || hold.fup) ? 1 : 0) - ((keys.ShiftLeft || keys.ShiftRight || hold.down || hold.fdown) ? 1 : 0) : 0;
+    Dr.update(dt, inp, up, game.cam.yaw);
+  }
+  game.tricks.update(dt, p);
+  game.wardrobe.update(dt, p);
   // the put-back button only while carrying on foot
   const carrying = p.carry.n > 0 && !p.drive && !p.seated && !p.seq;
   if (carrying !== game.carryUi) { game.carryUi = carrying; UI.el.hud.classList.toggle('carrying', carrying); }
@@ -915,7 +986,8 @@ function simulate(dt, rdt = dt) {
   tunnels();
   // ---- zone animation and effects
   const K = G.zone;
-  if (K && K.group.visible) { for (const f of K.anim) f(dt, G.t); if (K.tick && G.state === 'play') K.tick(dt, p); }
+  if (K && K.group.visible) { for (const f of K.anim) f(dt, G.t); if (K.tick && G.state === 'play') K.tick(dt, p); game.props.update(dt, p); }
+  game.wild.update(dt, p);
   builder.update(dt, p);
   // ---- energy: work and running use it up; food, water and sleep in the city bring it back
   if (G.state === 'play' && !p.seated && !p.seq) {
@@ -956,9 +1028,9 @@ function simulate(dt, rdt = dt) {
   }
   if ((game.abT = (game.abT || 0) + rdt) > 0.12) {
     game.abT = 0;
-    const st = { glider: !!p.glide, hover: !!p.hover, binoc: abil.zoom, slowmo: abil.slowT > 0 }, cd = { grapple: abil.cd.grapple > 0, slowmo: abil.cd.slowmo > 0 && !(abil.slowT > 0) };
-    for (const k of ['glider', 'grapple', 'hover', 'slowmo', 'binoc']) { const b = document.getElementById('ab_' + k); if (b) { b.classList.toggle('on', !!st[k]); b.classList.toggle('cd', !!cd[k]); } }
-    const D = p.drive; if (D && D.kind === 'car') nitBtn.style.setProperty('--k', (D.nCharge ?? 1).toFixed(2));
+    const st = { glider: !!p.glide, hover: !!p.hover, binoc: abil.zoom, slowmo: abil.slowT > 0, dash: !!(p.dash || p.slide), drone: dOn }, cd = { grapple: abil.cd.grapple > 0, slowmo: abil.cd.slowmo > 0 && !(abil.slowT > 0), dash: abil.cd.dash > 0 };
+    for (const k of ['glider', 'grapple', 'hover', 'slowmo', 'binoc', 'dash', 'drone']) { const b = document.getElementById('ab_' + k); if (b) { b.classList.toggle('on', !!st[k]); b.classList.toggle('cd', !!cd[k]); } }
+    const D = p.drive; if (D && (D.kind === 'car' || D.kind === 'bike')) nitBtn.style.setProperty('--k', (D.nCharge ?? 1).toFixed(2));
   }
   saveAcc += dt; if (saveAcc > 15) { saveAcc = 0; G.saveNow(); }
 }
@@ -981,6 +1053,7 @@ window.__back = () => {
   if (photo && photo.on) { if (!$('phPrev').classList.contains('hidden')) $('phPrev').classList.add('hidden'); else photo.exit(); return 'handled'; }
   if (UI.anyOpen()) { for (const m of ['shop', 'zmap', 'settings', 'jobs', 'bcat', 'bshop', 'ach', 'daily']) UI.close(m); return 'handled'; }
   if (!$('emotes').classList.contains('hidden')) { $('emotes').classList.add('hidden'); return 'handled'; }
+  if (game.drone && game.drone.on) { game.drone.recall(); return 'handled'; }
   const now = performance.now();
   if (now - backT < 2200) { G.saveNow(); return 'exit'; }
   backT = now; G.saveNow();

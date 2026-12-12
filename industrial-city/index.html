@@ -300,6 +300,49 @@ body.coarse .ab em{display:none}
 #radar.off i{color:#3ddc84}
 #slowFx{position:fixed;inset:0;pointer-events:none;opacity:0;transition:opacity .4s;background:radial-gradient(ellipse at center,rgba(0,0,0,0) 55%,rgba(40,80,170,.45) 100%);z-index:2}
 body.slowmo #slowFx{opacity:1}
+
+/* combo meter */
+#combo{position:absolute;left:50%;top:33%;transform:translateX(-50%);min-width:190px;max-width:min(560px,86vw);text-align:center;pointer-events:none;z-index:4;direction:rtl}
+#combo .cbTop{display:flex;align-items:baseline;justify-content:center;gap:10px}
+#cbPts{font-size:34px;font-weight:900;color:#fff;letter-spacing:.5px;text-shadow:0 0 14px rgba(255,140,0,.9),0 3px 0 #b43c00,0 5px 14px rgba(0,0,0,.6)}
+#cbMul{font-size:26px;font-weight:900;color:#ffd21a;text-shadow:0 0 12px rgba(255,210,30,.8),0 3px 0 #7a4a00}
+#cbList{font-size:13px;font-weight:800;color:#fff;margin-top:2px;padding:3px 10px;border-radius:10px;background:rgba(10,14,20,.5);display:inline-block;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#combo .cbTrack{height:5px;margin:5px auto 0;width:150px;border-radius:3px;background:rgba(255,255,255,.18);overflow:hidden}
+#cbBar{display:block;height:100%;width:100%;background:linear-gradient(90deg,#ff3d1a,#ffd21a);transition:width .1s linear}
+#combo.pop .cbTop{animation:cbPop .28s ease-out}
+@keyframes cbPop{0%{transform:scale(1.45) rotate(-3deg)}60%{transform:scale(.94)}100%{transform:scale(1)}}
+#combo.bank #cbPts{color:#9dff6a;text-shadow:0 0 16px rgba(80,255,120,.9),0 3px 0 #1d6b2c}
+#combo.bank #cbList{background:rgba(30,120,50,.7);font-size:16px}
+#combo.bank{animation:cbUp 1.8s ease-out forwards}
+@keyframes cbUp{0%{opacity:1;transform:translate(-50%,0) scale(1.15)}70%{opacity:1}100%{opacity:0;transform:translate(-50%,-40px) scale(1)}}
+#combo.fail #cbPts{color:#ff5a4a;text-decoration:line-through;text-shadow:0 3px 0 #6b1010}
+#combo.fail{animation:cbShake .5s, cbUp 1.8s .2s ease-out forwards}
+@keyframes cbShake{0%,100%{margin-left:0}25%{margin-left:-10px}75%{margin-left:10px}}
+#cbCash{display:none}
+@media (max-height:520px){#combo{top:30%}#cbPts{font-size:26px}#cbMul{font-size:20px}#cbList{font-size:11px}}
+/* speed lines */
+#speedFx{position:fixed;inset:-30%;pointer-events:none;opacity:0;z-index:2;background:repeating-conic-gradient(from 0deg at 50% 50%,rgba(255,255,255,0) 0deg 2.6deg,rgba(255,255,255,.5) 3deg,rgba(255,255,255,0) 3.6deg 7deg);-webkit-mask-image:radial-gradient(circle at 50% 50%,transparent 26%,#000 52%);mask-image:radial-gradient(circle at 50% 50%,transparent 26%,#000 52%);animation:spdFx .16s steps(3) infinite}
+@keyframes spdFx{0%{transform:rotate(0)}100%{transform:rotate(3deg)}}
+/* drone */
+#droneHud{position:absolute;left:max(14px,env(safe-area-inset-left));bottom:max(14px,env(safe-area-inset-bottom));display:flex;flex-direction:column;align-items:center;gap:5px;padding:7px 12px;border-radius:14px;background:rgba(10,14,20,.66);border:1px solid rgba(80,200,255,.5);z-index:3;pointer-events:none;font-size:12.5px;font-weight:800;max-width:min(240px,40vw);text-align:center;line-height:1.5}
+#droneHud i{display:block;width:100%;min-width:110px;height:8px;border-radius:4px;background:rgba(255,255,255,.14);overflow:hidden}
+#drBar{display:block;height:100%;width:100%;background:linear-gradient(90deg,#3ddc84,#38e1ff)}
+#droneHud.low #drBar{background:linear-gradient(90deg,#ff3d1a,#ffb21a);animation:pulse .35s infinite}
+#hud.dronemode #pad #dUp,#hud.dronemode #pad #dDown{display:grid}
+#hud.dronemode #pad #flipBtn,#hud.dronemode #pad #backBtn,#hud.dronemode #pad #runBtn,#hud.dronemode #pad #jumpBtn,#hud.dronemode #pad #emoteBtn,#hud.dronemode #emotes,#hud.dronemode #jetFuel{display:none}
+#hud.drive.bike #pad #dUp{display:grid}
+#hud.dronemode #prompt{display:none}
+@media (max-height:520px){#droneHud{font-size:11px;padding:5px 9px;bottom:max(8px,env(safe-area-inset-bottom))}}
+#hud.drive.bike #pad #dDown{display:none}
+/* garage and wardrobe */
+.gIntro{margin:0 0 10px;font-size:13px;opacity:.8;line-height:1.7}
+.gRow{margin-bottom:12px;padding:10px;border-radius:14px;background:rgba(255,255,255,.04)}
+.gRow h5{margin:0 0 8px;font-size:14px}
+.gList{display:flex;flex-wrap:wrap;gap:7px}
+.gIt{display:flex;align-items:center;gap:6px;min-height:40px;padding:6px 11px;border-radius:11px;background:rgba(255,255,255,.07);font-weight:700;font-size:13px}
+.gIt.on{background:rgba(255,122,0,.28);outline:2px solid var(--orange)}
+.gIt i{display:inline-block;width:18px;height:18px;border-radius:50%;border:2px solid rgba(255,255,255,.6)}
+.gIt small{font-size:11px;color:#ffd21a;font-weight:800}
 #dailyBtn,#radioBtn{position:relative}
 #dailyDot{position:absolute;top:6px;right:6px;width:10px;height:10px;border-radius:50%;background:#ff3b30;box-shadow:0 0 0 2px #1b1f26}
 #radioBtn.on{color:#38e1ff;box-shadow:0 0 12px rgba(56,225,255,.5)}
@@ -493,6 +536,9 @@ body.slowmo #slowFx{opacity:1}
  <symbol id="i-djump" viewBox="0 0 24 24"><path d="M6 20h7l4-3v-3h-5l-2-3H6z"/><path d="M9 7l3-3 3 3M9 11l3-3 3 3"/></symbol>
  <symbol id="i-board" viewBox="0 0 24 24"><path d="M3 13c0-1.5 1-2 2.5-2h13c1.5 0 2.5.5 2.5 2s-1 2-2.5 2h-13C4 15 3 14.5 3 13z"/><path d="M6 18h3M15 18h3"/></symbol>
  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M10 2h4M12 2v3"/></symbol>
+ <symbol id="i-dash" viewBox="0 0 24 24"><path d="M13 3 6 13h5l-2 8 9-11h-5l2-7z"/><path d="M2 9h3M1 13h3M2 17h4"/></symbol>
+ <symbol id="i-wall" viewBox="0 0 24 24"><path d="M3 3h6v18H3zM3 8h6M3 13h6M3 18h6"/><path d="M13 6c2 0 3 1 3 3l2 2 3-1M16 9l-2 4 3 2-1 5M14 13l-2 3"/><circle cx="17.5" cy="4" r="1.6"/></symbol>
+ <symbol id="i-drone" viewBox="0 0 24 24"><path d="M9 11h6v3H9zM9 12.5H5M15 12.5h4M6 9v3M18 9v3"/><path d="M3 8.5h6M15 8.5h6"/><path d="M10.5 14l-1.5 3M13.5 14l1.5 3"/></symbol>
  <symbol id="i-magnet" viewBox="0 0 24 24"><path d="M5 3h4v9a3 3 0 0 0 6 0V3h4v9a7 7 0 0 1-14 0z"/><path d="M5 7h4M15 7h4"/></symbol>
  <symbol id="i-radar" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><path d="M12 12l6-6"/><circle cx="16" cy="15" r="1"/></symbol>
  <symbol id="i-binoc" viewBox="0 0 24 24"><circle cx="6.5" cy="15.5" r="4"/><circle cx="17.5" cy="15.5" r="4"/><path d="M10.5 15.5h3M5 11.5l2-7h3l1 5M19 11.5l-2-7h-3l-1 5"/></symbol>
@@ -569,6 +615,9 @@ body.slowmo #slowFx{opacity:1}
   <div id="flyHud" class="panel hidden"><div><small>ارتفاع</small><b id="fhAlt">۰</b><small>متر</small></div><div><small>سرعت</small><b id="fhSpd">۰</b><small>کیلومتر</small></div><div><small>اوج</small><b id="fhVs">•</b></div><div class="fhRot"><small>دور پره</small><i><em id="fhRpm"></em></i></div></div>
   <div id="abBar" class="hidden"></div>
   <div id="slowFx"></div>
+  <div id="speedFx"></div>
+  <div id="combo" class="hidden"><div class="cbTop"><b id="cbPts">۰</b><b id="cbMul">×۱</b></div><span id="cbList"></span><div class="cbTrack"><i id="cbBar"></i></div><span id="cbCash"></span></div>
+  <div id="droneHud" class="hidden"><span id="drT">🛸</span><i><em id="drBar"></em></i></div>
   <div id="jetFuel" class="hidden"><svg class="i"><use href="#i-jet"/></svg><i><em id="jfBar"></em></i></div>
   <div id="race" class="panel hidden"><b id="rcT">0:00.0</b><span id="rcC"></span><span id="rcB"></span></div>
   <div id="toasts"></div>
@@ -599,7 +648,7 @@ body.slowmo #slowFx{opacity:1}
   </div>
   <div id="bCross"></div>
   <div id="bKeys" class="panel">ساختن: کلیک یا <kbd>E</kbd> (نگه‌دار: پشت سر هم) · حذف <kbd>Q</kbd> · چرخاندن <kbd>R</kbd> · فهرست <kbd>Tab</kbd> · برگرداندن <kbd>Z</kbd> · جابجا <kbd>G</kbd> · رنگ <kbd>P</kbd> · کپی <kbd>C</kbd> · پرواز <kbd>V</kbd> · آزاد <kbd>L</kbd><br>اندازه: پهنا <kbd>[ ]</kbd> · بلندی <kbd>- =</kbd> · درازا <kbd>; '</kbd> · همه <kbd>, .</kbd> · پرواز: بالا <kbd>Space</kbd> پایین <kbd>Shift</kbd> · خروج <kbd>X</kbd></div>
-  <div id="keys" class="panel">حرکت <kbd>WASD</kbd> · دوربین: کشیدن موس · پرش <kbd>Space</kbd> · دویدن <kbd>Shift</kbd> · ملق <kbd>F</kbd> · پشتک <kbd>B</kbd> · کار/نشستن <kbd>E</kbd> · پس گذاشتن بار <kbd>G</kbd> · ابزار <kbd>T</kbd> · ساخت و ساز <kbd>X</kbd><br>توانایی‌ها: بال <kbd>Q</kbd> · قلاب <kbd>R</kbd> · هاوربرد <kbd>V</kbd> · آهسته <kbd>Z</kbd> · دوربین <kbd>Y</kbd> · کوبش زمین: <kbd>F</kbd> در هوا · نیترو <kbd>N</kbd> · رادیو <kbd>U</kbd></div>
+  <div id="keys" class="panel">حرکت <kbd>WASD</kbd> · دوربین: کشیدن موس · پرش <kbd>Space</kbd> · دویدن <kbd>Shift</kbd> · ملق <kbd>F</kbd> · پشتک <kbd>B</kbd> · کار/نشستن <kbd>E</kbd> · پس گذاشتن بار <kbd>G</kbd> · ابزار <kbd>T</kbd> · ساخت و ساز <kbd>X</kbd><br>توانایی‌ها: بال <kbd>Q</kbd> · قلاب <kbd>R</kbd> · هاوربرد <kbd>V</kbd> · آهسته <kbd>Z</kbd> · دوربین <kbd>Y</kbd> · کوبش زمین: <kbd>F</kbd> در هوا · نیترو <kbd>N</kbd> · رادیو <kbd>U</kbd><br>جدید: داش <kbd>K</kbd> · پهپاد <kbd>J</kbd> · چرخش هوایی: <kbd>B</kbd> در هوا (چند بار بزن تا ۷۲۰ و ۱۰۸۰) · سُر خوردن: <kbd>K</kbd> هنگام دویدن · دیوارروی: کج به دیوار بپر · شوت توپ <kbd>E</kbd></div>
 </div>
 
 <div id="travel" class="panel hidden">
@@ -626,8 +675,10 @@ body.slowmo #slowFx{opacity:1}
 
 <div id="shop" class="modal hidden"><div class="sheet">
   <div class="shead"><div><h2>ابزارفروشی کارگاه</h2><p class="sub">با پول کارت ابزار بهتر بخر تا کارها سریع‌تر و راحت‌تر انجام شود.</p></div><button class="x" data-close="shop" aria-label="بستن">×</button></div>
-  <div class="tabs"><button class="on" data-tab="tools">ابزار</button><button data-tab="look">ظاهر کارگر</button></div>
+  <div class="tabs"><button class="on" data-tab="tools">ابزار</button><button data-tab="garage">گاراژ 🔧</button><button data-tab="style">استایل 🦸</button><button data-tab="look">ظاهر</button></div>
   <div id="shopTools" class="items"></div>
+  <div id="shopGarage" class="hidden"></div>
+  <div id="shopStyle" class="hidden"></div>
   <div id="shopLook" class="hidden"></div>
 </div></div>
 
