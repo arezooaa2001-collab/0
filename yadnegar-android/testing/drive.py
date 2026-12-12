@@ -25,11 +25,16 @@ PORT = os.environ.get("EMULATOR_GRPC_PORT", "8554")
 def stubs():
     """The emulator's gRPC API, generated once from the proto file that comes with it."""
     if not os.path.exists(os.path.join(GEN, "emulator_controller_pb2_grpc.py")):
+        import importlib.resources
         from grpc_tools import protoc
         os.makedirs(GEN, exist_ok=True)
         proto_dir = os.path.join(SDK, "emulator", "lib")
-        protoc.main(["protoc", "-I" + proto_dir, "--python_out=" + GEN, "--grpc_python_out=" + GEN,
-                     os.path.join(proto_dir, "emulator_controller.proto")])
+        # protobuf's own files (google/protobuf/empty.proto, ...) come with grpc_tools
+        well_known = str(importlib.resources.files("grpc_tools") / "_proto")
+        failed = protoc.main(["protoc", "-I" + proto_dir, "-I" + well_known, "--python_out=" + GEN,
+                              "--grpc_python_out=" + GEN, os.path.join(proto_dir, "emulator_controller.proto")])
+        if failed:
+            sys.exit("could not make the emulator's gRPC stubs from " + proto_dir)
     sys.path.insert(0, GEN)
     import emulator_controller_pb2 as pb
     import emulator_controller_pb2_grpc as rpc
