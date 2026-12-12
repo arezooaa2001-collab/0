@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="brand">#5B47E0</color>
+    <color name="accent">#FF6B57</color>
+
+    <color name="bg">#F6F4FB</color>
+    <color name="surface">#FFFFFF</color>
+    <color name="on_bg">#1C1A24</color>
+    <color name="on_bg_muted">#6B6878</color>
+    <color name="outline">#E2DEEE</color>
+    <color name="primary_container">#E6E0FF</color>
+    <color name="on_primary_container">#1A0E66</color>
+
+    <!-- note card colors (index stored with each note) -->
+    <color name="note_0">#FFFFFF</color>
+    <color name="note_1">#FFF3B0</color>
+    <color name="note_2">#FFD9CF</color>
+    <color name="note_3">#FFD6E8</color>
+    <color name="note_4">#E9DDFF</color>
+    <color name="note_5">#D5E6FF</color>
+    <color name="note_6">#CDF2F0</color>
+    <color name="note_7">#D8F5CF</color>
+    <color name="note_8">#EDE6DA</color>
+    <color name="note_9">#E3E3E8</color>
+
+    <color name="ar_panel">#66000000</color>
+</resources>

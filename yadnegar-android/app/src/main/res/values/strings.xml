@@ -1,0 +1,126 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">یادنگار</string>
+
+    <!-- main -->
+    <string name="search_hint">جستجو در یادداشت‌ها</string>
+    <string name="new_note">یادداشت جدید</string>
+    <string name="new_drawing">نقاشی جدید</string>
+    <string name="ar_card_title">AR دودل</string>
+    <string name="ar_card_sub">با دوربین، در فضای واقعی اطرافت نقاشی کن</string>
+    <string name="ar_card_button">شروع</string>
+    <string name="empty_title">هنوز یادداشتی ننوشتی</string>
+    <string name="empty_sub">با دکمه‌ی «یادداشت جدید» شروع کن. هر چیزی بنویسی یا بکشی، خودکار ذخیره می‌شود.</string>
+    <string name="no_results">چیزی پیدا نشد</string>
+    <string name="untitled">بدون عنوان</string>
+    <string name="drawing_only">🎨 نقاشی</string>
+    <string name="pinned">سنجاق‌شده</string>
+
+    <string name="menu_backup">پشتیبان‌گیری (ذخیره در فایل)</string>
+    <string name="menu_restore">بازیابی از فایل پشتیبان</string>
+    <string name="menu_about">درباره برنامه</string>
+    <string name="backup_done">پشتیبان ذخیره شد (%1$s یادداشت)</string>
+    <string name="backup_failed">ذخیره پشتیبان انجام نشد</string>
+    <string name="restore_done">%1$s یادداشت بازیابی شد</string>
+    <string name="restore_failed">این فایل، پشتیبان یادنگار نیست</string>
+    <string name="about_text">یادنگار — دفترچه یادداشت، نقاشی و AR دودل.\n\nهمه یادداشت‌ها و نقاشی‌ها فقط روی همین گوشی ذخیره می‌شوند و با بستن برنامه پاک نمی‌شوند.\n\nبرای انتقال به گوشی دیگر یا قبل از حذف برنامه، از «پشتیبان‌گیری» استفاده کن.\n\nفونت: وزیرمتن (مجوز OFL)</string>
+
+    <!-- note actions -->
+    <string name="pin">سنجاق کردن</string>
+    <string name="unpin">برداشتن سنجاق</string>
+    <string name="delete">حذف</string>
+    <string name="share">اشتراک‌گذاری</string>
+    <string name="color">رنگ یادداشت</string>
+    <string name="draw">نقاشی</string>
+    <string name="ar">AR</string>
+    <string name="save">ذخیره</string>
+    <string name="cancel">انصراف</string>
+    <string name="ok">باشه</string>
+    <string name="delete_note_q">این یادداشت حذف شود؟</string>
+    <string name="delete_note_msg">متن و همه نقاشی‌های داخلش برای همیشه پاک می‌شوند.</string>
+    <string name="note_deleted">یادداشت حذف شد</string>
+    <string name="delete_image_q">این تصویر حذف شود؟</string>
+    <string name="edit_drawing">ویرایش / نقاشی روی آن</string>
+    <string name="save_to_gallery">ذخیره در گالری</string>
+    <string name="saved_to_gallery">در گالری ذخیره شد</string>
+    <string name="gallery_failed">ذخیره در گالری انجام نشد</string>
+
+    <!-- editor -->
+    <string name="title_hint">عنوان</string>
+    <string name="body_hint">هر چقدر می‌خواهی بنویس…</string>
+    <string name="edited_at">ویرایش: %1$s</string>
+    <string name="chars_words">%1$s نویسه · %2$s کلمه</string>
+
+    <!-- drawing -->
+    <string name="tool_pen">قلم</string>
+    <string name="tool_marker">ماژیک</string>
+    <string name="tool_neon">نئون</string>
+    <string name="tool_eraser">پاک‌کن</string>
+    <string name="undo">برگرداندن</string>
+    <string name="redo">انجام دوباره</string>
+    <string name="clear">پاک کردن همه</string>
+    <string name="clear_q">همه نقاشی پاک شود؟</string>
+    <string name="size">اندازه قلم</string>
+    <string name="discard_q">تغییرات ذخیره نشده‌اند</string>
+    <string name="discard_msg">قبل از خروج، نقاشی ذخیره شود؟</string>
+    <string name="discard">ذخیره نکن</string>
+    <string name="drawing_saved">نقاشی ذخیره شد</string>
+    <string name="save_failed">ذخیره انجام نشد</string>
+
+    <!-- AR -->
+    <string name="ar_permission_title">اجازه دسترسی به دوربین</string>
+    <string name="ar_permission_msg">برای فعال کردن حالت AR باید به برنامه اجازه استفاده از دوربین را بدهی. تصویر دوربین فقط روی صفحه نمایش داده می‌شود و جایی فرستاده نمی‌شود.</string>
+    <string name="ar_permission_allow">اجازه می‌دهم</string>
+    <string name="ar_permission_denied">بدون اجازه دوربین، حالت AR فعال نمی‌شود.</string>
+    <string name="ar_permission_settings_msg">اجازه دوربین قبلاً رد شده است. برای فعال کردن AR، از تنظیمات گوشی بخش «مجوزها» دوربین را برای یادنگار روشن کن.</string>
+    <string name="open_settings">رفتن به تنظیمات</string>
+    <string name="ar_mode_full">چسبیده به فضا ▾</string>
+    <string name="ar_mode_simple">چسبیده به فضا (ساده) ▾</string>
+    <string name="ar_mode_fixed">ثابت در کادر ▾</string>
+    <string name="ar_choose_fixed">ثابت در کادر — با تکان گوشی جابه‌جا نمی‌شود</string>
+    <string name="ar_choose_room">چسبیده به فضا — مثل یک چیز واقعی سر جایش می‌ماند</string>
+    <string name="ar_mode_room_q">نقاشی به فضا بچسبد؟</string>
+    <string name="ar_mode_fixed_q">نقاشی در کادر ثابت بماند؟</string>
+    <string name="ar_hint_fixed">بکش؛ نقاشی در کادر ثابت می‌ماند. شکل بسته خودش حجم می‌گیرد</string>
+    <string name="ar_tip_fixed">با دو انگشت نقاشی را بچرخان تا از کنار ببینی سه‌بعدی است؛ با باز و بسته کردن انگشت‌ها بزرگ و کوچک می‌شود</string>
+    <string name="ar_simple_info">این گوشی از ARCore گوگل پشتیبانی نمی‌کند یا نصب نشد؛ حالت AR ساده (با سنسور چرخش گوشی) فعال شد.</string>
+    <string name="ar_hint_draw">بکش؛ برای خط سه‌بعدی، انگشت را نگه دار و گوشی را جابه‌جا کن</string>
+    <string name="ar_tip_full">دور نقاشی راه برو تا از هر طرف ببینی‌اش؛ با دو انگشت هم می‌چرخد و بزرگ و کوچک می‌شود</string>
+    <string name="ar_hint_simple">بکش؛ نقاشی در فضا سر جایش می‌ماند. شکل بسته خودش حجم می‌گیرد</string>
+    <string name="ar_hint_front">دور خودت نقاشی کن؛ شکل بسته خودش حجم سه‌بعدی می‌گیرد</string>
+    <string name="ar_hint_face">روی صورتت یا دورش بکش؛ نقاشی روی صورت همراه سرت می‌چرخد</string>
+    <string name="ar_tip_simple">با دو انگشت نقاشی را بچرخان تا سه‌بعدی ببینی‌اش؛ با باز و بسته کردن انگشت‌ها بزرگ و کوچک می‌شود</string>
+    <string name="ar_recenter">برگرداندن نقاشی به کادر</string>
+    <string name="ar_offscreen_arrow">نقاشی این طرف است</string>
+    <string name="ar_capture">عکس گرفتن</string>
+    <string name="ar_captured">عکس در یادداشت‌ها ذخیره شد</string>
+    <string name="ar_capture_failed">گرفتن عکس انجام نشد</string>
+    <string name="ar_note_title">نقاشی AR</string>
+    <string name="ar_open_note">باز کردن یادداشت</string>
+    <string name="ar_camera_error">دوربین در دسترس نیست. برنامه‌های دیگری که از دوربین استفاده می‌کنند را ببند.</string>
+    <string name="ar_mode_face">AR صورت ▾</string>
+    <string name="ar_mode_selfie">AR سلفی ▾</string>
+    <string name="ar_mode_photo">عکس</string>
+    <string name="ar_mode_video">ویدیو</string>
+    <string name="ar_flip">دوربین جلو / عقب</string>
+    <string name="ar_fill">حجم دادن به شکل‌های بسته</string>
+    <string name="ar_fill_on">شکل‌های بسته حجم سه‌بعدی می‌گیرند</string>
+    <string name="ar_fill_off">شکل‌های بسته فقط خط دور می‌مانند</string>
+    <string name="ar_zoom">زوم %s</string>
+    <string name="ar_switch_q">دوربین عوض شود؟</string>
+    <string name="ar_switch_msg">نقاشی فعلی پاک می‌شود.</string>
+    <string name="ar_switch">عوض کن</string>
+    <string name="ar_record_start">شروع ضبط ویدیو</string>
+    <string name="ar_record_stop">پایان ضبط</string>
+    <string name="ar_video_saved">ویدیو در یادداشت‌ها ذخیره شد</string>
+    <string name="ar_video_failed">ضبط ویدیو انجام نشد</string>
+    <string name="video">ویدیو</string>
+    <string name="play_video">پخش ویدیو</string>
+    <string name="delete_video_q">این ویدیو حذف شود؟</string>
+    <string name="no_video_player">برنامه‌ای برای پخش ویدیو پیدا نشد</string>
+    <string name="ar_installing">در حال آماده‌سازی ARCore…</string>
+    <string name="style_normal">معمولی</string>
+    <string name="style_neon">نئون</string>
+    <string name="style_rainbow">رنگین‌کمان</string>
+    <string name="close">بستن</string>
+</resources>
