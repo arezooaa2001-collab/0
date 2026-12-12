@@ -792,6 +792,270 @@ class ArDoodleTest {
         assertTrue("camera picture behind it", coverage(empty, back) < 0.5f)
     }
 
+    /**
+     * A hand (given directly, as the hand finder would) at three distances from a line 1 m away:
+     * in front it hides the part of the line behind it, far behind it hides nothing, and reaching
+     * for the line it holds it: its palm goes just behind the line, its bent fingers in front.
+     */
+    @Test
+    fun arHand_inFrontHidesTheLine_behindHidesNothing_reachingForItHoldsIt() {
+        val note = repo.create("AR دست")
+        val (a, engine) = openAr(note.id)
+        assertTrue("on unless switched off", engine.handsOn)
+        // only the hands given here: the hand finder (and its camera) stays out of this test
+        engine.testHands = emptyList()
+        val touch = a.findViewById<View>(R.id.touchLayer)
+        val w = touch.width.toFloat()
+        val h = touch.height.toFloat()
+        engine.style = DoodleStyle.NEON
+        engine.color = 0xFF00E5FF.toInt()
+        drag(touch, wave(w * 0.12f, h * 0.45f, w * 0.76f, h * 0.02f))
+        waitLines(engine, 1)
+        Thread.sleep(1500)
+        val alone = grab(engine)
+        val before = cyanShare(alone)
+        assertTrue("line drawn ($before)", before > 0.002f)
+
+        // a hand whose fingers cross the line: palm a little below it, middle of the screen
+        val lineY = (1f - 2f * 0.45f) / engine.projScaleY // camera-space height of the line, per metre
+        fun hand(depth: Float, shape: FloatArray): List<FloatArray> {
+            val j = FloatArray(shape.size)
+            for (i in 0 until shape.size / 3) {
+                val p = engine.roomPoint(shape[i * 3], lineY * depth - 0.07f - shape[i * 3 + 1], -(depth + shape[i * 3 + 2]))
+                j[i * 3] = p[0]; j[i * 3 + 1] = p[1]; j[i * 3 + 2] = p[2]
+            }
+            return listOf(j)
+        }
+
+        engine.testHands = hand(0.4f, HandShapes.open())
+        Thread.sleep(2500)
+        val front = grab(engine)
+        val frontPalm = engine.palmDepths.firstOrNull() ?: -1f
+        engine.testHands = hand(2f, HandShapes.open())
+        Thread.sleep(2500)
+        val behind = grab(engine)
+        val behindPalm = engine.palmDepths.firstOrNull() ?: -1f
+        engine.testHands = hand(0.88f, HandShapes.cupped())
+        Thread.sleep(4000)
+        val held = grab(engine)
+        val heldPalm = engine.palmDepths.firstOrNull() ?: -1f
+        engine.showHands = true
+        Thread.sleep(1500)
+        val model = grab(engine)
+        engine.showHands = false
+        engine.testHands = null
+        onMain { a.finish() }
+        Thread.sleep(2000)
+        save(front, "ar3d_19_hand_in_front")
+        save(behind, "ar3d_20_hand_behind")
+        save(held, "ar3d_21_hand_holds_the_line")
+        save(model, "ar3d_22_hand_model")
+
+        assertEquals("in front stays in front ($frontPalm m)", 0.4f, frontPalm, 0.03f)
+        assertEquals("far behind stays behind ($behindPalm m)", 2f, behindPalm, 0.1f)
+        assertEquals("reaching for the line: palm just behind it ($heldPalm m)", 1.02f, heldPalm, 0.04f)
+        val inFront = cyanShare(front)
+        val farBehind = cyanShare(behind)
+        val holding = cyanShare(held)
+        assertTrue("a hand in front hides the line behind it ($inFront of $before)", inFront < before * 0.8f)
+        assertEquals("a hand far behind hides nothing ($farBehind vs $before)", before, farBehind, before * 0.06f)
+        assertTrue("holding: the fingers in front hide a little ($holding of $before)", holding < before * 0.97f)
+        assertTrue("holding: most of the line still in front of the palm ($holding vs $inFront)", holding > inFront)
+    }
+
+    /**
+     * The emulator's camera plays testing/media/hand.mp4 (a real hand coming up into the middle of the
+     * picture): the hand finder finds it and it hides the line behind it. Runs only in that test
+     * set-up:  -e handCamera true
+     */
+    @Test
+    fun arHand_aRealHandInTheCamera_isFound_andHidesTheLineBehindIt() {
+        val args = InstrumentationRegistry.getArguments()
+        org.junit.Assume.assumeTrue("needs the hand video as camera", args.getString("handCamera") == "true")
+        for (front in listOf(false, true)) {
+            val note = repo.create(if (front) "AR دست سلفی" else "AR دست")
+            val (a, engine) = openAr(note.id)
+            if (front) {
+                onMain { a.findViewById<View>(R.id.btnFlip).performClick() }
+            }
+            var e: SensorEngine = engine
+            if (front) {
+                waitUntil("selfie engine") { (a.engineForTest as? SensorEngine)?.front == true }
+                e = a.engineForTest as SensorEngine
+                e.fixedRotation = pose(0f)
+                waitUntil("camera picture", 120_000) { e.cameraLive }
+                Thread.sleep(2000)
+            }
+            val touch = a.findViewById<View>(R.id.touchLayer)
+            val w = touch.width.toFloat()
+            val h = touch.height.toFloat()
+            e.style = DoodleStyle.NEON
+            e.color = 0xFF00E5FF.toInt()
+            drag(touch, wave(w * 0.12f, h * 0.45f, w * 0.76f, h * 0.02f))
+            waitLines(e, 1)
+            // the hand finder starts with the first line and looks at the picture over and over
+            // (a few dozen milliseconds a look on a phone, minutes on an emulator without acceleration)
+            waitUntil("the hand is found", 900_000) { (e.handTracker?.found ?: 0) > 0 && e.handsInFrame > 0 }
+            val on = grab(e)
+            val palm = e.palmDepths.firstOrNull() ?: -1f
+            e.showHands = true
+            val shown = grab(e)
+            e.showHands = false
+            e.handsOn = false
+            Thread.sleep(800)
+            val off = grab(e)
+            val t = e.handTracker!!
+            onMain { a.finish() }
+            Thread.sleep(2000)
+            val tag = if (front) "selfie" else "back"
+            save(on, "ar3d_23_real_hand_${tag}")
+            save(shown, "ar3d_24_real_hand_model_${tag}")
+            save(off, "ar3d_25_real_hand_off_${tag}")
+            android.util.Log.i("YadnegarTest", "$tag: looked ${t.looked}, found ${t.found}, ${t.lastMs} ms a picture, palm $palm m")
+            assertTrue("a hand at hand distance ($palm m)", palm in 0.1f..0.9f)
+            assertTrue(
+                "the hand hides part of the line (${cyanShare(on)} vs ${cyanShare(off)} without hands)",
+                cyanShare(on) < cyanShare(off) * 0.9f,
+            )
+        }
+    }
+
+    /**
+     * The virtual phone really turns in the emulator's virtual room (testing/drive.py moves it):
+     * camera picture and motion sensors change together, as in a hand. A trembling hand and a small
+     * turn move the drawing exactly as much as the room picture behind it; a big turn takes it out
+     * of the picture, and turning back brings it back to the same place. Runs only with the driver:
+     * -e drive true
+     */
+    @Test
+    fun arRoom_thePhoneReallyTurns_theDrawingMovesWithTheRoomPicture() {
+        val args = InstrumentationRegistry.getArguments()
+        org.junit.Assume.assumeTrue("needs testing/drive.py", args.getString("drive") == "true")
+        assertTrue("the driver answers", Drive.here())
+        Drive.turn(0f, 0f, 0f)
+        val note = repo.create("AR چرخش واقعی")
+        val (a, engine) = openAr(note.id)
+        engine.fixedRotation = null // the real rotation sensor from now on
+        Thread.sleep(3000)
+        val touch = a.findViewById<View>(R.id.touchLayer)
+        val w = touch.width.toFloat()
+        val h = touch.height.toFloat()
+        val empty = grab(engine)
+        engine.style = DoodleStyle.NEON
+        engine.color = 0xFF00E5FF.toInt()
+        drag(touch, wave(w * 0.2f, h * 0.42f, w * 0.6f, h * 0.04f))
+        waitLines(engine, 1)
+        Thread.sleep(1500)
+        val drawn = grab(engine)
+        val c0 = cyanCentre(drawn)
+
+        // a trembling hand: a few tenths of a degree this way and that
+        for (i in 0 until 6) Drive.turn(if (i % 2 == 0) 0.4f else -0.3f, if (i % 3 == 0) 0.3f else -0.4f, 0f, settleMs = 300)
+        // then a small, real turn of the phone
+        Drive.turn(0.8f, 2f, 0f, settleMs = 2500)
+        val turned = grab(engine)
+        val room = shiftBetween(empty, turned)
+        val c1 = cyanCentre(turned)
+        val line = floatArrayOf(c1[0] - c0[0], c1[1] - c0[1])
+
+        Drive.turn(0f, 60f, 0f, settleMs = 1500)
+        waitUntil("turned far away: out of the picture", 60_000) { engine.isOffscreen }
+        val away = grab(engine)
+        Drive.turn(0f, 0f, 0f, settleMs = 1500)
+        waitUntil("turned back: in the picture again", 60_000) { !engine.isOffscreen }
+        Thread.sleep(2000)
+        val back = grab(engine)
+        val roomBack = shiftBetween(empty, back)
+        val c2 = cyanCentre(back)
+        onMain { a.finish() }
+        Thread.sleep(2000)
+        save(drawn, "ar3d_26_real_turn_start")
+        save(turned, "ar3d_27_real_turn_small")
+        save(away, "ar3d_28_real_turn_away")
+        save(back, "ar3d_29_real_turn_back")
+
+        android.util.Log.i("YadnegarTest", "room moved ${room.toList()}, line moved ${line.toList()}, back ${roomBack.toList()}")
+        assertTrue("the room picture moved (${room.toList()})", hypot(room[0], room[1]) > 15f)
+        assertEquals("the line moved with the room, across (${line.toList()} vs ${room.toList()})", room[0], line[0], 10f)
+        assertEquals("the line moved with the room, up and down (${line.toList()} vs ${room.toList()})", room[1], line[1], 10f)
+        assertTrue("away: out of the picture", cyanShare(away) < cyanShare(drawn) * 0.1f)
+        assertTrue("back: the room picture is where it was (${roomBack.toList()})", hypot(roomBack[0], roomBack[1]) < 8f)
+        val off = hypot(c2[0] - c0[0], c2[1] - c0[1])
+        assertTrue("back: the line is where it was ($off px)", off < w * 0.01f + hypot(roomBack[0], roomBack[1]))
+    }
+
+    /** How far the camera picture in [b] moved from [a] (pixels, x and y), the cyan line left out. */
+    private fun shiftBetween(a: Bitmap, b: Bitmap): FloatArray {
+        fun grey(bmp: Bitmap, k: Int): Pair<FloatArray, BooleanArray> {
+            val s = Bitmap.createScaledBitmap(bmp, bmp.width / k, bmp.height / k, true)
+            val g = FloatArray(s.width * s.height)
+            val ok = BooleanArray(g.size)
+            for (y in 0 until s.height) for (x in 0 until s.width) {
+                val p = s.getPixel(x, y)
+                g[y * s.width + x] = (Color.red(p) * 0.3f + Color.green(p) * 0.59f + Color.blue(p) * 0.11f)
+                ok[y * s.width + x] = !isCyan(p) && Color.blue(p) < 230
+            }
+            return g to ok
+        }
+        fun best(k: Int, cx: Int, cy: Int, r: Int): IntArray {
+            val (ga, oa) = grey(a, k)
+            val (gb, ob) = grey(b, k)
+            val w = a.width / k
+            val h = a.height / k
+            var bx = cx
+            var by = cy
+            var bestErr = Float.MAX_VALUE
+            for (dy in cy - r..cy + r) for (dx in cx - r..cx + r) {
+                var err = 0f
+                var n = 0
+                for (y in h / 6 until h * 5 / 6 step 2) {
+                    val yb = y + dy
+                    if (yb < 0 || yb >= h) continue
+                    for (x in w / 6 until w * 5 / 6 step 2) {
+                        val xb = x + dx
+                        if (xb < 0 || xb >= w) continue
+                        val i = y * w + x
+                        val j = yb * w + xb
+                        if (!oa[i] || !ob[j]) continue
+                        err += abs(ga[i] - gb[j])
+                        n++
+                    }
+                }
+                if (n > 50 && err / n < bestErr) {
+                    bestErr = err / n
+                    bx = dx
+                    by = dy
+                }
+            }
+            return intArrayOf(bx, by)
+        }
+        val coarse = best(8, 0, 0, 14)
+        val fine = best(2, coarse[0] * 4, coarse[1] * 4, 4)
+        return floatArrayOf(fine[0] * 2f, fine[1] * 2f)
+    }
+
+    /** Asks testing/drive.py (on the computer) to turn the virtual phone, and waits until it did. */
+    private object Drive {
+        private var n = 0
+
+        private fun prop(): String {
+            val ui = InstrumentationRegistry.getInstrumentation().uiAutomation
+            val pfd = ui.executeShellCommand("getprop debug.yadnegar.drive")
+            return android.os.ParcelFileDescriptor.AutoCloseInputStream(pfd).bufferedReader().use { it.readText() }.trim()
+        }
+
+        fun here(): Boolean = prop().isNotEmpty()
+
+        fun turn(x: Float, y: Float, z: Float, settleMs: Long = 1200) {
+            n++
+            android.util.Log.i("YadnegarDrive", "turn $n $x $y $z")
+            val end = SystemClock.uptimeMillis() + 60_000
+            while (prop() != n.toString() && SystemClock.uptimeMillis() < end) Thread.sleep(150)
+            assertEquals("the driver turned the phone", n.toString(), prop())
+            Thread.sleep(settleMs)
+        }
+    }
+
     @Test
     fun arFixedInTheFrame_choice_keepsTheDrawingOnTheScreen() {
         val note = repo.create("AR ثابت در کادر")

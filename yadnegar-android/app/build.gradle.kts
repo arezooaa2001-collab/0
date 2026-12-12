@@ -20,8 +20,8 @@ android {
         applicationId = "com.yadnegar.notes"
         minSdk = 24
         targetSdk = 36
-        versionCode = 6
-        versionName = "1.5"
+        versionCode = 7
+        versionName = "1.6"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
@@ -42,7 +42,14 @@ android {
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
+            // phones and tablets only; the debug build also runs on the x86 emulator
+            ndk { abiFilters += listOf("arm64-v8a", "armeabi-v7a") }
         }
+    }
+
+    packaging {
+        // the hand finder's native code is large: keep it compressed in the APK
+        jniLibs.useLegacyPackaging = true
     }
 
     compileOptions {
@@ -56,6 +63,8 @@ android {
 
     androidResources {
         localeFilters += listOf("fa", "en")
+        // the hand model is read straight from the APK
+        noCompress += "task"
     }
 }
 
@@ -77,6 +86,8 @@ dependencies {
     implementation("com.google.ar:core:1.57.0")
     implementation("androidx.camera:camera-camera2:1.5.3")
     implementation("androidx.camera:camera-lifecycle:1.5.3")
+    // finds hands in the camera picture, so a hand can hold the drawing (runs on the phone, offline)
+    implementation("com.google.mediapipe:tasks-vision:0.10.35")
 
     androidTestImplementation("junit:junit:4.13.2")
     androidTestImplementation("androidx.test:runner:1.6.2")

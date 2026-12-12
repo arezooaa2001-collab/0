@@ -18,6 +18,7 @@ import android.view.ViewGroup
 import android.view.WindowManager
 import android.widget.LinearLayout
 import android.widget.TextView
+import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.widget.PopupMenu
 import androidx.core.content.ContextCompat
@@ -338,6 +339,7 @@ class ArActivity : BaseActivity() {
         e.size = size
         e.fill = fill
         e.zoom = zoom
+        if (e is GlDoodleEngine) e.handsOn = handsOn
         e.onHint = { res ->
             hintRes = res
             if (!showingTip) b.hint.setText(res)
@@ -553,11 +555,28 @@ class ArActivity : BaseActivity() {
             isCheckable = true
             isChecked = !anchored
         }
+        menu.menu.add(1, 3, 2, R.string.ar_choose_hands).apply {
+            isCheckable = true
+            isChecked = handsOn
+        }
         menu.setOnMenuItemClickListener {
-            setAnchored(it.itemId == 2)
+            if (it.itemId == 3) setHandsOn(!handsOn) else setAnchored(it.itemId == 2)
             true
         }
         menu.show()
+    }
+
+    /** A real hand in front of the camera hides the drawing behind it, and can hold it. */
+    private var handsOn: Boolean
+        get() = getSharedPreferences(PREFS, MODE_PRIVATE).getBoolean(PREF_HANDS, true)
+        set(v) {
+            getSharedPreferences(PREFS, MODE_PRIVATE).edit().putBoolean(PREF_HANDS, v).apply()
+        }
+
+    internal fun setHandsOn(on: Boolean) {
+        handsOn = on
+        (engine as? GlDoodleEngine)?.handsOn = on
+        Toast.makeText(this, if (on) R.string.ar_hands_on else R.string.ar_hands_off, Toast.LENGTH_SHORT).show()
     }
 
     /** The drawing stays in the room (on), or fixed in the frame. */
@@ -906,6 +925,8 @@ class ArActivity : BaseActivity() {
 
     companion object {
         const val EXTRA_NOTE_ID = "note_id"
+        private const val PREFS = "ar"
+        private const val PREF_HANDS = "hands"
         val BACK_ZOOMS = floatArrayOf(1f, 2f, 3f, 5f)
         val FRONT_ZOOMS = floatArrayOf(1f, 1.5f, 2f)
     }

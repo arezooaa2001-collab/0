@@ -78,6 +78,9 @@
     <string name="ar_mode_simple">چسبیده به فضا (ساده) ▾</string>
     <string name="ar_mode_fixed">ثابت در کادر ▾</string>
     <string name="ar_choose_fixed">ثابت در کادر — با تکان گوشی جابه‌جا نمی‌شود</string>
+    <string name="ar_choose_hands">دست واقعی نقاشی را بگیرد (دست جلوی نقاشی)</string>
+    <string name="ar_hands_on">دستت را ببر داخل نقاشی: نقاشی در دستت می‌ماند</string>
+    <string name="ar_hands_off">نقاشی همیشه جلوی دست دیده می‌شود</string>
     <string name="ar_choose_room">چسبیده به فضا — مثل یک چیز واقعی سر جایش می‌ماند</string>
     <string name="ar_mode_room_q">نقاشی به فضا بچسبد؟</string>
     <string name="ar_mode_fixed_q">نقاشی در کادر ثابت بماند؟</string>

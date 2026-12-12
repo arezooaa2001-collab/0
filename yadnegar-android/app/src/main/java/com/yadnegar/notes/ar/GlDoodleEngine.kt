@@ -152,6 +152,16 @@ abstract class GlDoodleEngine(
     private var recH = 0
     private var lastRecFrame = 0L
 
+    // real hands: found in the camera picture, they hide what is behind them (GL thread)
+    private val handShapes = HandOccluder()
+    private var tracker: HandTracker? = null
+    private var lastHandShot = 0L
+    private var shownHands: List<FloatArray> = emptyList()
+    private val heldHands = Array(HandTracker.MAX_HANDS) { FloatArray(HandTracker.JOINTS * 3) }
+    private val handPull = FloatArray(HandTracker.MAX_HANDS) { 1f }
+    private val handEye = FloatArray(HandTracker.JOINTS * 3)
+    private var depthsNear = FloatArray(256)
+
     private val vp = FloatArray(16)
     private val invVp = FloatArray(16)
     private val invView = FloatArray(16)
@@ -191,6 +201,33 @@ abstract class GlDoodleEngine(
     /** The whole drawing is out of the picture (for tests). */
     @Volatile var isOffscreen = false
         private set
+
+    /** A real hand hides the parts of the drawing behind it (on unless the phone cannot find hands). */
+    @Volatile var handsOn = true
+    /** Tests: hands given directly (21 joints × x, y, z in the room each), instead of found ones. */
+    @Volatile var testHands: List<FloatArray>? = null
+    /** Paints the invisible hands see-through, to look at how well they fit the real ones. */
+    @Volatile var showHands = false
+    /** The hand finder, once lines exist (for tests). */
+    val handTracker: HandTracker? get() = tracker
+    /** Hands in the last frame (for tests). */
+    @Volatile var handsInFrame = 0
+        private set
+    /** Distance of each hand's palm after [holdDrawing] (for tests). */
+    @Volatile var palmDepths = FloatArray(0)
+        private set
+    /** camera -> room of the last frame, for [roomPoint] (tests). */
+    @Volatile private var lastInvView = FloatArray(16).also { Matrix.setIdentityM(it, 0) }
+
+    /** Tests: the room point at camera-space (x, y, z) (x right, y up, -z ahead), as the phone is now. */
+    fun roomPoint(x: Float, y: Float, z: Float): FloatArray {
+        val m = lastInvView
+        return floatArrayOf(
+            m[0] * x + m[4] * y + m[8] * z + m[12],
+            m[1] * x + m[5] * y + m[9] * z + m[13],
+            m[2] * x + m[6] * y + m[10] * z + m[14],
+        )
+    }
 
     // ================= UI thread =================
 
@@ -296,6 +333,7 @@ abstract class GlDoodleEngine(
     override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
         GLES20.glClearColor(0f, 0f, 0f, 1f)
         tubes.create()
+        handShapes.create()
         strokes.forEach {
             it.vbo = 0
             it.dirty = true
@@ -348,6 +386,7 @@ abstract class GlDoodleEngine(
             Matrix.multiplyMM(vp, 0, projM, 0, viewM, 0)
             Matrix.invertM(invVp, 0, vp, 0)
             Matrix.invertM(invView, 0, viewM, 0)
+            lastInvView = invView.copyOf()
             camPos[0] = invView[12]
             camPos[1] = invView[13]
             camPos[2] = invView[14]
@@ -356,7 +395,8 @@ abstract class GlDoodleEngine(
             // the finger rests but the phone moves: keep drawing, this is how lines get depth
             if (fingerDown) extend(fingerX, fingerY)
             keyLight(key)
-            drawLines()
+            updateHands()
+            drawScene()
             watchOffscreen()
         } else {
             // position unknown (e.g. tracking lost): finish the current line
@@ -376,9 +416,143 @@ abstract class GlDoodleEngine(
         if (took > 1000) Log.w(TAG, "slow frame: $took ms, ${strokes.size} pieces")
     }
 
+    /** Real hands first (invisible, they only hide what is behind them), then the lines. */
+    private fun drawScene() {
+        handShapes.drawDepth(vp)
+        drawLines()
+        if (showHands) handShapes.drawShown(vp)
+    }
+
     private fun drawLines() {
         val minK = MIN_DIAMETER_DP / 2f * pxPerDp() / focalPx()
         tubes.draw(strokes, solids, global, globalScale, viewM, projM, camPos, key, worldUp, minK, mirrored)
+    }
+
+    /**
+     * Gives the hand finder the camera picture (as often as it keeps up, at most every
+     * [HAND_EVERY_MS]; on a slow phone with a short rest after each look, so the drawing never
+     * waits for it) and builds the hands it found. Nothing to hold, nothing to look for.
+     */
+    private fun updateHands() {
+        val given = testHands
+        val anything = strokes.isNotEmpty() || solids.isNotEmpty()
+        shownHands = when {
+            !handsOn -> emptyList()
+            given != null -> given
+            !anything -> {
+                tracker?.forget()
+                emptyList()
+            }
+            else -> {
+                val t = tracker ?: HandTracker(activity).also { tracker = it }
+                val now = SystemClock.uptimeMillis()
+                if (t.idle && now - lastHandShot >= maxOf(HAND_EVERY_MS, t.lastMs + t.lastMs / 4)) {
+                    lastHandShot = now
+                    val shot = try {
+                        handShapes.capture(viewW, viewH) { drawBackground() }
+                    } catch (e: Exception) {
+                        Log.w(TAG, "hand picture", e)
+                        null
+                    }
+                    if (shot != null) t.submit(shot, handShapes.shotW, handShapes.shotH, projM.copyOf(), invView.copyOf(), now)
+                }
+                t.hands
+            }
+        }
+        handsInFrame = shownHands.size
+        handShapes.build(holdDrawing(shownHands), camPos)
+    }
+
+    /**
+     * One camera cannot tell exactly how far away a hand is (hands differ in size): a hand at
+     * about the drawing's distance is taken to be right at it, its palm just behind the part of
+     * the drawing in front of it. So a hand reaching for the drawing holds it — the drawing in the
+     * palm, the fingers in front of it — instead of passing in front of it or behind it. A hand
+     * clearly nearer still covers the drawing; one clearly farther stays behind it.
+     */
+    private fun holdDrawing(hands: List<FloatArray>): List<FloatArray> {
+        if (hands.isEmpty()) {
+            if (palmDepths.isNotEmpty()) palmDepths = FloatArray(0)
+            return hands
+        }
+        val out = ArrayList<FloatArray>(hands.size)
+        val palms = FloatArray(minOf(hands.size, heldHands.size))
+        for ((k, joints) in hands.withIndex()) {
+            if (k >= heldHands.size) break
+            val eye = handEye
+            var x0 = Float.MAX_VALUE
+            var x1 = -Float.MAX_VALUE
+            var y0 = Float.MAX_VALUE
+            var y1 = -Float.MAX_VALUE
+            for (i in 0 until HandTracker.JOINTS) {
+                v4[0] = joints[i * 3]; v4[1] = joints[i * 3 + 1]; v4[2] = joints[i * 3 + 2]; v4[3] = 1f
+                Matrix.multiplyMV(r4, 0, viewM, 0, v4, 0)
+                eye[i * 3] = r4[0]; eye[i * 3 + 1] = r4[1]; eye[i * 3 + 2] = r4[2]
+                val d = -r4[2]
+                if (d < 0.01f) continue
+                val nx = (projM[0] * r4[0] + projM[8] * r4[2]) / d
+                val ny = (projM[5] * r4[1] + projM[9] * r4[2]) / d
+                x0 = minOf(x0, nx); x1 = maxOf(x1, nx); y0 = minOf(y0, ny); y1 = maxOf(y1, ny)
+            }
+            var palm = 0f
+            for (i in PALM_JOINTS) palm += -eye[i * 3 + 2]
+            palm /= PALM_JOINTS.size
+            val mx = (x1 - x0) * 0.15f
+            val my = (y1 - y0) * 0.15f
+            val drawing = if (x1 > x0 && palm > 0.01f) drawingDepthIn(x0 - mx, x1 + mx, y0 - my, y1 + my) else null
+            var pull = 1f
+            if (drawing != null) {
+                val w = holdWeight(palm / drawing)
+                pull = (palm + w * (drawing + HOLD_BEHIND - palm)) / palm
+            }
+            // no jumps from picture to picture
+            pull = handPull[k] + (pull - handPull[k]) * 0.35f
+            handPull[k] = pull
+            palms[k] = palm * pull
+            val held = heldHands[k]
+            for (i in 0 until HandTracker.JOINTS) {
+                v4[0] = eye[i * 3] * pull; v4[1] = eye[i * 3 + 1] * pull; v4[2] = eye[i * 3 + 2] * pull; v4[3] = 1f
+                Matrix.multiplyMV(r4, 0, invView, 0, v4, 0)
+                held[i * 3] = r4[0]; held[i * 3 + 1] = r4[1]; held[i * 3 + 2] = r4[2]
+            }
+            out.add(held)
+        }
+        palmDepths = palms
+        return out
+    }
+
+    /** 1 when the hand is about at the drawing's distance (ratio of the distances), fading to 0. */
+    private fun holdWeight(ratio: Float): Float = when {
+        ratio < HOLD_NEAR -> ((ratio - HOLD_NEAR_FADE) / (HOLD_NEAR - HOLD_NEAR_FADE)).coerceIn(0f, 1f)
+        ratio > HOLD_FAR -> ((HOLD_FAR_FADE - ratio) / (HOLD_FAR_FADE - HOLD_FAR)).coerceIn(0f, 1f)
+        else -> 1f
+    }
+
+    /** Typical distance (metres) of the drawing seen inside a box of the screen (device coordinates). */
+    private fun drawingDepthIn(x0: Float, x1: Float, y0: Float, y1: Float): Float? {
+        var n = 0
+        fun check(m: FloatArray, px: Float, py: Float, pz: Float) {
+            val cw = m[3] * px + m[7] * py + m[11] * pz + m[15]
+            if (cw < 0.05f) return
+            val nx = (m[0] * px + m[4] * py + m[8] * pz + m[12]) / cw
+            val ny = (m[1] * px + m[5] * py + m[9] * pz + m[13]) / cw
+            if (nx < x0 || nx > x1 || ny < y0 || ny > y1) return
+            if (n == depthsNear.size) depthsNear = depthsNear.copyOf(n * 2)
+            depthsNear[n++] = cw
+        }
+        for (s in strokes) {
+            if (!modelOf(s.pin, tmpB)) continue
+            Matrix.multiplyMM(tmpA, 0, vp, 0, tmpB, 0)
+            for (i in 0 until s.count) check(tmpA, s.x(i), s.y(i), s.z(i))
+        }
+        for (s in solids) {
+            if (!modelOf(s.pin, tmpB)) continue
+            Matrix.multiplyMM(tmpA, 0, vp, 0, tmpB, 0)
+            for (i in 0 until s.count step 3) check(tmpA, s.x(i), s.y(i), s.z(i))
+        }
+        if (n == 0) return null
+        java.util.Arrays.sort(depthsNear, 0, n)
+        return depthsNear[n / 2]
     }
 
     /** Glides the shown zoom to the wanted one, like a camera lens. */
@@ -466,7 +640,7 @@ abstract class GlDoodleEngine(
             GLES20.glViewport(0, 0, recW, recH)
             GLES20.glClear(GLES20.GL_COLOR_BUFFER_BIT or GLES20.GL_DEPTH_BUFFER_BIT)
             drawBackground()
-            if (ok) drawLines()
+            if (ok) drawScene()
             EGLExt.eglPresentationTimeANDROID(display, es, now)
             EGL14.eglSwapBuffers(display, es)
         } catch (e: Exception) {
@@ -987,6 +1161,7 @@ abstract class GlDoodleEngine(
 
     override fun destroy() {
         solidWorker.shutdownNow()
+        tracker?.close()
     }
 
     protected fun displayRotation(): Int {
@@ -997,6 +1172,17 @@ abstract class GlDoodleEngine(
 
     protected companion object {
         const val TAG = "YadnegarAR"
+        /** At most this often (ms) a camera picture goes to the hand finder. */
+        const val HAND_EVERY_MS = 33L
+        /** Wrist and knuckles: the palm. */
+        private val PALM_JOINTS = intArrayOf(0, 5, 9, 13, 17)
+        /** A held drawing sits this far (metres) in front of the middle of the palm. */
+        const val HOLD_BEHIND = 0.02f
+        /** Hand / drawing distance ratios taken as "at the drawing", and where that fades out. */
+        const val HOLD_NEAR = 0.8f
+        const val HOLD_NEAR_FADE = 0.62f
+        const val HOLD_FAR = 1.25f
+        const val HOLD_FAR_FADE = 1.5f
         const val OFFSCREEN_CHECK_MS = 150L
         const val OFFSCREEN_AFTER_MS = 400L
         const val RECENTER_MS = 450f
