@@ -7,7 +7,9 @@
 #   --hand     the phone was started with --hand or --hand-still: also run the tests with a real hand
 #              in the camera
 #   --drive    turn the virtual phone for real during the tests (starts drive.py)
-#   --record   film the phone's screen during every test (testing/results/films/<test>.mp4)
+#   --record   film the phone's screen during every test (testing/results/films/<test>.mp4), one
+#              picture a second. Each picture costs the phone work: on a very slow emulator
+#              (no hardware acceleration) leave it out, or the tests may run out of time.
 # Results and logs go to testing/results/, the tests' pictures to testing/results/shots.
 cd "$(dirname "$0")/.."
 SDK="${ANDROID_HOME:-$HOME/Android/Sdk}"
@@ -45,7 +47,7 @@ for t in "${TESTS[@]}"; do
   $A shell am force-stop com.yadnegar.notes
   if [ $RECORD = 1 ]; then
     frames=$OUT/films/.frames; rm -rf $frames; mkdir -p $frames
-    ( i=0; while true; do $A exec-out screencap -p > "$frames/f_$(printf %05d $i).png" 2>/dev/null; i=$((i+1)); sleep 0.3; done ) &
+    ( i=0; while true; do $A exec-out screencap -p > "$frames/f_$(printf %05d $i).png" 2>/dev/null; i=$((i+1)); sleep 1; done ) &
     REC=$!
   fi
   $A logcat -c
@@ -56,7 +58,7 @@ for t in "${TESTS[@]}"; do
   if [ $RECORD = 1 ]; then
     kill $REC; wait $REC 2>/dev/null
     find $frames -size 0 -delete
-    ffmpeg -y -loglevel error -framerate 4 -pattern_type glob -i "$frames/f_*.png" \
+    ffmpeg -y -loglevel error -framerate 2 -pattern_type glob -i "$frames/f_*.png" \
       -vf "scale=540:-2,format=yuv420p" -c:v libx264 -crf 28 "$OUT/films/${t//#/_}.mp4" && rm -rf $frames
   fi
 done

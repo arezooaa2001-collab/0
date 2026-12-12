@@ -159,6 +159,7 @@ abstract class GlDoodleEngine(
     private var shownHands: List<FloatArray> = emptyList()
     private val heldHands = Array(HandTracker.MAX_HANDS) { FloatArray(HandTracker.JOINTS * 3) }
     private val handPull = FloatArray(HandTracker.MAX_HANDS) { 1f }
+    private var lastHoldMs = 0L
     private val handEye = FloatArray(HandTracker.JOINTS * 3)
     private var depthsNear = FloatArray(256)
 
@@ -477,6 +478,11 @@ abstract class GlDoodleEngine(
         }
         val out = ArrayList<FloatArray>(hands.size)
         val palms = FloatArray(minOf(hands.size, heldHands.size))
+        // the same glide however fast the phone draws
+        val now = SystemClock.uptimeMillis()
+        val dt = (now - lastHoldMs).coerceIn(0L, 1000L)
+        lastHoldMs = now
+        val glide = 1f - kotlin.math.exp(-dt / HOLD_GLIDE_MS)
         for ((k, joints) in hands.withIndex()) {
             if (k >= heldHands.size) break
             val eye = handEye
@@ -506,7 +512,7 @@ abstract class GlDoodleEngine(
                 pull = (palm + w * (drawing + HOLD_BEHIND - palm)) / palm
             }
             // no jumps from picture to picture
-            pull = handPull[k] + (pull - handPull[k]) * 0.35f
+            pull = handPull[k] + (pull - handPull[k]) * glide
             handPull[k] = pull
             palms[k] = palm * pull
             val held = heldHands[k]
@@ -1178,6 +1184,8 @@ abstract class GlDoodleEngine(
         private val PALM_JOINTS = intArrayOf(0, 5, 9, 13, 17)
         /** A held drawing sits this far (metres) in front of the middle of the palm. */
         const val HOLD_BEHIND = 0.02f
+        /** How fast a hand glides onto the drawing (ms; about two thirds of the way in this time). */
+        const val HOLD_GLIDE_MS = 80f
         /** Hand / drawing distance ratios taken as "at the drawing", and where that fades out. */
         const val HOLD_NEAR = 0.8f
         const val HOLD_NEAR_FADE = 0.62f

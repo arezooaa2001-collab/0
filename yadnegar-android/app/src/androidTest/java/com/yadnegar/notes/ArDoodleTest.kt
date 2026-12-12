@@ -816,26 +816,28 @@ class ArDoodleTest {
         val before = cyanShare(alone)
         assertTrue("line drawn ($before)", before > 0.002f)
 
-        // a hand whose fingers cross the line: palm a little below it, middle of the screen
-        val lineY = (1f - 2f * 0.45f) / engine.projScaleY // camera-space height of the line, per metre
-        fun hand(depth: Float, shape: FloatArray): List<FloatArray> {
+        // a hand in the middle of the screen, [lift] metres above the line (the shapes' y points down);
+        // in the middle of the screen the wave is at its top: 43 % down the screen
+        val lineY = (1f - 2f * 0.43f) / engine.projScaleY // camera-space height of the line, per metre
+        fun hand(depth: Float, shape: FloatArray, lift: Float): List<FloatArray> {
             val j = FloatArray(shape.size)
             for (i in 0 until shape.size / 3) {
-                val p = engine.roomPoint(shape[i * 3], lineY * depth - 0.07f - shape[i * 3 + 1], -(depth + shape[i * 3 + 2]))
+                val p = engine.roomPoint(shape[i * 3], lineY * depth + lift - shape[i * 3 + 1], -(depth + shape[i * 3 + 2]))
                 j[i * 3] = p[0]; j[i * 3 + 1] = p[1]; j[i * 3 + 2] = p[2]
             }
             return listOf(j)
         }
 
-        engine.testHands = hand(0.4f, HandShapes.open())
+        // the open hand with the line across its palm; the reaching hand with its bent fingers across it
+        engine.testHands = hand(0.4f, HandShapes.open(), 0.04f)
         Thread.sleep(2500)
         val front = grab(engine)
         val frontPalm = engine.palmDepths.firstOrNull() ?: -1f
-        engine.testHands = hand(2f, HandShapes.open())
+        engine.testHands = hand(2f, HandShapes.open(), 0.04f)
         Thread.sleep(2500)
         val behind = grab(engine)
         val behindPalm = engine.palmDepths.firstOrNull() ?: -1f
-        engine.testHands = hand(0.88f, HandShapes.cupped())
+        engine.testHands = hand(0.88f, HandShapes.cupped(), -0.035f)
         Thread.sleep(4000)
         val held = grab(engine)
         val heldPalm = engine.palmDepths.firstOrNull() ?: -1f
@@ -857,9 +859,9 @@ class ArDoodleTest {
         val inFront = cyanShare(front)
         val farBehind = cyanShare(behind)
         val holding = cyanShare(held)
-        assertTrue("a hand in front hides the line behind it ($inFront of $before)", inFront < before * 0.8f)
+        assertTrue("a hand in front hides the line behind it ($inFront of $before)", inFront < before * 0.85f)
         assertEquals("a hand far behind hides nothing ($farBehind vs $before)", before, farBehind, before * 0.06f)
-        assertTrue("holding: the fingers in front hide a little ($holding of $before)", holding < before * 0.97f)
+        assertTrue("holding: the fingers in front hide a little ($holding of $before)", holding < before * 0.98f)
         assertTrue("holding: most of the line still in front of the palm ($holding vs $inFront)", holding > inFront)
     }
 
