@@ -33,6 +33,7 @@ class HandTracker(context: Context) {
     private var lastFound = 0L
     private val depths = FloatArray(MAX_HANDS)
     private var depthsKnown = 0
+    private var seen = false
     private val eye = FloatArray(JOINTS * 3)
     private val p = FloatArray(4)
     private val q = FloatArray(4)
@@ -199,6 +200,15 @@ class HandTracker(context: Context) {
             hands = emptyList()
         }
         lastMs = now - t0
+        // only when a hand comes or goes: what the finder sees, for testing on a phone
+        if (out.isNotEmpty() != seen) {
+            seen = out.isNotEmpty()
+            if (seen) {
+                Log.i(TAG, "hands found: ${out.size}, ${depths.take(out.size).joinToString { "%.2f m".format(java.util.Locale.ROOT, it) }}, $lastMs ms a picture")
+            } else {
+                Log.i(TAG, "hands gone")
+            }
+        }
     }
 
     companion object {

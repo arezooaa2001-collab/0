@@ -5,6 +5,10 @@
 # MediaPipe (hand finder) reaches its Java classes from native code and reads protobufs by reflection.
 -keep class com.google.mediapipe.** { *; }
 -keep class com.google.protobuf.** { *; }
+# MediaPipe logs with Flogger, which finds its caller on the stack by class name and loads its
+# backend by name: renamed, the hand finder cannot start ("no caller found on the stack").
+-keep class com.google.common.flogger.** { *; }
+-dontwarn com.google.common.flogger.**
 -dontwarn com.google.mediapipe.**
 -dontwarn com.google.protobuf.**
 -dontwarn com.google.auto.value.**
