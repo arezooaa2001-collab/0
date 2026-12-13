@@ -1,5 +1,5 @@
 // Scenario driver: open the built game, run steps (JS in page) and take screenshots.
-// Usage: node tests/play.mjs <scenario.js> [w] [h]
+// Usage: [DPR=2] node tests/play.mjs <scenario.js> [w] [h]
 // scenario.js exports default async ({ page, ev, shot, sim, wait }) => {...}
 import { createRequire } from 'node:module'; import path from 'node:path';
 const require = createRequire(import.meta.url);
@@ -7,7 +7,7 @@ let pw; try { pw = require('playwright'); } catch { pw = require('/opt/node22/li
 const [,, scen, w = '1280', h = '720'] = process.argv;
 const html = path.resolve('dist/pirate-treasure.html');
 const browser = await pw.chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] });
-const page = await browser.newPage({ viewport: { width: +w, height: +h }, hasTouch: true });
+const page = await browser.newPage({ viewport: { width: +w, height: +h }, hasTouch: true, deviceScaleFactor: +(process.env.DPR || 1) });
 const errors = [];
 page.on('pageerror', (e) => { errors.push(e.message); console.log('PAGEERROR', e.message, (e.stack || '').split('\n').slice(1, 4).join(' | ')); });
 page.on('console', (m) => { const t = m.text(); if (t.includes('GL Driver') || t.includes('GPU stall')) return; if (m.type() === 'error' || m.type() === 'warning' || m.type() === 'log') console.log(m.type() + ':', t.slice(0, 500)); if (m.type() === 'error') errors.push(t); });
