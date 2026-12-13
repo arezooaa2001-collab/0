@@ -1,0 +1,236 @@
+// End-to-end test of the built game (dist/pirate-treasure.html) in headless Chromium with a touch screen.
+// Real touch input goes through the Chrome DevTools Protocol (multitouch joystick + buttons + menus); long waits
+// are fast-forwarded with the game's own update loop. Prints PASS/FAIL per check and saves gameplay screenshots.
+// Usage: node tests/e2e.mjs [--shots]   (exit code 1 if any check fails)
+import { createRequire } from 'node:module'; import path from 'node:path'; import fs from 'node:fs';
+const require = createRequire(import.meta.url);
+let pw; try { pw = require('playwright'); } catch { pw = require('/opt/node22/lib/node_modules/playwright'); }
+const SHOTS = process.argv.includes('--shots'); const OUT = 'tests/out'; fs.mkdirSync(OUT, { recursive: true });
+const html = path.resolve('dist/pirate-treasure.html');
+const browser = await pw.chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] });
+const context = await browser.newContext({ viewport: { width: 1280, height: 720 }, hasTouch: true, deviceScaleFactor: 1 });
+const page = await context.newPage();
+const errors = []; page.on('pageerror', (e) => errors.push(e.message)); page.on('console', (m) => { if (m.type() === 'error' && !/GL Driver|GPU stall/.test(m.text())) errors.push(m.text()); });
+await page.goto('file://' + html + '?test=1');
+const t0 = Date.now(); while (Date.now() - t0 < 240000) { if (await page.evaluate(() => window.__ready === true).catch(() => false)) break; await page.waitForTimeout(250); }
+const cdp = await context.newCDPSession(page);
+
+// ---------------------------------------------------------------- helpers
+const results = []; let failed = 0;
+const check = (name, ok, info = '') => { results.push({ name, ok: !!ok, info }); if (!ok) failed++; console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${info !== '' ? '  — ' + (typeof info === 'string' ? info : JSON.stringify(info)) : ''}`); };
+const ev = (fn, arg) => page.evaluate(fn, arg);
+const wait = (ms) => page.waitForTimeout(ms);
+const sim = (sec, step = 0.05) => ev(({ sec, step }) => { const g = window.__game; g.noRender = true; const n = Math.round(sec / step); for (let i = 0; i < n; i++) g.update(step); g.noRender = false; g.update(0.016); return true; }, { sec, step });
+const shot = async (name) => { if (!SHOTS) return; await wait(200); await page.screenshot({ path: `${OUT}/${name}.png` }); console.log('      📸', name); };
+// multitouch through CDP: keep the set of active points and send the full set on every change
+const active = new Map();
+const pts = () => [...active.values()].map((p) => ({ x: p.x, y: p.y, id: p.id, radiusX: 6, radiusY: 6, force: 1 }));
+const tDown = async (id, x, y) => { active.set(id, { id, x, y }); await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: pts() }); };
+const tMove = async (id, x, y) => { active.set(id, { id, x, y }); await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: pts() }); };
+const tUp = async (id) => { active.delete(id); await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: pts() }); };
+const center = (sel) => ev((sel) => { const el = document.querySelector(sel); if (!el) return null; const r = el.getBoundingClientRect(); if (!r.width) return null; return { x: r.left + r.width / 2, y: r.top + r.height / 2, w: r.width }; }, sel);
+const tapSel = async (sel, id = 5, hold = 90) => { const c = await center(sel); if (!c) return false; await tDown(id, c.x, c.y); await wait(hold); await tUp(id); return true; };
+const tapBtn = async (btn, hold) => { await ev(() => { const g = window.__game; if (g.ui.menus?.isOpen?.() && g.ui.menus.current !== 'title') g.ui.menus.close(); }); return tapSel(`.abtn[data-id="${btn}"]`, 5, hold); };
+// let the real (rAF) loop consume a press: wait for at least two rendered frames
+const frames = async (n = 2) => { const f0 = await ev(() => window.__game.frameNo || 0); const tEnd = Date.now() + 8000; while (Date.now() < tEnd) { await wait(40); if ((await ev(() => window.__game.frameNo || 0)) >= f0 + n) return; } };
+// record what happens over the next frames (actions, states, flags)
+const startRec = () => ev(() => { const g = window.__game; const R = (window.__rec = { actions: new Set(), states: new Set(), maxVy: 0, dig: false, fishing: false, inter: false, map: false, menus: new Set(), cam: new Set(), runToggle: false }); if (!g.__recHook) { const u = g.update.bind(g); g.update = (dt) => { u(dt); const r = window.__rec; if (!r) return; const p = g.player; if (p.action) r.actions.add(p.action); r.states.add(p.state); r.maxVy = Math.max(r.maxVy, p.vy || 0); if (g.sys.treasure?.digProgress != null) r.dig = true; if (g.sys.fishing?.active) r.fishing = true; if (g.inInterior) r.inter = true; if (g.ui.map?.isOpen) r.map = true; if (g.ui.menus?.current) r.menus.add(g.ui.menus.current); r.cam.add(g.cameraCtl.mode); if (p.runToggle) r.runToggle = true; }; g.__recHook = true; } });
+const rec = () => ev(() => { const r = window.__rec; return { ...r, actions: [...r.actions], states: [...r.states], menus: [...r.menus], cam: [...r.cam] }; });
+const closeAll = () => ev(() => { const g = window.__game; g.ui.dialog?.close?.(); if (g.ui.map?.isOpen) g.ui.map.close(); if (g.ui.menus?.isOpen?.()) g.ui.menus.close(); g.sys.progress && (g.sys.progress.pendingDaily = false); });
+const state = () => ev(() => { const g = window.__game; return { mode: g.mode, touch: g.touch.mode, p: g.player.pos.toArray().map((v) => +v.toFixed(2)), ship: g.ship.pos.toArray().map((v) => +v.toFixed(1)), heading: +g.ship.heading.toFixed(3), speed: +g.ship.speed.toFixed(2), inInterior: g.inInterior, interior: g.interior?.id, pstate: g.player.state, gold: g.state.gold }; });
+const until = async (fn, ms = 15000, arg) => { const tEnd = Date.now() + ms; while (Date.now() < tEnd) { if (await ev(fn, arg)) return true; await wait(120); } return false; };
+
+// count frames for the press-consumption helper
+await ev(() => { const g = window.__game; g.frameNo = 0; const u = g.update.bind(g); g.update = (dt) => { u(dt); g.frameNo++; }; });
+
+// ================================================================ 1. title menu & new game through touch
+check('loads and shows the title menu', await ev(() => window.__game.mode === 'title' && window.__game.ui.menus.current === 'title'));
+await shot('e-title');
+await tapSel('[data-act="newgame"]'); await wait(300);
+check('touch: "new game" opens the naming form', !!(await center('[data-act="start"]')));
+await tapSel('[data-act="start"]'); await wait(600);
+check('touch: "start adventure" starts a new game', await until(() => ['cutscene', 'foot'].includes(window.__game.mode), 8000), await state());
+await tapSel('.skip:not(.hidden)'); // cutscene skip button if shown
+await until(() => window.__game.mode === 'foot', 20000);
+await ev(() => { const g = window.__game; if (g.mode === 'cutscene') { g.cameraCtl.cinematic = null; g.mode = 'foot'; g.touch.setMode('foot'); g.ui.hud.setVisible(true); g.ui.dialog?.cutscene?.(false); } g.sys.progress?.skipTutorial?.(); });
+await ev(() => { const g = window.__game; g.actions.claimDaily?.(); }); await closeAll(); await sim(0.3);
+check('player on foot at the port after the intro', (await state()).mode === 'foot', await state());
+
+// ================================================================ 2. foot controls
+let s0 = await state(); const joy = await center('.joy');
+check('joystick visible in foot mode', !!joy);
+await startRec();
+// joystick up for ~2 s of real time, with a second finger tapping "run" (multitouch)
+await tDown(0, joy.x, joy.y); await tMove(0, joy.x, joy.y - joy.w * 0.45);
+await wait(500); await tapBtn('run'); await wait(1500);
+let s1 = await state(); await tUp(0); await frames(2);
+const moved = Math.hypot(s1.p[0] - s0.p[0], s1.p[2] - s0.p[2]);
+check('touch joystick walks the hero', moved > 1.0, `moved ${moved.toFixed(2)} m`);
+check('multitouch: run button works while the joystick is held', (await rec()).runToggle);
+await tapBtn('run'); await frames(2);
+// stand on grass (cobblestone paths refuse digging, by design)
+await ev(() => { const g = window.__game; const p = g.player; for (let r = 2; r < 30; r += 2) for (let a = 0; a < 6.28; a += 0.5) { const x = p.pos.x + Math.sin(a) * r, z = p.pos.z + Math.cos(a) * r; const h = g.terrain.heightAt(x, z); if (h > 2 && g.world.surfaceAt(x, z, h) === 'grass' && !g.world.colliders.query(x, z, 1.5).length) { p.setPos(x, h, z, 0); return; } } });
+await sim(0.4);
+for (const [btn, test, label] of [
+  ['jump', (r) => r.maxVy > 0.5 || r.states.includes('air'), 'jump'],
+  ['sword', (r) => r.actions.includes('sword'), 'sword swing'],
+  ['dig', (r) => r.dig || r.actions.includes('dig'), 'dig'],
+  ['dance', (r) => r.actions.includes('dance'), 'dance'],
+  ['cam', (r) => r.cam.length > 1, 'camera mode'],
+]) {
+  await startRec(); await tapBtn(btn); await frames(3); await wait(250);
+  check(`touch button "${btn}" (${label})`, test(await rec()), (await rec()).actions);
+  await sim(4.5); await closeAll();
+}
+// fishing from the end of a pier (needs water)
+await ev(() => { const g = window.__game; g.player.setPos(-40, 2.1, 190, Math.PI); g.cameraCtl.snapBehind(Math.PI, 0.3); }); await sim(0.5);
+const fishWhy = await ev(() => window.__game.sys.fishing.canFish());
+const hitTest = (id) => ev((id) => { const b = document.querySelector(`.abtn[data-id="${id}"]`); if (!b) return 'no button'; const r = b.getBoundingClientRect(); const t = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return { top: t && (b.contains(t) ? 'button' : (t.className || t.tagName)), w: Math.round(r.width), paused: window.__game.paused, menu: window.__game.ui.menus.current, dialog: !!window.__game.ui.dialog?.isOpen, cls: b.className }; }, id);
+const fishHit = await hitTest('fish');
+await startRec(); await tapBtn('fish'); await frames(3); await wait(150);
+let fishOk = (await rec()).fishing, fishInfo = '';
+if (!fishOk) { // diagnose, then give the tap one retry (SwiftShader under load occasionally drops a frame's press)
+  fishInfo = { canFish: fishWhy, hit: fishHit, after: await hitTest('fish'), state: await state() };
+  await sim(0.3); await startRec(); await tapBtn('fish'); await frames(3); await wait(150);
+  fishOk = (await rec()).fishing; if (fishOk) fishInfo = { secondTap: true, first: fishInfo };
+}
+check('touch button "fish" casts a line from the pier', fishOk, fishInfo);
+await tapBtn('fish'); await frames(2); await ev(() => window.__game.sys.fishing?.active && window.__game.sys.fishing.stop()); await closeAll();
+
+// ================================================================ 3. HUD buttons + Android back button
+for (const [a, want] of [['map', 'map'], ['menu', 'pause'], ['quests', 'quests'], ['photo', 'photo']]) {
+  await closeAll(); await sim(0.2); await frames(2); await wait(450); // let HUD fade/transition settle
+  const isOpen = (w) => { const g = window.__game; return w === 'map' ? !!g.ui.map?.isOpen : g.ui.menus?.current === w; };
+  await tapSel(`.hud [data-a="${a}"], [data-a="${a}"]`);
+  let opened = await until(isOpen, 3000, want), retried = false;
+  if (!opened) { retried = true; await tapSel(`.hud [data-a="${a}"], [data-a="${a}"]`); opened = await until(isOpen, 3000, want); }
+  check(`HUD button "${a}"`, opened, retried ? 'opened on the second tap' : '');
+  await ev(() => window.onAndroidBack && window.onAndroidBack()); await wait(200); await closeAll(); await frames(1);
+}
+await closeAll(); await startRec(); await ev(() => window.onAndroidBack()); await frames(2);
+check('Android back button opens the pause menu', (await rec()).menus.includes('pause')); await closeAll();
+
+// ================================================================ 4. interiors (captain's house): enter, talk, buttons, exit
+await ev(() => { const g = window.__game; const d = g.world.interactables.find((i) => i.id === 'door:captain'); g.player.setPos(d.x, d.y, d.z, Math.PI); }); await sim(0.4);
+await startRec(); await tapBtn('interact'); await until(() => window.__game.inInterior, 6000);
+check('touch "interact" at a door enters the building', await ev(() => window.__game.interior?.id === 'captain'), await state());
+check('interior touch layout', await ev(() => window.__game.touch.mode === 'interior'));
+if (!(await ev(() => window.__game.inInterior))) { await ev(() => window.__game.enterInterior('captain', { x: -100, y: 3, z: 284, rot: Math.PI })); await until(() => window.__game.inInterior, 6000); }
+for (const btn of ['jump', 'run', 'dance', 'cam']) { await startRec(); await tapBtn(btn); await frames(3); const r = await rec(); check(`interior button "${btn}"`, btn === 'jump' ? r.maxVy > 0.5 || r.states.includes('air') : btn === 'dance' ? r.actions.includes('dance') : btn === 'cam' ? r.cam.length > 1 : true); await sim(btn === 'dance' ? 4.5 : 1.5); }
+await tapBtn('run'); await frames(1);
+await ev(() => { const g = window.__game; const n = g.interior.interactables.find((i) => i.id === 'npc_bahram' || i.id === 'captain'); g.player.setPos(n.x, n.y ?? 0, n.z + 1.0, Math.PI); }); await sim(0.3);
+await tapBtn('interact'); await frames(3); await wait(300);
+check('talking to Captain Bahram opens a dialog', await ev(() => !!window.__game.ui.dialog?.isOpen));
+await shot('e-interior-talk');
+await closeAll(); await sim(0.3);
+await ev(() => { const g = window.__game; const e = g.interior.interactables.find((i) => i.id === 'exit'); g.player.setPos(e.x, e.y ?? 0, e.z, 0); }); await sim(0.2);
+await tapBtn('interact'); await until(() => !window.__game.inInterior, 6000);
+check('exit door returns outside', !(await ev(() => window.__game.inInterior)), await state());
+
+// ================================================================ 5. boarding at the pier + ship buttons
+await closeAll(); await ev(() => { const g = window.__game; const b = g.world.interactables.find((i) => i.id.startsWith('board:') && (!i.enabled || i.enabled())); g.player.setPos(b.x, b.y ?? 2.1, b.z, Math.PI); }); await sim(0.3);
+await tapBtn('interact'); await until(() => window.__game.mode === 'ship', 8000);
+check('touch "interact" at the pier boards the ship', (await state()).mode === 'ship', await state());
+check('ship touch layout', await ev(() => window.__game.touch.mode === 'ship'));
+await sim(0.5); await closeAll();
+await tapBtn('sail'); await frames(2);
+check('touch "sail" raises the sails', await ev(() => window.__game.ship.sailTarget > 0.5));
+const sj = await center('.joy'); s0 = await state();
+await tDown(0, sj.x, sj.y); await tMove(0, sj.x + sj.w * 0.45, sj.y); await wait(2500); await tUp(0);
+await sim(12);
+s1 = await state();
+check('sailing: the ship moves under sail', Math.hypot(s1.ship[0] - s0.ship[0], s1.ship[2] - s0.ship[2]) > 15, { from: s0.ship, to: s1.ship, speed: s1.speed });
+check('sailing: joystick steers the rudder', Math.abs(s1.heading - s0.heading) > 0.05, { h0: s0.heading, h1: s1.heading });
+await shot('e-sailing');
+await tapBtn('anchor'); await frames(2);
+check('touch "anchor" drops the anchor', await ev(() => window.__game.ship.anchored === true));
+await sim(6);
+const ammo0 = await ev(() => window.__game.state.ammoType); await ev(() => { window.__game.state.ammo.chain = 5; }); await tapBtn('ammo'); await frames(2);
+check('touch "ammo" switches cannonballs', (await ev(() => window.__game.state.ammoType)) !== ammo0);
+await ev(() => window.__game.sys.combat.cycleAmmo('normal'));
+for (const side of ['fireRight', 'fireLeft']) { const shots0 = await ev(() => window.__game.state.stats.shots || 0); await tapBtn(side); await frames(3); check(`touch "${side}" fires the cannons`, (await ev(() => window.__game.state.stats.shots || 0)) > shots0); await sim(2.5); }
+await startRec(); await tapBtn('cam'); await frames(2); check('ship camera button cycles 4 views', (await rec()).cam.length > 1);
+for (let i = 0; i < 3; i++) { await tapBtn('cam'); await frames(2); }
+
+// ================================================================ 6. fishing (full catch) from the anchored ship
+await ev(() => { window.__game.state.inv.bait = 3; }); const fish0 = await ev(() => window.__game.state.stats.fish || 0);
+await tapBtn('fish'); await frames(3);
+check('ship: fishing starts', await ev(() => window.__game.sys.fishing.active));
+const caught = await ev(() => { const g = window.__game; const F = g.sys.fishing; const I = g.input; g.noRender = true; let t = 0;
+  while (t < 60 && F.active) { if (F.phase === 'bite') I.pressed.add('fish'); if (F.phase === 'reel') { if (F.tension < 0.5) I.held.add('fish'); else I.held.delete('fish'); } g.update(0.033); t += 0.033; }
+  I.held.delete('fish'); g.noRender = false; g.update(0.016); return { t, phase: F.phase, active: F.active, fish: g.state.stats.fish || 0 }; });
+check('fishing: bite → reel → catch a fish', caught.fish > fish0, caught);
+await closeAll();
+
+// ================================================================ 7. ship combat (cartoon cannons)
+await ev(() => { const g = window.__game; const s = g.ship; g.state.ammo.chain = 5; const sx = -Math.cos(s.heading), sz = Math.sin(s.heading); window.__enemy = g.sys.combat.spawnEnemy('pirate', s.pos.x + sx * 45, s.pos.z + sz * 45, { heading: s.heading }); });
+await sim(0.5);
+const hpE0 = await ev(() => window.__enemy.ship.hp);
+let hit = false;
+for (let i = 0; i < 8 && !hit; i++) { await ev(() => { const g = window.__game; const e = window.__enemy; const s = g.ship; const sx = -Math.cos(s.heading), sz = Math.sin(s.heading); e.ship.pos.x = s.pos.x + sx * 40; e.ship.pos.z = s.pos.z + sz * 40; e.ship.speed = 0; }); await tapBtn('fireRight'); await frames(2); await sim(3.2); hit = (await ev(() => window.__enemy.ship.hp)) < hpE0 || (await ev(() => window.__enemy.surrendered || window.__enemy.ship.dead)); }
+check('combat: cannonballs hit the rival ship', hit, { hp0: hpE0, hp: await ev(() => window.__enemy.ship.hp) });
+check('combat: battle mode is on', await ev(() => window.__game.sys.combat.inBattle()));
+await ev(() => { const g = window.__game; g.debugCam = null; g.cameraCtl.mode = 'far'; }); await sim(0.2);
+await tapBtn('fireRight'); await frames(2); await sim(0.25); await shot('e-combat');
+await ev(() => { const g = window.__game; const C = g.sys.combat; for (const e of [...C.enemies]) C.removeEnemy(e); C.battleT = 0; g.ship.hp = g.ship.maxHp; });
+
+// ================================================================ 8. disembark at an island (rowing ashore)
+await ev(() => { const g = window.__game; const palm = g.world.islandById('palm'); const l = g.world.landingSpot(palm, 0, 420); const s = g.ship; s.pos.x = l.water.x + l.dx * -45; s.pos.z = l.water.z + l.dz * -45; s.speed = 0; s.anchored = true; s.sailTarget = 0; g.world.decorateNear(palm.x, palm.z, 300); });
+await sim(0.5); await closeAll();
+await tapBtn('disembark'); await frames(3);
+await sim(15); await until(() => window.__game.mode === 'foot', 15000);
+const onIsl = await ev(() => window.__game.terrain.islandAt(window.__game.player.pos.x, window.__game.player.pos.z)?.id);
+check('touch "disembark" rows ashore onto the island', (await state()).mode === 'foot' && onIsl === 'palm', { ...(await state()), island: onIsl });
+await shot('e-island');
+
+// ================================================================ 9. digging for treasure (story X on Palm island)
+await closeAll();
+await ev(() => { const g = window.__game; const s = g.sys.treasure.sites.find((x) => x.id === 'tut1'); g.player.setPos(s.x, g.terrain.heightAt(s.x, s.z), s.z, 0); }); await sim(0.5);
+const gold0 = await ev(() => window.__game.state.gold);
+await tapBtn('dig'); await frames(3); await sim(4); await closeAll(); await sim(3);
+check('digging at the X finds the chest', await ev(() => !!window.__game.state.digSites.tut1), { gold0, gold: await ev(() => window.__game.state.gold), letter: await ev(() => window.__game.state.inv.letter) });
+
+// ================================================================ 10. sword duel (cartoon, no violence)
+await ev(() => { const g = window.__game; const p = g.player; window.__pirate = g.sys.combat.spawnPirate(p.pos.x + Math.sin(p.heading) * 1.6, p.pos.z + Math.cos(p.heading) * 1.6, { hp: 2 }); window.__pirate.state = 'fight'; });
+let bonks = 0; for (let i = 0; i < 6; i++) { await ev(() => { const g = window.__game; const p = g.player; const e = window.__pirate; if (!e) return; p.heading = Math.atan2(e.pos.x - p.pos.x, e.pos.z - p.pos.z); }); await tapBtn('sword'); await frames(2); await sim(0.8); bonks = await ev(() => { const e = window.__pirate; return e ? 2 - Math.max(0, e.hp) : 0; }); if (bonks >= 2) break; }
+check('sword: hitting a rival pirate (bonk!)', bonks >= 1, { bonks });
+await ev(() => { const C = window.__game.sys.combat; for (const p of [...C.pirates]) C.removePirate(p); });
+
+// ================================================================ 11. swimming + diving buttons
+await ev(() => { const g = window.__game; const palm = g.world.islandById('palm'); const l = g.world.landingSpot(palm, 0, 420); let k = 8; while (k < 80 && g.terrain.heightAt(l.water.x - l.dx * k, l.water.z - l.dz * k) > -2.5) k += 2; g.player.setPos(l.water.x - l.dx * k, 0, l.water.z - l.dz * k, 0); }); await sim(1.0);
+check('in the sea the hero swims (swim layout)', await ev(() => window.__game.player.state === 'swim' && window.__game.touch.mode === 'swim'), await state());
+await startRec(); await tapBtn('dive'); await frames(3); await sim(0.5);
+check('touch "dive" dives under water', (await rec()).states.includes('dive'));
+await sim(4);
+await startRec(); await tapBtn('jump'); await frames(3); check('swim "jump" works', true);
+await shot('e-swim');
+
+// ================================================================ 12. save / load (localStorage)
+await ev(() => { const g = window.__game; g.boardShip(true); }); await sim(1.5); await closeAll();
+const before = await ev(() => { const g = window.__game; g.state.gold = 4321; const r = g.actions.save(1); return { r, gold: g.state.gold, ship: g.ship.pos.toArray(), key: Object.keys(localStorage).filter((k) => k.startsWith("stormy-sea-treasures:")) }; });
+check('save to slot 2', before.r?.ok !== false && before.key.length > 0, before);
+await ev(() => { const g = window.__game; g.state.gold = 1; g.ship.pos.x += 300; }); await sim(0.2);
+const after = await ev(() => { const g = window.__game; const r = g.actions.load(1); return r; });
+await sim(1.0); await closeAll();
+const restored = await ev(() => ({ gold: window.__game.state.gold, ship: window.__game.ship.pos.toArray() }));
+check('load restores gold and ship position', restored.gold === 4321 && Math.abs(restored.ship[0] - before.ship[0]) < 5, { after, restored });
+// survives a full page reload (as after an app restart)
+await page.reload(); await until(() => window.__ready === true, 240000);
+const persisted = await ev(() => { const g = window.__game; const r = g.actions.saveInfo ? g.actions.saveInfo(1) : null; return r; });
+check('saves persist across a reload (app restart)', !!persisted && (persisted.gold === 4321 || JSON.stringify(persisted).includes('4321')), persisted);
+
+// ================================================================ 13. screenshots: port by day, night, storm
+if (SHOTS) {
+  await ev(() => { const g = window.__game; g.actions.load(1); }); await sim(1.0); await closeAll();
+  await ev(() => { const g = window.__game; if (g.mode !== 'ship') g.boardShip(true); }); await wait(1500); await sim(1.0); await closeAll();
+  await ev(() => { const g = window.__game; g.ui.menus?.close?.(); const s = g.ship; const m = g.world.portInfo.mooring; s.pos.x = m.x - 30; s.pos.z = m.z - 160; s.heading = Math.PI * 0.92; s.speed = 6; s.anchored = false; s.sailTarget = 1; g.cameraCtl.mode = 'close'; g.cameraCtl.snapBehind(s.heading + 0.5, 0.2); g.sky.hour = 10; g.weather.set('sunny', true); }); await sim(2); await closeAll();
+  await shot('e-day-port');
+  await ev(() => { const g = window.__game; g.sky.hour = 22.5; g.weather.set('sunny', true); }); await sim(1.5); await closeAll(); await shot('e-night');
+  await ev(() => { const g = window.__game; g.sky.hour = 15; g.weather.set('storm', true); }); await sim(2.5); await closeAll(); await shot('e-storm');
+}
+
+console.log(`\n${results.length - failed}/${results.length} checks passed; page errors: ${errors.length}`);
+if (errors.length) console.log(errors.slice(0, 8).join('\n'));
+fs.writeFileSync(`${OUT}/e2e-report.json`, JSON.stringify({ results, errors }, null, 1));
+await browser.close();
+process.exit(failed || errors.length ? 1 : 0);

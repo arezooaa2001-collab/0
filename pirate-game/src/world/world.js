@@ -51,7 +51,9 @@ export class World {
   }
   // walk from (fx,fz) toward the island centre until land; returns {x,z,y,dir} at the waterline
   shorePoint(isl, fx, fz, level = 0.35) {
-    let dx = isl.x - fx, dz = isl.z - fz; const d = Math.hypot(dx, dz) || 1; dx /= d; dz /= d;
+    let dx = isl.x - fx, dz = isl.z - fz; const d0 = Math.hypot(dx, dz) || 1; dx /= d0; dz /= d0;
+    // march in from just outside this island (never across other islands on the way, e.g. from the port)
+    const d = Math.min(d0, isl.r * 1.6 + 30); fx = isl.x - dx * d; fz = isl.z - dz * d;
     let x = fx, z = fz; let last = { x, z };
     for (let s = 0; s < d; s += 1.5) { x = fx + dx * s; z = fz + dz * s; const h = this.terrain.heightAt(x, z); if (h > level) return { x, z, y: h, dx, dz, water: last }; last = { x, z }; }
     return { x: isl.x, z: isl.z, y: this.terrain.heightAt(isl.x, isl.z), dx, dz, water: last };

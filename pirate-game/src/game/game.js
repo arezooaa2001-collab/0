@@ -511,6 +511,10 @@ export class Game {
   }
 
   // ---------- HUD feed ----------
+  // facades used by the menus
+  get dailyRewards() { return this.sys.progress?.dailyTable?.(); }
+  museumReward(id) { const it = ITEMS[id]; return it ? { gold: Math.round(it.value * 0.4), xp: Math.round(it.value * 0.6 + 30) } : null; }
+  shipMaxHp() { return this.ship?.maxHp ? Math.round(this.ship.maxHp) : 0; }
   hudInfo() {
     const S = this.state; const s = this.ship; const p = this.player; const onShip = this.mode === 'ship';
     const pos = onShip ? s.pos : this.inInterior ? this.interiorReturn : p.pos;

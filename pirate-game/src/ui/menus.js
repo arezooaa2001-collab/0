@@ -129,6 +129,7 @@ export class Menus {
   }
   close(silent) {
     if (!this.current) return;
+    if (this.current === 'photo' && this.game.photoMode) this.A.photoExit && this.A.photoExit(); // never leave photo mode on without its panel
     this.current = null; this.stack = []; this.sub = null; this.modal = null;
     if (this.overlay) { const o = this.overlay; o.classList.add('closing'); setTimeout(() => o.remove(), 160); this.overlay = null; }
     this.root.classList.remove('photo-mode');
@@ -708,6 +709,7 @@ export class Menus {
           if (this.shooting || !A.photoShoot) return; this.shooting = true; b.classList.add('busy');
           try {
             const url = await A.photoShoot(); this.sfx('photo');
+            if (url && A.photoSavedToGallery?.()) this.toast('📸 عکس در گالری گوشی ذخیره شد (پوشه‌ی StormySea)', 'green');
             const f = document.createElement('div'); f.className = 'photo-flash'; this.layer.appendChild(f); setTimeout(() => f.remove(), 600);
             if (url) {
               this.lastShot = url; const t = document.createElement('img'); t.className = 'photo-thumb'; t.src = url; this.layer.appendChild(t);

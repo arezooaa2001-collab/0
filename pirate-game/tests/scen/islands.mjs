@@ -2,7 +2,7 @@
 export default async ({ ev, shot, sim }) => {
   await ev(() => { const g = __game; g.actions.newGame({ name: 'آرش', parrotName: 'پیکو' }); });
   await sim(1.0);
-  await ev(() => { const g = __game; g.ui.dialog?.cutscene?.(false); g.cameraCtl.cinematic = null; if (g.mode === 'cutscene') g.mode = 'foot'; g.sys.progress?.skipTutorial?.(); g.ui.dialog?.close?.(); g.state.time = 10.5; });
+  await ev(() => { const g = __game; g.ui.dialog?.cutscene?.(false); g.cameraCtl.cinematic = null; if (g.mode === 'cutscene') g.mode = 'foot'; g.sys.progress?.skipTutorial?.(); g.ui.dialog?.close?.(); g.sky.hour = 10.5; });
   const views = [
     // [name, island, landmark key | null, dist, height, side angle offset, look height]
     ['i-jungle', 'jungle', 'waterfall', 70, 22, 0.5, -14],

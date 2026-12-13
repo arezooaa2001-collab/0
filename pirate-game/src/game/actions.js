@@ -50,6 +50,7 @@ export class Actions {
   dailyAvailable() { return this.g.sys.progress?.dailyAvailable() ?? false; }
   claimDaily() { return this.g.sys.progress?.claimDaily() ?? { ok: false }; }
   photoShoot() { return this.g.sys.photo?.shoot() ?? Promise.resolve(null); }
+  photoSavedToGallery() { return !!this.g.sys.photo?.lastSaved; }
   photoExit() { this.g.sys.photo?.exit(); return { ok: true }; }
   photoEnter() { this.g.sys.photo?.enter(); return { ok: true }; }
   skipTutorial() { this.g.sys.progress?.skipTutorial(); return { ok: true }; }

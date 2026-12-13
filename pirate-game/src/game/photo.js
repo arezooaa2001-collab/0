@@ -48,7 +48,8 @@ export class Photo {
     g.stat('photos'); g.audio.play('photo');
     const subj = this.subjectsInView(); if (subj.length) g.sys.quests?.onEvent?.('photo', subj);
     // try saving the full photo on Android / desktop
-    if (url) { try { if (window.AndroidBridge?.savePhoto) window.AndroidBridge.savePhoto(url); } catch { /* ignore */ } }
+    this.lastSaved = false;
+    if (url) { try { if (window.AndroidBridge?.savePhoto) this.lastSaved = !!window.AndroidBridge.savePhoto(url); } catch { /* ignore */ } }
     return url;
   }
   update() {}

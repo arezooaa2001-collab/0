@@ -155,7 +155,8 @@ export class HUD {
     // ---- island name (shown briefly on change) ----
     if (info.islandName !== this.v.isl) {
       const prev = this.v.isl; this.v.isl = info.islandName;
-      if (info.islandName && info.islandName !== prev) {
+      const discovering = this.bannerEl && this.bannerEl.isConnected && this.bannerEl.textContent.includes(info.islandName || '\u0000');
+      if (info.islandName && info.islandName !== prev && !discovering) {
         e.isl.innerHTML = '<small>🏝️ خوش آمدی به</small><b></b>'; e.isl.querySelector('b').textContent = info.islandName;
         e.isl.classList.remove('hidden', 'out'); void e.isl.offsetWidth; e.isl.classList.add('show');
         clearTimeout(this.islTimer); this.islTimer = setTimeout(() => { e.isl.classList.add('out'); setTimeout(() => e.isl.classList.add('hidden'), 600); }, 3200);

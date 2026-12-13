@@ -23,7 +23,7 @@ export const DEFAULT_LAYOUT = {
 export class TouchUI {
   constructor(root, input, opts = {}) {
     this.root = root; this.input = input; this.vibrate = opts.vibrate; this.layout = { ...DEFAULT_LAYOUT, ...(opts.layout || {}) };
-    this.mode = 'none'; this.els = {}; this.editing = false; this.sel = null;
+    this.mode = null; this.els = {}; this.editing = false; this.sel = null; // null so the first setMode('none') hides the joystick
     this.joyEl = document.createElement('div'); this.joyEl.className = 'joy'; this.joyEl.innerHTML = '<div class="base"></div><div class="knob">🧭</div>';
     root.appendChild(this.joyEl); this.knob = this.joyEl.querySelector('.knob');
     this.btnWrap = document.createElement('div'); this.btnWrap.className = 'abtns'; root.appendChild(this.btnWrap);

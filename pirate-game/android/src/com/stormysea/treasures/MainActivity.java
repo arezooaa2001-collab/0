@@ -1,6 +1,8 @@
 package com.stormysea.treasures;
 
 import android.app.Activity;
+import android.content.ContentResolver;
+import android.content.ContentValues;
 import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
@@ -10,12 +12,15 @@ import android.graphics.drawable.ColorDrawable;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Environment;
 import android.os.Handler;
 import android.os.Looper;
 import android.os.SystemClock;
 import android.os.VibrationEffect;
 import android.os.Vibrator;
 import android.os.VibratorManager;
+import android.provider.MediaStore;
+import android.util.Base64;
 import android.util.Log;
 import android.view.KeyEvent;
 import android.view.View;
@@ -37,8 +42,11 @@ import android.window.OnBackInvokedCallback;
 import android.window.OnBackInvokedDispatcher;
 
 import java.io.ByteArrayInputStream;
+import java.io.File;
+import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.OutputStream;
 import java.net.URLConnection;
 import java.util.HashMap;
 import java.util.Locale;
@@ -501,6 +509,45 @@ public final class MainActivity extends Activity {
         public boolean isAndroid() {
             return true;
         }
+
+        /**
+         * Saves a photo-mode picture (a data: URL with base64 JPEG/PNG). On Android 10+
+         * it goes to the gallery under Pictures/StormySea (no permission needed); on older
+         * versions to the app's own Pictures folder. Returns true when the file was written.
+         */
+        @JavascriptInterface
+        public boolean savePhoto(String dataUrl) {
+            if (dataUrl == null || !dataUrl.startsWith("data:image/")) {
+                return false;
+            }
+            int comma = dataUrl.indexOf(',');
+            if (comma < 0 || dataUrl.length() > 24 * 1024 * 1024) {
+                return false;
+            }
+            try {
+                byte[] bytes = Base64.decode(dataUrl.substring(comma + 1), Base64.DEFAULT);
+                boolean png = dataUrl.startsWith("data:image/png");
+                String name = "stormy-sea-" + System.currentTimeMillis() + (png ? ".png" : ".jpg");
+                String mime = png ? "image/png" : "image/jpeg";
+                if (Build.VERSION.SDK_INT >= 29) {
+                    return Api29.saveToGallery(activity, name, mime, bytes);
+                }
+                File dir = activity.getExternalFilesDir(Environment.DIRECTORY_PICTURES);
+                if (dir == null) {
+                    return false;
+                }
+                if (!dir.isDirectory() && !dir.mkdirs()) {
+                    return false;
+                }
+                try (FileOutputStream out = new FileOutputStream(new File(dir, name))) {
+                    out.write(bytes);
+                }
+                return true;
+            } catch (IOException | RuntimeException e) {
+                Log.w(TAG, "savePhoto failed", e);
+                return false;
+            }
+        }
     }
 
     @SuppressWarnings("deprecation")
@@ -535,6 +582,35 @@ public final class MainActivity extends Activity {
             WindowManager.LayoutParams lp = w.getAttributes();
             lp.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
             w.setAttributes(lp);
+        }
+    }
+
+    static final class Api29 {
+        static boolean saveToGallery(Context ctx, String name, String mime, byte[] bytes) throws IOException {
+            ContentResolver r = ctx.getContentResolver();
+            ContentValues v = new ContentValues();
+            v.put(MediaStore.MediaColumns.DISPLAY_NAME, name);
+            v.put(MediaStore.MediaColumns.MIME_TYPE, mime);
+            v.put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/StormySea");
+            v.put(MediaStore.MediaColumns.IS_PENDING, 1);
+            Uri uri = r.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, v);
+            if (uri == null) {
+                return false;
+            }
+            try (OutputStream out = r.openOutputStream(uri)) {
+                if (out == null) {
+                    r.delete(uri, null, null);
+                    return false;
+                }
+                out.write(bytes);
+            } catch (IOException | RuntimeException e) {
+                r.delete(uri, null, null);
+                throw e;
+            }
+            v.clear();
+            v.put(MediaStore.MediaColumns.IS_PENDING, 0);
+            r.update(uri, v, null, null);
+            return true;
         }
     }
 
