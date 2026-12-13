@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>Android wrapper test — گنج‌های دریای طوفانی</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #0b2233; color: #e8f6ff; overflow: hidden;
+    font: 16px/1.4 system-ui, sans-serif; -webkit-user-select: none; user-select: none;
+    -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+  canvas { position: fixed; inset: 0; width: 100%; height: 100%; }
+  #ui { position: fixed; inset: 0; padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+  h1 { margin: 0; font-size: 22px; }
+  .row { display: flex; flex-wrap: wrap; gap: 8px; }
+  button { direction: ltr; font: inherit; padding: 8px 14px; border-radius: 10px; border: 0; background: #ffc93c; color: #3a1d0b; }
+  #log { direction: ltr; text-align: left; font: 12px/1.35 monospace; white-space: pre-wrap;
+    background: rgba(0,0,0,.35); padding: 8px; border-radius: 8px; overflow: auto; flex: 1; }
+  #pause { position: fixed; inset: 0; display: none; align-items: center; justify-content: center;
+    background: rgba(0,0,0,.6); font-size: 28px; flex-direction: column; gap: 12px; }
+</style>
+</head>
+<body>
+<canvas id="gl"></canvas>
+<div id="ui">
+  <h1>گنج‌های دریای طوفانی — wrapper test</h1>
+  <div class="row">
+    <button id="save">save +1</button>
+    <button id="vib">vibrate 200ms</button>
+    <button id="exit">exitApp()</button>
+    <button id="reload">reload page</button>
+  </div>
+  <div id="log"></div>
+</div>
+<div id="pause"><div>⏸ Paused (Back pressed)</div><button id="resume">Resume</button></div>
+<script>
+'use strict';
+const logEl = document.getElementById('log');
+function log(...a) { logEl.textContent += a.join(' ') + '\n'; logEl.scrollTop = 1e9; }
+const B = window.AndroidBridge;
+log('origin=' + location.origin, 'href=' + location.href);
+log('AndroidBridge=' + (B ? 'present' : 'MISSING'), 'isAndroid()=' + (B && B.isAndroid()));
+log('viewport=' + innerWidth + 'x' + innerHeight, 'dpr=' + devicePixelRatio, 'ua=' + navigator.userAgent);
+
+// localStorage + bridge mirror: count launches, survive storage clears
+const KEY = 'pirate-save';
+let ls = parseInt(localStorage.getItem(KEY) || '0', 10);
+let br = B ? parseInt(B.loadData(KEY) || '0', 10) : 0;
+log('localStorage[' + KEY + ']=' + ls, 'bridge.loadData=' + (B ? JSON.stringify(B.loadData(KEY)) : 'n/a'));
+log('missing key -> ' + (B ? JSON.stringify(B.loadData('no-such-key')) : 'n/a') + ' (expect "")');
+let count = Math.max(ls, br) + 1;
+function persist() {
+  localStorage.setItem(KEY, String(count));
+  if (B) B.saveData(KEY, String(count));
+  log('saved count=' + count);
+}
+persist();
+document.getElementById('save').onclick = () => { count++; persist(); };
+document.getElementById('vib').onclick = () => { B ? B.vibrate(200) : navigator.vibrate && navigator.vibrate(200); log('vibrate(200)'); };
+document.getElementById('exit').onclick = () => { log('exitApp()'); B && B.exitApp(); };
+document.getElementById('reload').onclick = () => location.reload();
+
+// Android hooks
+const pauseEl = document.getElementById('pause');
+window.onAndroidBack = () => {
+  const open = pauseEl.style.display === 'flex';
+  pauseEl.style.display = open ? 'none' : 'flex';
+  log('onAndroidBack -> pause menu ' + (open ? 'closed' : 'opened'));
+};
+document.getElementById('resume').onclick = () => { pauseEl.style.display = 'none'; };
+window.onAndroidPause = () => log('onAndroidPause @' + new Date().toISOString());
+window.onAndroidResume = () => log('onAndroidResume @' + new Date().toISOString());
+
+// WebGL smoke test: animated clear colour
+const gl = document.getElementById('gl').getContext('webgl');
+log('WebGL=' + (gl ? gl.getParameter(gl.VERSION) : 'UNAVAILABLE'));
+(function frame(t) {
+  if (gl) {
+    const c = gl.canvas;
+    if (c.width !== c.clientWidth * devicePixelRatio) { c.width = c.clientWidth * devicePixelRatio; c.height = c.clientHeight * devicePixelRatio; }
+    gl.viewport(0, 0, c.width, c.height);
+    gl.clearColor(0.04, 0.13 + 0.05 * Math.sin(t / 900), 0.2, 1);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+  }
+  requestAnimationFrame(frame);
+})(0);
+window.__testReady = true;
+</script>
+</body>
+</html>

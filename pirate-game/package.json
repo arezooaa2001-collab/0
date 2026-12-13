@@ -1,0 +1,16 @@
+{
+  "name": "stormy-sea-treasures",
+  "version": "1.0.0",
+  "private": true,
+  "description": "گنج‌های دریای طوفانی — بازی سه‌بعدی دزد دریایی",
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node tests/e2e.mjs"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2",
+    "three": "^0.187.0",
+    "vazirmatn": "^33.0.3"
+  }
+}

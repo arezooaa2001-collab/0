@@ -1,0 +1,6 @@
+# Cached Android SDK pieces (downloaded by build-apk.sh)
+/.sdk/
+# Release signing key - never commit; back it up somewhere safe instead
+/keystore/
+# Intermediate build output
+/build/
