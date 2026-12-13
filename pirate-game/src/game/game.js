@@ -32,7 +32,7 @@ export class Game {
     this.opts = opts; this.canvas = document.getElementById('game'); this.uiRoot = document.getElementById('ui');
     this.time = 0; this.frame = 0; this.paused = false; this.mode = 'loading'; this.sys = {}; this.systemList = [];
     this.inInterior = false; this.underwater = false; this.hudTimer = 0; this.autosaveT = 60; this.slot = 'auto';
-    this.fpsAvg = 60; this.dayPrev = 9; this.cutscene = null; this.locks = 0; this.boat = null; this.dinghy = null;
+    this.fpsAvg = 60; this.dayPrev = 9; this.cutscene = null; this.locks = 0; this.boat = null; this.dinghy = null; this.nightMats = [];
   }
 
   async init(progress = () => {}) {
@@ -59,11 +59,21 @@ export class Game {
     this.world = new World(this);
     this.weather = new Weather(this);
     this.audio = new AudioSystem(); this.applyAudioSettings();
+    // positional helper: play(name, { pos, vol }) -> distance attenuation + stereo pan from the camera
+    const rawPlay = this.audio.play.bind(this.audio); const _r = new THREE.Vector3();
+    this.audio.play = (name, o) => {
+      if (!o || (!o.pos && o.vol === undefined)) return rawPlay(name, o);
+      const q = { ...o }; if (o.vol !== undefined) q.volume = o.vol;
+      if (o.pos) { const c = this.camera.position; const dx = o.pos.x - c.x, dy = (o.pos.y || 0) - c.y, dz = o.pos.z - c.z; const d = Math.hypot(dx, dy, dz); q.distance = d; _r.setFromMatrixColumn(this.camera.matrixWorld, 0); q.pan = d > 0.5 ? clamp((dx * _r.x + dz * _r.z) / d, -1, 1) * 0.8 : 0; }
+      return rawPlay(name, q);
+    };
     this.input = new Input(this.canvas);
     this.cameraCtl = new CameraController(this.camera, this);
     this.touch = new TouchUI(this.uiRoot, this.input, { vibrate: (ms) => this.vibrate(ms), layout: this.state.settings.layout });
     this.outdoorSpace = { colliders: this.world.colliders, terrain: this.terrain, ocean: this.ocean, surface: 'wood', bounds: (p) => { const d = Math.hypot(p.x, p.z); if (d > 2350) { p.x *= 2350 / d; p.z *= 2350 / d; } } };
     this.space = this.outdoorSpace;
+    // construct gameplay systems early (world setup places NPCs); init() runs later
+    for (const S of this.opts.systems || []) { const s = new S(this); this.sys[s.name] = s; this.systemList.push(s); }
     await step(0.55, 'تزئین جزیره‌ها...');
     if (this.opts.decorate) { this.world.setDecorator((isl) => this.opts.decorate(this, isl)); await this.opts.setupWorld?.(this, step); }
     await step(0.72, 'ساختن کشتی...');
@@ -78,7 +88,6 @@ export class Game {
     if (U.Dialog) this.ui.dialog = new U.Dialog(this.uiRoot, this);
     if (U.Menus) this.ui.menus = new U.Menus(this.uiRoot, this);
     await step(0.8, 'بیدار کردن ملوان‌ها...');
-    for (const S of this.opts.systems || []) { const s = new S(this); this.sys[s.name] = s; this.systemList.push(s); }
     for (const s of this.systemList) await s.init?.(step);
     this.bindInput(); this.bindPlatform();
     this.applySettings();
@@ -86,7 +95,7 @@ export class Game {
     // initial placement (title backdrop) — ship moored at the port
     this.resetToPort(true);
     this.world.decorateNear(this.player.pos.x, this.player.pos.z, 500);
-    this.mode = 'title';
+    this.mode = 'title'; this.touch.setMode('none'); this.ui.hud?.setVisible?.(false);
     window.__game = this;
   }
 
@@ -170,7 +179,7 @@ export class Game {
   }
   continueGame() { const s = lastSlot(); if (s === null) return { ok: false, msg: 'ذخیره‌ای پیدا نشد' }; return this.load(s); }
   startPlay(isNew) {
-    this.mode = this.mode === 'ship' ? 'ship' : 'foot'; this.paused = false; this.ui.menus?.close();
+    this.mode = this.mode === 'ship' ? 'ship' : 'foot'; this.paused = false; this.ui.menus?.close(); this.ui.hud?.setVisible?.(true);
     this.touch.setMode(this.mode === 'ship' ? 'ship' : 'foot');
     for (const s of this.systemList) s.onStart?.(isNew);
     this.audio.setMusic(this.musicFor());
@@ -390,9 +399,12 @@ export class Game {
       this.ocean.update(simDt, this.camera, this.sky, this.weather);
       this.world.update(simDt, this.camera.position, this.quality.viewDist);
       windUniform.value.set(wind.x, 0, wind.z);
+      // windows, lanterns & lamps glow at night
+      const n = this.sky.night; if (Math.abs(n - (this._nightPrev ?? -1)) > 0.01) { this._nightPrev = n; for (const m of this.nightMats) { const d = m.userData.dayIntensity ?? 0, k = m.userData.nightIntensity ?? 1; m.emissiveIntensity = d + (k - d) * n; } }
     } else { this.interior?.update?.(simDt); this.sys.interiors?.update?.(simDt); }
     // camera
-    if (this.mode !== 'cutscene' && !this.rowing && this.mode !== 'title') this.cameraCtl.update(dt, this.cameraCtx());
+    if (this.debugCam) { this.camera.position.copy(this.debugCam.pos); this.camera.lookAt(this.debugCam.look); }
+    else if (this.mode !== 'cutscene' && !this.rowing && this.mode !== 'title') this.cameraCtl.update(dt, this.cameraCtx());
     else if (this.cameraCtl.cinematic) this.cameraCtl.update(dt, {});
     // underwater grade
     const under = !this.inInterior && this.camera.position.y < this.ocean.heightAt(this.camera.position.x, this.camera.position.z) - 0.05;
@@ -412,7 +424,7 @@ export class Game {
       const s = this.ship; const eye = s.model.helmPos ? s.deckWorld(_v2.copy(s.model.helmPos).add(new THREE.Vector3(0, 1.75, -0.3))) : null;
       return { target: _v.set(s.pos.x, s.bob + s.model.dm.deck * 0.6, s.pos.z), heading: s.heading, isShip: true, size: s.model.length, moving: Math.abs(s.speed) > 1, eye, speed: s.speed };
     }
-    const p = this.player; return { target: p.pos, heading: p.heading, isShip: false, size: 1, moving: p.speed > 0.6, under: p.state === 'dive', interior: this.inInterior, clampDist: this.interior?.clampDist, speed: p.speed * 0.4 };
+    const p = this.player; return { target: p.pos, heading: p.heading, isShip: false, size: 1, moving: p.speed > 0.6, under: p.state === 'dive', interior: this.inInterior, clampDist: this.interior?.clampDist, colliders: this.inInterior ? null : this.world.colliders, speed: p.speed * 0.4 };
   }
 
   // ---------- ship mode ----------
@@ -476,9 +488,10 @@ export class Game {
 
   // ---------- title backdrop ----------
   updateTitle(dt) {
-    const t = this.time * 0.05; const s = this.ship.pos; const r = 60;
-    _v.set(s.x + Math.sin(t) * r, 14 + Math.sin(t * 0.7) * 3, s.z + Math.cos(t) * r);
-    this.camera.position.lerp(_v, 1 - Math.exp(-dt * 2)); this.camera.lookAt(s.x, 6, s.z);
+    const t = this.time * 0.035 + 2.2; const s = this.ship.pos; const r = 95;
+    _v.set(s.x + 20 + Math.sin(t) * r, 26 + Math.sin(t * 0.7) * 5, s.z + 40 + Math.cos(t) * r);
+    if (this.frame < 3) this.camera.position.copy(_v); else this.camera.position.lerp(_v, 1 - Math.exp(-dt * 2));
+    this.camera.lookAt(s.x + 10, 6, s.z + 40);
     this.player.char.update(dt, 0);
   }
 

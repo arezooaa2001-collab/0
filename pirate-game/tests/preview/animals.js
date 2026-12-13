@@ -46,13 +46,14 @@ const R = {
   cat: () => [new A.Cat(opt), 0.9, 0.18],
   octopus: () => [new A.OctopusBoss(), 30, 3],
   jelly: () => [new A.Jellyfish(opt ?? 0x7fd8ff), 1.4, 0],
-  butterflies: () => [new A.Butterflies(opt ?? 10, 4), 9, 1.2],
+  butterflies: () => [new A.Butterflies(opt ?? 10, +(q.get('area') || 4)), 9, 1.2],
   skeleton: () => [new A.Skeleton(opt), 2.0, 0.75],
   chicken: () => [new A.Chicken(opt), 0.8, 0.22],
   goat: () => [new A.Goat(opt), 1.8, 0.5],
 };
 const [obj, size, cy] = R[which]();
 scene.add(obj.group);
+for (const cb of ['onSlam', 'onSplash', 'onSpout', 'onThrow', 'onDone']) obj[cb] = (p, b) => console.log(cb, 't=' + (window.__simT || 0).toFixed(2), p && p.toArray ? p.toArray().map((n) => n.toFixed(1)).join(',') : '', b ?? '');
 if (state && obj.setState) obj.setState(state);
 if (q.get('moving') && obj.setMoving) obj.setMoving(q.get('moving') === '1');
 if (q.get('talk') === '1') obj.talking = true;
@@ -84,7 +85,7 @@ if (q.get('attack')) obj.__attackAt = +q.get('attack');
 let simT = 0; const dt = 1 / 30;
 function stepTo(t) {
   while (simT < t - 1e-6) {
-    simT += dt; shaderTime.value = simT;
+    simT += dt; shaderTime.value = simT; window.__simT = simT;
     if (obj.__attackAt !== undefined && simT >= obj.__attackAt && !obj.__attacked) { obj.__attacked = true; obj.attack(new THREE.Vector3(+(q.get('ax') || 0), 0, +(q.get('az') || 18))); }
     if (q.get('stateAt') && simT >= +q.get('stateAt').split(':')[0] && !obj.__st) { obj.__st = true; obj.setState(q.get('stateAt').split(':')[1]); }
     if (q.get('hitAt') && simT >= +q.get('hitAt') && !obj.__hit) { obj.__hit = true; obj.setState('hit'); }
@@ -96,7 +97,7 @@ tiles.forEach((tile, i) => {
   stepTo(tile.t);
   if (q.get('fixbody')) { obj.body.position.set(0, +q.get('fixbody'), 0); obj.body.rotation.set(0, 0, 0); }
   let cyT = cyv;
-  if (q.get('follow') && obj.gulls) { const gp = obj.gulls[+q.get('follow') - 1].pos; target.set(gp.x, 0, gp.z); cyT = gp.y; }
+  if (q.get('follow') && (obj.gulls || obj.b)) { const gp = obj.gulls ? obj.gulls[+q.get('follow') - 1].pos : obj.b[+q.get('follow') - 1].prev; target.set(gp.x, 0, gp.z); cyT = gp.y; }
   const cx = i % cols, ry = Math.floor(i / cols);
   const x = cx * tw, y = H - (ry + 1) * th;
   renderer.setViewport(x, y, tw, th); renderer.setScissor(x, y, tw, th);

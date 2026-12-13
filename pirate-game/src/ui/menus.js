@@ -55,7 +55,7 @@ export function shipSVG(type, custom = {}, opts = {}) {
   // masts + sails behind hull
   const top = (i) => (i === Math.floor(mx.length / 2) ? 92 : 76) * (0.75 + d.length / 110);
   mx.forEach((f, i) => {
-    const x = x0 + L * f; const H = Math.min(96, top(i)); const w = Math.min(64, L * (0.62 / Math.max(1, masts)) + 12);
+    const x = x0 + L * f; const H = Math.min(96, top(i)); const w = masts === 1 ? Math.min(66, L * 0.46) : L * (mx[1] - mx[0]) * 0.86;
     s += `<line x1="${x}" y1="96" x2="${x}" y2="${96 - H}" stroke="#5a3412" stroke-width="3.5" stroke-linecap="round"/>`;
     const sails = [[96 - H * 0.86, 96 - H * 0.44, w], [96 - H * 0.42, 96 - H * 0.08, w * 1.12]];
     for (const [t, b, ww] of sails) {
@@ -68,7 +68,7 @@ export function shipSVG(type, custom = {}, opts = {}) {
       s += `<image href="${flagURL(custom.flag || 'skull')}" x="${x + 1}" y="${96 - H - 6}" width="27" height="18" preserveAspectRatio="none"/>`;
     }
   });
-  if (!masts) s += `<line x1="${x0 + L * 0.3}" y1="98" x2="${x0 + L * 0.12}" y2="150" stroke="#6b4520" stroke-width="3" stroke-linecap="round"/><line x1="${x0 + L * 0.7}" y1="98" x2="${x0 + L * 0.88}" y2="150" stroke="#6b4520" stroke-width="3" stroke-linecap="round"/>`;
+  if (!masts) for (const [a, b] of [[0.34, -0.12], [0.66, 1.12]]) { const xa = x0 + L * a, xb = x0 + L * b; s += `<line x1="${xa}" y1="94" x2="${xb}" y2="132" stroke="#6b4520" stroke-width="3.5" stroke-linecap="round"/><ellipse cx="${xb}" cy="134" rx="7" ry="3.2" fill="#8a5a2b" stroke="#3a200c" stroke-width="1.2" transform="rotate(${b < 0.5 ? 40 : -40} ${xb} 134)"/>`; }
   // bowsprit
   if (masts) s += `<line x1="${x0 + 6}" y1="94" x2="${x0 - 20}" y2="78" stroke="#5a3412" stroke-width="3" stroke-linecap="round"/>`;
   // hull
@@ -184,6 +184,7 @@ export class Menus {
   onInput(e, final) {
     const t = e.target; const k = t.dataset && t.dataset.set; if (!k) return;
     const v = parseFloat(t.value); this.A.setSetting && this.A.setSetting(k, v);
+    t.style.setProperty('--v', `${(((v - +t.min) / (+t.max - +t.min)) * 100).toFixed(1)}%`);
     const out = t.parentElement.querySelector('output'); if (out) out.textContent = t.dataset.fmt === 'x' ? `×${fa(v.toFixed(1)).replace('.', '٫')}` : pct(v);
     if (final && k === 'sfx') this.sfx('click');
   }
@@ -231,7 +232,7 @@ export class Menus {
     return { cur, html: `<div class="tabs">${tabs.map(([k, l]) => `<button class="tab ${k === cur ? 'active' : ''}" data-act="tab" data-t="${k}">${l}</button>`).join('')}</div>` };
   }
   stepper(id, n, max) {
-    return `<div class="stepper"><button data-act="qty" data-id="${id}" data-d="-1" ${n <= 1 ? 'disabled' : ''}>−</button><b>${fa(n)}</b><button data-act="qty" data-id="${id}" data-d="1" ${n >= max ? 'disabled' : ''}>+</button><button class="mx" data-act="qty" data-id="${id}" data-d="max" ${n >= max ? 'disabled' : ''}>همه</button></div>`;
+    return `<div class="stepper"><button class="mx" data-act="qty" data-id="${id}" data-d="max" ${n >= max ? 'disabled' : ''}>همه</button><button data-act="qty" data-id="${id}" data-d="-1" ${n <= 1 ? 'disabled' : ''} aria-label="کمتر">−</button><b>${fa(n)}</b><button data-act="qty" data-id="${id}" data-d="1" ${n >= max ? 'disabled' : ''} aria-label="بیشتر">+</button></div>`;
   }
 
   // ================================================================ PANELS
@@ -294,9 +295,9 @@ export class Menus {
       title: '⏸️ استراحت ناخدا', cls: 'p-pause',
       html: `<div class="cap-card">${portraitHTML(this.game, 'player', 'medal-p')}
           <div class="cap-info"><div class="cap-name">ناخدا ${esc(S.name || '')}</div>
-          <div class="kv"><span>⭐ سطح ${fa(lvl)}</span><span>${coin(S.gold || 0)}</span>${q.chapter ? `<span>📖 فصل ${fa(q.chapter.num)}</span>` : ''}${isl ? `<span>📍 ${isl.name}</span>` : ''}<span>⏱️ ${fmtTime(S.playTime || 0)}</span></div></div></div>
+          <div class="kv"><span>⭐ سطح ${fa(lvl)}</span><span>${coin(S.gold || 0)}</span>${q.chapter ? `<span>📖 فصل ${fa(q.chapter.num)}</span>` : ''}${isl ? `<span>📍 ${isl.name}</span>` : ''}<span>⏱️ ${fmtTime(S.playTime || 0)}</span></div></div>
+          <button class="btn green resume" data-act="resume">▶️ ادامه‌ی بازی</button></div>
         <div class="menu-grid">
-          ${b('resume', '', '▶️', 'ادامه‌ی بازی', 'green')}
           ${b('go', 'map', '🗺️', 'نقشه')}
           ${b('go', 'inventory', '🎒', 'انبار')}
           ${b('go', 'quests', '📜', 'مأموریت‌ها')}
@@ -315,7 +316,7 @@ export class Menus {
   p_settings() {
     const st = this.S.settings || {}; const A = this.A;
     const tg = (k, on) => `<button class="tgl ${on ? 'on' : ''}" data-act="tgl" data-k="${k}" role="switch" aria-checked="${!!on}"><i></i></button>`;
-    const sl = (k, min, max, step, v, fmt) => `<div class="slider"><input type="range" min="${min}" max="${max}" step="${step}" value="${v}" data-set="${k}" ${fmt ? `data-fmt="${fmt}"` : ''}><output>${fmt === 'x' ? `×${fa((+v).toFixed(1)).replace('.', '٫')}` : pct(v)}</output></div>`;
+    const sl = (k, min, max, step, v, fmt) => `<div class="slider"><input type="range" min="${min}" max="${max}" step="${step}" value="${v}" data-set="${k}" ${fmt ? `data-fmt="${fmt}"` : ''} style="--v:${(((v - min) / (max - min)) * 100).toFixed(1)}%"><output>${fmt === 'x' ? `×${fa((+v).toFixed(1)).replace('.', '٫')}` : pct(v)}</output></div>`;
     const q = st.quality || 'auto';
     return {
       title: '⚙️ تنظیمات', cls: 'p-settings',
@@ -437,15 +438,15 @@ export class Menus {
       else if (it.kind === 'food') btn = `<button class="btn green" data-act="use" data-id="${sel}">🍲 خوردن</button>`;
       else if (sel === 'repairKit') btn = `<button class="btn green" data-act="use" data-id="${sel}">🧰 تعمیر کشتی</button>`;
       const note = it.kind === 'ammo' ? '💣 در نبرد با دکمه‌ی گلوله انتخابش کن.' : sel === 'bait' ? '🎣 موقع ماهیگیری خودکار استفاده می‌شود.' : it.kind === 'quest' ? '📜 برای داستان لازم است؛ فروختنی نیست.' : it.museum && !(S.museum || {})[sel] ? '🏛️ می‌توانی این را به موزه هدیه بدهی!' : '';
-      det = `<div class="det r${it.rarity}"><div class="big">${it.icon}</div><div class="nm">${it.name}</div>
+      det = `<div class="det r${it.rarity}"><div class="big">${it.icon}</div><div class="det-info"><div class="nm">${it.name}</div>
         <div class="tags"><span class="rar r${it.rarity}">${RARITY[it.rarity]}</span><span>${KIND[it.kind] || ''}</span></div>
-        <div class="kv sm">${it.value ? `<span>ارزش ${coin(it.value)}</span>` : ''}${it.heal ? `<span>❤️ +${fa(it.heal)}</span>` : ''}<span>تعداد ×${fa(inv[sel])}</span></div>
-        ${note ? `<p class="note">${note}</p>` : ''}${btn}</div>`;
+        <div class="kv sm">${it.value ? `<span>ارزش ${coin(it.value)}</span>` : ''}${it.heal ? `<span>❤️ +${fa(it.heal)}</span>` : ''}<span>×${fa(inv[sel])}</span></div>
+        ${note ? `<p class="note">${note}</p>` : ''}</div>${btn}</div>`;
     }
     const am = S.ammo || {};
     return {
       title: '🎒 انبار کشتی', cls: 'p-inv',
-      head: `<div class="pbar-row">${this.cargoChip()}${this.goldChip()}<div class="chip pchip ammo-sum">⚫ ∞ · ⛓️ ${fa(am.chain || 0)} · 🎨 ${fa(am.color || 0)}</div></div>${tabs}`,
+      head: `<div class="pbar-row">${this.cargoChip()}${this.goldChip()}<div class="chip pchip ammo-sum"><span>⚫ ∞</span><span>⛓️ ${fa(am.chain || 0)}</span><span>🎨 ${fa(am.color || 0)}</span></div></div>${tabs}`,
       html: `<div class="inv-wrap"><div class="slots-grid">${slots.join('')}</div>${det}</div>`,
       on: {
         pick: (b) => { this.sfx('click'); this.sel.inventory = b.dataset.id; this.refresh(); },
@@ -664,7 +665,7 @@ export class Menus {
     const cards = table.map((r, i) => {
       const claimed = avail ? i < today : i <= today && streak > 0; const isToday = i === today;
       const items = Object.entries(r.items || {}).map(([id, c]) => `<span>${(ITEMS[id] || {}).icon || '🎁'}×${fa(c)}</span>`).join('');
-      return `<div class="day ${claimed ? 'claimed' : ''} ${isToday && avail ? 'today' : ''} ${i === 6 ? 'big' : ''}"><div class="dn">روز ${fa(i + 1)}</div><div class="dg">${i === 6 ? '🎁' : '💰'}</div>${coin(r.gold)}<div class="di">${items}</div>${claimed ? '<div class="stamp">✔</div>' : ''}</div>`;
+      return `<div class="day ${claimed ? 'claimed' : ''} ${isToday && avail ? 'today' : ''} ${i === 6 ? 'big' : ''}"><div class="dn">روز ${fa(i + 1)}</div><div class="dg">${i === 6 ? '🎁' : '💰'}</div>${coin(r.gold)}<div class="di">${items}</div>${claimed ? '<div class="stamp">✓</div>' : ''}</div>`;
     }).join('');
     return {
       title: '🎁 جایزه‌ی روزانه', cls: 'p-daily',
@@ -677,7 +678,7 @@ export class Menus {
           this.sfx('coin'); setTimeout(() => this.sfx('achievement'), 250);
           const items = Object.entries(r.items || {}).map(([id, c]) => `<span class="ri">${(ITEMS[id] || {}).icon || '🎁'} ×${fa(c)}</span>`).join('');
           this.refresh();
-          this.celebrate(`<div class="cel-t">🎉 جایزه‌ی روز ${fa(((r.streak || 1) - 1) % 7 + 1)}!</div><div class="cel-g">+${coin(r.gold || 0)}</div><div class="cel-i">${items}</div>`);
+          this.celebrate(`<div class="cel-t">🎉 جایزه‌ی روز ${fa(((r.streak || 1) - 1) % 7 + 1)}!</div><div class="cel-g"><span class="price"><span class="coin"></span>${faNum(r.gold || 0)}+</span></div><div class="cel-i">${items}</div>`);
         },
       },
     };
@@ -730,7 +731,9 @@ export class Menus {
     const port = opts.port || 'بندر مرجان';
     return {
       title: '🛟 اوه! کشتی غرق شد', cls: 'p-wreck', noClose: true,
-      html: `<div class="wreck-art"><span class="ring">🛟</span><span class="par">🦜</span><div class="waves"></div></div>
+      html: `<div class="wreck-art"><svg class="wv back" viewBox="0 0 400 40" preserveAspectRatio="none"><path d="M0,20 Q25,8 50,20 T100,20 T150,20 T200,20 T250,20 T300,20 T350,20 T400,20 V40 H0 Z"/></svg>
+        <div class="float"><span class="ring">🛟</span><span class="par">🦜</span></div>
+        <svg class="wv front" viewBox="0 0 400 40" preserveAspectRatio="none"><path d="M0,20 Q25,30 50,20 T100,20 T150,20 T200,20 T250,20 T300,20 T350,20 T400,20 V40 H0 Z"/></svg><span class="sun">☀️</span><span class="gull">🕊️</span></div>
         <p class="lead">نگران نباش ناخدا! ملوان‌های مهربان بندر نجاتت دادند و کشتی‌ات را به <b>${esc(port)}</b> برگرداندند.</p>
         ${items || opts.gold ? `<div class="lost"><b>📦 چیزهایی که به دریا افتاد:</b><div class="lost-row">${opts.gold ? `<span class="lost-i">${coin(opts.gold)}</span>` : ''}${items}</div></div>` : '<p class="ok-t">✨ خوشبختانه چیزی گم نشد!</p>'}
         <p class="note">💡 دفعه‌ی بعد اگر نوار سلامت قرمز شد، برو بندر و کشتی را تعمیر کن.</p>

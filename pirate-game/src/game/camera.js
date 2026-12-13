@@ -58,6 +58,7 @@ export class CameraController {
         if (T.heightAt(x, z) + 0.7 > y) { minT = Math.max(0.18, (i - 1) / steps); break; }
       }
       if (ctx.interior && ctx.clampDist) minT = Math.min(minT, ctx.clampDist(this.target, this.yaw, pitch, d) / d);
+      else if (!ctx.isShip && ctx.colliders) minT = Math.min(minT, this.clampOutdoor(ctx.colliders, fx, fz, cp, sp, d) / d);
       d *= minT;
       let x = this.target.x - fx * cp * d, z = this.target.z - fz * cp * d, y = this.target.y + sp * d;
       if (!ctx.interior && T) {
@@ -77,6 +78,20 @@ export class CameraController {
     this.camera.lookAt(this.look.x + this.shakeOff.x * 0.5, this.look.y, this.look.z);
     const fov = lerp(55, 62, clamp(Math.abs(ctx.speed || 0) / 20, 0, 1));
     if (Math.abs(this.camera.fov - fov) > 0.05) { this.camera.fov = damp(this.camera.fov, fov, 2, dt); this.camera.updateProjectionMatrix(); }
+  }
+
+  // pull the camera in front of walls, roofs and big rocks (thin posts and trunks are ignored to avoid jitter)
+  clampOutdoor(C, fx, fz, cp, sp, d) {
+    const tg = this.target; const list = C.query(tg.x - fx * cp * d * 0.5, tg.z - fz * cp * d * 0.5, d * 0.5 + 1, this._q || (this._q = []));
+    if (!list.length) return d;
+    for (let t = 0.7; t <= d; t += 0.3) {
+      const x = tg.x - fx * cp * t, z = tg.z - fz * cp * t, y = tg.y + sp * t;
+      for (const o of list) {
+        if (o.noCam || !o.enabled || (o.type === 'cyl' && o.r < 0.7)) continue;
+        if (y > o.y0 - 0.25 && y < o.y1 + 0.25 && C.inside2D(o, x, z, 0.3)) return Math.max(1.4, t - 0.4);
+      }
+    }
+    return d;
   }
 
   // Cinematic: { from, to, lookFrom, lookTo, dur, t, ease, onDone }

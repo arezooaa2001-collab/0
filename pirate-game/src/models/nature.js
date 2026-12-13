@@ -743,7 +743,7 @@ function cactus(vb, r, o, lod) {
   const res = { radius: R * 3.2, height: H, collider: { r: R * 1.1, h: H } };
   if (lod) {
     vb.add(solid, tube((t) => new V3(0, t * H, 0), (t) => (t > 0.99 ? 0.001 : R * (t > 0.8 ? 0.85 : 1)), [0, 0.86, 1], 5), { color: (c, q) => c.copy(mix(g0, g1, 0.5 + 0.4 * Math.cos(q.w * 5))) });
-    for (const am of arms.slice(0, 2)) { const d = new V3(Math.cos(am.a), 0, Math.sin(am.a)); const ap = curve([d.clone().multiplyScalar(R * 0.3).setY(am.y), d.clone().multiplyScalar(am.out).setY(am.y + R * 0.4), d.clone().multiplyScalar(am.out).setY(am.y + am.up)]); vb.add(solid, tube(ap, (t) => (t > 0.99 ? 0.001 : R * 0.6), [0, 0.35, 0.92, 1], 4), { color: g1 }); }
+    for (const am of arms.slice(0, 2)) { const d = new V3(Math.cos(am.a), 0, Math.sin(am.a)); const ap = curve([d.clone().multiplyScalar(R * 0.3).setY(am.y), d.clone().multiplyScalar(am.out).setY(am.y + R * 0.4), d.clone().multiplyScalar(am.out).setY(am.y + am.up)]); vb.add(solid, tube(ap, (t) => (t > 0.99 ? 0.001 : R * 0.6), [0, 0.5, 1], 4), { color: g1 }); }
     return res;
   }
   const ts = [0, 0.05, 0.25, 0.5, 0.7, 0.82, 0.88, 0.93, 0.97, 1];
@@ -1194,10 +1194,11 @@ function lavaRock(vb, r, o, lod) {
   const g = rockShape(r, { detail: lod ? 0 : 2, sx, sy, sz, cuts: 5, amp: 0.18 });
   if (lod) {
     const P = g.attributes.position; const rockF = [], hotF = [];
-    for (let f = 0; f < P.count / 3; f++) (f % 6 === 2 && P.getY(f * 3) > sy * 0.2 ? hotF : rockF).push(f);
+    const cy = (f) => (P.getY(f * 3) + P.getY(f * 3 + 1) + P.getY(f * 3 + 2)) / 3;
+    for (let f = 0; f < P.count / 3; f++) (f % 3 === 0 && cy(f) > sy * 0.3 ? hotF : rockF).push(f);
     const sub = (faces, col) => { const pos = []; for (const f of faces) for (let j = 0; j < 3; j++) pos.push(P.getX(f * 3 + j), P.getY(f * 3 + j), P.getZ(f * 3 + j)); const gg = new THREE.BufferGeometry(); gg.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); gg.computeVertexNormals(); return [gg, col]; };
     const [rg, rc] = sub(rockF, 0x342e32); vb.add(natMat('rock'), rg, { color: rc });
-    if (hotF.length) { const [hg, hc] = sub(hotF, 0xff6a10); vb.add(natMat('glow'), hg, { color: hc }); }
+    if (hotF.length) { const [hg] = sub(hotF, 0); const lo = C(0x8a1c04), hi = C(0xffb020); vb.add(natMat('glow'), hg, { color: (c, q) => c.copy(mix(lo, hi, clamp((q.y - sy * 0.3) / (sy * 0.55), 0, 1))) }); }
     return { radius: size * 1.2, height: sy, collider: { r: size * 0.85, h: sy * 0.9 } };
   }
   const d0 = C(0x2a2629), d1 = C(0x4a4248), red = C(0x5a2a22);

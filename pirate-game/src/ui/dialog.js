@@ -67,7 +67,7 @@ export class Dialog {
     if (!this.lines.length) { opts.onDone && opts.onDone(); return; }
     this.onDone = opts.onDone || null; this.choices = opts.choices && opts.choices.length ? opts.choices : null;
     this.idx = -1; this.isOpen = true;
-    this.e.box.classList.remove('hidden', 'out');
+    this.e.box.classList.remove('hidden', 'out'); this.layer.classList.add('dlg-open');
     this.sfx('open');
     this.nextLine();
   }
@@ -134,7 +134,7 @@ export class Dialog {
   }
   finish() { const cb = this.onDone; this.close(); cb && cb(); }
   close() {
-    if (!this.isOpen) return; this.isOpen = false; clearInterval(this.tw); this.curWho = null;
+    if (!this.isOpen) return; this.isOpen = false; clearInterval(this.tw); this.curWho = null; this.layer.classList.remove('dlg-open');
     const b = this.e.box; b.classList.add('out'); setTimeout(() => { if (!this.isOpen) b.classList.add('hidden'); }, 220);
   }
   subtitle(text, dur = 3.5) {

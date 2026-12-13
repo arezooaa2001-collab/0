@@ -1287,8 +1287,8 @@ function tentacleGeo() {
   return mat('anim:tentGeo', () => {
     const s = new Seg(); const c = 0xb05ac8, under = 0xf3b6e6;
     s.add(CYL(0.84, 1, 1, 14, 1, true).rotateX(Math.PI / 2).translate(0, 0, 0.5), c, { paint: (x, y) => hexMix(c, under, smoothstep(0.1, -0.6, y)) });
-    s.add(SPH(1, 14, 8), c, { s: [1, 1, 0.35], paint: (x, y) => hexMix(c, under, smoothstep(0.1, -0.6, y)) });
-    for (const z of [0.28, 0.72]) for (const sd of [-1, 1]) { s.add(SPH(0.3, 10, 6), 0xffd0ee, { p: [sd * 0.34, -0.86, z], r: [-0.25, 0, sd * 0.4], s: [1, 0.35, 0.8] }); s.add(TOR(0.17, 0.06, 4, 10), 0xe08ad0, { p: [sd * 0.35, -0.96, z], r: [Math.PI / 2 - 0.25, 0, sd * 0.4], s: [1, 1, 0.7] }); }
+    s.add(SPH(1, 12, 6), c, { s: [1, 1, 0.35], paint: (x, y) => hexMix(c, under, smoothstep(0.1, -0.6, y)) });
+    for (const z of [0.28, 0.72]) for (const sd of [-1, 1]) { s.add(SPH(0.3, 8, 4), 0xffd0ee, { p: [sd * 0.34, -0.86, z], r: [-0.25, 0, sd * 0.4], s: [1, 0.35, 0.8] }); s.add(TOR(0.17, 0.06, 3, 8), 0xe08ad0, { p: [sd * 0.35, -0.96, z], r: [Math.PI / 2 - 0.25, 0, sd * 0.4], s: [1, 1, 0.7] }); }
     return s.geometry();
   });
 }
@@ -1342,7 +1342,7 @@ export class OctopusBoss extends Creature {
     this.body.add(this.tmesh);
     // little white flag (defeat)
     const fl = new Seg(); fl.add(CYL(0.06, 0.06, 2.6, 6), 0x8a5a2b, { p: [0, 1.3, 0] }); fl.add(SPH(0.1, 6, 5), 0xffd24a, { p: [0, 2.62, 0] });
-    fl.add(warp(BOX(0.04, 0.9, 1.4, 1, 3, 8), (v) => { v.x += Math.sin(v.z * 4) * 0.08; }), 0xffffff, { p: [0, 2.1, -0.72] });
+    fl.add(warp(BOX(0.04, 1.0, 1.5, 1, 3, 8), (v) => { v.x += Math.sin(v.z * 4) * 0.1; }), 0xffffff, { p: [0, 2.05, -0.78] });
     this.flag = fl.mesh(M.dbl()); this.flag.matrixAutoUpdate = false; this.flag.visible = false; this.body.add(this.flag);
     this.group.traverse((x) => { if (x.isMesh) x.castShadow = true; });
   }
@@ -1433,9 +1433,9 @@ export class OctopusBoss extends Creature {
         if (slam >= 1 && !A.slammed) { A.slammed = true; this._fk(T, yaw, pitch, side, stretch, null); this.body.updateWorldMatrix(true, false); this.onSlam?.(T.tip.clone().applyMatrix4(this.body.matrixWorld)); }
       }
       // defeated: one tentacle waves a little white flag
-      if (st === 'defeated' && i === 0) { yaw = T.a + Math.sin(t * 3) * 0.25; pitch[0] = 1.0; for (let j = 1; j < S; j++) { pitch[j] = 0.05; side[j] = Math.sin(t * 5 - j * 0.5) * 0.06; } }
+      if (st === 'defeated' && i === 1) { yaw = T.a + 0.3 + Math.sin(t * 3) * 0.25; pitch[0] = 1.05; for (let j = 1; j < S; j++) { pitch[j] = 0.05; side[j] = Math.sin(t * 5 - j * 0.5) * 0.06; } }
       idx = this._fk(T, yaw, pitch, side, stretch, idx);
-      if (st === 'defeated' && i === 0) { this.flag.matrix.copy(T.tipM); this.flag.matrix.multiply(R.makeRotationX(Math.PI / 2)); this.flag.matrix.multiply(SS.makeScale(0.9, 0.9, 0.9)); this.flag.visible = true; this.flag.matrixWorldNeedsUpdate = true; }
+      if (st === 'defeated' && i === 1) { this.flag.matrix.copy(T.tipM); this.flag.matrix.multiply(R.makeRotationX(Math.PI / 2)); this.flag.matrix.multiply(SS.makeScale(1.5, 1.5, 1.5)); this.flag.visible = true; this.flag.matrixWorldNeedsUpdate = true; }
     }
     if (st !== 'defeated') this.flag.visible = false;
     this.tmesh.instanceMatrix.needsUpdate = true;
@@ -1453,5 +1453,331 @@ export class OctopusBoss extends Creature {
     }
     T.tip.setFromMatrixPosition(M4); (T.tipM || (T.tipM = new THREE.Matrix4())).copy(M4);
     return idx;
+  }
+}
+
+// ================================================================ 13. JELLYFISH
+// Small glowing jellyfish (~0.5 m bell). Origin at the bell centre; it bobs gently around it. Pulsing bell, trailing tentacles.
+function jellyMaterials(color) {
+  const bell = mat(`anim:jellyBell:${color}`, () => new THREE.MeshStandardMaterial({ vertexColors: true, color: 0xffffff, emissive: color, emissiveIntensity: 0.7, transparent: true, opacity: 0.62, roughness: 0.25, depthWrite: false, side: THREE.DoubleSide }));
+  const tent = mat(`anim:jellyTent:${color}`, () => {
+    const m = new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 1.3, transparent: true, opacity: 0.7, roughness: 0.4, depthWrite: false });
+    m.onBeforeCompile = (sh) => {
+      sh.uniforms.uTime = shaderTime;
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uTime;').replace('#include <begin_vertex>', `#include <begin_vertex>
+        { float ph = modelMatrix[3][0] * 1.3 + modelMatrix[3][2] * 0.7; float d = max(0.0, -position.y);
+          transformed.x += sin(uTime * 2.6 + ph - position.y * 5.0 + position.z * 9.0) * 0.06 * d;
+          transformed.z += cos(uTime * 2.1 + ph - position.y * 4.0 + position.x * 9.0) * 0.05 * d; }`);
+    };
+    m.customProgramCacheKey = () => 'jellyTent';
+    return m;
+  });
+  return { bell, tent };
+}
+export class Jellyfish extends Creature {
+  constructor(color = 0x7fd8ff) {
+    super('jellyfish'); this.color = color; const { bell, tent } = jellyMaterials(color);
+    this.body = pivot(this.group, 0, 0, 0, 'body');
+    const b = new Seg(); const light = hexMix(color, 0xffffff, 0.55);
+    b.add(new THREE.SphereGeometry(0.25, 20, 10, 0, TAU, 0, Math.PI * 0.55), color, { s: [1, 0.85, 1], paint: (x, y, z) => (Math.sin(Math.atan2(z, x) * 8) > 0.6 ? light : color) });
+    for (let i = 0; i < 12; i++) { const a = i / 12 * TAU; b.add(SPH(0.035, 6, 4), light, { p: [Math.cos(a) * 0.235, -0.03, Math.sin(a) * 0.235], s: [1, 0.7, 1] }); }
+    this.bell = b.mesh(bell, false); this.body.add(this.bell);
+    // glowing core + cute face on the bell
+    const f = new Seg(); f.add(SPH(0.11, 12, 8), 0xffffff, { p: [0, 0.03, 0], s: [1, 0.75, 1] });
+    this.core = f.mesh(M.glow(hexMix(color, 0xffffff, 0.35), 1.6), false); this.body.add(this.core);
+    const fc = new Seg();
+    for (const sd of [-1, 1]) { fc.add(SPH(0.024, 8, 6), 0x14203a, { p: [sd * 0.065, 0.075, 0.222], s: [1, 1.25, 0.5] }); fc.add(SPH(0.009, 5, 4), 0xffffff, { p: [sd * 0.065 + 0.008, 0.087, 0.232] }); fc.add(SPH(0.018, 6, 5), 0xff7ab0, { p: [sd * 0.115, 0.04, 0.205], r: [0, sd * 0.5, 0], s: [1, 0.6, 0.4] }); }
+    smile(fc, [0, 0.05, 0.232], [0, 0.2, 1], 0.026, 0.006, 0x14203a, 2.2);
+    this.face = fc.mesh(M.gloss(), false); this.body.add(this.face); this.face.renderOrder = 2;
+    // tentacles: oral arms (ruffled) + thin trailing threads, shader-waved
+    const t = new Seg();
+    for (let i = 0; i < 4; i++) { const a = i / 4 * TAU + 0.4; const pts = []; for (let j = 0; j <= 8; j++) { const u = j / 8; pts.push(new THREE.Vector3(Math.cos(a) * 0.05 + Math.sin(u * 9 + i) * 0.03, -0.02 - u * 0.5, Math.sin(a) * 0.05 + Math.cos(u * 9 + i) * 0.03)); } t.add(tube(pts, 0.02, 16, 5), 0xffffff); }
+    for (let i = 0; i < 10; i++) { const a = i / 10 * TAU; const pts = []; for (let j = 0; j <= 6; j++) { const u = j / 6; pts.push(new THREE.Vector3(Math.cos(a) * 0.2 * (1 - u * 0.3), -0.05 - u * (0.6 + (i % 3) * 0.15), Math.sin(a) * 0.2 * (1 - u * 0.3))); } t.add(tube(pts, 0.006, 10, 3), 0xffffff); }
+    this.tents = new THREE.Mesh(t.geometry(), tent); this.body.add(this.tents);
+    this.ph = Math.random() * TAU;
+  }
+  update(dt) {
+    this._tick(dt); const t = this.t + this.ph;
+    const p = (t * 0.9) % 1; const squeeze = Math.sin(Math.min(p / 0.35, 1) * Math.PI); // quick contraction then slow relax
+    this.bell.scale.set(1 - squeeze * 0.18, 1 + squeeze * 0.16, 1 - squeeze * 0.18);
+    this.core.scale.copy(this.bell.scale); this.face.scale.copy(this.bell.scale);
+    this.tents.scale.set(1 - squeeze * 0.12, 1 - squeeze * 0.05, 1 - squeeze * 0.12);
+    this.body.position.y = Math.sin(t * 0.9 * TAU / 1 * 0.16) * 0.25 + squeeze * 0.04;
+    this.body.rotation.z = Math.sin(t * 0.4) * 0.12; this.body.rotation.x = Math.cos(t * 0.33) * 0.1;
+    this.bell.material.emissiveIntensity = 1.1 + squeeze * 0.5;
+  }
+}
+
+// ================================================================ 14. BUTTERFLIES
+// Fluttering butterflies around the origin (flower island). 2 InstancedMeshes (wings + bodies).
+function butterflyWingTexture() {
+  return mat('anim:bflyTex', () => {
+    const { canvas, ctx } = makeCanvas(128); ctx.clearRect(0, 0, 128, 128);
+    const lobe = (cx, cy, rx, ry, rot, fill) => { ctx.save(); ctx.translate(cx, cy); ctx.rotate(rot); ctx.beginPath(); ctx.ellipse(0, 0, rx, ry, 0, 0, TAU); ctx.fillStyle = fill; ctx.fill(); ctx.restore(); };
+    // wing occupies x 0..128 (root at x=0), forewing top, hindwing bottom
+    lobe(62, 46, 60, 40, -0.35, '#1a1a1a'); lobe(50, 92, 42, 32, 0.4, '#1a1a1a');
+    lobe(60, 47, 52, 33, -0.35, '#ffffff'); lobe(49, 91, 35, 26, 0.4, '#f2f2f2');
+    for (const [x, y, r] of [[100, 30, 6], [108, 46, 5], [88, 22, 4], [70, 100, 6]]) { ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(x, y, r + 3, 0, TAU); ctx.fill(); ctx.fillStyle = '#222'; ctx.beginPath(); ctx.arc(x, y, r, 0, TAU); ctx.fill(); }
+    ctx.strokeStyle = 'rgba(0,0,0,0.25)'; ctx.lineWidth = 2; for (let i = 0; i < 5; i++) { ctx.beginPath(); ctx.moveTo(4, 64); ctx.lineTo(120, 10 + i * 14); ctx.stroke(); }
+    const t = new THREE.CanvasTexture(canvas); t.colorSpace = THREE.SRGBColorSpace; return t;
+  });
+}
+export class Butterflies {
+  constructor(count = 10, area = 8) {
+    this.group = new THREE.Group(); this.group.name = 'butterflies'; this.count = count; this.area = area; this.t = Math.random() * 20;
+    const wg = new THREE.PlaneGeometry(0.11, 0.11); wg.rotateX(Math.PI / 2); wg.translate(0.055, 0, 0); // root at x=0, lying flat, forewing toward +Z
+    const wm = mat('anim:bflyWing', () => new THREE.MeshStandardMaterial({ map: butterflyWingTexture(), alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.6 }));
+    this.wings = new THREE.InstancedMesh(wg, wm, count * 2); this.wings.instanceMatrix.setUsage(THREE.DynamicDrawUsage); this.wings.frustumCulled = false;
+    const bs = new Seg(); bs.add(CAP(0.008, 0.05, 3, 6), 0x2a1a10, { r: [Math.PI / 2, 0, 0] }); bs.add(SPH(0.01, 6, 5), 0x2a1a10, { p: [0, 0.002, 0.035] });
+    for (const sd of [-1, 1]) bs.add(CYL(0.0015, 0.0015, 0.04, 3), 0x2a1a10, { p: [sd * 0.008, 0.015, 0.05], r: [0.8, 0, sd * 0.4] });
+    this.bodies = new THREE.InstancedMesh(bs.geometry(), M.body(), count); this.bodies.instanceMatrix.setUsage(THREE.DynamicDrawUsage); this.bodies.frustumCulled = false;
+    this.group.add(this.wings, this.bodies);
+    const pal = [0xff7ab8, 0xffb43a, 0x7ad0ff, 0xb48cff, 0xfff05a, 0x6aff9a, 0xff5a5a, 0xffffff];
+    const r = rng(31 + count); const c = new THREE.Color();
+    this.b = [];
+    for (let i = 0; i < count; i++) {
+      c.set(pal[i % pal.length]); this.wings.setColorAt(i * 2, c); this.wings.setColorAt(i * 2 + 1, c);
+      this.b.push({ f: [r.range(0.15, 0.3), r.range(0.11, 0.25), r.range(0.2, 0.4)], p: [r() * TAU, r() * TAU, r() * TAU], rad: r.range(0.35, 1) * area, h: r.range(0.4, 1.8), fl: r.range(14, 20), glide: r() * TAU, s: r.range(0.85, 1.25), prev: new THREE.Vector3(), yaw: 0 });
+    }
+    this._m = new THREE.Matrix4(); this._q = new THREE.Quaternion(); this._s = new THREE.Vector3(); this._p = new THREE.Vector3(); this._w = new THREE.Matrix4();
+    this.update(0.016);
+  }
+  update(dt) {
+    this.t += dt; const t = this.t;
+    for (let i = 0; i < this.count; i++) {
+      const B = this.b[i], P = this._p;
+      P.set(Math.sin(t * B.f[0] + B.p[0]) * B.rad + Math.sin(t * B.f[2] * 2.3 + B.p[2]) * 0.6, B.h + Math.sin(t * B.f[1] * 3 + B.p[1]) * 0.35 + Math.sin(t * 7 + i) * 0.04, Math.cos(t * B.f[1] + B.p[1]) * B.rad * 0.8 + Math.cos(t * B.f[2] * 1.7 + B.p[0]) * 0.6);
+      const dx = P.x - B.prev.x, dz = P.z - B.prev.z; if (dx * dx + dz * dz > 1e-8) B.yaw = Math.atan2(dx, dz); B.prev.copy(P);
+      const glide = Math.sin(t * 0.7 + B.glide) > 0.7;
+      const flap = glide ? 0.35 + Math.sin(t * 3) * 0.1 : 0.15 + (Math.sin(t * B.fl + i) * 0.5 + 0.5) * 1.25;
+      this._q.setFromEuler(_e.set(-0.25, B.yaw, Math.sin(t * 2 + i) * 0.15, 'YXZ'));
+      this._m.compose(P, this._q, this._s.setScalar(B.s)); this.bodies.setMatrixAt(i, this._m);
+      for (const sd of [1, -1]) {
+        // left wing = plane rotated up by flap around the body axis; right wing = same rotated by PI around z (mirror without flipping winding)
+        this._w.makeRotationZ(sd > 0 ? flap : Math.PI - flap); this._w.premultiply(this._m);
+        this.wings.setMatrixAt(i * 2 + (sd > 0 ? 0 : 1), this._w);
+      }
+    }
+    this.wings.instanceMatrix.needsUpdate = true; this.bodies.instanceMatrix.needsUpdate = true;
+  }
+  setLOD() {}
+}
+
+// ================================================================ 15. FRIENDLY SKELETON
+// Cute cartoon skeleton (~1.3 m) for "cute skeleton island": big round skull, glowing friendly eyes, wobbly jaw.
+// Skeleton({ hat=false, eyes=0x6fffd8 }). States: idle | dance | laugh | wave. Origin at the feet.
+export class Skeleton extends Creature {
+  constructor({ hat = false, eyes = 0x6fffd8 } = {}) { super('skeleton'); this.hat = hat; this.eyeColor = eyes; this.chatter = 0; this.nextChat = 1; this._build(); }
+  _build() {
+    const bone = 0xf6eedb, boneD = 0xdccfb2, dark = 0x2c2236;
+    const bn = (seg, a, b, r) => { // cartoon bone with knobby ends
+      bonePiece(seg, a, b, r, bone);
+    };
+    const J = (name, parent, x, y, z) => (this[name] = pivot(parent, x, y, z, name));
+    J('hips', this.group, 0, 0.56, 0);
+    const pv = new Seg();
+    pv.add(TOR(0.085, 0.035, 6, 16), bone, { p: [0, 0.0, 0], r: [Math.PI / 2 - 0.2, 0, 0], s: [1.2, 1, 1] });
+    pv.add(SPH(0.05, 10, 8), boneD, { p: [0, -0.02, -0.03] });
+    this.hips.add(pv.mesh());
+    J('spine', this.hips, 0, 0.04, 0);
+    const sp = new Seg();
+    for (let i = 0; i < 5; i++) sp.add(SPH(0.028, 8, 6), i % 2 ? boneD : bone, { p: [0, 0.02 + i * 0.045, -0.02], s: [1.2, 0.8, 1] });
+    for (let i = 0; i < 4; i++) { const r = 0.125 - Math.abs(i - 1.2) * 0.012; sp.add(TOR(r, 0.017, 5, 18, TAU * 0.8), bone, { p: [0, 0.18 + i * 0.05, 0.0], r: [Math.PI / 2, 0, Math.PI / 2 + TAU * 0.1], s: [1, 0.85, 1] }); }
+    sp.add(CAP(0.02, 0.15, 3, 6), bone, { p: [0, 0.255, 0.105] });
+    sp.add(CAP(0.022, 0.26, 3, 6), bone, { p: [0, 0.37, -0.01], r: [0, 0, Math.PI / 2] }); // collarbones
+    // red bow tie
+    sp.add(SPH(0.022, 8, 6), 0xd8323a, { p: [0, 0.395, 0.07] });
+    for (const sd of [-1, 1]) sp.add(CONE(0.04, 0.07, 6), 0xd8323a, { p: [sd * 0.04, 0.395, 0.065], r: [0, 0, sd * Math.PI / 2], s: [1, 1, 0.6], paint: (x, y) => (Math.abs(y) > 0.02 ? 0xe84a50 : 0xb82a30) });
+    this.spine.add(sp.mesh());
+    // skull
+    J('neck', this.spine, 0, 0.4, -0.01);
+    const hd = new Seg(); const HY = 0.2;
+    hd.add(SPH(0.02, 6, 5), boneD, { p: [0, 0.03, 0] }); hd.add(SPH(0.02, 6, 5), bone, { p: [0, 0.065, 0] });
+    hd.add(SPH(0.2, 22, 18), bone, { p: [0, HY, 0], s: [1.06, 1, 0.98], paint: (x, y, z) => (y < -0.1 && z < 0 ? boneD : bone) });
+    hd.add(SPH(0.13, 16, 10), bone, { p: [0, HY - 0.11, 0.05], s: [1.05, 0.7, 1] }); // cheek/upper jaw area
+    for (const sd of [-1, 1]) {
+      hd.add(SPH(0.068, 14, 10), dark, { p: [sd * 0.075, HY + 0.01, 0.155], s: [1, 1.15, 0.6] }); // eye sockets
+      hd.add(SPH(0.03, 8, 6), 0xffa0b0, { p: [sd * 0.13, HY - 0.07, 0.13], s: [1, 0.6, 0.4] }); // blush
+    }
+    hd.add(CONE(0.026, 0.035, 3), dark, { p: [0, HY - 0.06, 0.19], r: [Math.PI / 2 + Math.PI, 0, 0], s: [1, 1, 0.5] });
+    for (const sd of [-1, 1]) hd.add(SPH(0.012, 6, 5), dark, { p: [sd * 0.011, HY - 0.047, 0.19] });
+    for (let i = -3; i <= 3; i++) hd.add(BOX(0.024, 0.03, 0.02), 0xffffff, { p: [i * 0.026, HY - 0.135, 0.152 - Math.abs(i) * 0.008], r: [0, i * 0.12, 0] });
+    if (this.hat) {
+      const hm = new THREE.Matrix4().compose(new THREE.Vector3(0.06, HY + 0.17, -0.01), new THREE.Quaternion().setFromEuler(new THREE.Euler(-0.15, 0, -0.35)), new THREE.Vector3(1, 1, 1));
+      hd.add(CONE(0.09, 0.24, 16, 6), 0xff5aa0, { m: hm, p: [0, 0.12, 0], paint: (x, y) => (Math.floor((y + 0.12) / 0.05) % 2 ? 0xffe14a : 0xff5aa0) });
+      hd.add(SPH(0.032, 8, 6), 0x5ad0ff, { m: hm, p: [0, 0.25, 0] });
+      for (let i = 0; i < 8; i++) { const a = i / 8 * TAU; hd.add(SPH(0.012, 5, 4), i % 2 ? 0x5ad0ff : 0x7aff7a, { m: hm, p: [Math.cos(a) * 0.088, 0.005, Math.sin(a) * 0.088] }); }
+    }
+    this.head = hd.mesh(); this.neck.add(this.head);
+    // glowing friendly eyes (squash to blink)
+    const ey = new Seg();
+    for (const sd of [-1, 1]) { ey.add(SPH(0.036, 12, 10), this.eyeColor, { p: [sd * 0.075, 0, 0.18], s: [1, 1.2, 0.6] }); ey.add(SPH(0.011, 6, 5), 0xffffff, { p: [sd * 0.075 + 0.012, 0.018, 0.2] }); }
+    this.eyes = ey.mesh(M.glow(this.eyeColor, 1).clone(), false); this.eyes.position.y = HY + 0.005; this.neck.add(this.eyes);
+    // wobbly jaw
+    this.jaw = pivot(this.neck, 0, HY - 0.12, 0.02, 'jaw');
+    const jw = new Seg();
+    jw.add(new THREE.SphereGeometry(0.12, 18, 8, 0, TAU, Math.PI * 0.5, Math.PI * 0.5), bone, { p: [0, 0.0, 0.03], s: [1.0, 0.55, 1.05] });
+    for (let i = -3; i <= 3; i++) jw.add(BOX(0.022, 0.026, 0.02), 0xffffff, { p: [i * 0.025, 0.005, 0.145 - Math.abs(i) * 0.009], r: [0, i * 0.12, 0] });
+    jw.add(SPH(0.045, 10, 6), 0xff8a9a, { p: [0, -0.02, 0.08], s: [1.2, 0.4, 1] });
+    this.jaw.add(jw.mesh());
+    // arms
+    for (const sd of [1, -1]) {
+      const n = sd > 0 ? 'L' : 'R';
+      const sh = J('sh' + n, this.spine, sd * 0.15, 0.37, -0.01);
+      const ua = new Seg(); bn(ua, [0, -0.01, 0], [0, -0.2, 0], 0.016); sh.add(ua.mesh());
+      const el = J('el' + n, sh, 0, -0.21, 0);
+      const fa = new Seg(); bn(fa, [0, -0.01, 0], [0, -0.18, 0], 0.014);
+      fa.add(SPH(0.035, 10, 8), bone, { p: [0, -0.21, 0.005], s: [1, 0.8, 0.6] });
+      for (let i = -1; i <= 1; i++) fa.add(CAP(0.009, 0.045, 2, 5), bone, { p: [i * 0.018, -0.255, 0.008], r: [0, 0, i * 0.2] });
+      fa.add(CAP(0.009, 0.035, 2, 5), bone, { p: [-sd * 0.035, -0.215, 0.01], r: [0, 0, -sd * 0.9] });
+      el.add(fa.mesh());
+    }
+    // legs
+    for (const sd of [1, -1]) {
+      const n = sd > 0 ? 'L' : 'R';
+      const hp = J('hip' + n, this.hips, sd * 0.07, -0.02, 0);
+      const th = new Seg(); bn(th, [0, -0.01, 0], [0, -0.24, 0], 0.02); hp.add(th.mesh());
+      const kn = J('knee' + n, hp, 0, -0.255, 0);
+      const sg = new Seg(); bn(sg, [0, -0.01, 0], [0, -0.23, 0], 0.017);
+      sg.add(SPH(1, 10, 8), bone, { p: [0, -0.262, 0.04], s: [0.045, 0.025, 0.08] });
+      for (let i = -1; i <= 1; i++) sg.add(SPH(0.012, 6, 5), bone, { p: [i * 0.02, -0.268, 0.115] });
+      kn.add(sg.mesh());
+    }
+    this.group.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+  }
+  update(dt) {
+    this._tick(dt); const t = this.t, st = this.state; const k = kOf(10, dt);
+    const T = { hy: 0.56, hz: 0, spX: 0, spY: 0, spZ: 0, nX: 0, nY: 0, nZ: 0, shLX: 0.05, shLY: 0, shLZ: 0.15, shRX: 0.05, shRY: 0, shRZ: 0.15, elL: -0.2, elR: -0.2, hipLX: 0, hipRX: 0, knL: 0.03, knR: 0.03, jaw: 0.05 };
+    if (st === 'dance') {
+      const p = t * 7; const hop = Math.max(0, Math.sin(p)) * 0.05;
+      T.hy = 0.56 + hop - 0.02; T.hz = Math.sin(p * 0.5) * 0.18; T.spZ = -Math.sin(p * 0.5) * 0.2; T.nZ = Math.sin(p * 0.5) * 0.3; T.nX = Math.sin(p) * 0.1;
+      T.shLZ = 2.4 + Math.sin(p) * 0.4; T.shRZ = 2.4 - Math.sin(p) * 0.4; T.elL = -0.6 + Math.sin(p) * 0.5; T.elR = -0.6 - Math.sin(p) * 0.5;
+      T.hipLX = Math.sin(p) > 0 ? -0.8 : 0; T.knL = Math.sin(p) > 0 ? 1.4 : 0.05; T.hipRX = Math.sin(p) <= 0 ? -0.8 : 0; T.knR = Math.sin(p) <= 0 ? 1.4 : 0.05;
+      T.jaw = Math.abs(Math.sin(p)) * 0.35;
+    } else if (st === 'laugh') {
+      const sh = Math.sin(t * 24);
+      T.nX = -0.4 + sh * 0.05; T.spX = -0.12 + sh * 0.04; T.shLX = T.shRX = -0.2; T.shLY = -0.9; T.shRY = 0.9; T.shLZ = T.shRZ = 0.3; T.elL = T.elR = -1.9 + sh * 0.1; T.jaw = 0.35 + Math.abs(Math.sin(t * 16)) * 0.35; T.hy = 0.56 + Math.abs(sh) * 0.006;
+    } else if (st === 'wave') {
+      T.shRZ = 2.6; T.shRX = -0.2; T.elR = -0.5 + Math.sin(t * 9) * 0.45; T.nZ = 0.2; T.nY = 0.1; T.jaw = 0.15 + Math.max(0, Math.sin(t * 3)) * 0.1; T.spZ = -0.05;
+    } else {
+      T.spX = Math.sin(t * 1.3) * 0.03; T.nZ = Math.sin(t * 0.7) * 0.15; T.nY = Math.sin(t * 0.37) * 0.3; T.hz = Math.sin(t * 1.3) * 0.03;
+      this.nextChat -= dt; if (this.nextChat < 0) { this.chatter = 0.8; this.nextChat = 2 + Math.random() * 4; }
+      if (this.chatter > 0) { this.chatter -= dt; T.jaw = 0.05 + Math.abs(Math.sin(t * 22)) * 0.18; }
+    }
+    const P = this.pose || (this.pose = { ...T });
+    const kk = st === 'laugh' || st === 'dance' ? kOf(22, dt) : k;
+    for (const key in T) P[key] += (T[key] - P[key]) * kk;
+    this.hips.position.y = P.hy; this.hips.rotation.z = P.hz;
+    this.spine.rotation.set(P.spX, P.spY, P.spZ); this.neck.rotation.set(P.nX, P.nY, P.nZ);
+    this.shL.rotation.set(P.shLX, P.shLY, P.shLZ); this.shR.rotation.set(P.shRX, P.shRY, -P.shRZ); this.elL.rotation.x = P.elL; this.elR.rotation.x = P.elR;
+    this.hipL.rotation.x = P.hipLX; this.hipR.rotation.x = P.hipRX; this.kneeL.rotation.x = P.knL; this.kneeR.rotation.x = P.knR;
+    this.jaw.rotation.x = P.jaw;
+    const bl = this.blinker.update(dt); this.eyes.scale.y = 1 - bl * 0.9;
+    this.eyes.material.emissiveIntensity = 0.9 + Math.sin(t * 2.5) * 0.15;
+  }
+}
+function bonePiece(seg, a, b, r, color) {
+  bone(seg, a, b, r, r, color, { joints: false });
+  for (const p of [a, b]) for (const sd of [-1, 1]) seg.add(SPH(r * 1.35, 8, 6), color, { p: [p[0] + sd * r * 0.9, p[1], p[2]] });
+}
+
+// ================================================================ CHICKEN (port town)
+// ~0.42 m. States: idle (looks around, pecks now and then) | walk | peck.
+export class Chicken extends Creature {
+  constructor({ color = 0xfdf8ee } = {}) { super('chicken'); this.color = color; this.ph = 0; this.look = 0; this.nextLook = 1; this.peckT = 0; this.nextPeck = 2; this._build(); }
+  _build() {
+    const c = this.color, d = shadeHex(c, 0.86), red = 0xe8343a, yel = 0xf7b52a, org = 0xf08a2a;
+    this.body = pivot(this.group, 0, 0.2, 0, 'body');
+    const b = new Seg();
+    b.add(SPH(1, 16, 12), c, { s: [0.11, 0.1, 0.14], r: [-0.15, 0, 0] });
+    b.add(SPH(0.075, 12, 8), c, { p: [0, 0.03, 0.08] });
+    for (let i = 0; i < 4; i++) b.add(SPH(1, 8, 6), i % 2 ? c : d, { p: [(i - 1.5) * 0.025, 0.08 + (i % 2) * 0.02, -0.12], r: [-0.9 + (i % 2) * 0.2, 0, (i - 1.5) * 0.3], s: [0.02, 0.07, 0.014] });
+    this.body.add(b.mesh());
+    this.wings = [];
+    for (const sd of [-1, 1]) { const wp = pivot(this.body, sd * 0.1, 0.04, 0.01, 'wing'); const w = new Seg(); w.add(SPH(1, 10, 8), d, { p: [sd * 0.01, -0.02, -0.03], r: [0.2, 0, 0], s: [0.025, 0.06, 0.09] }); wp.add(w.mesh()); this.wings.push({ sd, wp }); }
+    this.neck = pivot(this.body, 0, 0.07, 0.09, 'neck');
+    const h = new Seg(), e = new Seg();
+    h.add(SPH(0.058, 14, 10), c, { p: [0, 0.08, 0.02] });
+    for (let i = 0; i < 3; i++) h.add(SPH(0.02, 8, 6), red, { p: [0, 0.135 + (i === 1 ? 0.01 : 0), -0.01 + i * 0.022] });
+    h.add(CONE(0.018, 0.04, 8), yel, { p: [0, 0.075, 0.085], r: [Math.PI / 2, 0, 0] });
+    h.add(SPH(1, 8, 6), red, { p: [0, 0.045, 0.07], s: [0.012, 0.022, 0.01] });
+    for (const sd of [-1, 1]) { eye(e, [sd * 0.035, 0.095, 0.055], [sd * 0.55, 0.1, 0.8], 0.016, { iris: 0xd8902a, irisK: 0.75, pupilK: 0.55 }); h.add(SPH(0.01, 6, 5), 0xff9aa8, { p: [sd * 0.045, 0.07, 0.05], s: [1, 0.6, 0.5] }); }
+    this.neck.add(h.mesh()); this.neck.add(e.mesh(M.gloss()));
+    this.legs = [];
+    for (const sd of [-1, 1]) {
+      const lp = pivot(this.body, sd * 0.04, -0.07, 0.0, 'leg'); const l = new Seg();
+      l.add(CYL(0.008, 0.008, 0.13, 5), org, { p: [0, -0.065, 0] });
+      for (const a of [-0.5, 0, 0.5]) l.add(CAP(0.006, 0.035, 2, 4), org, { p: [Math.sin(a) * 0.02, -0.128, Math.cos(a) * 0.02], r: [Math.PI / 2, a, 0] });
+      l.add(CAP(0.006, 0.02, 2, 4), org, { p: [0, -0.128, -0.015], r: [Math.PI / 2, 0, 0] });
+      lp.add(l.mesh()); this.legs.push({ sd, lp });
+    }
+    this.group.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+  }
+  update(dt) {
+    this._tick(dt); const t = this.t, st = this.state; const k = kOf(14, dt);
+    this.nextLook -= dt; if (this.nextLook < 0) { this.nextLook = 0.4 + Math.random() * 1.5; this.look = (Math.random() - 0.5) * 1.4; }
+    let nx = 0, ny = this.look, nz = 0, by = 0.2, bx = 0, legs = [0, 0], wing = 0, nzPos = 0.09;
+    this.nextPeck -= dt; if ((st === 'idle' && this.nextPeck < 0) || st === 'peck') { if (this.peckT <= 0) { this.peckT = 0.6; this.nextPeck = 2 + Math.random() * 3; } }
+    if (st === 'walk') { this.ph += dt * 9; const p = this.ph; legs = [Math.sin(p) * 0.6, -Math.sin(p) * 0.6]; by = 0.2 + Math.abs(Math.cos(p)) * 0.012; nzPos = 0.09 + Math.sin(p * 2) * 0.02; ny = 0; bx = 0.1; }
+    if (this.peckT > 0) { this.peckT -= dt; const u = Math.min(1, 1 - this.peckT / 0.6); const dn = Math.sqrt(Math.max(0, Math.sin(u * Math.PI))); nx = 1.2 * dn + Math.sin(u * Math.PI * 6) * 0.2 * dn; bx = 0.45 * dn; ny = 0; }
+    if (st === 'idle' && Math.sin(t * 0.7) > 0.97) wing = Math.abs(Math.sin(t * 25)) * 0.6;
+    this.body.position.y += (by - this.body.position.y) * k; this.body.rotation.x += (bx - this.body.rotation.x) * k;
+    rotTo(this.neck, nx, ny, nz, kOf(this.peckT > 0 ? 30 : 16, dt)); this.neck.position.z = nzPos;
+    this.legs.forEach((L, i) => { L.lp.rotation.x += (legs[i] - bx - L.lp.rotation.x) * k; });
+    this.wings.forEach((W) => { W.wp.rotation.z = W.sd * wing; });
+  }
+}
+
+// ================================================================ GOAT (port town)
+// ~0.75 m to the head. States: idle (chews, looks around) | walk | eat (head down, grazing and chewing). Red collar with bell.
+export class Goat extends Creature {
+  constructor({ color = 0xf1ece0, patch = 0xb07a48 } = {}) { super('goat'); this.color = color; this.patch = patch; this.ph = 0; this.look = 0; this.nextLook = 1; this._build(); }
+  _build() {
+    const c = this.color, p = this.patch, horn = 0x9a9488, hoof = 0x3a3028, pink = 0xffb0b0;
+    this.body = pivot(this.group, 0, 0.4, 0, 'body');
+    const b = new Seg();
+    const spot = (X, Y, Z) => Math.hypot(X - 0.12, Y - 0.1, Z - 0.02) < 0.13 || Math.hypot(X + 0.13, Y - 0.06, Z + 0.17) < 0.12 || Math.hypot(X, Y - 0.2, Z + 0.1) < 0.09;
+    b.add(CAP(0.19, 0.2, 8, 16), c, { r: [Math.PI / 2, 0, 0], paint: (x, y, z) => (spot(x, -z, y) ? p : c), shade: (x, y, z) => 0.9 + 0.1 * Math.min(1, Math.max(0, 0.5 - z * 4)) });
+    b.add(SPH(1, 10, 8), c, { p: [0, 0.12, -0.27], r: [-0.8, 0, 0], s: [0.035, 0.07, 0.03] }); // perky tail
+    b.add(SPH(0.06, 10, 6), 0xffd0c8, { p: [0, -0.15, -0.05], s: [1, 0.5, 1.3] }); // tummy
+    this.body.add(b.mesh());
+    this.neck = pivot(this.body, 0, 0.1, 0.25, 'neck');
+    const h = new Seg(), e = new Seg();
+    h.add(CAP(0.075, 0.1, 4, 10), c, { p: [0, 0.1, 0.04], r: [0.5, 0, 0] });
+    h.add(TOR(0.08, 0.016, 6, 16), 0xd8323a, { p: [0, 0.07, 0.03], r: [Math.PI / 2 + 0.5, 0, 0] });
+    h.add(SPH(0.026, 10, 8), 0xf2c230, { p: [0, 0.02, 0.1] }); h.add(SPH(0.008, 5, 4), 0x5a4020, { p: [0, 0.0, 0.11] });
+    h.add(SPH(0.11, 18, 14), c, { p: [0, 0.22, 0.08], s: [0.9, 0.9, 1] });
+    h.add(SPH(0.07, 12, 10), c, { p: [0, 0.18, 0.18], s: [0.85, 0.8, 1.1] });
+    h.add(SPH(0.012, 6, 5), 0x4a3a3a, { p: [-0.02, 0.19, 0.255] }); h.add(SPH(0.012, 6, 5), 0x4a3a3a, { p: [0.02, 0.19, 0.255] });
+    h.add(CONE(0.03, 0.09, 6), c, { p: [0, 0.08, 0.18], r: [Math.PI, 0, 0] }); // beard
+    for (const sd of [-1, 1]) {
+      const hp = []; for (let i = 0; i <= 8; i++) { const u = i / 8; hp.push(new THREE.Vector3(sd * (0.04 + u * 0.03), 0.3 + Math.sin(u * 2.2) * 0.08, 0.06 - u * 0.12)); }
+      h.add(tube(hp, 0.017, 10, 6), horn, { paint: (x, y, z) => (Math.sin(z * 120) > 0.5 ? shadeHex(horn, 0.85) : horn) });
+      h.add(SPH(1, 10, 6), c, { p: [sd * 0.11, 0.24, 0.04], r: [0, 0, sd * 1.1], s: [0.022, 0.065, 0.035], paint: (x, y, z) => (z > 0.2 ? pink : c) });
+      eye(e, [sd * 0.062, 0.255, 0.142], [sd * 0.55, 0.1, 0.8], 0.031, { iris: 0xd8a03a, irisK: 0.8, pupilK: 0.5 });
+      h.add(SPH(0.018, 6, 5), 0xffa0a8, { p: [sd * 0.065, 0.19, 0.16], s: [1, 0.6, 0.5] });
+    }
+    smile(h, [0, 0.16, 0.235], [0, -0.2, 1], 0.025, 0.004, 0x4a3030, 2.0);
+    this.neck.add(h.mesh()); this.neck.add(e.mesh(M.gloss()));
+    this.jaw = pivot(this.neck, 0, 0.15, 0.17, 'jaw'); const j = new Seg(); j.add(SPH(0.045, 10, 6), c, { p: [0, -0.005, 0.03], s: [0.9, 0.45, 1.1] }); this.jaw.add(j.mesh());
+    this.legs = [];
+    for (const [sd, fr] of [[1, 1], [-1, 1], [1, 0], [-1, 0]]) {
+      const lp = pivot(this.body, sd * 0.1, -0.07, fr ? 0.16 : -0.16, 'leg'); const l = new Seg();
+      bone(l, [0, 0, 0], [0, -0.28, 0], 0.05, 0.036, c);
+      l.add(CYL(0.037, 0.042, 0.05, 10), hoof, { p: [0, -0.305, 0] });
+      lp.add(l.mesh()); this.legs.push({ sd, fr, lp });
+    }
+    this.group.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+  }
+  update(dt) {
+    this._tick(dt); const t = this.t, st = this.state; const k = kOf(8, dt);
+    this.nextLook -= dt; if (this.nextLook < 0) { this.nextLook = 1 + Math.random() * 3; this.look = (Math.random() - 0.5) * 1.0; }
+    let nx = 0, ny = this.look, legs = [0, 0, 0, 0], chew = Math.max(0, Math.sin(t * 7)) * 0.25, by = 0.4;
+    if (st === 'walk') { this.ph += dt * 6.5; const p = this.ph; legs = [Math.sin(p) * 0.45, Math.sin(p + Math.PI) * 0.45, Math.sin(p + Math.PI) * 0.45, Math.sin(p) * 0.45]; ny = 0; nx = Math.sin(p * 2) * 0.05; by = 0.4 + Math.abs(Math.cos(p)) * 0.012; chew = 0; }
+    else if (st === 'eat') { nx = 1.25 + Math.sin(t * 1.5) * 0.08; ny = Math.sin(t * 0.6) * 0.3; chew = Math.max(0, Math.sin(t * 9)) * 0.2; }
+    rotTo(this.neck, nx, ny, Math.sin(t * 0.8) * 0.06, k);
+    this.body.position.y = by;
+    this.jaw.rotation.x = chew;
+    this.legs.forEach((L, i) => { L.lp.rotation.x += (legs[i] - L.lp.rotation.x) * kOf(14, dt); });
   }
 }

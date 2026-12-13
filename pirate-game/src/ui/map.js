@@ -447,19 +447,28 @@ export class MapView {
       g.font = `900 ${fs}px Vazirmatn,Tahoma,sans-serif`; g.lineWidth = fs * 0.18; g.strokeStyle = d0.hidden ? '#2a2a44' : '#8a6a3a'; g.fillStyle = d0.hidden ? '#ffe680' : '#fff';
       const lbl = d0.hidden ? '⚡؟' : '؟'; g.strokeText(lbl, x, y + bob); g.fillText(lbl, x, y + bob);
     }
-    // discovered island names
+    // discovered island names (greedy de-cluttering: quest label + player reserved, ports/big islands first)
+    const P = info.player; const [px, py] = this.toScreen(P.x, P.z);
+    const placed = [[px - 18, py - 18, px + 18, py + 18]];
+    const hit = (b) => placed.some((q) => b[0] < q[2] && b[2] > q[0] && b[1] < q[3] && b[3] > q[1]);
+    if (info.quest) {
+      const [qx, qy] = this.toScreen(info.quest.x, info.quest.z); placed.push([qx - 16, qy - 16, qx + 16, qy + 16]);
+      if (info.quest.label) { g.font = '800 14px Vazirmatn,Tahoma,sans-serif'; const w = g.measureText(info.quest.label).width / 2 + 4; placed.push([qx - w, qy + 16, qx + w, qy + 36]); }
+    }
     g.direction = 'rtl';
-    for (const d0 of isl) {
-      if (!found[d0.id]) continue;
+    const named = isl.filter((d0) => found[d0.id]).sort((a, b) => (b.type === 'port') - (a.type === 'port') || b.r - a.r);
+    for (const d0 of named) {
       const [x, y] = this.toScreen(d0.x, d0.z + d0.r * 1.12);
       if (x < -200 || y < -50 || x > W + 200 || y > H + 50) continue;
       const fs = clamp(d0.r * s * 0.36, 11, 22);
       g.font = `800 ${fs}px Vazirmatn,Tahoma,sans-serif`; g.lineJoin = 'round';
-      g.lineWidth = fs * 0.32; g.strokeStyle = 'rgba(250,238,205,.92)'; g.strokeText(d0.name, x, y + fs * 0.3);
-      g.fillStyle = '#4a2a0e'; g.fillText(d0.name, x, y + fs * 0.3);
+      const hw = g.measureText(d0.name).width / 2 + 3; const ly = y + fs * 0.3;
+      const box = [x - hw, ly - fs * 0.62, x + hw, ly + fs * 0.62];
+      if (hit(box)) continue; placed.push(box);
+      g.lineWidth = fs * 0.32; g.strokeStyle = 'rgba(250,238,205,.92)'; g.strokeText(d0.name, x, ly);
+      g.fillStyle = '#4a2a0e'; g.fillText(d0.name, x, ly);
     }
     g.direction = 'ltr';
-    const P = info.player; const [px, py] = this.toScreen(P.x, P.z);
     // dashed routes
     const route = (tx, tz, col) => { const [x, y] = this.toScreen(tx, tz); g.save(); g.setLineDash([8, 7]); g.lineDashOffset = -t * 20; g.strokeStyle = col; g.lineWidth = 3; g.lineCap = 'round'; g.beginPath(); g.moveTo(px, py); g.lineTo(x, y); g.stroke(); g.restore(); };
     if (info.quest) route(info.quest.x, info.quest.z, 'rgba(200,40,20,.65)');
@@ -472,8 +481,13 @@ export class MapView {
       g.fillStyle = 'rgba(255,248,225,.85)'; g.strokeStyle = 'rgba(90,55,25,.8)'; g.lineWidth = 1.5; g.beginPath(); g.arc(x, y, ms * 0.72, 0, 7); g.fill(); g.stroke();
       g.fillStyle = '#000'; g.font = emojiFont(ms); g.fillText(m.icon || '📍', x, y + ms * 0.06);
       if (m.label && s / this.fit > 2.2) {
-        g.direction = 'rtl'; g.font = `700 ${Math.round(ms * 0.62)}px Vazirmatn,Tahoma,sans-serif`; g.lineWidth = 3; g.strokeStyle = 'rgba(250,238,205,.9)';
-        g.strokeText(m.label, x, y + ms * 1.25); g.fillStyle = '#4a2a0e'; g.fillText(m.label, x, y + ms * 1.25); g.direction = 'ltr';
+        const lf = Math.round(ms * 0.62); g.direction = 'rtl'; g.font = `700 ${lf}px Vazirmatn,Tahoma,sans-serif`;
+        const hw = g.measureText(m.label).width / 2 + 2, ly = y + ms * 1.25, box = [x - hw, ly - lf * 0.6, x + hw, ly + lf * 0.6];
+        if (!hit(box)) {
+          placed.push(box); g.lineWidth = 3; g.strokeStyle = 'rgba(250,238,205,.9)';
+          g.strokeText(m.label, x, ly); g.fillStyle = '#4a2a0e'; g.fillText(m.label, x, ly);
+        }
+        g.direction = 'ltr'; g.font = emojiFont(ms);
       }
     }
     for (const sh of info.ships || []) { const [x, y] = this.toScreen(sh.x, sh.z); drawShipDot(g, x, y, sh.kind, clamp(5 + s / this.fit, 6, 11)); }

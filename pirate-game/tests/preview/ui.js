@@ -87,7 +87,7 @@ const game = {
   market: {
     items: () => ['spice', 'silk', 'fruit', 'tea', 'cocoa', 'meal', 'repairKit', 'bait', 'chainShot', 'colorShot'],
     buyPrice: (id) => Math.max(1, Math.round(ITEMS[id].value * 1.25)), sellPrice: (id) => Math.round(ITEMS[id].value * 0.8),
-    trend: (id) => [...id].reduce((a, c) => a + c.charCodeAt(0), 0) % 3 - 1, cargoUsed, cargoMax: () => 64,
+    trend: (id) => [...id].reduce((a, c) => a + c.charCodeAt(0), 0) % 3 - 1, cargoUsed, cargoMax: () => 90,
   },
   questInfo() {
     const ch = CHAPTERS[state.story.chapter - 1];
@@ -139,7 +139,7 @@ const info = {
   viewYaw: Math.PI - 0.6, playerX: -120, playerZ: 250, playerHeading: 2.5, mode: Q.get('foot') ? 'foot' : 'ship',
   quest: { title: 'سه کشتی دزدان رقیب را شکست بده', x: 840, z: -600 }, speed: 8.4, sail: 0.67, anchored: !!Q.get('anchor'), ammoType: 'chain', ammo: state.ammo,
   reload: { left: 0.45, right: 1 }, boss: Q.get('boss') ? { name: '🏴‍☠️ ناخدا ریش‌قرمز', hp: 620, max: 1000 } : null, air: Q.get('air') ? 0.4 : null, dig: Q.get('dig') ? 0.55 : null,
-  islandName: null, ships: [{ x: 120, z: 40, kind: 'enemy' }, { x: -300, z: 420, kind: 'friend' }, { x: 260, z: 380, kind: 'boss' }], markers: [{ x: 0, z: 420, icon: '⚓' }, { x: -350, z: 60, icon: '💰' }],
+  islandName: null, fps: Q.get('fps') ? 58 : null, ships: [{ x: 120, z: 40, kind: 'enemy' }, { x: -300, z: 420, kind: 'friend' }, { x: 260, z: 380, kind: 'boss' }], markers: [{ x: 0, z: 420, icon: '⚓' }, { x: -350, z: 60, icon: '💰' }],
 };
 let last = performance.now(); let frames = 0;
 function loop(now) {

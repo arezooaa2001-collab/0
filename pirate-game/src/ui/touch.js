@@ -52,6 +52,7 @@ export class TouchUI {
   }
   setMode(mode) {
     if (mode === this.mode) return; this.mode = mode;
+    if (this.joyEl) this.joyEl.style.display = mode === 'none' || !mode ? 'none' : '';
     this.btnWrap.innerHTML = ''; this.els = {};
     for (const id of MODES[mode] || []) {
       const d = BTN[id]; const b = document.createElement('div'); b.className = 'abtn ' + (d.size || ''); b.dataset.id = id;

@@ -44,7 +44,7 @@ export class HUD {
             <button class="rbtn wood tap" data-a="photo" aria-label="عکاسی">📸</button>
           </div>
         </div>
-        <div class="chip time-chip"><span class="ti">☀️</span><span class="tl"></span><span class="wx"></span></div>
+        <div class="time-row"><div class="chip time-chip"><span class="ti">☀️</span><span class="tl"></span><span class="wx"></span></div><div class="chip fps-chip hidden"></div></div>
       </div>
       <div class="compass"><div class="cwin"><div class="strip"></div><div class="center"></div><div class="mark hidden">❌</div></div><div class="dist hidden"></div></div>
       <div class="hud-mid"><div class="boss-bar hidden"><div class="name"></div><div class="bar"><i></i></div></div><div class="toasts"></div></div>
@@ -75,7 +75,7 @@ export class HUD {
       isl: q('.island-name'), prompt: q('.prompt'), promptI: q('.pi'), promptT: q('.pt'), dig: q('.dig-bar'), digI: q('.dig-bar i'), air: q('.underwater-air'), airI: q('.underwater-air i'),
       speedo: q('.speedo'), kn: q('.kn b'), sails: [...L.querySelectorAll('.sails i')], anc: q('.anc'), relL: q('.reload.l'), relR: q('.reload.r'), ammoI: q('.ai'), ammoN: q('.an'), ammo: q('.ammo-chip'),
       parrot: q('.parrot'), parrotN: q('.parrot b'), parrotT: q('.parrot .bubble span'), flash: q('.hud-flash'), ring: q('.hint-ring'), hintT: q('.hint-text'), hintTx: q('.hint-text .ht'),
-      mini: q('.minimap canvas'), miniWrap: q('.minimap'),
+      mini: q('.minimap canvas'), miniWrap: q('.minimap'), fps: q('.fps-chip'),
     };
     // compass ticks on a 720° strip (bearing -180..540)
     const strip = this.e.strip; const names = { 0: 'شمال', 90: 'شرق', 180: 'جنوب', 270: 'غرب' };
@@ -121,6 +121,7 @@ export class HUD {
     // ---- time & weather ----
     this.set('tIcon', timeIcon(info.hour), (t) => { e.timeI.textContent = t; });
     this.set('tLabel', info.timeLabel || '', (t) => { e.timeL.textContent = t; });
+    this.set('fps', info.fps == null ? -1 : info.fps, (v) => { e.fps.classList.toggle('hidden', v < 0); if (v >= 0) { e.fps.textContent = `${faNum(v)} FPS`; e.fps.classList.toggle('low', v < 30); } });
     this.set('wx', info.weather || 'sunny', (w) => { e.wx.textContent = WEATHER_ICON[w] || '☀️'; e.wx.title = WEATHER_NAME[w] || ''; });
     // ---- compass ----
     const yaw = info.viewYaw || 0;
@@ -165,7 +166,7 @@ export class HUD {
     this.set('air', info.air == null ? -1 : Math.round(info.air * 100), (v) => { e.air.classList.toggle('hidden', v < 0); if (v >= 0) { e.airI.style.width = `${v}%`; e.air.classList.toggle('low', v < 25); } });
     // ---- speedometer (ship mode) ----
     const ship = info.mode === 'ship';
-    this.set('mode', info.mode, () => { e.speedo.classList.toggle('hidden', !ship); e.compass.classList.toggle('foot', !ship); });
+    this.set('mode', info.mode, () => { e.speedo.classList.toggle('hidden', !ship); e.compass.classList.toggle('foot', !ship); this.layer.classList.toggle('on-foot', !ship); });
     if (ship) {
       this.set('spd', Math.round((info.speed || 0) * 10), (v) => { e.kn.textContent = fa((v / 10).toFixed(1)).replace('.', '٫'); });
       this.set('sail', Math.round(clamp(info.sail || 0, 0, 1) * 3), (n) => { e.sails.forEach((s, i) => s.classList.toggle('on', i < n)); });
