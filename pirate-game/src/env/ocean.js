@@ -93,8 +93,9 @@ void main(){
   float md = max(dot(R, uMoonDir), 0.0);
   col += vec3(0.75, 0.85, 1.0) * (pow(md, 500.0) * 10.0 + pow(md, 50.0) * 0.35) * uMoonInt;
   // sparkle glints
-  float glint = step(0.985, hash(floor(uv * 3.0) + floor(uTime * 6.0))) * pow(sd, 18.0) * detail;
-  col += uSunColor * glint * 3.0 * uSunInt;
+  vec2 gc = uv * 5.0; vec2 gf = fract(gc) - 0.5;
+  float glint = step(0.992, hash(floor(gc) + floor(uTime * 5.0))) * smoothstep(0.22, 0.0, length(gf)) * pow(sd, 60.0) * detail;
+  col += uSunColor * glint * 2.2 * uSunInt;
   // foam: shoreline bands + wave crests
   float shore = 1.0 - smoothstep(0.0, 0.55, depth);
   float bands = smoothstep(0.8, 1.0, sin(depth * 2.4 - uTime * 1.4) * 0.5 + 0.5) * (1.0 - smoothstep(0.4, 3.0, depth));

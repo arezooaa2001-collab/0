@@ -1,0 +1,19 @@
+/* Gameplay overlays owned by game systems (fishing minigame, timers, puzzle hints) */
+.fish-ui { position: absolute; left: 50%; bottom: calc(var(--u) * 30); transform: translateX(-50%); width: calc(var(--u) * 46); padding: calc(var(--u) * 1.4) calc(var(--u) * 2);
+  background: linear-gradient(#fdf3d7, #f1dfae); border: calc(var(--u) * 0.5) solid #7a4a24; border-radius: calc(var(--u) * 2.2); box-shadow: 0 calc(var(--u) * 0.6) calc(var(--u) * 2) rgba(0,0,0,.35);
+  color: #4a2a10; text-align: center; font-weight: 800; pointer-events: none; z-index: 30; animation: gcPop .25s ease-out; }
+.fish-ui.hidden { display: none; }
+.fish-title { font-size: calc(var(--u) * 2.2); margin-bottom: calc(var(--u) * 1); }
+.fish-bar { position: relative; height: calc(var(--u) * 3); border-radius: calc(var(--u) * 1.5); background: linear-gradient(90deg, #8fd3ff 0%, #8fd3ff 25%, #6be38b 25%, #6be38b 82%, #ff6b5a 82%); border: calc(var(--u) * .35) solid #5a3418; overflow: hidden; }
+.fish-bar .needle { position: absolute; top: -10%; width: calc(var(--u) * .8); height: 120%; background: #3a2010; border-radius: 4px; transform: translateX(-50%); transition: left .05s linear; box-shadow: 0 0 6px #fff; }
+.fish-ui.danger .fish-bar { animation: gcShake .15s infinite; }
+.fish-prog { margin-top: calc(var(--u) * 1); height: calc(var(--u) * 1.6); border-radius: 99px; background: rgba(90,52,24,.25); overflow: hidden; }
+.fish-prog .fill { height: 100%; width: 0; background: linear-gradient(90deg, #ffd35a, #ff9f1c); border-radius: 99px; }
+.fish-hint { margin-top: calc(var(--u) * .8); font-size: calc(var(--u) * 1.4); font-weight: 600; opacity: .8; }
+.game-timer { position: absolute; top: calc(var(--u) * 11); left: 50%; transform: translateX(-50%); padding: calc(var(--u) * .6) calc(var(--u) * 2); border-radius: 99px;
+  background: rgba(40,22,8,.72); color: #ffe9b0; font-weight: 900; font-size: calc(var(--u) * 2.4); border: 2px solid #f2c14e; pointer-events: none; z-index: 25; }
+.game-timer.hidden { display: none; }
+.game-timer.low { color: #ff8a7a; animation: gcPulse .6s infinite; }
+@keyframes gcShake { 0%,100% { transform: translateX(0); } 25% { transform: translateX(-3px); } 75% { transform: translateX(3px); } }
+@keyframes gcPulse { 0%,100% { transform: translateX(-50%) scale(1); } 50% { transform: translateX(-50%) scale(1.08); } }
+@keyframes gcPop { from { transform: translateX(-50%) scale(.7); opacity: 0; } to { transform: translateX(-50%) scale(1); opacity: 1; } }

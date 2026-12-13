@@ -59,7 +59,7 @@ export class Renderer {
     const r = this.renderer;
     r.outputColorSpace = THREE.SRGBColorSpace;
     r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.0;
-    r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap;
+    r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap;
     r.setClearColor(0x87b9e0);
     this.qualityKey = 'medium'; this.q = QUALITY_PRESETS.medium; this.auto = true;
     this.composer = null; this.grade = null;
@@ -92,13 +92,14 @@ export class Renderer {
     const size = this.renderer.getDrawingBufferSize(new THREE.Vector2());
     const rt = new THREE.WebGLRenderTarget(size.x, size.y, { type: THREE.HalfFloatType, samples: q.aa === 'msaa' ? 4 : 0 });
     const comp = new EffectComposer(this.renderer, rt);
-    comp.addPass(new RenderPass(this.scene, this.camera));
+    this.renderPass = new RenderPass(this.scene, this.camera); comp.addPass(this.renderPass);
     if (q.bloom) { this.bloom = new UnrealBloomPass(new THREE.Vector2(size.x / 2, size.y / 2), 0.32, 0.55, 0.88); comp.addPass(this.bloom); } else this.bloom = null;
     comp.addPass(new OutputPass());
     this.grade = new ShaderPass(GradeShader); comp.addPass(this.grade);
     if (q.aa === 'fxaa') comp.addPass(new FXAAPass());
     this.composer = comp;
   }
+  setScene(scene) { this.scene = scene; if (this.renderPass) this.renderPass.scene = scene; }
   resize() {
     const w = window.innerWidth, h = window.innerHeight;
     this.renderer.setSize(w, h, false);

@@ -3,21 +3,21 @@ const BTN = {
   fireLeft: { i: '💣', l: 'شلیک چپ', size: 'big' }, fireRight: { i: '💣', l: 'شلیک راست', size: 'big' }, sail: { i: '⛵', l: 'بادبان' }, anchor: { i: '⚓', l: 'لنگر' },
   disembark: { i: '🚣', l: 'پیاده شدن' }, ammo: { i: '⚫', l: 'گلوله', size: 'small' }, fish: { i: '🎣', l: 'ماهیگیری', size: 'small' },
   jump: { i: '🦘', l: 'پرش', size: 'big' }, run: { i: '🏃', l: 'دویدن' }, dig: { i: '⛏️', l: 'حفاری' }, interact: { i: '✋', l: 'تعامل' }, sword: { i: '⚔️', l: 'شمشیر' },
-  dance: { i: '💃', l: 'رقص', size: 'small' },
+  dance: { i: '💃', l: 'رقص', size: 'small' }, dive: { i: '🤿', l: 'شیرجه' }, cam: { i: '🎥', l: 'دوربین', size: 'small' },
 };
 const MODES = {
-  ship: ['fireRight', 'fireLeft', 'sail', 'anchor', 'disembark', 'ammo', 'fish'],
-  foot: ['jump', 'sword', 'interact', 'dig', 'run', 'fish', 'dance'],
-  swim: ['jump', 'interact', 'run'],
-  interior: ['jump', 'interact', 'run', 'dance'],
+  ship: ['fireRight', 'fireLeft', 'sail', 'anchor', 'disembark', 'ammo', 'fish', 'cam'],
+  foot: ['jump', 'sword', 'interact', 'dig', 'run', 'fish', 'dance', 'cam'],
+  swim: ['jump', 'dive', 'interact', 'run'],
+  interior: ['jump', 'interact', 'run', 'dance', 'cam'],
   none: [],
 };
 export const DEFAULT_LAYOUT = {
   joy: { l: 3, b: 3, s: 1 },
-  ship_fireRight: { r: 3, b: 3, s: 1 }, ship_fireLeft: { r: 18, b: 3, s: 1 }, ship_sail: { r: 3.5, b: 18.5, s: 1 }, ship_anchor: { r: 16, b: 18.5, s: 1 }, ship_disembark: { r: 28.5, b: 16, s: 1 }, ship_ammo: { r: 33.5, b: 3.5, s: 1 }, ship_fish: { r: 29.5, b: 28, s: 1 },
-  foot_jump: { r: 3, b: 3, s: 1 }, foot_sword: { r: 18, b: 3.5, s: 1 }, foot_interact: { r: 3.5, b: 18.5, s: 1 }, foot_dig: { r: 16, b: 17, s: 1 }, foot_run: { r: 30, b: 4, s: 1 }, foot_fish: { r: 29, b: 17, s: 1 }, foot_dance: { r: 42, b: 3.5, s: 1 },
-  swim_jump: { r: 3, b: 3, s: 1 }, swim_interact: { r: 3.5, b: 18.5, s: 1 }, swim_run: { r: 18, b: 3.5, s: 1 },
-  interior_jump: { r: 3, b: 3, s: 1 }, interior_interact: { r: 3.5, b: 18.5, s: 1 }, interior_run: { r: 18, b: 3.5, s: 1 }, interior_dance: { r: 30, b: 4, s: 1 },
+  ship_fireRight: { r: 3, b: 3, s: 1 }, ship_fireLeft: { r: 18, b: 3, s: 1 }, ship_sail: { r: 3.5, b: 18.5, s: 1 }, ship_anchor: { r: 16, b: 18.5, s: 1 }, ship_disembark: { r: 28.5, b: 16, s: 1 }, ship_ammo: { r: 33.5, b: 3.5, s: 1 }, ship_fish: { r: 29.5, b: 28, s: 1 }, ship_cam: { r: 4, b: 31, s: 1 },
+  foot_jump: { r: 3, b: 3, s: 1 }, foot_sword: { r: 18, b: 3.5, s: 1 }, foot_interact: { r: 3.5, b: 18.5, s: 1 }, foot_dig: { r: 16, b: 17, s: 1 }, foot_run: { r: 30, b: 4, s: 1 }, foot_fish: { r: 29, b: 17, s: 1 }, foot_dance: { r: 42, b: 3.5, s: 1 }, foot_cam: { r: 4, b: 31, s: 1 },
+  swim_jump: { r: 3, b: 3, s: 1 }, swim_interact: { r: 3.5, b: 18.5, s: 1 }, swim_run: { r: 18, b: 3.5, s: 1 }, swim_dive: { r: 16, b: 17, s: 1 },
+  interior_jump: { r: 3, b: 3, s: 1 }, interior_interact: { r: 3.5, b: 18.5, s: 1 }, interior_run: { r: 18, b: 3.5, s: 1 }, interior_dance: { r: 30, b: 4, s: 1 }, interior_cam: { r: 4, b: 31, s: 1 },
 };
 
 export class TouchUI {

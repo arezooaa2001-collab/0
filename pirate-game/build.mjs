@@ -12,7 +12,8 @@ const result = await esbuild.build({
   define: { 'process.env.NODE_ENV': '"production"', __DEV__: String(dev) },
 });
 let js = result.outputFiles[0].text.replace(/<\/script/gi, '<\\/script');
-const css = fs.readFileSync(path.join(root, 'src/ui/styles.css'), 'utf8');
+const uiDir = path.join(root, 'src/ui');
+const css = ['styles.css', ...fs.readdirSync(uiDir).filter((f) => f.endsWith('.css') && f !== 'styles.css').sort()].map((f) => fs.readFileSync(path.join(uiDir, f), 'utf8')).join('\n');
 const font = fs.readFileSync(path.join(root, 'node_modules/vazirmatn/fonts/webfonts/Vazirmatn[wght].woff2')).toString('base64');
 const fontLicense = 'Vazirmatn font © Saber Rastikerdar, SIL Open Font License 1.1';
 let html = fs.readFileSync(path.join(root, 'src/index.html'), 'utf8');
