@@ -3,8 +3,12 @@ export default async ({ ev, shot, sim, wait }) => {
   await shot('s-title');
   await ev(() => { const g = __game; g.actions.newGame({ name: 'آرش', parrotName: 'پیکو' }); });
   await sim(1.0);
+  // the chapter-1 intro starts on a real-time timer after a new game: wait for it, then skip it like a player would
+  const skipCine = () => ev(() => { const g = __game; if (g.mode === 'cutscene' && g.ui.dialog?.onSkip) g.ui.dialog.onSkip(); return g.mode !== 'cutscene' && !document.querySelector('#ui.cine'); });
+  for (let i = 0; i < 30; i++) { await wait(200); if (await ev(() => __game.mode === 'cutscene')) break; }
+  for (let i = 0; i < 20 && !(await skipCine()); i++) await sim(0.3);
   await ev(() => { const g = __game; g.ui.dialog?.cutscene?.(false); g.cameraCtl.cinematic = null; if (g.mode === 'cutscene') { g.mode = 'foot'; g.touch.setMode('foot'); g.ui.hud.setVisible(true); } g.sys.progress?.skipTutorial?.(); g.actions.claimDaily?.(); g.ui.dialog?.close?.(); g.ui.menus?.close?.(); g.state.story.chapter = 3; g.state.gold = 1250; g.state.level = 4; });
-  const clean = () => ev(() => { const g = __game; g.ui.dialog?.close?.(); g.ui.menus?.close?.(); if (g.ui.map?.isOpen) g.ui.map.close(); g.sys.progress && (g.sys.progress.pendingDaily = false); document.querySelectorAll('.toast, .big-banner').forEach((e) => e.remove()); const c = document.querySelector('.chapter-card'); if (c) c.classList.add('hidden'); const f = document.querySelector('.fade-black'); if (f) { f.style.transition = 'none'; f.style.opacity = '0'; } });
+  const clean = () => ev(() => { const g = __game; if (g.mode === 'cutscene' && g.ui.dialog?.onSkip) g.ui.dialog.onSkip(); g.ui.dialog?.close?.(); g.ui.menus?.close?.(); if (g.ui.map?.isOpen) g.ui.map.close(); g.sys.progress && (g.sys.progress.pendingDaily = false); document.querySelectorAll('.toast, .big-banner').forEach((e) => e.remove()); const c = document.querySelector('.chapter-card'); if (c) c.classList.add('hidden'); const n = document.querySelector('.island-name'); if (n) n.classList.add('hidden'); const f = document.querySelector('.fade-black'); if (f) { f.style.transition = 'none'; f.style.opacity = '0'; } });
   // ---- port plaza on foot (morning)
   await ev(() => { const g = __game; g.sky.hour = 9.5; g.weather.set('sunny', true); g.player.setPos(-35, 2.7, 262, 0.25); g.cameraCtl.snapBehind(0.25, 0.22); });
   await sim(1.5); await clean(); await shot('s-port');

@@ -235,6 +235,8 @@ export class HUD {
     const b = el('div', 'big-banner'); b.innerHTML = '<div class="t2"></div><div class="t1"></div>';
     b.querySelector('.t2').textContent = title || ''; const s = b.querySelector('.t1'); s.textContent = sub || ''; if (!sub) s.remove();
     if (this.bannerEl) this.bannerEl.remove(); this.bannerEl = b; this.layer.appendChild(b);
+    // a big banner owns the centre of the screen: drop any island name plate still fading there
+    clearTimeout(this.islTimer); this.e.isl.classList.remove('show', 'out'); this.e.isl.classList.add('hidden');
     clearTimeout(this.bannerTimer);
     this.bannerTimer = setTimeout(() => { b.classList.add('out'); setTimeout(() => b.remove(), 500); }, 3000);
   }
