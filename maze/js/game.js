@@ -197,7 +197,10 @@ function placeStoryKey(cfg) {
   if (!cand.length) for (let j = 0; j < W; j++) for (let i = 0; i < W; i++) if (!World.isWall(i, j) && d[j * W + i] >= 3) cand.push([i, j]);
   const [i, j] = cand.length ? R.pick(rng, cand) : [2, 3]; addPickup('skey', new V3(i * T, 0, j * T));
 }
-function addPickup(kind, pos) { const m = buildPowerup(kind); m.position.copy(pos); scene.add(m); pickups.push({ kind, m, pos: pos.clone(), ph: Math.random() * 6 }); }
+function addPickup(kind, pos) {
+  if ((G.mode === 'arena' || G.mode === 'timed') && pickups.length >= 24) { // long runs: the oldest drop fades away so the floor doesn't fill up
+    const i = pickups.findIndex(p => p.kind !== 'key' && p.kind !== 'skey'); if (i >= 0) { scene.remove(pickups[i].m); pickups.splice(i, 1); } }
+  const m = buildPowerup(kind); m.position.copy(pos); scene.add(m); pickups.push({ kind, m, pos: pos.clone(), ph: Math.random() * 6 }); }
 const randomPower = () => R.pick(Math.random, ['shield', 'boots', 'triple', 'star', 'medkit', 'radar', 'lamp']);
 
 function spawnChests(cfg) {
@@ -975,6 +978,7 @@ function timedEnd(ko) {
 }
 function waveCleared() {
   const k = G.wave; G.waveWait = true; G.waveT = 5.5; G.slow = Math.max(G.slow, 0.6); shout('موج ' + fa(k) + ' پاک شد!');
+  for (const c of coins.list) c.mag = true; // leftover coins fly to you, so they don't pile up across waves
   G.hp = Math.min(G.maxHp, G.hp + G.maxHp * 0.25); coins.burst(new V3(hero.pos.x, 2.2, hero.pos.z), 4 + k, 0.8);
   const W = World.W, tiles = []; for (let j = 0; j < W; j++) for (let i = 0; i < W; i++) { const v = G.flow[j * W + i]; if (v >= 2 && v <= 6) tiles.push([i, j]); }
   for (let q = 0; q < (k % 2 ? 1 : 2) && tiles.length; q++) { const [i, j] = R.pick(Math.random, tiles); addPickup(q ? 'heart' : randomPower(), new V3(i * T, 0, j * T)); }
