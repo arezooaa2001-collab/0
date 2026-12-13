@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>هزارتوی تاریک</title>
-<meta name="claude:search" content="A third-person 3D maze shooter in Persian. You wake in a dark, torch-lit labyrinth, read a guide note from a table behind you, pick up a light blaster and clear friendly toy-like creatures (slimes, beetles, bees, robots and more) across 400 levels, each with its own environment. Every level has 2 to 17 floors joined by signposted stairs, each with its own maze, environment and creatures, plus teleport pads on upper floors. Two computer desks in the starting hall show live feeds from hidden security cameras, a live map of the whole maze and an invisible flying camera you steer by dragging. Six unlockable weapons (including chain lightning and a boomerang disc), a charged super power (light nova, time freeze or star rain), crowned bosses with orb rings and ground-slam shockwaves, runaway golden creatures, a golden key that opens a legendary vault chest, three side missions per level, 24 achievements, a daily lucky wheel and an endless survival arena with waves. Also a dodge dash, coins and treasure chests, a workshop of upgrades and outfits, a helper drone, power-ups and three-star ratings per level. Works with keyboard and mouse or touch controls; looks like a cozy dungeon crawler with glowing torches.">
+<meta name="claude:search" content="A third-person 3D maze shooter in Persian. You wake in a dark, torch-lit labyrinth, read a guide note from a table behind you, pick up a light blaster and clear friendly toy-like creatures (slimes, beetles, bees, robots and more) across 400 levels, each with its own environment. Every level has 2 to 17 floors joined by signposted stairs, each with its own maze, environment and creatures, plus teleport pads on upper floors. Two computer desks in the starting hall show live feeds from hidden security cameras, a live map of the whole maze and an invisible flying camera you steer by dragging. A 20-stage story mode across stone, ice, jungle, neon and volcanic mazes (each stage has a key and a locked exit door, with a giant boss every fifth stage), a three-minute timed mode and local leaderboards. Twelve weapons: six unlocked by level (including chain lightning and a boomerang disc) and six bought with coins (water squirter, laser beam, bubble shotgun, scoped rifle, confetti grenade, freeze gun), each with its own upgrades and colour skins. Jump and high jump, a shockwave blast, ranks from soldier to legend, a flashlight that casts moving shadows, auto-fire for touch, a charged super power (light nova, time freeze or star rain), crowned bosses with orb rings and ground-slam shockwaves, runaway golden creatures, a golden key that opens a legendary vault chest, three side missions per level, 24 achievements, a daily lucky wheel and an endless survival arena with waves. Also a dodge dash, coins and treasure chests, a workshop of upgrades and outfits, a helper drone, power-ups and three-star ratings per level. Works with keyboard and mouse or touch controls; looks like a cozy dungeon crawler with glowing torches.">
 <meta name="theme-color" content="#120c08">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;600;800;900&family=Lalezar&display=swap" rel="stylesheet">
@@ -252,6 +252,113 @@ body.touch #misHud{display:none}
 @media (max-height:500px){#wpnBtn{right:max(205px,calc(env(safe-area-inset-right) + 183px));bottom:max(36px,env(safe-area-inset-bottom))}}
 @media (max-height:620px){#shop .sub{display:none}#shop h2{margin-bottom:4px}.shopgrid{max-height:max(150px,calc(100vh - 270px))}#shop .card{padding:16px 18px}}
 @media (prefers-reduced-motion:reduce){#prompt,.flame,.paper,.sbar.full,#superBtn.ready,#skills .sup.ready{animation:none}}
+
+/* v6: rank, timer, scope, speed lines, new touch buttons, story map, weapon shop, leaderboards */
+.rank{display:inline-flex;align-items:center;gap:6px;font-weight:800;color:var(--rc);font-size:13px;white-space:nowrap}
+.rank i{font-style:normal;font-size:10px;letter-spacing:-1px;text-shadow:0 0 6px var(--rc)}
+.rank.big{font-size:17px}.rank.big i{font-size:13px}
+.rprog{flex:1;height:5px;border-radius:3px;background:rgba(255,255,255,.1);overflow:hidden;display:block}.rprog i{display:block;height:100%;background:linear-gradient(90deg,#ffd36b,#ff9a3c)}
+#rankTag{display:flex;align-items:center;gap:8px;margin-top:6px}
+.mrank{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:4px 10px;max-width:380px;margin:-10px auto 16px;padding:8px 14px;border-radius:14px;background:rgba(255,236,200,.06)}
+.mrank .rprog{min-width:120px}.mrank small{flex-basis:100%;font-size:12px;color:var(--dim)}
+#timer{position:absolute;top:max(12px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);min-width:120px;text-align:center;padding:2px 18px;border-radius:16px;font-family:Lalezar,sans-serif;font-size:40px;line-height:1.15;color:#ffd9a0;background:var(--panel);border:1px solid var(--line);text-shadow:0 0 18px rgba(255,150,50,.5)}
+#timer.low{color:#ff7a6a;animation:tpulse .5s ease-in-out infinite alternate}@keyframes tpulse{to{transform:translateX(-50%) scale(1.12)}}
+#scope{position:absolute;inset:0;opacity:0;pointer-events:none;overflow:hidden}
+#scope i{position:absolute;left:50%;top:50%;width:min(78vmin,560px);aspect-ratio:1;transform:translate(-50%,-50%);border-radius:50%;box-shadow:0 0 0 200vmax rgba(4,6,8,.94),inset 0 0 40px 10px rgba(0,0,0,.65);border:3px solid #141414}
+#scope i::before,#scope i::after{content:"";position:absolute;background:rgba(10,10,10,.8)}
+#scope i::before{left:50%;top:4%;bottom:4%;width:2px;margin-left:-1px}#scope i::after{top:50%;left:4%;right:4%;height:2px;margin-top:-1px}
+#speed{position:absolute;inset:0;opacity:0;pointer-events:none;transition:opacity .3s;background:repeating-conic-gradient(from 0deg at 50% 50%,rgba(255,255,255,0) 0deg 7deg,rgba(220,250,255,.18) 7deg 8deg);-webkit-mask:radial-gradient(circle at center,transparent 36%,#000 78%);mask:radial-gradient(circle at center,transparent 36%,#000 78%)}
+#speed.on{opacity:1;transition:none}
+#cross{transition:transform .12s}#cross.on{transform:scale(1.2)}#cross.on::before,#cross.on::after{background:#ff6a5a}
+#skills{max-width:calc(100vw - 24px);flex-wrap:wrap}
+#skills .slot{width:50px}
+#skills .jmp i{background:#c8ff5a;box-shadow:0 0 10px #c8ff5a;border-radius:6px 6px 50% 50%}
+#skills .shk i{background:none;box-shadow:0 0 0 3px #8ffcff,0 0 12px #8ffcff}
+#skills .jmp{margin-left:4px}
+#jumpBtn{background:conic-gradient(rgba(200,255,90,.5) calc(var(--r,1)*360deg),rgba(0,0,0,.4) 0);font-size:14px}
+#shockBtn{background:conic-gradient(rgba(143,252,255,.5) calc(var(--r,1)*360deg),rgba(0,0,0,.4) 0);font-size:12px}
+#shockBtn.ready{box-shadow:inset 0 0 0 2px #8ffcff,0 0 14px rgba(143,252,255,.5)}
+/* touch layout (portrait and wide screens): fire bottom-right, the rest within thumb reach around it */
+#fireBtn{right:max(22px,env(safe-area-inset-right));bottom:max(30px,env(safe-area-inset-bottom));width:96px;height:96px}
+#jumpBtn{right:max(28px,calc(env(safe-area-inset-right) + 6px));bottom:max(136px,calc(env(safe-area-inset-bottom) + 126px));width:64px;height:64px}
+#reloadBtn{right:max(126px,calc(env(safe-area-inset-right) + 104px));bottom:max(30px,env(safe-area-inset-bottom));width:56px;height:56px}
+#dashBtn{right:max(118px,calc(env(safe-area-inset-right) + 96px));bottom:max(100px,calc(env(safe-area-inset-bottom) + 90px));width:56px;height:56px}
+#shockBtn{right:max(186px,calc(env(safe-area-inset-right) + 164px));bottom:max(44px,calc(env(safe-area-inset-bottom) + 34px));width:54px;height:54px}
+#superBtn{right:max(184px,calc(env(safe-area-inset-right) + 162px));bottom:max(120px,calc(env(safe-area-inset-bottom) + 110px));width:60px;height:60px}
+#wpnBtn{right:max(108px,calc(env(safe-area-inset-right) + 86px));bottom:max(170px,calc(env(safe-area-inset-bottom) + 160px));width:52px;height:52px}
+#runBtn{right:max(34px,calc(env(safe-area-inset-right) + 12px));bottom:max(214px,calc(env(safe-area-inset-bottom) + 204px));width:50px;height:50px;font-size:11px}
+@media (orientation:portrait){body.touch #prompt{bottom:max(290px,calc(env(safe-area-inset-bottom) + 280px))}}
+/* short landscape phones: two low rows so nothing hides behind the info panel */
+@media (max-height:500px){
+  #fireBtn{right:max(18px,env(safe-area-inset-right));bottom:max(20px,env(safe-area-inset-bottom));width:86px;height:86px}
+  #jumpBtn{right:max(112px,calc(env(safe-area-inset-right) + 94px));bottom:max(20px,env(safe-area-inset-bottom));width:62px;height:62px}
+  #reloadBtn{right:max(182px,calc(env(safe-area-inset-right) + 164px));bottom:max(20px,env(safe-area-inset-bottom));width:52px;height:52px}
+  #dashBtn{right:max(26px,calc(env(safe-area-inset-right) + 8px));bottom:max(112px,calc(env(safe-area-inset-bottom) + 92px));width:50px;height:50px}
+  #shockBtn{right:max(112px,calc(env(safe-area-inset-right) + 94px));bottom:max(92px,calc(env(safe-area-inset-bottom) + 72px));width:54px;height:54px}
+  #superBtn{right:max(178px,calc(env(safe-area-inset-right) + 160px));bottom:max(84px,calc(env(safe-area-inset-bottom) + 64px));width:58px;height:58px}
+  #wpnBtn{right:max(244px,calc(env(safe-area-inset-right) + 226px));bottom:max(20px,env(safe-area-inset-bottom));width:50px;height:50px}
+  #runBtn{right:max(250px,calc(env(safe-area-inset-right) + 232px));bottom:max(78px,calc(env(safe-area-inset-bottom) + 58px));width:46px;height:46px}
+  body.touch #rankTag{display:none}
+  #timer{font-size:30px}
+}
+.btn.two{display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.25;padding:8px 14px}
+.btn small{display:block;font-size:12px;font-weight:600;opacity:.8}
+.row3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.row3 .btn{font-size:14px;padding:8px 6px;min-height:48px;line-height:1.3}
+#menu .col{max-width:390px}
+.settings input[type=text],.nameRow input{font:inherit;color:var(--ink);background:#2a1e14;border:1px solid var(--line);border-radius:8px;padding:4px 10px;min-height:36px;width:46%;text-align:center;user-select:text;-webkit-user-select:text}
+.pset{margin:0 0 16px}
+.tabs{flex-wrap:wrap}.tabs button{padding:6px 14px}
+.item.wide{grid-column:1/-1}
+.gIcon{height:42px;border-radius:10px;display:flex;align-items:center;gap:10px;padding:0 10px;background:linear-gradient(270deg,color-mix(in srgb,var(--b) 50%,transparent),transparent)}
+.gIcon i{width:22px;height:22px;border-radius:50%;background:var(--c);box-shadow:0 0 12px var(--c)}
+.gIcon span{font-weight:800;color:#fff}
+.item.lockd .gIcon{filter:saturate(.35)}
+.gbar{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--dim)}.gbar span{width:42px}.gbar i{flex:1;height:6px;border-radius:3px;background:rgba(255,255,255,.1);overflow:hidden}.gbar b{display:block;height:100%;background:var(--teal)}
+.wups{display:grid;gap:6px;margin-top:4px}
+.wup{display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"n b" "p b";gap:3px 8px;align-items:center;font-size:13px;color:var(--ink)}
+.wup>span{grid-area:n}.wup small{color:var(--dim);font-size:11px;margin-inline-start:6px}.wup .pips{grid-area:p}.wup .buy{grid-area:b}
+.buy.sm{min-height:36px;font-size:13px;padding:0 10px;min-width:72px}
+.buy.alt{background:rgba(80,240,220,.16);color:#bffcf4}
+em.new{font-style:normal;font-size:11px;background:#ff5a8a;color:#fff;border-radius:99px;padding:0 7px;vertical-align:2px;font-weight:800}
+.wchips{display:flex;flex-wrap:wrap;gap:6px}
+.wchips button{min-height:38px;padding:4px 12px;border-radius:99px;background:rgba(255,236,200,.06);box-shadow:inset 0 0 0 1.5px var(--c);font-size:13px;font-weight:700}
+.wchips button[aria-pressed=true]{background:var(--c);color:#06202a}
+.swatch.rb{background:linear-gradient(90deg,#ff5a5a,#ffd23d,#5aff9a,#5a8aff,#c58aff)}.swatch.rb i{opacity:0}
+#storyView .card{width:min(760px,100%)}
+#storyGrid{display:grid;gap:10px;max-height:max(200px,min(56vh,calc(100vh - 250px)));overflow:auto;padding:2px;margin-bottom:14px;text-align:start}
+#storyGrid section{padding:10px 12px;border-radius:14px;background:linear-gradient(270deg,color-mix(in srgb,var(--wc) 16%,transparent),rgba(255,236,200,.03));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--wc) 35%,transparent)}
+#storyGrid h3{margin:0 0 8px;font-family:Lalezar,sans-serif;font-weight:400;font-size:22px;line-height:1.1;color:var(--wc)}
+#storyGrid section>div{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;direction:ltr}
+#storyGrid button{position:relative;height:60px;border-radius:12px;background:rgba(255,236,200,.08);box-shadow:inset 0 0 0 1px var(--line);font-weight:800;font-size:18px;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.1}
+#storyGrid button.done{background:rgba(80,240,220,.16);color:#bffcf4}
+#storyGrid button.cur{background:linear-gradient(180deg,#ffbf63,#f0902e);color:#2a1406}
+#storyGrid button.boss{box-shadow:inset 0 0 0 2px #ffd34a}
+#storyGrid button:disabled{opacity:.3;cursor:default}
+#storyGrid button em{position:absolute;top:3px;right:6px;font-style:normal;font-size:10px;color:#ffd34a}
+#storyGrid button.cur em{color:#5a2a08}
+#storyGrid button small{font-size:10px;color:#ffd36b;letter-spacing:1px;font-weight:400;margin-top:3px}
+#storyGrid button.cur small{color:#5a2a08}
+#lbView .card{width:min(640px,100%)}
+.lbH{margin:4px 0 8px;font-size:16px;color:#ffd9a0}
+.lbwrap{max-height:max(140px,min(40vh,calc(100vh - 380px)));overflow:auto;margin-bottom:14px}
+#lbHead.hidden~.lbwrap{max-height:max(200px,calc(100vh - 260px))}
+table.lb{width:100%;border-collapse:collapse;font-size:14px}
+table.lb th{font-size:12px;color:var(--dim);font-weight:600;padding:4px 6px;text-align:start;position:sticky;top:0;background:#1e140d}
+table.lb td{padding:7px 6px;border-top:1px solid var(--line);text-align:start;white-space:nowrap}
+table.lb td:nth-child(2){max-width:120px;overflow:hidden;text-overflow:ellipsis}
+table.lb b{color:var(--teal);font-size:16px}
+table.lb tr.top1 td:first-child{color:#ffd34a;font-weight:900}table.lb tr.top2 td:first-child{color:#d6dde4;font-weight:900}table.lb tr.top3 td:first-child{color:#e0a060;font-weight:900}
+table.lb tr.me td{background:rgba(255,190,90,.16)}
+.lbEmpty{color:var(--dim);margin:14px 0}
+.recBadge{display:inline-block;margin:-8px 0 10px;padding:2px 16px;border-radius:99px;background:linear-gradient(180deg,#fff0a0,#ffb02a);color:#2a1406;font-weight:900;animation:supGlow .7s ease-in-out infinite alternate}
+.nameRow{display:flex;justify-content:center;align-items:center;gap:10px;margin:-6px 0 10px;color:var(--dim);font-size:14px}.nameRow input{width:160px}
+#lbStats{margin:6px 0 14px}
+#achPop.rank{border-color:#7ae8ff;box-shadow:0 10px 40px rgba(120,230,255,.35)}#achPop.rank .medal{background:radial-gradient(circle at 35% 30%,#e8fbff,#7ae8ff 45%,#2a7aa0)}
+@media (max-width:600px){#timer{font-size:30px;min-width:96px}.row3 .btn{font-size:13px}table.lb td:nth-child(6),table.lb th:nth-child(6){display:none}}
+@media (prefers-reduced-motion:reduce){#timer.low,.recBadge{animation:none}}
+#toast{width:max-content}
+@media (orientation:landscape) and (max-height:500px){body.touch #toast{top:max(96px,25%);font-size:13.5px;line-height:1.55}}
 </style>
 </head>
 <body>
@@ -266,7 +373,11 @@ body.touch #misHud{display:none}
     <div class="stats"><span>موجودات <b id="left">۰</b></span><span class="cn"><i class="coin"></i><b id="coinTxt">۰</b></span></div>
     <div class="sbar" id="supWrap" aria-label="قدرت ویژه"><i id="supBar"></i><span id="supLbl"></span></div>
     <div id="buffs"></div>
+    <div id="rankTag"></div>
   </div>
+  <div id="timer" class="hidden">۳:۰۰</div>
+  <div id="scope" aria-hidden="true"><i></i></div>
+  <div id="speed" aria-hidden="true"></div>
   <div id="misHud" class="panel hidden"></div>
   <div id="frost"></div>
   <div id="mapWrap" class="panel"><canvas id="map" width="264" height="264"></canvas><button id="pauseBtn">توقف</button></div>
@@ -288,6 +399,8 @@ body.touch #misHud{display:none}
   <button class="tbtn" id="dashBtn">جاخالی</button>
   <button class="tbtn" id="wpnBtn">سلاح</button>
   <button class="tbtn" id="superBtn">ویژه</button>
+  <button class="tbtn" id="jumpBtn">پرش</button>
+  <button class="tbtn" id="shockBtn">ضربه</button>
   <button class="tbtn" id="reloadBtn">خشاب</button>
   <button class="tbtn" id="fireBtn">شلیک</button>
 </div>
@@ -295,14 +408,18 @@ body.touch #misHud{display:none}
 <div id="menu" class="overlay hidden">
   <div class="card">
     <h1>هزارتوی تاریک</h1>
-    <p class="sub">مشعل‌ها راه را روشن می‌کنند. ۴۰۰ مرحله، هر کدام دنیایی تازه.</p>
+    <p class="sub">مشعل‌ها راه را روشن می‌کنند. ۴۰۰ مرحله، حالت داستانی، میدان بقا و حالت زمان‌دار.</p>
     <p class="mstat"><span><i class="coin"></i><b id="mCoins">۰</b></span><span><b class="st">★</b><b id="mStars">۰</b></span></p>
+    <div class="mrank" id="mRank"></div>
     <div class="col">
       <button class="btn" id="playBtn">شروع بازی</button>
-      <button class="btn teal" id="arenaBtn">میدان بقا</button>
+      <button class="btn teal two" id="storyBtn">حالت داستانی</button>
+      <div class="row2"><button class="btn teal two" id="arenaBtn">میدان بقا</button><button class="btn teal two" id="timedBtn">زمان‌دار</button></div>
       <div class="row2"><button class="btn alt" id="lvBtn">انتخاب مرحله</button><button class="btn alt" id="shopBtn">کارگاه</button></div>
-      <div class="row2"><button class="btn alt" id="achBtn">دستاوردها</button><button class="btn alt" id="wheelBtn">گردونهٔ شانس</button></div>
+      <div class="row3"><button class="btn alt" id="achBtn">دستاوردها</button><button class="btn alt" id="wheelBtn">گردونهٔ شانس</button><button class="btn alt" id="lbBtn">جدول رکوردها</button></div>
       <div class="settings">
+        <label>نام تو در جدول رکوردها <input type="text" id="nameIn" maxlength="14" placeholder="کاوشگر" autocomplete="off"></label>
+        <label>شلیک خودکار روی موجود <button class="toggle" id="autoBtn" aria-pressed="false">خاموش</button></label>
         <label>صدا <button class="toggle" id="sndBtn" aria-pressed="true">روشن</button></label>
         <label>لرزش گوشی <button class="toggle" id="vibBtn" aria-pressed="true">روشن</button></label>
         <label>حساسیت نگاه <input type="range" id="sens" min="0.4" max="2.2" step="0.1" value="1"></label>
@@ -326,6 +443,10 @@ body.touch #misHud{display:none}
     <h2>بازی متوقف شد</h2>
     <p class="sub" id="pauseSub"></p>
     <div id="pMis" class="mis"></div>
+    <div class="settings pset">
+      <label>حساسیت نگاه <input type="range" id="pSens" min="0.4" max="2.2" step="0.1" value="1"></label>
+      <label>شلیک خودکار روی موجود <button class="toggle" id="pAuto" aria-pressed="false">خاموش</button></label>
+    </div>
     <div class="col">
       <button class="btn" id="resumeBtn">ادامه</button>
       <button class="btn alt" id="restartBtn">شروع دوبارهٔ مرحله</button>
@@ -339,7 +460,7 @@ body.touch #misHud{display:none}
     <h2>کارگاه</h2>
     <p class="sub">با سکه‌هایی که از موجودات و صندوق‌ها جمع می‌کنی، تجهیزاتت را بهتر کن.</p>
     <div class="coinbig"><i class="coin"></i><b id="shopCoins">۰</b></div>
-    <div class="tabs"><button id="tabUp" aria-pressed="true">ارتقاها</button><button id="tabSup" aria-pressed="false">قدرت ویژه</button><button id="tabOut" aria-pressed="false">لباس‌ها</button></div>
+    <div class="tabs"><button id="tabGun" aria-pressed="true">سلاح‌ها</button><button id="tabSkin" aria-pressed="false">رنگ سلاح</button><button id="tabUp" aria-pressed="false">ارتقاها</button><button id="tabSup" aria-pressed="false">قدرت ویژه</button><button id="tabOut" aria-pressed="false">لباس‌ها</button></div>
     <div id="shopList" class="shopgrid"></div>
     <button class="btn alt" id="shopBack">بازگشت</button>
   </div>
@@ -395,7 +516,33 @@ body.touch #misHud{display:none}
   </div>
 </div>
 
-<div id="achPop" aria-live="polite"><i class="medal"></i><div><small>دستاورد تازه!</small><b id="achName"></b><span id="achCoins"></span></div></div>
+<div id="storyView" class="overlay hidden">
+  <div class="card">
+    <h2>حالت داستانی</h2>
+    <p class="sub" id="storySub"></p>
+    <div id="storyGrid"></div>
+    <button class="btn alt" id="storyBack">بازگشت</button>
+  </div>
+</div>
+
+<div id="lbView" class="overlay hidden">
+  <div class="card">
+    <div id="lbHead">
+      <h2 id="lbT"></h2>
+      <p class="sub" id="lbS"></p>
+      <p id="lbRec" class="recBadge hidden">رکورد تازه!</p>
+      <div class="statgrid" id="lbStats"></div>
+      <label class="nameRow" id="lbNameRow">نام تو در جدول <input type="text" id="lbName" maxlength="14" placeholder="کاوشگر" autocomplete="off"></label>
+    </div>
+    <h3 class="lbH">جدول رکوردها</h3>
+    <div class="tabs"><button id="lbTabA" aria-pressed="true">میدان بقا</button><button id="lbTabT" aria-pressed="false">زمان‌دار</button></div>
+    <div id="lbTable" class="lbwrap"></div>
+    <div class="col" id="lbBtns"><button class="btn teal" id="lbAgain">دوباره</button><div class="row2"><button class="btn alt" id="lbShop">کارگاه</button><button class="btn alt" id="lbMenu">منوی اصلی</button></div></div>
+    <button class="btn alt" id="lbBack">بازگشت</button>
+  </div>
+</div>
+
+<div id="achPop" aria-live="polite"><i class="medal"></i><div><small id="achKind">دستاورد تازه!</small><b id="achName"></b><span id="achCoins"></span></div></div>
 <div id="fade"></div>
 
 <div id="loading" class="overlay"><div><div class="flame"></div><p id="loadTxt">در حال روشن کردن مشعل‌ها…</p></div></div>
@@ -409,6 +556,8 @@ body.touch #misHud{display:none}
 <script src="js/creatures.js"></script>
 <script src="js/extras.js"></script>
 <script src="js/meta.js"></script>
+<script src="js/fx.js"></script>
+<script src="js/modes.js"></script>
 <script src="js/cams.js"></script>
 <script src="js/game.js"></script>
 </body>

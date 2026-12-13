@@ -5,7 +5,8 @@ const $ = id => document.getElementById(id);
 const isTouch = matchMedia('(pointer: coarse)').matches;
 const SAVE_KEY = 'darkMaze.save.v1';
 let save = { max: 1, sound: true, sens: 1, quality: isTouch ? 'low' : 'high', best: {}, coins: 0, up: {}, outfit: 'teal', owned: ['teal'], stars: {}, vib: true, wpn: 0,
-  supers: ['nova'], superSel: 'nova', stat: {}, ach: [], mis: {}, wheelDay: '', bonus: {}, arenaBest: 0 };
+  supers: ['nova'], superSel: 'nova', stat: {}, ach: [], mis: {}, wheelDay: '', bonus: {}, arenaBest: 0,
+  guns: [], wup: {}, skins: ['base'], wskin: {}, story: 1, sstars: {}, lb: {}, name: '', xp: 0, autoFire: isTouch, timedBest: 0 };
 try { const s = JSON.parse(localStorage.getItem(SAVE_KEY)); if (s && typeof s === 'object') save = Object.assign(save, s); } catch (e) { }
 const store = () => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) { } };
 save.max = clamp(save.max | 0 || 1, 1, MAX_LEVEL); save.coins = Math.max(0, save.coins | 0);
@@ -15,11 +16,22 @@ if (!Array.isArray(save.ach)) save.ach = [];
 if (!Array.isArray(save.supers) || !save.supers.includes('nova')) save.supers = ['nova'].concat(Array.isArray(save.supers) ? save.supers : []);
 if (!SUPERS.some(x => x.id === save.superSel) || !save.supers.includes(save.superSel)) save.superSel = 'nova';
 save.arenaBest = Math.max(0, save.arenaBest | 0);
+// v6 save fields: bought guns, per-gun upgrades and skins, story progress, leaderboards, rank
+for (const k of ['wup', 'wskin', 'sstars', 'lb']) if (!save[k] || typeof save[k] !== 'object' || Array.isArray(save[k])) save[k] = {};
+if (!Array.isArray(save.guns)) save.guns = []; save.guns = save.guns.filter(id => WEAPONS.some(w => w.buy && w.id === id));
+if (!Array.isArray(save.skins)) save.skins = ['base']; if (!save.skins.includes('base')) save.skins.unshift('base');
+save.story = clamp(save.story | 0 || 1, 1, STORY_N + 1); save.xp = Math.max(0, +save.xp || 0); save.timedBest = Math.max(0, save.timedBest | 0);
+for (const m of ['arena', 'timed']) if (!Array.isArray(save.lb[m])) save.lb[m] = [];
+if (typeof save.name !== 'string') save.name = ''; save.autoFire = save.autoFire === undefined ? isTouch : !!save.autoFire;
+if (!WEAPONS[save.wpn | 0]) save.wpn = 0;
 if (isTouch) document.body.classList.add('touch');
 const up = id => save.up[id] | 0;
 const buzz = ms => { if (save.vib && navigator.vibrate) try { navigator.vibrate(ms); } catch (e) { } };
-const weaponOpen = i => hero.hasGun && WEAPONS[i].unlock <= Math.max(G.L, save.max);
-const magOf = w => Math.round(w.mag * (1 + 0.2 * up('mag')));
+const owns = w => w.buy ? save.guns.includes(w.id) : w.unlock <= Math.max(G.L, save.max);
+const weaponOpen = i => hero.hasGun && !!WEAPONS[i] && owns(WEAPONS[i]);
+const wl = (w, k) => (save.wup[w.id] && save.wup[w.id][k]) | 0;   // per-gun workshop level
+const magOf = w => Math.round(w.mag * (1 + 0.2 * up('mag')) * (1 + 0.2 * wl(w, 'm')));
+const skinOf = w => SKINS.find(k => k.id === save.wskin[w.id] && save.skins.includes(k.id)) || SKINS[0];
 const dashCdOf = () => 1.7 * (1 - 0.14 * up('dash')) * (G.boots > 0 ? 0.5 : 1);
 
 // ------------------------------------------------------------------ renderer
@@ -28,20 +40,21 @@ let renderer;
 try { renderer = new THREE.WebGLRenderer({ canvas, antialias: !isTouch, powerPreference: 'high-performance' }); }
 catch (e) { $('loadTxt').textContent = 'مرورگر تو از WebGL پشتیبانی نمی‌کند؛ بازی اجرا نمی‌شود.'; throw e; }
 renderer.outputEncoding = THREE.sRGBEncoding; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.0;
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;   // only the flashlight casts shadows, and only on the high setting
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(62, 1, 0.08, 500);
-let flameScale = 600, baseFov = 62;
+let flameScale = 600, baseFov = 62, prScale = 1;
 function resize() {
-  const w = innerWidth, h = innerHeight; renderer.setPixelRatio(Math.min(devicePixelRatio || 1, save.quality === 'high' ? 1.75 : 1.25)); renderer.setSize(w, h, false);
+  const w = innerWidth, h = innerHeight; renderer.setPixelRatio(Math.max(0.5, Math.min(devicePixelRatio || 1, save.quality === 'high' ? 1.75 : 1.25) * prScale)); renderer.setSize(w, h, false);
   camera.aspect = w / h; camera.fov = baseFov = w < h ? 74 : 62; camera.updateProjectionMatrix();
   flameScale = h * renderer.getPixelRatio() / (2 * Math.tan(camera.fov * Math.PI / 360));
   setPointScale(flameScale);
 }
 // glowing point sprites (flames, sparkles, weather) size themselves from the picture height
-function setPointScale(v) { if (World.flamePts) World.flamePts.uni.scale.value = v; if (World.tableFlames) World.tableFlames.uni.scale.value = v; sparkles.uni.scale.value = v; weather.setScale(v); }
+function setPointScale(v) { if (World.flamePts) World.flamePts.uni.scale.value = v; if (World.tableFlames) World.tableFlames.uni.scale.value = v; sparkles.uni.scale.value = v; weather.setScale(v); mist.u.scale.value = v; flashlight.du.scale.value = v; }
 
 // ------------------------------------------------------------------ actors
-const hero = new Hero(); scene.add(hero.root); hero.onStep = run => Sound.step(run);
+const hero = new Hero(); scene.add(hero.root); hero.onStep = run => Sound.step2(run, G.cfg ? G.cfg.theme.floorK : 'flag');
 const gunMesh = buildGun(); hero.gun = gunMesh;
 const sparkles = new Sparkles(scene, 1400), zaps = new Zaps(scene);
 const muzzle = new THREE.PointLight('#6ff6ff', 0, 9, 2); scene.add(muzzle);
@@ -56,6 +69,9 @@ const gunParts = buildWeaponParts(gunMesh);
 const coins = new Coins(scene), nums = new FloatNums($('nums'), camera), weather = new Weather(scene);
 const drone = buildDrone(); drone.g.visible = false; scene.add(drone.g);
 const shieldFx = buildShieldBubble(); shieldFx.visible = false; scene.add(shieldFx);
+// v6 effects
+const flashlight = new Flashlight(scene), mist = new Mist(scene), drips = new Drips(scene), casings = new Casings(scene), confetti = new Confetti(scene, 700);
+const puffs = new Puffs(scene), mflash = new MuzzleFlash(scene), tracers = new Tracers(scene);
 const UP = new V3(0, 1, 0);
 const cams = new CamSystem(renderer, scene, { scale: v => setPointScale(v), baseScale: () => flameScale, hero, chests, exitOpen: () => G.exitOpen });
 // projectile looks per weapon (cached), gold while the double-power star is active
@@ -68,9 +84,13 @@ function boltLook(id, power) {
     spread: [(() => { const g = new THREE.SphereGeometry(0.055, 8, 6); g.scale(1, 1, 2.4); return g; })(), new THREE.SphereGeometry(0.14, 8, 6)],
     bubble: [new THREE.SphereGeometry(0.17, 16, 12), new THREE.SphereGeometry(0.3, 12, 8)],
     disc: [new THREE.CylinderGeometry(0.17, 0.17, 0.035, 22), (() => { const g = new THREE.TorusGeometry(0.2, 0.06, 6, 24); g.rotateX(Math.PI / 2); return g; })()],
-    meteor: [new THREE.IcosahedronGeometry(0.19, 1), new THREE.SphereGeometry(0.46, 12, 8)] }[id];
-  const core = id === 'bubble' ? new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.7, toneMapped: false }) : new THREE.MeshBasicMaterial({ color: col, toneMapped: false });
-  return (LOOKS[k] = { geo: shapes[0], ggeo: shapes[1], mat: core, gmat: new THREE.MeshBasicMaterial({ color: gl, transparent: true, opacity: id === 'bubble' ? 0.3 : id === 'meteor' ? 0.6 : 0.38, blending: THREE.AdditiveBlending, depthWrite: false }) });
+    meteor: [new THREE.IcosahedronGeometry(0.19, 1), new THREE.SphereGeometry(0.46, 12, 8)],
+    water: [(() => { const g = new THREE.SphereGeometry(0.06, 8, 6); g.scale(1, 1, 2.2); return g; })(), new THREE.SphereGeometry(0.11, 8, 6)],
+    bshot: [new THREE.SphereGeometry(0.1, 12, 10), new THREE.SphereGeometry(0.17, 10, 8)],
+    confetti: [new THREE.IcosahedronGeometry(0.13, 0), new THREE.SphereGeometry(0.24, 10, 8)],
+    icegun: [(() => { const g = new THREE.OctahedronGeometry(0.07); g.scale(1, 1, 2.6); return g; })(), (() => { const g = new THREE.SphereGeometry(0.12, 8, 6); g.scale(1, 1, 2.2); return g; })()] }[id];
+  const core = id === 'bubble' || id === 'bshot' || id === 'water' ? new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.7, toneMapped: false }) : new THREE.MeshBasicMaterial({ color: col, toneMapped: false });
+  return (LOOKS[k] = { geo: shapes[0], ggeo: shapes[1], mat: core, gmat: new THREE.MeshBasicMaterial({ color: gl, transparent: true, opacity: id === 'bubble' || id === 'bshot' ? 0.3 : id === 'meteor' ? 0.6 : 0.38, blending: THREE.AdditiveBlending, depthWrite: false }) });
 }
 const boomGeo = new THREE.RingGeometry(0.85, 1, 40); boomGeo.rotateX(-Math.PI / 2);
 
@@ -81,7 +101,9 @@ const G = { state: 'loading', L: 1, cfg: null, hp: 100, maxHp: 100, ammo: 16, ma
   wi: 0, ammoW: [], coinsGot: 0, combo: 0, comboT: 0, dashT: 0, dashCd: 0, dashV: new V3(), shield: 0, boots: 0, triple: 0, slow: 0, hitStop: 0, fovKick: 0,
   dmgTaken: 0, droneCd: 1, droneT: null, droneScan: 0, wheelT: 0, newWeapon: null, flash: 0,
   floor: 0, floors: 1, par: 0, climb: null, arrive: null, padCd: 0, padLock: null, floorStart: null,
-  super: 0, freezeT: 0, meteors: [], key: false, ms: newTally(), missions: [], misRun: new Set(), lastW: 'blaster', mode: 'level', wave: 0, waveT: 0, waveWait: false, kills0: 0 };
+  super: 0, freezeT: 0, meteors: [], key: false, ms: newTally(), missions: [], misRun: new Set(), lastW: 'blaster', mode: 'level', wave: 0, waveT: 0, waveWait: false, kills0: 0,
+  vy: 0, hj: false, hjCd: 0, airMax: 0, shockCd: 0, radar: 0, lamp: 0, skey: false, lockT: 0, timeLeft: 0, spawnT: 0, tk: 0, tcfg: null, goldenDone: false,
+  zoom: 0, scopeHold: false, touchScope: false, fireOnce: false, autoT: 0, aimOn: false, aimDist: 20, sprintT: 0, breathT: 0, callT: 6, alertT: 0, clinkT: 0, dripRate: 0, beamAcc: 0, beamN: 0, skillKey: '' };
 let time = 0, last = performance.now();
 const keys = {};
 const playing = () => G.state === 'play';
@@ -93,13 +115,13 @@ function banner(a, b) { $('bannerT').textContent = a; $('bannerS').textContent =
 let shoutTimer = 0, popTimer = 0;
 function shout(msg) { const s = $('shout'); s.textContent = msg; s.classList.add('show'); clearTimeout(shoutTimer); shoutTimer = setTimeout(() => s.classList.remove('show'), 1300); }
 function weaponPop(msg) { const s = $('wpnPop'); s.textContent = msg; s.classList.add('show'); clearTimeout(popTimer); popTimer = setTimeout(() => s.classList.remove('show'), 1100); }
-const overlays = ['menu', 'levels', 'pause', 'paperView', 'done', 'ko', 'loading', 'shop', 'camView', 'achView', 'wheelView'];
-function show(id) { for (const o of overlays) $(o).classList.toggle('hidden', o !== id); const inGame = !['menu', 'levels', 'loading', 'shop', 'camView', 'achView', 'wheelView'].includes(id || '') && G.state !== 'menu';
+const overlays = ['menu', 'levels', 'pause', 'paperView', 'done', 'ko', 'loading', 'shop', 'camView', 'achView', 'wheelView', 'storyView', 'lbView'];
+function show(id) { for (const o of overlays) $(o).classList.toggle('hidden', o !== id); const inGame = !['menu', 'levels', 'loading', 'shop', 'camView', 'achView', 'wheelView', 'storyView', 'lbView'].includes(id || '') && G.state !== 'menu';
   $('hud').classList.toggle('hidden', !inGame); $('touch').classList.toggle('hidden', !(isTouch && inGame && !id)); }
 function lock() { if (isTouch) return; try { const p = canvas.requestPointerLock && canvas.requestPointerLock(); if (p && p.catch) p.catch(() => { }); } catch (e) { } }
 function unlock() { try { if (document.pointerLockElement) document.exitPointerLock(); } catch (e) { } }
 const fade = v => { $('fade').style.opacity = v; };
-const floorLabel = () => G.floors > 1 ? 'طبقهٔ ' + fa(G.floor + 1) + ' از ' + fa(G.floors) + ' • ' + G.cfg.name : G.cfg.name;
+const floorLabel = () => G.cfg.story ? G.cfg.name : G.floors > 1 ? 'طبقهٔ ' + fa(G.floor + 1) + ' از ' + fa(G.floors) + ' • ' + G.cfg.name : G.cfg.name;
 const floorSecrets = () => { const L = G.L, F = G.floors, f = G.floor, v = f === vaultFloor(L, F), g = f === goldenFloor(L, F);
   return v && g ? ' این طبقه یک کلید طلایی، یک صندوق افسانه‌ای و یک موجود طلایی دارد!' : v ? ' در این طبقه یک کلید طلایی و یک صندوق افسانه‌ای پنهان است!' : g ? ' یک موجود طلایی هم این‌جا قایم شده.' : ''; };
 const fmtTime = s => fa(Math.floor(s / 60)) + ':' + fa(String(Math.floor(s % 60)).padStart(2, '0'));
@@ -108,7 +130,10 @@ const fmtTime = s => fa(Math.floor(s / 60)) + ':' + fa(String(Math.floor(s % 60)
 function paperHTML(cfg) {
   const nm = t => CREATURES[t].name;
   let lv = '';
-  if (cfg.L > 1) lv = `<div class="lv"><b>مرحلهٔ ${fa(cfg.L)}: ${cfg.name}</b><br>ساکنان این بخش: ${cfg.types.map(nm).join('، ')}${cfg.newest.length ? `<br>موجود تازه: <b>${cfg.newest.map(nm).join('، ')}</b>` : ''}${cfg.floors > 1 ? `<br>این مرحله <b>${fa(cfg.floors)} طبقه</b> دارد و هر طبقه دنیای خودش را دارد.` : ''}${cfg.bossLevel ? `<br>یک <b>رئیس تاج‌دار</b> هم ${cfg.floors > 1 ? 'در آخرین طبقه' : 'جایی در این هزارتو'} منتظر توست.` : ''}</div>`;
+  if (cfg.story) lv = `<div class="lv"><b>${cfg.name}</b><br>${storyWorld(cfg.story).intro}<br>${cfg.boss ? 'در این مرحله <b>غول بزرگ</b> کلید را دارد: شکستش بده تا کلید را بیندازد.' : 'کلید مرحله جایی در این هزارتو است. پیدایش کن تا قفل در خروج باز شود.'}<br>ساکنان: ${cfg.types.map(nm).join('، ')}</div>`;
+  else if (cfg.timed) lv = `<div class="lv"><b>حالت زمان‌دار</b><br>سه دقیقه وقت داری تا هر چند موجود که می‌توانی شکست بدهی. موجودات پشت سر هم از راه می‌رسند. رکوردت در جدول رکوردها ثبت می‌شود.</div>`;
+  else if (cfg.arena) lv = `<div class="lv"><b>میدان بقا</b><br>موج‌های بی‌پایان. هر چند موج که دوام بیاوری در جدول رکوردها ثبت می‌شود.</div>`;
+  else if (cfg.L > 1) lv = `<div class="lv"><b>مرحلهٔ ${fa(cfg.L)}: ${cfg.name}</b><br>ساکنان این بخش: ${cfg.types.map(nm).join('، ')}${cfg.newest.length ? `<br>موجود تازه: <b>${cfg.newest.map(nm).join('، ')}</b>` : ''}${cfg.floors > 1 ? `<br>این مرحله <b>${fa(cfg.floors)} طبقه</b> دارد و هر طبقه دنیای خودش را دارد.` : ''}${cfg.bossLevel ? `<br>یک <b>رئیس تاج‌دار</b> هم ${cfg.floors > 1 ? 'در آخرین طبقه' : 'جایی در این هزارتو'} منتظر توست.` : ''}</div>`;
   const k = isTouch;
   return `<button class="x" id="closePaperX" aria-label="بستن">×</button><h2>به هزارتوی تاریک خوش آمدی</h2>${lv}
   <p>مسافر عزیز، تو در دل یک هزارتوی بزرگ و تاریک بیدار شده‌ای. مشعل‌های روی دیوارها راهت را روشن می‌کنند.</p>
@@ -118,11 +143,15 @@ function paperHTML(cfg) {
     <li>بعضی موجودات از دور گلوله‌های نرم پرتاب می‌کنند؛ جا خالی بده!</li>
     <li>وقتی همهٔ موجودات یک مرحله شکست بخورند، دروازهٔ خروج روشن می‌شود. خودت را به آن برسان.</li>
     <li>جایزه‌ها: <b>قلب</b> جانت را پر می‌کند، <b>ستاره</b> قدرت شلیک را دو برابر می‌کند، <b>سپر آبی</b> از تو محافظت می‌کند، <b>صاعقهٔ سبز</b> سریع‌ترت می‌کند و <b>سه گوی بنفش</b> هر شلیک را سه‌تایی می‌کند.</li>
+    <li><b>پرش</b>: ${k ? 'دکمهٔ «پرش»' : 'کلید <kbd>Space</kbd>'} را بزن. اگر در هوا دوباره بزنی، <b>پرش بلند</b> می‌کنی و موقع فرود زمین را می‌لرزانی. با پرش می‌توانی از روی موج زمین‌لرزهٔ رئیس‌ها و خرس تپل رد شوی. <b>ضربهٔ انفجاری</b> (${k ? 'دکمهٔ «ضربه»' : 'کلید <kbd>C</kbd>'}) موجودات دور و برت را عقب می‌زند و گیج می‌کند.</li>
+    <li>جایزه‌های تازه: <b>جعبهٔ سلامت</b> (بیشتر جان می‌دهد)، <b>کفش سرعت</b>، <b>رادار</b> (همهٔ موجودات را روی نقشه نشان می‌دهد) و <b>چراغ‌قوهٔ قوی</b>. چراغ‌قوه‌ات را به هر طرف بگیری سایه‌ها روی دیوار حرکت می‌کنند؛ <b>آفتاب‌پرست نامرئی</b> را فقط با سایه‌اش یا با نور چراغ‌قوه می‌بینی.</li>
+    <li>در <b>کارگاه</b> می‌توانی با سکه سلاح‌های تازه بخری: آب‌پاش، تفنگ لیزری، شاتگان حباب، تفنگ دوربین‌دار، نارنجک کنفتی و تفنگ یخ‌زن. هر سلاح ارتقای خودش (آسیب، سرعت شلیک، خشاب، سرعت پر کردن) و رنگ‌های مخصوص دارد.</li>
     <li>با پیشرفت در مرحله‌ها سلاح‌های تازه باز می‌شوند: تفنگ پخشی (مرحلهٔ ${fa(3)})، لیزر رگباری (مرحلهٔ ${fa(6)})، حباب‌انداز با انفجار حبابی (مرحلهٔ ${fa(10)})، <b>صاعقهٔ زنجیره‌ای</b> که از یک موجود به موجودهای کناری می‌پرد (مرحلهٔ ${fa(15)}) و <b>دیسک بومرنگی</b> که از همه رد می‌شود و پیش تو برمی‌گردد (مرحلهٔ ${fa(22)}).</li>
     <li>با شکست دادن موجودات، نوار <b>قدرت ویژه</b> پر می‌شود. وقتی پر شد ${k ? 'دکمهٔ «ویژه»' : 'کلید <kbd>F</kbd>'} را بزن: <b>انفجار نور</b> همه را پرت می‌کند، <b>یخ زمان</b> موجودات را یخ می‌زند و <b>باران ستاره</b> از بالا روی آن‌ها ستاره می‌باراند. قدرتت را در کارگاه انتخاب کن.</li>
     <li>در هر مرحله یک <b>موجود طلایی</b> خجالتی قایم شده که حمله نمی‌کند و فقط فرار می‌کند. اگر قبل از فرارش بگیری، کلی سکه و قدرت ویژه می‌گیری. از مرحلهٔ ${fa(3)} هم در یکی از طبقه‌ها یک <b>کلید طلایی</b> و یک <b>صندوق افسانه‌ای</b> بنفش هست؛ کلید را پیدا کن تا گنج بزرگ را باز کنی.</li>
     <li><b>رئیس‌های تاج‌دار</b> حرکت‌های ویژه دارند: حلقه‌ای از گلوله‌های نرم پرتاب می‌کنند (از لای آن‌ها رد شو)، می‌پرند و زمین را می‌لرزانند (با جاخالی از روی موج رد شو) و دوستانشان را صدا می‌زنند.</li>
-    <li>هر مرحله سه <b>مأموریت</b> دارد که سکهٔ اضافه می‌دهد؛ آن‌ها را در صفحهٔ توقف ببین. در منوی اصلی هم <b>میدان بقا</b> با موج‌های بی‌پایان، <b>دستاوردها</b> و <b>گردونهٔ شانس</b> روزانه منتظر توست.</li>
+    <li>هر مرحله سه <b>مأموریت</b> دارد که سکهٔ اضافه می‌دهد؛ آن‌ها را در صفحهٔ توقف ببین. در منوی اصلی هم <b>حالت داستانی</b> (۲۰ مرحله در هزارتوهای سنگی، یخی، جنگلی، نئونی و آتشفشانی با یک غول بزرگ در هر پنج مرحله)، <b>میدان بقا</b>، حالت <b>زمان‌دار</b> سه‌دقیقه‌ای، <b>جدول رکوردها</b>، <b>دستاوردها</b> و <b>گردونهٔ شانس</b> منتظر توست.</li>
+    <li>با هر موجود و هر مرحله تجربه می‌گیری و <b>درجه‌ات</b> بالا می‌رود: سرباز، گروهبان، کاپیتان، فرمانده و در آخر افسانه. هر ترفیع سکهٔ جایزه دارد.</li>
     <li>موجودات بعد از شکست سکه جا می‌گذارند. در بن‌بست‌ها هم <b>صندوق گنج</b> پیدا می‌شود. با سکه‌ها در <b>کارگاه</b> تفنگ و لباست را ارتقا بده یا یک <b>دستیار پرنده</b> بخر.</li>
     <li>با <b>جاخالی</b> یک لحظه سریع می‌پری و هیچ ضربه‌ای به تو نمی‌خورد. پشت سر هم شکست دادن موجودات <b>کمبو</b> می‌سازد و امتیاز بیشتری دارد.</li>
     <li>هر مرحله چند <b>طبقه</b> دارد: از ${fa(2)} طبقه در مرحله‌های اول تا ${fa(17)} طبقه در مرحله‌های آخر. همیشه از طبقهٔ اول شروع می‌کنی. جایی در هزارتو <b>پله‌هایی</b> هست که با تابلوی «پله به طبقهٔ بعد» و نشانهٔ پله روی نقشه پیدا می‌شوند. وقتی همهٔ موجودات آن طبقه شکست بخورند، پله‌ها باز می‌شوند و تو را به طبقهٔ بالا می‌برند. هر طبقه راه‌ها، محیط و موجودات خودش را دارد و در طبقه‌های بالا <b>سکوهای جادویی</b> هست که تو را به آن سر هزارتو می‌برند. دروازهٔ خروج فقط در آخرین طبقه است.</li>
@@ -132,10 +161,13 @@ function paperHTML(cfg) {
   <table><tr><th>کار</th><th>${k ? 'گوشی و تبلت' : 'کیبورد و موس'}</th></tr>
   <tr><td>حرکت</td><td>${k ? 'جوی‌استیک سمت چپ صفحه' : '<kbd>W</kbd> <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> یا کلیدهای جهت'}</td></tr>
   <tr><td>نگاه کردن</td><td>${k ? 'کشیدن انگشت در سمت راست صفحه' : 'حرکت موس'}</td></tr>
-  <tr><td>شلیک</td><td>${k ? 'دکمهٔ شلیک (می‌توانی همزمان بکشی و نشانه بگیری)' : 'کلیک چپ یا <kbd>Space</kbd>'}</td></tr>
+  <tr><td>شلیک</td><td>${k ? 'دکمهٔ شلیک (می‌توانی همزمان بکشی و نشانه بگیری). شلیک خودکار را در تنظیمات روشن یا خاموش کن.' : 'کلیک چپ'}</td></tr>
+  <tr><td>پرش و پرش بلند</td><td>${k ? 'دکمهٔ پرش (در هوا دوباره بزن)' : '<kbd>Space</kbd> (در هوا دوباره بزن)'}</td></tr>
+  <tr><td>ضربهٔ انفجاری</td><td>${k ? 'دکمهٔ ضربه' : '<kbd>C</kbd>'}</td></tr>
+  <tr><td>دوربین تفنگ دقیق</td><td>${k ? 'دکمهٔ شلیک را نگه دار، رها کن تا شلیک شود' : 'کلیک راست را نگه دار'}</td></tr>
   <tr><td>دویدن</td><td>${k ? 'دکمهٔ دویدن یا هل دادن کامل جوی‌استیک' : '<kbd>Shift</kbd>'}</td></tr>
   <tr><td>جاخالی</td><td>${k ? 'دکمهٔ جاخالی' : '<kbd>Q</kbd>'}</td></tr>
-  <tr><td>عوض کردن سلاح</td><td>${k ? 'دکمهٔ سلاح' : '<kbd>1</kbd> تا <kbd>6</kbd> یا چرخ موس'}</td></tr>
+  <tr><td>عوض کردن سلاح</td><td>${k ? 'دکمهٔ سلاح' : 'کلیدهای عددی یا چرخ موس'}</td></tr>
   <tr><td>قدرت ویژه</td><td>${k ? 'دکمهٔ «ویژه» (وقتی پر شد)' : '<kbd>F</kbd> (وقتی پر شد)'}</td></tr>
   <tr><td>پر کردن خشاب</td><td>${k ? 'دکمهٔ خشاب' : '<kbd>R</kbd>'}</td></tr>
   <tr><td>برداشتن، خواندن، باز کردن صندوق، استفاده از کامپیوتر</td><td>${k ? 'دکمهٔ روشن پایین صفحه' : '<kbd>E</kbd>'}</td></tr>
@@ -153,11 +185,20 @@ function spawnPickups(cfg) {
   const nStar = 1 + Math.floor(cfg.n / 5), nPow = 1 + Math.floor(cfg.n / 6), kinds = [];
   for (let k = 0; k < cfg.hearts; k++) kinds.push('heart');
   for (let k = 0; k < nStar; k++) kinds.push('star');
-  for (let k = 0; k < nPow; k++) kinds.push(R.pick(rng, ['shield', 'boots', 'triple']));
+  for (let k = 0; k < nPow; k++) kinds.push(R.pick(rng, ['shield', 'boots', 'triple', 'radar', 'lamp']));
+  kinds.push('medkit'); if (cfg.n >= 7) kinds.push(R.pick(rng, ['medkit', 'radar', 'lamp']));
   tiles.slice(0, kinds.length).forEach(([i, j], k) => addPickup(kinds[k], new V3(i * T + R.range(rng, -1, 1), 0, j * T + R.range(rng, -1, 1))));
 }
+// story mode: the stage key lies far from the start, never on the gate tile
+function placeStoryKey(cfg) {
+  const W = World.W, d = World.spawnDist, rng = mulberry32(cfg.seed + 91); let max = 0, cand = [];
+  for (let j = 0; j < W; j++) for (let i = 0; i < W; i++) if (!World.isWall(i, j)) max = Math.max(max, d[j * W + i]);
+  for (let j = 0; j < W; j++) for (let i = 0; i < W; i++) { const v = d[j * W + i]; if (!World.isWall(i, j) && v >= max * 0.55 && !(i === World.exitTile[0] && j === World.exitTile[1]) && Math.abs(i - World.exitTile[0]) + Math.abs(j - World.exitTile[1]) >= 3) cand.push([i, j]); }
+  if (!cand.length) for (let j = 0; j < W; j++) for (let i = 0; i < W; i++) if (!World.isWall(i, j) && d[j * W + i] >= 3) cand.push([i, j]);
+  const [i, j] = cand.length ? R.pick(rng, cand) : [2, 3]; addPickup('skey', new V3(i * T, 0, j * T));
+}
 function addPickup(kind, pos) { const m = buildPowerup(kind); m.position.copy(pos); scene.add(m); pickups.push({ kind, m, pos: pos.clone(), ph: Math.random() * 6 }); }
-const randomPower = () => R.pick(Math.random, ['shield', 'boots', 'triple', 'star']);
+const randomPower = () => R.pick(Math.random, ['shield', 'boots', 'triple', 'star', 'medkit', 'radar', 'lamp']);
 
 function spawnChests(cfg) {
   chests.length = 0;
@@ -181,7 +222,7 @@ function spawnChests(cfg) {
     const ch = Object.assign(c, { x, z, i, j, dir: [-a, -b], open: false, t: 0, spilled: false, ph: rng() * 6, vault: !!vault }); chests.push(ch); return ch;
   };
   // the legendary vault (one floor per level from level 3) takes the best spot; its golden key lies far across the maze
-  const vaultHere = !cfg.arena && cfg.floor === vaultFloor(cfg.L, cfg.floors);
+  const vaultHere = !cfg.arena && !cfg.story && !cfg.timed && cfg.floor === vaultFloor(cfg.L, cfg.floors);
   if (vaultHere) for (const c of cand) { const v = put(c, true); if (!v) continue;
     const kt = []; for (let j = 0; j < W; j++) for (let i = 0; i < W; i++) if (!World.isWall(i, j) && d[j * W + i] >= 3 && Math.abs(i - v.i) + Math.abs(j - v.j) >= W / 2 && !(i === World.exitTile[0] && j === World.exitTile[1]) && !(i <= 3 && j <= 4)) kt.push([i, j]);
     if (!kt.length) for (let j = 0; j < W; j++) for (let i = 0; i < W; i++) if (!World.isWall(i, j) && d[j * W + i] >= 2 && Math.abs(i - v.i) + Math.abs(j - v.j) >= 3) kt.push([i, j]);
@@ -217,28 +258,36 @@ function updateChests(dt) {
 
 function buildLevel(L, forMenu, floor, carry, over) {
   const base = levelConfig(L), cfg = G.cfg = over || floorConfig(base, clamp(floor | 0, 0, base.floors - 1)); G.L = L; G.floor = cfg.floor; G.floors = cfg.floors;
-  zaps.clear(); G.meteors = []; G.freezeT = 0;
+  const special = !!(cfg.arena || cfg.story || cfg.timed);
+  zaps.clear(); G.meteors = []; G.freezeT = 0; tracers.clear(); casings.clear(); confetti.clear(); puffs.clear(); drips.clear();
   if (gunMesh.parent) gunMesh.parent.remove(gunMesh);
   for (const b of bolts) scene.remove(b.m); bolts.length = 0; sparkles.clear();
   World.build(cfg, scene, save.quality); cams.build(save.quality);
   resize(); World.flamePts.uni.fogD.value = cfg.theme.fogD; if (World.tableFlames) World.tableFlames.uni.fogD.value = cfg.theme.fogD;
-  hero.pos.copy(World.spawn); hero.yaw = World.spawnYaw; hero.vel.set(0, 0, 0); hero.act = null; hero.flinch = 0; hero.aimPitch = 0; hero.aiming = 0;
+  hero.pos.copy(World.spawn); hero.pos.y = 0; hero.yaw = World.spawnYaw; hero.vel.set(0, 0, 0); hero.act = null; hero.flinch = 0; hero.aimPitch = 0; hero.aiming = 0; hero.root.visible = true;
   G.camYaw = World.spawnYaw; G.camPitch = -0.1; G.camDist = 3;
   if (L === 1 && G.floor === 0) { hero.hasGun = false; World.buildCrate(World.group, gunMesh); }
   else { hero.hasGun = true; World.crate = null; mountGun(); }
   Herd.spawn(cfg, scene); spawnPickups(cfg); G.key = false; spawnChests(cfg);
-  if (!cfg.arena && cfg.floor === goldenFloor(L, cfg.floors)) Herd.addGolden(cfg);
-  if (cfg.arena) World.exit.grp.visible = false;
+  if (!special && cfg.floor === goldenFloor(L, cfg.floors)) Herd.addGolden(cfg);
+  if (cfg.arena || cfg.timed) World.exit.grp.visible = false;
+  if (cfg.story) { World.exit.lock.visible = true; if (!cfg.boss) placeStoryKey(cfg); }
   coins.clear(); nums.clear(); for (const b of booms) scene.remove(b.m); booms.length = 0; weather.build(cfg.theme, save.quality); weather.setScale(flameScale);
+  // mist near the floor, water dripping from the ceiling in damp caves, the flashlight's shadows on the high setting
+  const th = cfg.theme; mist.set(new THREE.Color(th.fog).lerp(new THREE.Color('#d6d0c4'), 0.72), th.sky ? 0.045 : 0.085, save.quality === 'high' ? 46 : 24);
+  G.dripRate = th.sky || ['volcano', 'neon', 'sand', 'factory', 'cosmic'].includes(th.id) ? 0 : ['ice', 'coral', 'mine', 'shroom', 'jungle', 'stone'].includes(th.id) ? 1.7 : 0.8;
+  flashlight.setShadows(save.quality === 'high');
   G.ammoW = WEAPONS.map(magOf); G.wi = WEAPONS[save.wpn | 0] && weaponOpen(save.wpn | 0) ? save.wpn | 0 : 0; applyWeapon(); applyOutfit();
-  G.newWeapon = !forMenu && !cfg.arena && L > 1 && save.max <= L ? WEAPONS.find(w => w.unlock === L) || null : null;
+  G.newWeapon = !forMenu && !special && L > 1 && save.max <= L ? WEAPONS.find(w => !w.buy && w.unlock === L) || null : null;
   G.coinsGot = 0; G.combo = 0; G.comboT = 0; G.dashT = 0; G.dashCd = 0; G.shield = 0; G.boots = 0; G.triple = 0; G.slow = 0; G.hitStop = 0; G.fovKick = 0; G.dmgTaken = 0; G.droneT = null; G.droneCd = 1;
   drone.g.position.copy(hero.local(1.05, 2.2, 0.35)); buildSkills();
   G.hp = G.maxHp = cfg.playerHp + 15 * up('hp'); G.ammo = G.ammoW[G.wi]; G.reloadT = 0; G.power = 0; G.kills = 0; G.score = 0; G.time = 0; G.inv = 0; G.exitOpen = false; G.exitFlow = null;
   G.explored = new Uint8Array(World.W * World.W); G.flow = World.bfs(...World.tileOf(hero.pos.x, hero.pos.z)); G.firing = false; G.auto = null; G.cine = null; G.cineW = 0; G.readShown = false;
   World.exit.uni.open.value = 0; if (World.paper) { World.paper.position.copy(World.paperHome); World.paper.quaternion.copy(World.paperHomeQ); }
   G.par = parTime(); G.climb = null; G.arrive = null; G.padCd = 0; G.padLock = null; G.floorStart = null;
-  G.super = 0; G.ms = newTally(); G.misRun = new Set(); G.missions = cfg.arena || forMenu ? [] : levelMissions(L, cfg.floors); G.wave = 0; G.waveWait = !!cfg.arena; G.waveT = 3.5;
+  G.super = 0; G.ms = newTally(); G.misRun = new Set(); G.missions = special || forMenu ? [] : levelMissions(L, cfg.floors); G.wave = 0; G.waveWait = !!cfg.arena; G.waveT = 3.5;
+  G.vy = 0; G.hj = false; G.hjCd = 0; G.airMax = 0; G.shockCd = 0; G.radar = 0; G.lamp = 0; G.skey = false; G.lockT = 0; G.zoom = 0; G.scopeHold = false; G.touchScope = false; G.fireOnce = false;
+  G.timeLeft = cfg.timed ? TIMED_SEC : 0; G.spawnT = 1.5; G.tk = 0; G.tcfg = null; G.goldenDone = false; G.sprintT = 0; G.callT = 6; G.aimOn = false; G.beamAcc = 0; G.beamN = 0; G.storyAllT = 0;
   if (carry) { // walking up from the floor below keeps score, ammo, buffs and most of your health
     G.hp = carry.hp == null ? G.maxHp : Math.min(G.maxHp, carry.hp + G.maxHp * 0.25);
     if (Array.isArray(carry.ammoW) && carry.ammoW.length === WEAPONS.length) G.ammoW = carry.ammoW.map((a, i) => Math.min(a | 0, magOf(WEAPONS[i])));
@@ -252,13 +301,16 @@ function buildLevel(L, forMenu, floor, carry, over) {
     if (save.bonus.shield) { G.shield = 25; delete save.bonus.shield; G.bonusMsg = (G.bonusMsg ? G.bonusMsg + ' ' : 'جایزهٔ گردونه: ') + 'سپر آغازین فعال شد!'; }
   }
   koStars.visible = false;
-  $('lvName').textContent = cfg.arena ? 'میدان بقا' : 'مرحله ' + fa(L); $('lvTheme').textContent = floorLabel(); $('boss').classList.add('hidden');
+  $('lvName').textContent = cfg.arena ? 'میدان بقا' : cfg.timed ? 'زمان‌دار' : cfg.story ? 'داستان • مرحلهٔ ' + fa(cfg.story) : 'مرحله ' + fa(L); $('lvTheme').textContent = floorLabel(); $('boss').classList.add('hidden');
+  $('timer').classList.toggle('hidden', !cfg.timed); $('timer').classList.remove('low');
   renderMisHud();
   if (World.paper) $('paperBody').innerHTML = paperHTML(cfg);
   hudCache = {};
   if (!forMenu) {
     G.state = 'intro'; G.introT = 0; G.cine = introCam; G.cineW = 1; show(null);
     if (cfg.arena) banner('میدان بقا', 'موج‌های بی‌پایان • بهترین رکورد: ' + fa(save.arenaBest) + ' موج');
+    else if (cfg.timed) banner('زمان‌دار', 'سه دقیقه • هر چند موجود که می‌توانی! • رکورد: ' + fa(save.timedBest));
+    else if (cfg.story) banner(storyWorld(cfg.story).name, 'مرحلهٔ ' + fa(cfg.story) + ' از ' + fa(STORY_N) + (cfg.boss ? ' • غول بزرگ!' : ' • کلید را پیدا کن'));
     else if (G.floor > 0) {
       banner('طبقهٔ ' + fa(G.floor + 1) + ' از ' + fa(G.floors), cfg.name + (cfg.boss ? ' • طبقهٔ رئیس' : ''));
       G.arrive = { t: 0 }; hero.pos.copy(World.arrival.from);
@@ -267,19 +319,21 @@ function buildLevel(L, forMenu, floor, carry, over) {
   }
 }
 function mountGun() { hero.gunMount.add(gunMesh); gunMesh.position.set(0, 0, 0); gunMesh.quaternion.identity(); hero.hasGun = true; buildSkills(); }
-function applyWeapon() { const w = WEAPONS[G.wi]; setWeaponLook(gunMesh, gunParts, w); G.mag = magOf(w); hudCache.skills = null; }
+function applyWeapon() { const w = WEAPONS[G.wi]; setWeaponLook(gunMesh, gunParts, w, skinOf(w)); G.mag = magOf(w); hudCache.skills = null; if (!w.scope) G.scopeHold = false; }
 function applyOutfit() { const o = OUTFITS.find(x => x.id === save.outfit) || OUTFITS[0]; hero.mat.jacket.color.set(o.jacket); hero.mat.jacketD.color.set(o.jacketD); hero.mat.pants.color.set(o.pants); }
 function switchWeapon(i) {
   if (!playing() || i === G.wi || !WEAPONS[i] || !weaponOpen(i)) return;
   G.ammoW[G.wi] = G.ammo; G.wi = save.wpn = i; G.ammo = G.ammoW[i]; G.reloadT = 0; G.fireCd = 0.22; applyWeapon(); hero.recoil = 0.6;
-  Sound.swap(); weaponPop(WEAPONS[i].name); buzz(10);
+  Sound.swap(); weaponPop(WEAPONS[i].name + (WEAPONS[i].scope ? (isTouch ? ' • دکمهٔ شلیک را نگه دار تا نشانه بگیری' : ' • کلیک راست: دوربین') : '')); buzz(10);
 }
 function cycleWeapon(d) { for (let k = 1; k < WEAPONS.length; k++) { const i = (G.wi + d * k + WEAPONS.length * 4) % WEAPONS.length; if (weaponOpen(i)) { switchWeapon(i); return; } } }
+// the skill bar shows only the guns you have; number keys follow that order
+const openList = () => WEAPONS.map((w, i) => i).filter(weaponOpen);
 function buildSkills() {
-  const el = $('skills');
-  el.innerHTML = WEAPONS.map((w, i) => `<button class="slot" data-w="${i}" style="--c:${w.glow}" aria-label="${w.name}"><kbd>${fa(i + 1)}</kbd><i></i>${w.short}</button>`).join('') +
-    '<div class="slot dash"><kbd>Q</kbd><i></i>جاخالی<b class="cd"></b></div><div class="slot sup"><kbd>F</kbd><i></i>ویژه<b class="fill"></b></div>';
-  hudCache.skills = null;
+  const el = $('skills'), L = openList();
+  el.innerHTML = L.map((i, n) => { const w = WEAPONS[i]; return `<button class="slot" data-w="${i}" style="--c:${w.glow}" aria-label="${w.name}"><kbd>${n < 9 ? fa(n + 1) : n === 9 ? fa(0) : ''}</kbd><i></i>${w.short}</button>`; }).join('') +
+    '<div class="slot dash"><kbd>Q</kbd><i></i>جاخالی<b class="cd"></b></div><div class="slot jmp"><kbd>Space</kbd><i></i>پرش<b class="cd"></b></div><div class="slot shk"><kbd>C</kbd><i></i>ضربه<b class="cd"></b></div><div class="slot sup"><kbd>F</kbd><i></i>ویژه<b class="fill"></b></div>';
+  hudCache.skills = null; hudCache.cd = hudCache.hj = hudCache.sk = null; G.skillKey = L.join(',');
 }
 $('skills').addEventListener('click', e => { const b = e.target.closest('[data-w]'); if (b) switchWeapon(+b.dataset.w); });
 function startLevel(L, floor, carry) {
@@ -288,8 +342,18 @@ function startLevel(L, floor, carry) {
   setTimeout(() => { buildLevel(L, false, floor, carry); fade(0); }, 40);
 }
 // continue a many-floored level from the last floor you reached
+// v6 modes: story stages and the three-minute timed run
+function startStory(s) {
+  s = clamp(s | 0, 1, STORY_N); G.mode = 'story'; Sound.init(); G.state = 'loading'; show('loading'); lock();
+  $('loadTxt').textContent = 'در حال ساختن ' + storyWorld(s).name + '، مرحلهٔ ' + fa(s) + '…';
+  setTimeout(() => { const c = storyConfig(s); buildLevel(c.L, false, 0, null, c); fade(0); }, 40);
+}
+function startTimed() {
+  G.mode = 'timed'; Sound.init(); G.state = 'loading'; show('loading'); lock(); $('loadTxt').textContent = 'در حال آماده کردن حالت زمان‌دار…';
+  setTimeout(() => { const Lb = clamp(save.max, 4, MAX_LEVEL); buildLevel(Lb, false, 0, null, timedConfig(Lb)); fade(0); }, 40);
+}
 function resumeOrStart(L) { const c = save.ckpt; if (c && c.L === L && c.f > 0 && c.c) startLevel(L, c.f, c.c); else startLevel(L); }
-function retryFloor() { if (G.mode === 'arena') { startArena(); return; } if (G.floor > 0 && G.floorStart) startLevel(G.L, G.floor, Object.assign({}, G.floorStart, { hp: null })); else startLevel(G.L); }
+function retryFloor() { if (G.mode === 'arena') { startArena(); return; } if (G.mode === 'timed') { startTimed(); return; } if (G.mode === 'story') { startStory(G.cfg.story); return; } if (G.floor > 0 && G.floorStart) startLevel(G.L, G.floor, Object.assign({}, G.floorStart, { hp: null })); else startLevel(G.L); }
 function climbStairs() {
   const ex = World.exit; G.state = 'climb'; G.firing = false; G.climb = { t: 0 }; G.cine = climbCam; Sound.stairs(); buzz(30);
   hero.yaw = Math.atan2(ex.side[0], ex.side[1]); toast('به طبقهٔ ' + fa(G.floor + 2) + ' می‌روی…', 2);
@@ -351,12 +415,12 @@ const _pos = new V3(), _look = new V3();
 function updateCamera(dt) {
   const cy = G.camYaw, cp = G.camPitch;
   const dir = new V3(Math.sin(cy) * Math.cos(cp), Math.sin(cp), Math.cos(cy) * Math.cos(cp)), right = new V3(-Math.cos(cy), 0, Math.sin(cy));
-  const pivot = new V3(hero.pos.x, 1.62, hero.pos.z);
-  let sh = 0.5; for (let t = 0.1; t <= 0.5; t += 0.05) if (blocked(pivot.clone().addScaledVector(right, t), 0.2)) { sh = Math.max(0, t - 0.15); break; }
+  const z = G.zoom, pivot = new V3(hero.pos.x, 1.62 - 0.07 * z + Math.max(0, hero.pos.y) * 0.85, hero.pos.z);
+  let sh = 0.5 - 0.3 * z; for (let t = 0.1; t <= 0.5; t += 0.05) if (blocked(pivot.clone().addScaledVector(right, t), 0.2)) { sh = Math.max(0, t - 0.15); break; }
   const shoulder = pivot.clone().addScaledVector(right, sh);
-  const want = isTouch ? 3.4 : 3.1; let d = want;
+  const want = lerp(isTouch ? 3.4 : 3.1, 0.12, z); let d = want;
   for (let t = 0.2; t <= want; t += 0.08) { const p = shoulder.clone().addScaledVector(dir, -t); if (blocked(p, 0.24) || (!G.cfg.theme.sky && p.y > WALL_H - 0.25) || p.y < 0.25) { d = Math.max(0.3, t - 0.12); break; } }
-  G.camDist = d < G.camDist ? d : damp(G.camDist, d, 5, dt);
+  G.camDist = d < G.camDist || z > 0.05 ? (z > 0.05 ? damp(G.camDist, d, 14, dt) : d) : damp(G.camDist, d, 5, dt);
   _pos.copy(shoulder).addScaledVector(dir, -G.camDist); _look.copy(_pos).add(dir);
   G.cineW = damp(G.cineW, G.cine ? 1 : 0, G.cine ? 3.2 : 2.6, dt);
   if (G.cine) G.cineLast = G.cine();
@@ -373,7 +437,7 @@ function menuCamera() {
 }
 
 // ------------------------------------------------------------------ input
-function look(dx, dy, k) { const s = 0.0024 * save.sens * (k || 1); G.camYaw -= dx * s; G.camPitch = clamp(G.camPitch - dy * s, -0.95, 0.7); }
+function look(dx, dy, k) { const s = 0.0024 * save.sens * (k || 1) * (1 - 0.68 * G.zoom); G.camYaw -= dx * s; G.camPitch = clamp(G.camPitch - dy * s, -0.95, 0.7); }
 addEventListener('keydown', e => {
   keys[e.code] = true;
   if (G.state === 'cam') { if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab'].includes(e.code)) e.preventDefault(); cams.key(e, true); return; }
@@ -383,19 +447,21 @@ addEventListener('keydown', e => {
   if (e.code === 'KeyF') useSuper();
   if (e.code === 'KeyR') startReload();
   if (e.code === 'KeyQ') dash();
-  const dg = /^(Digit|Numpad)([1-6])$/.exec(e.code); if (dg) switchWeapon(+dg[2] - 1);
-  if (e.code === 'Space' && playing()) G.firing = true;
+  if (e.code === 'KeyC') shockwave();
+  if (e.code === 'Space' && !e.repeat) jump();
+  const dg = /^(Digit|Numpad)([0-9])$/.exec(e.code); if (dg) { const n = dg[2] === '0' ? 9 : +dg[2] - 1, L = openList(); if (L[n] !== undefined) switchWeapon(L[n]); }
   if ((e.code === 'Escape' || e.code === 'KeyP') && playing()) pause();
   else if (e.code === 'KeyP' && G.state === 'pause') resume();
 });
-addEventListener('keyup', e => { keys[e.code] = false; cams.key(e, false); if (e.code === 'Space') G.firing = false; });
+addEventListener('keyup', e => { keys[e.code] = false; cams.key(e, false); });
 let wasLocked = false, dragBtn = -1;
 canvas.addEventListener('mousedown', e => {
   Sound.init(); if (!playing() || isTouch) return;
   if (!document.pointerLockElement) lock();
   dragBtn = e.button; if (e.button === 0) G.firing = true;
+  if (e.button === 2 && WEAPONS[G.wi].scope && hero.hasGun) { G.scopeHold = true; Sound.scope(true); }
 });
-addEventListener('mouseup', e => { if (e.button === 0) G.firing = false; dragBtn = -1; });
+addEventListener('mouseup', e => { if (e.button === 0) G.firing = false; if (e.button === 2 && G.scopeHold) { G.scopeHold = false; Sound.scope(false); } dragBtn = -1; });
 addEventListener('mousemove', e => { if (!playing() && G.state !== 'intro') return; if (document.pointerLockElement === canvas) look(e.movementX, e.movementY); else if (dragBtn >= 0) look(e.movementX, e.movementY, 1.2); });
 canvas.addEventListener('contextmenu', e => e.preventDefault());
 addEventListener('wheel', e => { if (G.state === 'cam') { cams.wheel(e); return; } if (!playing() || performance.now() < G.wheelT) return; G.wheelT = performance.now() + 140; cycleWeapon(e.deltaY > 0 ? 1 : -1); }, { passive: true });
@@ -403,7 +469,7 @@ document.addEventListener('pointerlockchange', () => { const l = document.pointe
 let lockWarned = false;
 document.addEventListener('pointerlockerror', () => { if (!lockWarned && playing()) { lockWarned = true; toast('برای چرخاندن دوربین، موس را با دکمهٔ راست نگه دار و بکش.', 5); } });
 document.addEventListener('visibilitychange', () => { if (document.hidden && playing()) pause(); });
-addEventListener('blur', () => { for (const k in keys) keys[k] = false; G.firing = false; });
+addEventListener('blur', () => { for (const k in keys) keys[k] = false; G.firing = false; G.scopeHold = false; });
 
 // touch: left = joystick, right = look, buttons
 const joy = { id: null, ox: 0, oy: 0, x: 0, y: 0 }, looks = new Map();
@@ -423,10 +489,15 @@ addEventListener('touchmove', e => {
   }
   if (e.cancelable) e.preventDefault();
 }, { passive: false });
-const endTouch = e => { for (const t of e.changedTouches) { if (t.identifier === joy.id) { joy.id = null; joy.x = joy.y = 0; joyEl.style.display = 'none'; $('joyHint').style.opacity = 1; } if (looks.has(t.identifier)) { looks.delete(t.identifier); if (t.identifier === fireTouch) { fireTouch = null; G.firing = false; $('fireBtn').classList.remove('on'); } } } };
+const endTouch = e => { for (const t of e.changedTouches) { if (t.identifier === joy.id) { joy.id = null; joy.x = joy.y = 0; joyEl.style.display = 'none'; $('joyHint').style.opacity = 1; } if (looks.has(t.identifier)) { looks.delete(t.identifier); if (t.identifier === fireTouch) { fireTouch = null; G.firing = false; $('fireBtn').classList.remove('on');
+  if (G.touchScope) { G.touchScope = false; G.scopeHold = false; G.fireOnce = true; Sound.scope(false); } } } } };
 addEventListener('touchend', endTouch); addEventListener('touchcancel', endTouch);
 let fireTouch = null;
-$('fireBtn').addEventListener('touchstart', e => { e.preventDefault(); Sound.init(); const t = e.changedTouches[0]; fireTouch = t.identifier; looks.set(t.identifier, { x: t.clientX, y: t.clientY }); G.firing = true; $('fireBtn').classList.add('on'); }, { passive: false });
+$('fireBtn').addEventListener('touchstart', e => { e.preventDefault(); Sound.init(); const t = e.changedTouches[0]; fireTouch = t.identifier; looks.set(t.identifier, { x: t.clientX, y: t.clientY }); $('fireBtn').classList.add('on');
+  // the scoped rifle: hold the button to look through the scope (and aim by dragging), let go to fire
+  if (hero.hasGun && WEAPONS[G.wi].scope && playing()) { G.touchScope = true; G.scopeHold = true; Sound.scope(true); } else G.firing = true; }, { passive: false });
+$('jumpBtn').addEventListener('touchstart', e => { e.preventDefault(); Sound.init(); jump(); }, { passive: false });
+$('shockBtn').addEventListener('touchstart', e => { e.preventDefault(); Sound.init(); shockwave(); }, { passive: false });
 $('reloadBtn').addEventListener('touchstart', e => { e.preventDefault(); startReload(); }, { passive: false });
 $('runBtn').addEventListener('touchstart', e => { e.preventDefault(); G.run = !G.run; $('runBtn').classList.toggle('on', G.run); }, { passive: false });
 $('dashBtn').addEventListener('touchstart', e => { e.preventDefault(); dash(); }, { passive: false });
@@ -488,11 +559,11 @@ function closeRead() {
 }
 
 // ------------------------------------------------------------------ combat
-function startReload() { if (!hero.hasGun || G.reloadT > 0 || G.ammo === G.mag || !playing()) return; G.reloadT = WEAPONS[G.wi].reload * (1 - 0.08 * up('mag')); Sound.reload(); }
+function startReload() { if (!hero.hasGun || G.reloadT > 0 || G.ammo === G.mag || !playing()) return; const w = WEAPONS[G.wi]; G.reloadT = w.reload * (1 - 0.08 * up('mag')) * (1 - 0.1 * wl(w, 'l')); Sound.reload(); }
 const _dir = new V3();
 function aimInfo() {
   const o = camera.position, dir = camera.getWorldDirection(_dir).clone();
-  const t0 = Math.max(0.5, dir.dot(new V3(hero.pos.x, 1.2, hero.pos.z).sub(o)));
+  const t0 = Math.max(0.5, dir.dot(new V3(hero.pos.x, 1.2 + hero.pos.y, hero.pos.z).sub(o)));
   let tHit = 90; for (let t = t0; t < 90; t += 0.2) { const p = o.clone().addScaledVector(dir, t); if (p.y < 0 || (!G.cfg.theme.sky && p.y > WALL_H) || World.wallAt(p.x, p.z)) { tHit = t; break; } }
   let best = null, bt = tHit, assist = null, ba = isTouch ? 0.12 : 0.06;
   for (const c of Herd.list) {
@@ -501,29 +572,36 @@ function aimInfo() {
     if (d2 < rad * rad) { const th = tc - Math.sqrt(rad * rad - d2); if (th < bt) { bt = th; best = c; } }
     else { const ang = Math.atan2(Math.sqrt(d2) - rad, tc); if (ang < ba && World.los(ctr, hero.pos)) { ba = ang; assist = { c, ctr }; } }
   }
-  if (best) return { point: o.clone().addScaledVector(dir, bt), target: best };
-  if (assist) return { point: assist.ctr, target: assist.c, assisted: true };
-  return { point: o.clone().addScaledVector(dir, tHit), target: null };
+  G.aimDist = tHit;
+  if (best) return { point: o.clone().addScaledVector(dir, bt), target: best, t0, tHit, dir, o };
+  if (assist) return { point: assist.ctr, target: assist.c, assisted: true, t0, tHit, dir, o };
+  return { point: o.clone().addScaledVector(dir, tHit), target: null, t0, tHit, dir, o };
 }
 function fire() {
   if (!hero.hasGun) { if (G.hintT <= 0) { toast(World.crate ? 'اول تفنگ را از روی جعبهٔ چوبی بردار.' : 'تفنگی در دست نداری.'); G.hintT = 3; } return; }
   if (G.reloadT > 0 || G.fireCd > 0) return;
   if (G.ammo <= 0) { Sound.empty(); startReload(); return; }
   const w = WEAPONS[G.wi];
-  G.fireCd = w.cd / (1 + 0.1 * up('rate')); G.ammo--; hero.recoil = w.recoil; G.aimHold = 0.8;
+  G.fireCd = w.cd / (1 + 0.1 * up('rate')) / (1 + 0.1 * wl(w, 'r')); G.ammo--; hero.recoil = w.recoil; G.aimHold = 0.8;
   const m = gunMesh.localToWorld(gunMesh.userData.muzzle.clone()), aim = aimInfo(), d0 = aim.point.clone().sub(m), dist = d0.length(); d0.normalize();
-  const pw = G.power > 0, dmg = w.dmg * G.cfg.gunMul * (1 + 0.12 * up('dmg')) * (pw ? 2 : 1);
+  const pw = G.power > 0, dmg = w.dmg * G.cfg.gunMul * (1 + 0.12 * up('dmg')) * (1 + 0.15 * wl(w, 'd')) * (pw ? 2 : 1);
   let pellets = w.pellets, fan = [0];
-  if (G.triple > 0) { if (w.id === 'spread') pellets += 5; else if (!w.hitscan) fan = [0, -0.075, 0.075]; }
-  if (w.hitscan) { chainZap(w, m, aim, dmg, pw); pellets = 0; }
+  if (G.triple > 0) { if (w.id === 'spread' || w.id === 'bshot') pellets += w.id === 'bshot' ? 3 : 5; else if (!w.hitscan) fan = [0, -0.075, 0.075]; }
+  if (w.hitscan) { if (w.beam) beamShot(w, m, aim, dmg, pw); else if (w.pierce) snipe(w, m, aim, dmg, pw); else chainZap(w, m, aim, dmg, pw); pellets = 0; }
   for (const a of fan) for (let k = 0; k < pellets; k++) {
     const d = d0.clone(); if (a) d.applyAxisAngle(UP, a);
-    if (w.spread) d.add(new V3(Math.random() * 2 - 1, (Math.random() * 2 - 1) * 0.6, Math.random() * 2 - 1).multiplyScalar(w.spread)).normalize();
+    if (w.spread && G.zoom < 0.5) d.add(new V3(Math.random() * 2 - 1, (Math.random() * 2 - 1) * 0.6, Math.random() * 2 - 1).multiplyScalar(w.spread)).normalize();
     spawnBolt(w, m, d, a ? dmg * 0.6 : dmg, pw, dist);
   }
-  muzzle.position.copy(m); muzzle.intensity = w.id === 'laser' ? 1.6 : 3; muzzle.color.set(pw ? '#ffc04a' : w.glow);
-  sparkles.emit(m.x, m.y, m.z, d0.x * 2, d0.y * 2 + 0.5, d0.z * 2, pw ? '#ffd36b' : w.col, w.id === 'spread' ? 0.6 : 0.35, 0.12, 0);
-  Sound[w.snd](); G.camPitch = Math.min(0.7, G.camPitch + w.kick); if (w.id === 'spread') { G.shake = Math.max(G.shake, 0.06); buzz(12); }
+  muzzle.position.copy(m); muzzle.intensity = w.id === 'laser' || w.beam || w.id === 'water' ? 1.6 : 3; muzzle.color.set(pw ? '#ffc04a' : w.glow);
+  if (!w.beam) mflash.show(m, pw ? '#ffd36b' : w.glow, w.id === 'sniper' ? 0.95 : w.id === 'water' ? 0.22 : w.id === 'laser' ? 0.3 : 0.5);
+  sparkles.emit(m.x, m.y, m.z, d0.x * 2, d0.y * 2 + 0.5, d0.z * 2, pw ? '#ffd36b' : w.col, w.id === 'spread' || w.id === 'bshot' ? 0.6 : 0.35, 0.12, 0);
+  if (w.casing || w.id === 'blaster' || w.id === 'spread' || w.id === 'laser') { // little brass shells hop out of the side of the gun
+    const cy = G.camYaw, rx = -Math.cos(cy), rz = Math.sin(cy), p = gunMesh.localToWorld(new V3(0, 0.12, 0.05));
+    casings.eject(p, new V3(rx * (1.6 + Math.random()) - Math.sin(cy) * 0.6, 2.2 + Math.random() * 1.2, rz * (1.6 + Math.random()) - Math.cos(cy) * 0.6), w.id === 'laser' ? '#9fe86a' : '#e8c060');
+  }
+  if (!w.beam || ++G.beamN % 3 === 0) Sound[w.snd](); G.camPitch = Math.min(0.7, G.camPitch + w.kick * (1 - 0.6 * G.zoom));
+  if (w.id === 'spread' || w.id === 'bshot') { G.shake = Math.max(G.shake, 0.06); buzz(12); } else if (w.id === 'sniper') { G.shake = Math.max(G.shake, 0.12); buzz(25); G.fovKick = Math.max(G.fovKick, 0.25); }
   if (G.ammo === 0) setTimeout(startReload, 220);
 }
 function spawnBolt(w, from, d, dmg, pw, dist, drone) {
@@ -531,7 +609,29 @@ function spawnBolt(w, from, d, dmg, pw, dist, drone) {
   b.position.copy(from); if (w.boomer) d.y *= 0.3; b.lookAt(from.clone().add(d)); scene.add(b);
   const vel = d.clone().multiplyScalar(w.speed); if (w.grav) vel.y += 0.5 * w.grav * Math.min(dist, 30) / w.speed;
   bolts.push({ m: b, vel, life: w.life, dmg, grav: w.grav || 0, splash: w.splash || 0, knock: w.knock, col: pw ? '#ffd36b' : w.col, drone: !!drone, wid: w.id,
-    boomer: !!w.boomer, out: w.boomer ? w.range / w.speed : 0, age: 0, ret: false, hits: w.boomer ? new Set() : null, speed: w.speed, meteor: w.id === 'meteor' });
+    boomer: !!w.boomer, out: w.boomer ? w.range / w.speed : 0, age: 0, ret: false, hits: w.boomer ? new Set() : null, speed: w.speed, meteor: w.id === 'meteor',
+    wet: !!w.wet, chill: w.chill || 0, lob: !!w.lob, bounces: w.lob ? 2 : 0, confetti: !!w.confetti, mini: !!w.bubbles });
+}
+// the laser gun: a steady beam for as long as you hold the trigger
+function beamShot(w, m, aim, dmg, pw) {
+  const col = pw ? '#ffc04a' : w.glow; tracers.ray(m, aim.point, col);
+  if (aim.target && aim.target.hp > 0) { _bd.copy(aim.point).sub(m).normalize(); hitCreature(aim.target, aim.point.clone(), { dmg, col: w.col, knock: w.knock, wid: w.id, quiet: true }); }
+  if (Math.random() < 0.5) sparkles.emit(aim.point.x, aim.point.y, aim.point.z, (Math.random() - 0.5) * 2, 1 + Math.random(), (Math.random() - 0.5) * 2, w.col, 0.18, 0.25, -3);
+}
+// the scoped rifle: an instant shot that passes through several creatures in a row
+function snipe(w, m, aim, dmg, pw) {
+  const o = aim.o, dir = aim.dir, hits = [], scoped = G.zoom > 0.6;
+  for (const c of Herd.list) {
+    if (c.hp <= 0 || !c.root.visible) continue; const ctr = new V3(c.pos.x, c.y + c.h * 0.5, c.pos.z), rad = Math.max(c.r, c.h * 0.5) * 1.05;
+    const oc = ctr.clone().sub(o), tc = oc.dot(dir); if (tc < aim.t0 || tc > aim.tHit + rad) continue; const d2 = oc.lengthSq() - tc * tc;
+    if (d2 < rad * rad) hits.push({ c, t: tc - Math.sqrt(rad * rad - d2) });
+  }
+  if (!hits.length && aim.assisted && aim.target) hits.push({ c: aim.target, t: aim.point.distanceTo(o) });
+  hits.sort((a, b) => a.t - b.t);
+  let d = dmg * (scoped ? 1.25 : 1), n = 0, end = aim.tHit;
+  for (const h of hits) { if (n >= w.pierce) break; const p = o.clone().addScaledVector(dir, h.t); _bd.copy(dir); hitCreature(h.c, p, { dmg: d, col: w.col, knock: w.knock, wid: w.id, crit: scoped ? 0.25 : 0 }); d *= 0.8; n++; if (n >= w.pierce) end = h.t; }
+  const endP = hits.length && aim.assisted && !hits[0].t ? aim.point : o.clone().addScaledVector(dir, end);
+  tracers.line(m, endP, pw ? '#ffc04a' : w.glow, 0.05, 0.35); sparkles.burst(endP, w.col, 10, 3, 0.18, 0.3);
 }
 // chain lightning: an instant bolt to the creature you aim at, then on to its nearest neighbours
 function chainZap(w, m, aim, dmg, pw) {
@@ -581,40 +681,51 @@ function updateBolts(dt) {
       if (_q.distanceToSquared(_ctr) < rad * rad) { hit = c; hp = _q.clone(); break; }
     }
     let wall = null; if (!hit) for (let t = 0; t <= step; t += 0.25) { _q.copy(_from).addScaledVector(_bd, t); if (_q.y < 0 || (!G.cfg.theme.sky && _q.y > WALL_H) || World.wallAt(_q.x, _q.z)) { wall = _q.clone(); break; } }
+    if (!hit && wall && b.lob && b.bounces > 0 && b.life > 0) { // the confetti grenade hops off floors and walls before it pops
+      b.bounces--; if (wall.y < 0.05) { b.vel.y = Math.abs(b.vel.y) * 0.45; b.vel.x *= 0.72; b.vel.z *= 0.72; b.m.position.set(wall.x, 0.08, wall.z); }
+      else { const wx = World.wallAt(wall.x, _from.z), wz = World.wallAt(_from.x, wall.z); if (wx || !wz) b.vel.x *= -0.6; if (wz) b.vel.z *= -0.6; b.m.position.copy(_from); }
+      Sound.land(0.3); sparkles.burst(b.m.position, '#ffffff', 5, 2, 0.12, 0.25); bolts[k++] = b; continue;
+    }
+    if (b.lob) b.m.rotation.x += dt * 9;
     if (hit) { if (b.splash) explode(hp, b); else hitCreature(hit, hp, b); }
     else if (wall) { if (b.splash) explode(wall.addScaledVector(_bd, -0.3), b); else sparkles.burst(wall, b.col, 6, 2.5, 0.16, 0.3); }
     else if (b.life <= 0 && b.splash) explode(_from.clone(), b);
     if (hit || wall || b.life <= 0) scene.remove(b.m);
-    else { b.m.position.copy(_to); if (b.grav) b.m.lookAt(_to.clone().add(_bd)); bolts[k++] = b; }
+    else { b.m.position.copy(_to); if (b.grav && !b.lob) b.m.lookAt(_to.clone().add(_bd)); bolts[k++] = b; }
   }
   bolts.length = k;
 }
 function flashCross() { $('cross').classList.add('hit'); setTimeout(() => $('cross').classList.remove('hit'), 120); }
 function hitCreature(c, p, b) {
-  const crit = !b.drone && Math.random() < 0.1 + 0.05 * up('crit'), dmg = b.dmg * (crit ? 2 : 1);
-  sparkles.burst(p, crit ? '#ffe36b' : b.col, crit ? 18 : 9, crit ? 5 : 4, 0.2, 0.35);
+  const crit = !b.drone && Math.random() < 0.1 + 0.05 * up('crit') + (b.crit || 0), dmg = b.dmg * (crit ? 2 : 1);
+  if (!b.quiet || Math.random() < 0.3) sparkles.burst(p, crit ? '#ffe36b' : b.col, crit ? 18 : b.quiet ? 4 : 9, crit ? 5 : 4, 0.2, 0.35);
   G.lastW = b.drone ? 'drone' : b.wid || 'blaster'; if (crit) { G.ms.crits++; checkMissions(); }
+  if (b.wet) c.wet = 3.5;   // soaked creatures slow down
   const maxHp = c.maxHp, done = Herd.damage(c, dmg, ctx, _bd.clone().multiplyScalar(b.knock || 1)) || dmg;
+  if (b.chill && c.hp > 0 && Herd.chillHit(c, b.chill)) { Sound.freezeHit(); nums.add(new V3(c.pos.x, c.y + c.h + 0.3, c.pos.z), 'یخ زد!', 'block'); sparkles.burst(p, '#bfefff', 22, 4, 0.22, 0.6); }
   if (!b.drone) addSuper(Math.min(6, 14 * done / maxHp) + (c.boss ? 0.35 : 0));
-  nums.add(p, fa(Math.max(1, Math.round(done))) + (crit ? '!' : ''), crit ? 'crit' : b.drone ? 'drone' : c.frozen > 0 ? 'block' : '');
-  if (crit) { Sound.crit(); G.shake = Math.max(G.shake, 0.05); } else Sound.hit();
+  if (b.quiet && !crit) { G.beamAcc += done; if (++G.beamN % 5 === 0 || c.hp <= 0) { nums.add(p, fa(Math.max(1, Math.round(G.beamAcc))), ''); G.beamAcc = 0; Sound.hit(); } }
+  else { nums.add(p, fa(Math.max(1, Math.round(done))) + (crit ? '!' : ''), crit ? 'crit' : b.drone ? 'drone' : c.frozen > 0 ? 'block' : ''); if (crit) { Sound.crit(); G.shake = Math.max(G.shake, 0.05); } else if (b.wet) Sound.splat(); else Sound.hit(); }
   flashCross();
 }
 function explode(p, b) {
-  const R0 = b.splash; let any = false;
-  sparkles.burst(p, b.col, 46, 7, 0.36, 0.85); sparkles.burst(p, '#ffffff', 16, 5, 0.25, 0.5);
-  const ring = new THREE.Mesh(boomGeo, new THREE.MeshBasicMaterial({ color: b.col, transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
-  ring.position.set(p.x, Math.max(0.05, p.y * 0.3), p.z); scene.add(ring); booms.push({ m: ring, t: 0, r: R0 });
+  const R0 = b.splash, mini = b.mini; let any = false;
+  if (mini) { sparkles.burst(p, b.col, 10, 3, 0.22, 0.4); sparkles.burst(p, '#ffffff', 5, 2, 0.16, 0.3); }
+  else { sparkles.burst(p, b.col, 46, 7, 0.36, 0.85); sparkles.burst(p, '#ffffff', 16, 5, 0.25, 0.5); }
+  if (b.confetti) { confetti.burst(p, save.quality === 'high' ? 140 : 80, 7); puffs.puff(p, '#ffffff', 1.4); }
+  const ring = new THREE.Mesh(boomGeo, new THREE.MeshBasicMaterial({ color: b.confetti ? '#ff7ad8' : b.col, transparent: true, opacity: mini ? 0.5 : 0.8, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+  ring.position.set(p.x, Math.max(0.05, p.y * 0.3), p.z); scene.add(ring); booms.push({ m: ring, t: 0, r: R0, dur: mini ? 0.3 : 0.45 });
   G.lastW = b.wid || 'bubble';
-  for (const c of Herd.list) {
+  for (const c of Herd.list.slice()) {
     if (c.hp <= 0) continue; const ctr = new V3(c.pos.x, c.y + c.h * 0.5, c.pos.z), d = ctr.distanceTo(p); if (d > R0 + c.r) continue;
     const dmg = b.dmg * (1 - 0.6 * clamp(d / R0, 0, 1)), push = ctr.clone().sub(p).setY(0); push.normalize().multiplyScalar(b.knock);
     const maxHp = c.maxHp, done = Herd.damage(c, dmg, ctx, push) || dmg; nums.add(ctr, fa(Math.round(done)), 'splash'); any = true;
     if (!b.meteor) addSuper(Math.min(6, 14 * done / maxHp));
   }
   if (any) flashCross();
+  if (mini) { if (G.clinkT <= 0) { Sound.pop(); G.clinkT = 0.05; } return; }
   muzzle.position.copy(p); muzzle.intensity = 6; muzzle.color.set(b.col);
-  Sound.boom(); G.shake = Math.max(G.shake, 0.3 * clamp(1 - hero.pos.distanceTo(p) / 14, 0, 1)); buzz(45);
+  if (b.confetti) Sound.confetti(); else Sound.boom(); G.shake = Math.max(G.shake, 0.3 * clamp(1 - hero.pos.distanceTo(p) / 14, 0, 1)); buzz(45);
 }
 function updateBooms(dt) {
   let k = 0;
@@ -622,13 +733,21 @@ function updateBooms(dt) {
   booms.length = k;
 }
 const ctx = {
-  player: hero.pos, flow: null, cfg: null, camera, sparkles, playerAlive: true,
+  player: hero.pos, flow: null, cfg: null, camera, sparkles, playerAlive: true, playerY: 0,
+  // a creature noticed you: a little "!" and a call from where it is; ambushers that pounce say it louder
+  alert(c, pounce) {
+    if (pounce) nums.add(new V3(c.pos.x, c.y + c.h + 0.35, c.pos.z), '!', 'crit');
+    if (G.alertT > 0 && !pounce) return; G.alertT = 1.2; const q = panOf(c.pos); Sound.at(q.pan, clamp(1.1 - q.d / 30, 0.15, pounce ? 1 : 0.7), () => Sound.call(c.type));
+  },
+  // the invisible chameleon shows up in the flashlight: near by default, anywhere in the beam with the strong flashlight
+  lit(c) { const d = Math.hypot(c.pos.x - hero.pos.x, c.pos.z - hero.pos.z); return (G.lamp > 0 || d < 7.5 + 2 * up('lamp')) && flashlight.lights(_lp.set(c.pos.x, c.y + c.h * 0.5, c.pos.z)); },
+  puff(p, col, size) { puffs.puff(p, col, size); },
   hurt(dmg, from) {
     if (G.inv > 0 || !['play', 'auto', 'cam'].includes(G.state)) return;
     if (G.state === 'cam') { cams.exit(); toast('یک موجود به تو رسید و از پشت کامپیوتر بلند شدی!', 3); }
     if (G.shield > 0) { G.inv = 0.4; Sound.block(); sparkles.burst(new V3(hero.pos.x, 1.0, hero.pos.z), '#8fd8ff', 16, 4, 0.22, 0.5); nums.add(new V3(hero.pos.x, 1.9, hero.pos.z), 'سپر', 'block'); return; }
     G.hp -= dmg; G.dmgTaken += dmg; G.inv = 0.55; hero.flinch = 1; G.shake = 0.22; Sound.hurt(); buzz(45); const h = $('hurt'); h.style.opacity = 1; setTimeout(() => h.style.opacity = 0, 180);
-    G.combo = 0; G.comboT = 0;
+    G.combo = 0; G.comboT = 0; if (G.scopeHold && !G.touchScope) { G.scopeHold = false; }
     const dx = hero.pos.x - from.x, dz = hero.pos.z - from.z, L = Math.hypot(dx, dz) || 1; hero.pos.x += dx / L * 0.35; hero.pos.z += dz / L * 0.35; World.collide(hero.pos, 0.35);
     if (G.hp <= 0) knockOut();
   },
@@ -643,14 +762,17 @@ const ctx = {
     coins.burst(at, c.boss ? 25 + Math.floor(G.L / 4) : 1 + Math.floor(c.def.score / 7) + (G.combo >= 5 ? 1 : 0) + (Math.random() < G.L / 400 ? 1 : 0), c.boss ? 1.6 : 1);
     if (!c.boss) { const r = Math.random(); if (r < 0.1) addPickup('heart', new V3(c.pos.x, 0, c.pos.z)); else if (r < 0.16) addPickup(randomPower(), new V3(c.pos.x, 0, c.pos.z)); else G.hitStop = 0.045; }
     if (c.boss) {
-      $('boss').classList.add('hidden'); G.slow = 1.5; G.flash = 1; Sound.slowmo(); buzz(220); shout('رئیس شکست خورد!');
-      addPickup(randomPower(), new V3(c.pos.x + 1, 0, c.pos.z)); sparkles.burst(at, '#ffd36b', 60, 8, 0.4, 1.4); stat('bosses');
+      $('boss').classList.add('hidden'); G.slow = 1.5; G.flash = 1; Sound.slowmo(); buzz(220); shout(c.giant ? 'غول بزرگ شکست خورد!' : 'رئیس شکست خورد!');
+      addPickup(randomPower(), new V3(c.pos.x + 1, 0, c.pos.z)); sparkles.burst(at, '#ffd36b', 60, 8, 0.4, 1.4); confetti.burst(at, 120, 6); stat('bosses');
+      if (G.mode === 'story' && !G.skey) { addPickup('skey', new V3(c.pos.x, 0, c.pos.z - 0.01)); toast('غول بزرگ کلید مرحله را انداخت! برش دار و به در خروج برو.', 4.5); }
     }
+    addXP(c.boss ? 60 : Math.max(2, Math.round(c.def.score / 4)));
     G.ms.combo = Math.max(G.ms.combo, G.combo); G.ms.wk[G.lastW] = (G.ms.wk[G.lastW] | 0) + 1;
     if (G.lastW !== 'super' && G.lastW !== 'meteor') addSuper(c.boss ? 35 : 8 + Math.min(6, G.combo)); statMax('combo', G.combo); stat('kills'); checkMissions();
-    if (Herd.alive() === 0) { if (G.mode === 'arena') waveCleared(); else openExit(); }
+    if (Herd.alive() === 0) { if (G.mode === 'arena') waveCleared(); else if (G.mode === 'level') openExit(); else if (G.mode === 'story' && !G.skey && !G.storyAllT) { G.storyAllT = 1; toast('همهٔ موجودات را شکست دادی! حالا کلید مرحله را پیدا کن.', 3.5); } }
   },
-  bossIntro(c) { shout('رئیس تاج‌دار!'); Sound.bossIntro(); G.shake = Math.max(G.shake, 0.3); buzz(120); toast('از لای حلقهٔ گلوله‌هایش رد شو و موج زمین‌لرزه‌اش را با جاخالی رد کن!', 4.5); },
+  bossIntro(c) { shout(c.giant ? 'غول بزرگ!' : 'رئیس تاج‌دار!'); Sound.bossIntro(); G.shake = Math.max(G.shake, c.giant ? 0.5 : 0.3); buzz(120);
+    toast(c.giant ? 'غول بزرگ قل می‌خورد، می‌پرد و حلقهٔ گلوله پرتاب می‌کند. وقتی به دیوار بخورد گیج می‌شود: آن وقت حسابی بزنش! موج زمین‌لرزه را با پرش رد کن.' : 'از لای حلقهٔ گلوله‌هایش رد شو و موج زمین‌لرزه‌اش را با پرش یا جاخالی رد کن!', 5); },
   bossPhase() { shout('رئیس پرانرژی شد!'); Sound.slowmo(); },
   summoned(n) { toast('رئیس ' + fa(n) + ' دوستش را صدا زد!', 2.5); },
   quake(c) { const d = Math.hypot(c.pos.x - hero.pos.x, c.pos.z - hero.pos.z); G.shake = Math.max(G.shake, 0.4 * clamp(1 - d / 18, 0, 1)); buzz(60); },
@@ -684,7 +806,7 @@ function useSuper() {
 }
 function nova() {
   const p = new V3(hero.pos.x, 1, hero.pos.z), R0 = 15, dmg = 80 * G.cfg.gunMul * (1 + 0.12 * up('dmg')); G.lastW = 'super';
-  for (const c of Herd.list) {
+  for (const c of Herd.list.slice()) {
     if (c.hp <= 0) continue; const d = Math.hypot(c.pos.x - p.x, c.pos.z - p.z); if (d > R0) continue;
     const push = new V3(c.pos.x - p.x, 0, c.pos.z - p.z).normalize().multiplyScalar(5 * (1 - d / R0) + 1);
     const done = Herd.damage(c, dmg * (1 - 0.45 * d / R0) * (c.boss ? 0.6 : 1), ctx, push); nums.add(new V3(c.pos.x, c.y + c.h, c.pos.z), fa(Math.round(done)), 'crit');
@@ -714,6 +836,62 @@ function dropMeteor(m) {
   addRing(new V3(x, 0, z), 1.6, 0.5, '#ff9ae8'); Sound.meteor();
 }
 
+// ------------------------------------------------------------------ v6 abilities: jump / high jump, shockwave
+const GRAV = 19, _lp = new V3();
+const hjCdOf = () => 6 * (1 - 0.15 * up('jump')), shockCdOf = () => 9 * (1 - 0.12 * up('shock'));
+function jump() {
+  if (!playing() || G.arrive) return;
+  if (hero.pos.y <= 0.001 && G.vy <= 0) { G.vy = 6.4; G.airMax = 0; Sound.jump(); buzz(10); sparkles.burst(new V3(hero.pos.x, 0.08, hero.pos.z), '#d8c8a8', 6, 1.6, 0.16, 0.3); return; }
+  if (!G.hj && G.hjCd <= 0) { // a second press in the air: the springy high jump
+    G.vy = 9.6 + 0.9 * up('jump'); G.hj = true; G.hjCd = hjCdOf(); Sound.hiJump(); buzz(30); G.fovKick = Math.max(G.fovKick, 0.5);
+    addRing(new V3(hero.pos.x, 0, hero.pos.z), 1.8, 0.35, '#c8ff5a', hero.pos.y + 0.05); sparkles.burst(new V3(hero.pos.x, hero.pos.y + 0.2, hero.pos.z), '#c8ff5a', 24, 4, 0.22, 0.5); return;
+  }
+  if (G.hjCd > 0 && G.hintT <= 0) { weaponPop('پرش بلند تا ' + fa(Math.ceil(G.hjCd)) + ' ثانیهٔ دیگر آماده است'); G.hintT = 1; }
+}
+function updateAir(dt) {
+  if (G.state === 'climb' || G.arrive) { G.vy = 0; G.hj = false; return; }
+  if (hero.pos.y <= 0 && G.vy <= 0) { hero.pos.y = 0; return; }
+  G.vy -= GRAV * dt; hero.pos.y += G.vy * dt;
+  const top = G.cfg.theme.sky ? 6 : WALL_H - 1.95; if (hero.pos.y > top) { hero.pos.y = top; if (G.vy > 0) G.vy = 0; }
+  G.airMax = Math.max(G.airMax, hero.pos.y);
+  if (hero.pos.y <= 0) {
+    hero.pos.y = 0; G.vy = 0; const h = G.airMax; Sound.land(Math.min(1, h / 2));
+    if (h > 0.5) sparkles.burst(new V3(hero.pos.x, 0.08, hero.pos.z), '#d8c8a8', 8 + Math.round(h * 6), 2.5, 0.2, 0.4);
+    if (G.hj && h > 1.4 && playing()) landStomp(h); G.hj = false; G.airMax = 0;
+  }
+}
+// landing from a high jump shakes the floor a little around you
+function landStomp(h) {
+  const p = new V3(hero.pos.x, 0.5, hero.pos.z), R0 = 2.6 + h * 0.4, dmg = 9 * G.cfg.gunMul * (1 + 0.12 * up('dmg')); G.lastW = 'shock';
+  for (const c of Herd.list.slice()) { if (c.hp <= 0 || c.golden) continue; const d = Math.hypot(c.pos.x - p.x, c.pos.z - p.z); if (d > R0 + c.r || c.y > 1.5) continue;
+    const push = new V3(c.pos.x - p.x, 0, c.pos.z - p.z).normalize().multiplyScalar(3.5); const done = Herd.damage(c, dmg, ctx, push); if (c.hp > 0) Herd.stun(c, 0.6); nums.add(new V3(c.pos.x, c.y + c.h, c.pos.z), fa(Math.round(done)), 'splash'); }
+  addRing(p, R0, 0.4, '#c8ff5a'); G.shake = Math.max(G.shake, 0.22); buzz(40); Sound.land(1);
+}
+// the shockwave: everything close gets pushed away, dizzy for a moment, and their soft shots vanish
+function shockwave() {
+  if (!playing() || !hero.hasGun) return;
+  if (G.shockCd > 0) { if (G.hintT <= 0) { weaponPop('ضربهٔ انفجاری تا ' + fa(Math.ceil(G.shockCd)) + ' ثانیهٔ دیگر آماده است'); G.hintT = 1; } return; }
+  G.shockCd = shockCdOf(); const p = new V3(hero.pos.x, 0.9 + hero.pos.y, hero.pos.z), R0 = 6 + 0.6 * up('shock'), dmg = 20 * G.cfg.gunMul * (1 + 0.25 * up('shock')) * (1 + 0.12 * up('dmg')); G.lastW = 'shock';
+  for (const c of Herd.list.slice()) {
+    if (c.hp <= 0) continue; const d = Math.hypot(c.pos.x - p.x, c.pos.z - p.z); if (d > R0 + c.r) continue;
+    const push = new V3(c.pos.x - p.x, 0, c.pos.z - p.z).normalize().multiplyScalar(7 * (1 - d / (R0 + 1)) + 2);
+    const done = Herd.damage(c, dmg * (1 - 0.4 * d / R0) * (c.boss ? 0.6 : 1), ctx, push); if (c.hp > 0) Herd.stun(c, 1.4); nums.add(new V3(c.pos.x, c.y + c.h, c.pos.z), fa(Math.round(done)), 'splash');
+  }
+  Herd.clearShots(p, R0 + 1);
+  addRing(new V3(p.x, 0, p.z), R0, 0.45, '#8ffcff'); addRing(new V3(p.x, 0, p.z), R0 * 0.6, 0.35, '#ffffff', 0.6 + hero.pos.y); addRing(new V3(p.x, 0, p.z), R0 * 0.85, 0.55, '#4ff0ff', 1.3 + hero.pos.y);
+  sparkles.burst(p, '#8ffcff', 70, 9, 0.3, 0.6); sparkles.burst(p, '#ffffff', 24, 6, 0.22, 0.4); puffs.puff(new V3(p.x, 0.3, p.z), '#cfefff', 2.2);
+  muzzle.position.copy(p); muzzle.intensity = 8; muzzle.color.set('#8ffcff');
+  G.shake = Math.max(G.shake, 0.3); G.fovKick = Math.max(G.fovKick, 0.7); Sound.shock(); buzz(70); hero.recoil = 1;
+}
+
+// ------------------------------------------------------------------ v6 ranks: soldier, sergeant, captain, commander, legend
+function addXP(n) {
+  const r0 = rankOf(save.xp); save.xp += n; const r1 = rankOf(save.xp); hudCache.rank = null;
+  if (r1 > r0) { const R1 = RANKS[r1], prize = 100 * r1; save.coins += prize; achQ.push({ name: 'درجهٔ ' + R1.name, coins: prize, rank: true }); if (!achBusy) nextAch();
+    shout(R1.name + '!'); G.flash = Math.max(G.flash, 0.35); if (G.state !== 'menu') confetti.burst(new V3(hero.pos.x, 2.2, hero.pos.z), 90, 5); store(); }
+}
+function rankHTML(big) { const i = rankOf(save.xp), nx = RANKS[i + 1]; return rankBadge(i, big) + `<span class="rprog"><i style="width:${Math.round(rankProgress(save.xp) * 100)}%"></i></span>` + (big ? `<small>${nx ? fa(Math.floor(save.xp)) + ' از ' + fa(nx.xp) + ' امتیاز تجربه تا ' + nx.name : 'بالاترین درجه! ' + fa(Math.floor(save.xp)) + ' امتیاز تجربه'}</small>` : ''); }
+
 // ------------------------------------------------------------------ missions and achievements
 const totalStars = () => Object.values(save.stars).reduce((a, b) => a + (b | 0), 0);
 function stat(k, v) { save.stat[k] = (save.stat[k] | 0) + (v == null ? 1 : v); checkAch(); }
@@ -727,7 +905,8 @@ function checkAch() {
 const achQ = []; let achBusy = false;
 function nextAch() {
   const a = achQ.shift(); if (!a) { achBusy = false; return; } achBusy = true;
-  $('achName').textContent = a.name; $('achCoins').textContent = '+' + fa(a.coins) + ' سکه'; const el = $('achPop'); el.classList.add('show'); Sound.ach(); buzz(40);
+  $('achName').textContent = a.name; $('achCoins').textContent = '+' + fa(a.coins) + ' سکه'; $('achKind').textContent = a.rank ? 'ترفیع درجه!' : 'دستاورد تازه!';
+  const el = $('achPop'); el.classList.toggle('rank', !!a.rank); el.classList.add('show'); if (a.rank) Sound.rank(); else Sound.ach(); buzz(40);
   setTimeout(() => { el.classList.remove('show'); setTimeout(nextAch, 450); }, 2900);
 }
 const misClaimed = m => ((save.mis[G.L] | 0) >> m.i) & 1;
@@ -736,6 +915,7 @@ function checkMissions() {
   for (const m of G.missions) {
     if (G.misRun.has(m.i) || missionValue(m, G.ms) < m.n) continue;
     G.misRun.add(m.i); changed = true; const txt = MISSION_TEXT[m.id](m);
+    addXP(25);
     if (!misClaimed(m)) { save.mis[G.L] = (save.mis[G.L] | 0) | (1 << m.i); save.coins += m.reward; stat('missions'); toast('✓ مأموریت انجام شد: ' + txt + ' • ' + fa(m.reward) + '+ سکه', 3.5); }
     else toast('✓ مأموریت: ' + txt, 2.5);
     Sound.mission(); buzz(30); store();
@@ -761,40 +941,81 @@ function nextWave() {
   G.wave++; G.waveWait = false; const k = G.wave, cfg = G.cfg, Lw = Math.min(MAX_LEVEL, cfg.L + k * 3);
   const wc = Object.assign({}, cfg, { hpMul: cfg.hpMul * (1 + 0.1 * (k - 1)), dmgMul: cfg.dmgMul * (1 + 0.04 * (k - 1)), spdMul: Math.min(1.7, cfg.spdMul * (1 + 0.02 * (k - 1))), rangedMul: cfg.rangedMul * (1 + 0.03 * k) });
   wc.types = pickTypes(Math.random, Lw, cfg.theme.fav || [], Math.min(5, 1 + Math.ceil(k / 2)), null); Herd.cfg = wc; Herd.prune();
-  const W = World.W, fl = G.flow, far = [], near = [];
-  for (let j = 0; j < W; j++) for (let i = 0; i < W; i++) { const v = fl[j * W + i]; if (v >= 4) far.push([i, j, v]); else if (v >= 2) near.push([i, j, v]); }
-  const tiles = far.length ? far : near.length ? near : [[2, 2, 0]], n = Math.min(26, 3 + Math.floor(k * 1.7)), boss = k % 5 === 0;
-  for (let q = 0; q < n; q++) { const [i, j] = R.pick(Math.random, tiles), pos = new V3(i * T + (Math.random() - 0.5) * 2, 0, j * T + (Math.random() - 0.5) * 2); World.collide(pos, 0.6); Herd.addAt(R.pick(Math.random, wc.types), pos, wc, false).pop = 0.5; sparkles.burst(new V3(pos.x, 0.6, pos.z), '#ffffff', 10, 3, 0.2, 0.5); }
-  if (boss) { const t = tiles.reduce((a, b) => b[2] > a[2] ? b : a, tiles[0]); Herd.addAt(wc.types[0], new V3(t[0] * T, 0, t[1] * T), wc, true); }
-  if (k % 4 === 3) Herd.addGolden(wc, fl);
+  const n = Math.min(26, 3 + Math.floor(k * 1.7)), boss = k % 5 === 0, tiles = spawnSome(n, wc, 4);
+  if (boss) { const t = tiles.reduce((a, b) => b[2] > a[2] ? b : a, tiles[0]); Herd.addAt(bossType(Math.random, wc.types), new V3(t[0] * T, 0, t[1] * T), wc, true); }
+  if (k % 4 === 3) Herd.addGolden(wc, G.flow);
   banner('موج ' + fa(k), fa(n + (boss ? 1 : 0)) + ' موجود' + (boss ? ' • رئیس تاج‌دار!' : '')); Sound.wave(); buzz(60);
+}
+// new creatures appear on tiles at least minD steps from you (they come round the corners towards you)
+function spawnSome(n, wc, minD) {
+  const W = World.W, fl = G.flow, far = [], near = [];
+  for (let j = 0; j < W; j++) for (let i = 0; i < W; i++) { const v = fl[j * W + i]; if (v >= minD) far.push([i, j, v]); else if (v >= 2) near.push([i, j, v]); }
+  const tiles = far.length ? far : near.length ? near : [[2, 2, 0]];
+  for (let q = 0; q < n; q++) { const [i, j] = R.pick(Math.random, tiles), pos = new V3(i * T + (Math.random() - 0.5) * 2, 0, j * T + (Math.random() - 0.5) * 2); World.collide(pos, 0.6); Herd.addAt(R.pick(Math.random, wc.types), pos, wc, false).pop = 0.5; sparkles.burst(new V3(pos.x, 0.6, pos.z), '#ffffff', 10, 3, 0.2, 0.5); }
+  return tiles;
+}
+// timed mode: keep the maze busy; it gets a little tougher every 30 seconds
+function timedSpawn() {
+  const el = TIMED_SEC - G.timeLeft, k = 1 + Math.floor(el / 30), cfg = G.cfg;
+  if (G.tk !== k) { G.tk = k; const Lw = Math.min(MAX_LEVEL, cfg.L + k * 4);
+    G.tcfg = Object.assign({}, cfg, { hpMul: cfg.hpMul * (1 + 0.12 * (k - 1)), dmgMul: cfg.dmgMul * (1 + 0.05 * (k - 1)), spdMul: Math.min(1.6, cfg.spdMul * (1 + 0.03 * (k - 1))) });
+    G.tcfg.types = pickTypes(Math.random, Lw, cfg.theme.fav || [], Math.min(5, 2 + Math.floor(k / 2)), null); Herd.cfg = G.tcfg; if (k > 1) { shout('سخت‌تر شد!'); Sound.wave(); } }
+  Herd.prune(); const want = Math.min(18, 7 + Math.floor(el / 14)), alive = Herd.alive();
+  if (alive < want) spawnSome(Math.min(alive < 3 ? 5 : 3, want - alive), G.tcfg, 4);
+  if (!G.goldenDone && el > 70) { G.goldenDone = true; Herd.addGolden(G.tcfg, G.flow); }
+}
+function timedEnd(ko) {
+  if (!ko) { G.state = 'done'; G.firing = false; G.scopeHold = false; hero.startAction('cheer'); G.cine = winCam; Sound.win(); unlock(); confetti.burst(new V3(hero.pos.x, 2.4, hero.pos.z), 140, 6); }
+  const left = coins.take(); save.coins += left; G.coinsGot += left;
+  const rec = G.kills > save.timedBest && G.kills > 0; save.timedBest = Math.max(save.timedBest, G.kills); addXP(30 + G.kills);
+  const e = G.kills > 0 ? lbAdd(save, 'timed', { n: save.name || 'کاوشگر', v: G.kills, s: G.score, r: rankOf(save.xp), d: faDate() }) : null; store();
+  setTimeout(() => { if (G.state !== 'done' && G.state !== 'ko') return;
+    showResults('timed', e, ko ? 'از هوش رفتی!' : 'وقت تمام شد!', fa(G.kills) + ' موجود را در ' + fmtTime(TIMED_SEC - G.timeLeft) + ' شکست دادی' + (rec ? ' و رکورد تازه زدی!' : '. بهترین رکوردت ' + fa(save.timedBest) + ' موجود است.'), rec,
+      [[fa(G.kills), 'موجود'], [fa(G.score), 'امتیاز'], [fa(G.ms.combo || 0), 'بیشترین کمبو'], [fa(G.coinsGot), 'سکه']]); }, ko ? 2200 : 1600);
 }
 function waveCleared() {
   const k = G.wave; G.waveWait = true; G.waveT = 5.5; G.slow = Math.max(G.slow, 0.6); shout('موج ' + fa(k) + ' پاک شد!');
   G.hp = Math.min(G.maxHp, G.hp + G.maxHp * 0.25); coins.burst(new V3(hero.pos.x, 2.2, hero.pos.z), 4 + k, 0.8);
   const W = World.W, tiles = []; for (let j = 0; j < W; j++) for (let i = 0; i < W; i++) { const v = G.flow[j * W + i]; if (v >= 2 && v <= 6) tiles.push([i, j]); }
   for (let q = 0; q < (k % 2 ? 1 : 2) && tiles.length; q++) { const [i, j] = R.pick(Math.random, tiles); addPickup(q ? 'heart' : randomPower(), new V3(i * T, 0, j * T)); }
-  save.arenaBest = Math.max(save.arenaBest, k); statMax('wave', k); store();
+  save.arenaBest = Math.max(save.arenaBest, k); statMax('wave', k); addXP(10 + 2 * k); store();
 }
 function knockOut() {
   G.hp = 0; G.state = 'ko'; G.firing = false; G.auto = null; hero.startAction('ko'); G.cine = koCam; Sound.lose(); unlock(); koStars.visible = true; store(); buzz(300);
+  G.scopeHold = false; G.touchScope = false;
+  if (G.mode === 'timed') { timedEnd(true); return; }
   const ar = G.mode === 'arena', done = ar ? Math.max(0, G.wave - (G.waveWait ? 0 : 1)) : 0;
+  if (ar) { // the arena run ends: your waves go on the leaderboard
+    const left = coins.take(); save.coins += left; G.coinsGot += left; const rec = done > 0 && done >= save.arenaBest;
+    const e = G.kills > 0 ? lbAdd(save, 'arena', { n: save.name || 'کاوشگر', v: done, s: G.score, r: rankOf(save.xp), d: faDate() }) : null; store();
+    setTimeout(() => { if (G.state === 'ko') showResults('arena', e, 'میدان بقا تمام شد!', fa(done) + ' موج را پاک کردی' + (rec ? ' و رکورد تازه زدی!' : '. بهترین رکوردت ' + fa(save.arenaBest) + ' موج است.'), rec,
+      [[fa(done), 'موج'], [fa(G.kills), 'موجود'], [fa(G.score), 'امتیاز'], [fa(G.coinsGot), 'سکه']]); }, 2200);
+    return;
+  }
   $('koT').textContent = ar ? 'میدان بقا تمام شد!' : 'از هوش رفتی!';
   $('koS').textContent = ar ? fa(done) + ' موج را پاک کردی' + (done && done >= save.arenaBest ? ' و رکورد تازه زدی!' : '. بهترین رکوردت ' + fa(save.arenaBest) + ' موج است.') + ' ' + fa(G.kills) + ' موجود و ' + fa(G.coinsGot) + ' سکه.'
     : 'موجودات بازیگوش این بار برنده شدند. نفس عمیقی بکش و دوباره امتحان کن.';
-  $('retryBtn').textContent = ar ? 'دوباره در میدان' : 'دوباره امتحان کن';
+  $('retryBtn').textContent = G.mode === 'story' ? 'دوباره همین مرحله' : 'دوباره امتحان کن';
   setTimeout(() => { if (G.state === 'ko') show('ko'); }, 2200);
 }
 function openExit() {
   G.exitOpen = true; Sound.door(); if (!Herd.boss) { G.slow = Math.max(G.slow, 0.8); shout('همه پاک شد!'); } toast(World.exit.stairs ? 'همهٔ موجودات این طبقه شکست خوردند! پله‌های طبقهٔ ' + fa(G.floor + 2) + ' باز شد. مسیرش روی نقشه است.' : 'همهٔ موجودات شکست خوردند! دروازهٔ خروج باز شد. مسیرش روی نقشه است.', 5);
   const [i, j] = World.exitTile; G.exitFlow = World.bfs(i, j); World.exit.light.color.set('#ffd98a');
 }
+// story mode: the stage key opens the padlock on the gate
+function openStoryGate() {
+  G.exitOpen = true; Sound.door(); G.lockT = 0.001; shout('کلید مرحله!'); buzz(60);
+  toast('کلید را برداشتی! قفل در خروج باز شد؛ مسیرش روی نقشه است.', 4.5);
+  const [i, j] = World.exitTile; G.exitFlow = World.bfs(i, j); World.exit.light.color.set('#ffd98a');
+}
 function levelComplete() {
-  G.state = 'done'; G.firing = false; hero.startAction('cheer'); G.cine = winCam; Sound.win(); unlock();
+  G.state = 'done'; G.firing = false; G.scopeHold = false; hero.startAction('cheer'); G.cine = winCam; Sound.win(); unlock();
+  confetti.burst(new V3(hero.pos.x, 2.3, hero.pos.z), save.quality === 'high' ? 120 : 70, 5);
+  if (G.mode === 'story') { storyComplete(); return; }
   const L = G.L; save.max = Math.max(save.max, Math.min(MAX_LEVEL, L + 1)); save.best[L] = Math.max(save.best[L] || 0, G.score);
   const left = coins.take(); save.coins += left; G.coinsGot += left; if (save.ckpt && save.ckpt.L === L) delete save.ckpt;
   const par = G.par, safe = G.dmgTaken <= G.maxHp * (0.4 + 0.25 * (G.floors - 1)), fast = G.time <= par, stars = 1 + (safe ? 1 : 0) + (fast ? 1 : 0);
-  save.stars[L] = Math.max(save.stars[L] | 0, stars); store(); checkAch();
+  save.stars[L] = Math.max(save.stars[L] | 0, stars); addXP(40 + 15 * stars); store(); checkAch();
   sparkles.burst(new V3(hero.pos.x, 1.8, hero.pos.z), '#ffd98a', 60, 6, 0.3, 1.4);
   setTimeout(() => {
     const final = L >= MAX_LEVEL;
@@ -806,6 +1027,23 @@ function levelComplete() {
     $('dMis').innerHTML = G.missions.length ? '<h3>مأموریت‌ها</h3>' + misHTML() : '';
     const si = $('dStars').children; for (const s of si) s.classList.remove('on');
     show('done');
+    for (let i = 0; i < stars; i++) setTimeout(() => { if (G.state !== 'done') return; si[i].classList.add('on'); Sound.star(i); buzz(20); }, 350 + i * 380);
+  }, 1500);
+}
+function storyComplete() {
+  const s = G.cfg.story, left = coins.take(); save.coins += left; G.coinsGot += left;
+  const par = G.par, safe = G.dmgTaken <= G.maxHp * 0.5, fast = G.time <= par, stars = 1 + (safe ? 1 : 0) + (fast ? 1 : 0), first = save.story <= s;
+  save.story = Math.max(save.story, Math.min(STORY_N + 1, s + 1)); save.sstars[s] = Math.max(save.sstars[s] | 0, stars);
+  if (first) { save.coins += 40 + s * 10; } addXP(80 + 20 * stars + (G.cfg.boss ? 100 : 0)); store(); checkAch();
+  sparkles.burst(new V3(hero.pos.x, 1.8, hero.pos.z), '#ffd98a', 60, 6, 0.3, 1.4);
+  setTimeout(() => {
+    const final = s >= STORY_N;
+    $('doneT').textContent = final ? 'داستان تمام شد! تو قهرمان هزارتوها شدی!' : 'مرحلهٔ ' + fa(s) + ' داستان کامل شد!';
+    $('doneS').textContent = (first ? 'جایزهٔ اولین بار: ' + fa(40 + s * 10) + ' سکه. ' : '') + (final ? 'هر ' + fa(STORY_N) + ' مرحله را تمام کردی. آفرین!' : 'بعدی: ' + storyConfig(s + 1).name);
+    $('dTime').textContent = fmtTime(G.time); $('dKills').textContent = fa(G.kills); $('dScore').textContent = fa(G.score); $('dCoins').textContent = fa(G.coinsGot);
+    $('dStarNote').textContent = '★ تمام کردن  ' + (safe ? '★' : '☆') + ' آسیب کم  ' + (fast ? '★' : '☆') + ' زیر ' + fmtTime(par);
+    $('nextBtn').textContent = final ? 'نقشهٔ داستان' : 'مرحلهٔ بعد داستان'; $('dMis').innerHTML = '';
+    const si = $('dStars').children; for (const x of si) x.classList.remove('on'); show('done');
     for (let i = 0; i < stars; i++) setTimeout(() => { if (G.state !== 'done') return; si[i].classList.add('on'); Sound.star(i); buzz(20); }, 350 + i * 380);
   }, 1500);
 }
@@ -824,7 +1062,7 @@ function dash() {
   let [ix, iz] = moveInput(); if (Math.hypot(ix, iz) < 0.2) { ix = 0; iz = 1; }
   const cy = G.camYaw, dx = Math.sin(cy) * iz - Math.cos(cy) * ix, dz = Math.cos(cy) * iz + Math.sin(cy) * ix, L = Math.hypot(dx, dz) || 1;
   G.dashV.set(dx / L * 17, 0, dz / L * 17); G.dashT = 0.2; G.inv = Math.max(G.inv, 0.38); G.dashCd = dashCdOf(); G.fovKick = 1;
-  Sound.dash(); buzz(20); sparkles.burst(new V3(hero.pos.x, 0.3, hero.pos.z), '#ffd9a0', 14, 3, 0.2, 0.4);
+  Sound.dash(); buzz(20); sparkles.burst(new V3(hero.pos.x, 0.3 + hero.pos.y, hero.pos.z), '#ffd9a0', 14, 3, 0.2, 0.4); G.dashFrom = hero.pos.clone(); $('speed').classList.add('on'); setTimeout(() => $('speed').classList.remove('on'), 260);
 }
 function control(dt) {
   const [ix, iz] = moveInput();
@@ -834,32 +1072,46 @@ function control(dt) {
   const tx = (fx * iz + rx * ix) * sp, tz = (fz * iz + rz * ix) * sp;
   if (G.dashT > 0) {
     G.dashT -= dt; hero.vel.copy(G.dashV);
-    for (let k = 0; k < 2; k++) sparkles.emit(hero.pos.x + (Math.random() - 0.5) * 0.4, 0.4 + Math.random() * 1.2, hero.pos.z + (Math.random() - 0.5) * 0.4, 0, 0.2, 0, G.boots > 0 ? '#c8ff5a' : '#8ffcff', 0.3, 0.35, 0);
+    for (let k = 0; k < 2; k++) sparkles.emit(hero.pos.x + (Math.random() - 0.5) * 0.4, 0.4 + Math.random() * 1.2 + hero.pos.y, hero.pos.z + (Math.random() - 0.5) * 0.4, 0, 0.2, 0, G.boots > 0 ? '#c8ff5a' : '#8ffcff', 0.3, 0.35, 0);
+    // streaks of light trail behind the dash
+    for (const y of [0.55, 1.05, 1.5]) tracers.line(new V3(hero.pos.x, y + hero.pos.y, hero.pos.z), new V3(hero.pos.x - G.dashV.x * 0.05, y + hero.pos.y, hero.pos.z - G.dashV.z * 0.05), G.boots > 0 ? '#c8ff5a' : '#8ffcff', 0.03, 0.25);
   } else { hero.vel.x = damp(hero.vel.x, tx, 11, dt); hero.vel.z = damp(hero.vel.z, tz, 11, dt); }
   if (G.boots > 0 && Math.hypot(hero.vel.x, hero.vel.z) > 3 && Math.random() < dt * 20) sparkles.emit(hero.pos.x, 0.08, hero.pos.z, 0, 0.4, 0, '#c8ff5a', 0.22, 0.4, 0);
   hero.pos.addScaledVector(hero.vel, dt); World.collide(hero.pos, 0.35); World.collideProps(hero.pos, 0.35);
-  for (const c of Herd.list) { if (c.hp <= 0 || c.y > 1.2) continue; const dx = hero.pos.x - c.pos.x, dz = hero.pos.z - c.pos.z, d = Math.hypot(dx, dz), rr = c.r + 0.3; if (d < rr && d > 1e-4) { hero.pos.x += dx / d * (rr - d) * 0.5; hero.pos.z += dz / d * (rr - d) * 0.5; } }
+  for (const c of Herd.list) { if (c.hp <= 0 || c.y > 1.2 || hero.pos.y > c.y + c.h * 0.75) continue; const dx = hero.pos.x - c.pos.x, dz = hero.pos.z - c.pos.z, d = Math.hypot(dx, dz), rr = c.r + 0.3; if (d < rr && d > 1e-4) { hero.pos.x += dx / d * (rr - d) * 0.5; hero.pos.z += dz / d * (rr - d) * 0.5; } }
   World.collide(hero.pos, 0.35);
   hero.sprint = sprint || G.dashT > 0; const moving = Math.hypot(hero.vel.x, hero.vel.z) > 0.3;
   if (hero.hasGun && !((sprint || G.dashT > 0) && moving)) hero.yaw = dampAngle(hero.yaw, G.camYaw, 14, dt);
   else if (moving) hero.yaw = dampAngle(hero.yaw, Math.atan2(hero.vel.x, hero.vel.z), 10, dt);
-  hero.aimPitch = G.camPitch + 0.08; hero.aiming = damp(hero.aiming, G.aimHold > 0 ? 1 : 0, 10, dt);
+  hero.aimPitch = G.camPitch + 0.08; hero.aiming = damp(hero.aiming, G.aimHold > 0 || G.zoom > 0.1 ? 1 : 0, 10, dt);
+  // aim check a dozen times a second: colours the crosshair and drives auto-fire
+  G.autoT -= dt;
+  if (G.autoT <= 0 && hero.hasGun) { G.autoT = 0.08; const a = aimInfo(), t = a.target; G.aimOn = !!(t && t.hp > 0 && !t.golden && a.point.distanceTo(camera.position) < 36 && (!t.def.invis || t.vis > 0.4)); }
+  if (G.fireOnce) { G.fireOnce = false; fire(); }
   if (G.firing) fire();
+  else if (save.autoFire && G.aimOn && !G.scopeHold && hero.hasGun && G.reloadT <= 0) fire();
+  // out of breath after a long sprint, or when badly hurt
+  if (sprint && moving) G.sprintT = Math.min(9, G.sprintT + dt); else G.sprintT = Math.max(0, G.sprintT - dt * 0.7);
+  G.breathT -= dt; const tired = G.sprintT > 4 ? clamp((G.sprintT - 4) / 3, 0.35, 1) : 0, weak = G.hp < G.maxHp * 0.3 ? 0.8 : 0;
+  if (G.breathT <= 0 && (tired || weak)) { G.breathT = 1.45; Sound.breath(Math.max(tired, weak)); }
 }
 function updatePickups(dt) {
   let k = 0;
   for (const p of pickups) {
     p.m.position.set(p.pos.x, 1.0 + Math.sin(time * 2 + p.ph) * 0.12, p.pos.z); p.m.rotation.y = time * 1.8 + p.ph;
     const d = Math.hypot(p.pos.x - hero.pos.x, p.pos.z - hero.pos.z);
-    if (playing() && d < 1.0 && (p.kind !== 'heart' || G.hp < G.maxHp)) {
+    if (playing() && d < 1.0 && Math.abs(hero.pos.y) < 1.6 && ((p.kind !== 'heart' && p.kind !== 'medkit') || G.hp < G.maxHp)) {
       const P = POWERS[p.kind], at = new V3(hero.pos.x, 1.9, hero.pos.z);
       if (p.kind === 'key') { G.key = true; toast('کلید طلایی را برداشتی! حالا صندوق افسانه‌ای بنفش را پیدا کن.', 4.5); Sound.key(); buzz(40); shout('کلید طلایی!'); sparkles.burst(p.m.position, '#ffd34a', 40, 5, 0.3, 0.9); scene.remove(p.m); continue; }
-      if (p.kind === 'heart') { const h = Math.min(G.maxHp - G.hp, G.maxHp * 0.35); G.hp += h; nums.add(at, '+' + fa(Math.round(h)), 'heal'); }
+      if (p.kind === 'skey') { G.skey = true; Sound.key(); sparkles.burst(p.m.position, '#7ae8ff', 50, 5, 0.3, 1.0); scene.remove(p.m); openStoryGate(); continue; }
+      if (p.kind === 'heart' || p.kind === 'medkit') { const h = Math.min(G.maxHp - G.hp, G.maxHp * (p.kind === 'medkit' ? 0.6 : 0.35)); G.hp += h; nums.add(at, '+' + fa(Math.round(h)), 'heal'); if (p.kind === 'medkit') puffs.puff(new V3(hero.pos.x, 1, hero.pos.z), '#ffd0dc', 1.2); }
+      else if (p.kind === 'radar') { G.radar = P.dur; Sound.scope(true); }
+      else if (p.kind === 'lamp') { G.lamp = P.dur; }
       else if (p.kind === 'star') G.power = P.dur;
       else if (p.kind === 'shield') { G.shield = P.dur; Sound.shield(); }
       else if (p.kind === 'boots') { G.boots = P.dur; G.dashCd = Math.min(G.dashCd, 0.3); }
       else if (p.kind === 'triple') G.triple = P.dur;
-      toast(p.kind === 'heart' ? 'جان پر شد!' : P.name + ' برای ' + fa(P.dur) + ' ثانیه!', 1.8); buzz(25);
+      toast(p.kind === 'heart' || p.kind === 'medkit' ? (p.kind === 'medkit' ? 'جعبهٔ سلامت: جان حسابی پر شد!' : 'جان پر شد!') : P.name + ' برای ' + fa(P.dur) + ' ثانیه!' + (p.kind === 'radar' ? ' همهٔ موجودات روی نقشه پیدا هستند.' : p.kind === 'lamp' ? ' آفتاب‌پرست‌ها هم پیدا می‌شوند.' : ''), 2.2); buzz(25);
       sparkles.burst(p.m.position, P.col || '#ff7a8a', 24, 4, 0.25, 0.8); Sound.pickup(); scene.remove(p.m); continue;
     }
     pickups[k++] = p;
@@ -884,20 +1136,26 @@ function drawMap() {
     for (let n = 0; n < 400; n++) { const d = G.exitFlow[j * W + i]; if (d <= 0) break; let nx = i, nz = j; for (const [a, b] of DIRS) { const v = G.exitFlow[(j + b) * W + i + a]; if (!World.isWall(i + a, j + b) && v >= 0 && v < d) { nx = i + a; nz = j + b; break; } } if (nx === i && nz === j) break; i = nx; j = nz; c.lineTo(X(i) + s / 2, Y(j) + s / 2); }
     c.stroke(); c.setLineDash([]);
   }
-  if (G.mode !== 'arena' && (G.exitOpen || E[ej * W + ei] || World.exit.stairs)) { c.fillStyle = G.exitOpen ? '#ffd98a' : '#b58cff'; c.beginPath(); c.arc(X(ei) + s / 2, Y(ej) + s / 2, (s * 0.45 + 2) * (World.exit.stairs && !G.exitOpen ? 1.1 + 0.15 * Math.sin(time * 4) : 1), 0, 7); c.fill();
+  if (G.mode !== 'arena' && G.mode !== 'timed' && (G.exitOpen || E[ej * W + ei] || World.exit.stairs || G.mode === 'story')) { c.fillStyle = G.exitOpen ? '#ffd98a' : G.mode === 'story' ? '#7ae8ff' : '#b58cff'; c.beginPath(); c.arc(X(ei) + s / 2, Y(ej) + s / 2, (s * 0.45 + 2) * (World.exit.stairs && !G.exitOpen ? 1.1 + 0.15 * Math.sin(time * 4) : 1), 0, 7); c.fill();
     if (World.exit.stairs) { c.fillStyle = '#2a1406'; const x0 = X(ei) + s / 2, y0 = Y(ej) + s / 2, u = Math.max(2, s * 0.14); for (let k = 0; k < 3; k++) c.fillRect(x0 - u * 2 + k * u, y0 + u * 1.5 - (k + 1) * u, u * (4 - k), u * 0.7); } }
   for (const p of World.pads) for (const q of [p.a, p.b]) { const [i, j] = World.tileOf(q.x, q.z); if (!E[j * W + i]) continue; c.strokeStyle = p.col; c.lineWidth = 2.5; c.beginPath(); c.arc(X(i) + s / 2, Y(j) + s / 2, s * 0.3 + 1.5, 0, 7); c.stroke(); }
   for (const ch of chests) { if (ch.open) continue; const [i, j] = World.tileOf(ch.x, ch.z); if (!E[j * W + i]) continue;
     if (ch.vault) { c.fillStyle = '#ffd34a'; c.fillRect(X(i) + s / 2 - 6, Y(j) + s / 2 - 5, 12, 10); c.fillStyle = '#a05aff'; c.fillRect(X(i) + s / 2 - 4, Y(j) + s / 2 - 3, 8, 6); }
     else { c.fillStyle = '#ffcf4a'; c.fillRect(X(i) + s / 2 - 4, Y(j) + s / 2 - 3, 8, 6); } }
-  for (const p of pickups) { const [i, j] = World.tileOf(p.pos.x, p.pos.z); if (!E[j * W + i]) continue;
-    if (p.kind === 'key') { const x0 = X(i) + s / 2, y0 = Y(j) + s / 2; c.fillStyle = '#ffd34a'; c.beginPath(); c.moveTo(x0, y0 - 6); c.lineTo(x0 + 5, y0); c.lineTo(x0, y0 + 6); c.lineTo(x0 - 5, y0); c.closePath(); c.fill(); }
+  for (const p of pickups) { const [i, j] = World.tileOf(p.pos.x, p.pos.z); if (!E[j * W + i] && !(p.kind === 'skey' && G.radar > 0)) continue;
+    if (p.kind === 'key' || p.kind === 'skey') { const x0 = X(i) + s / 2, y0 = Y(j) + s / 2; c.fillStyle = p.kind === 'skey' ? '#7ae8ff' : '#ffd34a'; c.beginPath(); c.moveTo(x0, y0 - 6); c.lineTo(x0 + 5, y0); c.lineTo(x0, y0 + 6); c.lineTo(x0 - 5, y0); c.closePath(); c.fill(); }
     else { c.fillStyle = '#ff7a8a'; c.fillRect(X(i) + s / 2 - 2, Y(j) + s / 2 - 2, 4, 4); } }
   const alive = Herd.alive(); const pulse = 0.6 + 0.4 * Math.sin(time * 6);
   for (const cr of Herd.list) { if (cr.hp <= 0) continue; const d = Math.hypot(cr.pos.x - hero.pos.x, cr.pos.z - hero.pos.z); const cx = (W - 1) * s - cr.pos.x / T * s + s / 2, cy = (W - 1) * s - cr.pos.z / T * s + s / 2;
     if (cr.golden) { if (!cr.spooked && d > 20) continue; c.fillStyle = '#ffe24a'; c.beginPath(); for (let k = 0; k < 10; k++) { const r = k % 2 ? 2.6 : 6.5, a = k / 10 * 6.283 - Math.PI / 2 + time * 2; c.lineTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r); } c.closePath(); c.fill(); continue; }
-    if (d > 15 && alive > 3 && G.mode !== 'arena') continue;
-    c.fillStyle = cr.frozen > 0 ? '#9fe8ff' : cr.boss ? '#ffd34a' : `rgba(255,110,90,${alive <= 3 ? pulse : 1})`; c.beginPath(); c.arc(cx, cy, cr.boss ? 5 : 3.2, 0, 7); c.fill(); }
+    const rad = G.radar > 0; if (cr.def.invis && cr.vis < 0.45 && !rad) continue;   // the chameleon only shows on radar or when seen
+    if (d > 15 && alive > 3 && G.mode !== 'arena' && !rad) continue;
+    c.fillStyle = cr.frozen > 0 ? '#9fe8ff' : cr.boss ? '#ffd34a' : cr.def.invis ? '#7affc0' : `rgba(255,110,90,${alive <= 3 ? pulse : 1})`; c.beginPath(); c.arc(cx, cy, cr.boss ? 5 : cr.def.tiny ? 2.4 : cr.def.heavy ? 4.2 : 3.2, 0, 7); c.fill(); }
+  if (G.radar > 0) { // radar sweep around you
+    const px = (W - 1) * s - hero.pos.x / T * s + s / 2, py = (W - 1) * s - hero.pos.z / T * s + s / 2, a = time * 3.2, R1 = S * 0.75;
+    c.strokeStyle = 'rgba(90,255,154,0.55)'; c.lineWidth = 2; c.beginPath(); c.moveTo(px, py); c.lineTo(px + Math.cos(a) * R1, py + Math.sin(a) * R1); c.stroke();
+    c.fillStyle = 'rgba(90,255,154,0.12)'; c.beginPath(); c.moveTo(px, py); c.arc(px, py, R1, a - 0.6, a); c.closePath(); c.fill();
+    c.strokeStyle = 'rgba(90,255,154,0.25)'; c.lineWidth = 1; for (const r of [S * 0.15, S * 0.3]) { c.beginPath(); c.arc(px, py, r, 0, 7); c.stroke(); } }
   const px = (W - 1) * s - hero.pos.x / T * s + s / 2, py = (W - 1) * s - hero.pos.z / T * s + s / 2, a = Math.atan2(-Math.cos(G.camYaw), -Math.sin(G.camYaw));
   c.save(); c.translate(px, py); c.rotate(a); c.fillStyle = '#4ff0e0'; c.strokeStyle = '#06302b'; c.lineWidth = 2; c.beginPath(); c.moveTo(9, 0); c.lineTo(-6, 6); c.lineTo(-3, 0); c.lineTo(-6, -6); c.closePath(); c.stroke(); c.fill(); c.restore();
 }
@@ -906,24 +1164,32 @@ function setText(id, v) { if (hudCache[id] !== v) { hudCache[id] = v; $(id).text
 function updateHud() {
   const f = clamp(G.hp / G.maxHp, 0, 1); const w = Math.round(f * 100) + '%'; if (hudCache.hpw !== w) { hudCache.hpw = w; $('hpBar').style.width = w; }
   setText('hpTxt', fa(Math.max(0, Math.ceil(G.hp)))); setText('ammo', hero.hasGun ? fa(G.ammo) + ' / ' + fa(G.mag) : '—'); setText('wName', hero.hasGun ? WEAPONS[G.wi].short : 'خشاب');
-  setText('left', fa(Herd.alive()) + ' از ' + fa(Herd.total()));
+  if (G.mode === 'timed') { setText('left', fa(G.kills) + ' شکست'); setText('lvTheme', 'زمان‌دار • رکورد ' + fa(save.timedBest));
+    const tl = Math.ceil(G.timeLeft), ts = fmtTime(tl); if (hudCache.timer !== ts) { hudCache.timer = ts; $('timer').textContent = ts; $('timer').classList.toggle('low', tl <= 10); } }
+  else setText('left', fa(Herd.alive()) + ' از ' + fa(Herd.total()));
   if (G.mode === 'arena') setText('lvTheme', (G.waveWait ? (G.wave ? 'موج ' + fa(G.wave + 1) + ' تا ' + fa(Math.ceil(G.waveT)) + ' ثانیهٔ دیگر' : 'آماده باش…') : 'موج ' + fa(G.wave)) + ' • بهترین ' + fa(save.arenaBest));
   const sp = Math.floor(G.super);
   if (hudCache.sup !== sp) { hudCache.sup = sp; const full = sp >= 100, S = superOf(); $('supBar').style.width = sp + '%'; $('supWrap').classList.toggle('full', full); $('superBtn').style.setProperty('--s', sp / 100); $('superBtn').classList.toggle('ready', full);
     const sl = $('skills').querySelector('.sup'); if (sl) { sl.style.setProperty('--s', sp / 100); sl.classList.toggle('ready', full); }
     $('supLbl').textContent = full ? S.name + ' آماده است' + (isTouch ? '!' : ' • F') : S.name + ' ' + fa(sp) + '٪'; }
   const cs = fa(save.coins); if (hudCache.coinTxt !== cs) { const el = $('coinTxt'); if (hudCache.coinTxt !== undefined) { el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump'); } setText('coinTxt', cs); }
-  const bf = [['power', 'star'], ['shield', 'shield'], ['boots', 'boots'], ['triple', 'triple']].filter(([k]) => G[k] > 0).map(([k, p]) => `<span style="--c:${POWERS[p].col}">${POWERS[p].name} ${fa(Math.ceil(G[k]))}</span>`).join('')
-    + (G.key ? '<span style="--c:#ffd34a">کلید طلایی</span>' : '') + (G.freezeT > 0 ? `<span style="--c:#9fe8ff">یخ زمان ${fa(Math.ceil(G.freezeT))}</span>` : '');
+  const bf = [['power', 'star'], ['shield', 'shield'], ['boots', 'boots'], ['triple', 'triple'], ['radar', 'radar'], ['lamp', 'lamp']].filter(([k]) => G[k] > 0).map(([k, p]) => `<span style="--c:${POWERS[p].col}">${POWERS[p].name} ${fa(Math.ceil(G[k]))}</span>`).join('')
+    + (G.key ? '<span style="--c:#ffd34a">کلید طلایی</span>' : '') + (G.skey ? '<span style="--c:#7ae8ff">کلید مرحله</span>' : '') + (G.freezeT > 0 ? `<span style="--c:#9fe8ff">یخ زمان ${fa(Math.ceil(G.freezeT))}</span>` : '');
   if (hudCache.buffs !== bf) { hudCache.buffs = bf; $('buffs').innerHTML = bf; }
   if (G.combo < 2 || G.comboT <= 0 || !playing()) $('combo').classList.remove('show');
-  const sk = hero.hasGun + '|' + G.wi + '|' + WEAPONS.map((w, i) => weaponOpen(i) ? 1 : 0).join('');
-  if (hudCache.skills !== sk) { hudCache.skills = sk; [...$('skills').querySelectorAll('[data-w]')].forEach(b => { const i = +b.dataset.w; b.classList.toggle('on', i === G.wi && hero.hasGun); b.classList.toggle('locked', !weaponOpen(i)); }); const w = WEAPONS[G.wi]; $('wpnBtn').innerHTML = hero.hasGun ? w.short + '<br>' + fa(G.wi + 1) + '/' + fa(WEAPONS.filter((x, i) => weaponOpen(i)).length) : 'سلاح'; $('wpnBtn').style.setProperty('--wc', w.glow + '99'); }
+  const OL = openList(), sk = hero.hasGun + '|' + G.wi + '|' + OL.join(',');
+  if (hudCache.skills !== sk) { if (G.skillKey !== OL.join(',')) buildSkills(); hudCache.skills = sk; [...$('skills').querySelectorAll('[data-w]')].forEach(b => { const i = +b.dataset.w; b.classList.toggle('on', i === G.wi && hero.hasGun); });
+    const w = WEAPONS[G.wi]; $('wpnBtn').innerHTML = hero.hasGun ? w.short + '<br>' + fa(Math.max(1, OL.indexOf(G.wi) + 1)) + '/' + fa(OL.length) : 'سلاح'; $('wpnBtn').style.setProperty('--wc', w.glow + '99'); }
+  const hj = G.hjCd > 0 ? (G.hjCd / hjCdOf()).toFixed(2) : '0', shk = G.shockCd > 0 ? (G.shockCd / shockCdOf()).toFixed(2) : '0';
+  if (hudCache.hj !== hj) { hudCache.hj = hj; const d = $('skills').querySelector('.jmp .cd'); if (d) d.style.setProperty('--cd', Math.min(1, +hj)); $('jumpBtn').style.setProperty('--r', 1 - Math.min(1, +hj)); }
+  if (hudCache.sk !== shk) { hudCache.sk = shk; const d = $('skills').querySelector('.shk .cd'); if (d) d.style.setProperty('--cd', Math.min(1, +shk)); $('shockBtn').style.setProperty('--r', 1 - Math.min(1, +shk)); $('shockBtn').classList.toggle('ready', +shk === 0); }
+  if (hudCache.aim !== G.aimOn) { hudCache.aim = G.aimOn; $('cross').classList.toggle('on', G.aimOn); }
+  if (hudCache.rank == null) { hudCache.rank = 1; $('rankTag').innerHTML = rankHTML(false); }
   const cdr = G.dashCd > 0 ? (G.dashCd / dashCdOf()).toFixed(2) : '0';
-  if (hudCache.cd !== cdr) { hudCache.cd = cdr; const d = $('skills').querySelector('.cd'); if (d) d.style.setProperty('--cd', Math.min(1, +cdr)); $('dashBtn').style.setProperty('--r', 1 - Math.min(1, +cdr)); }
+  if (hudCache.cd !== cdr) { hudCache.cd = cdr; const d = $('skills').querySelector('.dash .cd'); if (d) d.style.setProperty('--cd', Math.min(1, +cdr)); $('dashBtn').style.setProperty('--r', 1 - Math.min(1, +cdr)); }
   setText('reload', G.reloadT > 0 ? 'در حال پر کردن خشاب…' : '');
   const B = Herd.boss; const showBoss = B && B.hp > 0 && B.aggro; $('boss').classList.toggle('hidden', !showBoss);
-  if (showBoss) { setText('bossName', 'رئیس تاج‌دار: ' + B.def.name); const bw = Math.round(B.hp / B.maxHp * 100) + '%'; if (hudCache.bw !== bw) { hudCache.bw = bw; $('bossBar').style.width = bw; } }
+  if (showBoss) { setText('bossName', B.giant ? 'غول بزرگ: ' + (STORY_BOSS_NAMES[G.cfg.story] || B.def.name) : 'رئیس تاج‌دار: ' + B.def.name); const bw = Math.round(B.hp / B.maxHp * 100) + '%'; if (hudCache.bw !== bw) { hudCache.bw = bw; $('bossBar').style.width = bw; } }
   const it = G.interact, pr = $('prompt'), lab = it ? it.label + (isTouch ? '' : '<kbd>E</kbd>') : '';
   if (hudCache.prompt !== lab) { hudCache.prompt = lab; pr.innerHTML = lab; pr.classList.toggle('hidden', !it); }
 }
@@ -932,18 +1198,31 @@ function update(dt) {
   const st = G.state;
   if (st === 'intro') { G.introT += dt; if (G.introT > 2.6) { G.state = 'play'; G.cine = null; const L0 = G.L, F0 = G.floor; setTimeout(() => { if (G.L !== L0 || G.floor !== F0 || G.state !== 'play') return; if (L0 === 1) toast('پشت سرت یک میز هست. برگرد، نزدیکش برو و کاغذ روی آن را بخوان.', 6);
     else if (G.mode === 'arena') toast('موج‌ها یکی‌یکی از راه می‌رسند. تا جایی که می‌توانی دوام بیاور! بین موج‌ها جانت کمی پر می‌شود.', 5);
+    else if (G.mode === 'timed') toast('سه دقیقه وقت داری! هر چند موجود که می‌توانی شکست بده. هر نیم دقیقه کمی سخت‌تر می‌شود.', 5);
+    else if (G.mode === 'story') { const s0 = G.cfg.story; toast(((s0 - 1) % 4 === 0 ? storyWorld(s0).intro + ' ' : '') + (G.cfg.boss ? 'غول بزرگ کلید این مرحله را دارد. شکستش بده!' : 'کلید آبی مرحله را پیدا کن تا قفل در خروج باز شود. لازم نیست همهٔ موجودات را شکست بدهی.'), (s0 - 1) % 4 === 0 ? 8 : 5); }
     else if (F0 > 0) toast((World.lastFloor ? 'آخرین طبقه! همهٔ موجودات را پیدا کن تا دروازهٔ خروج باز شود.' : 'طبقهٔ تازه با راه‌ها و موجودات تازه! پله‌های طبقهٔ بعد روی نقشه پیدا است؛ همه را پیدا کن تا باز شود.' + (World.pads.length ? ' سکوهای جادویی تو را به آن سر هزارتو می‌برند.' : '')) + floorSecrets(), 6);
     else if (G.newWeapon) { toast('سلاح تازه باز شد: ' + G.newWeapon.name + '! ' + (isTouch ? 'با دکمهٔ سلاح' : 'با کلید ' + fa(WEAPONS.indexOf(G.newWeapon) + 1)) + ' انتخابش کن.', 5.5); shout(G.newWeapon.name); } else toast((G.floors > 1 ? 'این مرحله ' + fa(G.floors) + ' طبقه دارد. پله‌های طبقهٔ بالا روی نقشه با نشانهٔ بنفش پیدا است؛ همهٔ موجودات این طبقه را پیدا کن تا باز شود.' : 'همهٔ موجودات این مرحله را پیدا کن تا دروازهٔ خروج باز شود.') + floorSecrets(), 5.5);
     if (G.bonusMsg) { const m = G.bonusMsg; G.bonusMsg = null; setTimeout(() => toast(m, 4), 6500); } }, 1100); } }
   if (st === 'play' && G.mode === 'arena' && G.waveWait) { G.waveT -= dt; if (G.waveT <= 0) nextWave(); }
+  if (st === 'play' && G.mode === 'timed') {
+    const p0 = Math.ceil(G.timeLeft); G.timeLeft = Math.max(0, G.timeLeft - dt); const p1 = Math.ceil(G.timeLeft);
+    if (p1 !== p0 && p1 <= 10 && p1 > 0) Sound.timer(p1 <= 3);
+    G.spawnT -= dt; if (G.spawnT <= 0) { G.spawnT = 1.1; timedSpawn(); }
+    if (G.timeLeft <= 0) timedEnd(false);
+  }
   if (G.meteors.length) { for (const m of G.meteors) m.t -= dt; while (G.meteors.length && G.meteors[0].t <= 0) dropMeteor(G.meteors.shift()); }
   G.freezeT = Math.max(0, G.freezeT - dt); $('frost').style.opacity = G.freezeT > 0 ? Math.min(1, G.freezeT / 1.2).toFixed(2) : 0;
   if (st === 'play' || st === 'cam') G.time += dt;
   if (st === 'play') control(dt); else if (st !== 'auto') { hero.vel.multiplyScalar(Math.exp(-12 * dt)); }
   if (G.auto) autopilot(dt);
   if (st === 'climb') updateClimb(dt); else if (G.arrive) updateArrive(dt);
+  hero.onStairs = st === 'climb' || !!G.arrive; if (st !== 'loading') updateAir(dt); ctx.playerY = hero.pos.y;
   G.fireCd -= dt; G.inv -= dt; G.hintT -= dt; G.aimHold -= dt; G.power = Math.max(0, G.power - dt);
   G.shield = Math.max(0, G.shield - dt); G.boots = Math.max(0, G.boots - dt); G.triple = Math.max(0, G.triple - dt); G.comboT -= dt; G.dashCd = Math.max(0, G.dashCd - dt);
+  G.hjCd = Math.max(0, G.hjCd - dt); G.shockCd = Math.max(0, G.shockCd - dt); G.radar = Math.max(0, G.radar - dt); G.lamp = Math.max(0, G.lamp - dt); G.alertT -= dt; G.clinkT -= dt;
+  // the scoped rifle: zoom in while held (not while reloading)
+  G.zoom = damp(G.zoom, G.scopeHold && st === 'play' && hero.hasGun && WEAPONS[G.wi].scope && G.reloadT <= 0 ? 1 : 0, 9, dt); if (G.zoom < 0.002) G.zoom = 0;
+  hero.root.visible = G.zoom < 0.55; $('scope').style.opacity = G.zoom > 0.3 ? Math.min(1, (G.zoom - 0.3) / 0.5).toFixed(2) : 0;
   if (G.reloadT > 0) { G.reloadT -= dt; if (G.reloadT <= 0) { G.reloadT = 0; G.ammo = G.mag; } }
   hero.animate(dt, time); placePropsInHands();
   if (koStars.visible) { const h = hero.local(0, 1.95, 0); koStars.children.forEach((s, i) => { const a = time * 3 + i * 2.09; s.position.set(h.x + Math.cos(a) * 0.3, h.y + Math.sin(time * 4 + i) * 0.04, h.z + Math.sin(a) * 0.3); s.rotation.y = time * 4; }); }
@@ -952,13 +1231,23 @@ function update(dt) {
   ctx.flow = G.flow; ctx.cfg = G.cfg; ctx.playerAlive = G.state !== 'ko' && G.state !== 'done'; ctx.wide = G.state === 'cam' || cams.near;
   if (st !== 'intro') Herd.update(dt, time, ctx);
   updatePickups(dt); updateChests(dt); updateBooms(dt); updateDrone(dt); updateShield(); updatePads(dt);
+  // ambience: water drops from the ceiling, creatures calling from somewhere far off in the maze
+  drips.update(dt, G.dripRate, hero.pos, WALL_H, p => { const q = panOf(p); if (q.d < 11) { sparkles.burst(p, '#cfeeff', 6, 1.6, 0.12, 0.35); Sound.at(q.pan, clamp(1 - q.d / 11, 0.1, 0.8), () => Sound.drip()); } });
+  G.callT -= dt;
+  if (G.callT <= 0 && (st === 'play' || st === 'cam')) { G.callT = 4 + Math.random() * 7;
+    const far = Herd.list.filter(c => c.hp > 0 && !c.aggro && !c.golden && !c.frozen && Math.hypot(c.pos.x - hero.pos.x, c.pos.z - hero.pos.z) > 9);
+    if (far.length) { const c = R.pick(Math.random, far), q = panOf(c.pos); Sound.at(q.pan, clamp(1.2 - q.d / 40, 0.12, 0.6), () => Sound.call(c.type)); } }
+  // story: the padlock drops off the gate once you have the key
+  if (G.lockT > 0 && World.exit.lock) { G.lockT += dt; const L0 = World.exit.lock; L0.position.y = 1.7 - Math.max(0, G.lockT - 0.25) * 2.2; L0.rotation.z = Math.min(1, G.lockT) * 0.6; L0.scale.setScalar(Math.max(0.01, 1 - Math.max(0, G.lockT - 0.4) * 1.6));
+    if (G.lockT > 1.1) { L0.visible = false; G.lockT = 0; sparkles.burst(World.exit.pos.clone().setY(1.2), '#ffd36b', 30, 4, 0.25, 0.7); } }
   coins.update(dt, hero.pos, 2.6 + 1.6 * up('magnet'), p => { save.coins++; G.coinsGot++; Sound.coin(); if (G.coinsGot % 25 === 0) store(); if (G.coinsGot % 5 === 0) checkMissions(); });
   // exit gate
   const ex = World.exit; ex.uni.open.value = damp(ex.uni.open.value, G.exitOpen ? 1 : 0, 2, dt); ex.light.intensity = G.exitOpen ? 2.4 + Math.sin(time * 3) * 0.4 : 1.0; ex.gem.rotation.y = time * 1.5;
   const de = Math.hypot(ex.pos.x - hero.pos.x, ex.pos.z - hero.pos.z);
   if (ex.stairs && G.exitOpen && Math.random() < dt * 16) { const z = Math.random() * 3.2 - 0.9, p = ex.local(z, (Math.random() - 0.5) * 2); sparkles.emit(p.x, ex.climb(z) + 0.1, p.z, 0, 1.1 + Math.random(), 0, '#ffe9a8', 0.15, 1.3, 0); }
   if (playing() && G.exitOpen && de < 1.3) { if (ex.stairs) climbStairs(); else levelComplete(); }
-  else if (playing() && G.mode !== 'arena' && !G.exitOpen && de < 2.6 && G.exitWarnT <= 0) { toast((ex.stairs ? 'پله‌های طبقهٔ بعد هنوز بسته است. ' : 'دروازه هنوز بسته است. ') + fa(Herd.alive()) + ' موجود دیگر مانده.', 3); G.exitWarnT = 6; }
+  else if (playing() && G.mode === 'story' && !G.exitOpen && de < 2.6 && G.exitWarnT <= 0) { toast('در خروج قفل است. ' + (G.cfg.boss ? 'غول بزرگ کلید را دارد!' : 'کلید آبی مرحله را پیدا کن.'), 3); G.exitWarnT = 6; Sound.empty(); }
+  else if (playing() && G.mode === 'level' && !G.exitOpen && de < 2.6 && G.exitWarnT <= 0) { toast((ex.stairs ? 'پله‌های طبقهٔ بعد هنوز بسته است. ' : 'دروازه هنوز بسته است. ') + fa(Herd.alive()) + ' موجود دیگر مانده.', 3); G.exitWarnT = 6; }
   G.exitWarnT -= dt;
   G.interact = nearestInteract();
   muzzle.intensity = damp(muzzle.intensity, 0, 22, dt);
@@ -966,6 +1255,8 @@ function update(dt) {
   G.mapT -= dt; if (G.mapT <= 0) { G.mapT = 0.1; drawMap(); }
 }
 
+// where a sound comes from, for stereo: -1 left … 1 right of the camera
+function panOf(p) { const dx = p.x - camera.position.x, dz = p.z - camera.position.z, d = Math.hypot(dx, dz) || 1; return { pan: clamp((dx * -Math.cos(G.camYaw) + dz * Math.sin(G.camYaw)) / d, -1, 1), d }; }
 function updateShield() {
   const on = G.shield > 0 && G.state !== 'ko'; shieldFx.visible = on; if (!on) return;
   shieldFx.position.set(hero.pos.x, 0.95, hero.pos.z); const u = shieldFx.material.uniforms; u.time.value = time;
@@ -997,18 +1288,33 @@ function updateDrone(dt) {
   if (Math.random() < dt * 10) sparkles.emit(P.x, P.y - 0.2, P.z, 0, -0.6, 0, '#7ff3ff', 0.12, 0.3, 0);
 }
 
+let perfMs = 0, perfN = 0, perfT = 0;
+const _fd = new V3();
 function frame(now) {
   requestAnimationFrame(frame);
-  const real = Math.min(0.05, (now - last) / 1000); last = now; let dt = real;
+  const rawMs = now - last, real = Math.min(0.05, rawMs / 1000); last = now; let dt = real;
+  // adaptive resolution: if frames get slow during play, render fewer pixels; raise it again when there is room
+  if (G.state === 'play' && rawMs > 0 && rawMs < 250) { perfMs += rawMs; perfN++; perfT += real;
+    if (perfT > 2.5) { const avg = perfMs / perfN; if (avg > 25 && prScale > 0.6) { prScale = Math.max(0.6, prScale - 0.1); resize(); } else if (avg < 15 && prScale < 1) { prScale = Math.min(1, prScale + 0.05); resize(); } perfMs = perfN = perfT = 0; } }
   if (G.slow > 0) { G.slow -= real; dt *= 0.3; } else if (G.hitStop > 0) { G.hitStop -= real; dt *= 0.12; }
   time += dt;
   if (!World.group) return;
   if (G.state === 'menu') { hero.vel.set(0, 0, 0); hero.animate(dt, time); menuCamera(); updateDrone(dt); }
   else if (G.state !== 'pause' && G.state !== 'loading') { update(dt); if (G.state !== 'cam') updateCamera(dt); }
-  if (G.fovKick > 0.002 || camera.fov !== baseFov) { G.fovKick = G.fovKick > 0.002 ? damp(G.fovKick, 0, 7, real) : 0; camera.fov = baseFov + 9 * G.fovKick; camera.updateProjectionMatrix(); }
+  G.fovKick = G.fovKick > 0.002 ? damp(G.fovKick, 0, 7, real) : 0;
+  const fov = (baseFov + 9 * G.fovKick) * (1 - 0.62 * G.zoom);
+  if (Math.abs(camera.fov - fov) > 0.01) { camera.fov = fov; camera.updateProjectionMatrix(); setPointScale(flameScale * Math.tan(baseFov * Math.PI / 360) / Math.tan(fov * Math.PI / 360)); }
   if (G.flash > 0) { G.flash = Math.max(0, G.flash - real * 1.4); $('flash').style.opacity = (G.flash * 0.75).toFixed(3); }
   weather.update(time, camera.position); nums.update(real); zaps.update(real);
-  lantern.position.set(hero.pos.x, 2.4, hero.pos.z);
+  lantern.position.set(hero.pos.x, 2.4 + hero.pos.y, hero.pos.z);
+  // the flashlight follows your aim (in the menu it just looks ahead); dust floats in its beam
+  if (G.state !== 'loading') {
+    const from = hero.hasGun && gunMesh.parent === hero.gunMount ? gunMesh.localToWorld(_fd.set(0, 0.14, 0.32)).clone() : hero.local(0, 1.42, 0.25);
+    const dir = G.state === 'menu' || G.cine ? new V3(Math.sin(hero.yaw), -0.12, Math.cos(hero.yaw)).normalize() : camera.getWorldDirection(new V3());
+    flashlight.update(real, time, from, dir, Math.max(1, G.aimDist - G.camDist), { on: G.state !== 'cam', boost: G.lamp > 0, lv: up('lamp'), beam: G.zoom < 0.5 });
+  }
+  mist.update(time, hero.pos); casings.update(dt, () => { if (G.clinkT <= 0) { G.clinkT = 0.07; Sound.casing(); } }); confetti.update(dt); puffs.update(dt); mflash.update(real); tracers.update(real);
+  if (gunMesh.userData.rainbow) gunMesh.userData.mats.teal.color.setHSL((time * 0.15) % 1, 0.8, 0.55);
   World.updateLights(hero.pos.x, hero.pos.z, dt, time);
   World.flamePts.uni.time.value = time; if (World.tableFlames) World.tableFlames.uni.time.value = time; if (World.exit) World.exit.uni.time.value = time; World.padUni.time.value = time;
   sparkles.update(dt);
@@ -1017,11 +1323,13 @@ function frame(now) {
 }
 
 // ------------------------------------------------------------------ menus
-function pause() { if (!playing()) return; G.state = 'pause'; G.firing = false; unlock(); const ar = G.mode === 'arena';
-  $('pauseSub').textContent = ar ? 'میدان بقا • موج ' + fa(G.wave) + ' • بهترین ' + fa(save.arenaBest) : 'مرحلهٔ ' + fa(G.L) + ' • ' + floorLabel();
-  $('restartBtn').textContent = ar ? 'شروع دوبارهٔ میدان' : G.floor > 0 ? 'شروع دوبارهٔ این طبقه' : 'شروع دوبارهٔ مرحله';
+function pause() { if (!playing()) return; G.state = 'pause'; G.firing = false; G.scopeHold = false; G.touchScope = false; unlock(); const ar = G.mode === 'arena', md = G.mode;
+  $('pauseSub').textContent = ar ? 'میدان بقا • موج ' + fa(G.wave) + ' • بهترین ' + fa(save.arenaBest) : md === 'timed' ? 'زمان‌دار • ' + fmtTime(Math.ceil(G.timeLeft)) + ' مانده • ' + fa(G.kills) + ' موجود' : md === 'story' ? G.cfg.name : 'مرحلهٔ ' + fa(G.L) + ' • ' + floorLabel();
+  $('restartBtn').textContent = ar ? 'شروع دوبارهٔ میدان' : md === 'timed' ? 'شروع دوباره' : md === 'story' ? 'شروع دوبارهٔ این مرحله' : G.floor > 0 ? 'شروع دوبارهٔ این طبقه' : 'شروع دوبارهٔ مرحله';
+  $('pSens').value = save.sens; $('pAuto').setAttribute('aria-pressed', save.autoFire); $('pAuto').textContent = save.autoFire ? 'روشن' : 'خاموش';
   $('pMis').innerHTML = G.missions.length ? '<h3>مأموریت‌های این مرحله</h3>' + misHTML() : ''; show('pause'); }
 function resume() { G.state = 'play'; show(null); lock(); last = performance.now(); }
+function toggleAuto() { save.autoFire = !save.autoFire; store(); for (const id of ['autoBtn', 'pAuto']) { $(id).setAttribute('aria-pressed', save.autoFire); $(id).textContent = save.autoFire ? 'روشن' : 'خاموش'; } }
 function toMenu() { unlock(); G.mode = 'level'; G.state = 'loading'; show('loading'); setTimeout(() => { buildLevel(save.max, true); G.state = 'menu'; refreshMenu(); show('menu'); }, 40); }
 function refreshMenu() {
   const ck = save.ckpt && save.ckpt.L === save.max && save.ckpt.f > 0 ? save.ckpt : null;
@@ -1030,34 +1338,82 @@ function refreshMenu() {
   $('vibBtn').setAttribute('aria-pressed', save.vib); $('vibBtn').textContent = save.vib ? 'روشن' : 'خاموش';
   $('mCoins').textContent = fa(save.coins); $('mStars').textContent = fa(totalStars());
   $('sens').value = save.sens; $('quality').value = save.quality;
+  $('autoBtn').setAttribute('aria-pressed', save.autoFire); $('autoBtn').textContent = save.autoFire ? 'روشن' : 'خاموش';
+  $('mRank').innerHTML = rankHTML(true); $('nameIn').value = save.name;
+  $('storyBtn').innerHTML = 'حالت داستانی' + `<small>${save.story > STORY_N ? 'تمام شد! ★ ' + fa(Object.values(save.sstars).reduce((a, b) => a + (b | 0), 0)) : 'مرحلهٔ ' + fa(save.story) + ' از ' + fa(STORY_N) + ' • ' + storyWorld(Math.min(save.story, STORY_N)).name}</small>`;
+  $('timedBtn').innerHTML = 'زمان‌دار' + `<small>${save.timedBest ? 'رکورد ' + fa(save.timedBest) + ' موجود' : 'سه دقیقه'}</small>`;
   $('wheelBtn').classList.toggle('ready', save.wheelDay !== today()); $('achBtn').textContent = 'دستاوردها ' + fa(save.ach.length) + '/' + fa(ACHIEVEMENTS.length);
-  $('arenaBtn').textContent = 'میدان بقا' + (save.arenaBest ? ' • رکورد ' + fa(save.arenaBest) + ' موج' : '');
+  $('arenaBtn').innerHTML = 'میدان بقا' + `<small>${save.arenaBest ? 'رکورد ' + fa(save.arenaBest) + ' موج' : 'موج‌های بی‌پایان'}</small>`;
 }
 function openLevels() {
-  const g = $('lvGrid'); $('lvSub').textContent = fa(save.max) + ' مرحله از ' + fa(MAX_LEVEL) + ' باز شده است. مرحله‌های طلایی‌دور رئیس دارند. هر مرحله چند طبقه دارد که با پله به هم راه دارند.';
-  g.innerHTML = Array.from({ length: MAX_LEVEL }, (_, i) => { const n = i + 1, st = save.stars[n] | 0; return `<button data-l="${n}" class="${n < save.max ? 'done' : n === save.max ? 'cur' : ''}${n % 10 === 0 ? ' boss' : ''}" ${n > save.max ? 'disabled' : ''} aria-label="مرحله ${fa(n)}${st ? '، ' + fa(st) + ' ستاره' : ''}">${fa(n)}${st ? `<small>${'★'.repeat(st)}${'☆'.repeat(3 - st)}</small>` : ''}</button>`; }).join('');
+  const g = $('lvGrid'); $('lvSub').textContent = fa(save.max) + ' مرحله از ' + fa(MAX_LEVEL) + ' باز شده است. مرحله‌های طلایی‌دور (هر پنج مرحله) رئیس دارند. هر مرحله چند طبقه دارد که با پله به هم راه دارند.';
+  g.innerHTML = Array.from({ length: MAX_LEVEL }, (_, i) => { const n = i + 1, st = save.stars[n] | 0; return `<button data-l="${n}" class="${n < save.max ? 'done' : n === save.max ? 'cur' : ''}${n % 5 === 0 ? ' boss' : ''}" ${n > save.max ? 'disabled' : ''} aria-label="مرحله ${fa(n)}${st ? '، ' + fa(st) + ' ستاره' : ''}">${fa(n)}${st ? `<small>${'★'.repeat(st)}${'☆'.repeat(3 - st)}</small>` : ''}</button>`; }).join('');
   show('levels'); const cur = g.querySelector('.cur'); if (cur) cur.scrollIntoView({ block: 'center' });
 }
 $('lvGrid').addEventListener('click', e => { const b = e.target.closest('button[data-l]'); if (b && !b.disabled) resumeOrStart(+b.dataset.l); });
 $('playBtn').onclick = () => resumeOrStart(save.max);
 $('arenaBtn').onclick = () => startArena();
+$('timedBtn').onclick = () => startTimed();
+$('storyBtn').onclick = openStory; $('storyBack').onclick = () => { refreshMenu(); show('menu'); };
+$('storyGrid').addEventListener('click', e => { const b = e.target.closest('button[data-s]'); if (b && !b.disabled) startStory(+b.dataset.s); });
+$('lbBtn').onclick = () => openBoard(null);
+$('autoBtn').onclick = toggleAuto; $('pAuto').onclick = toggleAuto;
+$('pSens').oninput = e => { save.sens = +e.target.value; $('sens').value = save.sens; store(); };
+$('nameIn').onchange = e => { save.name = e.target.value.trim().slice(0, 14); store(); };
 $('lvBtn').onclick = openLevels; $('lvBack').onclick = () => show('menu');
 $('sndBtn').onclick = () => { save.sound = !save.sound; Sound.init(); Sound.setOn(save.sound); store(); refreshMenu(); };
 $('sens').oninput = e => { save.sens = +e.target.value; store(); };
 $('quality').onchange = e => { save.quality = e.target.value; store(); resize(); toMenu(); };
 $('resumeBtn').onclick = resume; $('restartBtn').onclick = retryFloor; $('menuBtn').onclick = toMenu;
-$('nextBtn').onclick = () => startLevel(G.L >= MAX_LEVEL ? 1 : G.L + 1); $('doneMenu').onclick = toMenu;
+$('nextBtn').onclick = () => { if (G.mode === 'story') { const s = G.cfg.story; if (s >= STORY_N) { toMenu(); setTimeout(openStory, 120); } else startStory(s + 1); } else startLevel(G.L >= MAX_LEVEL ? 1 : G.L + 1); };
+$('doneMenu').onclick = toMenu;
 $('retryBtn').onclick = retryFloor; $('koMenu').onclick = toMenu;
 $('paperView').addEventListener('click', e => { if (e.target.id === 'paperView') closeRead(); });
 $('vibBtn').onclick = () => { save.vib = !save.vib; store(); refreshMenu(); buzz(30); };
 
+// ------------------------------------------------------------------ v6: story map and leaderboards
+function openStory() {
+  const tot = Object.values(save.sstars).reduce((a, b) => a + (b | 0), 0);
+  $('storySub').textContent = (save.story > STORY_N ? 'هر ' + fa(STORY_N) + ' مرحله را تمام کردی!' : fa(save.story - 1) + ' مرحله از ' + fa(STORY_N) + ' تمام شده.') + ' ستاره‌ها: ' + fa(tot) + ' از ' + fa(STORY_N * 3) + '. هر مرحله یک کلید و یک در خروج دارد؛ هر پنج مرحله یک غول بزرگ.';
+  $('storyGrid').innerHTML = STORY_WORLDS.map((w, wi) => `<section style="--wc:${w.col}"><h3>${w.name}</h3><div>${[1, 2, 3, 4].map(k => { const s = wi * 4 + k, st = save.sstars[s] | 0, open = s <= save.story;
+    return `<button data-s="${s}" class="${s < save.story ? 'done' : s === save.story ? 'cur' : ''}${storyBoss(s) ? ' boss' : ''}" ${open ? '' : 'disabled'} aria-label="مرحلهٔ ${fa(s)}${storyBoss(s) ? '، غول' : ''}">${fa(s)}${storyBoss(s) ? '<em>غول</em>' : ''}<small>${'★'.repeat(st)}${'☆'.repeat(3 - st)}</small></button>`; }).join('')}</div></section>`).join('');
+  show('storyView'); const cur = $('storyGrid').querySelector('.cur'); if (cur && cur.scrollIntoView) cur.scrollIntoView({ block: 'nearest' });
+}
+let lbMode = 'arena', lbMark = null, lbFrom = 'menu';
+function renderLB() { $('lbTabA').setAttribute('aria-pressed', lbMode === 'arena'); $('lbTabT').setAttribute('aria-pressed', lbMode === 'timed'); $('lbTable').innerHTML = lbTable(save, lbMode, lbMark); }
+function openBoard(mode) { lbFrom = 'menu'; lbMark = null; lbMode = mode || lbMode; $('lbHead').classList.add('hidden'); $('lbBtns').classList.add('hidden'); $('lbBack').classList.remove('hidden'); renderLB(); show('lbView'); }
+function showResults(mode, mark, title, sub, rec, stats) {
+  lbFrom = 'game'; lbMode = mode; lbMark = mark; $('lbHead').classList.remove('hidden'); $('lbBtns').classList.remove('hidden'); $('lbBack').classList.add('hidden');
+  $('lbT').textContent = title; $('lbS').textContent = sub; $('lbRec').classList.toggle('hidden', !rec); $('lbName').value = save.name;
+  $('lbStats').innerHTML = stats.map(([v, l]) => `<div><b>${v}</b><span>${l}</span></div>`).join(''); $('lbAgain').textContent = mode === 'arena' ? 'دوباره در میدان' : 'دوباره زمان‌دار';
+  $('lbNameRow').classList.toggle('hidden', mark == null); renderLB(); show('lbView'); if (rec) { Sound.rank(); buzz(80); }
+}
+$('lbTabA').onclick = () => { lbMode = 'arena'; renderLB(); }; $('lbTabT').onclick = () => { lbMode = 'timed'; renderLB(); };
+$('lbName').onchange = e => { save.name = e.target.value.trim().slice(0, 14); for (const m of ['arena', 'timed']) for (const r of save.lb[m]) if (r.id === lbMark) r.n = save.name || 'کاوشگر'; store(); renderLB(); };
+$('lbAgain').onclick = () => { if (lbMode === 'arena') startArena(); else startTimed(); };
+$('lbMenu').onclick = toMenu; $('lbShop').onclick = () => openShop('lbView'); $('lbBack').onclick = () => { refreshMenu(); show('menu'); };
+
 // ------------------------------------------------------------------ workshop
-let shopFrom = 'menu', shopTab = 'up';
+let shopFrom = 'menu', shopTab = 'gun', skinW = null;
 function openShop(from) { shopFrom = from; renderShop(); show('shop'); $('shopList').scrollTop = 0; }
 function renderShop() {
   $('shopCoins').textContent = fa(save.coins);
-  $('tabUp').setAttribute('aria-pressed', shopTab === 'up'); $('tabOut').setAttribute('aria-pressed', shopTab === 'out'); $('tabSup').setAttribute('aria-pressed', shopTab === 'sup');
-  const coin = n => `<i class="coin"></i> ${fa(n)}`;
+  for (const [id, t] of [['tabGun', 'gun'], ['tabSkin', 'skin'], ['tabUp', 'up'], ['tabSup', 'sup'], ['tabOut', 'out']]) $(id).setAttribute('aria-pressed', shopTab === t);
+  const coin = n => `<i class="coin"></i> ${fa(n)}`, bar = (k, l) => `<div class="gbar"><span>${l}</span><i><b style="width:${Math.round(clamp(k, 0.06, 1) * 100)}%"></b></i></div>`;
+  if (shopTab === 'gun') { $('shopList').innerHTML = WEAPONS.map((w, i) => {
+      const own = owns(w), cur = (save.wpn | 0) === i && own;
+      let act;
+      if (own) act = `<div class="wups">${WUPS.map(u => { const lv = wl(w, u.k), full = lv >= u.max, cost = wupCost(w, lv); return `<div class="wup"><span>${u.name}<small>${u.desc}</small></span><div class="pips">${Array.from({ length: u.max }, (_, q) => `<i class="${q < lv ? 'on' : ''}"></i>`).join('')}</div><button class="buy sm${!full && save.coins < cost ? ' poor' : ''}" data-wu="${w.id}:${u.k}" ${full ? 'disabled' : ''}>${full ? 'کامل' : coin(cost)}</button></div>`; }).join('')}</div>
+        <button class="buy alt" data-eq="${i}" ${cur ? 'disabled' : ''}>${cur ? 'در دست توست' : 'دست گرفتن'}</button>`;
+      else if (w.buy) act = `<button class="buy${save.coins < w.buy ? ' poor' : ''}" data-gun="${w.id}">خرید ${coin(w.buy)}</button>`;
+      else act = `<button class="buy" disabled>در مرحلهٔ ${fa(w.unlock)} باز می‌شود</button>`;
+      return `<div class="item gun${cur ? ' sel' : ''}${own ? '' : ' lockd'}"><div class="gIcon" style="--c:${w.glow};--b:${skinOf(w).body || w.body}"><i></i><span>${w.short}</span></div><b>${w.name}${w.buy && !own ? ' <em class="new">تازه</em>' : ''}</b><p>${WEAPON_DESC[w.id] || ''}</p>
+        ${bar(w.dmg * Math.max(1, w.pellets) / 60, 'آسیب')}${bar(0.1 / w.cd, 'سرعت')}${bar(w.mag / 60, 'خشاب')}${act}</div>`; }).join(''); return; }
+  if (shopTab === 'skin') { const open = WEAPONS.filter(owns); const sw = open.find(w => w.id === skinW) || (owns(WEAPONS[save.wpn | 0]) ? WEAPONS[save.wpn | 0] : open[0]); skinW = sw.id;
+    $('shopList').innerHTML = `<div class="item wide"><b>رنگ کدام سلاح را عوض کنی؟</b><div class="wchips">${open.map(w => `<button data-sw="${w.id}" aria-pressed="${w === sw}" style="--c:${w.glow}">${w.short}</button>`).join('')}</div><p>هر رنگ را یک بار بخری، روی همهٔ سلاح‌هایت می‌توانی بزنی.</p></div>` +
+      SKINS.map(k => { const own = save.skins.includes(k.id), sel = (save.wskin[sw.id] || 'base') === k.id, cols = k.sw || [sw.body, '#e9eef2', '#2c3338'];
+        return `<div class="item${sel ? ' sel' : ''}"><div class="swatch${k.rainbow ? ' rb' : ''}">${cols.map(c => `<i style="background:${c}"></i>`).join('')}</div><b>${k.name}</b>
+          <button class="buy${!own && save.coins < k.cost ? ' poor' : ''}" data-skin="${k.id}" ${sel ? 'disabled' : ''}>${sel ? 'روی ' + sw.short : own ? 'رنگ کردن ' + sw.short : coin(k.cost)}</button></div>`; }).join(''); return; }
   $('shopList').innerHTML = shopTab === 'sup' ? SUPERS.map(x => {
     const own = save.supers.includes(x.id), sel = save.superSel === x.id;
     return `<div class="item${sel ? ' sel' : ''}"><div class="supIcon" style="--c:${x.col}"><i></i></div><b>${x.name}</b><p>${x.desc}</p>
@@ -1075,7 +1431,21 @@ function renderShop() {
 function nope(b) { Sound.empty(); buzz(15); if (b.animate) b.animate([{ transform: 'translateX(-5px)' }, { transform: 'translateX(5px)' }, { transform: 'none' }], { duration: 220 }); }
 $('shopList').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b || b.disabled) return; Sound.init();
-  if (b.dataset.up) {
+  if (b.dataset.gun) {
+    const w = WEAPONS.find(x => x.id === b.dataset.gun); if (owns(w)) return; if (save.coins < w.buy) return nope(b);
+    save.coins -= w.buy; save.guns.push(w.id); save.wpn = WEAPONS.indexOf(w); Sound.buy(); buzz(30); stat('guns');
+    if (hero.hasGun) { G.wi = save.wpn; G.ammoW[G.wi] = magOf(w); G.ammo = G.ammoW[G.wi]; applyWeapon(); } hudCache.skills = null;
+  } else if (b.dataset.wu) {
+    const [id, k] = b.dataset.wu.split(':'), w = WEAPONS.find(x => x.id === id), u = WUPS.find(x => x.k === k), lv = wl(w, k), cost = wupCost(w, lv); if (lv >= u.max) return;
+    if (save.coins < cost) return nope(b); save.coins -= cost; save.wup[id] = Object.assign({}, save.wup[id], { [k]: lv + 1 }); Sound.buy(); buzz(20);
+    if (WEAPONS[G.wi] === w) { G.mag = magOf(w); }
+  } else if (b.dataset.eq) {
+    const i = +b.dataset.eq; save.wpn = i; if (hero.hasGun && weaponOpen(i)) { G.ammoW[G.wi] = G.ammo; G.wi = i; G.ammo = G.ammoW[i]; applyWeapon(); } Sound.swap();
+  } else if (b.dataset.sw) { skinW = b.dataset.sw; Sound.swap();
+  } else if (b.dataset.skin) {
+    const k = SKINS.find(x => x.id === b.dataset.skin); if (!save.skins.includes(k.id)) { if (save.coins < k.cost) return nope(b); save.coins -= k.cost; save.skins.push(k.id); Sound.buy(); } else Sound.swap();
+    save.wskin[skinW] = k.id; if (WEAPONS[G.wi].id === skinW) applyWeapon();
+  } else if (b.dataset.up) {
     const u = UPGRADES.find(x => x.id === b.dataset.up), lv = up(u.id), cost = upCost(u, lv); if (lv >= u.max) return;
     if (save.coins < cost) return nope(b);
     save.coins -= cost; save.up[u.id] = lv + 1; Sound.buy(); buzz(20);
@@ -1090,6 +1460,7 @@ $('shopList').addEventListener('click', e => {
   }
   store(); renderShop();
 });
+$('tabGun').onclick = () => { shopTab = 'gun'; renderShop(); $('shopList').scrollTop = 0; }; $('tabSkin').onclick = () => { shopTab = 'skin'; renderShop(); $('shopList').scrollTop = 0; };
 $('tabUp').onclick = () => { shopTab = 'up'; renderShop(); }; $('tabOut').onclick = () => { shopTab = 'out'; renderShop(); }; $('tabSup').onclick = () => { shopTab = 'sup'; renderShop(); };
 $('shopBack').onclick = () => { if (shopFrom === 'menu') refreshMenu(); show(shopFrom); };
 $('shopBtn').onclick = () => openShop('menu'); $('doneShop').onclick = () => openShop('done'); $('koShop').onclick = () => openShop('ko');
@@ -1136,5 +1507,5 @@ addEventListener('resize', resize);
 resize();
 document.fonts && document.fonts.ready.then(() => { if (World.group && G.state === 'menu') { } });
 setTimeout(() => { buildLevel(save.max, true); G.state = 'menu'; refreshMenu(); show('menu'); requestAnimationFrame(frame); setTimeout(checkAch, 1200); }, 30);
-window.__game = { useSuper, startArena, openWheel, spinWheel, openAch, checkMissions, nextWave, zaps, pickups, misHTML, superOf, bolts, buildLevel, renderer, G, hero, World, Herd, startLevel, interact, cams, nextFloor, climbStairs, retryFloor, resumeOrStart, useComputer, teleport, closeRead, camera, save, chests, coins, drone, switchWeapon, dash, openShop, addPickup, store, nearestInteract, forceKillAll() { for (const c of Herd.list) if (c.hp > 0) Herd.damage(c, 1e9, ctx); } };
+window.__game = { jump, shockwave, startStory, startTimed, openStory, openBoard, showResults, timedSpawn, storyConfig, addXP, flashlight, confetti, puffs, casings, tracers, openStoryGate, aimInfo, fire, renderShop, setShopTab(t) { shopTab = t; renderShop(); }, get prScale() { return prScale; }, useSuper, startArena, openWheel, spinWheel, openAch, checkMissions, nextWave, zaps, pickups, misHTML, superOf, bolts, buildLevel, renderer, G, hero, World, Herd, startLevel, interact, cams, nextFloor, climbStairs, retryFloor, resumeOrStart, useComputer, teleport, closeRead, camera, save, chests, coins, drone, switchWeapon, dash, openShop, addPickup, store, nearestInteract, forceKillAll() { for (const c of Herd.list.slice()) if (c.hp > 0) Herd.damage(c, 1e9, ctx); } };
 }

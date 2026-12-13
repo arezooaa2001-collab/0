@@ -110,6 +110,9 @@ class Hero {
     this.flinch = damp(this.flinch, 0, 8, dt); this.recoil = damp(this.recoil, 0, 14, dt);
     // ---- action overrides
     let rT = null, rW = 0, lT = null, lW = 0, footFwd = 0;
+    // in the air (jump or high jump): knees tucked, a little forward lean
+    const air = this.airK = damp(this.airK || 0, this.pos.y > 0.04 && !this.onStairs ? 1 : 0, 14, dt);
+    crouch -= 0.04 * air; lean += 0.12 * air; headX -= 0.1 * air;
     if (A) {
       A.t += dt; const t = A.t;
       if (A.name === 'read') {
@@ -157,14 +160,15 @@ class Hero {
       let off, lift = 0, pitch = 0;
       if (q < 0.5) { const u = q / 0.5; off = (0.5 - u) * stride; pitch = u > 0.7 ? (u - 0.7) / 0.3 * 0.45 : 0; }
       else { const u = (q - 0.5) / 0.5; off = (-0.5 + smooth(u)) * stride; lift = Math.sin(u * Math.PI) * (run ? 0.2 : 0.12); pitch = lerp(0.45, -0.25, smooth(u)); }
-      off *= g; lift *= g; pitch *= g;
-      const fx = s * 0.1 + lx * off, fz = lz * off + footFwd, fy = 0.075 + lift;
+      off *= g * (1 - air); lift *= g * (1 - air); pitch *= g * (1 - air);
+      lift += air * (s > 0 ? 0.36 : 0.24); pitch += air * 0.5;
+      const fx = s * 0.1 + lx * off, fz = lz * off + footFwd + air * (s > 0 ? 0.12 : -0.08), fy = 0.075 + lift;
       const tgt = this.local(fx, fy, fz), pole = this.local(s * 0.12, 0.9, 1.2 + footFwd);
       this.ik(L.hp, L.kn, tgt, pole, 0.41, 0.4, L.hp.quaternion, L.kn.quaternion);
       L.hp.updateMatrixWorld(true);
       const kq = L.kn.getWorldQuaternion(new THREE.Quaternion()).invert();
       L.an.quaternion.copy(kq).multiply(rq).multiply(_q1.setFromAxisAngle(new V3(1, 0, 0), pitch));
-      if (g > 0.5 && q < 0.5 && this.lastStepQ[idx] >= 0.5 && this.onStep) this.onStep(run);
+      if (g > 0.5 && air < 0.3 && q < 0.5 && this.lastStepQ[idx] >= 0.5 && this.onStep) this.onStep(run);
       this.lastStepQ[idx] = q;
     });
     // ---- gun mount pose

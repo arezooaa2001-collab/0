@@ -34,7 +34,13 @@ const CREATURES = {
   snowman:  { name: 'آدم‌برفی',     unlock: 23, hp: 48,  speed: 1.7, dmg: 8,  r: .5,  h: 1.5, move: 'walk',  score: 16, ranged: { cd: 2.8, dmg: 10, speed: 9, col: '#ffffff', size: .2 }, cols: ['#f4fbff'] },
   robot:    { name: 'ربات کوچک',    unlock: 27, hp: 55,  speed: 2.6, dmg: 9,  r: .5,  h: 1.2, move: 'walk',  score: 18, ranged: { cd: 1.8, dmg: 9, speed: 15, col: '#ff6a8a', size: .12 }, cols: ['#9fb3c2', '#f0c85a', '#7fd0c8'] },
   firefly:  { name: 'کرم شب‌تاب',   unlock: 31, hp: 14,  speed: 5.2, dmg: 5,  r: .32, h: .5,  move: 'fly', fly: 1.6, score: 10, cols: ['#e8ff6a', '#8affc8', '#ffd36b'] },
-  golem:    { name: 'سنگ‌غول مهربان', unlock: 36, hp: 110, speed: 1.7, dmg: 18, r: .75, h: 1.9, move: 'walk',  score: 30, cols: ['#8a8378', '#9a8f7a', '#7c8a90'] }
+  golem:    { name: 'سنگ‌غول مهربان', unlock: 36, hp: 110, speed: 1.7, dmg: 18, r: .75, h: 1.9, move: 'walk',  score: 30, cols: ['#8a8378', '#9a8f7a', '#7c8a90'] },
+  // v6 roster: tiny and quick, chubby and strong, a flyer that swoops, one you only see by its shadow, and a jelly that splits in two
+  zippy:    { name: 'توپک تیزپا',    unlock: 5,  hp: 12,  speed: 7.0, dmg: 5,  r: .3,  h: .48, move: 'walk',  score: 9,  tiny: true, cols: ['#ffb3c7', '#9fe3ff', '#c7ff9a', '#ffe08a'] },
+  splitter: { name: 'ژلهٔ دوقلو',     unlock: 7,  hp: 34,  speed: 3.0, dmg: 7,  r: .52, h: .9,  move: 'hop',   score: 12, split: true, cols: ['#7fe0d0', '#ff9ad5', '#b39cff', '#ffc46b'] },
+  birdie:   { name: 'پرندهٔ پفکی',    unlock: 9,  hp: 20,  speed: 4.6, dmg: 7,  r: .4,  h: .58, move: 'fly', fly: 2.7, dive: true, score: 13, cols: ['#ffd36b', '#9fd8ff', '#ffa3c8', '#b6f08a'] },
+  chub:     { name: 'خرس تپل',       unlock: 12, hp: 150, speed: 1.55, dmg: 18, r: .8, h: 1.4, move: 'walk',  score: 26, heavy: true, stomp: true, cols: ['#c89a6a', '#f2efe8', '#e8b0c0', '#a8c8e8'] },
+  ghosty:   { name: 'آفتاب‌پرست نامرئی', unlock: 18, hp: 36, speed: 3.6, dmg: 9, r: .45, h: .62, move: 'walk', score: 18, invis: true, cols: ['#8ae07a', '#7ad0e0', '#e0a07a', '#c79aff'] }
 };
 const CREATURE_ORDER = Object.keys(CREATURES);
 
@@ -44,8 +50,10 @@ const CYCLE_NAMES = ['', 'بخش پنهان', 'بخش عمیق', 'بخش گمش�
 const ROOM_STEPS = [[5, 1], [10, 2], [20, 4], [50, 7], [150, 9], [250, 11], [400, 16]];
 function floorCount(L) { for (const [m, n] of ROOM_STEPS) if (L <= m) return n + 1; return 17; }
 const cycleName = c => c ? (CYCLE_NAMES[c] || ('بخش ' + fa(c + 1))) : '';
-function makeTheme(ti, cycle, L) {
-  const base = THEMES[ti];
+// a maze that only story mode visits: dark tiles crossed by glowing neon lines
+const NEON_THEME = { id: 'neon', name: 'هزارتوی نئونی', walls: ['neon'], wall: ['#1d1a3c', '#17142f', '#241f4a'], mortar: '#08061a', floorK: 'grid', floor: ['#13102a', '#0e0c20'], ceil: '#0a0818', torch: '#ff6af0', fog: '#07041a', fogD: .04, amb: .42, props: ['orb', 'pipe'], fav: ['robot', 'ghosty', 'firefly', 'zippy'], neon: ['#ff3df5', '#3df5ff', '#9dff3d', '#ffd23d'] };
+function makeTheme(ti, cycle, L) { return makeThemeFrom(THEMES[ti], cycle, L); }
+function makeThemeFrom(base, cycle, L) {
   const hue = cycle === 0 ? 0 : ((cycle * 37) % 40) - 20, lit = cycle === 0 ? 0 : (((cycle * 53) % 30) - 15) / 100;
   const sh = c => hueShift(c, hue, lit);
   return Object.assign({}, base, {
@@ -105,7 +113,7 @@ function levelConfig(L) {
   return {
     L, seed: L * 104729 + 7, theme, n, count, types, newest, name,
     rooms: 1 + Math.floor(n / 5) + (cycle % 3), loops: 0.04 + (L % 5) * 0.025,
-    torchEvery: L > 200 ? 3 : 2, boss: L % 10 === 0 && floors === 1, bossLevel: L % 10 === 0, floors, floor: 0,
+    torchEvery: L > 200 ? 3 : 2, boss: L % 5 === 0 && floors === 1, bossLevel: L % 5 === 0, floors, floor: 0,
     hpMul: 1 + (L - 1) * 0.03, dmgMul: 1 + (L - 1) * 0.008, spdMul: 1 + Math.min(0.6, (L - 1) * 0.0025),
     aggro: Math.min(13, 6 + L / 35), rangedMul: 1 + Math.min(0.9, L * 0.003),
     gunMul: 1 + (L - 1) * 0.012, playerHp: Math.round(100 + (L - 1) * 0.5),

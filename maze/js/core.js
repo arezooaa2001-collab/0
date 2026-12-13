@@ -55,12 +55,19 @@ const Sound = {
     } catch (e) { this.ctx = null; }
   },
   setOn(v) { this.on = v; if (this.master) this.master.gain.setTargetAtTime(v ? 0.55 : 0, this.ctx.currentTime, 0.05); },
+  // play a sound from somewhere in the maze: pan -1 (left) … 1 (right), vol 0 … 1
+  at(pan, vol, fn) {
+    if (!this.ctx || vol < 0.02) return; const c = this.ctx, g = c.createGain(); g.gain.value = vol;
+    let node = g; if (c.createStereoPanner) { const p = c.createStereoPanner(); p.pan.value = Math.max(-1, Math.min(1, pan || 0)); g.connect(p); p.connect(this.master); } else g.connect(this.master);
+    this.dest = node; try { fn(); } finally { this.dest = null; }
+    setTimeout(() => { try { g.disconnect(); } catch (e) { } }, 2500);
+  },
   tone(freq, dur, type, vol, slideTo, delay) {
     if (!this.ctx) return; const t = this.ctx.currentTime + (delay || 0);
     const o = this.ctx.createOscillator(), g = this.ctx.createGain(); o.type = type || 'sine';
     o.frequency.setValueAtTime(freq, t); if (slideTo) o.frequency.exponentialRampToValueAtTime(slideTo, t + dur);
     g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol || 0.2, t + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    o.connect(g); g.connect(this.master); o.start(t); o.stop(t + dur + 0.05);
+    o.connect(g); g.connect(this.dest || this.master); o.start(t); o.stop(t + dur + 0.05);
   },
   noise(dur, vol, freq, q, type, delay, sweepTo) {
     if (!this.ctx) return; const t = this.ctx.currentTime + (delay || 0);
@@ -68,7 +75,7 @@ const Sound = {
     const f = this.ctx.createBiquadFilter(); f.type = type || 'bandpass'; f.frequency.setValueAtTime(freq || 1000, t); f.Q.value = q || 1;
     if (sweepTo) f.frequency.exponentialRampToValueAtTime(sweepTo, t + dur);
     const g = this.ctx.createGain(); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol || 0.2, t + 0.008); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-    s.connect(f); f.connect(g); g.connect(this.master); s.start(t, Math.random()); s.stop(t + dur + 0.05);
+    s.connect(f); f.connect(g); g.connect(this.dest || this.master); s.start(t, Math.random()); s.stop(t + dur + 0.05);
   },
   startAmbient() {
     const c = this.ctx; const s = c.createBufferSource(); s.buffer = this.noiseBuf; s.loop = true;
@@ -128,7 +135,51 @@ const Sound = {
   mission() { [659, 880, 1175].forEach((f, i) => this.tone(f, 0.2, 'square', 0.04, 0, i * 0.07)); this.tone(1760, 0.35, 'sine', 0.05, 0, 0.22); },
   ach() { [523, 659, 784, 1046].forEach((f, i) => this.tone(f, 0.3, 'triangle', 0.09, 0, i * 0.09)); this.tone(2093, 0.5, 'sine', 0.05, 0, 0.36); },
   tick() { this.tone(2400, 0.025, 'square', 0.025); },
-  wave() { this.tone(330, 0.3, 'square', 0.06, 0); this.tone(440, 0.3, 'square', 0.06, 0, 0.18); this.tone(660, 0.5, 'triangle', 0.08, 0, 0.36); }
+  wave() { this.tone(330, 0.3, 'square', 0.06, 0); this.tone(440, 0.3, 'square', 0.06, 0, 0.18); this.tone(660, 0.5, 'triangle', 0.08, 0, 0.36); },
+  // ---- v6
+  step2(run, surf) {
+    const v = run ? 0.07 : 0.045;
+    if (surf === 'metal' || surf === 'grid') { this.noise(0.05, v, 900 + Math.random() * 200, 2, 'bandpass'); this.tone(1400 + Math.random() * 300, 0.03, 'triangle', v * 0.25); }
+    else if (surf === 'grass') this.noise(0.09, v * 0.9, 1800 + Math.random() * 400, 0.8, 'bandpass', 0, 900);
+    else if (surf === 'smooth') { this.noise(0.05, v * 0.8, 3200, 1.5, 'bandpass'); this.noise(0.04, v * 0.5, 300, 1.5, 'lowpass'); }
+    else this.noise(run ? 0.07 : 0.06, v, 260 + Math.random() * 80, 1.5, 'lowpass');
+  },
+  jump() { this.tone(330, 0.16, 'sine', 0.06, 660); this.noise(0.08, 0.05, 900, 1, 'bandpass'); },
+  hiJump() { this.tone(392, 0.3, 'triangle', 0.08, 1175); this.tone(784, 0.25, 'sine', 0.05, 1568, 0.06); this.noise(0.25, 0.07, 1500, 0.8, 'bandpass', 0, 4000); },
+  land(h) { this.noise(0.1, 0.05 + h * 0.04, 220, 1, 'lowpass'); },
+  shock() { this.noise(0.6, 0.28, 600, 0.6, 'lowpass', 0, 70); this.tone(110, 0.5, 'sine', 0.2, 45); this.tone(880, 0.25, 'triangle', 0.06, 1760, 0.02); },
+  water() { this.noise(0.07, 0.05, 2600 + Math.random() * 800, 1.2, 'bandpass', 0, 1200); },
+  beam() { this.tone(980 + Math.random() * 60, 0.06, 'sawtooth', 0.018, 1100); },
+  bshot() { this.tone(240, 0.2, 'sine', 0.11, 620); this.tone(480, 0.16, 'sine', 0.06, 1100, 0.03); this.noise(0.15, 0.08, 1400, 1.5, 'bandpass'); },
+  snipe() { this.noise(0.35, 0.22, 2400, 0.5, 'bandpass', 0, 400); this.tone(1700, 0.22, 'triangle', 0.08, 420); this.tone(90, 0.3, 'sine', 0.12, 50); },
+  lob() { this.tone(520, 0.14, 'sine', 0.08, 300); this.noise(0.1, 0.06, 700, 1.5, 'bandpass'); },
+  confetti() { this.noise(0.5, 0.22, 1600, 0.5, 'bandpass', 0, 5000); [784, 988, 1175, 1568, 1976].forEach((f, i) => this.tone(f, 0.18, 'triangle', 0.05, 0, i * 0.04)); this.tone(110, 0.3, 'sine', 0.12, 55); },
+  frost() { this.tone(2200 + Math.random() * 300, 0.08, 'sine', 0.04, 1400); this.noise(0.08, 0.05, 6500, 1, 'highpass'); },
+  freezeHit() { [1760, 2349].forEach((f, i) => this.tone(f, 0.25, 'sine', 0.06, f * 0.8, i * 0.04)); this.noise(0.3, 0.08, 5000, 0.8, 'highpass'); },
+  splat() { this.noise(0.12, 0.06, 1800, 1, 'bandpass', 0, 700); },
+  scope(on) { this.tone(on ? 900 : 700, 0.06, 'square', 0.025, on ? 1300 : 500); },
+  casing() { const f = 3200 + Math.random() * 900; this.tone(f, 0.05, 'triangle', 0.012); this.tone(f * 1.33, 0.04, 'sine', 0.008, 0, 0.06); },
+  drip() { const f = 1500 + Math.random() * 700; this.tone(f, 0.12, 'sine', 0.07, f * 0.55); this.noise(0.04, 0.02, 4000, 2, 'bandpass'); },
+  breath(k) { this.noise(0.55, 0.026 * k, 900, 0.7, 'bandpass', 0, 1500); this.noise(0.65, 0.02 * k, 700, 0.7, 'bandpass', 0.62, 450); },
+  call(type) {
+    const R2 = Math.random() * 0.15 + 0.92;
+    switch (type) {
+      case 'bee': case 'firefly': this.tone(210 * R2, 0.4, 'sawtooth', 0.04, 240 * R2); break;
+      case 'birdie': this.tone(2200 * R2, 0.09, 'sine', 0.07, 2900 * R2); this.tone(2500 * R2, 0.1, 'sine', 0.06, 3100 * R2, 0.12); break;
+      case 'chub': case 'golem': this.tone(170 * R2, 0.35, 'triangle', 0.1, 130 * R2); break;
+      case 'robot': this.tone(880 * R2, 0.07, 'square', 0.04); this.tone(1320 * R2, 0.07, 'square', 0.04, 0, 0.09); break;
+      case 'beetle': case 'crab': this.noise(0.03, 0.08, 3000, 4, 'bandpass'); this.noise(0.03, 0.08, 3200, 4, 'bandpass', 0.07); break;
+      case 'frog': this.tone(240 * R2, 0.16, 'square', 0.04, 160 * R2); this.tone(260 * R2, 0.14, 'square', 0.035, 170 * R2, 0.2); break;
+      case 'zippy': [1600, 1900, 2300].forEach((f, i) => this.tone(f * R2, 0.05, 'triangle', 0.05, 0, i * 0.05)); break;
+      case 'ghosty': this.tone(700 * R2, 0.4, 'sine', 0.05, 1050 * R2); break;
+      default: this.tone(330 * R2, 0.2, 'sine', 0.08, 560 * R2);
+    }
+  },
+  rank() { [523, 659, 784, 1046, 1318, 1568].forEach((f, i) => this.tone(f, 0.3, 'triangle', 0.09, 0, i * 0.08)); this.tone(2093, 0.6, 'sine', 0.06, 0, 0.5); },
+  timer(last) { this.tone(last ? 1320 : 990, 0.08, 'square', 0.05); },
+  dizzy() { [1568, 1319, 1568, 1319].forEach((f, i) => this.tone(f, 0.09, 'sine', 0.04, 0, i * 0.09)); },
+  roll() { this.noise(1.1, 0.12, 300, 0.8, 'lowpass', 0, 160); this.tone(130, 0.6, 'triangle', 0.08, 220); },
+  pop() { this.tone(520 + Math.random() * 200, 0.1, 'sine', 0.08, 1300); this.noise(0.08, 0.06, 2600, 1, 'bandpass'); }
 };
 
 // ---------------------------------------------------------------- procedural textures
@@ -190,6 +241,18 @@ const PATTERNS = {
       const v = R.int(rng, 150, 230); h.fillStyle = `rgb(${v},${v},${v})`; h.beginPath(); pts.forEach((q, k) => k ? h.lineTo(q[0], q[1]) : h.moveTo(q[0], q[1])); h.closePath(); h.fill();
     }
     speckle(c, rng, S, 200, ['#ffffff'], 0.3, 0.9, 1, 2.5);
+  },
+  neon(c, h, rng, p, S) {
+    PATTERNS.panels(c, h, rng, Object.assign({}, p, { stripe: null }), S);
+    const cols = p.neon || ['#ff3df5', '#3df5ff'];
+    const line = (x0, y0, x1, y1, col, w) => { for (const [ww, a] of [[w * 4, 0.18], [w * 2, 0.35], [w, 1]]) { c.strokeStyle = col; c.globalAlpha = a; c.lineWidth = ww; c.beginPath(); c.moveTo(x0, y0); c.lineTo(x1, y1); c.stroke(); } c.globalAlpha = 1; h.strokeStyle = '#fff'; h.lineWidth = w; h.beginPath(); h.moveTo(x0, y0); h.lineTo(x1, y1); h.stroke(); };
+    const a = R.pick(rng, cols), b = R.pick(rng, cols.filter(x => x !== a));
+    line(0, S * 0.3, S, S * 0.3, a, S / 90); line(0, S * 0.72, S, S * 0.72, b, S / 120);
+    for (let k = 0; k < 5; k++) { // little circuit traces
+      let x = rng() * S, y = S * (0.34 + rng() * 0.34); const col = R.pick(rng, cols);
+      for (let n = 0; n < 3; n++) { const nx = x + R.range(rng, -S * 0.15, S * 0.15), ny = n % 2 ? y : y + R.range(rng, -S * 0.12, S * 0.12); line(x, y, nx, ny, col, S / 200); x = nx; y = ny; }
+      c.fillStyle = col; c.beginPath(); c.arc(x, y, S / 120, 0, 7); c.fill();
+    }
   },
   panels(c, h, rng, p, S) {
     c.fillStyle = p.mortar; c.fillRect(0, 0, S, S); h.fillStyle = '#222'; h.fillRect(0, 0, S, S);
@@ -257,6 +320,12 @@ const FLOORS = {
   wood(c, h, rng, p, S) { PATTERNS.planks(c, h, rng, { wall: p.floor, mortar: p.mortar }, S); },
   metal(c, h, rng, p, S) { PATTERNS.panels(c, h, rng, { wall: p.floor, mortar: p.mortar }, S); },
   grass(c, h, rng, p, S) { c.fillStyle = p.floor[0]; c.fillRect(0, 0, S, S); h.fillStyle = '#777'; h.fillRect(0, 0, S, S); for (let i = 0; i < 2600; i++) { c.strokeStyle = shadeHex(R.pick(rng, p.floor), R.range(rng, -0.2, 0.2)); c.lineWidth = 1.4; const x = rng() * S, y = rng() * S; c.beginPath(); c.moveTo(x, y); c.lineTo(x + R.range(rng, -3, 3), y - R.range(rng, 3, 8)); c.stroke(); } if (p.leaves) speckle(c, rng, S, 160, p.leaves, 0.7, 1, 4, 8); },
+  grid(c, h, rng, p, S) {
+    c.fillStyle = p.floor[0]; c.fillRect(0, 0, S, S); h.fillStyle = '#666'; h.fillRect(0, 0, S, S); speckle(c, rng, S, 300, [p.floor[1]], 0.3, 0.7, 2, 6);
+    const cols = p.neon || ['#3df5ff', '#ff3df5'], n = 2, w = S / n;
+    for (let i = 0; i <= n; i++) for (const [ww, al] of [[S / 40, 0.15], [S / 90, 0.4], [S / 220, 1]]) { c.globalAlpha = al; c.strokeStyle = cols[i % 2 ? 1 : 0]; c.lineWidth = ww; c.beginPath(); c.moveTo(i * w, 0); c.lineTo(i * w, S); c.moveTo(0, i * w); c.lineTo(S, i * w); c.stroke(); }
+    c.globalAlpha = 1;
+  },
   checker(c, h, rng, p, S) { const n = 4, w = S / n; for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) { c.fillStyle = (i + j) % 2 ? p.floor[0] : p.floor[1]; c.fillRect(i * w, j * w, w, w); } h.fillStyle = '#999'; h.fillRect(0, 0, S, S); speckle(c, rng, S, 120, p.sprinkle || ['#fff'], 0.6, 0.9, 3, 6); },
   carpet(c, h, rng, p, S) { FLOORS.wood(c, h, rng, { floor: [p.wood, shadeHex(p.wood, -0.1)], mortar: shadeHex(p.wood, -0.5) }, S); c.fillStyle = p.floor[0]; c.fillRect(S * .18, 0, S * .64, S); c.strokeStyle = p.floor[1]; c.lineWidth = S / 40; c.strokeRect(S * .24, -10, S * .52, S + 20); speckle(c, rng, S, 400, [p.floor[1]], 0.15, 0.3, 2, 4); }
 };

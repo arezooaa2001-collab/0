@@ -84,12 +84,13 @@ const World = {
     const keep = o => { this.disposables.push(o); return o; };
 
     // ---------- materials from generated textures
-    const pal = { wall: th.wall, mortar: th.mortar, floor: th.floor, sprinkle: th.sprinkle, glowCrack: th.glowCrack, stars: th.stars, stripe: th.stripe, flowers: th.flowers, wood: th.wood, leaves: th.leaves };
+    const pal = { wall: th.wall, mortar: th.mortar, floor: th.floor, sprinkle: th.sprinkle, glowCrack: th.glowCrack, stars: th.stars, stripe: th.stripe, flowers: th.flowers, wood: th.wood, leaves: th.leaves, neon: th.neon };
     const wt = makeTex(PATTERNS[th.wallKind], pal, cfg.seed, 512); bakeWallAO(wt.canvas); wt.map.needsUpdate = true;
     const ft = makeTex(FLOORS[th.floorK], pal, cfg.seed + 1, 256, W);
     const wallMat = keep(new THREE.MeshStandardMaterial({ map: wt.map, bumpMap: wt.bump, bumpScale: 0.06, roughness: th.id === 'ice' || th.id === 'factory' ? 0.45 : 0.85, metalness: th.id === 'factory' || th.id === 'gold' ? 0.25 : 0 }));
     if (th.glowCrack) { wallMat.emissive = new THREE.Color(th.glowCrack); wallMat.emissiveMap = wt.map; wallMat.emissiveIntensity = 0.06; }
     const floorMat = keep(new THREE.MeshStandardMaterial({ map: ft.map, bumpMap: ft.bump, bumpScale: 0.04, roughness: th.id === 'ice' ? 0.35 : 0.9 }));
+    if (th.neon) { for (const [m, k] of [[wallMat, 0.85], [floorMat, 0.7]]) { m.emissive = new THREE.Color('#ffffff'); m.emissiveMap = m.map; m.emissiveIntensity = k; } wallMat.roughness = 0.4; wallMat.metalness = 0.3; }
     keep(wt.map); keep(wt.bump); keep(ft.map); keep(ft.bump);
 
     // ---------- walls (only those touching open tiles)
@@ -105,8 +106,8 @@ const World = {
 
     // ---------- floor & ceiling
     const fg = keep(new THREE.PlaneGeometry(W * T, W * T)); fg.rotateX(-Math.PI / 2);
-    if (this.hole) G.add(new THREE.Mesh(keep(this.holedFloor(W, this.hole)), floorMat));
-    else { const floor = new THREE.Mesh(fg, floorMat); floor.position.set((W - 1) * T / 2, 0, (W - 1) * T / 2); G.add(floor); }
+    if (this.hole) { const fm = new THREE.Mesh(keep(this.holedFloor(W, this.hole)), floorMat); fm.userData.noCast = true; G.add(fm); }
+    else { const floor = new THREE.Mesh(fg, floorMat); floor.position.set((W - 1) * T / 2, 0, (W - 1) * T / 2); floor.userData.noCast = true; G.add(floor); }
     if (!th.sky) {
       const ct = makeTex(PATTERNS.cobble, { wall: [th.ceil, shadeHex(th.ceil, 0.15), shadeHex(th.ceil, -0.2)], mortar: shadeHex(th.ceil, -0.5) }, cfg.seed + 2, 256, W); keep(ct.map); keep(ct.bump);
       const ceil = new THREE.Mesh(fg, keep(new THREE.MeshStandardMaterial({ map: ct.map, roughness: 1, side: THREE.DoubleSide })));
@@ -143,6 +144,9 @@ const World = {
     const nl = quality === 'low' ? 4 : 8; this.lights = [];
     for (let i = 0; i < nl; i++) { const l = new THREE.PointLight(th.torch, 0, quality === 'low' ? 15 : 13, 2); l.userData = { torch: -1, w: 0 }; G.add(l); this.lights.push(l); }
     this.torchColor = new THREE.Color(th.torch);
+    // the hero's flashlight casts moving shadows (on the high setting): walls and props block it, floors catch it
+    if (this.ceil) this.ceil.userData.noCast = true;
+    G.traverse(o => { if (!o.isMesh || (o.material && (o.material.transparent || o.material.isShaderMaterial || o.material.isMeshBasicMaterial))) return; o.receiveShadow = true; o.castShadow = !o.userData.noCast; });
     return this;
   },
 
@@ -246,8 +250,14 @@ const World = {
           gl_FragColor = vec4(c, al); }` })));
     portal.position.set(0, 1.75, 0.3); grp.add(portal);
     const light = new THREE.PointLight('#b58cff', 1.2, 12, 1.5); light.position.set(0, 2, 1.4); grp.add(light);
+    // a big friendly padlock for story mode, where the gate needs the stage's key
+    const lock = new THREE.Group(); lock.position.set(0, 1.7, 0.46); lock.visible = false; grp.add(lock);
+    const lb = new THREE.Mesh(keep(new THREE.BoxGeometry(0.62, 0.52, 0.16)), gold); lock.add(lb);
+    const sh = new THREE.Mesh(keep(new THREE.TorusGeometry(0.2, 0.055, 8, 20, Math.PI)), gold); sh.position.y = 0.26; lock.add(sh);
+    const kh = new THREE.Mesh(keep(new THREE.CylinderGeometry(0.06, 0.06, 0.05, 12)), keep(new THREE.MeshBasicMaterial({ color: '#2a1406' }))); kh.rotation.x = Math.PI / 2; kh.position.set(0, 0.04, 0.085); lock.add(kh);
+    const kt = new THREE.Mesh(keep(new THREE.BoxGeometry(0.05, 0.14, 0.05)), kh.material); kt.position.set(0, -0.06, 0.085); lock.add(kt);
     G.add(grp);
-    this.exit = { grp, uni, light, pos: new V3(i * T + side[0] * 1.4, 0, j * T + side[1] * 1.4), gem };
+    this.exit = { grp, uni, light, pos: new V3(i * T + side[0] * 1.4, 0, j * T + side[1] * 1.4), gem, lock };
   },
 
   // stairs to the next floor: a stone flight rising toward the wall into a shaft of light from above,

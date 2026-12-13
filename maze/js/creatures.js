@@ -159,22 +159,96 @@ const MODELS = {
   }
 };
 
+// ---- v6 creatures
+Object.assign(MODELS, {
+  zippy(c) { // a tiny fluffball on quick little feet
+    const b = c.body, fur = mat(c.col, { roughness: 0.8, emissiveIntensity: 0.16 });
+    const ball = new THREE.Group(); ball.position.y = 0.26; b.add(ball);
+    mesh(ball, SPH(0.24, 20, 14), fur, 0, 0, 0);
+    for (let i = 0; i < 3; i++) mesh(ball, SPH(0.07, 10, 8), fur, (i - 1) * 0.07, 0.21 + (i === 1 ? 0.05 : 0), -0.03);
+    cuteEyes(ball, 0.06, 0.19, 0.078, 0.09); blush(ball, -0.02, 0.2, 0.15, 0.035); smile(ball, -0.06, 0.22, 0.035);
+    const feet = [-1, 1].map(s => mesh(b, SPH(0.075, 10, 8), mat(shadeHex(c.col, -0.35)), s * 0.12, 0.05, 0.04, 1, 0.6, 1.4));
+    return (dt, t) => { const w = c.moveAmt; ball.position.y = 0.26 + Math.abs(Math.sin(t * 22)) * 0.07 * w; ball.rotation.x = 0.18 * w; feet.forEach((f, i) => { f.position.z = 0.04 + Math.sin(t * 22 + i * Math.PI) * 0.1 * w; f.position.y = 0.05 + Math.max(0, Math.cos(t * 22 + i * Math.PI)) * 0.05 * w; }); };
+  },
+  splitter(c) { // two jelly halves stuck together, ready to go their own ways
+    const b = c.body, gel = o => mat(o, { transparent: true, opacity: 0.86, roughness: 0.12, emissiveIntensity: 0.2 });
+    const L = new THREE.Group(), Rr = new THREE.Group(); b.add(L, Rr); L.position.x = -0.17; Rr.position.x = 0.17;
+    mesh(L, SPH(0.36, 20, 14), gel(c.col), 0, 0.33, 0, 1, 0.9, 1); mesh(Rr, SPH(0.36, 20, 14), gel(shadeHex(c.col, 0.22)), 0, 0.33, 0, 1, 0.9, 1);
+    mesh(b, SPH(0.05, 8, 6), mat('#ffffff', { transparent: true, opacity: 0.7, emissiveIntensity: 0.6 }), -0.28, 0.56, 0.2);
+    cuteEyes(b, 0.44, 0.3, 0.085, 0.17); smile(b, 0.31, 0.37, 0.055); blush(b, 0.36, 0.34, 0.3, 0.05);
+    return (dt, t) => { const s = c.squash; b.scale.set(1 + s * 0.25, 1 - s * 0.35, 1 + s * 0.25); L.scale.y = 1 + Math.sin(t * 6) * 0.05; Rr.scale.y = 1 - Math.sin(t * 6) * 0.05; };
+  },
+  birdie(c) { // a round puffy bird that swoops down for a peck
+    const b = c.body, feather = mat(c.col, { roughness: 0.7 }), belly = mat(shadeHex(c.col, 0.38), { roughness: 0.7 }), orange = mat('#ff9a3c');
+    mesh(b, SPH(0.27, 20, 14), feather, 0, 0, 0, 1, 0.95, 1.05); mesh(b, SPH(0.2, 16, 12), belly, 0, -0.07, 0.11, 1, 0.9, 0.9);
+    mesh(b, geo('beak', () => { const g = new THREE.ConeGeometry(0.06, 0.13, 10); g.rotateX(Math.PI / 2); return g; }), orange, 0, -0.01, 0.3);
+    cuteEyes(b, 0.08, 0.2, 0.072, 0.1); blush(b, -0.01, 0.22, 0.17, 0.036);
+    for (let i = 0; i < 3; i++) { const f = mesh(b, geo('tailf', () => new THREE.ConeGeometry(0.045, 0.17, 6)), feather, (i - 1) * 0.06, 0.04, -0.3); f.rotation.set(-1.9, 0, (i - 1) * 0.35); }
+    mesh(b, SPH(0.05, 8, 6), feather, 0, 0.29, 0.04, 0.6, 1.5, 0.6);
+    for (const s of [-1, 1]) mesh(b, SPH(0.04, 8, 6), orange, s * 0.08, -0.27, 0.03, 1, 0.5, 1.5);
+    const wings = [-1, 1].map(s => { const pv = new THREE.Group(); pv.position.set(s * 0.22, 0.04, 0); b.add(pv); mesh(pv, SPH(0.15, 12, 8), feather, s * 0.12, 0, -0.02, 1, 0.3, 0.7); return [pv, s]; });
+    return (dt, t) => { const dv = c.diving > 0; wings.forEach(([pv, s]) => pv.rotation.z = s * (Math.sin(t * (dv ? 9 : 18)) * 0.7 + (dv ? -0.7 : 0))); b.rotation.x = dv ? 0.55 : 0.05; };
+  },
+  chub(c) { // a big round bear: slow, strong, and its stomp sends a ring along the floor (jump over it)
+    const b = c.body, fur = mat(c.col, { roughness: 0.85, emissiveIntensity: 0.08 }), light = mat(shadeHex(c.col, 0.3), { roughness: 0.85 }), dark = mat('#3a2a2a', { emissiveIntensity: 0 });
+    const torso = new THREE.Group(); torso.position.y = 0.66; b.add(torso);
+    mesh(torso, SPH(0.62, 24, 16), fur, 0, 0, 0, 1, 1.02, 0.92); mesh(torso, SPH(0.42, 18, 12), light, 0, -0.08, 0.32, 1, 1, 0.55);
+    const head = new THREE.Group(); head.position.set(0, 0.62, 0.05); torso.add(head);
+    mesh(head, SPH(0.36, 20, 14), fur, 0, 0, 0);
+    for (const s of [-1, 1]) { mesh(head, SPH(0.12, 12, 10), fur, s * 0.26, 0.26, -0.02); mesh(head, SPH(0.07, 10, 8), mat('#ffb0c4'), s * 0.26, 0.26, 0.05, 1, 1, 0.5); }
+    mesh(head, SPH(0.15, 14, 10), light, 0, -0.08, 0.28, 1, 0.8, 0.8); mesh(head, SPH(0.05, 10, 8), dark, 0, -0.03, 0.41);
+    cuteEyes(head, 0.08, 0.29, 0.07, 0.13); blush(head, -0.04, 0.3, 0.22, 0.045); smile(head, -0.15, 0.37, 0.04);
+    const arms = [-1, 1].map(s => { const pv = new THREE.Group(); pv.position.set(s * 0.55, 0.12, 0.1); torso.add(pv); mesh(pv, SPH(0.17, 12, 10), fur, 0, -0.14, 0.04, 1, 1.3, 1); return pv; });
+    const legs = [-1, 1].map(s => mesh(b, SPH(0.2, 12, 10), fur, s * 0.3, 0.14, 0.05, 1, 0.8, 1.2));
+    return (dt, t) => { const w = c.moveAmt, st = c.windup > 0 ? 1 : 0; torso.rotation.z = Math.sin(t * 3.2) * 0.09 * w; torso.position.y = 0.66 + Math.abs(Math.sin(t * 3.2)) * 0.05 * w + st * 0.14;
+      arms.forEach((a, i) => { a.rotation.x = st ? -2.5 : Math.sin(t * 3.2 + i * Math.PI) * 0.4 * w; a.rotation.z = (i ? -1 : 1) * (st ? 0.3 : 0.15); }); legs.forEach((l, i) => l.position.z = 0.05 + Math.sin(t * 3.2 + i * Math.PI) * 0.12 * w); head.rotation.y = Math.sin(t * 0.7) * 0.2; };
+  },
+  ghosty(c) { // a shy chameleon that blends in: mostly you see its shadow, and it shows itself when hit or lit up
+    const b = c.body, fm = c.fadeMats = [];
+    const M2 = (col, o) => { const m = new THREE.MeshStandardMaterial(Object.assign({ color: col, roughness: 0.4, emissive: col, emissiveIntensity: 0.2, transparent: true, opacity: 0.1 }, o || {})); fm.push(m); return m; };
+    const skin = M2(c.col), belly = M2(shadeHex(c.col, 0.3)), white = M2('#ffffff', { emissiveIntensity: 0.45 }), pupil = M2('#1b1530', { emissiveIntensity: 0 }), cheek = M2('#ff8fb0', { emissiveIntensity: 0.3 });
+    const torso = new THREE.Group(); torso.position.y = 0.32; b.add(torso);
+    mesh(torso, SPH(0.26, 18, 12), skin, 0, 0, 0, 0.9, 0.85, 1.35); mesh(torso, SPH(0.2, 14, 10), belly, 0, -0.08, 0.05, 0.8, 0.6, 1.2);
+    const head = new THREE.Group(); head.position.set(0, 0.08, 0.36); torso.add(head);
+    mesh(head, SPH(0.17, 16, 12), skin, 0, 0, 0, 0.95, 0.9, 1.15);
+    mesh(head, geo('crest', () => new THREE.ConeGeometry(0.08, 0.16, 8)), skin, 0, 0.16, -0.04).rotation.x = -0.5;
+    for (const s of [-1, 1]) mesh(head, SPH(0.035, 8, 6), cheek, s * 0.11, -0.05, 0.13, 1, 0.6, 0.4);
+    const eyes = [-1, 1].map(s => { const e = new THREE.Group(); e.position.set(s * 0.13, 0.06, 0.04); head.add(e); mesh(e, SPH(0.08, 14, 10), skin, 0, 0, 0); mesh(e, SPH(0.055, 12, 8), white, 0, 0, 0.04); mesh(e, SPH(0.03, 10, 8), pupil, 0, 0, 0.088); return e; });
+    const tail = mesh(torso, geo('ctail', () => new THREE.TorusGeometry(0.1, 0.035, 8, 20, Math.PI * 1.6)), skin, 0, -0.05, -0.42); tail.rotation.y = Math.PI / 2;
+    const legs = [[-1, 1], [1, 1], [-1, -1], [1, -1]].map(([s, f]) => mesh(b, SPH(0.06, 8, 6), skin, s * 0.17, 0.08, f * 0.18, 1, 1.4, 1));
+    return (dt, t) => { const w = c.moveAmt; legs.forEach((l, i) => l.position.y = 0.08 + Math.max(0, Math.sin(t * 9 + i * 1.6)) * 0.06 * w); tail.rotation.z = Math.sin(t * 2) * 0.2;
+      eyes.forEach((e, i) => { e.rotation.y = Math.sin(t * (1.3 + i) + i) * 0.6; }); const o = c.vis; for (const m of fm) { m.opacity = o; m.depthWrite = o > 0.5; } };
+  }
+});
+let blobMat = null;
+function blobShadow() {
+  if (!blobMat) blobMat = new THREE.MeshBasicMaterial({ map: radialTex('rgba(0,0,0,0.85)', 'rgba(0,0,0,0)'), transparent: true, depthWrite: false, opacity: 0.75 });
+  const m = new THREE.Mesh(geo('blob', () => { const g = new THREE.CircleGeometry(1, 24); g.rotateX(-Math.PI / 2); return g; }), blobMat); m.renderOrder = 1; return m;
+}
+
 class Creature {
   constructor(type, pos, cfg, rng, boss, golden) {
-    const d = this.def = CREATURES[type]; this.type = type; this.boss = !!boss; this.golden = !!golden;
+    const d = this.def = CREATURES[type]; this.type = type; this.boss = !!boss; this.golden = !!golden; this.cfg = cfg;
     this.col = golden ? '#ffc93a' : R.pick(rng, d.cols); if (!golden && cfg.theme.id === 'ice' && type === 'slime') this.col = '#8fd8ff';
-    const sc = this.scale = boss ? 2.1 : golden ? 1.05 : R.range(rng, 0.92, 1.08);
+    const giant = boss && cfg.giant; this.giant = giant;
+    const sc = this.scale = boss ? (giant ? 2.75 : 2.1) : golden ? 1.05 : R.range(rng, 0.92, 1.08);
     this.root = new THREE.Group(); this.body = new THREE.Group(); this.root.add(this.body); this.root.scale.setScalar(sc);
     this.anim = MODELS[type](this);
     if (boss) { const crown = new THREE.Group(); crown.position.y = d.h * 0.93; crown.scale.setScalar(0.8); this.root.add(crown); mesh(crown, geo('crown', () => new THREE.CylinderGeometry(0.2, 0.17, 0.14, 8, 1, true)), mat('#ffd34a', { metalness: 0.7, roughness: 0.25, side: THREE.DoubleSide, emissiveIntensity: 0.3 }), 0, 0, 0); for (let i = 0; i < 8; i++) mesh(crown, SPH(0.035, 8, 6), mat('#ffd34a', { emissiveIntensity: 0.4 }), Math.cos(i * 0.785) * 0.2, 0.09, Math.sin(i * 0.785) * 0.2); this.crown = crown; }
     this.pos = pos.clone(); this.home = pos.clone(); this.vel = new V3(); this.yaw = rng() * 6.28; this.y = 0; this.vy = 0;
     this.r = d.r * sc; this.h = d.h * sc;
-    this.maxHp = this.hp = d.hp * cfg.hpMul * (boss ? 9 : 1);
+    this.maxHp = this.hp = d.hp * cfg.hpMul * (boss ? (giant ? 12 : 9) : 1);
     this.speed = d.speed * cfg.spdMul * (boss ? 0.85 : 1) * R.range(rng, 0.92, 1.08); this.dmg = d.dmg * cfg.dmgMul * (boss ? 1.5 : 1);
     this.t = rng() * 10; this.jumpT = rng(); this.cool = 0; this.shotCd = 1 + rng() * 2; this.moveAmt = 0; this.squash = 0; this.air = false;
     this.aggro = false; this.windup = 0; this.dashing = 0; this.rest = 0; this.attackAnim = 0; this.hitT = 0; this.wanderT = 0; this.wander = new V3();
     this.fly = d.fly || 0; this.pop = 0; this.frozen = 0; this.ice = null;
     this.bossT = 2.5; this.cast = null; this.slam = null; this.ring2 = 0;
+    // v6: soaked, chilled, dizzy, defeat animation, and the little tactics: surround, ambush from corners, duck behind walls
+    this.wet = 0; this.chill = 0; this.dizzy = 0; this.dieT = 0; this.rolling = 0; this.diving = 0; this.diveCd = 1 + rng() * 2; this.vis = 1;
+    this.slotT = 0; this.slotA = 0; this.ambusher = !boss && !golden && !d.ranged && !d.fly && rng() < 0.3; this.ambushT = 0; this.pounce = 0; this.coverT = 0; this.cover = null; this.alerted = false;
+    if (d.invis) { this.vis = 0.06; const sh = blobShadow(); sh.scale.setScalar(d.r * 1.25); sh.position.y = 0.025; this.root.add(sh); }
+    if (d.heavy) this.heavy = true;
+    this.root.traverse(o => { if (o.isMesh && !(o.material && o.material.isMeshBasicMaterial)) o.castShadow = true; });
     if (golden) { // a shiny, shy treasure creature: never attacks, runs away, and is worth a lot
       this.maxHp = this.hp = d.hp * cfg.hpMul * 1.4; this.speed = Math.min(6.2, Math.max(3.6, d.speed * 1.25) * cfg.spdMul); this.dmg = 0; this.spooked = false; this.escT = 30;
       const halo = new THREE.Mesh(geo('gHalo', () => { const r = new THREE.RingGeometry(0.55, 0.75, 32); r.rotateX(-Math.PI / 2); return r; }),
@@ -222,6 +296,9 @@ class Sparkles {
 }
 
 // ---------------------------------------------------------------- the herd: spawning, thinking, moving
+const bossType = (rng, types) => { const ok = types.filter(t => { const d = CREATURES[t]; return !d.tiny && !d.invis && !d.split; }); return ok.length ? R.pick(rng, ok) : 'slime'; };
+const wrapA = a => { while (a > Math.PI) a -= Math.PI * 2; while (a < -Math.PI) a += Math.PI * 2; return a; };
+const _cv = new V3(), _cv2 = new V3();
 const Herd = {
   list: [], shots: [], waves: [], scene: null, cfg: null,
   spawn(cfg, scene) {
@@ -235,12 +312,12 @@ const Herd = {
       this.add(new Creature(type, new V3(i * T + R.range(rng, -1, 1) * (0.6 + off), 0, j * T + R.range(rng, -1, 1) * (0.6 + off)), cfg, rng, false));
     }
     if (cfg.boss) { const [i, j] = World.exitTile; const exitD = World.spawnDist[j * W + i]; let best = null; for (const t of tiles) if (t[2] >= exitD * 0.6 && (!best || Math.abs(t[2] - exitD * 0.8) < Math.abs(best[2] - exitD * 0.8))) best = t;
-      best = best || tiles[0]; const b = new Creature(R.pick(rng, cfg.types), new V3(best[0] * T, 0, best[1] * T), cfg, rng, true); this.add(b); this.boss = b; } else this.boss = null;
+      best = best || tiles[0]; const b = new Creature(cfg.bossType || bossType(rng, cfg.types), new V3(best[0] * T, 0, best[1] * T), cfg, rng, true); this.add(b); this.boss = b; } else this.boss = null;
   },
   add(c) { this.list.push(c); this.scene.add(c.root); c.root.position.copy(c.pos); return c; },
   clear() { for (const c of this.list) if (c.root.parent) c.root.parent.remove(c.root); for (const s of this.shots) if (s.m.parent) s.m.parent.remove(s.m); for (const w of this.waves) { this.scene && this.scene.remove(w.m); w.m.material.dispose(); } this.list = []; this.shots = []; this.waves = []; this.boss = null; },
   alive() { let n = 0; for (const c of this.list) if (c.hp > 0 && !c.golden) n++; return n; },
-  prune() { this.list = this.list.filter(c => { if (c.hp > 0) return true; if (c.root.parent) c.root.parent.remove(c.root); return false; }); if (this.boss && this.boss.hp <= 0) this.boss = null; },
+  prune() { this.list = this.list.filter(c => { if (c.hp > 0 || c.dieT > 0) return true; if (c.root.parent) c.root.parent.remove(c.root); return false; }); if (this.boss && this.boss.hp <= 0) this.boss = null; },
   total() { let n = 0; for (const c of this.list) if (!c.golden) n++; return n; },
   // the golden creature: far from where you start, somewhere the maze lets it run
   addGolden(cfg, near) {
@@ -253,27 +330,49 @@ const Herd = {
   // a creature arriving mid-fight (arena waves, boss helpers): already looking for you
   addAt(type, pos, cfg, boss) { const c = this.add(new Creature(type, pos, cfg, Math.random, boss)); c.aggro = true; if (boss) this.boss = c; return c; },
   freeze(c, t) {
-    if (c.hp <= 0) return; c.frozen = Math.max(c.frozen, t); c.vel.set(0, 0, 0); c.cast = null; c.windup = 0; c.dashing = 0;
+    if (c.hp <= 0) return; c.frozen = Math.max(c.frozen, t); c.vel.set(0, 0, 0); c.cast = null; c.windup = 0; c.dashing = 0; c.rolling = 0; c.diving = 0; c.dizzy = 0; c.body.rotation.x = 0; c.root.rotation.z = 0;
     if (!c.ice) { c.ice = buildIce(); const d = c.def, r = Math.max(d.r * 1.35, d.h * 0.62); c.ice.scale.set(r, d.h * 0.66 + 0.15, r); c.ice.position.y = (c.fly ? 0 : d.h * 0.5); c.ice.rotation.set(0.3, Math.random() * 3, 0.2); c.root.add(c.ice); }
     c.ice.visible = true;
   },
   clearShots(p, r) { let k = 0, n = 0; for (const s of this.shots) { if (s.m.position.distanceTo(p) < r) { this.scene.remove(s.m); s.m.material.dispose(); s.m.children[0].material.dispose(); n++; } else this.shots[k++] = s; } this.shots.length = k; return n; },
 
   update(dt, time, ctx) {
-    const P = ctx.player, flow = ctx.flow, W = World.W, cfg = ctx.cfg;
+    this.tick = (this.tick || 0) + 1; // frame counter (split halves are safe during the frame they appear)
+    const P = ctx.player, flow = ctx.flow, W = World.W, cfg = ctx.cfg, py = ctx.playerY || 0;
+    // surround: creatures closing in spread out around you instead of queueing up in one line
+    const ring = [];
+    for (const c of this.list) if (c.hp > 0 && c.aggro && !c.golden && !c.boss && !c.def.ranged && !c.fly && c.frozen <= 0 && c.dizzy <= 0) { const dx = c.pos.x - P.x, dz = c.pos.z - P.z, d = Math.hypot(dx, dz); if (d < 9 && d > 0.5) ring.push({ c, a: Math.atan2(dx, dz) }); }
+    if (ring.length >= 2) {
+      let sx = 0, sz = 0; for (const r of ring) { sx += Math.sin(r.a); sz += Math.cos(r.a); } const mean = Math.atan2(sx, sz);
+      for (const r of ring) r.rel = wrapA(r.a - mean); ring.sort((a, b) => a.rel - b.rel);
+      const n = ring.length, spread = Math.min(Math.PI * 2 / n, 1.25); ring.forEach((r, i) => { r.c.slotA = mean + (i - (n - 1) / 2) * spread; r.c.slotT = 0.25; });
+    }
     for (const c of this.list) {
-      if (c.hp <= 0) continue;
-      c.t += dt; c.cool -= dt; c.shotCd -= dt; c.attackAnim = Math.max(0, c.attackAnim - dt * 3); c.hitT -= dt;
+      if (c.hp <= 0) { if (c.dieT > 0) this.dying(c, dt, ctx); continue; }
+      c.t += dt; c.cool -= dt; c.shotCd -= dt; c.attackAnim = Math.max(0, c.attackAnim - dt * 3); c.hitT -= dt; c.slotT -= dt; c.wet = Math.max(0, c.wet - dt); c.chill = Math.max(0, c.chill - dt * 0.22); c.diveCd -= dt; c.coverT -= dt;
       const dx = P.x - c.pos.x, dz = P.z - c.pos.z, dist = Math.hypot(dx, dz);
       const far = !ctx.wide && dist > 46; c.root.visible = !far; if (far && !c.aggro && !c.spooked) continue;
+      if (c.def.invis) { // the shy chameleon: faint unless hit, very close, lit by the strong flashlight, or frozen
+        let want = 0.06; if (c.hitT > 1.4) want = 0.95; else if (c.frozen > 0) want = 0.9; else if (dist < 2.8) want = 0.5; if (ctx.lit && ctx.lit(c)) want = Math.max(want, 0.8);
+        c.vis = damp(c.vis, want, want > c.vis ? 10 : 2.5, dt); if (c.vis < 0.3 && Math.random() < dt * 3) ctx.sparkles.emit(c.pos.x + (Math.random() - 0.5) * 0.5, c.y + Math.random() * c.h, c.pos.z + (Math.random() - 0.5) * 0.5, 0, 0.3, 0, '#e8fff0', 0.1, 0.5, 0);
+      }
       if (c.frozen > 0) { // stuck in a block of ice: no moving, no throwing
-        c.frozen -= dt; c.pop = damp(c.pop, 0, 10, dt); c.root.position.set(c.pos.x, c.y, c.pos.z); c.root.scale.setScalar(c.scale * (1 + c.pop)); this.barFace(c, dt, ctx);
+        c.frozen -= dt; c.pop = damp(c.pop, 0, 10, dt); c.root.position.set(c.pos.x, c.y, c.pos.z); c.root.scale.setScalar(c.scale * (1 + c.pop)); this.barFace(c, dt, ctx); if (c.def.invis) c.anim(0, c.t);
         if (c.frozen <= 0) { c.ice.visible = false; c.vel.set(0, 0, 0); ctx.sparkles.burst(new V3(c.pos.x, c.y + c.h * 0.5, c.pos.z), '#bfefff', 18, 4, 0.2, 0.6); }
+        continue;
+      }
+      if (c.dizzy > 0) { // seeing stars after bumping into a wall (or your shockwave): a free moment to hit back
+        c.dizzy -= dt; c.vel.multiplyScalar(Math.exp(-6 * dt)); c.pos.x += c.vel.x * dt; c.pos.z += c.vel.z * dt; World.collide(c.pos, c.r * 0.8);
+        if (c.fly) c.y = damp(c.y, Math.max(1, c.fly * 0.6), 3, dt); else if (c.y > 0) { c.vy -= 16 * dt; c.y = Math.max(0, c.y + c.vy * dt); }
+        if (Math.random() < dt * 14) { const a = c.t * 7 + Math.random() * 0.5; ctx.sparkles.emit(c.pos.x + Math.cos(a) * c.r * 0.8, c.y + c.h + 0.12, c.pos.z + Math.sin(a) * c.r * 0.8, -Math.sin(a) * 0.8, 0.1, Math.cos(a) * 0.8, '#ffe68a', 0.17, 0.45, 0); }
+        c.root.position.set(c.pos.x, c.y, c.pos.z); c.root.rotation.z = Math.sin(c.t * 9) * 0.14; c.root.scale.setScalar(c.scale * (1 + c.pop)); c.pop = damp(c.pop, 0, 10, dt); c.anim(dt * 0.3, c.t); this.barFace(c, dt, ctx);
+        if (c.dizzy <= 0) { c.root.rotation.z = 0; c.body.rotation.x = 0; }
         continue;
       }
       const [ti, tj] = World.tileOf(c.pos.x, c.pos.z); const fd = flow[tj * W + ti];
       if (!c.golden && !c.aggro && ((fd >= 0 && fd <= cfg.aggro) || c.hitT > 0)) c.aggro = true;
       if (!ctx.playerAlive) c.aggro = false;
+      if (c.aggro && !c.alerted) { c.alerted = true; ctx.alert && ctx.alert(c); }
       // desired direction
       let gx = 0, gz = 0, seesPlayer = dist < 20 && World.los(c.pos, P);
       if (c.golden) {
@@ -289,23 +388,40 @@ const Herd = {
         if (Math.random() < dt * 14) ctx.sparkles.emit(c.pos.x + (Math.random() - 0.5) * 0.7, c.y + Math.random() * c.h, c.pos.z + (Math.random() - 0.5) * 0.7, 0, 0.6, 0, Math.random() < 0.5 ? '#ffe68a' : '#ffffff', 0.16, 0.7, 0);
         c.halo.material.opacity = 0.35 + 0.25 * Math.sin(c.t * 6);
       } else if (c.aggro) {
-        if (seesPlayer && dist < 7) { gx = dx / dist; gz = dz / dist; }
-        else { let best = fd, bi = ti, bj = tj; for (const [a, b] of DIRS) { const v = flow[(tj + b) * W + ti + a]; if (!World.isWall(ti + a, tj + b) && v >= 0 && (best < 0 || v < best)) { best = v; bi = ti + a; bj = tj + b; } }
-          const tx = bi * T - c.pos.x, tz = bj * T - c.pos.z, L = Math.hypot(tx, tz) || 1; gx = tx / L; gz = tz / L; }
+        const ranged = !!c.def.ranged && !c.boss;
+        const flowStep = () => { let best = fd, bi = ti, bj = tj; for (const [a, b] of DIRS) { const v = flow[(tj + b) * W + ti + a]; if (!World.isWall(ti + a, tj + b) && v >= 0 && (best < 0 || v < best)) { best = v; bi = ti + a; bj = tj + b; } }
+          const tx = bi * T - c.pos.x, tz = bj * T - c.pos.z, L = Math.hypot(tx, tz) || 1; gx = tx / L; gz = tz / L; };
+        if (ranged && c.coverT > 0 && c.cover) { // duck behind the nearest wall after throwing, then peek out again
+          const tx = c.cover.x - c.pos.x, tz = c.cover.z - c.pos.z, L = Math.hypot(tx, tz); if (L > 0.4) { gx = tx / L; gz = tz / L; }
+        } else if (ranged && seesPlayer && dist < 5.5) { gx = -dx / dist; gz = -dz / dist; } // keep a little distance
+        else if (ranged && seesPlayer && dist < 15) { gx = 0; gz = 0; }
+        else if (c.ambusher && !seesPlayer && fd >= 1 && fd <= 2 && dist < 11 && c.ambushT < 4.5 && c.pounce <= 0) { c.ambushT += dt; c.waiting = true; c.squash = damp(c.squash, 0.35, 6, dt); } // wait around the corner…
+        else if (seesPlayer && dist < 7) {
+          if (c.waiting) { c.waiting = false; c.pounce = 1.1; c.ambushT = 5; ctx.alert && ctx.alert(c, true); } // …and pounce
+          gx = dx / dist; gz = dz / dist;
+          if (c.slotT > 0 && dist > 1.9) { const tx = P.x + Math.sin(c.slotA) * 1.5 - c.pos.x, tz = P.z + Math.cos(c.slotA) * 1.5 - c.pos.z, L = Math.hypot(tx, tz) || 1; if (!World.wallAt(P.x + Math.sin(c.slotA) * 1.5, P.z + Math.cos(c.slotA) * 1.5)) { gx = tx / L; gz = tz / L; } }
+          if (c.def.tiny && dist > 1.5) { const w = Math.sin(c.t * 7) * 0.55; const ox = gx; gx += -gz * w; gz += ox * w; const L = Math.hypot(gx, gz) || 1; gx /= L; gz /= L; } // zig-zag
+        } else { c.waiting = false; flowStep(); }
       } else {
         c.wanderT -= dt; if (c.wanderT <= 0) { c.wanderT = 2 + Math.random() * 3; c.wander.set(c.home.x + (Math.random() - 0.5) * 3, 0, c.home.z + (Math.random() - 0.5) * 3); }
         const tx = c.wander.x - c.pos.x, tz = c.wander.z - c.pos.z, L = Math.hypot(tx, tz); if (L > 0.3) { gx = tx / L * 0.35; gz = tz / L * 0.35; }
       }
-      const d = c.def; let sp = c.speed, moving = Math.hypot(gx, gz) > 0.01;
+      const d = c.def; let sp = c.speed * (c.wet > 0 ? 0.6 : 1) * (c.pounce > 0 ? 1.9 : 1) * (1 - 0.35 * Math.min(1, c.chill)); c.pounce -= dt;
+      let moving = Math.hypot(gx, gz) > 0.01;
       const hold = c.boss && this.bossThink(c, dt, ctx, dist, seesPlayer);
-      // ranged attack
+      // ranged attack, then look for cover
       if (!hold && d.ranged && c.aggro && seesPlayer && dist < 17 && c.shotCd <= 0 && ctx.playerAlive) {
-        c.shotCd = d.ranged.cd / cfg.rangedMul * (0.8 + Math.random() * 0.5); c.attackAnim = 1; c.rest = 0.45; this.fire(c, P, cfg);
+        c.shotCd = d.ranged.cd / cfg.rangedMul * (0.8 + Math.random() * 0.5); c.attackAnim = 1; c.rest = 0.45; this.fire(c, P, cfg, py);
+        if (!c.boss && Math.random() < 0.7) { c.cover = this.findCover(ti, tj, P); if (c.cover) c.coverT = 1.1 + Math.random() * 0.9; }
       }
       // movement styles
       if (c.slam) { // boss leap: up, then down onto the floor with a shockwave
         c.vel.multiplyScalar(Math.exp(-6 * dt)); c.vy -= 24 * dt; c.y += c.vy * dt; c.squash = damp(c.squash, -0.2, 8, dt);
         if (c.y <= 0 && c.vy < 0) { c.y = 0; c.slam = null; c.squash = 0.9; c.rest = 0.7; c.air = false; this.shockwave(c, ctx); }
+      } else if (c.rolling > 0) { // giant boss roll: rushes in a straight line until it bonks a wall and gets dizzy
+        c.rolling -= dt; const rs = c.speed * 3.3; c.vel.set(c.rollDir.x * rs, 0, c.rollDir.z * rs); c.body.rotation.x += dt * 12;
+        if (Math.random() < dt * 30) ctx.sparkles.emit(c.pos.x, 0.15, c.pos.z, (Math.random() - 0.5) * 2, 1, (Math.random() - 0.5) * 2, '#ffe0a0', 0.25, 0.5, 0);
+        if (c.rolling <= 0) c.body.rotation.x = 0;
       } else if (hold) { c.vel.multiplyScalar(Math.exp(-10 * dt)); if (c.fly) c.y = damp(c.y, c.fly, 3, dt); else if (c.air) { c.vy -= 16 * dt; c.y = Math.max(0, c.y + c.vy * dt); if (c.y <= 0) c.air = false; } }
       else if (d.move === 'hop') {
         c.jumpT -= dt;
@@ -316,28 +432,56 @@ const Herd = {
         if (c.dashing > 0) { c.dashing -= dt; sp = c.speed * 3.4; if (c.dashing <= 0) c.rest = 0.9; c.vel.set(c.dashDir.x * sp, 0, c.dashDir.z * sp); }
         else if (c.windup > 0) { c.windup -= dt; c.vel.multiplyScalar(Math.exp(-12 * dt)); if (c.windup <= 0) { c.dashing = 0.6; c.dashDir = new V3(dx / (dist || 1), 0, dz / (dist || 1)); } }
         else { if (c.aggro && seesPlayer && dist < 7.5 && c.rest <= 0 && c.cool <= 0) { c.windup = 0.55; } c.vel.x = damp(c.vel.x, gx * sp, 6, dt); c.vel.z = damp(c.vel.z, gz * sp, 6, dt); }
+      } else if (d.stomp && c.windup > 0) { // the bear rears up… and stomps
+        c.windup -= dt; c.vel.multiplyScalar(Math.exp(-12 * dt));
+        if (c.windup <= 0) { c.cool = 2.4; c.rest = 0.7; c.squash = 0.6; this.shockwave(c, ctx, 3.6, 7, 0.75); }
+      } else if (d.dive && c.diving > 0) { // the bird swoops down at you, then climbs back up
+        c.diving -= dt; const tx = c.diveTo.x - c.pos.x, tz = c.diveTo.z - c.pos.z, L = Math.hypot(tx, tz) || 1; const ds = c.speed * 2.3;
+        c.vel.x = damp(c.vel.x, tx / L * ds, 8, dt); c.vel.z = damp(c.vel.z, tz / L * ds, 8, dt); c.y = damp(c.y, 0.75 + py, 7, dt);
+        if (c.diving <= 0) c.rest = 0.5;
       } else { // walk & fly
-        const k = c.rest > 0 ? 0 : 1; c.vel.x = damp(c.vel.x, gx * sp * k, 5, dt); c.vel.z = damp(c.vel.z, gz * sp * k, 5, dt);
+        if (d.stomp && c.aggro && dist < 2.7 && c.cool <= 0 && c.rest <= 0 && ctx.playerAlive) { c.windup = 0.75; }
+        if (d.dive && c.aggro && seesPlayer && dist < 7.5 && dist > 1.5 && c.diveCd <= 0 && c.rest <= 0 && ctx.playerAlive) { c.diving = 0.8; c.diveCd = 2.4 + Math.random(); c.diveTo = new V3(P.x, 0, P.z); }
+        const k = c.rest > 0 ? 0 : 1; c.vel.x = damp(c.vel.x, gx * sp * k, d.tiny ? 9 : 5, dt); c.vel.z = damp(c.vel.z, gz * sp * k, d.tiny ? 9 : 5, dt);
         if (c.fly) { const swoop = c.aggro && dist < 3.5 && c.type === 'bee' ? -0.6 : 0; c.y = damp(c.y, c.fly + swoop + Math.sin(c.t * 2.2) * 0.18, 3, dt); }
       }
       c.rest -= dt;
       c.pos.x += c.vel.x * dt; c.pos.z += c.vel.z * dt;
-      if (World.collide(c.pos, c.r * 0.8) && c.dashing > 0) { c.dashing = 0; c.rest = 0.8; c.squash = 0.6; }
+      const bump = World.collide(c.pos, c.r * 0.8);
+      if (bump && c.dashing > 0) { c.dashing = 0; c.rest = 0.8; c.squash = 0.6; }
+      if (bump && c.rolling > 0) { c.rolling = 0; c.body.rotation.x = 0; c.dizzy = 1.7; c.vel.multiplyScalar(-0.3); Sound.slam(); Sound.dizzy(); ctx.quake && ctx.quake(c); ctx.sparkles.burst(new V3(c.pos.x, c.h * 0.6, c.pos.z), '#ffe68a', 30, 5, 0.3, 0.7); }
       // keep a little space between friends
-      for (const o of this.list) { if (o === c || o.hp <= 0) continue; const ox = c.pos.x - o.pos.x, oz = c.pos.z - o.pos.z, dd = ox * ox + oz * oz, rr = (c.r + o.r) * 0.9; if (dd < rr * rr && dd > 1e-6) { const k2 = (rr - Math.sqrt(dd)) * 0.5 / Math.sqrt(dd); c.pos.x += ox * k2; c.pos.z += oz * k2; } }
+      for (const o of this.list) { if (o === c || o.hp <= 0) continue; const ox = c.pos.x - o.pos.x, oz = c.pos.z - o.pos.z, dd = ox * ox + oz * oz, rr = (c.r + o.r) * 0.9; if (dd < rr * rr && dd > 1e-6) { const k2 = (rr - Math.sqrt(dd)) * 0.5 / Math.sqrt(dd) * (o.heavy && !c.heavy ? 1.6 : c.heavy && !o.heavy ? 0.4 : 1); c.pos.x += ox * k2; c.pos.z += oz * k2; } }
       // touch damage
-      if (!c.golden && ctx.playerAlive && dist < c.r + 0.45 && Math.abs((c.y + c.h * 0.5) - 0.9) < 1.6 && c.cool <= 0) { c.cool = 1.1; c.attackAnim = 1; ctx.hurt(c.dmg, c.pos); if (c.dashing > 0) { c.dashing = 0; c.rest = 0.8; } }
+      if (!c.golden && ctx.playerAlive && dist < c.r + 0.45 && Math.abs((c.y + c.h * 0.5) - (0.9 + py)) < 1.6 && c.cool <= 0) { c.cool = 1.1; c.attackAnim = 1; ctx.hurt(c.dmg * (c.rolling > 0 ? 1.4 : 1), c.pos); if (c.dashing > 0) { c.dashing = 0; c.rest = 0.8; } if (c.diving > 0) { c.diving = 0; c.rest = 0.6; } }
       // face where we go
-      const face = c.aggro && (seesPlayer || c.windup > 0) ? Math.atan2(dx, dz) : (Math.hypot(c.vel.x, c.vel.z) > 0.2 ? Math.atan2(c.vel.x, c.vel.z) : c.yaw);
+      const face = c.rolling > 0 ? Math.atan2(c.rollDir.x, c.rollDir.z) : c.aggro && (seesPlayer || c.windup > 0) ? Math.atan2(dx, dz) : (Math.hypot(c.vel.x, c.vel.z) > 0.2 ? Math.atan2(c.vel.x, c.vel.z) : c.yaw);
       c.yaw = dampAngle(c.yaw, face, 8, dt);
       c.moveAmt = damp(c.moveAmt, clamp(Math.hypot(c.vel.x, c.vel.z) / 2, 0, 1), 8, dt);
       c.pop = damp(c.pop, 0, 10, dt);
       c.root.position.set(c.pos.x, c.y, c.pos.z); c.root.rotation.y = c.yaw; c.root.scale.setScalar(c.scale * (1 + c.pop));
-      c.anim(dt, c.t);
+      c.lod = !c.lod; if (dist < 26 || c.lod || c.boss) c.anim(dist < 26 ? dt : dt * 2, c.t);
       this.barFace(c, dt, ctx);
       if (c.def.move === 'fly' && c.type === 'firefly' && Math.random() < dt * 8) ctx.sparkles.emit(c.pos.x, c.y + 0.1, c.pos.z, 0, -0.3, 0, c.col, 0.12, 0.6, 0);
+      if (c.wet > 0 && Math.random() < dt * 10) ctx.sparkles.emit(c.pos.x + (Math.random() - 0.5) * c.r, c.y + c.h * 0.7, c.pos.z + (Math.random() - 0.5) * c.r, 0, -1.5, 0, '#8fd8ff', 0.12, 0.5, -4);
+      if (c.chill > 0.3 && Math.random() < dt * 8) ctx.sparkles.emit(c.pos.x + (Math.random() - 0.5) * c.r, c.y + Math.random() * c.h, c.pos.z + (Math.random() - 0.5) * c.r, 0, 0.3, 0, '#dff8ff', 0.14, 0.5, 0);
     }
     this.updateShots(dt, ctx); this.updateWaves(dt, ctx);
+  },
+  // a spot next to this one that you cannot see from where you stand
+  findCover(ti, tj, P) {
+    let best = null, bd = 1e9;
+    for (const [a, b] of [[0, 0], ...DIRS]) { const i = ti + a, j = tj + b; if (World.isWall(i, j)) continue; _cv.set(i * T, 0.8, j * T); if (World.los(_cv, P)) continue; const d = Math.abs(a) + Math.abs(b); if (d < bd) { bd = d; best = new V3(i * T, 0, j * T); } }
+    return best;
+  },
+  // cartoon defeat: a spin and a pop, a pancake squish, or a dizzy topple, then a puff of cloud and confetti
+  dying(c, dt, ctx) {
+    c.dieT -= dt; const f = 1 - Math.max(0, c.dieT) / c.dieMax, k = c.dieKind;
+    if (k === 0) { c.vy -= 16 * dt; c.y = Math.max(0, c.y + c.vy * dt); c.root.rotation.y += dt * 17; c.root.scale.setScalar(c.scale * (1 + 0.25 * Math.sin(f * 3.1)) * (f > 0.72 ? Math.max(0.01, (1 - f) / 0.28) : 1)); }
+    else if (k === 1) { const q = Math.min(1, f * 3.2); c.root.scale.set(c.scale * (1 + 0.6 * q), c.scale * Math.max(0.12, 1 - 0.88 * q), c.scale * (1 + 0.6 * q)); if (f > 0.72) c.root.scale.multiplyScalar(Math.max(0.01, (1 - f) / 0.28)); if (c.y > 0) c.y = Math.max(0, c.y - dt * 6); }
+    else { c.root.rotation.z = Math.min(1, f * 2.2) * 1.45; if (c.y > 0) c.y = Math.max(0, c.y - dt * 5); if (Math.random() < dt * 26) { const a = c.t * 8 + f * 20; ctx.sparkles.emit(c.pos.x + Math.cos(a) * 0.35 * c.scale, c.y + c.h * 0.8, c.pos.z + Math.sin(a) * 0.35 * c.scale, 0, 0.3, 0, '#ffe68a', 0.16, 0.35, 0); } if (f > 0.78) c.root.scale.setScalar(c.scale * Math.max(0.01, (1 - f) / 0.22)); }
+    c.t += dt; c.root.position.set(c.pos.x, c.y, c.pos.z);
+    if (c.dieT <= 0) { c.root.visible = false; ctx.puff && ctx.puff(new V3(c.pos.x, c.y + c.h * 0.45, c.pos.z), c.col, c.boss ? 2.4 : Math.max(0.6, c.h * c.scale)); }
   },
   barFace(c, dt, ctx) { if (c.bar.visible) { c.bar.quaternion.copy(ctx.camera.quaternion); c.bar.quaternion.premultiply(_q1.copy(c.root.quaternion).invert()); c.barT -= dt; if (c.barT < 0 && !c.boss) c.bar.visible = false; } },
 
@@ -351,17 +495,19 @@ const Herd = {
     if (!c.energized && f < 0.5) { c.energized = true; c.speed *= 1.25; ctx.bossPhase && ctx.bossPhase(c); ctx.sparkles.burst(new V3(c.pos.x, c.h * 0.6, c.pos.z), '#ffd34a', 60, 7, 0.35, 1.1); }
     for (const [k, th] of [['s1', 0.7], ['s2', 0.35]]) if (f < th && !c[k]) { c[k] = true; this.summon(c, ctx); }
     if (c.ring2 > 0) { c.ring2 -= dt; if (c.ring2 <= 0) this.ring(c, ctx, Math.PI / (c.energized ? 18 : 12)); }
-    if (c.slam) return true;
+    if (c.slam || c.rolling > 0) return true;
     if (c.cast) { // wind-up: glows and swells so you can see what is coming
       c.cast.t -= dt; c.pop = Math.max(c.pop, 0.06 + 0.06 * Math.sin(c.t * 30));
       if (Math.random() < dt * 30) { const a = Math.random() * 6.283; ctx.sparkles.emit(c.pos.x + Math.cos(a) * c.r * 1.6, c.y + Math.random() * c.h, c.pos.z + Math.sin(a) * c.r * 1.6, -Math.cos(a) * 1.5, 0.5, -Math.sin(a) * 1.5, c.cast.kind === 'slam' ? '#ffb04a' : '#ffe68a', 0.2, 0.5, 0); }
-      if (c.cast.t <= 0) { const k = c.cast.kind; c.cast = null; if (k === 'ring') { this.ring(c, ctx, 0); if (c.energized) c.ring2 = 0.4; } else { c.slam = true; c.vy = 9.5; c.air = true; Sound.dash(); } }
+      if (c.cast.t <= 0) { const k = c.cast.kind; c.cast = null; if (k === 'ring') { this.ring(c, ctx, 0); if (c.energized) c.ring2 = 0.4; } else if (k === 'roll') { const P = ctx.player, L = Math.hypot(P.x - c.pos.x, P.z - c.pos.z) || 1; c.rollDir = new V3((P.x - c.pos.x) / L, 0, (P.z - c.pos.z) / L); c.rolling = 1.8; Sound.roll(); } else { c.slam = true; c.vy = 9.5; c.air = true; Sound.dash(); } }
       return true;
     }
     c.bossT -= dt;
     if (c.bossT <= 0 && dist < 24 && (sees || dist < 9)) {
-      c.bossT = (c.energized ? 3.0 : 4.4) + Math.random() * 1.2;
-      c.cast = { kind: dist < 7 ? (Math.random() < 0.7 ? 'slam' : 'ring') : (Math.random() < 0.7 ? 'ring' : 'slam'), t: 0.75 }; Sound.bossCharge();
+      c.bossT = (c.energized ? 3.0 : 4.4) + Math.random() * 1.2; const r = Math.random(), canRoll = sees && dist > 4;
+      // giants (story bosses) also roll at you like a big ball, and bonk dizzy into walls
+      const kind = c.giant && canRoll && r < 0.38 ? 'roll' : dist < 7 ? (Math.random() < 0.7 ? 'slam' : 'ring') : (Math.random() < 0.7 ? 'ring' : 'slam');
+      c.cast = { kind, t: kind === 'roll' ? 0.9 : 0.75 }; Sound.bossCharge();
       return true;
     }
     return false;
@@ -371,11 +517,11 @@ const Herd = {
     for (let k = 0; k < n; k++) { const a = off + k / n * Math.PI * 2, dir = new V3(Math.sin(a), 0, Math.cos(a)); this.shot(new V3(c.pos.x + dir.x * c.r, 1.0, c.pos.z + dir.z * c.r), dir.multiplyScalar(c.energized ? 7.5 : 6.5), dmg, col, 0.2, 0, 4); }
     c.attackAnim = 1; Sound.enemyShot(); Sound.summon();
   },
-  shockwave(c, ctx) {
+  shockwave(c, ctx, max, sp, dk) {
     const m = new THREE.Mesh(geo('swave', () => { const r = new THREE.RingGeometry(0.82, 1, 48); r.rotateX(-Math.PI / 2); return r; }),
       new THREE.MeshBasicMaterial({ color: '#ffc04a', transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
     m.position.set(c.pos.x, 0.08, c.pos.z); this.scene.add(m);
-    this.waves.push({ x: c.pos.x, z: c.pos.z, r: c.r, max: c.energized ? 11 : 9, sp: c.energized ? 9.5 : 8, dmg: c.dmg * 0.7, hit: false, m });
+    this.waves.push({ x: c.pos.x, z: c.pos.z, r: c.r, max: max || (c.energized ? 11 : 9), sp: sp || (c.energized ? 9.5 : 8), dmg: c.dmg * (dk || 0.7), hit: false, m });
     ctx.sparkles.burst(new V3(c.pos.x, 0.3, c.pos.z), '#ffd9a0', 50, 7, 0.32, 0.8); Sound.slam(); ctx.quake && ctx.quake(c);
   },
   updateWaves(dt, ctx) {
@@ -383,7 +529,7 @@ const Herd = {
     for (const w of this.waves) {
       w.r += w.sp * dt; w.m.scale.setScalar(w.r); w.m.material.opacity = 0.9 * (1 - w.r / w.max);
       const d = Math.hypot(P.x - w.x, P.z - w.z);
-      if (!w.hit && ctx.playerAlive && Math.abs(d - w.r) < 0.6 && World.los(new V3(w.x, 0, w.z), P)) { w.hit = true; ctx.hurt(w.dmg, { x: w.x, z: w.z }); }
+      if (!w.hit && ctx.playerAlive && (ctx.playerY || 0) < 0.35 && Math.abs(d - w.r) < 0.6 && World.los(new V3(w.x, 0, w.z), P)) { w.hit = true; ctx.hurt(w.dmg, { x: w.x, z: w.z }); }
       if (Math.random() < dt * 40) { const a = Math.random() * 6.283; ctx.sparkles.emit(w.x + Math.cos(a) * w.r, 0.15, w.z + Math.sin(a) * w.r, 0, 1, 0, '#ffc04a', 0.2, 0.4, 0); }
       if (w.r >= w.max) { this.scene.remove(w.m); w.m.material.dispose(); } else this.waves[k++] = w;
     }
@@ -399,25 +545,39 @@ const Herd = {
     Sound.summon(); ctx.summoned && ctx.summoned(n);
   },
   damage(c, amount, ctx, from) {
-    if (c.hp <= 0) return 0;
+    if (c.hp <= 0 || (c.bornTick !== undefined && c.bornTick === this.tick)) return 0; // a jelly half can't be caught by the same blast that split its parent
     if (c.frozen > 0) amount *= 1.5;
     c.hp -= amount; c.hitT = 3; if (!c.golden) c.aggro = true; c.pop = 0.18; c.bar.visible = true; c.barT = 3;
     const f = Math.max(0, c.hp / c.maxHp); c.bar.userData.fg.scale.x = Math.max(0.001, f); c.bar.userData.fg.material.color.set(f > 0.5 ? '#7dff8a' : f > 0.25 ? '#ffd35a' : '#ff7a6a');
     if (from && !c.boss && c.frozen <= 0) { const k = 2.2 / Math.max(1, c.scale); c.vel.x += from.x * k; c.vel.z += from.z * k; }
     if (c.hp <= 0) {
-      c.root.visible = false; const p = new V3(c.pos.x, c.y + c.h * 0.5, c.pos.z);
-      ctx.sparkles.burst(p, c.col, c.boss ? 80 : 30, c.boss ? 9 : 6, c.boss ? 0.5 : 0.32, 1.0); ctx.sparkles.burst(p, '#fff6b0', 10, 4, 0.2, 0.7);
+      const p = new V3(c.pos.x, c.y + c.h * 0.5, c.pos.z); c.bar.visible = false;
+      ctx.sparkles.burst(p, c.col, c.boss ? 50 : 16, c.boss ? 8 : 5, c.boss ? 0.45 : 0.28, 0.8);
+      if (c.frozen > 0) { c.root.visible = false; ctx.sparkles.burst(p, '#dff8ff', 30, 6, 0.3, 0.9); ctx.puff && ctx.puff(p, '#bfefff', Math.max(0.6, c.h)); }
+      else { c.dieT = c.dieMax = c.boss ? 1.1 : 0.55; c.dieKind = c.boss ? 0 : Math.floor(Math.random() * 3); c.vy = c.fly ? 2 : 4.5; c.rolling = 0; c.diving = 0; c.body.rotation.x = 0; }
+      if (c.def.split && !c.child && !c.golden && !c.boss) this.split(c);
       ctx.killed(c);
     }
     return amount;
   },
+  // the twin jelly pops into two smaller jellies that hop away from each other
+  split(c) {
+    for (const s of [-1, 1]) {
+      const a = c.yaw + Math.PI / 2, p = new V3(c.pos.x + Math.sin(a) * 0.45 * s, 0, c.pos.z + Math.cos(a) * 0.45 * s); World.collide(p, 0.3);
+      const k = this.addAt(c.type, p, this.cfg || c.cfg, false); k.child = true; k.scale *= 0.62; k.r *= 0.62; k.h *= 0.62; k.maxHp = k.hp = c.maxHp * 0.4; k.speed *= 1.15; k.dmg *= 0.6;
+      k.bornTick = this.tick || 0; k.pop = 0.8; k.air = true; k.vy = 5; k.vel.set(Math.sin(a) * 3 * s, 0, Math.cos(a) * 3 * s); k.col = c.col; k.alerted = true; k.bar.position.y = c.def.h + 0.35;
+    }
+  },
+  // the frost gun: a few hits chill a creature solid
+  chillHit(c, amt) { if (c.hp <= 0 || c.frozen > 0) return false; c.chill += amt * (c.boss ? 0.35 : 1); if (c.chill >= 1) { c.chill = 0; this.freeze(c, c.boss ? 1.3 : 3.2); return true; } return false; },
+  stun(c, t) { if (c.hp <= 0 || c.frozen > 0 || c.golden) return; c.dizzy = Math.max(c.dizzy, c.boss ? t * 0.4 : t); c.cast = null; c.windup = 0; c.dashing = 0; c.diving = 0; c.rolling = 0; c.slam = null; c.body.rotation.x = 0; },
   shot(from, v, dmg, col, size, grav, life) {
     const m = new THREE.Mesh(geo('shot' + size, () => new THREE.SphereGeometry(size, 12, 8)), new THREE.MeshBasicMaterial({ color: col, toneMapped: false }));
     m.add(new THREE.Mesh(geo('shotg' + size, () => new THREE.SphereGeometry(size * 2, 12, 8)), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.25, blending: THREE.AdditiveBlending, depthWrite: false })));
     m.position.copy(from); this.scene.add(m); this.shots.push({ m, v, dmg, life: life || 3, grav: grav || 0, col });
   },
-  fire(c, P, cfg) {
-    const r = c.def.ranged, from = new V3(c.pos.x, c.y + c.h * 0.6, c.pos.z), to = new V3(P.x, 1.0, P.z);
+  fire(c, P, cfg, py) {
+    const r = c.def.ranged, from = new V3(c.pos.x, c.y + c.h * 0.6, c.pos.z), to = new V3(P.x, 1.0 + (py || 0) * 0.5, P.z);
     const dir = to.clone().sub(from); const L = dir.length(); dir.normalize();
     const m = new THREE.Mesh(geo('shot' + r.size, () => new THREE.SphereGeometry(r.size, 12, 8)), new THREE.MeshBasicMaterial({ color: r.col, toneMapped: false }));
     const glow = new THREE.Mesh(geo('shotg' + r.size, () => new THREE.SphereGeometry(r.size * 2, 12, 8)), new THREE.MeshBasicMaterial({ color: r.col, transparent: true, opacity: 0.25, blending: THREE.AdditiveBlending, depthWrite: false }));
@@ -431,7 +591,8 @@ const Herd = {
     for (const s of this.shots) {
       s.life -= dt; s.v.y -= s.grav * dt; s.m.position.addScaledVector(s.v, dt); const p = s.m.position;
       let dead = s.life <= 0 || p.y < 0 || p.y > WALL_H || World.wallAt(p.x, p.z);
-      if (!dead && ctx.playerAlive && Math.hypot(p.x - P.x, p.z - P.z) < 0.5 && p.y > 0.1 && p.y < 1.9) { dead = true; ctx.hurt(s.dmg, p); }
+      const py = ctx.playerY || 0;
+      if (!dead && ctx.playerAlive && Math.hypot(p.x - P.x, p.z - P.z) < 0.5 && p.y > 0.1 + py && p.y < 1.9 + py) { dead = true; ctx.hurt(s.dmg, p); }
       if (dead) { ctx.sparkles.burst(p, s.col, 8, 3, 0.18, 0.4); this.scene.remove(s.m); s.m.material.dispose(); s.m.children[0].material.dispose(); } else this.shots[k++] = s;
     }
     this.shots.length = k;
