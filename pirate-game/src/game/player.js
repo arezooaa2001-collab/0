@@ -150,7 +150,7 @@ export class Player {
   // ropes: {x,z,y0,y1,top:{x,y,z}} vertical segments
   grabRope(rope) { this.rope = rope; this.state = 'rope'; this.pos.x = rope.x; this.pos.z = rope.z; this.vy = 0; this.char.play('climb', true); this.game.audio?.play('rope'); }
   updateRope(dt, mz, mx, ctl) {
-    const r = this.rope; const v = (this.game.input.held.has('up') ? 1 : 0) - (this.game.input.held.has('down') ? 1 : 0) || -this.game.input.joy.y || 0;
+    const r = this.rope; const v = (this.game.input.held.has('up') ? 1 : 0) - (this.game.input.held.has('down') ? 1 : 0) || this.game.input.joy.y || 0;
     this.pos.y = clamp(this.pos.y + v * 2.4 * dt, r.y0, r.y1);
     this.pos.x = damp(this.pos.x, r.x, 10, dt); this.pos.z = damp(this.pos.z, r.z, 10, dt);
     if (this.pos.y >= r.y1 - 0.01 && r.top && v > 0) { this.pos.set(r.top.x, r.top.y, r.top.z); this.state = 'ground'; this.rope = null; return; }

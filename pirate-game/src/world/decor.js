@@ -5,7 +5,8 @@ import * as THREE from 'three';
 import * as N from '../models/nature.js';
 import * as B from '../models/buildings.js';
 import * as P from '../models/props.js';
-import { rng, clamp } from '../core/util.js';
+import { rng, clamp, lerp } from '../core/util.js';
+import { lumpGeo } from '../models/buildings.js';
 import { buildTowns, planTowns } from './town.js';
 
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _p = new THREE.Vector3(), _e = new THREE.Euler(), _n = new THREE.Vector3();
@@ -34,12 +35,20 @@ export function planWorld(terrain, islands) {
     let lip = 88, base = 112; for (let d = 60; d < 160; d += 1) { if (H(j, mx + dx * d, mz + dz * d) < 46) { lip = d - 1; break; } } for (let d = lip; d < 200; d += 1) { if (H(j, mx + dx * d, mz + dz * d) < 14) { base = d; break; } }
     const top = { x: mx + dx * lip, z: mz + dz * lip }; const bot = { x: mx + dx * (base + 6), z: mz + dz * (base + 6) };
     const topY = H(j, top.x, top.z), botY = H(j, bot.x, bot.z);
-    zone(j, bot.x, bot.z, 9, botY - 1.4, 8); // plunge pool basin
-    L(j, 'waterfall', { x: top.x, z: top.z, y: topY, yaw: Math.atan2(dx, dz), height: topY - (botY - 1.2), pool: { x: bot.x, z: bot.z, y: botY - 0.35, r: 10 } });
+    // carve a round gorge in front of the lip so the falls drop down a real cliff into the pool
+    const gap = (base + 6) - lip; const rc = Math.max(10, gap - 4.5);
+    j.zones.push({ x: bot.x, z: bot.z, r: rc, y: botY, fall: 3.2, carve: true }); j.keep.push({ x: bot.x, z: bot.z, r: rc + 4 });
+    // the sheet hangs `shift` m in front of the lip (the terrain grid smears the cliff foot); the pool sits at its foot
+    const shift = 3.2; const pc = { x: top.x + dx * (shift + 8.5), z: top.z + dz * (shift + 8.5) };
+    zone(j, pc.x, pc.z, 6.5, botY - 1.4, 6); // plunge pool basin
+    L(j, 'waterfall', { x: top.x, z: top.z, y: topY, yaw: Math.atan2(dx, dz), shift, height: topY - (botY - 1.2), pool: { x: pc.x, z: pc.z, y: botY - 0.35, r: 8.5 } });
     const camp = { x: mx + dx * (lip - 14) - dz * 7, z: mz + dz * (lip - 14) + dx * 7 }; zone(j, camp.x, camp.z, 6, H(j, camp.x, camp.z), 8); L(j, 'camp', { ...camp, y: H(j, camp.x, camp.z) });
     // rope beside the falls (left of the pool), cave behind the curtain
-    const rx = top.x - dz * 9, rz = top.z + dx * 9; L(j, 'rope', { x: rx, z: rz, face: Math.atan2(-dx, -dz) });
-    const cv = { x: mx + dx * (base - 3) + dz * 7, z: mz + dz * (base - 3) - dx * 7 }; L(j, 'cave', { ...cv, y: H(j, cv.x, cv.z), yaw: Math.atan2(dx, dz), style: 'waterfall' });
+    // rope: hangs on the gorge wall 30° left of the falls; cave: in the wall 30° to the right
+    const onWall = (ang, rr) => { const ux = -dx * Math.cos(ang) + -dz * Math.sin(ang) * -1, uz = -dz * Math.cos(ang) + dx * Math.sin(ang) * -1; return { x: bot.x + ux * rr, z: bot.z + uz * rr, ux, uz }; };
+    const rw = onWall(0.5, rc - 0.8); L(j, 'rope', { x: rw.x, z: rw.z, face: Math.atan2(rw.ux, rw.uz), topX: bot.x + rw.ux * (rc + 5), topZ: bot.z + rw.uz * (rc + 5), y0: botY });
+    const cw = onWall(-0.55, rc - 1.5); L(j, 'cave', { x: cw.x, z: cw.z, y: botY, yaw: Math.atan2(-cw.ux, -cw.uz), style: 'waterfall' });
+    void topY;
   }
   // volcano: smugglers' rock cave at the west foot
   { const v = I.volcano; const d = dirTo(v, 0, 420); const x = v.x + d.x * v.r * 0.7, z = v.z + d.z * v.r * 0.7; const y = H(v, x, z); zone(v, x + d.x * 4, z + d.z * 4, 6, y, 10); L(v, 'cave', { x, z, y, yaw: d.yaw, style: 'rock' }); }
@@ -67,7 +76,17 @@ export async function setupWorld(game, step) {
   // storm wall around the secret island
   const sec = get('secret'); const sw = P.stormWall({ radius: sec.r + 95, height: 170 }); sw.group.position.set(sec.x, 0, sec.z); game.scene.add(sw.group);
   W.stormWall = { x: sec.x, z: sec.z, r: sec.r + 95, active: true, prop: sw, open: 0 };
-  W.onUpdate((dt) => { const s = W.stormWall; const want = s.active ? 0 : 1; s.open += (want - s.open) * Math.min(1, dt * 0.4); sw.setOpen?.(s.open); sw.group.visible = s.open < 0.98 && Math.hypot(game.camera.position.x - s.x, game.camera.position.z - s.z) < 2600; if (sw.group.visible) sw.update?.(dt); });
+  // before the last chapter the storm wall shoves ships (and swimmers) back out to sea
+  let wallToast = 0;
+  W.onUpdate((dt) => {
+    const s = W.stormWall; wallToast = Math.max(0, wallToast - dt); if (!s.active || game.inInterior || game.state.story.chapter >= 10) return;
+    const obj = game.mode === 'ship' ? game.ship : game.mode === 'foot' ? game.player : null; if (!obj) return;
+    const dx = obj.pos.x - s.x, dz = obj.pos.z - s.z; const d = Math.hypot(dx, dz) || 1; const lim = s.r + 30; if (d > lim) return;
+    const push = Math.min(lim - d, 40 * dt + (lim - d) * 0.08); obj.pos.x += dx / d * push; obj.pos.z += dz / d * push;
+    if (game.mode === 'ship') { game.ship.speed *= Math.exp(-dt * 2.5); if (Math.random() < dt * 3) game.cameraCtl.shake(0.25); }
+    if (!wallToast) { wallToast = 5; game.toast('⛈️ دیوار طوفان تو رو عقب زد! هنوز وقتش نرسیده... (فصل ۱۰)', 'red'); game.audio.play('thunder', { vol: 0.6 }); game.vibrate?.(60); }
+  });
+  W.onUpdate((dt) => { const s = W.stormWall; const want = s.active ? 0 : 1; s.open += (want - s.open) * Math.min(1, dt * 0.4); sw.setOpen?.(s.open); sw.group.visible = s.open < 0.98 && Math.hypot(game.camera.position.x - s.x, game.camera.position.z - s.z) < 3200; if (sw.group.visible) { sw.update?.(dt); if (game.outdoorScene?.fog) sw.setHaze?.(game.outdoorScene.fog.color, 900, 3600); } });
   await step?.(0.6, 'ساختن بندر مرجان...');
   await buildTowns(game, step);
 }
@@ -210,7 +229,12 @@ function landmarks(game, isl, r) {
       break;
     }
     case 'jungle': {
-      const wf = L.waterfall; const f = P.waterfall({ height: wf.height, width: 9 }); f.group.position.set(wf.x, wf.pool.y - 0.2, wf.z); f.group.rotation.y = wf.yaw; isl.meshes.deco.add(f.group); upd(f);
+      const wf = L.waterfall; const sh = wf.shift || 0.5; const f = P.waterfall({ height: wf.height, width: 9 }); f.group.position.set(wf.x + Math.sin(wf.yaw) * sh, wf.pool.y - 0.2, wf.z + Math.cos(wf.yaw) * sh);
+      // rocky outcrop the water pours over, and boulders framing the falls down the cliff
+      { const ox = Math.sin(wf.yaw), oz = Math.cos(wf.yaw), sx = Math.cos(wf.yaw), sz = -Math.sin(wf.yaw); const rr = rng(77); const rockMat = new THREE.MeshStandardMaterial({ color: 0x77716a, roughness: 0.95, flatShading: true });
+        const put = (side, out, y, rad, sc) => { const m = new THREE.Mesh(lumpGeo(rad, Math.floor(rr() * 1000), 1, 0.3), rockMat); m.position.set(wf.x + sx * side + ox * out, y, wf.z + sz * side + oz * out); m.scale.set(sc[0], sc[1], sc[2]); m.rotation.y = rr() * 6; m.castShadow = true; m.receiveShadow = true; isl.meshes.deco.add(m); };
+        for (let i = -3; i <= 3; i++) put(i * 2.0 + (rr() - 0.5) * 0.6, sh * 0.45 + rr() * 0.6, wf.y - 1.4 - rr() * 0.8 - Math.abs(i) * 0.2, 2.0 + rr() * 0.6, [1.1, 0.75, 1.2]);
+        for (const side of [-1, 1]) for (let k = 0; k < 6; k++) { const t = k / 5; put(side * (5.6 + rr() * 1.2), sh * 0.6 + t * 3.2, lerp(wf.y - 2.5, wf.pool.y + 1.5, t), 2.2 + rr() * 0.9, [1, 1.2, 1]); } } f.group.rotation.y = wf.yaw; isl.meshes.deco.add(f.group); upd(f);
       // plunge pool water disc with foam
       const pool = new THREE.Mesh(new THREE.CircleGeometry(wf.pool.r, 40), new THREE.MeshStandardMaterial({ color: 0x2fb7c8, roughness: 0.08, metalness: 0.1, transparent: true, opacity: 0.82 })); pool.rotation.x = -Math.PI / 2; pool.position.set(wf.pool.x, wf.pool.y, wf.pool.z); isl.meshes.deco.add(pool);
       W.onUpdate((dt, cam) => { if (Math.hypot(cam.x - wf.pool.x, cam.z - wf.pool.z) < 120 && Math.random() < dt * 10) game.particles.splash(_p.set(wf.pool.x + (Math.random() - 0.5) * 6, wf.pool.y + 0.2, wf.pool.z + (Math.random() - 0.5) * 3), 0.5); });
@@ -221,12 +245,12 @@ function landmarks(game, isl, r) {
       W.addInteract({ id: 'explorerCamp', x: cp.x + 1.2, y: H(cp.x, cp.z), z: cp.z, r: 3.2, label: 'گشتن اردوگاه کاشف', icon: '🏕️', use: () => { const st = game.sys.quests?.step(); game.ui.dialog?.show?.((game.sys.quests ? (DIALOGS_EXPLORER) : []), { onDone: () => { game.state.story.flags.templeOpen = true; game.sys.quests?.onEvent?.('interact', 'explorerCamp'); } }); void st; } });
       W.objects.explorerCamp = { x: cp.x, z: cp.z };
       // climbing rope beside the falls
-      const rp = L.rope; const y0 = H(rp.x + Math.sin(rp.face) * 8, rp.z + Math.cos(rp.face) * 8); const top = H(rp.x, rp.z);
-      const rope = makeRope(top - y0 + 1); const bx = rp.x + Math.sin(rp.face) * 1.0, bz = rp.z + Math.cos(rp.face) * 1.0; rope.position.set(bx, y0, bz); isl.meshes.deco.add(rope);
-      const R = { x: bx, z: bz, y0, y1: top + 0.6, top: { x: rp.x - Math.sin(rp.face) * 2, z: rp.z - Math.cos(rp.face) * 2, y: top }, face: rp.face + Math.PI };
+      const rp = L.rope; const y0 = H(rp.x, rp.z); const top = H(rp.topX, rp.topZ);
+      const rope = makeRope(top - y0 + 1); const bx = rp.x - Math.sin(rp.face) * 0.2, bz = rp.z - Math.cos(rp.face) * 0.2; rope.position.set(bx, y0, bz); isl.meshes.deco.add(rope);
+      const R = { x: bx, z: bz, y0, y1: top + 0.6, top: { x: rp.topX, z: rp.topZ, y: top }, face: rp.face };
       W.addInteract({ id: 'rope', x: bx, y: y0, z: bz, r: 2.6, dy: 4, label: 'بالا رفتن از طناب', icon: '🧗', use: (p) => (p || game.player).grabRope?.(R) });
       const cv = L.cave; const res = place(game, B.caveEntrance({ style: 'waterfall' }), cv.x, cv.y, cv.z, cv.yaw, 'jungle'); for (const d of res.doors) addDoor(game, d, { label: 'ورود به غار پشت آبشار 💧' });
-      const rays = P.godRays?.({ count: 6, height: 26, spread: 14 }); if (rays) { rays.group.position.set(isl.x, H(isl.x, isl.z) + 2, isl.z); isl.meshes.deco.add(rays.group); upd(rays); }
+      // (god rays removed: they read as glowing columns from the sea)
       break;
     }
     case 'monkey': {

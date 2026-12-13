@@ -162,6 +162,7 @@ export class Terrain {
       const d = Math.hypot(x - zn.x, z - zn.z);
       if (d < zn.r + (zn.fall || 12)) {
         const w = 1 - smoothstep(zn.r, zn.r + (zn.fall || 12), d);
+        if (zn.carve && y < zn.y) continue; // carve zones only cut down (cliffs, gorges)
         y = lerp(y, zn.y, w);
       }
     }

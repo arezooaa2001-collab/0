@@ -30,6 +30,7 @@ export class InteriorManager {
     for (const l of data.lights || []) if (!l.parent) scene.add(l);
     const colliders = new Colliders(); for (const c of data.colliders || []) colliders.add(c);
     const zones = data.zones || [];
+    data.onColliderToggle = (cid, en) => colliders.setEnabled(cid, en);
     const inZone = (z, x, zz, pad = 0) => { const dx = x - z.x, dz = zz - z.z; const c = Math.cos(-(z.rot || 0)), s = Math.sin(-(z.rot || 0)); const lx = dx * c - dz * s, lz = dx * s + dz * c; return Math.abs(lx) < z.w / 2 + pad && Math.abs(lz) < z.d / 2 + pad; };
     const space = {
       colliders, terrain: null, ocean: null, floor: data.floor ?? 0, surface: id.startsWith('cave') || id === 'temple' ? 'stone' : 'wood', waterLevel: data.waterLevel ?? -99,
@@ -146,10 +147,10 @@ export class InteriorManager {
   // ---------- temple ----------
   templeSync(inter) {
     const F = this.S.story.flags; const D = inter.data;
-    const sol = D.statueSolution || [0, 0, 0]; inter.statues = inter.statues || (F.templeStatues ? [...sol] : [1, 3, 2]);
+    const sol = D.puzzle?.statues || D.statueSolution || [0, 0, 0]; inter.statues = inter.statues || (F.templeStatues ? [...sol] : [1, 3, 2]);
     inter.statues.forEach((k, i) => D.setStatueRot?.(i, k));
     if (F.templeA) { D.openDoor?.('a'); inter.space.colliders.setEnabled('doorA', false); }
-    if (F.templePlates) for (const p of PLATE_ORDER) D.pressPlate?.(p, true);
+    if (F.templePlates) for (const p of (D.puzzle?.plates || PLATE_ORDER)) D.pressPlate?.(p, true);
     if (F.templeSecret) { D.openDoor?.('secret'); inter.space.colliders.setEnabled('doorSecret', false); }
     const inv = this.S.inv; ['redGem', 'greenGem', 'blueGem'].forEach((gm, i) => D.setGem?.(i, !!inv[gm] || !!F.gatePlaced));
     if (this.S.opened.chest_temple) { D.openDoor?.('vault'); inter.space.colliders.setEnabled('doorVault', false); }
@@ -160,7 +161,7 @@ export class InteriorManager {
     if (id.startsWith('statue')) {
       const i = +id.slice(6); if (F.templeA) { g.toast('مجسمه‌ها سر جایشان قفل شده‌اند ☀️'); return; }
       inter.statues[i] = (inter.statues[i] + 1) % 4; D.setStatueRot?.(i, inter.statues[i]); g.audio.play('rockRoll', { vol: 0.5 }); g.cameraCtl.shake(0.15);
-      const sol = D.statueSolution || [0, 0, 0];
+      const sol = D.puzzle?.statues || D.statueSolution || [0, 0, 0];
       if (inter.statues.every((k, j) => k === sol[j])) { F.templeA = true; F.templeStatues = true; setTimeout(() => { D.openDoor?.('a'); inter.space.colliders.setEnabled('doorA', false); g.audio.play('unlock'); g.cameraCtl.shake(0.4); g.say('دررر باز شد! همه‌ی خورشیدها به نقاشی نگاه می‌کنن! ☀️', 4); g.addXP(40); }, 600); }
       return;
     }
@@ -169,23 +170,32 @@ export class InteriorManager {
       if (F.templeSecret) return; F.templeSecret = true; D.openDoor?.('secret'); inter.space.colliders.setEnabled('doorSecret', false); g.audio.play('unlock'); g.cameraCtl.shake(0.5); g.say('یه در مخفی! اتاق گنج! 💎', 4); g.addXP(50);
       return;
     }
+    if (id === 'altar') {
+      const have = ['redGem', 'greenGem', 'blueGem'].filter((gm) => this.S.inv[gm] || F.gatePlaced);
+      ['redGem', 'greenGem', 'blueGem'].forEach((gm, i) => D.setGem?.(i, have.includes(gm)));
+      g.audio.play('magic', { vol: 0.6 }); g.particles.sparkle(_v.set(it.x, (it.y ?? 0) + 1.4, it.z), 16);
+      if (have.length >= 3) g.say('هر سه گوهر طوفان می‌درخشند! حالا دروازه‌ی جزیره‌ی تاج طوفان منتظر ماست! 🌀', 4);
+      else g.say(`روی محراب جای سه گوهر است: قرمز، سبز و آبی. تو ${have.length} تا داری! 💎`, 4);
+      return;
+    }
     if (id === 'chest') return;
     g.toast(it.label || '');
   }
   templeUpdate(inter, dt) {
     const g = this.game; const D = inter.data; const F = this.S.story.flags; const p = g.player.pos;
     // pressure plates: step on them in the mural order
+    const ORDER = D.puzzle?.plates || PLATE_ORDER;
     if (!F.templePlates) for (const pl of D.plates || []) {
       const on = Math.hypot(p.x - pl.x, p.z - pl.z) < (pl.r || 0.9) && Math.abs(p.y - (pl.y ?? D.floor ?? 0)) < 1.2;
       if (on && !inter.plateDown[pl.id]) {
         inter.plateDown[pl.id] = true; D.pressPlate?.(pl.id, true); g.audio.play('click');
         inter.plateSeq.push(pl.id); const k = inter.plateSeq.length - 1;
-        if (inter.plateSeq[k] !== PLATE_ORDER[k]) {
+        if (inter.plateSeq[k] !== ORDER[k]) {
           // wrong: funny dust puff from the ceiling & reset
           g.audio.play('trap'); g.particles.dust(_v.set(p.x, p.y + 3, p.z), 0xd9c9a0, 20); g.particles.stars(_v.set(p.x, p.y + 2, p.z), 6); g.player.doAction('hit', 0.8);
-          g.toast(`اشتباه! ترتیب درست روی نقاشی دیوار است (اول ${PLATE_NAME[PLATE_ORDER[0]]})`, 'red');
-          setTimeout(() => { for (const q of PLATE_ORDER) { D.pressPlate?.(q, false); inter.plateDown[q] = false; } inter.plateSeq = []; }, 900);
-        } else if (inter.plateSeq.length === PLATE_ORDER.length) { F.templePlates = true; g.audio.play('unlock'); g.say('آفرین! حالا اون مشعل روی دیوار رو بکش! 🔥', 4); g.addXP(40); }
+          g.toast(`اشتباه! ترتیب درست روی نقاشی دیوار است (اول ${PLATE_NAME[ORDER[0]]})`, 'red');
+          setTimeout(() => { for (const q of ORDER) { D.pressPlate?.(q, false); inter.plateDown[q] = false; } inter.plateSeq = []; }, 900);
+        } else if (inter.plateSeq.length === ORDER.length) { F.templePlates = true; g.audio.play('unlock'); g.say('آفرین! حالا اون مشعل روی دیوار رو بکش! 🔥', 4); g.addXP(40); }
         else g.toast(`✔️ ${PLATE_NAME[pl.id]}`);
       }
       if (!on && inter.plateDown[pl.id] && !inter.plateSeq.includes(pl.id)) { inter.plateDown[pl.id] = false; D.pressPlate?.(pl.id, false); }
@@ -198,11 +208,25 @@ export class InteriorManager {
       const d = Math.hypot(p.x - b.pos.x, p.z - b.pos.z);
       if (d < b.radius + 0.45 && Math.abs(p.y + 0.9 - b.pos.y) < b.radius + 1 && !inter.bonked) {
         inter.bonked = 1.5; g.audio.play('hit'); g.particles.hitBonk?.(_v.set(p.x, p.y + 1.5, p.z)); g.player.doAction('knocked', 1.2);
-        g.toast('بوینگ! 🪨 سنگ تو رو تا اول راهرو قِل داد!', 'red'); const s = D.spots?.corridorStart || D.spawn; setTimeout(() => g.player.setPos(s.x, s.y ?? 0, s.z, s.rot ?? g.player.heading), 500);
+        g.toast('بوینگ! 🪨 سنگ تو رو تا اول راهرو قِل داد!', 'red'); const s = D.spots?.corridorStart || { x: 0, y: 0, z: -10, rot: Math.PI }; setTimeout(() => g.player.setPos(s.x, s.y ?? 0, s.z, s.rot ?? g.player.heading), 500);
         setTimeout(() => { inter.boulderArmed = true; }, 2500);
       }
     } else if (b && !b.active && !inter.boulderArmed && !inter.rearm) { inter.rearm = setTimeout(() => { inter.boulderArmed = true; inter.rearm = null; }, 6000); }
     if (inter.bonked) inter.bonked = Math.max(0, inter.bonked - dt);
+  }
+
+  // ---------- funny cave traps ----------
+  traps(inter, dt) {
+    const g = this.game; const p = g.player; if (!p.onGround) { for (const z of inter.zones) if (z.cool) z.cool = Math.max(0, z.cool - dt); return; }
+    for (const z of inter.zones) {
+      if (z.type !== 'trap') continue; if (z.cool) { z.cool = Math.max(0, z.cool - dt); continue; }
+      if (!inter.inZone(z, p.pos.x, p.pos.z)) continue; z.cool = 7;
+      const head = _v.set(p.pos.x, p.pos.y + 2.2, p.pos.z);
+      if (z.kind === 'spring') { p.vy = 10.5; p.state = 'air'; g.audio.play('jump'); g.audio.play('poof', { vol: 0.6 }); g.particles.coins(head, 14); g.particles.stars(head, 6); g.cameraCtl.shake(0.3); g.toast('بوینگ! سکه‌ها تقلبی بودن و زیرشون فنر بود! 🤡'); }
+      else if (z.kind === 'bats') { g.audio.play('trap'); g.particles.dust(head, 0x2a2430, 22); g.particles.stars(head, 5); p.doAction('hit', 0.8); g.cameraCtl.shake(0.2); g.toast('جیغ‌جیغ! یه دسته خفاش خواب‌آلود از جا پریدن! 🦇'); }
+      else if (z.kind === 'drip') { g.audio.play('splash'); g.particles.splash(head, 0.6); p.doAction('hit', 0.6); g.toast('شلپ! یه قطره‌ی گنده افتاد رو کلاهت! 💧'); }
+      g.stat?.('traps');
+    }
   }
 
   // ---------- crystal-beam puzzle ----------
@@ -223,8 +247,14 @@ export class InteriorManager {
       return { g, pr, rot: (i + 1) % 4, target: 0 };
     });
     // crystal barrier
-    const bar = new THREE.Mesh(new THREE.BoxGeometry(3.4, 3, 0.4), new THREE.MeshStandardMaterial({ color: 0x9f7fff, emissive: 0x6a4ad8, emissiveIntensity: 0.5, transparent: true, opacity: 0.7, roughness: 0.05 }));
-    bar.position.copy(P3).setY(P3.y + 0.1); inter.scene.add(bar); inter.barrier = bar; inter.space.colliders.add({ type: 'box', x: P3.x, y: P3.y + 0.1, z: P3.z, w: 3.4, h: 3, d: 0.6, id: 'crystalBarrier' });
+    // a wall of tall crystal shards (hexagonal prisms with pointed tips) that melts away when the beam arrives
+    const bar = new THREE.Group(); const shardMat = new THREE.MeshStandardMaterial({ color: 0xb69cff, emissive: 0x7a52ff, emissiveIntensity: 0.55, transparent: true, opacity: 0.82, roughness: 0.08, metalness: 0.1, flatShading: true });
+    for (let i = 0; i < 11; i++) {
+      const x = -1.75 + i * 0.35 + Math.sin(i * 7.1) * 0.06, h = 2.2 + Math.abs(Math.sin(i * 2.3)) * 1.6 + (i % 2) * 0.4, r = 0.2 + Math.abs(Math.sin(i * 3.7)) * 0.1;
+      const s = new THREE.Mesh(new THREE.CylinderGeometry(r, r * 1.1, h, 6), shardMat); s.position.set(x, h / 2, Math.sin(i * 5.3) * 0.12); s.rotation.z = Math.sin(i * 1.9) * 0.12; bar.add(s);
+      const tip = new THREE.Mesh(new THREE.ConeGeometry(r, r * 2.4, 6), shardMat); tip.position.set(0, h / 2 + r * 1.2, 0); s.add(tip);
+    }
+    bar.position.copy(P3).setY(P3.y - 1.4); inter.scene.add(bar); inter.barrier = bar; bar.material = shardMat; inter.space.colliders.add({ type: 'box', x: P3.x, y: P3.y + 0.1, z: P3.z, w: 3.4, h: 3, d: 0.6, id: 'crystalBarrier' });
     // beam segments
     inter.beams = [0, 1, 2, 3].map(() => { const m = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 1, 6, 1, true), new THREE.MeshBasicMaterial({ color: 0xfff6b0, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false })); m.visible = false; inter.scene.add(m); return m; });
     inter.beamLight = new THREE.PointLight(0xfff0a0, 0, 7, 2); inter.scene.add(inter.beamLight);
@@ -265,6 +295,7 @@ export class InteriorManager {
     if (inter.anims) inter.anims = inter.anims.filter((f) => !f(dt));
     if (inter.id === 'temple') this.templeUpdate(inter, dt);
     if (inter.id === 'cave_crystal') this.crystalUpdate(inter, dt);
+    this.traps(inter, dt);
     if (inter.id === 'museum' && Object.keys(this.S.museum || {}).length !== Object.keys(inter.shown).length) this.museumSync(inter);
     for (const pt of inter.patrons || []) { pt.t += dt; const ph = Math.sin(pt.t * 0.4); pt.c.play(ph > 0.6 ? 'laugh' : 'sit'); pt.c.talking = ph > 0 && ph < 0.6 && Math.sin(pt.t * 3) > 0; pt.c.update(dt, 0); }
     inter.musician?.update(dt, 0);

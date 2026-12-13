@@ -10,8 +10,9 @@ import { rng, clamp, lerp, TAU, fa, smoothstep } from '../core/util.js';
 import {
   Kit, lumpGeo, chairGeo, stoolGeo, mugGeo, roundTableGeo, anchorGeo, shipWheelGeo, sunFace, flameGeo, potGeo,
   lanternGeo, flowerPot, flowerCluster, barrelAt, crateAt, sack, coil, signBoard, crystalCluster, vine, cannonGeo, cannonballs, fishGeo, vase,
-  bunting, hangingCloth, ctex, railing, telescopeGeo, lifeRing, displacedSphere, ropeCurve, triPrism, roundWindow, fruitPile, n3, FLOWER, LEAF,
+  bunting, hangingCloth, ctex, railing, brazier, telescopeGeo, lifeRing, displacedSphere, ropeCurve, triPrism, roundWindow, fruitPile, n3, FLOWER, LEAF,
 } from '../models/buildings.js';
+import { buildCave } from './caves.js';
 
 const PI = Math.PI;
 const V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -784,6 +785,7 @@ function buildTemple() {
 }
 
 // ================================================================ registry
-const BUILDERS = { tavern: () => buildTavern(), captain: () => buildCaptain(), museum: () => buildMuseum(), temple: () => buildTemple() };
+const BUILDERS = { tavern: () => buildTavern(), captain: () => buildCaptain(), museum: () => buildMuseum(), temple: () => buildTemple(),
+  cave_skull: () => buildCave('skull'), cave_rock: () => buildCave('rock'), cave_waterfall: () => buildCave('waterfall'), cave_crystal: () => buildCave('crystal') };
 export const INTERIOR_IDS = Object.keys(BUILDERS);
 export function buildInterior(id) { const f = BUILDERS[id]; if (!f) throw new Error('unknown interior ' + id); return f(); }

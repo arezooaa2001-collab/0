@@ -320,7 +320,7 @@ export class Game {
     const inter = mgr.get(id); if (!inter) { this.locks--; await this.ui.dialog?.fade?.(false, 0.3); return; }
     this.interiorReturn = { x: doorPos.x, y: doorPos.y, z: doorPos.z, heading: (doorPos.rot ?? 0) + Math.PI };
     this.inInterior = true; this.interior = inter; this.scene = inter.scene; this.renderer.setScene(inter.scene);
-    inter.scene.add(this.player.group); this.space = inter.space;
+    inter.scene.add(this.player.group, this.particles.normal.mesh, this.particles.add.mesh); this.space = inter.space;
     const sp = inter.data.spawn; this.player.setPos(sp.x, sp.y, sp.z, sp.rot ?? Math.PI); this.cameraCtl.snapBehind(this.player.heading, 0.35);
     this.mode = 'interior'; this.touch.setMode('interior'); mgr.onEnter?.(inter);
     this.audio.setMusic(this.musicFor()); this.sys.quests?.onEvent?.('enter', id);
@@ -330,7 +330,7 @@ export class Game {
     if (!this.inInterior) return; this.locks++; this.audio.play('door');
     if (!instant) await this.ui.dialog?.fade?.(true, 0.35);
     this.sys.interiors?.onExit?.(this.interior);
-    this.inInterior = false; this.interior = null; this.scene = this.outdoorScene; this.renderer.setScene(this.outdoorScene); this.scene.add(this.player.group);
+    this.inInterior = false; this.interior = null; this.scene = this.outdoorScene; this.renderer.setScene(this.outdoorScene); this.scene.add(this.player.group, this.particles.normal.mesh, this.particles.add.mesh);
     this.space = this.outdoorSpace; const r = this.interiorReturn; this.player.setPos(r.x, r.y, r.z, r.heading); this.cameraCtl.snapBehind(r.heading, 0.3);
     this.mode = 'foot'; this.touch.setMode('foot'); this.audio.setMusic(this.musicFor());
     if (!instant) await this.ui.dialog?.fade?.(false, 0.45); this.locks--;
