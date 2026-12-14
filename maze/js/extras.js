@@ -30,9 +30,16 @@ const WEAPONS = [
   { id: 'confetti', name: 'نارنجک کنفتی', short: 'کنفتی', buy: 450, unlock: 1, dmg: 60, cd: 0.9, mag: 3, reload: 2.2, speed: 14, life: 1.5, pellets: 1, spread: 0, grav: 16, splash: 4.4, knock: 2.4, lob: true, confetti: true,
     col: '#ffffff', glow: '#ff7ad8', body: '#7a4ac8', snd: 'lob', muzzleZ: 0.5, kick: 0.02, recoil: 1.3 },
   { id: 'icegun', name: 'تفنگ یخ‌زن', short: 'یخ‌زن', buy: 600, unlock: 1, dmg: 6.5, cd: 0.2, mag: 16, reload: 1.5, speed: 55, life: 0.9, pellets: 1, spread: 0.01, knock: 0.2, chill: 0.34,
-    col: '#e0fbff', glow: '#7ae8ff', body: '#4a9ac0', snd: 'frost', muzzleZ: 0.54, kick: 0.004, recoil: 0.5 }
+    col: '#e0fbff', glow: '#7ae8ff', body: '#4a9ac0', snd: 'frost', muzzleZ: 0.54, kick: 0.004, recoil: 0.5 },
+  // ---- v7: bomb rounds are never sold: the game gives 200 of them once, ever, when you run dry in the middle of a level
+  { id: 'bomb', name: 'تیر بمب', short: 'بمب', gift: true, unlock: 1, dmg: 30, cd: 0.34, mag: 10, reload: 1.3, speed: 34, life: 1.6, pellets: 1, spread: 0, grav: 6, splash: 2.7, knock: 1.5,
+    col: '#ffd27a', glow: '#ff7a2a', body: '#7a4a2a', snd: 'bubble', muzzleZ: 0.5, kick: 0.012, recoil: 1.3 }
 ];
+// v7: rounds are bought in the workshop. Coins per round for every gun (a magazine costs this times its size)
+const AMMO_PRICE = { blaster: 0.1, spread: 0.3, laser: 0.05, bubble: 0.8, chain: 0.6, disc: 0.7, water: 0.03, beam: 0.025, bshot: 1, sniper: 2.5, confetti: 3, icegun: 0.3, bomb: 0 };
+const AMMO_NAME = { blaster: 'تیر نوری', spread: 'تیر پخشی', laser: 'تیر لیزری', bubble: 'حباب انفجاری', chain: 'بار صاعقه', disc: 'دیسک', water: 'آب', beam: 'باتری پرتو', bshot: 'فشنگ حباب', sniper: 'تیر دوربین‌دار', confetti: 'نارنجک کنفتی', icegun: 'گلولهٔ یخ', bomb: 'تیر بمب' };
 const WEAPON_DESC = {
+  bomb: 'هدیهٔ یک‌باره: گلوله‌های انفجاری که دور و برشان را هم می‌زنند. فروشی نیست.',
   blaster: 'تفنگ همیشگی: سریع، دقیق و قابل اعتماد.', spread: 'هفت گلوله با هم: برای فاصلهٔ نزدیک عالی است.', laser: 'رگبار تند لیزری با خشاب بزرگ.',
   bubble: 'حباب بزرگی پرتاب می‌کند که می‌ترکد و دور و برش را هم می‌زند.', chain: 'صاعقه‌ای که از یک موجود به موجودهای کناری می‌پرد.', disc: 'دیسکی که از موجودات رد می‌شود و به دستت برمی‌گردد.',
   water: 'جریان آب که موجودات را عقب می‌راند و خیسشان می‌کند تا کُند شوند.', beam: 'پرتوی پیوسته؛ تا وقتی ماشه را نگه داری، آسیب می‌زند.',

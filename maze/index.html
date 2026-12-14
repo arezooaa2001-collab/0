@@ -359,6 +359,23 @@ table.lb tr.me td{background:rgba(255,190,90,.16)}
 @media (prefers-reduced-motion:reduce){#timer.low,.recBadge{animation:none}}
 #toast{width:max-content}
 @media (orientation:landscape) and (max-height:500px){body.touch #toast{top:max(96px,25%);font-size:13.5px;line-height:1.55}}
+/* v7: ammo shop, stock on the weapon slots, low-ammo warning */
+.item.ammo .stock b{color:#fff}.item.ammo b small{font-size:12px;color:var(--dim);font-weight:600;margin-inline-start:6px}
+.qty{display:flex;align-items:center;gap:8px}.qty input{flex:1;accent-color:#f0a82e;height:32px}
+.qty .qb{width:40px;height:40px;border-radius:10px;background:rgba(255,236,200,.1);font-size:22px;font-weight:800;color:#ffd9a0}
+.item.ammo output{font-size:13px;color:#ffe9b8;text-align:center}
+.item.ammo .row2{grid-template-columns:2fr 1fr;gap:8px}
+#skills .slot em{position:absolute;bottom:1px;right:4px;font-style:normal;font-size:9.5px;color:#ffe9b8;opacity:.85}
+#skills .slot.dry{opacity:.45}#skills .slot.dry em{color:#ff8a7a}
+#ammo.low{color:#ff9a7a}
+#ammoOut .col{display:flex;flex-direction:column;gap:10px}
+#team{display:flex;flex-wrap:wrap;gap:4px 10px;margin-top:4px}#team span{display:flex;align-items:center;gap:5px;font-size:11.5px}#team b{color:#bffcf4;font-weight:700}
+#team i{display:block;width:38px;height:5px;border-radius:3px;background:rgba(0,0,0,.45);overflow:hidden}#team u{display:block;height:100%;background:#7dff8a;width:100%}
+#team span.dz b{color:#ffd35a}#team span.dz u{background:#ffd35a}
+.mIcon{height:46px;border-radius:10px;display:flex;align-items:center;gap:10px;padding:0 10px;background:linear-gradient(270deg,color-mix(in srgb,var(--j) 55%,transparent),transparent)}
+.mIcon i{width:30px;height:30px;border-radius:50%;background:radial-gradient(circle at 50% 38%,var(--s) 0 34%,transparent 35%),radial-gradient(circle at 50% 22%,var(--h) 0 40%,transparent 41%),linear-gradient(var(--j),var(--d));box-shadow:0 0 0 2px rgba(255,255,255,.25)}
+.mIcon span{font-weight:800;color:#fff;font-size:16px}.mIcon em{margin-inline-start:auto;font-style:normal;font-size:12px;padding:2px 8px;border-radius:99px;background:color-mix(in srgb,var(--c) 30%,transparent);color:#fff}
+.item.mate.lockd .mIcon{filter:saturate(.45)}
 </style>
 </head>
 <body>
@@ -373,6 +390,7 @@ table.lb tr.me td{background:rgba(255,190,90,.16)}
     <div class="stats"><span>موجودات <b id="left">۰</b></span><span class="cn"><i class="coin"></i><b id="coinTxt">۰</b></span></div>
     <div class="sbar" id="supWrap" aria-label="قدرت ویژه"><i id="supBar"></i><span id="supLbl"></span></div>
     <div id="buffs"></div>
+    <div id="team" class="hidden"></div>
     <div id="rankTag"></div>
   </div>
   <div id="timer" class="hidden">۳:۰۰</div>
@@ -460,7 +478,7 @@ table.lb tr.me td{background:rgba(255,190,90,.16)}
     <h2>کارگاه</h2>
     <p class="sub">با سکه‌هایی که از موجودات و صندوق‌ها جمع می‌کنی، تجهیزاتت را بهتر کن.</p>
     <div class="coinbig"><i class="coin"></i><b id="shopCoins">۰</b></div>
-    <div class="tabs"><button id="tabGun" aria-pressed="true">سلاح‌ها</button><button id="tabSkin" aria-pressed="false">رنگ سلاح</button><button id="tabUp" aria-pressed="false">ارتقاها</button><button id="tabSup" aria-pressed="false">قدرت ویژه</button><button id="tabOut" aria-pressed="false">لباس‌ها</button></div>
+    <div class="tabs"><button id="tabGun" aria-pressed="true">سلاح‌ها</button><button id="tabAmmo" aria-pressed="false">مهمات</button><button id="tabTeam" aria-pressed="false">هم‌تیمی‌ها</button><button id="tabSkin" aria-pressed="false">رنگ سلاح</button><button id="tabUp" aria-pressed="false">ارتقاها</button><button id="tabSup" aria-pressed="false">قدرت ویژه</button><button id="tabOut" aria-pressed="false">لباس‌ها</button></div>
     <div id="shopList" class="shopgrid"></div>
     <button class="btn alt" id="shopBack">بازگشت</button>
   </div>
@@ -477,6 +495,14 @@ table.lb tr.me td{background:rgba(255,190,90,.16)}
     <div class="statgrid"><div><b id="dTime">—</b><span>زمان</span></div><div><b id="dKills">—</b><span>موجود</span></div><div><b id="dScore">—</b><span>امتیاز</span></div><div><b id="dCoins">—</b><span>سکه</span></div></div>
     <div id="dMis" class="mis"></div>
     <div class="col"><button class="btn teal" id="nextBtn">مرحلهٔ بعد</button><div class="row2"><button class="btn alt" id="doneShop">کارگاه</button><button class="btn alt" id="doneMenu">منوی اصلی</button></div></div>
+  </div>
+</div>
+
+<div id="ammoOut" class="overlay hidden">
+  <div class="card">
+    <h2 id="ammoT">تیرهایت تمام شد!</h2>
+    <p class="sub" id="ammoS"></p>
+    <div class="col"><button class="btn" id="ammoGiftBtn">۲۰۰ تیر بمب را بگیر</button><button class="btn" id="ammoShop">رفتن به کارگاه و خرید تیر</button><button class="btn alt" id="ammoGoOn">ادامه بدون تیر</button><button class="btn alt" id="ammoNeedBack">بازگشت</button></div>
   </div>
 </div>
 
@@ -555,6 +581,7 @@ table.lb tr.me td{background:rgba(255,190,90,.16)}
 <script src="js/hero.js"></script>
 <script src="js/creatures.js"></script>
 <script src="js/extras.js"></script>
+<script src="js/allies.js"></script>
 <script src="js/meta.js"></script>
 <script src="js/fx.js"></script>
 <script src="js/modes.js"></script>

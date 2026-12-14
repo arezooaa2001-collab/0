@@ -6,7 +6,8 @@ const isTouch = matchMedia('(pointer: coarse)').matches;
 const SAVE_KEY = 'darkMaze.save.v1';
 let save = { max: 1, sound: true, sens: 1, quality: isTouch ? 'low' : 'high', best: {}, coins: 0, up: {}, outfit: 'teal', owned: ['teal'], stars: {}, vib: true, wpn: 0,
   supers: ['nova'], superSel: 'nova', stat: {}, ach: [], mis: {}, wheelDay: '', bonus: {}, arenaBest: 0,
-  guns: [], wup: {}, skins: ['base'], wskin: {}, story: 1, sstars: {}, lb: {}, name: '', xp: 0, autoFire: isTouch, timedBest: 0 };
+  guns: [], wup: {}, skins: ['base'], wskin: {}, story: 1, sstars: {}, lb: {}, name: '', xp: 0, autoFire: isTouch, timedBest: 0,
+  ammo: {}, ammoGiven: [], ammoInit: false, bombGift: false, team: { own: [], off: [], lv: {} } };
 try { const s = JSON.parse(localStorage.getItem(SAVE_KEY)); if (s && typeof s === 'object') save = Object.assign(save, s); } catch (e) { }
 const store = () => { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) { } };
 save.max = clamp(save.max | 0 || 1, 1, MAX_LEVEL); save.coins = Math.max(0, save.coins | 0);
@@ -27,10 +28,25 @@ if (!WEAPONS[save.wpn | 0]) save.wpn = 0;
 if (isTouch) document.body.classList.add('touch');
 const up = id => save.up[id] | 0;
 const buzz = ms => { if (save.vib && navigator.vibrate) try { navigator.vibrate(ms); } catch (e) { } };
-const owns = w => w.buy ? save.guns.includes(w.id) : w.unlock <= Math.max(G.L, save.max);
+const owns = w => w.gift ? (save.ammo.bomb | 0) > 0 : w.buy ? save.guns.includes(w.id) : w.unlock <= Math.max(G.L, save.max);
 const weaponOpen = i => hero.hasGun && !!WEAPONS[i] && owns(WEAPONS[i]);
 const wl = (w, k) => (save.wup[w.id] && save.wup[w.id][k]) | 0;   // per-gun workshop level
 const magOf = w => Math.round(w.mag * (1 + 0.2 * up('mag')) * (1 + 0.2 * wl(w, 'm')));
+// v7 ammo: every gun keeps a stock of rounds bought in the workshop (the loaded magazine is part of it)
+if (!save.ammo || typeof save.ammo !== 'object' || Array.isArray(save.ammo)) save.ammo = {};
+for (const w of WEAPONS) save.ammo[w.id] = Math.max(0, save.ammo[w.id] | 0);
+if (!Array.isArray(save.ammoGiven)) save.ammoGiven = []; save.bombGift = !!save.bombGift;
+if (!save.ammoInit) { // first start of this version: a starter stock for every gun you already have
+  for (const w of WEAPONS) if (!w.gift && (w.buy ? save.guns.includes(w.id) : w.unlock <= save.max)) { save.ammo[w.id] += w.mag * (w.id === 'blaster' ? 25 : 6); save.ammoGiven.push(w.id); }
+  save.ammoInit = true;
+}
+if (!save.team || typeof save.team !== 'object') save.team = { own: [], off: [], lv: {} };
+for (const k of ['own', 'off']) if (!Array.isArray(save.team[k])) save.team[k] = []; if (!save.team.lv || typeof save.team.lv !== 'object') save.team.lv = {};
+save.team.own = save.team.own.filter(id => TEAM.some(t => t.id === id));
+const activeTeam = () => TEAM.filter(t => save.team.own.includes(t.id) && !save.team.off.includes(t.id)).map(t => ({ spec: t, lv: save.team.lv[t.id] | 0 }));
+const ammoOf = w => save.ammo[w.id] | 0;
+const magCost = w => Math.max(1, Math.round(AMMO_PRICE[w.id] * magOf(w)));
+function spendAmmo(w, n) { save.ammo[w.id] = Math.max(0, ammoOf(w) - (n || 1)); G.ammoDirty = true; }
 const skinOf = w => SKINS.find(k => k.id === save.wskin[w.id] && save.skins.includes(k.id)) || SKINS[0];
 const dashCdOf = () => 1.7 * (1 - 0.14 * up('dash')) * (G.boots > 0 ? 0.5 : 1);
 
@@ -88,7 +104,8 @@ function boltLook(id, power) {
     water: [(() => { const g = new THREE.SphereGeometry(0.06, 8, 6); g.scale(1, 1, 2.2); return g; })(), new THREE.SphereGeometry(0.11, 8, 6)],
     bshot: [new THREE.SphereGeometry(0.1, 12, 10), new THREE.SphereGeometry(0.17, 10, 8)],
     confetti: [new THREE.IcosahedronGeometry(0.13, 0), new THREE.SphereGeometry(0.24, 10, 8)],
-    icegun: [(() => { const g = new THREE.OctahedronGeometry(0.07); g.scale(1, 1, 2.6); return g; })(), (() => { const g = new THREE.SphereGeometry(0.12, 8, 6); g.scale(1, 1, 2.2); return g; })()] }[id];
+    icegun: [(() => { const g = new THREE.OctahedronGeometry(0.07); g.scale(1, 1, 2.6); return g; })(), (() => { const g = new THREE.SphereGeometry(0.12, 8, 6); g.scale(1, 1, 2.2); return g; })()],
+    bomb: [new THREE.SphereGeometry(0.12, 12, 10), new THREE.SphereGeometry(0.26, 10, 8)] }[id] || [boltGeo, glowGeo];
   const core = id === 'bubble' || id === 'bshot' || id === 'water' ? new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.7, toneMapped: false }) : new THREE.MeshBasicMaterial({ color: col, toneMapped: false });
   return (LOOKS[k] = { geo: shapes[0], ggeo: shapes[1], mat: core, gmat: new THREE.MeshBasicMaterial({ color: gl, transparent: true, opacity: id === 'bubble' || id === 'bshot' ? 0.3 : id === 'meteor' ? 0.6 : 0.38, blending: THREE.AdditiveBlending, depthWrite: false }) });
 }
@@ -115,8 +132,8 @@ function banner(a, b) { $('bannerT').textContent = a; $('bannerS').textContent =
 let shoutTimer = 0, popTimer = 0;
 function shout(msg) { const s = $('shout'); s.textContent = msg; s.classList.add('show'); clearTimeout(shoutTimer); shoutTimer = setTimeout(() => s.classList.remove('show'), 1300); }
 function weaponPop(msg) { const s = $('wpnPop'); s.textContent = msg; s.classList.add('show'); clearTimeout(popTimer); popTimer = setTimeout(() => s.classList.remove('show'), 1100); }
-const overlays = ['menu', 'levels', 'pause', 'paperView', 'done', 'ko', 'loading', 'shop', 'camView', 'achView', 'wheelView', 'storyView', 'lbView'];
-function show(id) { for (const o of overlays) $(o).classList.toggle('hidden', o !== id); const inGame = !['menu', 'levels', 'loading', 'shop', 'camView', 'achView', 'wheelView', 'storyView', 'lbView'].includes(id || '') && G.state !== 'menu';
+const overlays = ['menu', 'levels', 'pause', 'paperView', 'done', 'ko', 'loading', 'shop', 'camView', 'achView', 'wheelView', 'storyView', 'lbView', 'ammoOut'];
+function show(id) { for (const o of overlays) $(o).classList.toggle('hidden', o !== id); const inGame = !['menu', 'levels', 'loading', 'shop', 'camView', 'achView', 'wheelView', 'storyView', 'lbView', 'ammoOut'].includes(id || '') && G.state !== 'menu';
   $('hud').classList.toggle('hidden', !inGame); $('touch').classList.toggle('hidden', !(isTouch && inGame && !id)); }
 function lock() { if (isTouch) return; try { const p = canvas.requestPointerLock && canvas.requestPointerLock(); if (p && p.catch) p.catch(() => { }); } catch (e) { } }
 function unlock() { try { if (document.pointerLockElement) document.exitPointerLock(); } catch (e) { } }
@@ -280,12 +297,14 @@ function buildLevel(L, forMenu, floor, carry, over) {
   const th = cfg.theme; mist.set(new THREE.Color(th.fog).lerp(new THREE.Color('#d6d0c4'), 0.72), th.sky ? 0.045 : 0.085, save.quality === 'high' ? 46 : 24);
   G.dripRate = th.sky || ['volcano', 'neon', 'sand', 'factory', 'cosmic'].includes(th.id) ? 0 : ['ice', 'coral', 'mine', 'shroom', 'jungle', 'stone'].includes(th.id) ? 1.7 : 0.8;
   flashlight.setShadows(save.quality === 'high');
-  G.ammoW = WEAPONS.map(magOf); G.wi = WEAPONS[save.wpn | 0] && weaponOpen(save.wpn | 0) ? save.wpn | 0 : 0; applyWeapon(); applyOutfit();
+  grantStarterAmmo(); G.ammoW = WEAPONS.map(w => Math.min(magOf(w), ammoOf(w))); G.wi = WEAPONS[save.wpn | 0] && weaponOpen(save.wpn | 0) ? save.wpn | 0 : 0;
+  if (hero.hasGun && ammoOf(WEAPONS[G.wi]) <= 0) { const k = openList().find(i => ammoOf(WEAPONS[i]) > 0); if (k !== undefined) G.wi = k; } applyWeapon(); applyOutfit();
   G.newWeapon = !forMenu && !special && L > 1 && save.max <= L ? WEAPONS.find(w => !w.buy && w.unlock === L) || null : null;
   G.coinsGot = 0; G.combo = 0; G.comboT = 0; G.dashT = 0; G.dashCd = 0; G.shield = 0; G.boots = 0; G.triple = 0; G.slow = 0; G.hitStop = 0; G.fovKick = 0; G.dmgTaken = 0; G.droneT = null; G.droneCd = 1;
   drone.g.position.copy(hero.local(1.05, 2.2, 0.35)); buildSkills();
   G.hp = G.maxHp = cfg.playerHp + 15 * up('hp'); G.ammo = G.ammoW[G.wi]; G.reloadT = 0; G.power = 0; G.kills = 0; G.score = 0; G.time = 0; G.inv = 0; G.exitOpen = false; G.exitFlow = null;
-  G.explored = new Uint8Array(World.W * World.W); G.flow = World.bfs(...World.tileOf(hero.pos.x, hero.pos.z)); G.firing = false; G.auto = null; G.cine = null; G.cineW = 0; G.readShown = false;
+  G.explored = new Uint8Array(World.W * World.W); G.flow = World.bfs(...World.tileOf(hero.pos.x, hero.pos.z)); G.firing = false;
+  if (!forMenu && !cfg.reverse) Team.spawn(scene, activeTeam(), hero.pos, hero.yaw); else Team.clear(); renderTeamHud(); G.auto = null; G.cine = null; G.cineW = 0; G.readShown = false;
   World.exit.uni.open.value = 0; if (World.paper) { World.paper.position.copy(World.paperHome); World.paper.quaternion.copy(World.paperHomeQ); }
   G.par = parTime(); G.climb = null; G.arrive = null; G.padCd = 0; G.padLock = null; G.floorStart = null;
   G.super = 0; G.ms = newTally(); G.misRun = new Set(); G.missions = special || forMenu ? [] : levelMissions(L, cfg.floors); G.wave = 0; G.waveWait = !!cfg.arena; G.waveT = 3.5;
@@ -293,7 +312,7 @@ function buildLevel(L, forMenu, floor, carry, over) {
   G.timeLeft = cfg.timed ? TIMED_SEC : 0; G.spawnT = 1.5; G.tk = 0; G.tcfg = null; G.goldenDone = false; G.sprintT = 0; G.callT = 6; G.aimOn = false; G.beamAcc = 0; G.beamN = 0; G.storyAllT = 0;
   if (carry) { // walking up from the floor below keeps score, ammo, buffs and most of your health
     G.hp = carry.hp == null ? G.maxHp : Math.min(G.maxHp, carry.hp + G.maxHp * 0.25);
-    if (Array.isArray(carry.ammoW) && carry.ammoW.length === WEAPONS.length) G.ammoW = carry.ammoW.map((a, i) => Math.min(a | 0, magOf(WEAPONS[i])));
+    if (Array.isArray(carry.ammoW) && carry.ammoW.length === WEAPONS.length) G.ammoW = carry.ammoW.map((a, i) => Math.min(a | 0, magOf(WEAPONS[i]), ammoOf(WEAPONS[i])));
     if (WEAPONS[carry.wi] && weaponOpen(carry.wi)) { G.wi = carry.wi; applyWeapon(); } G.ammo = G.ammoW[G.wi];
     for (const k of ['score', 'kills', 'time', 'dmgTaken', 'coinsGot', 'power', 'shield', 'boots', 'triple', 'super']) G[k] = +carry[k] || 0;
     if (carry.ms && typeof carry.ms === 'object') G.ms = Object.assign(newTally(), JSON.parse(JSON.stringify(carry.ms)));
@@ -324,9 +343,44 @@ function buildLevel(L, forMenu, floor, carry, over) {
 function mountGun() { hero.gunMount.add(gunMesh); gunMesh.position.set(0, 0, 0); gunMesh.quaternion.identity(); hero.hasGun = true; buildSkills(); }
 function applyWeapon() { const w = WEAPONS[G.wi]; setWeaponLook(gunMesh, gunParts, w, skinOf(w)); G.mag = magOf(w); hudCache.skills = null; if (!w.scope) G.scopeHold = false; }
 function applyOutfit() { const o = OUTFITS.find(x => x.id === save.outfit) || OUTFITS[0]; hero.mat.jacket.color.set(o.jacket); hero.mat.jacketD.color.set(o.jacketD); hero.mat.pants.color.set(o.pants); }
+// ---- v7 ammo: starter packs, the start-of-level check, running dry, and the one-time bomb gift
+function grantStarterAmmo() { // three free magazines the first time a gun becomes yours
+  for (const w of WEAPONS) if (!w.gift && owns(w) && !save.ammoGiven.includes(w.id)) { save.ammo[w.id] += magOf(w) * 3; save.ammoGiven.push(w.id); }
+}
+const hasAnyAmmo = () => WEAPONS.some(w => owns(w) && ammoOf(w) > 0);
+function needAmmo(retry) { // to play a level you need rounds; with no rounds and no coins the workshop hands out a rescue ration
+  grantStarterAmmo(); if (hasAnyAmmo()) return false;
+  if (save.coins < magCost(WEAPONS[0])) { save.ammo.blaster += magOf(WEAPONS[0]) * 6; store(); toast('سکه نداشتی؛ کارگاه یک جیرهٔ نجات (' + fa(magOf(WEAPONS[0]) * 6) + ' تیر نوری) به تو داد.', 4); return false; }
+  ammoDialog('need', retry); return true;
+}
+let ammoRetry = null;
+function ammoDialog(kind, retry) {
+  ammoRetry = retry || null; const gift = kind === 'gift', need = kind === 'need';
+  $('ammoT').textContent = need ? 'تیر نداری!' : 'تیرهایت تمام شد!';
+  $('ammoS').innerHTML = need ? 'برای رفتن به مرحله باید تیر داشته باشی. از بخش «مهمات» کارگاه برای هر تفنگ هر چند خشاب که می‌خواهی بخر.'
+    : gift ? 'بازی <b>فقط همین یک بار، برای همیشه</b>، ۲۰۰ تیر بمب به تو هدیه می‌دهد. گلوله‌های بمب منفجر می‌شوند و دور و برشان را هم می‌زنند. بعد از این دیگر هدیه‌ای نیست و باید از کارگاه تیر بخری.'
+    : 'هدیهٔ یک‌بارهٔ تیر بمب را قبلاً گرفته‌ای. می‌توانی با جاخالی، موج ضربه و قدرت ویژه ادامه بدهی، یا به کارگاه بروی و تیر بخری.';
+  $('ammoGiftBtn').classList.toggle('hidden', !gift); $('ammoGoOn').classList.toggle('hidden', gift || need); $('ammoNeedBack').classList.toggle('hidden', !need);
+  if (!need) { G.state = 'pause'; G.firing = false; G.scopeHold = false; unlock(); }
+  show('ammoOut'); Sound.empty(); buzz(40);
+}
+function outOfAmmo() {
+  if (!playing() || G.noAmmoT > 0 || !hero.hasGun) return;
+  const old = WEAPONS[G.wi], L = openList().filter(i => ammoOf(WEAPONS[i]) > 0).sort((a, b) => (WEAPONS[a].gift ? 1 : 0) - (WEAPONS[b].gift ? 1 : 0));
+  if (L.length) { switchWeapon(L[0]); toast('تیرهای ' + old.short + ' تمام شد؛ ' + WEAPONS[L[0]].short + ' را دست گرفتی.', 2.5); return; }
+  G.noAmmoT = 2; ammoDialog(save.bombGift ? 'dry' : 'gift');
+}
+$('ammoGiftBtn').onclick = () => {
+  if (save.bombGift) return; save.bombGift = true; save.ammo.bomb = (save.ammo.bomb | 0) + 200; stat('bombGift'); store();
+  const bi = WEAPONS.findIndex(w => w.id === 'bomb'); G.ammoW[bi] = magOf(WEAPONS[bi]); hudCache.skills = null; buildSkills();
+  resume(); if (G.wi !== bi) switchWeapon(bi); else { G.ammo = G.mag; applyWeapon(); } shout('۲۰۰ تیر بمب!'); Sound.buy();
+};
+$('ammoGoOn').onclick = () => { resume(); toast('بدون تیر: جاخالی (Q)، موج ضربه (C) و قدرت ویژه (F) هنوز کار می‌کنند.', 4); };
+$('ammoShop').onclick = () => { const inLevel = G.state === 'pause'; store(); shopTab = 'ammo'; if (inLevel) { toMenuThen(() => openShop('menu')); } else openShop('menu'); };
+$('ammoNeedBack').onclick = () => { refreshMenu(); show('menu'); };
 function switchWeapon(i) {
   if (!playing() || i === G.wi || !WEAPONS[i] || !weaponOpen(i)) return;
-  G.ammoW[G.wi] = G.ammo; G.wi = save.wpn = i; G.ammo = G.ammoW[i]; G.reloadT = 0; G.fireCd = 0.22; applyWeapon(); hero.recoil = 0.6;
+  G.ammoW[G.wi] = G.ammo; G.wi = save.wpn = i; G.ammo = Math.min(G.ammoW[i] | 0, ammoOf(WEAPONS[i])); G.reloadT = 0; G.fireCd = 0.22; applyWeapon(); hero.recoil = 0.6;
   Sound.swap(); weaponPop(WEAPONS[i].name + (WEAPONS[i].scope ? (isTouch ? ' • دکمهٔ شلیک را نگه دار تا نشانه بگیری' : ' • کلیک راست: دوربین') : '')); buzz(10);
 }
 function cycleWeapon(d) { for (let k = 1; k < WEAPONS.length; k++) { const i = (G.wi + d * k + WEAPONS.length * 4) % WEAPONS.length; if (weaponOpen(i)) { switchWeapon(i); return; } } }
@@ -339,7 +393,8 @@ function buildSkills() {
   hudCache.skills = null; hudCache.cd = hudCache.hj = hudCache.sk = null; G.skillKey = L.join(',');
 }
 $('skills').addEventListener('click', e => { const b = e.target.closest('[data-w]'); if (b) switchWeapon(+b.dataset.w); });
-function startLevel(L, floor, carry) {
+function startLevel(L, floor, carry, internal) {
+  if (!internal && needAmmo(() => startLevel(L, floor, carry))) return;
   G.mode = 'level'; Sound.init(); G.state = 'loading'; show('loading'); lock();
   $('loadTxt').textContent = floor ? 'در حال بالا رفتن به طبقهٔ ' + fa(floor + 1) + ' از ' + fa(floorCount(L)) + '…' : 'در حال ساختن مرحلهٔ ' + fa(L) + '…';
   setTimeout(() => { buildLevel(L, false, floor, carry); fade(0); }, 40);
@@ -347,12 +402,12 @@ function startLevel(L, floor, carry) {
 // continue a many-floored level from the last floor you reached
 // v6 modes: story stages and the three-minute timed run
 function startStory(s) {
-  s = clamp(s | 0, 1, STORY_N); G.mode = 'story'; Sound.init(); G.state = 'loading'; show('loading'); lock();
+  s = clamp(s | 0, 1, STORY_N); if (needAmmo(() => startStory(s))) return; G.mode = 'story'; Sound.init(); G.state = 'loading'; show('loading'); lock();
   $('loadTxt').textContent = 'در حال ساختن ' + storyWorld(s).name + '، مرحلهٔ ' + fa(s) + '…';
   setTimeout(() => { const c = storyConfig(s); buildLevel(c.L, false, 0, null, c); fade(0); }, 40);
 }
 function startTimed() {
-  G.mode = 'timed'; Sound.init(); G.state = 'loading'; show('loading'); lock(); $('loadTxt').textContent = 'در حال آماده کردن حالت زمان‌دار…';
+  if (needAmmo(startTimed)) return; G.mode = 'timed'; Sound.init(); G.state = 'loading'; show('loading'); lock(); $('loadTxt').textContent = 'در حال آماده کردن حالت زمان‌دار…';
   setTimeout(() => { const Lb = clamp(save.max, 4, MAX_LEVEL); buildLevel(Lb, false, 0, null, timedConfig(Lb)); fade(0); }, 40);
 }
 function resumeOrStart(L) { const c = save.ckpt; if (c && c.L === L && c.f > 0 && c.c) startLevel(L, c.f, c.c); else startLevel(L); }
@@ -372,7 +427,7 @@ function nextFloor() {
   const left = coins.take(); save.coins += left; G.coinsGot += left; G.ammoW[G.wi] = G.ammo;
   const carry = { hp: G.hp, ammoW: G.ammoW.slice(), wi: G.wi, score: G.score, kills: G.kills, time: G.time, dmgTaken: G.dmgTaken, coinsGot: G.coinsGot, par: G.par, power: G.power, shield: G.shield, boots: G.boots, triple: G.triple,
     super: G.super, ms: G.ms, misRun: [...G.misRun] };
-  store(); startLevel(G.L, G.floor + 1, carry);
+  store(); startLevel(G.L, G.floor + 1, carry, true);
 }
 function updateArrive(dt) { // climbing out of the stairwell onto a new floor
   const a = G.arrive, A = World.arrival; a.t += dt; const k = smooth(Math.min(1, a.t / 1.6)), z = A.from.z + (World.spawn.z - A.from.z) * k;
@@ -562,7 +617,7 @@ function closeRead() {
 }
 
 // ------------------------------------------------------------------ combat
-function startReload() { if (!hero.hasGun || G.reloadT > 0 || G.ammo === G.mag || !playing()) return; const w = WEAPONS[G.wi]; G.reloadT = w.reload * (1 - 0.08 * up('mag')) * (1 - 0.1 * wl(w, 'l')); Sound.reload(); }
+function startReload() { if (!hero.hasGun || G.reloadT > 0 || G.ammo >= Math.min(G.mag, ammoOf(WEAPONS[G.wi])) || !playing()) return; const w = WEAPONS[G.wi]; G.reloadT = w.reload * (1 - 0.08 * up('mag')) * (1 - 0.1 * wl(w, 'l')); Sound.reload(); }
 const _dir = new V3();
 function aimInfo() {
   const o = camera.position, dir = camera.getWorldDirection(_dir).clone();
@@ -583,9 +638,9 @@ function aimInfo() {
 function fire() {
   if (!hero.hasGun) { if (G.hintT <= 0) { toast(World.crate ? 'اول تفنگ را از روی جعبهٔ چوبی بردار.' : 'تفنگی در دست نداری.'); G.hintT = 3; } return; }
   if (G.reloadT > 0 || G.fireCd > 0) return;
-  if (G.ammo <= 0) { Sound.empty(); startReload(); return; }
   const w = WEAPONS[G.wi];
-  G.fireCd = w.cd / (1 + 0.1 * up('rate')) / (1 + 0.1 * wl(w, 'r')); G.ammo--; hero.recoil = w.recoil; G.aimHold = 0.8;
+  if (G.ammo <= 0 || ammoOf(w) <= 0) { G.ammo = Math.min(G.ammo, ammoOf(w)); Sound.empty(); if (ammoOf(w) <= 0) outOfAmmo(); else startReload(); return; }
+  G.fireCd = w.cd / (1 + 0.1 * up('rate')) / (1 + 0.1 * wl(w, 'r')); G.ammo--; spendAmmo(w); hero.recoil = w.recoil; G.aimHold = 0.8;
   const m = gunMesh.localToWorld(gunMesh.userData.muzzle.clone()), aim = aimInfo(), d0 = aim.point.clone().sub(m), dist = d0.length(); d0.normalize();
   const pw = G.power > 0, dmg = w.dmg * G.cfg.gunMul * (1 + 0.12 * up('dmg')) * (1 + 0.15 * wl(w, 'd')) * (pw ? 2 : 1);
   let pellets = w.pellets, fan = [0];
@@ -605,7 +660,7 @@ function fire() {
   }
   if (!w.beam || ++G.beamN % 3 === 0) Sound[w.snd](); G.camPitch = Math.min(0.7, G.camPitch + w.kick * (1 - 0.6 * G.zoom));
   if (w.id === 'spread' || w.id === 'bshot') { G.shake = Math.max(G.shake, 0.06); buzz(12); } else if (w.id === 'sniper') { G.shake = Math.max(G.shake, 0.12); buzz(25); G.fovKick = Math.max(G.fovKick, 0.25); }
-  if (G.ammo === 0) setTimeout(startReload, 220);
+  if (G.ammo === 0) setTimeout(() => { if (ammoOf(WEAPONS[G.wi]) > 0) startReload(); else outOfAmmo(); }, 220);
 }
 function spawnBolt(w, from, d, dmg, pw, dist, drone) {
   const L = boltLook(w.id, pw), b = new THREE.Mesh(L.geo, L.mat); b.add(new THREE.Mesh(L.ggeo, L.gmat));
@@ -655,7 +710,7 @@ function updateDisc(b, dt) {
   if (!b.ret && b.age >= b.out) { b.ret = true; b.hits.clear(); }
   if (b.ret) {
     const to = _q.set(hero.pos.x, 1.15, hero.pos.z), d = to.clone().sub(b.m.position), L = d.length();
-    if (L < 0.75 || b.life <= 0) { scene.remove(b.m); if (L < 0.75) { Sound.catchDisc(); if (G.ammo < G.mag && WEAPONS[G.wi].id === 'disc' && G.reloadT <= 0) G.ammo++; } return false; }
+    if (L < 0.75 || b.life <= 0) { scene.remove(b.m); if (L < 0.75) { Sound.catchDisc(); if (G.ammo < G.mag && WEAPONS[G.wi].id === 'disc' && G.reloadT <= 0) G.ammo++; save.ammo.disc = (save.ammo.disc | 0) + 1; } return false; }
     b.vel.copy(d.divideScalar(L).multiplyScalar(b.speed * 1.25));
   }
   const sp = b.vel.length(), step = sp * dt; _from.copy(b.m.position); _bd.copy(b.vel).divideScalar(sp || 1); _to.copy(_from).addScaledVector(_bd, step);
@@ -937,7 +992,7 @@ function renderMisHud() {
 
 // ------------------------------------------------------------------ survival arena
 function startArena() {
-  G.mode = 'arena'; Sound.init(); G.state = 'loading'; show('loading'); lock(); $('loadTxt').textContent = 'در حال ساختن میدان بقا…';
+  if (needAmmo(startArena)) return; G.mode = 'arena'; Sound.init(); G.state = 'loading'; show('loading'); lock(); $('loadTxt').textContent = 'در حال ساختن میدان بقا…';
   setTimeout(() => { const Lb = clamp(save.max, 3, MAX_LEVEL); buildLevel(Lb, false, 0, null, arenaConfig(Lb)); fade(0); }, 40);
 }
 function nextWave() {
@@ -1167,7 +1222,7 @@ let hudCache = {};
 function setText(id, v) { if (hudCache[id] !== v) { hudCache[id] = v; $(id).textContent = v; } }
 function updateHud() {
   const f = clamp(G.hp / G.maxHp, 0, 1); const w = Math.round(f * 100) + '%'; if (hudCache.hpw !== w) { hudCache.hpw = w; $('hpBar').style.width = w; }
-  setText('hpTxt', fa(Math.max(0, Math.ceil(G.hp)))); setText('ammo', hero.hasGun ? fa(G.ammo) + ' / ' + fa(G.mag) : '—'); setText('wName', hero.hasGun ? WEAPONS[G.wi].short : 'خشاب');
+  setText('hpTxt', fa(Math.max(0, Math.ceil(G.hp)))); setText('ammo', hero.hasGun ? fa(G.ammo) + ' / ' + fa(Math.max(0, ammoOf(WEAPONS[G.wi]) - G.ammo)) : '—'); $('ammo').classList.toggle('low', hero.hasGun && ammoOf(WEAPONS[G.wi]) <= G.mag); setText('wName', hero.hasGun ? WEAPONS[G.wi].short : 'خشاب');
   if (G.mode === 'timed') { setText('left', fa(G.kills) + ' شکست'); setText('lvTheme', 'زمان‌دار • رکورد ' + fa(save.timedBest));
     const tl = Math.ceil(G.timeLeft), ts = fmtTime(tl); if (hudCache.timer !== ts) { hudCache.timer = ts; $('timer').textContent = ts; $('timer').classList.toggle('low', tl <= 10); } }
   else setText('left', fa(Herd.alive()) + ' از ' + fa(Herd.total()));
@@ -1182,6 +1237,8 @@ function updateHud() {
   if (hudCache.buffs !== bf) { hudCache.buffs = bf; $('buffs').innerHTML = bf; }
   if (G.combo < 2 || G.comboT <= 0 || !playing()) $('combo').classList.remove('show');
   const OL = openList(), sk = hero.hasGun + '|' + G.wi + '|' + OL.join(',');
+  const ak = OL.map(i => ammoOf(WEAPONS[i])).join(',');
+  if (hudCache.ammoK !== ak) { hudCache.ammoK = ak; [...$('skills').querySelectorAll('[data-w]')].forEach(b => { const n = ammoOf(WEAPONS[+b.dataset.w]); let e = b.querySelector('em'); if (!e) { e = document.createElement('em'); b.appendChild(e); } e.textContent = fa(n); b.classList.toggle('dry', n <= 0); }); }
   if (hudCache.skills !== sk) { if (G.skillKey !== OL.join(',')) buildSkills(); hudCache.skills = sk; [...$('skills').querySelectorAll('[data-w]')].forEach(b => { const i = +b.dataset.w; b.classList.toggle('on', i === G.wi && hero.hasGun); });
     const w = WEAPONS[G.wi]; $('wpnBtn').innerHTML = hero.hasGun ? w.short + '<br>' + fa(Math.max(1, OL.indexOf(G.wi) + 1)) + '/' + fa(OL.length) : 'سلاح'; $('wpnBtn').style.setProperty('--wc', w.glow + '99'); }
   const hj = G.hjCd > 0 ? (G.hjCd / hjCdOf()).toFixed(2) : '0', shk = G.shockCd > 0 ? (G.shockCd / shockCdOf()).toFixed(2) : '0';
@@ -1227,7 +1284,9 @@ function update(dt) {
   // the scoped rifle: zoom in while held (not while reloading)
   G.zoom = damp(G.zoom, G.scopeHold && st === 'play' && hero.hasGun && WEAPONS[G.wi].scope && G.reloadT <= 0 ? 1 : 0, 9, dt); if (G.zoom < 0.002) G.zoom = 0;
   hero.root.visible = G.zoom < 0.55; $('scope').style.opacity = G.zoom > 0.3 ? Math.min(1, (G.zoom - 0.3) / 0.5).toFixed(2) : 0;
-  if (G.reloadT > 0) { G.reloadT -= dt; if (G.reloadT <= 0) { G.reloadT = 0; G.ammo = G.mag; } }
+  if (G.reloadT > 0) { G.reloadT -= dt; if (G.reloadT <= 0) { G.reloadT = 0; G.ammo = Math.min(G.mag, ammoOf(WEAPONS[G.wi])); } }
+  if (G.ammoDirty && (G.saveT = (G.saveT || 8) - dt) <= 0) { G.saveT = 8; G.ammoDirty = false; store(); }
+  G.noAmmoT -= dt;
   hero.animate(dt, time); placePropsInHands();
   if (koStars.visible) { const h = hero.local(0, 1.95, 0); koStars.children.forEach((s, i) => { const a = time * 3 + i * 2.09; s.position.set(h.x + Math.cos(a) * 0.3, h.y + Math.sin(time * 4 + i) * 0.04, h.z + Math.sin(a) * 0.3); s.rotation.y = time * 4; }); }
   updateBolts(dt);
@@ -1235,6 +1294,7 @@ function update(dt) {
   ctx.flow = G.flow; ctx.cfg = G.cfg; ctx.playerAlive = G.state !== 'ko' && G.state !== 'done'; ctx.wide = G.state === 'cam' || cams.near;
   if (st !== 'intro') Herd.update(dt, time, ctx);
   updatePickups(dt); updateChests(dt); updateBooms(dt); updateDrone(dt); updateShield(); updatePads(dt);
+  if (Team.list.length && st !== 'intro') { teamTick(); Team.update(dt, time, teamEnv); }
   // ambience: water drops from the ceiling, creatures calling from somewhere far off in the maze
   drips.update(dt, G.dripRate, hero.pos, WALL_H, p => { const q = panOf(p); if (q.d < 11) { sparkles.burst(p, '#cfeeff', 6, 1.6, 0.12, 0.35); Sound.at(q.pan, clamp(1 - q.d / 11, 0.1, 0.8), () => Sound.drip()); } });
   G.callT -= dt;
@@ -1266,6 +1326,15 @@ function updateShield() {
   shieldFx.position.set(hero.pos.x, 0.95, hero.pos.z); const u = shieldFx.material.uniforms; u.time.value = time;
   u.fade.value = G.shield < 2.5 ? 0.35 + 0.65 * (Math.sin(time * 16) > 0 ? 1 : 0) : 1;
 }
+// what the teammates need to know about the game
+const teamEnv = {
+  player: hero.pos, playerYaw: 0, flow: null, creatures: null, sparkles,
+  shoot(m, w, from, dir, dmg, dist) { spawnBolt(w, from, dir, dmg * G.cfg.gunMul, false, dist, true); const q = panOf(from); if (q.d < 26) Sound.at(q.pan, clamp(0.55 - q.d / 50, 0.08, 0.4), () => Sound[w.snd]()); },
+  toast(msg) { toast(msg, 2); }, down(m) { toast(m.spec.name + ' گیج شد و چند ثانیه نشست!', 2.2); }
+};
+function teamTick() { teamEnv.flow = G.flow; teamEnv.creatures = Herd.list; teamEnv.playerYaw = hero.yaw;
+  const k = Team.list.map(m => Math.round(m.hp / m.maxHp * 20) + (m.dizzy > 0 ? 'z' : '')).join(',');
+  if (hudCache.team !== k) { hudCache.team = k; Team.list.forEach((m, i) => { const e = $('team').children[i]; if (!e) return; e.classList.toggle('dz', m.dizzy > 0); e.querySelector('u').style.width = Math.round(Math.max(0, m.hp / m.maxHp) * 100) + '%'; }); } }
 function updateDrone(dt) {
   const lv = up('drone'), D = drone; D.g.visible = lv > 0 && hero.hasGun && G.state !== 'loading' && G.state !== 'ko';
   if (!D.g.visible) return;
@@ -1334,7 +1403,8 @@ function pause() { if (!playing()) return; G.state = 'pause'; G.firing = false; 
   $('pMis').innerHTML = G.missions.length ? '<h3>مأموریت‌های این مرحله</h3>' + misHTML() : ''; show('pause'); }
 function resume() { G.state = 'play'; show(null); lock(); last = performance.now(); }
 function toggleAuto() { save.autoFire = !save.autoFire; store(); for (const id of ['autoBtn', 'pAuto']) { $(id).setAttribute('aria-pressed', save.autoFire); $(id).textContent = save.autoFire ? 'روشن' : 'خاموش'; } }
-function toMenu() { unlock(); G.mode = 'level'; G.state = 'loading'; show('loading'); setTimeout(() => { buildLevel(save.max, true); G.state = 'menu'; refreshMenu(); show('menu'); }, 40); }
+function toMenu(then) { unlock(); store(); G.mode = 'level'; G.state = 'loading'; show('loading'); setTimeout(() => { buildLevel(save.max, true); G.state = 'menu'; refreshMenu(); show('menu'); if (typeof then === 'function') then(); }, 40); }
+const toMenuThen = f => toMenu(f);
 function refreshMenu() {
   const ck = save.ckpt && save.ckpt.L === save.max && save.ckpt.f > 0 ? save.ckpt : null;
   $('playBtn').textContent = ck ? 'ادامه از مرحلهٔ ' + fa(save.max) + '، طبقهٔ ' + fa(ck.f + 1) : save.max > 1 ? 'ادامه از مرحلهٔ ' + fa(save.max) : 'شروع بازی';
@@ -1399,12 +1469,46 @@ $('lbMenu').onclick = toMenu; $('lbShop').onclick = () => openShop('lbView'); $(
 
 // ------------------------------------------------------------------ workshop
 let shopFrom = 'menu', shopTab = 'gun', skinW = null;
+const ammoQty = {}, AMMO_MAX = 60;
+function teamShopHTML(coin) {
+  return `<div class="item wide"><b>هم‌تیمی‌ها</b><p>آدم‌های کمکی دنبالت می‌آیند و به موجودات شلیک می‌کنند. تیر خودشان را دارند و از تیرهای تو خرج نمی‌کنند. اگر جانشان تمام شود چند ثانیه گیج می‌نشینند و دوباره بلند می‌شوند. با «تمرین» قوی‌تر می‌شوند.</p></div>` +
+    TEAM.map((t, i) => { const own = save.team.own.includes(t.id), on = own && !save.team.off.includes(t.id), lv = save.team.lv[t.id] | 0, w = WEAPONS.find(x => x.id === t.gun), tc = teamTrainCost(i, lv);
+      return `<div class="item mate${on ? ' sel' : ''}${own ? '' : ' lockd'}"><div class="mIcon" style="--j:${t.jacket};--d:${t.jacketD};--s:${t.skin};--h:${t.hair}"><i></i><span>${t.name}</span><em style="--c:${w.glow}">${w.short}</em></div><p>${t.desc}</p>
+        ${own ? `<div class="wup"><span>تمرین<small>جان و قدرت شلیک بیشتر</small></span><div class="pips">${Array.from({ length: TEAM_TRAIN }, (_, q) => `<i class="${q < lv ? 'on' : ''}"></i>`).join('')}</div><button class="buy sm${lv < TEAM_TRAIN && save.coins < tc ? ' poor' : ''}" data-team="train:${t.id}" ${lv >= TEAM_TRAIN ? 'disabled' : ''}>${lv >= TEAM_TRAIN ? 'کامل' : coin(tc)}</button></div>
+        <button class="buy alt" data-team="toggle:${t.id}">${on ? 'همراهت می‌آید ✓' : 'در خانه می‌ماند'}</button>` : `<button class="buy${save.coins < t.cost ? ' poor' : ''}" data-team="buy:${t.id}">استخدام ${coin(t.cost)}</button>`}</div>`; }).join('');
+}
+function teamAction(arg, b) {
+  const [act, id] = arg.split(':'), i = TEAM.findIndex(t => t.id === id), t = TEAM[i]; if (!t) return false;
+  if (act === 'buy') { if (save.team.own.includes(id)) return false; if (save.coins < t.cost) { nope(b); return false; } save.coins -= t.cost; save.team.own.push(id); Sound.buy(); buzz(30); toast(t.name + ' به تیمت پیوست!', 2.5); }
+  else if (act === 'train') { const lv = save.team.lv[id] | 0, c = teamTrainCost(i, lv); if (lv >= TEAM_TRAIN) return false; if (save.coins < c) { nope(b); return false; } save.coins -= c; save.team.lv[id] = lv + 1; Sound.buy(); buzz(20); }
+  else if (act === 'toggle') { const k = save.team.off.indexOf(id); if (k >= 0) save.team.off.splice(k, 1); else save.team.off.push(id); Sound.swap(); }
+  return true;
+}
+function renderTeamHud() { const el = $('team'); if (!Team.list.length) { el.innerHTML = ''; el.classList.add('hidden'); return; } el.classList.remove('hidden');
+  el.innerHTML = Team.list.map((m, k) => `<span data-k="${k}"><b>${m.spec.name}</b><i><u></u></i></span>`).join(''); hudCache.team = ''; }
+function ammoShopHTML(coin) {
+  const head = `<div class="item wide ammoHead"><b>مهمات</b><p>برای رفتن به هر مرحله باید تیر داشته باشی. قیمت هر خشاب به نوع تیر بستگی دارد؛ برای هر تفنگ هر چند خشاب که بخواهی بخر: هر چه بیشتر، هزینه بیشتر.
+    ${save.bombGift ? 'هدیهٔ یک‌بارهٔ ۲۰۰ تیر بمب را قبلاً گرفته‌ای.' : 'اگر وسط بازی همهٔ تیرهایت تمام شود، بازی <b>فقط یک بار برای همیشه</b> ۲۰۰ تیر بمب هدیه می‌دهد.'}</p></div>`;
+  return head + WEAPONS.map(w => {
+    const own = owns(w), n = ammoOf(w), m = magOf(w), q = ammoQty[w.id] || (ammoQty[w.id] = 5), cost = magCost(w);
+    const icon = `<div class="gIcon" style="--c:${w.glow};--b:${skinOf(w).body || w.body}"><i></i><span>${w.short}</span></div>`;
+    const stock = `<p class="stock">در انبار: <b>${fa(n)}</b> تیر${m ? ' (≈ ' + fa(Math.floor(n / m)) + ' خشاب)' : ''}</p>`;
+    if (w.gift) return `<div class="item ammo${n ? '' : ' lockd'}">${icon}<b>${AMMO_NAME[w.id]}</b>${stock}<p>فروشی نیست: فقط یک بار هدیه داده می‌شود${save.bombGift ? ' (گرفته‌ای)' : ''}.</p></div>`;
+    if (!own) return `<div class="item ammo lockd">${icon}<b>${AMMO_NAME[w.id]} <small>${w.name}</small></b>${stock}<button class="buy" disabled>${w.buy ? 'اول این تفنگ را از بخش سلاح‌ها بخر' : 'تفنگش در مرحلهٔ ' + fa(w.unlock) + ' باز می‌شود'}</button></div>`;
+    return `<div class="item ammo">${icon}<b>${AMMO_NAME[w.id]} <small>${w.name}</small></b>${stock}<p>هر خشاب ${fa(m)} تیر: ${coin(cost)}</p>
+      <div class="qty"><button class="qb" data-aq="${w.id}:-1" aria-label="کمتر">−</button><input type="range" min="1" max="${AMMO_MAX}" value="${q}" data-ar="${w.id}" aria-label="تعداد خشاب"><button class="qb" data-aq="${w.id}:1" aria-label="بیشتر">+</button></div>
+      <output>${fa(q)} خشاب • ${fa(q * m)} تیر</output>
+      <div class="row2"><button class="buy${save.coins < cost * q ? ' poor' : ''}" data-ab="${w.id}">خرید ${coin(cost * q)}</button><button class="buy alt sm" data-amax="${w.id}">حداکثر</button></div></div>`;
+  }).join('');
+}
 function openShop(from) { shopFrom = from; renderShop(); show('shop'); $('shopList').scrollTop = 0; }
 function renderShop() {
   $('shopCoins').textContent = fa(save.coins);
-  for (const [id, t] of [['tabGun', 'gun'], ['tabSkin', 'skin'], ['tabUp', 'up'], ['tabSup', 'sup'], ['tabOut', 'out']]) $(id).setAttribute('aria-pressed', shopTab === t);
+  for (const [id, t] of [['tabGun', 'gun'], ['tabAmmo', 'ammo'], ['tabTeam', 'team'], ['tabSkin', 'skin'], ['tabUp', 'up'], ['tabSup', 'sup'], ['tabOut', 'out']]) $(id).setAttribute('aria-pressed', shopTab === t);
   const coin = n => `<i class="coin"></i> ${fa(n)}`, bar = (k, l) => `<div class="gbar"><span>${l}</span><i><b style="width:${Math.round(clamp(k, 0.06, 1) * 100)}%"></b></i></div>`;
-  if (shopTab === 'gun') { $('shopList').innerHTML = WEAPONS.map((w, i) => {
+  if (shopTab === 'ammo') { $('shopList').innerHTML = ammoShopHTML(coin); return; }
+  if (shopTab === 'team') { $('shopList').innerHTML = teamShopHTML(coin); return; }
+  if (shopTab === 'gun') { $('shopList').innerHTML = WEAPONS.map((w, i) => { if (w.gift) return '';
       const own = owns(w), cur = (save.wpn | 0) === i && own;
       let act;
       if (own) act = `<div class="wups">${WUPS.map(u => { const lv = wl(w, u.k), full = lv >= u.max, cost = wupCost(w, lv); return `<div class="wup"><span>${u.name}<small>${u.desc}</small></span><div class="pips">${Array.from({ length: u.max }, (_, q) => `<i class="${q < lv ? 'on' : ''}"></i>`).join('')}</div><button class="buy sm${!full && save.coins < cost ? ' poor' : ''}" data-wu="${w.id}:${u.k}" ${full ? 'disabled' : ''}>${full ? 'کامل' : coin(cost)}</button></div>`; }).join('')}</div>
@@ -1437,14 +1541,22 @@ $('shopList').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b || b.disabled) return; Sound.init();
   if (b.dataset.gun) {
     const w = WEAPONS.find(x => x.id === b.dataset.gun); if (owns(w)) return; if (save.coins < w.buy) return nope(b);
-    save.coins -= w.buy; save.guns.push(w.id); save.wpn = WEAPONS.indexOf(w); Sound.buy(); buzz(30); stat('guns');
-    if (hero.hasGun) { G.wi = save.wpn; G.ammoW[G.wi] = magOf(w); G.ammo = G.ammoW[G.wi]; applyWeapon(); } hudCache.skills = null;
+    save.coins -= w.buy; save.guns.push(w.id); save.wpn = WEAPONS.indexOf(w); grantStarterAmmo(); Sound.buy(); buzz(30); stat('guns');
+    if (hero.hasGun) { G.wi = save.wpn; G.ammoW[G.wi] = Math.min(magOf(w), ammoOf(w)); G.ammo = G.ammoW[G.wi]; applyWeapon(); } hudCache.skills = null;
   } else if (b.dataset.wu) {
     const [id, k] = b.dataset.wu.split(':'), w = WEAPONS.find(x => x.id === id), u = WUPS.find(x => x.k === k), lv = wl(w, k), cost = wupCost(w, lv); if (lv >= u.max) return;
     if (save.coins < cost) return nope(b); save.coins -= cost; save.wup[id] = Object.assign({}, save.wup[id], { [k]: lv + 1 }); Sound.buy(); buzz(20);
     if (WEAPONS[G.wi] === w) { G.mag = magOf(w); }
   } else if (b.dataset.eq) {
-    const i = +b.dataset.eq; save.wpn = i; if (hero.hasGun && weaponOpen(i)) { G.ammoW[G.wi] = G.ammo; G.wi = i; G.ammo = G.ammoW[i]; applyWeapon(); } Sound.swap();
+    const i = +b.dataset.eq; save.wpn = i; if (hero.hasGun && weaponOpen(i)) { G.ammoW[G.wi] = G.ammo; G.wi = i; G.ammo = Math.min(G.ammoW[i] | 0, ammoOf(WEAPONS[i])); applyWeapon(); } Sound.swap();
+  } else if (b.dataset.aq) { // − / + on a magazine counter
+    const [id, d] = b.dataset.aq.split(':'); ammoQty[id] = clamp((ammoQty[id] || 5) + (+d), 1, AMMO_MAX); Sound.swap(); renderShop(); return;
+  } else if (b.dataset.amax) { const w = WEAPONS.find(x => x.id === b.dataset.amax); ammoQty[w.id] = clamp(Math.floor(save.coins / magCost(w)), 1, AMMO_MAX); Sound.swap(); renderShop(); return;
+  } else if (b.dataset.ab) { // buy magazines
+    const w = WEAPONS.find(x => x.id === b.dataset.ab), q = ammoQty[w.id] || 5, cost = magCost(w) * q; if (!owns(w) || w.gift) return;
+    if (save.coins < cost) return nope(b); save.coins -= cost; save.ammo[w.id] += magOf(w) * q; Sound.buy(); buzz(20); stat('mags', q);
+    toast(fa(q) + ' خشاب ' + AMMO_NAME[w.id] + ' خریدی (' + fa(magOf(w) * q) + ' تیر).', 2.2);
+  } else if (b.dataset.team) { if (!teamAction(b.dataset.team, b)) return;
   } else if (b.dataset.sw) { skinW = b.dataset.sw; Sound.swap();
   } else if (b.dataset.skin) {
     const k = SKINS.find(x => x.id === b.dataset.skin); if (!save.skins.includes(k.id)) { if (save.coins < k.cost) return nope(b); save.coins -= k.cost; save.skins.push(k.id); Sound.buy(); } else Sound.swap();
@@ -1464,7 +1576,11 @@ $('shopList').addEventListener('click', e => {
   }
   store(); renderShop();
 });
-$('tabGun').onclick = () => { shopTab = 'gun'; renderShop(); $('shopList').scrollTop = 0; }; $('tabSkin').onclick = () => { shopTab = 'skin'; renderShop(); $('shopList').scrollTop = 0; };
+$('tabGun').onclick = () => { shopTab = 'gun'; renderShop(); $('shopList').scrollTop = 0; };
+$('tabAmmo').onclick = () => { shopTab = 'ammo'; renderShop(); $('shopList').scrollTop = 0; }; $('tabTeam').onclick = () => { shopTab = 'team'; renderShop(); $('shopList').scrollTop = 0; };
+// the magazine slider updates its own row without redrawing the list
+$('shopList').addEventListener('input', e => { const r = e.target.closest('[data-ar]'); if (!r) return; const w = WEAPONS.find(x => x.id === r.dataset.ar), q = ammoQty[w.id] = +r.value, row = r.closest('.item');
+  row.querySelector('output').textContent = fa(q) + ' خشاب • ' + fa(q * magOf(w)) + ' تیر'; const bb = row.querySelector('[data-ab]'); bb.innerHTML = 'خرید <i class="coin"></i> ' + fa(q * magCost(w)); bb.classList.toggle('poor', save.coins < q * magCost(w)); }); $('tabSkin').onclick = () => { shopTab = 'skin'; renderShop(); $('shopList').scrollTop = 0; };
 $('tabUp').onclick = () => { shopTab = 'up'; renderShop(); }; $('tabOut').onclick = () => { shopTab = 'out'; renderShop(); }; $('tabSup').onclick = () => { shopTab = 'sup'; renderShop(); };
 $('shopBack').onclick = () => { if (shopFrom === 'menu') refreshMenu(); show(shopFrom); };
 $('shopBtn').onclick = () => openShop('menu'); $('doneShop').onclick = () => openShop('done'); $('koShop').onclick = () => openShop('ko');
