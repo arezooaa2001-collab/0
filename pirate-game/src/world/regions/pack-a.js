@@ -245,8 +245,10 @@ export function instFrom(res, n, shadow = false) {
 
 // ---------------------------------------------------------------- ride cutscene
 // o: { seat: Object3D the player sits on, dur, pose, cam(t, u, outPos, outLook), exit:{x,y,z,heading}, onEnd(), skippable }
+const SOFT_ACT = new Set(['spyglass', 'cheer', 'wave', 'dance', 'hit']);
 export function ride(game, o) {
-  const g = game; const p = g.player; if (g.locks || g.mode !== 'foot' || p.busy()) return false;
+  const g = game; const p = g.player; if (p.action && SOFT_ACT.has(p.action) && !p.seq) { p.action = null; p.actionT = 0; if (!p.keepTool) p.char.setTool(null); } // a pose (spyglass, cheer...) never blocks a ride
+  if (g.locks || g.mode !== 'foot' || p.busy()) return false;
   g.locks++; g.mode = 'cutscene'; g.touch.setMode('none');
   o.seat.add(p.group); p.group.position.set(0, 0, 0); p.group.rotation.set(0, 0, 0); p.char.play(o.pose || 'sit', true);
   let t = 0, done = false; const camPos = new THREE.Vector3(), look = new THREE.Vector3(), wp = new THREE.Vector3();
