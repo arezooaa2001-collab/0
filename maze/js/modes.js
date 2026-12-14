@@ -30,14 +30,14 @@ function storyConfig(s) {
   return Object.assign({}, base, {
     story: s, seed: 990001 + s * 7919, theme, n, floors: 1, floor: 0, newest: [], types, rooms: 1 + Math.floor(n / 4), loops: 0.12 + (s % 4) * 0.05,
     count: boss ? 4 + Math.floor(s / 4) : 6 + Math.round(s * 0.85), boss, bossLevel: boss, giant: boss, hearts: 2 + Math.floor(n / 3),
-    name: w.name + ' • مرحلهٔ ' + fa(s) + (boss ? ' • ' + STORY_BOSS_NAMES[s] : ''), torchEvery: 2, bossType: boss ? STORY_BOSSES[s][0] : null
+    name: w.name + ' — مرحلهٔ ' + fa(s) + (boss ? ' — ' + STORY_BOSS_NAMES[s] : ''), torchEvery: 2, bossType: boss ? STORY_BOSSES[s][0] : null
   });
 }
 
 // ---------------------------------------------------------------- timed mode: three minutes, as many as you can
 const TIMED_SEC = 180;
 function timedConfig(Lb) {
-  const c = arenaConfig(Lb); c.timed = true; c.arena = false; c.name = 'زمان‌دار • ' + c.name.split('• ')[1]; c.loops = 0.75; return c;
+  const c = arenaConfig(Lb); c.timed = true; c.arena = false; c.name = 'زمان‌دار — ' + c.name.split('— ')[1]; c.loops = 0.75; return c;
 }
 
 // ---------------------------------------------------------------- ranks

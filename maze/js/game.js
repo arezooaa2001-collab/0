@@ -145,7 +145,7 @@ function lock() { if (isTouch) return; try { const p = canvas.requestPointerLock
 function unlock() { try { if (document.pointerLockElement) document.exitPointerLock(); } catch (e) { } }
 const fade = v => { $('fade').style.transition = ''; $('fade').style.opacity = v; };
 const setFade = v => { const e = $('fade'); e.style.transition = 'none'; e.style.opacity = v.toFixed(3); };
-const floorLabel = () => G.cfg.story ? G.cfg.name : G.floors > 1 ? 'طبقهٔ ' + fa(G.floor + 1) + ' از ' + fa(G.floors) + ' • ' + G.cfg.name : G.cfg.name;
+const floorLabel = () => G.cfg.story ? G.cfg.name : G.floors > 1 ? 'طبقهٔ ' + fa(G.floor + 1) + ' از ' + fa(G.floors) + ' — ' + G.cfg.name : G.cfg.name;
 const floorSecrets = () => { const L = G.L, F = G.floors, f = G.floor, v = f === vaultFloor(L, F), g = f === goldenFloor(L, F);
   return v && g ? ' این طبقه یک کلید طلایی، یک صندوق افسانه‌ای و یک موجود طلایی دارد!' : v ? ' در این طبقه یک کلید طلایی و یک صندوق افسانه‌ای پنهان است!' : g ? ' یک موجود طلایی هم این‌جا قایم شده.' : ''; };
 const fmtTime = s => fa(Math.floor(s / 60)) + ':' + fa(String(Math.floor(s % 60)).padStart(2, '0'));
@@ -339,25 +339,25 @@ function buildLevel(L, forMenu, floor, carry, over) {
   }
   setupMode2(cfg, forMenu);
   koStars.visible = false; G.kills0 = G.kills;
-  $('lvName').textContent = cfg.arena ? 'میدان بقا' : cfg.timed ? 'زمان‌دار' : cfg.story ? 'داستان • مرحلهٔ ' + fa(cfg.story) : cfg.mode2 ? modeDef(cfg.mode2).name : 'مرحله ' + fa(L); $('lvTheme').textContent = floorLabel(); $('boss').classList.add('hidden');
+  $('lvName').textContent = cfg.arena ? 'میدان بقا' : cfg.timed ? 'زمان‌دار' : cfg.story ? 'داستان — مرحلهٔ ' + fa(cfg.story) : cfg.mode2 ? modeDef(cfg.mode2).name : 'مرحله ' + fa(L); $('lvTheme').textContent = floorLabel(); $('boss').classList.add('hidden');
   $('timer').classList.toggle('hidden', !(cfg.timed || cfg.timeLimit)); $('timer').classList.remove('low');
   renderMisHud();
   if (World.paper) $('paperBody').innerHTML = paperHTML(cfg);
   hudCache = {};
   if (!forMenu) {
     G.state = 'intro'; G.introT = 0; G.cine = introCam; G.cineW = 1; show(null);
-    if (cfg.arena) banner('میدان بقا', 'موج‌های بی‌پایان • بهترین رکورد: ' + fa(save.arenaBest) + ' موج');
-    else if (cfg.timed) banner('زمان‌دار', 'سه دقیقه • هر چند موجود که می‌توانی! • رکورد: ' + fa(save.timedBest));
-    else if (cfg.story) banner(storyWorld(cfg.story).name, 'مرحلهٔ ' + fa(cfg.story) + ' از ' + fa(STORY_N) + (cfg.boss ? ' • غول بزرگ!' : ' • کلید را پیدا کن'));
-    else if (cfg.mode2) banner(modeDef(cfg.mode2).name, 'مرحلهٔ ' + fa(cfg.mstage) + ' از ' + fa(modeDef(cfg.mode2).n) + ' • ' + mode2Goal(cfg));
+    if (cfg.arena) banner('میدان بقا', 'موج‌های بی‌پایان — بهترین رکورد: ' + fa(save.arenaBest) + ' موج');
+    else if (cfg.timed) banner('زمان‌دار', 'سه دقیقه — هر چند موجود که می‌توانی! — رکورد: ' + fa(save.timedBest));
+    else if (cfg.story) banner(storyWorld(cfg.story).name, 'مرحلهٔ ' + fa(cfg.story) + ' از ' + fa(STORY_N) + (cfg.boss ? ' — غول بزرگ!' : ' — کلید را پیدا کن'));
+    else if (cfg.mode2) banner(modeDef(cfg.mode2).name, 'مرحلهٔ ' + fa(cfg.mstage) + ' از ' + fa(modeDef(cfg.mode2).n) + ' — ' + mode2Goal(cfg));
     else if (G.floor > 0) {
-      banner('طبقهٔ ' + fa(G.floor + 1) + ' از ' + fa(G.floors), cfg.name + (cfg.boss ? ' • طبقهٔ رئیس' : ''));
+      banner('طبقهٔ ' + fa(G.floor + 1) + ' از ' + fa(G.floors), cfg.name + (cfg.boss ? ' — طبقهٔ رئیس' : ''));
       if (walkStairs()) { // you walk up out of the stairwell yourself while the screen slowly brightens
         const A = World.arrival, z = A.h.z0 + 1.45; hero.pos.set(World.spawn.x, A.tread(z + 0.12), z); hero.yaw = 0; hero.vel.set(0, 0, 0); G.camYaw = 0; G.camPitch = -0.14;
         G.arrive = { t: 0, walk: true }; G.holeOK = true; A.box.heroOff = true; G.introT = 2.6; G.cine = null; G.cineW = 0; setFade(1);
       } else { G.arrive = { t: 0 }; hero.pos.copy(World.arrival.from); }
       save.ckpt = { L, f: G.floor, c: G.floorStart }; store();
-    } else banner('مرحله ' + fa(L), cfg.name + (G.floors > 1 ? ' • ' + fa(G.floors) + ' طبقه' : '') + (cfg.boss ? ' • مرحلهٔ رئیس' : '') + (cfg.horde ? ' • انبوه ×' + fa(cfg.horde) + (cfg.strong ? ' و خیلی قوی!' : '!') : cfg.rest ? ' • مرحلهٔ استراحت' : ''));
+    } else banner('مرحله ' + fa(L), cfg.name + (G.floors > 1 ? ' — ' + fa(G.floors) + ' طبقه' : '') + (cfg.boss ? ' — مرحلهٔ رئیس' : '') + (cfg.horde ? ' — انبوه ×' + fa(cfg.horde) + (cfg.strong ? ' و خیلی قوی!' : '!') : cfg.rest ? ' — مرحلهٔ استراحت' : ''));
   }
 }
 function mountGun() { hero.gunMount.add(gunMesh); gunMesh.position.set(0, 0, 0); gunMesh.quaternion.identity(); hero.hasGun = true; buildSkills(); }
@@ -401,7 +401,7 @@ $('ammoNeedBack').onclick = () => { refreshMenu(); show('menu'); };
 function switchWeapon(i) {
   if (!playing() || i === G.wi || !WEAPONS[i] || !weaponOpen(i)) return;
   G.ammoW[G.wi] = G.ammo; G.wi = save.wpn = i; G.ammo = Math.min(G.ammoW[i] | 0, ammoOf(WEAPONS[i])); G.reloadT = 0; G.fireCd = 0.22; applyWeapon(); hero.recoil = 0.6;
-  Sound.swap(); weaponPop(WEAPONS[i].name + (WEAPONS[i].scope ? (isTouch ? ' • دکمهٔ شلیک را نگه دار تا نشانه بگیری' : ' • کلیک راست: دوربین') : '')); buzz(10);
+  Sound.swap(); weaponPop(WEAPONS[i].name + (WEAPONS[i].scope ? (isTouch ? ' — دکمهٔ شلیک را نگه دار تا نشانه بگیری' : ' — کلیک راست: دوربین') : '')); buzz(10);
 }
 function cycleWeapon(d) { for (let k = 1; k < WEAPONS.length; k++) { const i = (G.wi + d * k + WEAPONS.length * 4) % WEAPONS.length; if (weaponOpen(i)) { switchWeapon(i); return; } } }
 // the skill bar shows only the guns you have; number keys follow that order
@@ -627,7 +627,7 @@ function nearestInteract() {
   const list = [];
   if (World.paper) list.push({ id: 'paper', p: World.table.position, r: 1.75, label: 'خواندن کاغذ' });
   if (!hero.hasGun && World.crate) list.push({ id: 'gun', p: World.crate.crate.position, r: 2.0, label: 'برداشتن تفنگ' });
-  for (const ch of chests) if (!ch.open) list.push({ id: 'chest', p: ch, r: ch.vault ? 2.3 : 1.9, label: ch.vault ? (G.key ? 'باز کردن صندوق افسانه‌ای' : 'صندوق افسانه‌ای • کلید طلایی لازم است') : 'باز کردن صندوق گنج', chest: ch });
+  for (const ch of chests) if (!ch.open) list.push({ id: 'chest', p: ch, r: ch.vault ? 2.3 : 1.9, label: ch.vault ? (G.key ? 'باز کردن صندوق افسانه‌ای' : 'صندوق افسانه‌ای — کلید طلایی لازم است') : 'باز کردن صندوق گنج', chest: ch });
   for (const d of cams.desks) list.push({ id: 'pc', p: d, r: 1.9, label: d.use, desk: d });
   if (G.m2 && G.m2.cages) for (const c of G.m2.cages) if (!c.freed) list.push({ id: 'cage', p: c.p, r: 1.9, label: 'باز کردن قفس جوجه', cage: c });
   if (World.beast) list.push({ id: 'beast', p: World.beast.p, r: 1.8, label: 'دیدن موجودات این مرحله' });
@@ -718,11 +718,11 @@ function strengthOf(e) { // 1–5 stars, against the plain slime of level one
 function openBeast() {
   if (!World.beast) return; G.state = 'beast'; G.firing = false; unlock(); Sound.paper();
   const list = beastList(), total = list.reduce((s, e) => s + (e.n | 0), 0), sp = LEVEL_SPECIAL[G.L];
-  $('beastSub').textContent = (G.mode === 'level' ? 'مرحلهٔ ' + fa(G.L) + (G.floors > 1 ? '، طبقهٔ ' + fa(G.floor + 1) + ' از ' + fa(G.floors) : '') : 'این بازی') + (total ? ' • ' + fa(total) + ' موجود منتظرت هستند' : '') + (sp && G.mode === 'level' ? ' • ' + sp.label : '');
+  $('beastSub').textContent = (G.mode === 'level' ? 'مرحلهٔ ' + fa(G.L) + (G.floors > 1 ? '، طبقهٔ ' + fa(G.floor + 1) + ' از ' + fa(G.floors) : '') : 'این بازی') + (total ? ' — ' + fa(total) + ' موجود منتظرت هستند' : '') + (sp && G.mode === 'level' ? ' — ' + sp.label : '');
   $('beastGrid').innerHTML = list.map(e => { const d = e.mini ? null : CREATURES[e.type], st = strengthOf(e), tags = [];
     if (d) { if (d.ranged) tags.push('پرتاب می‌کند'); if (d.fly) tags.push('پرواز'); if (d.tiny) tags.push('ریز و تند'); if (d.heavy) tags.push('سنگین'); if (d.invis) tags.push('نامرئی'); if (d.split) tags.push('دو تا می‌شود'); if (d.move === 'charge') tags.push('یورش'); if (d.dive) tags.push('شیرجه'); }
     else tags.push('گروهی می‌آیند');
-    return '<div class="bst' + (e.boss ? ' boss' : '') + '"><img alt="" src="' + portraitOf(e.type, e.boss).toDataURL() + '"><b>' + beastName(e) + '</b><small>' + (e.boss ? 'رئیس' : e.n ? fa(e.n) + ' تا' : 'در موج‌ها') + '</small><span class="stars">' + '★'.repeat(st) + '<span class="off">' + '★'.repeat(5 - st) + '</span></span><em>' + tags.join(' • ') + '</em></div>'; }).join('');
+    return '<div class="bst' + (e.boss ? ' boss' : '') + '"><img alt="" src="' + portraitOf(e.type, e.boss).toDataURL() + '"><b>' + beastName(e) + '</b><small>' + (e.boss ? 'رئیس' : e.n ? fa(e.n) + ' تا' : 'در موج‌ها') + '</small><span class="stars">' + '★'.repeat(st) + '<span class="off">' + '★'.repeat(5 - st) + '</span></span><em>' + tags.join(' — ') + '</em></div>'; }).join('');
   refreshCustom(); show('beastView');
 }
 function closeBeast() { if (G.state !== 'beast') return; show(null); G.state = 'play'; last = performance.now(); lock(); }
@@ -749,7 +749,7 @@ $('bcApply').onclick = () => {
   // bring the floor's creatures back the new way: same places, new numbers and strength
   const cfg = G.cfg = customize(G.cfgBase, cu); Herd.spawn(cfg, scene); spawnHorde(cfg, false);
   if (cfg.floor === goldenFloor(G.L, cfg.floors) && !G.goldenDone) Herd.addGolden(cfg);
-  buildBeastTable(); Sound.pickup(); openBeast(); toast('انتخاب یک‌باره ثبت شد: ' + CUST_CNT_N[custPick.c] + ' • ' + CUST_STR_N[custPick.s], 4);
+  buildBeastTable(); Sound.pickup(); openBeast(); toast('انتخاب یک‌باره ثبت شد: ' + CUST_CNT_N[custPick.c] + ' — ' + CUST_STR_N[custPick.s], 4);
 };
 $('beastBack').onclick = closeBeast;
 $('beastView').addEventListener('click', e => { if (e.target.id === 'beastView') closeBeast(); });
@@ -963,16 +963,16 @@ let mvSel = null, mvStage = 1, mvForm = null;
 function openModes(sel) { Sound.init(); mvSel = sel || mvSel; renderModes(); show('modesView'); }
 function renderModes() {
   $('mvGrid').innerHTML = MODES2.map(d => { const un = Math.min(d.n, save.mstage[d.id] || 1), done = (save.mstage[d.id] | 0) > d.n, st = Object.values(save.mstars[d.id] || {}).reduce((a, b) => a + (b | 0), 0);
-    return `<button class="mv${mvSel === d.id ? ' on' : ''}" data-m="${d.id}" style="--c:${d.col}"><span class="pics">${d.types.slice(0, 3).map(t => `<img alt="" src="${purl(t)}">`).join('')}</span><b>${d.name}</b><small>${done ? 'تمام شد!' : 'مرحلهٔ ' + fa(un) + ' از ' + fa(d.n)} • ★ ${fa(st)}</small></button>`; }).join('');
+    return `<button class="mv${mvSel === d.id ? ' on' : ''}" data-m="${d.id}" style="--c:${d.col}"><span class="pics">${d.types.slice(0, 3).map(t => `<img alt="" src="${purl(t)}">`).join('')}</span><b>${d.name}</b><small>${done ? 'تمام شد!' : 'مرحلهٔ ' + fa(un) + ' از ' + fa(d.n)} — ★ ${fa(st)}</small></button>`; }).join('');
   const d = modeDef(mvSel); $('mvPanel').classList.toggle('hidden', !d); if (!d) return;
   const un = Math.min(d.n, save.mstage[d.id] || 1); if (mvStage > un || mvStage < 1 || $('mvPanel').dataset.m !== d.id) mvStage = un; $('mvPanel').dataset.m = d.id; $('mvPanel').style.setProperty('--c', d.col);
   $('mvName').textContent = d.name; $('mvDesc').textContent = d.desc;
   if (d.id === 'reverse') { mvForm = mvForm || save.revForm;
-    $('mvForms').innerHTML = '<h4>کدام موجود باشی؟</h4>' + REV_FORMS.map(f => `<button class="fm${f.id === mvForm ? ' on' : ''}" data-f="${f.id}"><img alt="" src="${purl(f.id)}"><b>${f.name}</b><small>جان ${fa(f.hp)} • سرعت ${fa(Math.round(f.speed * 100))}٪</small><em>${f.desc}</em></button>`).join(''); }
+    $('mvForms').innerHTML = '<h4>کدام موجود باشی؟</h4>' + REV_FORMS.map(f => `<button class="fm${f.id === mvForm ? ' on' : ''}" data-f="${f.id}"><img alt="" src="${purl(f.id)}"><b>${f.name}</b><small>جان ${fa(f.hp)} — سرعت ${fa(Math.round(f.speed * 100))}٪</small><em>${f.desc}</em></button>`).join(''); }
   else $('mvForms').innerHTML = '<h4>موجودات این حالت</h4><div class="mvtypes">' + d.types.map(t => `<span><img alt="" src="${purl(t)}"><b>${CREATURES[t].name}</b></span>`).join('') + '</div>';
   const ss = save.mstars[d.id] || {};
   $('mvStages').innerHTML = Array.from({ length: d.n }, (_, k) => k + 1).map(k => `<button data-s="${k}" class="${k === mvStage ? 'on' : ''}" ${k > un ? 'disabled' : ''}>${fa(k)}<i>${ss[k] ? '★'.repeat(ss[k]) : k > un ? '🔒' : ''}</i></button>`).join('');
-  $('mvGo').textContent = 'شروع ' + d.name + ' • مرحلهٔ ' + fa(mvStage);
+  $('mvGo').textContent = 'شروع ' + d.name + ' — مرحلهٔ ' + fa(mvStage);
 }
 $('mvGrid').addEventListener('click', e => { const b = e.target.closest('[data-m]'); if (!b) return; mvSel = b.dataset.m; Sound.swap && Sound.swap(); renderModes(); });
 $('mvForms').addEventListener('click', e => { const b = e.target.closest('[data-f]'); if (!b) return; mvForm = b.dataset.f; renderModes(); });
@@ -1415,7 +1415,7 @@ function checkMissions() {
     if (G.misRun.has(m.i) || missionValue(m, G.ms) < m.n) continue;
     G.misRun.add(m.i); changed = true; const txt = MISSION_TEXT[m.id](m);
     addXP(25);
-    if (!misClaimed(m)) { save.mis[G.L] = (save.mis[G.L] | 0) | (1 << m.i); save.coins += m.reward; stat('missions'); toast('✓ مأموریت انجام شد: ' + txt + ' • ' + fa(m.reward) + '+ سکه', 3.5); }
+    if (!misClaimed(m)) { save.mis[G.L] = (save.mis[G.L] | 0) | (1 << m.i); save.coins += m.reward; stat('missions'); toast('✓ مأموریت انجام شد: ' + txt + ' — ' + fa(m.reward) + '+ سکه', 3.5); }
     else toast('✓ مأموریت: ' + txt, 2.5);
     Sound.mission(); buzz(30); store();
   }
@@ -1443,7 +1443,7 @@ function nextWave() {
   const n = Math.min(26, 3 + Math.floor(k * 1.7)), boss = k % 5 === 0, tiles = spawnSome(n, wc, 4);
   if (boss) { const t = tiles.reduce((a, b) => b[2] > a[2] ? b : a, tiles[0]); Herd.addAt(bossType(Math.random, wc.types), new V3(t[0] * T, 0, t[1] * T), wc, true); }
   if (k % 4 === 3) Herd.addGolden(wc, G.flow);
-  banner('موج ' + fa(k), fa(n + (boss ? 1 : 0)) + ' موجود' + (boss ? ' • رئیس تاج‌دار!' : '')); Sound.wave(); buzz(60);
+  banner('موج ' + fa(k), fa(n + (boss ? 1 : 0)) + ' موجود' + (boss ? ' — رئیس تاج‌دار!' : '')); Sound.wave(); buzz(60);
 }
 // new creatures appear on tiles at least minD steps from you (they come round the corners towards you)
 function spawnSome(n, wc, minD) {
@@ -1667,14 +1667,14 @@ function setText(id, v) { if (hudCache[id] !== v) { hudCache[id] = v; $(id).text
 function updateHud() {
   const f = clamp(G.hp / G.maxHp, 0, 1); const w = Math.round(f * 100) + '%'; if (hudCache.hpw !== w) { hudCache.hpw = w; $('hpBar').style.width = w; }
   setText('hpTxt', fa(Math.max(0, Math.ceil(G.hp)))); if (!G.cfg.reverse) setText('ammo', hero.hasGun ? fa(G.ammo) + ' / ' + fa(Math.max(0, ammoOf(WEAPONS[G.wi]) - G.ammo)) : '—'); $('ammo').classList.toggle('low', hero.hasGun && ammoOf(WEAPONS[G.wi]) <= G.mag); if (!G.cfg.reverse) setText('wName', hero.hasGun ? WEAPONS[G.wi].short : 'خشاب');
-  if (G.mode === 'timed') { setText('leftL', 'موجودات'); setText('left', fa(G.kills) + ' شکست'); setText('lvTheme', 'زمان‌دار • رکورد ' + fa(save.timedBest));
+  if (G.mode === 'timed') { setText('leftL', 'موجودات'); setText('left', fa(G.kills) + ' شکست'); setText('lvTheme', 'زمان‌دار — رکورد ' + fa(save.timedBest));
     const tl = Math.ceil(G.timeLeft), ts = fmtTime(tl); if (hudCache.timer !== ts) { hudCache.timer = ts; $('timer').textContent = ts; $('timer').classList.toggle('low', tl <= 10); } }
   else if (!(G.cfg.mode2 && modeHud())) { setText('leftL', 'موجودات'); setText('left', fa(aliveAll()) + ' از ' + fa(Herd.total() + (Swarm.total || 0))); }
-  if (G.mode === 'arena') setText('lvTheme', (G.waveWait ? (G.wave ? 'موج ' + fa(G.wave + 1) + ' تا ' + fa(Math.ceil(G.waveT)) + ' ثانیهٔ دیگر' : 'آماده باش…') : 'موج ' + fa(G.wave)) + ' • بهترین ' + fa(save.arenaBest));
+  if (G.mode === 'arena') setText('lvTheme', (G.waveWait ? (G.wave ? 'موج ' + fa(G.wave + 1) + ' تا ' + fa(Math.ceil(G.waveT)) + ' ثانیهٔ دیگر' : 'آماده باش…') : 'موج ' + fa(G.wave)) + ' — بهترین ' + fa(save.arenaBest));
   const sp = Math.floor(G.super);
   if (hudCache.sup !== sp) { hudCache.sup = sp; const full = sp >= 100, S = G.mode === 'reverse' ? { name: 'استتار' } : superOf(); $('supBar').style.width = sp + '%'; $('supWrap').classList.toggle('full', full); $('superBtn').style.setProperty('--s', sp / 100); $('superBtn').classList.toggle('ready', full);
     const sl = $('skills').querySelector('.sup'); if (sl) { sl.style.setProperty('--s', sp / 100); sl.classList.toggle('ready', full); }
-    $('supLbl').textContent = full ? S.name + ' آماده است' + (isTouch ? '!' : ' • F') : S.name + ' ' + fa(sp) + '٪'; }
+    $('supLbl').textContent = full ? S.name + ' آماده است' + (isTouch ? '!' : ' — F') : S.name + ' ' + fa(sp) + '٪'; }
   const cs = fa(save.coins); if (hudCache.coinTxt !== cs) { const el = $('coinTxt'); if (hudCache.coinTxt !== undefined) { el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump'); } setText('coinTxt', cs); }
   const bf = [['power', 'star'], ['shield', 'shield'], ['boots', 'boots'], ['triple', 'triple'], ['radar', 'radar'], ['lamp', 'lamp']].filter(([k]) => G[k] > 0).map(([k, p]) => `<span style="--c:${POWERS[p].col}">${POWERS[p].name} ${fa(Math.ceil(G[k]))}</span>`).join('')
     + (G.key ? '<span style="--c:#ffd34a">کلید طلایی</span>' : '') + (G.skey ? '<span style="--c:#7ae8ff">کلید مرحله</span>' : '') + (G.freezeT > 0 ? `<span style="--c:#9fe8ff">یخ زمان ${fa(Math.ceil(G.freezeT))}</span>` : '');
@@ -1848,7 +1848,7 @@ function frame(now) {
 
 // ------------------------------------------------------------------ menus
 function pause() { if (!playing()) return; G.state = 'pause'; G.firing = false; G.scopeHold = false; G.touchScope = false; unlock(); const ar = G.mode === 'arena', md = G.mode;
-  $('pauseSub').textContent = ar ? 'میدان بقا • موج ' + fa(G.wave) + ' • بهترین ' + fa(save.arenaBest) : md === 'timed' ? 'زمان‌دار • ' + fmtTime(Math.ceil(G.timeLeft)) + ' مانده • ' + fa(G.kills) + ' موجود' : md === 'story' || G.cfg.mode2 ? G.cfg.name : 'مرحلهٔ ' + fa(G.L) + ' • ' + floorLabel();
+  $('pauseSub').textContent = ar ? 'میدان بقا — موج ' + fa(G.wave) + ' — بهترین ' + fa(save.arenaBest) : md === 'timed' ? 'زمان‌دار — ' + fmtTime(Math.ceil(G.timeLeft)) + ' مانده — ' + fa(G.kills) + ' موجود' : md === 'story' || G.cfg.mode2 ? G.cfg.name : 'مرحلهٔ ' + fa(G.L) + ' — ' + floorLabel();
   $('restartBtn').textContent = ar ? 'شروع دوبارهٔ میدان' : md === 'timed' ? 'شروع دوباره' : md === 'story' || G.cfg.mode2 ? 'شروع دوبارهٔ این مرحله' : G.floor > 0 ? 'شروع دوبارهٔ این طبقه' : 'شروع دوبارهٔ مرحله';
   $('pSens').value = save.sens; $('pStairs').value = save.stairs; $('pAuto').setAttribute('aria-pressed', save.autoFire); $('pAuto').textContent = save.autoFire ? 'روشن' : 'خاموش';
   $('pMis').innerHTML = G.missions.length ? '<h3>مأموریت‌های این مرحله</h3>' + misHTML() : ''; show('pause'); }
@@ -1865,11 +1865,11 @@ function refreshMenu() {
   $('sens').value = save.sens; $('quality').value = save.quality;
   $('autoBtn').setAttribute('aria-pressed', save.autoFire); $('autoBtn').textContent = save.autoFire ? 'روشن' : 'خاموش'; $('stairsSel').value = save.stairs;
   $('mRank').innerHTML = rankHTML(true); $('nameIn').value = save.name;
-  $('storyBtn').innerHTML = 'حالت داستانی' + `<small>${save.story > STORY_N ? 'تمام شد! ★ ' + fa(Object.values(save.sstars).reduce((a, b) => a + (b | 0), 0)) : 'مرحلهٔ ' + fa(save.story) + ' از ' + fa(STORY_N) + ' • ' + storyWorld(Math.min(save.story, STORY_N)).name}</small>`;
+  $('storyBtn').innerHTML = 'حالت داستانی' + `<small>${save.story > STORY_N ? 'تمام شد! ★ ' + fa(Object.values(save.sstars).reduce((a, b) => a + (b | 0), 0)) : 'مرحلهٔ ' + fa(save.story) + ' از ' + fa(STORY_N) + ' — ' + storyWorld(Math.min(save.story, STORY_N)).name}</small>`;
   $('timedBtn').innerHTML = 'زمان‌دار' + `<small>${save.timedBest ? 'رکورد ' + fa(save.timedBest) + ' موجود' : 'سه دقیقه'}</small>`;
   $('wheelBtn').classList.toggle('ready', save.wheelDay !== today()); $('achBtn').textContent = 'دستاوردها ' + fa(save.ach.length) + '/' + fa(ACHIEVEMENTS.length);
   { const rv = save.mstage.reverse | 0, nd = MODES2.slice(1).reduce((n, d) => n + ((save.mstage[d.id] | 0) > d.n ? 1 : 0), 0);
-    $('revBtn').innerHTML = 'حالت برعکس' + `<small>${rv > 12 ? 'تمام شد!' : 'مرحلهٔ ' + fa(Math.max(1, rv)) + ' از ۱۲ • تو موجودی'}</small>`; $('modesBtn').innerHTML = 'حالت‌های تازه' + `<small>${nd ? fa(nd) + ' از ۵ تمام شد' : '۵ حالت با موجودات تازه'}</small>`; }
+    $('revBtn').innerHTML = 'حالت برعکس' + `<small>${rv > 12 ? 'تمام شد!' : 'مرحلهٔ ' + fa(Math.max(1, rv)) + ' از ۱۲ — تو موجودی'}</small>`; $('modesBtn').innerHTML = 'حالت‌های تازه' + `<small>${nd ? fa(nd) + ' از ۵ تمام شد' : '۵ حالت با موجودات تازه'}</small>`; }
   $('arenaBtn').innerHTML = 'میدان بقا' + `<small>${save.arenaBest ? 'رکورد ' + fa(save.arenaBest) + ' موج' : 'موج‌های بی‌پایان'}</small>`;
 }
 function openLevels() {
@@ -1951,7 +1951,7 @@ function ammoShopHTML(coin) {
     if (!own) return `<div class="item ammo lockd">${icon}<b>${AMMO_NAME[w.id]} <small>${w.name}</small></b>${stock}<button class="buy" disabled>${w.buy ? 'اول این تفنگ را از بخش سلاح‌ها بخر' : 'تفنگش در مرحلهٔ ' + fa(w.unlock) + ' باز می‌شود'}</button></div>`;
     return `<div class="item ammo">${icon}<b>${AMMO_NAME[w.id]} <small>${w.name}</small></b>${stock}<p>هر خشاب ${fa(m)} تیر: ${coin(cost)}</p>
       <div class="qty"><button class="qb" data-aq="${w.id}:-1" aria-label="کمتر">−</button><input type="range" min="1" max="${AMMO_MAX}" value="${q}" data-ar="${w.id}" aria-label="تعداد خشاب"><button class="qb" data-aq="${w.id}:1" aria-label="بیشتر">+</button></div>
-      <output>${fa(q)} خشاب • ${fa(q * m)} تیر</output>
+      <output>${fa(q)} خشاب — ${fa(q * m)} تیر</output>
       <div class="row2"><button class="buy${save.coins < cost * q ? ' poor' : ''}" data-ab="${w.id}">خرید ${coin(cost * q)}</button><button class="buy alt sm" data-amax="${w.id}">حداکثر</button></div></div>`;
   }).join('');
 }
@@ -2034,7 +2034,7 @@ $('tabGun').onclick = () => { shopTab = 'gun'; renderShop(); $('shopList').scrol
 $('tabAmmo').onclick = () => { shopTab = 'ammo'; renderShop(); $('shopList').scrollTop = 0; }; $('tabTeam').onclick = () => { shopTab = 'team'; renderShop(); $('shopList').scrollTop = 0; };
 // the magazine slider updates its own row without redrawing the list
 $('shopList').addEventListener('input', e => { const r = e.target.closest('[data-ar]'); if (!r) return; const w = WEAPONS.find(x => x.id === r.dataset.ar), q = ammoQty[w.id] = +r.value, row = r.closest('.item');
-  row.querySelector('output').textContent = fa(q) + ' خشاب • ' + fa(q * magOf(w)) + ' تیر'; const bb = row.querySelector('[data-ab]'); bb.innerHTML = 'خرید <i class="coin"></i> ' + fa(q * magCost(w)); bb.classList.toggle('poor', save.coins < q * magCost(w)); }); $('tabSkin').onclick = () => { shopTab = 'skin'; renderShop(); $('shopList').scrollTop = 0; };
+  row.querySelector('output').textContent = fa(q) + ' خشاب — ' + fa(q * magOf(w)) + ' تیر'; const bb = row.querySelector('[data-ab]'); bb.innerHTML = 'خرید <i class="coin"></i> ' + fa(q * magCost(w)); bb.classList.toggle('poor', save.coins < q * magCost(w)); }); $('tabSkin').onclick = () => { shopTab = 'skin'; renderShop(); $('shopList').scrollTop = 0; };
 $('tabUp').onclick = () => { shopTab = 'up'; renderShop(); }; $('tabOut').onclick = () => { shopTab = 'out'; renderShop(); }; $('tabSup').onclick = () => { shopTab = 'sup'; renderShop(); };
 $('shopBack').onclick = () => { if (shopFrom === 'menu') refreshMenu(); show(shopFrom); };
 $('shopBtn').onclick = () => openShop('menu'); $('doneShop').onclick = () => openShop('done'); $('koShop').onclick = () => openShop('ko');

@@ -107,6 +107,6 @@ function arenaConfig(Lb) {
   const base = levelConfig(Lb), ti = Math.floor(Math.random() * THEMES.length), theme = makeTheme(ti, Math.floor(Math.random() * 4), Lb);
   return Object.assign({}, base, {
     arena: true, seed: Math.floor(Math.random() * 1e9), theme, n: 6, loops: 0.9, rooms: 5, floors: 1, floor: 0, count: 0, newest: [], boss: false, bossLevel: false,
-    name: 'میدان بقا • ' + THEMES[ti].name, types: pickTypes(Math.random, Lb, THEMES[ti].fav, Math.min(4, CREATURE_ORDER.filter(t => CREATURES[t].unlock <= Lb).length), null), hearts: 3
+    name: 'میدان بقا — ' + THEMES[ti].name, types: pickTypes(Math.random, Lb, THEMES[ti].fav, Math.min(4, CREATURE_ORDER.filter(t => CREATURES[t].unlock <= Lb).length), null), hearts: 3
   });
 }

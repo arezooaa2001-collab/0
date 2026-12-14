@@ -5,8 +5,8 @@
 
 const DESK_Z = T / 2 + 0.5;   // desks back onto the north wall of the starting hall
 const DESKS = [
-  { id: 'cctv', x: 2 * T + 3.5, z: DESK_Z, label: 'دوربین‌های مخفی', use: 'استفاده از کامپیوتر • دوربین‌ها' },
-  { id: 'free', x: 2 * T + 5.7, z: DESK_Z, label: 'دوربین پرنده', use: 'استفاده از کامپیوتر • دوربین پرنده' }
+  { id: 'cctv', x: 2 * T + 3.5, z: DESK_Z, label: 'دوربین‌های مخفی', use: 'استفاده از کامپیوتر — دوربین‌ها' },
+  { id: 'free', x: 2 * T + 5.7, z: DESK_Z, label: 'دوربین پرنده', use: 'استفاده از کامپیوتر — دوربین پرنده' }
 ];
 
 class CamSystem {
@@ -124,7 +124,7 @@ class CamSystem {
     this.feeds = [{ kind: 'map', name: 'نقشهٔ زندهٔ کل هزارتو', cam: this.map, rt: this.rt(0) }];
     this.placeCams().forEach((s, k) => {
       const c = new THREE.PerspectiveCamera(74, 16 / 9, 0.1, 170); c.position.copy(s.pos); c.lookAt(s.look);
-      this.feeds.push({ kind: 'cctv', name: 'دوربین ' + fa(k + 1) + ' • ' + s.name, cam: c, rt: this.rt(k + 1), torches: W.nearTorches(s.pos.x, s.pos.z, W.lights.length) });
+      this.feeds.push({ kind: 'cctv', name: 'دوربین ' + fa(k + 1) + ' — ' + s.name, cam: c, rt: this.rt(k + 1), torches: W.nearTorches(s.pos.x, s.pos.z, W.lights.length) });
     });
     this.freeFeed.rt = this.rt(9);
     this.homeFree(); this.cyc = 0; this.cycleT = 0; this.rr = 0; this.assignMonA(); this.monB.uniforms.map.value = this.freeFeed.rt.texture;
@@ -254,11 +254,11 @@ class CamSystem {
     if (!this.mode) return;
     const el = this.$('camView'), grid = this.mode === 'cctv' && this.view === 'grid', f = this.mode === 'free' ? this.freeFeed : this.feeds[this.sel];
     el.classList.toggle('grid', grid); el.classList.toggle('map', !grid && f.kind === 'map');
-    this.$('camName').textContent = grid ? 'همهٔ دوربین‌ها • ' + fa(this.feeds.length - 1) + ' دوربین مخفی' : this.mode === 'free' ? 'دوربین پرندهٔ نامرئی' : f.name + '  (' + fa(this.sel + 1) + ' از ' + fa(this.feeds.length) + ')';
+    this.$('camName').textContent = grid ? 'همهٔ دوربین‌ها — ' + fa(this.feeds.length - 1) + ' دوربین مخفی' : this.mode === 'free' ? 'دوربین پرندهٔ نامرئی' : f.name + '  (' + fa(this.sel + 1) + ' از ' + fa(this.feeds.length) + ')';
     this.$('camGrid').setAttribute('aria-pressed', grid);
     const touch = document.body.classList.contains('touch'), hint = this.$('camHint');
     hint.textContent = this.mode === 'free'
-      ? (this.free.look ? 'بکش تا دوربین بچرخد و به اطراف نگاه کند.' : 'بکش تا دوربین بالا، پایین، چپ و راست برود.') + (touch ? ' دو انگشت: چرخش و جلو و عقب.' : ' کیبورد: W A S D و Q E • چرخ موس: جلو و عقب')
+      ? (this.free.look ? 'بکش تا دوربین بچرخد و به اطراف نگاه کند.' : 'بکش تا دوربین بالا، پایین، چپ و راست برود.') + (touch ? ' دو انگشت: چرخش و جلو و عقب.' : ' کیبورد: W A S D و Q E — چرخ موس: جلو و عقب')
       : grid ? 'روی هر تصویر بزن تا بزرگ شود.' : (touch ? 'انگشتت را به چپ یا راست بکش تا دوربین عوض شود.' : 'با کلیدهای جهت چپ و راست دوربین را عوض کن.');
     hint.classList.remove('fade'); clearTimeout(this.hintT); this.hintT = setTimeout(() => hint.classList.add('fade'), 6000);
     this.$('camCells').classList.toggle('hidden', !grid);
@@ -273,7 +273,7 @@ class CamSystem {
     const key = w + 'x' + h + ':' + n;
     if (key !== this.cellsKey) {
       this.cellsKey = key;
-      this.$('camCells').innerHTML = this.rects.map((r, k) => `<button data-f="${k}" style="left:${r.x}px;top:${r.y}px;width:${r.w}px;height:${r.h}px" aria-label="${this.feeds[k].name}"><span>${k ? fa(k) + ' • ' + this.feeds[k].name.split(' • ')[1] : this.feeds[k].name}</span></button>`).join('');
+      this.$('camCells').innerHTML = this.rects.map((r, k) => `<button data-f="${k}" style="left:${r.x}px;top:${r.y}px;width:${r.w}px;height:${r.h}px" aria-label="${this.feeds[k].name}"><span>${k ? fa(k) + ' — ' + this.feeds[k].name.split(' — ')[1] : this.feeds[k].name}</span></button>`).join('');
       this.uiCam.right = w; this.uiCam.top = h; this.uiCam.updateProjectionMatrix();
       while (this.tiles.length < n) { const t = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), this.screenMat(null, 90)); this.tiles.push(t); this.ui.add(t); }
       this.tiles.forEach((t, k) => { const r = this.rects[k]; t.visible = !!r; if (!r) return; t.scale.set(r.w, r.h, 1); t.position.set(r.x + r.w / 2, h - r.y - r.h / 2, 0); t.material.uniforms.lines.value = r.h / 3; });

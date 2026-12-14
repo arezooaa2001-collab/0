@@ -41,13 +41,13 @@ function mode2Config(id, s) {
   const tb = pick ? THEMES.find(t => t.id === pick[(s - 1) % pick.length]) || THEMES[0] : THEMES[(s * 5 + 2) % THEMES.length];
   const theme = makeThemeFrom(tb, s % 3, s * 13 + id.length * 7);
   const c = Object.assign({}, base, { mode2: id, mstage: s, seed: 770001 + MODE_IDS.indexOf(id) * 10007 + s * 7919, theme, floors: 1, floor: 0, newest: [],
-    boss: false, bossLevel: false, giant: false, bossType: null, horde: 0, strong: false, rest: false, name: d.name + ' • مرحلهٔ ' + fa(s) });
+    boss: false, bossLevel: false, giant: false, bossType: null, horde: 0, strong: false, rest: false, name: d.name + ' — مرحلهٔ ' + fa(s) });
   if (id === 'reverse') Object.assign(c, { reverse: true, n: clamp(5 + Math.floor(s / 2), 5, 10), count: 0, types: ['slime'], rooms: 2 + (s % 3), loops: 0.18,
     hunters: Math.min(8, 2 + Math.floor(s * 0.55)), hunterHp: 60 + s * 12, hunterDmg: 4 + s * 0.7, hunterAim: Math.max(0.045, 0.11 - s * 0.005), hearts: 4 + Math.floor(s / 3) });
   else if (id === 'dark') { c.n = clamp(6 + Math.floor(s / 2), 6, 9); c.count = 7 + s * 2; c.types = s < 2 ? ['lantern', 'fluff'] : s < 4 ? ['lantern', 'owl', 'fluff'] : ['lantern', 'owl', 'fluff', 'firefly'];
     c.torchEvery = 99; c.dark = true; theme.amb *= 0.22; theme.fogD *= 1.5; c.hearts += 1; }
   else if (id === 'crystal') { c.n = clamp(6 + Math.floor(s / 2), 6, 9); c.count = 5 + s; c.types = s < 4 ? ['mole', 'bat'] : ['mole', 'bat', 'beetle']; c.crystals = 5 + s; c.timeLimit = 150 + s * 20; c.loops = 0.2; }
-  else if (id === 'giants') { const g = GIANT_ORDER[s - 1]; Object.assign(c, { n: 5, rooms: 3, loops: 0.3, count: 2 + s, types: GIANT_HELP[g], boss: true, bossLevel: true, giant: true, bossType: g, hpMul: c.hpMul * 0.8, hearts: 4 + s, name: d.name + ' • ' + GIANT_NAMES[g] }); }
+  else if (id === 'giants') { const g = GIANT_ORDER[s - 1]; Object.assign(c, { n: 5, rooms: 3, loops: 0.3, count: 2 + s, types: GIANT_HELP[g], boss: true, bossLevel: true, giant: true, bossType: g, hpMul: c.hpMul * 0.8, hearts: 4 + s, name: d.name + ' — ' + GIANT_NAMES[g] }); }
   else if (id === 'rescue') { c.n = clamp(6 + Math.floor(s / 2), 6, 9); c.count = 5 + Math.round(s * 1.5); c.types = s < 4 ? ['spider', 'snake'] : ['spider', 'snake', 'crab']; c.cages = 3 + Math.ceil(s / 2); }
   else if (id === 'escape') { c.n = clamp(6 + s, 7, 12); c.count = 3 + s; c.types = s < 3 ? ['bunny', 'penguin'] : ['bunny', 'penguin', 'snowman']; c.chase = 3.3 + s * 0.22; c.loops = 0.08; }
   return c;
