@@ -125,9 +125,9 @@ export function batchStatic(root, { keep = [], cell = 0, min = 2, dedup = false,
   let removed = 0; const emptied = new Set();
   for (const list of groups.values()) {
     if (list.length < min) continue;
-    const geos = [];
+    const geos = []; const indexed = list.every((o) => o.geometry.index); // keep shared vertices when every part has them
     for (const o of list) {
-      let g = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
+      let g = indexed ? o.geometry.clone() : o.geometry.index ? o.geometry.toNonIndexed() : o.geometry.clone();
       for (const n of Object.keys(g.attributes)) if (!['position', 'normal', 'uv', 'color'].includes(n)) g.deleteAttribute(n);
       _rel.multiplyMatrices(_inv, o.matrixWorld); g.applyMatrix4(_rel);
       if (_rel.determinant() < 0 && o.material.side !== THREE.DoubleSide) flipWinding(g); // mirrored parts keep facing out
@@ -147,6 +147,7 @@ export function batchStatic(root, { keep = [], cell = 0, min = 2, dedup = false,
   return removed;
 }
 function flipWinding(g) {
+  if (g.index) { const a = g.index.array; for (let i = 0; i + 2 < a.length; i += 3) { const t = a[i + 1]; a[i + 1] = a[i + 2]; a[i + 2] = t; } return; }
   for (const n of Object.keys(g.attributes)) {
     const at = g.attributes[n]; const s = at.itemSize; const a = at.array;
     for (let i = 0; i + 2 < at.count; i += 3) for (let j = 0; j < s; j++) { const p = (i + 1) * s + j, q = (i + 2) * s + j; const t = a[p]; a[p] = a[q]; a[q] = t; }
@@ -214,10 +215,10 @@ export function shadowProxy(root, { keep = [], cell = 70 } = {}) {
   visit(root);
   let n = 0;
   for (const { side, list } of groups.values()) {
-    const geos = [];
+    const geos = []; const indexed = list.every((o) => o.geometry.index);
     for (const o of list) {
-      const src = o.geometry.index ? o.geometry.toNonIndexed() : o.geometry;
-      const g = new THREE.BufferGeometry(); g.setAttribute('position', src.attributes.position.clone()); if (src !== o.geometry) src.dispose();
+      const src = o.geometry.index && !indexed ? o.geometry.toNonIndexed() : o.geometry;
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', src.attributes.position.clone()); if (indexed) g.setIndex(src.index.clone()); if (src !== o.geometry) src.dispose();
       _rel.multiplyMatrices(_inv, o.matrixWorld); g.applyMatrix4(_rel);
       if (_rel.determinant() < 0 && side !== THREE.DoubleSide) flipWinding(g);
       geos.push(g);

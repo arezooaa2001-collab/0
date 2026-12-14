@@ -59,6 +59,7 @@ export class Fishing {
     if (g.terrain.heightAt(p.x, p.z) < -25 && g.terrain.nearestIsland(p.x, p.z).dist > 250) return 'deep';
     return 'default';
   }
+  cancel() { if (this.active) this.stop(); }
   stop(msg) {
     const g = this.game; this.active = false; this.phase = null; this.el.classList.add('hidden');
     g.scene.remove(this.bobber); g.scene.remove(this.line); g.player.char.setTool(null); if (g.mode !== 'ship') g.player.char.play('idle'); else g.attachPlayerToHelm();

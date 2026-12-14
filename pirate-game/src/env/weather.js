@@ -128,6 +128,7 @@ export class Weather {
   }
   get icon() { return this.type; }
   set(type, instant = false) {
+    if (!PRESETS[type]) type = 'sunny';
     this.type = type; this.target = { ...PRESETS[type] }; this.timer = 150 + Math.random() * 200;
     if (instant) { Object.assign(this.cur, this.target); }
   }

@@ -196,7 +196,17 @@ export class Game {
   pause(on) { this.paused = !!on; if (on) this.input.clear(); }
 
   // ---------- new game / save / load ----------
+  // end anything mid-animation that would otherwise finish into a freshly loaded / new game
+  // (row-boat trip teleporting the player, a chest reveal paying out into another save...)
+  cancelTransient() {
+    if (this.rowing) { this.rowing = null; if (this.boat) this.boat.group.parent?.remove(this.boat.group); this.detachPlayer(); this.locks = Math.max(0, this.locks - 1); }
+    for (const s of this.systemList) { try { s.cancel?.(); } catch (e) { console.warn('cancel', s.name, e); } }
+    this.cutscene = null; if (this.cameraCtl) this.cameraCtl.cinematic = null;
+    this.ui.dialog?.cutscene?.(false); // letterbox off: it hides the HUD and touch controls
+    if (this.player?.action) { this.player.action = null; this.player.actionT = 0; }
+  }
   newGame({ name, parrotName }) {
+    this.cancelTransient();
     const settings = this.state.settings; this.state = newState(name || 'ناخدا', parrotName || 'پیکو'); this.state.settings = settings;
     this.spawnPlayerShip('sloop'); this.resetToPort(); this.sky.hour = 9; this.weather.set('sunny', true);
     for (const s of this.systemList) s.reset?.();
@@ -227,6 +237,7 @@ export class Game {
   }
   load(slot) {
     const S = readSlot(slot); if (!S) return { ok: false, msg: 'این خانه خالی است' };
+    this.cancelTransient();
     S.settings = this.state.settings; this.state = S; this.slot = slot;
     if (this.inInterior) this.exitInterior(true);
     this.spawnPlayerShip(S.ship, { x: S.pos.shipX ?? 0, z: S.pos.shipZ ?? 150, heading: S.pos.shipHeading || 0 });
@@ -235,7 +246,8 @@ export class Game {
     for (const s of this.systemList) s.load?.(S);
     if (S.pos.dinghy) this.placeDinghy(S.pos.dinghy.x, S.pos.dinghy.z); else this.removeDinghy();
     if (S.pos.mode === 'ship') { this.mode = 'ship'; this.attachPlayerToHelm(); this.cameraCtl.snapBehind(this.ship.heading, 0.3); }
-    else { this.mode = 'foot'; this.detachPlayer(); this.player.setPos(S.pos.x, S.pos.y ?? this.terrain.heightAt(S.pos.x, S.pos.z), S.pos.z, S.pos.heading); this.cameraCtl.snapBehind(S.pos.heading, 0.3); }
+    else if (!Number.isFinite(S.pos.x) || !Number.isFinite(S.pos.z) || (!S.pos.x && !S.pos.z)) { this.resetToPort(); this.mode = 'foot'; } // damaged position: back to port, not into the sea
+    else { this.mode = 'foot'; this.detachPlayer(); const y = Number.isFinite(S.pos.y) ? Math.max(S.pos.y, this.terrain.heightAt(S.pos.x, S.pos.z) - 1) : this.terrain.heightAt(S.pos.x, S.pos.z); this.player.setPos(S.pos.x, y, S.pos.z, S.pos.heading || 0); this.cameraCtl.snapBehind(S.pos.heading || 0, 0.3); }
     this.world.decorateNear(this.player.pos.x, this.player.pos.z, 500);
     this.startPlay(false);
     return { ok: true, msg: 'بازی بارگذاری شد' };
@@ -344,7 +356,8 @@ export class Game {
     this.locks++; this.audio.play('door');
     await this.ui.dialog?.fade?.(true, 0.35);
     const inter = mgr.get(id); if (!inter) { this.locks--; await this.ui.dialog?.fade?.(false, 0.3); return; }
-    this.interiorReturn = { x: doorPos.x, y: doorPos.y, z: doorPos.z, heading: (doorPos.rot ?? 0) + Math.PI };
+    const dy = Number.isFinite(doorPos.y) ? doorPos.y : this.terrain.heightAt(doorPos.x, doorPos.z); // a door without a height must not put the player at NaN
+    this.interiorReturn = { x: doorPos.x, y: dy, z: doorPos.z, heading: (doorPos.rot ?? 0) + Math.PI };
     this.inInterior = true; this.interior = inter; this.scene = inter.scene; this.renderer.setScene(inter.scene);
     inter.scene.add(this.player.group, this.particles.normal.mesh, this.particles.add.mesh); this.space = inter.space;
     const sp = inter.data.spawn; this.player.setPos(sp.x, sp.y, sp.z, sp.rot ?? Math.PI); this.cameraCtl.snapBehind(this.player.heading, 0.35);

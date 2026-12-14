@@ -310,6 +310,13 @@
   .title-screen .logo{transform:none;}
   .title-screen .logo-main{font-size:max(40px,calc(var(--u)*9.5));}
 }
+/* small landscape phones (568-760 px wide): logo and buttons must share the width instead of overflowing it */
+@media (max-height:500px) and (min-aspect-ratio:3/2) and (max-width:760px){
+  .menu-bare.title-screen{justify-content:space-around;gap:10px;}
+  .title-screen .btns{min-width:0;width:min(340px,45vw);}
+  .title-screen .logo-main{font-size:max(28px,5.6vw);line-height:1.35;}
+  .title-screen .logo-top{font-size:max(17px,3vw);}
+}
 
 /* ---------- pause ---------- */
 .cap-card{display:flex;gap:.8em;align-items:center;margin-bottom:.8em;padding:.5em .7em;border-radius:14px;background:rgba(255,250,235,.55);border:2px solid rgba(140,90,40,.35);}

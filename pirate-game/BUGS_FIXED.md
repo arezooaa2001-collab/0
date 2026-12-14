@@ -42,3 +42,47 @@ Each entry says what went wrong for the player and what changed.
 ## Graphics
 
 14. **Shadows shimmered and crawled while walking or sailing.** The shadow box is now snapped to whole shadow-map texels.
+
+## Saving and loading
+
+15. **Loading a save during the rowboat trip teleported you into the sea afterwards.** The trip kept running and,
+    when it finished, moved the player to the old landing spot. This is reachable on Android: Back → pause → load.
+    In-progress sequences are now cancelled when a game is loaded or started.
+16. **Loading a save during a treasure reveal or a dig paid that treasure into the loaded save.** The dig and
+    reveal animations kept running after the load. Example: +64 gold, plus the dig site marked as done. Same fix.
+
+## Hardening (found by the new monkey test; not reachable from the current UI)
+
+- Leaving an interior entered through a door without a height put the player at a NaN position, so they vanished
+  for good. The door height now falls back to the ground height.
+17. **A save whose story data lacked its flags crashed the load.** "Cannot read properties of undefined (reading
+    'gateOpen')". Save migration now fills in every nested record.
+18. **Gold stored as text stayed text after loading.** Adding gold then joined strings instead of adding numbers
+    ("120" + 50 → "12050"). Every numeric field is now coerced back to a number.
+19. **A save naming a ship type the game doesn't know became unreadable.** It showed as "slot empty" and all
+    progress was lost. Unknown ship types are now dropped and the player gets their sloop back.
+20. **A save with a missing or invalid position put the player in the sea at the world's origin.** The player is
+    now put back at the port. A non-numeric hour or an unknown weather name is also reset to a valid value.
+
+## Screen layout
+
+21. **On small landscape phones (568–760 px wide, for example 640×360) the title-screen buttons ran off the left
+    edge.** Up to 108 px was cut off, so "تنظیمات" (settings) showed as "تنظ". The logo and the buttons now share
+    the width at those sizes.
+
+## Story and battles across a load or a new game
+
+22. **Loading a save during a chapter-intro cutscene left the cutscene bars on.** The intro can be interrupted with
+    the Android back button and the pause menu. The bars hide the HUD and every touch control, so the player was
+    left without controls. Loading and starting a new game now end any cutscene.
+23. **A chapter intro scheduled by the previous game could play inside the newly loaded game.** For example, a
+    chapter finished and a save was loaded within 3.5 seconds. The intro then showed the wrong chapter card and
+    pointed the camera at the wrong objective. Pending intros are now cancelled on load and on a new game. An intro
+    also waits while a menu or a conversation is open.
+24. **Loading a save during the shipwreck animation broke shipwrecks for the rest of the session.** The sinking
+    flag stayed set, so the next time the ship's hull reached zero nothing happened. The battle state, cannonballs
+    in flight, boarding pirates and enemy ships are now cleared on load.
+25. **Starting a new game after a story boss had appeared meant that boss never appeared in the new game.** Captain
+    Redbeard, the ghost ship and the octopus were affected, and the story could not continue. The same happened when
+    a save was loaded during the octopus fight. The "boss already spawned" flag is now reset; the boss appears again
+    when the player sails back to it.

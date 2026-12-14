@@ -25,12 +25,36 @@ export function newState(name = 'ناخدا', parrotName = 'پیکو') {
     tutorial: { done: false, step: 0 }, playTime: 0, savedAt: 0, market: {},
   };
 }
+// Bring any save (older version, partly damaged) back to a valid shape: every field present with the right type,
+// numbers finite, unknown ship types dropped. A damaged field falls back to its default instead of breaking the load.
+const isObj = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
 function migrate(s) {
-  const d = newState(s.name, s.parrotName);
-  for (const k of Object.keys(d)) if (s[k] === undefined) s[k] = d[k];
-  s.settings = { ...defaultSettings(), ...(s.settings || {}) };
-  s.stats = { ...d.stats, ...(s.stats || {}) };
-  for (const t of Object.keys(s.ships)) { const def = defaultShipData(t); s.ships[t] = { ...def, ...s.ships[t], upgrades: { ...def.upgrades, ...(s.ships[t].upgrades || {}) }, custom: { ...def.custom, ...(s.ships[t].custom || {}) } }; }
+  if (!isObj(s)) s = {};
+  const d = newState(typeof s.name === 'string' ? s.name : undefined, typeof s.parrotName === 'string' ? s.parrotName : undefined);
+  for (const k of Object.keys(d)) {
+    const dv = d[k], v = s[k];
+    if (v === undefined) { s[k] = dv; continue; }
+    if (typeof dv === 'number') { const n = Number(v); s[k] = Number.isFinite(n) ? n : dv; continue; }
+    if (typeof dv === 'string') { if (typeof v !== 'string') s[k] = dv; continue; }
+    if (typeof dv === 'boolean') { s[k] = !!v; continue; }
+    if (Array.isArray(dv)) { if (!Array.isArray(v)) s[k] = dv; continue; }
+    if (isObj(dv)) { if (!isObj(v)) s[k] = dv; continue; }
+  }
+  s.gold = Math.max(0, Math.floor(s.gold)); s.level = Math.max(1, Math.floor(s.level)); s.xp = Math.max(0, s.xp);
+  s.settings = { ...defaultSettings(), ...s.settings };
+  s.stats = { ...d.stats, ...s.stats }; for (const k of Object.keys(s.stats)) { const n = Number(s.stats[k]); s.stats[k] = Number.isFinite(n) ? n : 0; }
+  // nested records: fill missing parts from the defaults
+  for (const k of ['story', 'pos', 'world', 'daily', 'tutorial']) s[k] = { ...d[k], ...s[k] };
+  if (!isObj(s.story.flags)) s.story.flags = {};
+  for (const k of ['chapter', 'step']) { const n = Number(s.story[k]); s.story[k] = Number.isFinite(n) ? n : 0; }
+  for (const k of ['hour', 'day']) { const n = Number(s.world[k]); s.world[k] = Number.isFinite(n) ? n : d.world[k]; }
+  if (!['auto', 'veryLow', 'low', 'medium', 'high', 'veryHigh', 'ultra'].includes(s.settings.quality)) s.settings.quality = 'auto';
+  s.world.hour = ((s.world.hour % 24) + 24) % 24; if (!['sunny', 'cloudy', 'foggy', 'rainy', 'storm'].includes(s.world.weather)) s.world.weather = 'sunny';
+  // ships: forget types this version does not know (instead of failing the whole load)
+  for (const t of Object.keys(s.ships)) if (!SHIPS[t] || !isObj(s.ships[t])) delete s.ships[t];
+  if (!SHIPS[s.ship] || !s.ships[s.ship]) { s.ship = s.ships.sloop ? 'sloop' : Object.keys(s.ships)[0] || 'sloop'; }
+  if (!s.ships[s.ship]) s.ships[s.ship] = defaultShipData(s.ship);
+  for (const t of Object.keys(s.ships)) { const def = defaultShipData(t); const sh = s.ships[t]; s.ships[t] = { ...def, ...sh, upgrades: { ...def.upgrades, ...(isObj(sh.upgrades) ? sh.upgrades : {}) }, custom: { ...def.custom, ...(isObj(sh.custom) ? sh.custom : {}) } }; }
   s.v = 2; return s;
 }
 const bridge = () => (typeof window !== 'undefined' && window.AndroidBridge) || null;

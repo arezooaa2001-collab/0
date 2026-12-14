@@ -29,6 +29,23 @@ const M = {
 // Seg: collects coloured primitives and merges them into one indexed geometry.
 // opts: p (pos), r (euler), q (quaternion), s (scale), m (extra parent matrix),
 //       paint(x,y,z)->hex|Color and shade(x,y,z)->mult in the primitive's LOCAL coords, wshade in part coords.
+// Identical creature parts (every crab of one colour, every penguin...) share one geometry instead of each animal
+// keeping its own copy in memory. Nothing edits creature geometry after it is built, so sharing is safe.
+const _geoCache = new Map();
+function shareGeo(g) {
+  const A = ['position', 'normal', 'color', 'uv'].map((n) => g.attributes[n]?.array).filter(Boolean);
+  const p = A[0]; if (!p) return g; let h = p.length; for (let i = 0; i < p.length; i += 97) h = (h * 31 + Math.round(p[i] * 1e4)) | 0;
+  const c = g.attributes.color?.array; if (c) for (let i = 0; i < c.length; i += 89) h = (h * 31 + Math.round(c[i] * 1e3)) | 0;
+  const key = h + ':' + (g.index ? g.index.count : 0); const list = _geoCache.get(key) || [];
+  for (const o of list) {
+    const B = ['position', 'normal', 'color', 'uv'].map((n) => o.attributes[n]?.array).filter(Boolean);
+    if (B.length !== A.length || (!!o.index !== !!g.index)) continue;
+    let same = true; for (let k = 0; same && k < A.length; k++) { const a = A[k], b = B[k]; if (a.length !== b.length) { same = false; break; } for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) { same = false; break; } }
+    if (same && g.index) { const a = g.index.array, b = o.index.array; if (a.length !== b.length) same = false; else for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) { same = false; break; } }
+    if (same) { g.dispose(); return o; }
+  }
+  list.push(g); _geoCache.set(key, list); return g;
+}
 class Seg {
   constructor() { this.list = []; }
   add(geo, color, o = {}) {
@@ -54,7 +71,7 @@ class Seg {
     if (o.wshade) { const cc = g.attributes.color; for (let i = 0; i < n; i++) { const k = o.wshade(pos.getX(i), pos.getY(i), pos.getZ(i)); cc.setXYZ(i, cc.getX(i) * k, cc.getY(i) * k, cc.getZ(i) * k); } }
     this.list.push(g); return this;
   }
-  geometry() { const g = mergeGeometries(this.list, false); g.computeBoundingSphere(); this.list.forEach((x) => x.dispose()); this.list = []; return g; }
+  geometry() { const g = mergeGeometries(this.list, false); g.computeBoundingSphere(); this.list.forEach((x) => x.dispose()); this.list = []; return shareGeo(g); }
   mesh(material = M.body(), shadow = true) {
     if (!this.list.length) return new THREE.Group();
     const m = new THREE.Mesh(this.geometry(), material); m.castShadow = shadow; m.receiveShadow = false; return m;

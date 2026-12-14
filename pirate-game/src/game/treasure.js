@@ -114,7 +114,7 @@ export class Treasure {
     const g = this.game; const chest = this.makeChest(site.legendary ? 'gold' : 'wood'); const y0 = pos.y - 1.2;
     chest.group.position.set(pos.x, y0, pos.z); chest.group.rotation.y = g.player.heading + Math.PI; g.scene.add(chest.group);
     const glow = this.glow; glow.intensity = 0; glow.position.set(pos.x, pos.y + 1.2, pos.z);
-    let t = 0; g.audio.play('magic'); g.locks++;
+    let t = 0; g.audio.play('magic'); g.locks++; this.revealing = true; this.revealGroup = chest.group;
     const rewards = this.rollRewards(site);
     g.player.pose = null;
     this.anim = (dt) => {
@@ -125,7 +125,7 @@ export class Treasure {
       if (t > 1.5 && !this._burst) { this._burst = true; g.audio.play('chestOpen'); g.particles.coins(_v.set(pos.x, pos.y + 1.3, pos.z), 40); g.particles.sparkle(_v, 30, 0xfff3a0); g.particles.emit({ pos: _v, count: 1, tile: 0, additive: true, color: 0xffe08a, size: [7, 7], grow: 1.2, life: [0.6, 0.6] }); g.cameraCtl.shake(0.2); }
       if (t > 2.2 && !this._given) { this._given = true; this.give(rewards, site); g.player.doAction('cheer', 2.2); }
       if (t > 5.5) {
-        this._burst = this._given = false; this.anim = null; g.locks--;
+        this._burst = this._given = false; this.anim = null; g.locks--; this.revealing = false; this.revealGroup = null;
         let f = 0; const fade = (dt2) => { f += dt2; chest.group.position.y -= dt2 * 0.8; glow.intensity = Math.max(0, glow.intensity - dt2 * 4); if (f > 1.6) { g.scene.remove(chest.group); glow.intensity = 0; return true; } return false; };
         this.fades = this.fades || []; this.fades.push(fade);
       }
@@ -225,6 +225,13 @@ export class Treasure {
   // sword can pop open small crates later (hook)
   swordHit() {}
 
+  // stop a dig or a chest reveal that is still playing (loading a save / new game must not finish it into the new state)
+  cancel() {
+    const g = this.game;
+    if (this.revealing) { g.locks = Math.max(0, g.locks - 1); this.revealing = false; }
+    if (this.revealGroup) { g.scene.remove(this.revealGroup); this.revealGroup = null; }
+    this.anim = null; this.digProgress = null; this._burst = this._given = false; if (this.glow) this.glow.intensity = 0;
+  }
   // sunken chests are drawn only near the camera (they used to be drawn from a kilometre away through the sea)
   cullSunken() {
     const g = this.game; const c = g.camera.position;

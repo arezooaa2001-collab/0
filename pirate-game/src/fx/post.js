@@ -161,7 +161,7 @@ export class Renderer {
       if (fps < T * 0.45 && atFloor) this.slowT += 1.5; else this.slowT = Math.max(0, this.slowT - 3);
       const i = QUALITY_ORDER.indexOf(this.qualityKey);
       if (this.slowT >= 9 && this.autoDowns < 3 && i > 0) {
-        this.slowT = 0; this.autoDowns++; this.dynScale = Math.min(1, this.dynScale + 0.15); this.pending = null;
+        this.slowT = 0; this.autoDowns++; this.dynScale = Math.round(Math.min(1, this.dynScale + 0.15) * 20) / 20; this.pending = null;
         this.applyQuality(QUALITY_ORDER[i - 1], false, true); ft.length = 0;
       }
     }

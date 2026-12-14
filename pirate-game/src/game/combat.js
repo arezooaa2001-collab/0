@@ -25,6 +25,8 @@ export class Combat {
     this.ballGeo = geo; this.pool = [];
   }
   reset() { for (const e of [...this.enemies]) this.removeEnemy(e); for (const l of [...this.loots]) this.removeLoot(l); for (const p of [...this.pirates]) this.removePirate(p); this.spawnT = 90; }
+  // new game / load: nothing of the old battle may survive (a half-played shipwreck left sinking=true for good)
+  cancel() { for (let i = this.balls.length - 1; i >= 0; i--) this.killBall(i); this.reset(); this.sinking = false; this.battleT = 0; }
   inBattle() { return this.battleT > 0; }
   boss() { return this.bossShip && !this.bossShip.ship.dead ? this.bossShip : this.bossOther; }
   bossInfo() { const b = this.boss(); if (!b) return null; const s = b.ship || b; return { name: b.bossName, hp: Math.max(0, s.hp), max: s.maxHp }; }

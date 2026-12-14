@@ -17,8 +17,11 @@ export class Quests {
     const el = document.createElement('div'); el.className = 'game-timer hidden'; this.game.uiRoot.appendChild(el); this.timerEl = el;
   }
   reset() { this.clearRace(); this.timer = null; }
+  // a new game or a load makes every pending chapter-intro timer of the previous game stale
+  cancel() { this.gen = (this.gen || 0) + 1; this.bossSpawned = null; this.nightHint = false; } // the boss comes back when the player returns
+  later(ms, n) { const gen = this.gen || 0; setTimeout(() => { if ((this.gen || 0) === gen) this.chapterIntro(n); }, ms); }
   onStart(isNew) {
-    if (isNew) { this.S.story.chapter = 1; this.S.story.step = 0; setTimeout(() => this.chapterIntro(1), 600); }
+    if (isNew) { this.S.story.chapter = 1; this.S.story.step = 0; this.later(600, 1); }
     this.applyWorldFlags();
   }
   load() { this.clearRace(); this.timer = null; this.applyWorldFlags(); }
@@ -36,7 +39,7 @@ export class Quests {
     if (S.story.step >= c.steps.length) {
       g.ui.hud?.banner?.(`✅ فصل ${fa(c.id)} تمام شد!`, c.title); g.addXP(150); g.addGold(100 + c.id * 40);
       S.story.chapter++; S.story.step = 0; this.applyWorldFlags(); g.save('auto');
-      if (S.story.chapter <= CHAPTERS.length) setTimeout(() => this.chapterIntro(S.story.chapter), 3500);
+      if (S.story.chapter <= CHAPTERS.length) this.later(3500, S.story.chapter);
       else { S.story.flags.finished = true; g.sys.progress?.check?.(); }
     } else { const st = this.step(); g.ui.hud?.toast?.('🧭 ' + st.text, 'info'); this.onStepStart(st); }
     g.sys.progress?.check?.();
@@ -51,7 +54,8 @@ export class Quests {
     const g = this.game; const c = CHAPTERS[n - 1]; if (!c) return;
     const st = c.steps[0]; const tgt = this.targetOf(st);
     const d = g.ui.dialog;
-    if (g.mode === 'cutscene' || g.locks) { setTimeout(() => this.chapterIntro(n), 1500); return; }
+    if (g.mode === 'title' || g.mode === 'loading' || n !== this.S.story.chapter) return;
+    if (g.mode === 'cutscene' || g.locks || g.ui.menus?.isOpen?.() || g.ui.dialog?.isOpen) { this.later(1500, n); return; }
     // cinematic: rise above the player, then look toward the first objective
     const p = (g.mode === 'ship' ? g.ship.pos : g.player.pos).clone();
     const look = tgt ? new THREE.Vector3(tgt.x, 6, tgt.z) : p.clone().add(new THREE.Vector3(0, 2, 40));
