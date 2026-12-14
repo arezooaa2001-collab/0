@@ -303,5 +303,9 @@ export class InteriorManager {
     inter.musician?.update(dt, 0);
     void lines;
   }
-  reset() { for (const k of Object.keys(this.cache)) delete this.cache[k]; }
+  // A cached interior carries puzzle state in its scene (open doors, turned statues, museum pedestals, open chests)
+  // and the sync on entry only ever opens things. A load or a new game therefore rebuilds interiors from the save,
+  // or the previous game's progress shows through. Geometry is freed (three re-uploads any that is shared).
+  reset() { for (const k of Object.keys(this.cache)) { const inter = this.cache[k]; if (inter !== this.game.interior) inter.scene.traverse((o) => o.geometry?.dispose?.()); delete this.cache[k]; } }
+  load() { this.reset(); }
 }

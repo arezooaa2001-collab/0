@@ -123,3 +123,10 @@ Each entry says what went wrong for the player and what changed.
 34. **Chapter 2 ("the three-piece map"): after closing and reopening the game, the map-piece dig spot on Turtle
     Island was gone.** The compass then sent the player after a random floating bottle somewhere at sea. The spot is
     now restored after loading. In a new game, the old game's spot (and its ✕ on the map) no longer carries over.
+
+## Interiors
+
+35. **Loading an older save kept the interiors' progress from the current session.** The temple door stayed open
+    without solving its puzzle, the statues stayed turned, and the museum kept showing pieces the loaded save had
+    never donated. The museum display was also rechecked every frame because its count never matched. Interiors
+    are now rebuilt from the save after a load or a new game, and the old ones' geometry is freed.
