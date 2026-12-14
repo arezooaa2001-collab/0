@@ -58,12 +58,16 @@ export function tintMat(key = 'tint', rough = 0.6) {
 
 // Instanced creature material: tint like tintMat + a tiny per-vertex rig driven by the instanced attribute iAnim
 // (x walk phase, y leg amplitude, z neck pitch). aSwing part codes: +-1 legs (pitch about the hip, opposite phases),
-// 2 tail (idle yaw wag), 3 neck + head (pitch by iAnim.z), 4 wings (flap about the body axis), 0 rigid.
+// 2 tail (idle yaw wag), 3 neck + head (pitch by iAnim.z), 4 wings (flap about the body axis), 0 rigid,
+// >= 5 sway (kelp, reeds, tulips: bends with height above the pivot, strength aSwing - 4).
 // Whole herds animate in one draw call per material, no skinning, no per-frame geometry work.
-export function creatureMat(key = 'creature', rough = 0.6, o = {}) {
+// glow: [day, night] emissive intensity (emissive = vertex colour, brightens at night via registerNight)
+export function creatureMat(key = 'creature', rough = 0.6, o = {}, glow = null) {
   return mat('pb:creature:' + key + rough, () => {
-    const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: rough, metalness: 0, ...o });
+    const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: rough, metalness: 0, ...o, ...(glow ? { emissive: 0xffffff, emissiveIntensity: glow[0] } : {}) });
+    if (glow) { m.userData.dayIntensity = glow[0]; m.userData.nightIntensity = glow[1]; }
     m.onBeforeCompile = (sh) => {
+      if (glow) sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance *= vColor.rgb;');
       sh.uniforms.uT = shaderTime;
       sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>
 attribute float aTint; attribute float aSwing; attribute vec3 aPivot; attribute vec3 iAnim; uniform float uT;
@@ -75,10 +79,10 @@ mat3 pbRig() {
   if (s > 3.5 && s < 4.5) { a = sin(ph) * 0.75 * iAnim.y * sign(position.x - aPivot.x); float c = cos(a), n = sin(a); return mat3(c, n, 0.0, -n, c, 0.0, 0.0, 0.0, 1.0); }
   return mat3(1.0);
 }`).replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n  mat3 pbR = pbRig(); objectNormal = pbR * objectNormal;')
-        .replace('#include <begin_vertex>', '#include <begin_vertex>\n  transformed = aPivot + pbR * (transformed - aPivot);')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\n  transformed = aPivot + pbR * (transformed - aPivot);\n  if (aSwing > 4.5) { float h = max(transformed.y - aPivot.y, 0.0); float w = sin(uT * 1.4 + float(gl_InstanceID) * 2.1 + h * 0.5) * 0.08 * h * (aSwing - 4.0); transformed.x += w; transformed.z += w * 0.6; }')
         .replace('#include <color_vertex>', THREE.ShaderChunk.color_vertex.replace('vColor.rgb *= instanceColor.rgb;', 'vColor.rgb *= mix(vec3(1.0), instanceColor.rgb, aTint);'));
     };
-    m.customProgramCacheKey = () => 'pbcreature';
+    m.customProgramCacheKey = () => 'pbcreature' + (glow ? 'g' : '');
     return m;
   });
 }

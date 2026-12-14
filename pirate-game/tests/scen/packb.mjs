@@ -4,7 +4,7 @@
 export default async ({ ev, shot, sim }) => {
   await ev(() => { const g = __game; g.actions.newGame({ name: 'آرش', parrotName: 'پیکو' }); });
   await sim(1.0);
-  await ev(() => { const g = __game; g.ui.dialog?.cutscene?.(false); g.cameraCtl.cinematic = null; if (g.mode === 'cutscene') g.mode = 'foot'; g.sys.progress?.skipTutorial?.(); g.ui.dialog?.close?.(); g.sky.hour = 10.5; if (g.sys.progress) g.sys.progress.dailyAvailable = () => false;
+  await ev(() => { const g = __game; g.ui.dialog?.cutscene?.(false); g.cameraCtl.cinematic = null; if (g.mode === 'cutscene') g.mode = 'foot'; g.sys.progress?.skipTutorial?.(); g.ui.dialog?.close?.(); g.sky.hour = 10.5; if (g.sys.progress) g.sys.progress.dailyAvailable = () => false; { const M = g.ui.menus; const o = M.open.bind(M); M.open = (k, ...a) => (k === 'daily' ? null : o(k, ...a)); }
     const R = g.renderer; const info = R.renderer.info; info.autoReset = false; const r = R.render.bind(R); window.__calls = 0;
     R.render = (dt) => { info.reset(); r(dt); window.__calls = info.render.calls; window.__tris = info.render.triangles; };
     const df = g.world.decorFn; window.__decor = {}; g.world.decorFn = (isl) => { const s = performance.now(); df(isl); window.__decor[isl.id] = Math.round(performance.now() - s); };
@@ -20,6 +20,11 @@ export default async ({ ev, shot, sim }) => {
       ['dn-sea', null, 420, 110, 0, 10, 10.5], ['dn-meadow', 'meadow', 52, 16, 0.2, 4, 10], ['dn-close', 'meadow', 22, 5, -0.6, 3, 15.5], ['dn-nest', 'nest', 11, 4.5, 0.5, 0.5, 11],
       ['dn-dig', 'dig', 22, 9, 0.9, 0, 12], ['dn-volcano', 'volcano', 160, 30, 0.6, -10, 13], ['dn-night', 'meadow', 48, 14, 0.2, 3, 22.5],
     ],
+    sunken: [
+      ['sk-sea', null, 330, 70, 0, -4, 10.5], ['sk-ship', 'plaza', 70, 9, 0.0, -3, 11], ['sk-top', 'plaza', 14, 22, 0.4, 0, 12], ['sk-islet', 'pier', 30, 9, 1.2, 2, 15],
+      ['sk-under', 'plaza', 15, 2.3, 0.3, 1.6, 11, 'under'], ['sk-under-temple', 'temple', 17, 3.2, 0, 3, 12, 'under'], ['sk-under-amph', 'amph', 18, 4.5, 0.2, 0, 12, 'under'],
+      ['sk-night', 'plaza', 15, 2.3, 0.3, 1.6, 22, 'under'], ['sk-night-sea', null, 260, 50, 0.3, -4, 21.5],
+    ],
   };
   const regs = (process.env.REG || 'candy').split(','); const only = process.env.VIEWS ? process.env.VIEWS.split(',') : null;
   for (const id of regs) {
@@ -30,12 +35,12 @@ export default async ({ ev, shot, sim }) => {
         W.decorateNear(isl.x, isl.z, 10);
         const lm = key ? isl.landmarks?.[key] : null; if (key && !lm) return { err: 'no landmark ' + key, keys: Object.keys(isl.landmarks || {}) };
         const tx = lm ? lm.x : isl.x, tz = lm ? lm.z : isl.z; const ty = lm ? (lm.y ?? g.terrain.heightAt(tx, tz)) : 0;
-        const yaw = Math.atan2(-isl.x, 420 - isl.z) + side;
+        const yaw = (lm && lm.yaw != null ? lm.yaw : Math.atan2(-isl.x, 420 - isl.z)) + side;
         const cx = tx + Math.sin(yaw) * dist, cz = tz + Math.cos(yaw) * dist;
         const cy = extra === 'under' ? ty + h : Math.max(g.terrain.heightAt(cx, cz) + 2, ty + h);
         g.sky.hour = hour;
         const Vc = g.camera.position.constructor;
-        g.player.setPos(tx + Math.sin(yaw) * Math.min(8, dist * 0.3), 0, tz + Math.cos(yaw) * Math.min(8, dist * 0.3), yaw + Math.PI);
+        const pd = extra === 'under' ? dist + 4 : Math.min(8, dist * 0.3); g.player.setPos(tx + Math.sin(yaw) * pd, 0, tz + Math.cos(yaw) * pd, yaw + Math.PI);
         g.player.pos.y = Math.max(0, g.terrain.heightAt(g.player.pos.x, g.player.pos.z));
         g.debugCam = { pos: new Vc(cx, cy, cz), look: new Vc(tx, ty + lookH, tz) };
         g.ui.hud.setVisible(false); g.touch.btnWrap.style.visibility = 'hidden'; if (g.touch.joyEl) g.touch.joyEl.style.visibility = 'hidden'; g.ui.menus?.close?.();
