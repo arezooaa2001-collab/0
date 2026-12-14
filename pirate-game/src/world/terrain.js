@@ -310,17 +310,18 @@ function distToSeg(x, z, p) {
 
 let _tm = null, _tml = null;
 // uCaus: shallow-water caustics strength (set per frame from quality fx >= 2 and the sun; 0 = skipped by a uniform branch)
-export const terrainFx = { uCaus: { value: 0 } };
+// uDetail: rock strata on steep slopes + broad tint patches in grass (1 on medium and up, set per frame)
+export const terrainFx = { uCaus: { value: 0 }, uDetail: { value: 0 } };
 export function terrainMaterial() {
   if (_tm) return _tm;
   _tm = new THREE.MeshStandardMaterial({ vertexColors: true, map: groundDetail(), roughness: 0.93, metalness: 0 });
   // wet sand: a darker, glossier band above the waterline that follows the ocean's swash; caustics on the shallow sea floor
   _tm.onBeforeCompile = (sh) => {
-    sh.uniforms.uTime = shaderTime; sh.uniforms.uCaus = terrainFx.uCaus;
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vTW;')
-      .replace('#include <project_vertex>', '#include <project_vertex>\n  vTW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+    sh.uniforms.uTime = shaderTime; sh.uniforms.uCaus = terrainFx.uCaus; sh.uniforms.uDetail = terrainFx.uDetail;
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vTW; varying float vNY;')
+      .replace('#include <project_vertex>', '#include <project_vertex>\n  vTW = (modelMatrix * vec4(transformed, 1.0)).xyz; vNY = normalize(mat3(modelMatrix) * objectNormal).y;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
-      uniform float uTime, uCaus; varying vec3 vTW;
+      uniform float uTime, uCaus, uDetail; varying vec3 vTW; varying float vNY;
       float causticF(vec2 p, float t){
         vec2 q = p + vec2(sin(p.y * 1.3 + t), sin(p.x * 1.1 - t * 0.8)) * 0.6;
         float a = sin(q.x * 2.1 + t * 0.7) + sin(q.y * 2.3 - t * 0.6);
@@ -329,10 +330,25 @@ export function terrainMaterial() {
         return pow(clamp(1.0 - abs(a + b) * 0.45, 0.0, 1.0), 4.0);
       }`)
       .replace('#include <color_fragment>', `#include <color_fragment>
-      float wl = 0.22 + 0.32 * (sin(uTime * 0.75 + (vTW.x + vTW.z) * 0.04) * 0.5 + 0.5);
-      float wet = (1.0 - smoothstep(wl, wl + 0.55, vTW.y)) * smoothstep(-1.2, -0.3, vTW.y);
-      diffuseColor.rgb *= 1.0 - wet * 0.3;`)
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n      roughnessFactor = mix(roughnessFactor, 0.38, wet * 0.75);')
+      if (uDetail > 0.5) {
+        float steep = 1.0 - smoothstep(0.5, 0.8, vNY);
+        if (steep > 0.01) { // layered rock: wavy strata with warm/cool bands
+          float sy = vTW.y * 1.15 + sin(vTW.x * 0.19 + vTW.z * 0.23) * 0.8 + sin((vTW.x - vTW.z) * 0.045) * 2.2;
+          float b1 = sin(sy) * 0.5 + 0.5, b2 = sin(sy * 2.9 + 1.7) * 0.5 + 0.5;
+          diffuseColor.rgb *= mix(vec3(1.0), mix(vec3(1.1, 1.02, 0.9), vec3(0.86, 0.9, 0.98), b1) * (0.88 + 0.2 * b2), steep);
+        }
+        float gk = clamp((diffuseColor.g - max(diffuseColor.r, diffuseColor.b)) * 5.0, 0.0, 1.0) * smoothstep(0.6, 0.85, vNY);
+        if (gk > 0.01) { // sunny and shady patches in the grass
+          float mv = sin(vTW.x * 0.11 + sin(vTW.z * 0.13) * 1.6) * sin(vTW.z * 0.09 + sin(vTW.x * 0.12) * 1.4);
+          diffuseColor.rgb *= mix(vec3(1.0), mv > 0.0 ? vec3(1.12, 1.07, 0.8) : vec3(0.86, 0.95, 1.02), abs(mv) * gk * 0.55);
+        }
+      }
+      float wl = 0.1 + 0.3 * (sin(uTime * 0.75 + (vTW.x + vTW.z) * 0.04) * 0.5 + 0.5);
+      float wet = (1.0 - smoothstep(wl, wl + 0.3, vTW.y)) * smoothstep(-1.2, -0.3, vTW.y);
+      float wsat = max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b)) - min(diffuseColor.r, min(diffuseColor.g, diffuseColor.b));
+      wet *= 0.35 + 0.65 * smoothstep(0.05, 0.3, wsat); // wet sand turns deeper and warmer; snow barely changes
+      diffuseColor.rgb *= mix(vec3(1.0), diffuseColor.rgb * 0.5 + 0.42, wet);`)
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n      roughnessFactor = mix(roughnessFactor, 0.45, wet * 0.75);')
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
       if (uCaus > 0.001 && vTW.y < 0.1) {
         float dz = -vTW.y; float ck = smoothstep(0.05, 0.7, dz) * (1.0 - smoothstep(2.5, 8.0, dz));

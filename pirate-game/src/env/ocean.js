@@ -113,7 +113,7 @@ void main(){
   float foam = clamp(shore * (0.3 + smoothstep(0.3, 0.75, ft) * 0.7) + bands * ft * 0.7 + crest * ft2 * ft, 0.0, 1.0);
   vec3 foamCol = vec3(0.95, 0.98, 1.0) * (uAmbient * 0.85 + uSunColor * uSunInt * 0.45 + vec3(0.04));
   col = mix(col, foamCol, foam * 0.92);
-  float alpha = mix(0.5, 0.97, smoothstep(0.0, 4.5, depth));
+  float alpha = mix(0.42, 0.97, smoothstep(0.0, 6.0, depth));
   alpha = max(alpha, foam * 0.95);
   alpha = mix(alpha, 1.0, fres * 0.6);
   if (!front) {

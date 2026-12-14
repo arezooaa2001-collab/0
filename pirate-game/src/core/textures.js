@@ -552,6 +552,29 @@ export function stoneBlocksTexture(base = 0x9a948a, seed = 3) {
     return toTex(canvas);
   });
 }
+// Round cobbled square (rings of stones in mortar; the stones thin out at the rim). Alpha = 0 outside the stones: use with alphaTest.
+export function cobbleDisc(radius = 12, seed = 9) {
+  return cached(`cobbleDisc:${radius}:${seed}`, () => {
+    const S = 1024; const { canvas, ctx } = makeCanvas(S); const r = rng(seed); const px = S / 2 / radius;
+    const tones = [0xe6d6b4, 0xdccaa4, 0xeadcc0, 0xd6cab4, 0xe2cca2, 0xd8d0c0];
+    for (let R = 2.6; R < radius - 0.2; R += 0.29) {
+      const n = Math.floor((Math.PI * 2 * R) / 0.36); const a0 = r() * 6.28; const drop = Math.max(0, (R - (radius - 3.2)) / 3.2);
+      for (let i = 0; i < n; i++) {
+        if (r() < drop * drop * 0.95 + 0.015) continue;
+        const a = a0 + ((i + (r() - 0.5) * 0.15) / n) * Math.PI * 2; const rr = R + (r() - 0.5) * 0.06;
+        const w = ((Math.PI * 2 * R) / n - 0.05) * px, h = (0.24 + r() * 0.03) * px;
+        ctx.save(); ctx.translate(S / 2 + Math.cos(a) * rr * px, S / 2 + Math.sin(a) * rr * px); ctx.rotate(a + Math.PI / 2);
+        ctx.fillStyle = rgbStr(0xb4a07c, 0.95 + r() * 0.1); ctx.beginPath(); ctx.roundRect(-w / 2 - 1.8, -h / 2 - 1.8, w + 3.6, h + 3.6, 5); ctx.fill();
+        const t = tones[(r() * tones.length) | 0]; const k = 0.93 + r() * 0.12;
+        ctx.fillStyle = rgbStr(t, k * 0.9); ctx.beginPath(); ctx.roundRect(-w / 2, -h / 2, w, h, 4); ctx.fill();
+        ctx.fillStyle = rgbStr(t, k); ctx.beginPath(); ctx.roundRect(-w / 2 + 1, -h / 2 + 1, w - 3, h - 3.5, 4); ctx.fill();
+        if (r() < 0.06) { ctx.fillStyle = 'rgba(90,140,60,0.45)'; ctx.beginPath(); ctx.arc((r() - 0.5) * w, h / 2, 2 + r() * 3, 0, 7); ctx.fill(); }
+        ctx.restore();
+      }
+    }
+    return toTex(canvas, { repeat: false });
+  });
+}
 // Wooden sign with Persian text
 export function signTexture(text, { bg = 0x6b4226, fg = '#ffe9b0', w = 512, h = 160, icon = '' } = {}) {
   const key = `sign:${text}:${bg}:${fg}:${icon}`;

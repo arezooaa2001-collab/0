@@ -21,7 +21,10 @@ export function charSkinMaterial() {
     sh.uniforms.uRim = charRim;
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uRim;')
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-      { float rimK = 1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0); totalEmissiveRadiance += (diffuseColor.rgb * 0.6 + vec3(0.25, 0.28, 0.32)) * (rimK * rimK * rimK) * uRim; }`);
+      { float rimK = (1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0)) * (1.0 - 0.8 * abs(dot(normal, normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz)))); totalEmissiveRadiance += (diffuseColor.rgb * 0.6 + vec3(0.25, 0.28, 0.32)) * (rimK * rimK * rimK) * uRim; }`)
+      // dark felt and leather (hats, boots, belts) stay matte: no lamp glare on wide hat brims at grazing angles
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n      float feltK = smoothstep(0.03, 0.2, dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)));\n      roughnessFactor = mix(0.95, roughnessFactor, feltK);')
+      .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n      material.specularF90 = mix(0.12, 1.0, feltK);');
   };
   m.customProgramCacheKey = () => 'charSkinRim';
   m.name = 'character';
@@ -194,7 +197,7 @@ export class Character {
       // three-cornered brim: a flared triangular band (one corner points forward), lined inside, with a gold edge
       hd.add(CYL(headR * 1.62, headR * 1.02, headR * 0.42, 3, true), hcol, { p: [0, top + headR * 0.1, 0], ...H, shade: (x, y) => 0.82 + clamp((y - top) / headR + 0.1, 0, 0.4) * 0.6 });
       hd.add(flipGeo(CYL(headR * 1.58, headR * 0.99, headR * 0.4, 3, true)), shade(hcol, 0.75), { p: [0, top + headR * 0.1, 0], ...H });
-      hd.add(new THREE.TorusGeometry(headR * 1.62, 0.022, 4, 3), 0xf5c542, { p: [0, top + headR * 0.31, 0], r: [Math.PI / 2, 0, Math.PI / 2], ...H });
+      hd.add(new THREE.TorusGeometry(headR * 1.62, 0.014, 4, 3), 0xe0b040, { p: [0, top + headR * 0.31, 0], r: [Math.PI / 2, 0, Math.PI / 2], ...H });
       if (hat === 'captain') { hd.add(SPH(headR * 0.14, 8, 6), 0xffffff, { p: [0, top + headR * 0.25, headR * 0.98], ...H }); hd.add(new THREE.ConeGeometry(headR * 0.12, headR * 0.7, 5), 0xd1442f, { p: [headR * 0.5, top + headR * 0.6, -headR * 0.3], r: [-0.6, 0, -0.5], ...H }); }
       else hd.add(SPH(headR * 0.14, 8, 6), 0xffffff, { p: [0, top + headR * 0.2, headR * 0.98], ...H });
     } else if (hat === 'bandana') {
