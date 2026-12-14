@@ -289,7 +289,7 @@ function buildLevel(L, forMenu, floor, carry, over) {
   G.camYaw = World.spawnYaw; G.camPitch = -0.1; G.camDist = 3;
   if (L === 1 && G.floor === 0) { hero.hasGun = false; World.buildCrate(World.group, gunMesh); }
   else { hero.hasGun = true; World.crate = null; mountGun(); }
-  Herd.spawn(cfg, scene); spawnPickups(cfg); G.key = false; spawnChests(cfg);
+  Herd.spawn(cfg, scene); spawnHorde(cfg, forMenu); spawnPickups(cfg); G.key = false; spawnChests(cfg);
   if (!special && cfg.floor === goldenFloor(L, cfg.floors)) Herd.addGolden(cfg);
   if (cfg.arena || cfg.timed) World.exit.grp.visible = false;
   if (cfg.story) { World.exit.lock.visible = true; if (!cfg.boss) placeStoryKey(cfg); }
@@ -341,7 +341,7 @@ function buildLevel(L, forMenu, floor, carry, over) {
         G.arrive = { t: 0, walk: true }; G.holeOK = true; A.box.heroOff = true; G.introT = 2.6; G.cine = null; G.cineW = 0; setFade(1);
       } else { G.arrive = { t: 0 }; hero.pos.copy(World.arrival.from); }
       save.ckpt = { L, f: G.floor, c: G.floorStart }; store();
-    } else banner('مرحله ' + fa(L), cfg.name + (G.floors > 1 ? ' • ' + fa(G.floors) + ' طبقه' : '') + (cfg.boss ? ' • مرحلهٔ رئیس' : ''));
+    } else banner('مرحله ' + fa(L), cfg.name + (G.floors > 1 ? ' • ' + fa(G.floors) + ' طبقه' : '') + (cfg.boss ? ' • مرحلهٔ رئیس' : '') + (cfg.horde ? ' • انبوه ×' + fa(cfg.horde) + (cfg.strong ? ' و خیلی قوی!' : '!') : cfg.rest ? ' • مرحلهٔ استراحت' : ''));
   }
 }
 function mountGun() { hero.gunMount.add(gunMesh); gunMesh.position.set(0, 0, 0); gunMesh.quaternion.identity(); hero.hasGun = true; buildSkills(); }
@@ -704,6 +704,7 @@ function spawnBolt(w, from, d, dmg, pw, dist, drone) {
 function beamShot(w, m, aim, dmg, pw) {
   const col = pw ? '#ffc04a' : w.glow; tracers.ray(m, aim.point, col);
   if (aim.target && aim.target.hp > 0) { _bd.copy(aim.point).sub(m).normalize(); hitCreature(aim.target, aim.point.clone(), { dmg, col: w.col, knock: w.knock, wid: w.id, quiet: true }); }
+  else if (Swarm.n) { const h = Swarm.ray(aim.o, aim.dir, Math.min(aim.tHit, 40), 1)[0]; if (h) { _bd.copy(aim.dir); hitMini(h.k, aim.o.clone().addScaledVector(aim.dir, h.t), { dmg, col: w.col, knock: w.knock, wid: w.id, quiet: true }); } }
   if (Math.random() < 0.5) sparkles.emit(aim.point.x, aim.point.y, aim.point.z, (Math.random() - 0.5) * 2, 1 + Math.random(), (Math.random() - 0.5) * 2, w.col, 0.18, 0.25, -3);
 }
 // the scoped rifle: an instant shot that passes through several creatures in a row
@@ -718,12 +719,18 @@ function snipe(w, m, aim, dmg, pw) {
   hits.sort((a, b) => a.t - b.t);
   let d = dmg * (scoped ? 1.25 : 1), n = 0, end = aim.tHit;
   for (const h of hits) { if (n >= w.pierce) break; const p = o.clone().addScaledVector(dir, h.t); _bd.copy(dir); hitCreature(h.c, p, { dmg: d, col: w.col, knock: w.knock, wid: w.id, crit: scoped ? 0.25 : 0 }); d *= 0.8; n++; if (n >= w.pierce) end = h.t; }
+  if (Swarm.n && n < w.pierce) { const mh = Swarm.ray(o, dir, aim.tHit, w.pierce - n); _bd.copy(dir); Swarm.hitMany(mh.map(h => ({ k: h.k, kx: dir.x, kz: dir.z, t: h.t })), () => d, swarmEnv); for (const h of mh) sparkles.burst(o.clone().addScaledVector(dir, h.t), w.col, 6, 3, 0.14, 0.25); }
   const endP = hits.length && aim.assisted && !hits[0].t ? aim.point : o.clone().addScaledVector(dir, end);
   tracers.line(m, endP, pw ? '#ffc04a' : w.glow, 0.05, 0.35); sparkles.burst(endP, w.col, 10, 3, 0.18, 0.3);
 }
 // chain lightning: an instant bolt to the creature you aim at, then on to its nearest neighbours
 function chainZap(w, m, aim, dmg, pw) {
   const col = pw ? '#ffc04a' : w.glow; let tgt = aim.target && aim.target.hp > 0 && aim.point.distanceTo(m) < 40 ? aim.target : null;
+  if (!tgt && Swarm.n) { const h = Swarm.ray(aim.o, aim.dir, Math.min(aim.tHit, 40), 1)[0]; if (h) { // lightning hops through the horde
+      let k = h.k, from = m.clone(), d = dmg, list = []; const seen = new Set();
+      for (let n = 0; n <= w.chain + 3 && k >= 0; n++) { const to = new V3(Swarm.x[k], Swarm.r[k], Swarm.z[k]); zaps.bolt(from, to, col); list.push({ k, d }); seen.add(k); from = to; d *= 0.85;
+        let nb = -1, bd = w.chainR; Swarm.near(to.x, to.z, w.chainR, (q, dd) => { if (!seen.has(q) && dd < bd) { bd = dd; nb = q; } }); k = nb; }
+      Swarm.hitMany(list, x => x.d, swarmEnv); return; } }
   if (!tgt) { zaps.bolt(m, aim.point, col); sparkles.burst(aim.point, w.col, 10, 3, 0.18, 0.3); return; }
   const hit = new Set(); let from = m, d = dmg, n = w.chain + (G.triple > 0 ? 2 : 0);
   while (tgt) {
@@ -749,6 +756,7 @@ function updateDisc(b, dt) {
     const t = clamp(_q.copy(_ctr).sub(_from).dot(_bd), 0, step); _q.copy(_from).addScaledVector(_bd, t);
     if (_q.distanceToSquared(_ctr) < rad * rad) { b.hits.add(c); hitCreature(c, _q.clone(), b); }
   }
+  if (Swarm.n) { const sh = Swarm.segHit(_from, _bd, step, 0.2); if (sh && Swarm.hurt[sh.k] <= 0) hitMini(sh.k, _from.clone().addScaledVector(_bd, sh.t), b); }
   if (!b.ret) for (let t = 0; t <= step; t += 0.2) { _q.copy(_from).addScaledVector(_bd, t); if (World.wallAt(_q.x, _q.z)) { b.ret = true; b.hits.clear(); sparkles.burst(_q, b.col, 8, 3, 0.16, 0.3); Sound.catchDisc(); _to.copy(_from); break; } }
   b.m.position.copy(_to); b.m.rotateY(dt * 26);
   if (Math.random() < 0.7) sparkles.emit(_to.x, _to.y, _to.z, 0, 0.2, 0, b.col, 0.16, 0.25, 0);
@@ -768,7 +776,8 @@ function updateBolts(dt) {
       const t = clamp(_q.copy(_ctr).sub(_from).dot(_bd), 0, step); _q.copy(_from).addScaledVector(_bd, t);
       if (_q.distanceToSquared(_ctr) < rad * rad) { hit = c; hp = _q.clone(); break; }
     }
-    let wall = null; if (!hit) for (let t = 0; t <= step; t += 0.25) { _q.copy(_from).addScaledVector(_bd, t); if (_q.y < 0 || (!G.cfg.theme.sky && _q.y > WALL_H) || World.wallAt(_q.x, _q.z)) { wall = _q.clone(); break; } }
+    let mini = null; if (!hit && Swarm.n) { mini = Swarm.segHit(_from, _bd, step, b.splash ? 0.12 : 0.04); if (mini) hp = _from.clone().addScaledVector(_bd, mini.t); }
+    let wall = null; if (!hit && !mini) for (let t = 0; t <= step; t += 0.25) { _q.copy(_from).addScaledVector(_bd, t); if (_q.y < 0 || (!G.cfg.theme.sky && _q.y > WALL_H) || World.wallAt(_q.x, _q.z)) { wall = _q.clone(); break; } }
     if (!hit && wall && b.lob && b.bounces > 0 && b.life > 0) { // the confetti grenade hops off floors and walls before it pops
       b.bounces--; if (wall.y < 0.05) { b.vel.y = Math.abs(b.vel.y) * 0.45; b.vel.x *= 0.72; b.vel.z *= 0.72; b.m.position.set(wall.x, 0.08, wall.z); }
       else { const wx = World.wallAt(wall.x, _from.z), wz = World.wallAt(_from.x, wall.z); if (wx || !wz) b.vel.x *= -0.6; if (wz) b.vel.z *= -0.6; b.m.position.copy(_from); }
@@ -776,13 +785,41 @@ function updateBolts(dt) {
     }
     if (b.lob) b.m.rotation.x += dt * 9;
     if (hit) { if (b.splash) explode(hp, b); else hitCreature(hit, hp, b); }
+    else if (mini) { if (b.splash) explode(hp, b); else hitMini(mini.k, hp, b); }
     else if (wall) { if (b.splash) explode(wall.addScaledVector(_bd, -0.3), b); else sparkles.burst(wall, b.col, 6, 2.5, 0.16, 0.3); }
     else if (b.life <= 0 && b.splash) explode(_from.clone(), b);
-    if (hit || wall || b.life <= 0) scene.remove(b.m);
+    if (hit || mini || wall || b.life <= 0) scene.remove(b.m);
     else { b.m.position.copy(_to); if (b.grav && !b.lob) b.m.lookAt(_to.clone().add(_bd)); bolts[k++] = b; }
   }
   bolts.length = k;
 }
+// ------------------------------------------------------------------ v7 the horde (×40 / ×200 levels) and quiet rest levels
+const aliveAll = () => Herd.alive() + Swarm.n;
+function spawnHorde(cfg, forMenu) {
+  const cap = save.quality === 'high' ? 2600 : 1300, n = !forMenu && cfg.horde ? Math.min(cap, Math.round(cfg.count * (cfg.horde - 1))) : 0;
+  if (n > 0) Swarm.spawn(scene, cfg, n, World.spawnDist); else Swarm.clear();
+}
+function hitMini(k, p, b) {
+  const crit = Math.random() < 0.1 + 0.05 * up('crit'), dmg = b.dmg * (crit ? 2 : 1);
+  if (G.popFx < 10 && (!b.quiet || Math.random() < 0.3)) sparkles.burst(p, crit ? '#ffe36b' : b.col, crit ? 10 : 5, 3, 0.16, 0.3);
+  G.lastW = b.drone ? 'drone' : b.wid || 'blaster'; if (b.wet || b.chill) Swarm.sp[k] *= 0.85;
+  Swarm.hit(k, dmg, _bd.x * (b.knock || 1), _bd.z * (b.knock || 1), swarmEnv);
+  if (!b.quiet || Math.random() < 0.2) { if (G.clinkT <= 0) { Sound.hit(); G.clinkT = 0.04; } } flashCross();
+}
+const swarmEnv = { flow: null, player: hero.pos, alive: false, frozen: 0,
+  bump(x, z, dmg) { ctx.hurt(dmg, new V3(x, 0.4, z)); },
+  popped(x, r, z, col) {
+    const at = new V3(x, r, z), c = '#' + col.toString(16).padStart(6, '0');
+    if (G.popFx++ < 14) { sparkles.burst(at, c, 8, 3.5, 0.2, 0.45); if (G.popFx < 4) puffs.puff(at, c, 0.5); }
+    if (G.clinkT <= 0) { Sound.pop(); G.clinkT = 0.05; }
+    G.combo = G.comboT > 0 ? G.combo + 1 : 1; G.comboT = 3.2; G.kills++; G.score += Math.round((4 + G.L / 12) * (G.cfg.strong ? 2 : 1) * (1 + Math.min(1, (G.combo - 1) * 0.05)));
+    if (Math.random() < 0.22) coins.burst(at, 1, 0.8);
+    if (Math.random() < 0.006) addPickup(Math.random() < 0.6 ? 'heart' : randomPower(), new V3(x, 0, z));
+    addSuper(1.2); G.ms.wk[G.lastW] = (G.ms.wk[G.lastW] | 0) + 1; G.ms.combo = Math.max(G.ms.combo, G.combo); stat('kills');
+    if ((G.kills & 15) === 0) { addXP(2); checkMissions(); }
+    if (aliveAll() === 0 && G.mode === 'level') openExit();
+  }
+};
 function flashCross() { $('cross').classList.add('hit'); setTimeout(() => $('cross').classList.remove('hit'), 120); }
 function hitCreature(c, p, b) {
   const crit = !b.drone && Math.random() < 0.1 + 0.05 * up('crit') + (b.crit || 0), dmg = b.dmg * (crit ? 2 : 1);
@@ -810,6 +847,7 @@ function explode(p, b) {
     const maxHp = c.maxHp, done = Herd.damage(c, dmg, ctx, push) || dmg; nums.add(ctr, fa(Math.round(done)), 'splash'); any = true;
     if (!b.meteor) addSuper(Math.min(6, 14 * done / maxHp));
   }
+  if (Swarm.n) { const r = Swarm.blast(p, R0, b.dmg, b.knock, swarmEnv); if (r.n) any = true; }
   if (any) flashCross();
   if (mini) { if (G.clinkT <= 0) { Sound.pop(); G.clinkT = 0.05; } return; }
   muzzle.position.copy(p); muzzle.intensity = 6; muzzle.color.set(b.col);
@@ -857,7 +895,7 @@ const ctx = {
     addXP(c.boss ? 60 : Math.max(2, Math.round(c.def.score / 4)));
     G.ms.combo = Math.max(G.ms.combo, G.combo); G.ms.wk[G.lastW] = (G.ms.wk[G.lastW] | 0) + 1;
     if (G.lastW !== 'super' && G.lastW !== 'meteor') addSuper(c.boss ? 35 : 8 + Math.min(6, G.combo)); statMax('combo', G.combo); stat('kills'); checkMissions();
-    if (Herd.alive() === 0) { if (G.mode === 'arena') waveCleared(); else if (G.mode === 'level') openExit(); else if (G.mode === 'story' && !G.skey && !G.storyAllT) { G.storyAllT = 1; toast('همهٔ موجودات را شکست دادی! حالا کلید مرحله را پیدا کن.', 3.5); } }
+    if (aliveAll() === 0) { if (G.mode === 'arena') waveCleared(); else if (G.mode === 'level') openExit(); else if (G.mode === 'story' && !G.skey && !G.storyAllT) { G.storyAllT = 1; toast('همهٔ موجودات را شکست دادی! حالا کلید مرحله را پیدا کن.', 3.5); } }
   },
   bossIntro(c) { shout(c.giant ? 'غول بزرگ!' : 'رئیس تاج‌دار!'); Sound.bossIntro(); G.shake = Math.max(G.shake, c.giant ? 0.5 : 0.3); buzz(120);
     toast(c.giant ? 'غول بزرگ قل می‌خورد، می‌پرد و حلقهٔ گلوله پرتاب می‌کند. وقتی به دیوار بخورد گیج می‌شود: آن وقت حسابی بزنش! موج زمین‌لرزه را با پرش رد کن.' : 'از لای حلقهٔ گلوله‌هایش رد شو و موج زمین‌لرزه‌اش را با پرش یا جاخالی رد کن!', 5); },
@@ -899,7 +937,7 @@ function nova() {
     const push = new V3(c.pos.x - p.x, 0, c.pos.z - p.z).normalize().multiplyScalar(5 * (1 - d / R0) + 1);
     const done = Herd.damage(c, dmg * (1 - 0.45 * d / R0) * (c.boss ? 0.6 : 1), ctx, push); nums.add(new V3(c.pos.x, c.y + c.h, c.pos.z), fa(Math.round(done)), 'crit');
   }
-  Herd.clearShots(p, R0);
+  Herd.clearShots(p, R0); if (Swarm.n) Swarm.blast(p, R0, dmg, 5, swarmEnv);
   addRing(p, R0, 0.7, '#ffe68a'); addRing(p, R0 * 0.65, 0.5, '#ffffff', 0.6); addRing(p, R0 * 0.85, 0.85, '#ffb04a', 1.4);
   sparkles.burst(p, '#ffe68a', 140, 13, 0.42, 1.1); sparkles.burst(p, '#ffffff', 50, 8, 0.3, 0.7);
   muzzle.position.copy(p); muzzle.intensity = 12; muzzle.color.set('#ffe68a'); G.flash = 0.7; G.slow = 0.55; G.shake = 0.5; Sound.nova();
@@ -914,6 +952,7 @@ function freezeAll() {
 function meteors() {
   const p = hero.pos, list = Herd.list.filter(c => c.hp > 0 && Math.hypot(c.pos.x - p.x, c.pos.z - p.z) < 26).sort((a, b) => Math.hypot(a.pos.x - p.x, a.pos.z - p.z) - Math.hypot(b.pos.x - p.x, b.pos.z - p.z)).slice(0, 12);
   const q = list.map(c => ({ c })); for (const c of list) if (c.boss) q.push({ c }, { c });
+  if (Swarm.n) for (let k = 0; q.length < 12 && k < 12; k++) { const i = Swarm.nearest(p.x + (Math.random() - 0.5) * 16, p.z + (Math.random() - 0.5) * 16, 14); if (i >= 0) q.push({ p: new V3(Swarm.x[i], 0, Swarm.z[i]) }); }
   for (let k = 0; q.length < 6 && k < 40; k++) { const a = Math.random() * 6.283, r = 2 + Math.random() * 5, x = p.x + Math.cos(a) * r, z = p.z + Math.sin(a) * r; if (!World.wallAt(x, z)) q.push({ p: new V3(x, 0, z) }); }
   q.forEach((m, i) => { m.t = 0.12 + i * 0.13; }); G.meteors = q; Sound.meteor(); G.flash = 0.25;
 }
@@ -957,6 +996,7 @@ function landStomp(h) {
   const p = new V3(hero.pos.x, 0.5, hero.pos.z), R0 = 2.6 + h * 0.4, dmg = 9 * G.cfg.gunMul * (1 + 0.12 * up('dmg')); G.lastW = 'shock';
   for (const c of Herd.list.slice()) { if (c.hp <= 0 || c.golden) continue; const d = Math.hypot(c.pos.x - p.x, c.pos.z - p.z); if (d > R0 + c.r || c.y > 1.5) continue;
     const push = new V3(c.pos.x - p.x, 0, c.pos.z - p.z).normalize().multiplyScalar(3.5); const done = Herd.damage(c, dmg, ctx, push); if (c.hp > 0) Herd.stun(c, 0.6); nums.add(new V3(c.pos.x, c.y + c.h, c.pos.z), fa(Math.round(done)), 'splash'); }
+  if (Swarm.n) Swarm.blast(p, R0, dmg, 3.5, swarmEnv);
   addRing(p, R0, 0.4, '#c8ff5a'); G.shake = Math.max(G.shake, 0.22); buzz(40); Sound.land(1);
 }
 // the shockwave: everything close gets pushed away, dizzy for a moment, and their soft shots vanish
@@ -969,7 +1009,7 @@ function shockwave() {
     const push = new V3(c.pos.x - p.x, 0, c.pos.z - p.z).normalize().multiplyScalar(7 * (1 - d / (R0 + 1)) + 2);
     const done = Herd.damage(c, dmg * (1 - 0.4 * d / R0) * (c.boss ? 0.6 : 1), ctx, push); if (c.hp > 0) Herd.stun(c, 1.4); nums.add(new V3(c.pos.x, c.y + c.h, c.pos.z), fa(Math.round(done)), 'splash');
   }
-  Herd.clearShots(p, R0 + 1);
+  Herd.clearShots(p, R0 + 1); if (Swarm.n) Swarm.blast(p, R0, dmg, 7, swarmEnv);
   addRing(new V3(p.x, 0, p.z), R0, 0.45, '#8ffcff'); addRing(new V3(p.x, 0, p.z), R0 * 0.6, 0.35, '#ffffff', 0.6 + hero.pos.y); addRing(new V3(p.x, 0, p.z), R0 * 0.85, 0.55, '#4ff0ff', 1.3 + hero.pos.y);
   sparkles.burst(p, '#8ffcff', 70, 9, 0.3, 0.6); sparkles.burst(p, '#ffffff', 24, 6, 0.22, 0.4); puffs.puff(new V3(p.x, 0.3, p.z), '#cfefff', 2.2);
   muzzle.position.copy(p); muzzle.intensity = 8; muzzle.color.set('#8ffcff');
@@ -1092,7 +1132,7 @@ function knockOut() {
   setTimeout(() => { if (G.state === 'ko') show('ko'); }, 2200);
 }
 function openExit() {
-  G.exitOpen = true; Sound.door(); if (!Herd.boss) { G.slow = Math.max(G.slow, 0.8); shout('همه پاک شد!'); } toast(World.exit.stairs ? 'همهٔ موجودات این طبقه شکست خوردند! پله‌های طبقهٔ ' + fa(G.floor + 2) + ' باز شد. مسیرش روی نقشه است.' : 'همهٔ موجودات شکست خوردند! دروازهٔ خروج باز شد. مسیرش روی نقشه است.', 5);
+  if (G.exitOpen) return; G.exitOpen = true; Sound.door(); if (!Herd.boss) { G.slow = Math.max(G.slow, 0.8); shout('همه پاک شد!'); } toast(World.exit.stairs ? 'همهٔ موجودات این طبقه شکست خوردند! پله‌های طبقهٔ ' + fa(G.floor + 2) + ' باز شد. مسیرش روی نقشه است.' : 'همهٔ موجودات شکست خوردند! دروازهٔ خروج باز شد. مسیرش روی نقشه است.', 5);
   const [i, j] = World.exitTile; G.exitFlow = World.bfs(i, j); World.exit.light.color.set('#ffd98a');
 }
 // story mode: the stage key opens the padlock on the gate
@@ -1179,7 +1219,7 @@ function control(dt) {
   hero.aimPitch = G.camPitch + 0.08; hero.aiming = damp(hero.aiming, G.aimHold > 0 || G.zoom > 0.1 ? 1 : 0, 10, dt);
   // aim check a dozen times a second: colours the crosshair and drives auto-fire
   G.autoT -= dt;
-  if (G.autoT <= 0 && hero.hasGun) { G.autoT = 0.08; const a = aimInfo(), t = a.target; G.aimOn = !!(t && t.hp > 0 && !t.golden && a.point.distanceTo(camera.position) < 36 && (!t.def.invis || t.vis > 0.4)); }
+  if (G.autoT <= 0 && hero.hasGun) { G.autoT = 0.08; const a = aimInfo(), t = a.target; G.aimOn = !!(t && t.hp > 0 && !t.golden && a.point.distanceTo(camera.position) < 36 && (!t.def.invis || t.vis > 0.4)); if (!G.aimOn && Swarm.n) G.aimOn = Swarm.ray(a.o, a.dir, Math.min(a.tHit, 30), 1).length > 0; }
   if (G.fireOnce) { G.fireOnce = false; fire(); }
   if (G.firing) fire();
   else if (save.autoFire && G.aimOn && !G.scopeHold && hero.hasGun && G.reloadT <= 0) fire();
@@ -1238,7 +1278,8 @@ function drawMap() {
   for (const p of pickups) { const [i, j] = World.tileOf(p.pos.x, p.pos.z); if (!E[j * W + i] && !(p.kind === 'skey' && G.radar > 0)) continue;
     if (p.kind === 'key' || p.kind === 'skey') { const x0 = X(i) + s / 2, y0 = Y(j) + s / 2; c.fillStyle = p.kind === 'skey' ? '#7ae8ff' : '#ffd34a'; c.beginPath(); c.moveTo(x0, y0 - 6); c.lineTo(x0 + 5, y0); c.lineTo(x0, y0 + 6); c.lineTo(x0 - 5, y0); c.closePath(); c.fill(); }
     else { c.fillStyle = '#ff7a8a'; c.fillRect(X(i) + s / 2 - 2, Y(j) + s / 2 - 2, 4, 4); } }
-  const alive = Herd.alive(); const pulse = 0.6 + 0.4 * Math.sin(time * 6);
+  const alive = aliveAll(); const pulse = 0.6 + 0.4 * Math.sin(time * 6);
+  if (Swarm.n) { c.fillStyle = 'rgba(255,120,150,0.85)'; const R2 = G.radar > 0 ? 1e9 : 22 * 22; for (let k = 0; k < Swarm.n; k++) { const dx = Swarm.x[k] - hero.pos.x, dz = Swarm.z[k] - hero.pos.z; if (dx * dx + dz * dz > R2 && alive > 12) continue; c.fillRect((W - 1) * s - Swarm.x[k] / T * s + s / 2 - 1, (W - 1) * s - Swarm.z[k] / T * s + s / 2 - 1, 2, 2); } }
   for (const cr of Herd.list) { if (cr.hp <= 0) continue; const d = Math.hypot(cr.pos.x - hero.pos.x, cr.pos.z - hero.pos.z); const cx = (W - 1) * s - cr.pos.x / T * s + s / 2, cy = (W - 1) * s - cr.pos.z / T * s + s / 2;
     if (cr.golden) { if (!cr.spooked && d > 20) continue; c.fillStyle = '#ffe24a'; c.beginPath(); for (let k = 0; k < 10; k++) { const r = k % 2 ? 2.6 : 6.5, a = k / 10 * 6.283 - Math.PI / 2 + time * 2; c.lineTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r); } c.closePath(); c.fill(); continue; }
     const rad = G.radar > 0; if (cr.def.invis && cr.vis < 0.45 && !rad) continue;   // the chameleon only shows on radar or when seen
@@ -1259,7 +1300,7 @@ function updateHud() {
   setText('hpTxt', fa(Math.max(0, Math.ceil(G.hp)))); setText('ammo', hero.hasGun ? fa(G.ammo) + ' / ' + fa(Math.max(0, ammoOf(WEAPONS[G.wi]) - G.ammo)) : '—'); $('ammo').classList.toggle('low', hero.hasGun && ammoOf(WEAPONS[G.wi]) <= G.mag); setText('wName', hero.hasGun ? WEAPONS[G.wi].short : 'خشاب');
   if (G.mode === 'timed') { setText('left', fa(G.kills) + ' شکست'); setText('lvTheme', 'زمان‌دار • رکورد ' + fa(save.timedBest));
     const tl = Math.ceil(G.timeLeft), ts = fmtTime(tl); if (hudCache.timer !== ts) { hudCache.timer = ts; $('timer').textContent = ts; $('timer').classList.toggle('low', tl <= 10); } }
-  else setText('left', fa(Herd.alive()) + ' از ' + fa(Herd.total()));
+  else setText('left', fa(aliveAll()) + ' از ' + fa(Herd.total() + (Swarm.total || 0)));
   if (G.mode === 'arena') setText('lvTheme', (G.waveWait ? (G.wave ? 'موج ' + fa(G.wave + 1) + ' تا ' + fa(Math.ceil(G.waveT)) + ' ثانیهٔ دیگر' : 'آماده باش…') : 'موج ' + fa(G.wave)) + ' • بهترین ' + fa(save.arenaBest));
   const sp = Math.floor(G.super);
   if (hudCache.sup !== sp) { hudCache.sup = sp; const full = sp >= 100, S = superOf(); $('supBar').style.width = sp + '%'; $('supWrap').classList.toggle('full', full); $('superBtn').style.setProperty('--s', sp / 100); $('superBtn').classList.toggle('ready', full);
@@ -1328,6 +1369,7 @@ function update(dt) {
   G.flowT -= dt; if (G.flowT <= 0) { G.flowT = 0.25; G.flow = World.bfs(...World.tileOf(hero.pos.x, hero.pos.z)); exploreAround(); }
   ctx.flow = G.flow; ctx.cfg = G.cfg; ctx.playerAlive = G.state !== 'ko' && G.state !== 'done'; ctx.wide = G.state === 'cam' || cams.near;
   if (st !== 'intro') Herd.update(dt, time, ctx);
+  if (Swarm.n && st !== 'intro') { swarmEnv.flow = G.flow; swarmEnv.alive = playing(); swarmEnv.frozen = G.freezeT; G.popFx = 0; Swarm.update(dt, time, swarmEnv); }
   updatePickups(dt); updateChests(dt); updateBooms(dt); updateDrone(dt); updateShield(); updatePads(dt);
   if (Team.list.length && st !== 'intro') { teamTick(); Team.update(dt, time, teamEnv); }
   // ambience: water drops from the ceiling, creatures calling from somewhere far off in the maze
@@ -1346,7 +1388,7 @@ function update(dt) {
   if (ex.stairs && G.exitOpen && Math.random() < dt * 22) { const z = ex.z0 + Math.random() * (ex.zEnd - ex.z0 - 0.3), p = ex.local(z, (Math.random() - 0.5) * 2); sparkles.emit(p.x, ex.climb(z) + 0.1, p.z, 0, 1.1 + Math.random(), 0, '#ffe9a8', 0.15, 1.3, 0); }
   if (playing() && G.exitOpen && de < 1.3 && !(ex.stairs && walkStairs())) { if (ex.stairs) climbStairs(); else levelComplete(); }
   else if (playing() && G.mode === 'story' && !G.exitOpen && de < 2.6 && G.exitWarnT <= 0) { toast('در خروج قفل است. ' + (G.cfg.boss ? 'غول بزرگ کلید را دارد!' : 'کلید آبی مرحله را پیدا کن.'), 3); G.exitWarnT = 6; Sound.empty(); }
-  else if (playing() && G.mode === 'level' && !G.exitOpen && de < 2.6 && G.exitWarnT <= 0) { toast((ex.stairs ? 'پله‌های طبقهٔ بعد هنوز بسته است. ' : 'دروازه هنوز بسته است. ') + fa(Herd.alive()) + ' موجود دیگر مانده.', 3); G.exitWarnT = 6; }
+  else if (playing() && G.mode === 'level' && !G.exitOpen && de < 2.6 && G.exitWarnT <= 0) { toast((ex.stairs ? 'پله‌های طبقهٔ بعد هنوز بسته است. ' : 'دروازه هنوز بسته است. ') + fa(aliveAll()) + ' موجود دیگر مانده.', 3); G.exitWarnT = 6; }
   G.exitWarnT -= dt;
   G.interact = nearestInteract();
   muzzle.intensity = damp(muzzle.intensity, 0, 22, dt);
@@ -1365,7 +1407,9 @@ function updateShield() {
 const teamEnv = {
   player: hero.pos, playerYaw: 0, flow: null, creatures: null, sparkles,
   shoot(m, w, from, dir, dmg, dist) { spawnBolt(w, from, dir, dmg * G.cfg.gunMul, false, dist, true); const q = panOf(from); if (q.d < 26) Sound.at(q.pan, clamp(0.55 - q.d / 50, 0.08, 0.4), () => Sound[w.snd]()); },
-  toast(msg) { toast(msg, 2); }, down(m) { toast(m.spec.name + ' گیج شد و چند ثانیه نشست!', 2.2); }
+  toast(msg) { toast(msg, 2); }, down(m) { toast(m.spec.name + ' گیج شد و چند ثانیه نشست!', 2.2); },
+  swarmNear(p, R) { if (!Swarm.n) return null; let best = -1, bd = R; Swarm.near(p.x, p.z, R, (k, d) => { if (d < bd && World.los(p, _lp.set(Swarm.x[k], 0, Swarm.z[k]))) { bd = d; best = k; } }); if (best < 0) return null;
+    return { pos: new V3(Swarm.x[best], 0, Swarm.z[best]), y: 0, h: Swarm.r[best] * 2, hp: 1, def: {}, root: { visible: true }, mini: true }; }
 };
 function teamTick() { teamEnv.flow = G.flow; teamEnv.creatures = Herd.list; teamEnv.playerYaw = hero.yaw;
   const k = Team.list.map(m => Math.round(m.hp / m.maxHp * 20) + (m.dizzy > 0 ? 'z' : '')).join(',');
@@ -1455,8 +1499,8 @@ function refreshMenu() {
   $('arenaBtn').innerHTML = 'میدان بقا' + `<small>${save.arenaBest ? 'رکورد ' + fa(save.arenaBest) + ' موج' : 'موج‌های بی‌پایان'}</small>`;
 }
 function openLevels() {
-  const g = $('lvGrid'); $('lvSub').textContent = fa(save.max) + ' مرحله از ' + fa(MAX_LEVEL) + ' باز شده است. مرحله‌های طلایی‌دور (هر پنج مرحله) رئیس دارند. هر مرحله چند طبقه دارد که با پله به هم راه دارند.';
-  g.innerHTML = Array.from({ length: MAX_LEVEL }, (_, i) => { const n = i + 1, st = save.stars[n] | 0; return `<button data-l="${n}" class="${n < save.max ? 'done' : n === save.max ? 'cur' : ''}${n % 5 === 0 ? ' boss' : ''}" ${n > save.max ? 'disabled' : ''} aria-label="مرحله ${fa(n)}${st ? '، ' + fa(st) + ' ستاره' : ''}">${fa(n)}${st ? `<small>${'★'.repeat(st)}${'☆'.repeat(3 - st)}</small>` : ''}</button>`; }).join('');
+  const g = $('lvGrid'); $('lvSub').textContent = fa(save.max) + ' مرحله از ' + fa(MAX_LEVEL) + ' باز شده است. مرحله‌های طلایی‌دور (هر پنج مرحله) رئیس دارند. مرحله‌های قرمز «انبوه» هستند (۱۸ تا ۲۲: موجودات ۴۰ برابر؛ ۴۰، ۵۰، ۵۲ و ۵۳: ۲۰۰ برابر و خیلی قوی‌تر) و مرحله‌های سبز «استراحت» (۲۳، ۲۴، ۵۴ و ۵۵: فقط یک موجود ضعیف در هر طبقه).';
+  g.innerHTML = Array.from({ length: MAX_LEVEL }, (_, i) => { const n = i + 1, st = save.stars[n] | 0; const sp = LEVEL_SPECIAL[n]; return `<button data-l="${n}" class="${n < save.max ? 'done' : n === save.max ? 'cur' : ''}${n % 5 === 0 ? ' boss' : ''}${sp ? ' sp-' + sp.k : ''}" ${n > save.max ? 'disabled' : ''} aria-label="مرحله ${fa(n)}${sp ? '، ' + sp.label : ''}${st ? '، ' + fa(st) + ' ستاره' : ''}">${fa(n)}${sp ? `<i>${sp.tag}</i>` : ''}${st ? `<small>${'★'.repeat(st)}${'☆'.repeat(3 - st)}</small>` : ''}</button>`; }).join('');
   show('levels'); const cur = g.querySelector('.cur'); if (cur) cur.scrollIntoView({ block: 'center' });
 }
 $('lvGrid').addEventListener('click', e => { const b = e.target.closest('button[data-l]'); if (b && !b.disabled) resumeOrStart(+b.dataset.l); });

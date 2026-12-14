@@ -121,10 +121,13 @@ function floorConfig(base, f) {
     types: pickTypes(rng, L, THEMES[ti].fav, k, base.types),
     name: THEMES[ti].name + (cycle ? ' — ' + cycleName(cycle) : ''),
     rooms: 1 + Math.floor(n / 5) + ((cycle + f) % 3), loops: 0.04 + ((L + f) % 5) * 0.025,
-    count: base.count + (rng() < 0.5 ? 0 : 1), boss: last && base.bossLevel, hearts: 2 + Math.floor(n / 3)
+    count: base.rest ? 1 : base.count + (rng() < 0.5 ? 0 : 1), boss: last && base.bossLevel, hearts: 2 + Math.floor(n / 3) + (base.rest ? 2 : base.horde ? (base.strong ? 6 : 3) : 0)
   });
 }
 
+// v7: crowded levels and quiet ones to catch your breath
+const LEVEL_SPECIAL = { 18: 40, 19: 40, 20: 40, 21: 40, 22: 40, 40: 200, 50: 200, 52: 200, 53: 200, 23: 'rest', 24: 'rest', 54: 'rest', 55: 'rest' };
+Object.keys(LEVEL_SPECIAL).forEach(k => { const v = LEVEL_SPECIAL[k]; LEVEL_SPECIAL[k] = v === 'rest' ? { k: 'rest', tag: 'استراحت', label: 'مرحلهٔ استراحت' } : { k: v === 200 ? 'mega' : 'horde', x: v, tag: '×' + fa(v), label: 'مرحلهٔ انبوه، ' + fa(v) + ' برابر' }; });
 function levelConfig(L) {
   const rng = mulberry32(L * 7919 + 13);
   const ti = (L - 1) % THEMES.length, cycle = Math.floor((L - 1) / THEMES.length);
@@ -145,7 +148,7 @@ function levelConfig(L) {
     if (s > 0) types.push(w[w.length - 1].t);
   }
   const name = base.name + (cycle ? ' — ' + cycleName(cycle) : '');
-  return {
+  return specialize({
     L, seed: L * 104729 + 7, theme, n, count, types, newest, name,
     rooms: 1 + Math.floor(n / 5) + (cycle % 3), loops: 0.04 + (L % 5) * 0.025,
     torchEvery: L > 200 ? 3 : 2, boss: L % 5 === 0 && floors === 1, bossLevel: L % 5 === 0, floors, floor: 0,
@@ -153,5 +156,10 @@ function levelConfig(L) {
     aggro: Math.min(13, 6 + L / 35), rangedMul: 1 + Math.min(0.9, L * 0.003),
     gunMul: 1 + (L - 1) * 0.012, playerHp: Math.round(100 + (L - 1) * 0.5),
     hearts: 2 + Math.floor(n / 3)
-  };
+  });
+}
+function specialize(c) { // crowded and rest levels
+  const sp = LEVEL_SPECIAL[c.L]; if (!sp) return c;
+  if (sp.k === 'rest') return Object.assign(c, { rest: true, count: 1, hpMul: c.hpMul * 0.35, dmgMul: c.dmgMul * 0.3, spdMul: c.spdMul * 0.8, rangedMul: c.rangedMul * 0.6, boss: false, bossLevel: false, hearts: c.hearts + 2 });
+  return Object.assign(c, { horde: sp.x, strong: sp.k === 'mega', hpMul: c.hpMul * (sp.k === 'mega' ? 2.2 : 1), dmgMul: c.dmgMul * (sp.k === 'mega' ? 1.6 : 1), spdMul: c.spdMul * (sp.k === 'mega' ? 1.12 : 1), hearts: c.hearts + (sp.k === 'mega' ? 6 : 3) });
 }

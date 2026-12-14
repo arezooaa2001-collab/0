@@ -45,6 +45,11 @@ h2{font-size:clamp(30px,6vw,44px);color:#ffd9a0}
 #lvGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(52px,1fr));gap:8px;max-height:52vh;overflow:auto;padding:4px;margin:14px 0;direction:ltr}
 #lvGrid button{height:54px;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.1;border-radius:12px;background:rgba(255,236,200,.08);box-shadow:inset 0 0 0 1px var(--line);font-weight:800;font-size:15px}
 #lvGrid button.done{background:rgba(80,240,220,.16);color:#bffcf4}
+#lvGrid button{position:relative}
+#lvGrid button i{position:absolute;top:2px;inset-inline-start:3px;font-style:normal;font-size:9px;font-weight:800;padding:0 4px;border-radius:6px;line-height:14px}
+#lvGrid button.sp-horde{box-shadow:inset 0 0 0 2px #ff7a6a}#lvGrid button.sp-horde i{background:#ff7a6a;color:#2a0a06}
+#lvGrid button.sp-mega{box-shadow:inset 0 0 0 2px #ff3a5a,0 0 12px rgba(255,60,90,.45)}#lvGrid button.sp-mega i{background:#ff3a5a;color:#fff}
+#lvGrid button.sp-rest{box-shadow:inset 0 0 0 2px #7ae89a}#lvGrid button.sp-rest i{background:#7ae89a;color:#06260e}
 #lvGrid button.cur{background:linear-gradient(180deg,#ffbf63,#f0902e);color:#2a1406}
 #lvGrid button:disabled{opacity:.3;cursor:default}
 #lvGrid button.boss{box-shadow:inset 0 0 0 2px #ffd34a}
@@ -584,6 +589,7 @@ table.lb tr.me td{background:rgba(255,190,90,.16)}
 <script src="js/creatures.js"></script>
 <script src="js/extras.js"></script>
 <script src="js/allies.js"></script>
+<script src="js/swarm.js"></script>
 <script src="js/meta.js"></script>
 <script src="js/fx.js"></script>
 <script src="js/modes.js"></script>

@@ -119,6 +119,7 @@ const Team = {
       if (m.thinkT <= 0) {
         m.thinkT = 0.22 + Math.random() * 0.1; let best = null, bd = 15;
         for (const c of cs) { if (c.hp <= 0 || c.golden || c.ctrl || !c.root.visible || (c.def.invis && c.vis < 0.4)) continue; const d = Math.hypot(c.pos.x - pos.x, c.pos.z - pos.z); if (d < bd && World.los(pos, c.pos)) { bd = d; best = c; } }
+        if (!best && env.swarmNear) best = env.swarmNear(pos, 15); // the horde's little round ones
         m.target = best;
       }
       const t = m.target && m.target.hp > 0 ? m.target : null;
