@@ -164,7 +164,7 @@ export class People {
       };
     } else if (q.type === 'stat') {
       q.goal = q.count;
-      q.progressOf = (s) => (s?.state === 'done' ? q.goal : clamp((P.S.stats[q.stat] || 0) - (s?.base || 0), 0, q.count));
+      q.progressOf = (s) => (s?.state === 'done' ? q.goal : s ? clamp((P.S.stats[q.stat] || 0) - (s.base || 0), 0, q.count) : 0); // counts from the moment it is accepted
       q.canTurnIn = (s) => q.progressOf(s) >= q.count;
       q.onAccept = (s) => { s.base = P.S.stats[q.stat] || 0; P.spawnBottles(q, s); };
       q.onComplete = () => P.clearBottles(); q.onFail = () => P.clearBottles();
