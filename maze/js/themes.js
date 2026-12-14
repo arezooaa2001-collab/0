@@ -17,7 +17,21 @@ const THEMES = [
   { id: 'hedge', name: 'هزارتوی پرچین', walls: ['hedge'], wall: ['#3f7a35', '#2f6428', '#4f8f40', '#356e2d'], mortar: '#102208', floorK: 'grass', floor: ['#3d6a2c', '#335a25', '#487a35'], ceil: '#000', torch: '#fff0a0', fog: '#050a10', fogD: .036, amb: .42, props: ['flower', 'plant'], fav: ['bee', 'frog', 'hedgehog', 'slime'], sky: true, flowers: ['#ff8fb8', '#ffffff', '#b98cff', '#ffd36b'] },
   { id: 'candy', name: 'قصر آب‌نباتی', walls: ['bricks', 'blocks'], wall: ['#d987ad', '#c46e98', '#e6a2c3'], mortar: '#efd2df', floorK: 'checker', floor: ['#e2bfd0', '#a8507e'], ceil: '#5c2a46', torch: '#ff9ad5', fog: '#14060f', fogD: .044, amb: .36, props: ['lollipop', 'cane'], fav: ['slime', 'cloud', 'bee', 'frog'], sprinkle: ['#ffffff', '#7fd8ff', '#ffe36b', '#9cf09a'] },
   { id: 'gold', name: 'معبد طلایی', walls: ['blocks', 'bricks'], wall: ['#c9a24c', '#b08a38', '#dcbc72'], mortar: '#d8cdb2', floorK: 'flag', floor: ['#cbbd9c', '#b3a47f'], ceil: '#3d2f14', torch: '#ffe28a', fog: '#0d0904', fogD: .042, amb: .4, props: ['column', 'pot'], fav: ['golem', 'robot', 'cactus', 'crab'] },
-  { id: 'cosmic', name: 'ایستگاه ستاره‌ای', walls: ['panels'], wall: ['#2a2f5a', '#22264a', '#353b6e'], mortar: '#0c0e22', floorK: 'metal', floor: ['#262a4c', '#1d2040'], ceil: '#0a0b1a', torch: '#a88dff', fog: '#05061a', fogD: .04, amb: .38, props: ['orb', 'pipe'], fav: ['robot', 'cloud', 'firefly', 'slime'], stars: true, stripe: '#6ff0ff' }
+  { id: 'cosmic', name: 'ایستگاه ستاره‌ای', walls: ['panels'], wall: ['#2a2f5a', '#22264a', '#353b6e'], mortar: '#0c0e22', floorK: 'metal', floor: ['#262a4c', '#1d2040'], ceil: '#0a0b1a', torch: '#a88dff', fog: '#05061a', fogD: .04, amb: .38, props: ['orb', 'pipe'], fav: ['robot', 'cloud', 'firefly', 'slime'], stars: true, stripe: '#6ff0ff' },
+  // ---- v7 places
+  { id: 'toys', name: 'اتاق اسباب‌بازی‌ها', walls: ['wallpaper', 'tiles'], wall: ['#7fb8e6', '#ffe9a8', '#e88aa8'], wood: '#b07a48', mortar: '#3a5a78', floorK: 'parquet', floorKs: ['parquet', 'checker'], floor: ['#c48c56', '#a8723e', '#d6a06a'], ceil: '#2e3a5a', torch: '#ffd08a', fog: '#0a0c18', fogD: .04, amb: .42, props: ['toyblock', 'ball', 'crate'], fav: ['robot', 'slime', 'bee', 'cloud'], decor: ['paintings', 'rugs', 'fairy', 'trim', 'band'], motes: 'dust' },
+  { id: 'persian', name: 'کاخ کاشی‌کاری', walls: ['mosaic', 'tiles'], wall: ['#1f8fa8', '#1c4fa0', '#f2efe6'], mortar: '#173452', stripe: '#e8c25a', floorK: 'mosaicF', floorKs: ['mosaicF', 'flag'], floor: ['#c9a25a', '#8a2a3a', '#f0e6d0'], ceil: '#14263e', ceilK: 'mosaic', torch: '#ffd08a', fog: '#05080f', fogD: .042, amb: .42, props: ['pot', 'column', 'lantern'], fav: ['golem', 'cloud', 'bee', 'cactus'], decor: ['rugs', 'lamps', 'banners', 'pillars', 'trim'], motes: 'dust' },
+  { id: 'bamboo', name: 'جنگل بامبو', walls: ['bamboo'], wall: ['#7fae4a', '#6a9a3c', '#94c25a', '#a8b85a'], mortar: '#1a2a10', floorK: 'grass', floor: ['#4a6a2c', '#3e5c24', '#56783a'], ceil: '#000', torch: '#ffb070', fog: '#0a0812', fogD: .038, amb: .44, props: ['lantern', 'plant', 'rock'], fav: ['frog', 'bee', 'hedgehog', 'mushroom'], sky: true, decor: ['fairy', 'glow', 'vines'], motes: 'fireflies' },
+  { id: 'cloudland', name: 'سرزمین ابرها', walls: ['clouds'], wall: ['#e8ecff', '#c8d0f5', '#f8f0ff', '#d8e4ff'], mortar: '#8a96c8', floorK: 'cloudF', floor: ['#dfe6ff', '#c2ccf2'], ceil: '#000', torch: '#fff0b0', fog: '#141a3a', fogD: .034, amb: .52, props: ['orb', 'flower', 'ball'], fav: ['cloud', 'firefly', 'bee', 'slime'], sky: true, stars: true, decor: ['fairy', 'glow', 'band'], motes: 'sparkles' },
+  { id: 'choco', name: 'کارخانهٔ شکلات', walls: ['choco'], wall: ['#6a3a22', '#5a301a', '#7a4428'], mortar: '#2a140a', sprinkle: ['#e8a85a'], floorK: 'checker', floorKs: ['checker', 'tilesF'], floor: ['#f0dcc0', '#7a4428'], ceil: '#2a160c', torch: '#ffc27a', fog: '#0f0704', fogD: .044, amb: .38, props: ['lollipop', 'barrel', 'cane'], fav: ['slime', 'bee', 'cloud', 'frog'], decor: ['band', 'lamps', 'trim', 'fairy'], motes: 'dust' },
+  { id: 'clock', name: 'برج ساعت‌ها', walls: ['gears'], wall: ['#6a5640', '#5a4834', '#7a6650'], mortar: '#20180f', stripe: '#e0b04a', floorK: 'parquet', floorKs: ['parquet', 'metal'], floor: ['#7a5a3a', '#6a4a2e', '#8a6844'], ceil: '#1e160e', ceilK: 'panels', torch: '#ffd9a0', fog: '#0a0704', fogD: .044, amb: .38, props: ['gear', 'pipe', 'crate'], fav: ['robot', 'golem', 'beetle', 'firefly'], beams: true, decor: ['lamps', 'pillars', 'band', 'paintings'], motes: 'dust' },
+  { id: 'ship', name: 'کشتی دزدان دریایی', walls: ['logs', 'planks'], wall: ['#8a5a36', '#74482a', '#9a6a40'], mortar: '#2a180c', floorK: 'wood', floor: ['#8a6038', '#7a5430', '#966a40'], ceil: '#24160c', ceilK: 'planks', torch: '#ffb35a', fog: '#080608', fogD: .046, amb: .36, props: ['barrel', 'crate', 'anchor'], fav: ['crab', 'frog', 'slime', 'beetle'], beams: true, decor: ['lamps', 'trim', 'paintings', 'puddles', 'banners'], motes: 'dust' },
+  { id: 'deep', name: 'اعماق اقیانوس', walls: ['scales', 'coral'], wall: ['#2a6a8a', '#1f5470', '#3a86a8', '#2a7a7a'], mortar: '#0a2232', sprinkle: ['#bff8ff', '#ffd6f0'], floorK: 'ripple', floor: ['#c8b888', '#b0a070'], ceil: '#06202e', torch: '#5ef2ff', fog: '#021624', fogD: .05, amb: .42, props: ['coral', 'shell', 'anchor'], fav: ['crab', 'slime', 'frog', 'cloud'], decor: ['glow', 'vines', 'fairy', 'drips'], motes: 'bubbles' },
+  { id: 'snowy', name: 'دهکدهٔ برفی', walls: ['logs'], wall: ['#7a5236', '#6a4630', '#8a5e3e'], mortar: '#2a180c', snowTop: true, floorK: 'snowF', floor: ['#eef6ff', '#d8e8f8'], ceil: '#000', torch: '#ffd9a0', fog: '#0c1426', fogD: .036, amb: .5, props: ['snow', 'lantern', 'crate'], fav: ['snowman', 'hedgehog', 'cloud', 'bee'], sky: true, decor: ['fairy', 'glow', 'band'], motes: 'snow' },
+  { id: 'circus', name: 'سیرک شاد', walls: ['stripes'], wall: ['#e84a5a', '#f6efe0', '#3a7ad8', '#f6efe0'], mortar: '#3a1a1a', stripe: '#ffd36b', floorK: 'checker', floorKs: ['checker', 'parquet'], floor: ['#3a2a5a', '#e8c25a'], ceil: '#2a1430', torch: '#ffe08a', fog: '#10060c', fogD: .042, amb: .42, props: ['ball', 'cane', 'toyblock'], fav: ['bee', 'slime', 'frog', 'cloud'], decor: ['banners', 'fairy', 'rugs', 'band'], motes: 'sparkles' },
+  { id: 'ruins', name: 'ویرانه‌های صحرا', walls: ['blocks', 'sand'], wall: ['#c8a46a', '#b08c58', '#dab884'], mortar: '#6a5434', floorK: 'ripple', floorKs: ['ripple', 'flag'], floor: ['#d6b47a', '#c09c62'], ceil: '#000', torch: '#ffb347', fog: '#100a14', fogD: .036, amb: .46, props: ['column', 'rock', 'pot'], fav: ['cactus', 'beetle', 'crab', 'golem'], sky: true, decor: ['pillars', 'glow', 'vines', 'banners'], motes: 'dust' },
+  { id: 'lab', name: 'آزمایشگاه رنگی', walls: ['tiles'], wall: ['#e8f2f4', '#d0e4e8', '#f4fafa'], mortar: '#8aa4aa', stripe: '#3ad8c0', floorK: 'tilesF', floor: ['#c8d8dc', '#aec4ca'], ceil: '#1c2a30', ceilK: 'panels', torch: '#b0ffef', fog: '#040a0c', fogD: .044, amb: .42, props: ['flask', 'orb', 'pipe'], fav: ['robot', 'slime', 'firefly', 'ghosty'], decor: ['lamps', 'band', 'trim', 'puddles', 'paintings'], motes: 'sparkles' },
+  { id: 'blossom', name: 'باغ شکوفه‌ها', walls: ['hedge'], wall: ['#f2a6c8', '#e888b4', '#fac8de', '#ffffff'], mortar: '#5a2a40', floorK: 'grass', floor: ['#5a8a3a', '#4e7a32', '#6a9a44'], ceil: '#000', torch: '#ffd6e8', fog: '#0c0816', fogD: .036, amb: .48, props: ['flower', 'lantern', 'plant'], fav: ['bee', 'frog', 'hedgehog', 'firefly'], sky: true, flowers: ['#ffffff', '#ffd36b', '#ff8fb8'], decor: ['fairy', 'glow', 'vines'], motes: 'petals' }
 ];
 
 // Non-scary, toy-like creatures. unlock = first level they may appear on
@@ -51,14 +65,35 @@ const ROOM_STEPS = [[5, 1], [10, 2], [20, 4], [50, 7], [150, 9], [250, 11], [400
 function floorCount(L) { for (const [m, n] of ROOM_STEPS) if (L <= m) return n + 1; return 17; }
 const cycleName = c => c ? (CYCLE_NAMES[c] || ('بخش ' + fa(c + 1))) : '';
 // a maze that only story mode visits: dark tiles crossed by glowing neon lines
-const NEON_THEME = { id: 'neon', name: 'هزارتوی نئونی', walls: ['neon'], wall: ['#1d1a3c', '#17142f', '#241f4a'], mortar: '#08061a', floorK: 'grid', floor: ['#13102a', '#0e0c20'], ceil: '#0a0818', torch: '#ff6af0', fog: '#07041a', fogD: .04, amb: .42, props: ['orb', 'pipe'], fav: ['robot', 'ghosty', 'firefly', 'zippy'], neon: ['#ff3df5', '#3df5ff', '#9dff3d', '#ffd23d'] };
+const THEME_ORDER = ['stone', 'toys', 'ice', 'persian', 'jungle', 'bamboo', 'sand', 'choco', 'crystal', 'clock', 'mine', 'ship', 'shroom', 'cloudland', 'coral', 'deep', 'factory', 'lab', 'volcano', 'ruins', 'library', 'circus', 'autumn', 'snowy', 'hedge', 'blossom', 'candy', 'gold', 'cosmic'];
+THEMES.sort((a, b) => THEME_ORDER.indexOf(a.id) - THEME_ORDER.indexOf(b.id));
+// more variety for the original places: other floors, decorations and drifting motes per floor
+Object.entries({
+  stone: { floorKs: ['flag', 'stoneF', 'tilesF'], decor: ['trim', 'banners', 'pillars', 'drips', 'puddles', 'paintings'], motes: 'dust' },
+  ice: { floorKs: ['smooth', 'snowF'], decor: ['drips', 'glow', 'band', 'fairy'], motes: 'snow' },
+  jungle: { floorKs: ['flag', 'grass'], decor: ['vines', 'pillars', 'glow', 'puddles'], motes: 'fireflies' },
+  sand: { floorKs: ['dirt', 'ripple'], decor: ['banners', 'pillars', 'trim', 'paintings'], motes: 'dust' },
+  crystal: { floorKs: ['smooth', 'stoneF'], decor: ['drips', 'glow', 'fairy', 'band'], motes: 'sparkles' },
+  mine: { floorKs: ['dirt', 'wood'], decor: ['lamps', 'trim', 'puddles', 'drips'], motes: 'dust' },
+  shroom: { decor: ['glow', 'vines', 'fairy', 'puddles'], motes: 'fireflies' },
+  coral: { floorKs: ['dirt', 'ripple'], decor: ['glow', 'vines', 'band', 'fairy'], motes: 'bubbles' },
+  factory: { floorKs: ['metal', 'tilesF'], decor: ['lamps', 'band', 'trim', 'puddles', 'pillars'], motes: 'dust' },
+  volcano: { floorKs: ['dirt', 'stoneF'], decor: ['glow', 'drips', 'trim', 'pillars'], motes: 'embers' },
+  library: { floorKs: ['carpet', 'parquet'], decor: ['paintings', 'trim', 'rugs', 'lamps', 'banners'], motes: 'dust' },
+  autumn: { decor: ['fairy', 'vines', 'glow'], motes: 'leaves' },
+  hedge: { decor: ['fairy', 'glow', 'vines'], motes: 'fireflies' },
+  candy: { floorKs: ['checker', 'tilesF'], decor: ['band', 'fairy', 'paintings', 'rugs', 'trim'], motes: 'sparkles' },
+  gold: { floorKs: ['flag', 'mosaicF'], decor: ['banners', 'pillars', 'trim', 'band', 'rugs'], motes: 'sparkles' },
+  cosmic: { floorKs: ['metal', 'grid'], decor: ['band', 'lamps', 'glow', 'trim'], motes: 'sparkles' }
+}).forEach(([id, o]) => { const t = THEMES.find(x => x.id === id); if (t) Object.assign(t, o); });
+const NEON_THEME = { id: 'neon', name: 'هزارتوی نئونی', decor: ['band', 'glow', 'fairy'], motes: 'sparkles', walls: ['neon'], wall: ['#1d1a3c', '#17142f', '#241f4a'], mortar: '#08061a', floorK: 'grid', floor: ['#13102a', '#0e0c20'], ceil: '#0a0818', torch: '#ff6af0', fog: '#07041a', fogD: .04, amb: .42, props: ['orb', 'pipe'], fav: ['robot', 'ghosty', 'firefly', 'zippy'], neon: ['#ff3df5', '#3df5ff', '#9dff3d', '#ffd23d'] };
 function makeTheme(ti, cycle, L) { return makeThemeFrom(THEMES[ti], cycle, L); }
 function makeThemeFrom(base, cycle, L) {
   const hue = cycle === 0 ? 0 : ((cycle * 37) % 40) - 20, lit = cycle === 0 ? 0 : (((cycle * 53) % 30) - 15) / 100;
   const sh = c => hueShift(c, hue, lit);
   return Object.assign({}, base, {
     wall: base.wall.map(sh), floor: base.floor.map(sh), mortar: sh(base.mortar),
-    wallKind: base.walls[(cycle + L) % base.walls.length],
+    wallKind: base.walls[(cycle + L) % base.walls.length], floorK: (base.floorKs || [base.floorK])[(cycle + L * 3) % (base.floorKs || [base.floorK]).length],
     torch: cycle === 0 ? base.torch : hueShift(base.torch, hue * 0.6, 0),
     fogD: base.fogD * (1 + ((cycle * 29) % 7 - 3) * 0.04)
   });

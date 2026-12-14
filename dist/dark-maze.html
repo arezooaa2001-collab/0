@@ -890,6 +890,98 @@ const PATTERNS = {
       }
     }
   },
+  // ---- v7 walls
+  tiles(c, h, rng, p, S) { // glossy square tiles with grout
+    c.fillStyle = p.mortar; c.fillRect(0, 0, S, S); h.fillStyle = '#333'; h.fillRect(0, 0, S, S);
+    const n = 8, w = S / n, m = S / 200;
+    for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
+      const col = shadeHex(R.pick(rng, p.wall), R.range(rng, -0.06, 0.06)), x = i * w + m, y = j * w + m, ww = w - 2 * m;
+      const g = c.createLinearGradient(x, y, x + ww, y + ww); g.addColorStop(0, shadeHex(col, 0.18)); g.addColorStop(1, shadeHex(col, -0.08));
+      c.fillStyle = g; rrect(c, x, y, ww, ww, m * 2); c.fill(); h.fillStyle = '#c8c8c8'; rrect(h, x, y, ww, ww, m * 2); h.fill();
+      c.fillStyle = 'rgba(255,255,255,0.3)'; c.fillRect(x + ww * 0.12, y + ww * 0.12, ww * 0.3, ww * 0.06);
+    }
+    if (p.stripe) { c.fillStyle = p.stripe; c.fillRect(0, S * 0.56, S, w * 0.45); h.fillStyle = '#eee'; h.fillRect(0, S * 0.56, S, w * 0.45); }
+  },
+  wallpaper(c, h, rng, p, S) { // striped wallpaper with little stars above a wooden wainscot
+    const cols = p.wall, n = 16, w = S / n;
+    for (let i = 0; i < n; i++) { c.fillStyle = i % 2 ? cols[0] : shadeHex(cols[0], 0.1); c.fillRect(i * w, 0, w, S); }
+    h.fillStyle = '#999'; h.fillRect(0, 0, S, S);
+    c.fillStyle = cols[1] || '#fff'; for (let k = 0; k < 46; k++) starPath(c, rng() * S, rng() * S * 0.6, S / 75);
+    const y0 = S * 0.66, wd = p.wood || shadeHex(cols[2] || cols[0], -0.4); c.fillStyle = wd; c.fillRect(0, y0, S, S - y0); h.fillStyle = '#bbb'; h.fillRect(0, y0, S, S - y0);
+    c.fillStyle = shadeHex(wd, 0.25); c.fillRect(0, y0, S, S / 50); h.fillStyle = '#eee'; h.fillRect(0, y0, S, S / 50);
+    c.strokeStyle = shadeHex(wd, -0.3); c.lineWidth = S / 150; h.strokeStyle = '#666'; h.lineWidth = S / 150;
+    for (let i = 0; i < 4; i++) for (const ctx of [c, h]) ctx.strokeRect(i * S / 4 + S / 40, y0 + S / 28, S / 4 - S / 20, S - y0 - S / 14);
+  },
+  bamboo(c, h, rng, p, S) { // a fence of bamboo stalks with knots and a few leaves
+    c.fillStyle = p.mortar; c.fillRect(0, 0, S, S); h.fillStyle = '#222'; h.fillRect(0, 0, S, S);
+    const n = 9, w = S / n;
+    for (let i = 0; i < n; i++) {
+      const x = i * w + R.range(rng, -2, 2), col = shadeHex(R.pick(rng, p.wall), R.range(rng, -0.1, 0.1)), ww = w * 0.86;
+      const g = c.createLinearGradient(x, 0, x + ww, 0); g.addColorStop(0, shadeHex(col, -0.3)); g.addColorStop(0.35, shadeHex(col, 0.22)); g.addColorStop(1, shadeHex(col, -0.35));
+      c.fillStyle = g; c.fillRect(x, 0, ww, S); const hg = h.createLinearGradient(x, 0, x + ww, 0); hg.addColorStop(0, '#555'); hg.addColorStop(0.4, '#eee'); hg.addColorStop(1, '#444'); h.fillStyle = hg; h.fillRect(x, 0, ww, S);
+      let y = rng() * S / 5; while (y < S) { c.fillStyle = shadeHex(col, -0.4); c.fillRect(x - 1, y, ww + 2, S / 80); h.fillStyle = '#fff'; h.fillRect(x - 1, y, ww + 2, S / 80); y += R.range(rng, S / 6, S / 4); }
+    }
+    for (let k = 0; k < 22; k++) { c.fillStyle = shadeHex(R.pick(rng, p.wall), R.range(rng, 0, 0.2)); c.beginPath(); c.ellipse(rng() * S, rng() * S, S / 26, S / 110, R.range(rng, -0.9, 0.9), 0, 7); c.fill(); }
+  },
+  clouds(c, h, rng, p, S) { // soft, puffy cloud walls
+    c.fillStyle = p.wall[1] || p.wall[0]; c.fillRect(0, 0, S, S); h.fillStyle = '#777'; h.fillRect(0, 0, S, S);
+    for (let i = 0; i < 80; i++) { const x = rng() * S, y = rng() * S, r = R.range(rng, S / 18, S / 8), col = R.pick(rng, p.wall);
+      for (const ox of [-S, 0, S]) for (const oy of [-S, 0, S]) { const gg = c.createRadialGradient(x + ox, y + oy - r * 0.3, r * 0.1, x + ox, y + oy, r); gg.addColorStop(0, shadeHex(col, 0.2)); gg.addColorStop(1, shadeHex(col, -0.06)); c.fillStyle = gg; c.beginPath(); c.arc(x + ox, y + oy, r, 0, 7); c.fill(); const v = R.int(rng, 150, 240); h.fillStyle = `rgb(${v},${v},${v})`; h.beginPath(); h.arc(x + ox, y + oy, r * 0.95, 0, 7); h.fill(); } }
+    if (p.stars) { speckle(c, rng, S, 120, ['#ffffff', '#fff3b0'], 0.4, 1, 1, 3); c.globalAlpha = 1; }
+  },
+  stripes(c, h, rng, p, S) { // circus-tent stripes under a scalloped band
+    const n = 8, w = S / n; for (let i = 0; i < n; i++) { c.fillStyle = p.wall[i % p.wall.length]; c.fillRect(i * w, 0, w, S); h.fillStyle = i % 2 ? '#a0a0a0' : '#808080'; h.fillRect(i * w, 0, w, S); }
+    c.fillStyle = p.stripe || '#ffd36b'; c.fillRect(0, S * 0.06, S, S * 0.06); for (let i = 0; i < 16; i++) { c.beginPath(); c.arc(i * S / 16 + S / 32, S * 0.12, S / 32, 0, Math.PI); c.fill(); }
+    h.fillStyle = '#ddd'; h.fillRect(0, S * 0.06, S, S * 0.09);
+    c.fillStyle = shadeHex(p.wall[0], -0.45); c.fillRect(0, S * 0.9, S, S * 0.1);
+    speckle(c, rng, S, 200, ['#ffffff'], 0.05, 0.15, 2, 5); c.globalAlpha = 1;
+  },
+  logs(c, h, rng, p, S) { // a log-cabin wall, with snow along each log if the theme has it
+    const n = 8, lh = S / n;
+    for (let r = 0; r < n; r++) { const y = r * lh, col = shadeHex(R.pick(rng, p.wall), R.range(rng, -0.1, 0.08));
+      const g = c.createLinearGradient(0, y, 0, y + lh); g.addColorStop(0, shadeHex(col, -0.4)); g.addColorStop(0.3, shadeHex(col, 0.15)); g.addColorStop(1, shadeHex(col, -0.45));
+      c.fillStyle = g; c.fillRect(0, y, S, lh); const hg = h.createLinearGradient(0, y, 0, y + lh); hg.addColorStop(0, '#333'); hg.addColorStop(0.4, '#ddd'); hg.addColorStop(1, '#222'); h.fillStyle = hg; h.fillRect(0, y, S, lh);
+      c.strokeStyle = shadeHex(col, -0.3); c.globalAlpha = 0.4; c.lineWidth = 1; for (let k = 0; k < 4; k++) { c.beginPath(); const yy = y + lh * R.range(rng, 0.3, 0.8); c.moveTo(0, yy); for (let x = 0; x <= S; x += 24) c.lineTo(x, yy + Math.sin(x * 0.02 + k) * 2); c.stroke(); } c.globalAlpha = 1;
+      for (let k = 0; k < 2; k++) { c.fillStyle = shadeHex(col, -0.3); c.beginPath(); c.ellipse(rng() * S, y + lh / 2, lh * 0.18, lh * 0.14, 0, 0, 7); c.fill(); }
+      if (p.snowTop) { c.fillStyle = '#f4fbff'; for (let x = 0; x < S; x += S / 24) { c.beginPath(); c.ellipse(x + R.range(rng, -3, 3), y + lh * 0.04, S / 36, lh * 0.13, 0, 0, 7); c.fill(); } }
+    }
+  },
+  scales(c, h, rng, p, S) { // shimmering fish-scale shingles
+    c.fillStyle = p.mortar; c.fillRect(0, 0, S, S); h.fillStyle = '#222'; h.fillRect(0, 0, S, S);
+    const n = 10, w = S / n, rh = w * 0.6;
+    for (let r = -1; r < S / rh + 1; r++) for (let i = -1; i <= n; i++) {
+      const x = i * w + (r % 2 ? w / 2 : 0), y = r * rh, col = shadeHex(R.pick(rng, p.wall), R.range(rng, -0.12, 0.12));
+      const g = c.createRadialGradient(x, y + rh * 0.4, 1, x, y, w * 0.6); g.addColorStop(0, shadeHex(col, 0.3)); g.addColorStop(1, shadeHex(col, -0.25));
+      c.fillStyle = g; c.beginPath(); c.arc(x, y, w * 0.55, 0, Math.PI); c.fill(); const v = R.int(rng, 140, 230); h.fillStyle = `rgb(${v},${v},${v})`; h.beginPath(); h.arc(x, y, w * 0.5, 0, Math.PI); h.fill();
+    }
+    speckle(c, rng, S, 120, p.sprinkle || ['#bff8ff'], 0.3, 0.8, 1, 3); c.globalAlpha = 1;
+  },
+  gears(c, h, rng, p, S) { // riveted panels with brass gears: the inside of a clock tower
+    PATTERNS.panels(c, h, rng, Object.assign({}, p, { stripe: null }), S);
+    for (let k = 0; k < 7; k++) { const x = rng() * S, y = rng() * S, r = R.range(rng, S / 16, S / 7), col = shadeHex(p.stripe || '#d8a84a', R.range(rng, -0.15, 0.1)), teeth = R.int(rng, 8, 14);
+      for (const ctx of [c, h]) { ctx.fillStyle = ctx === c ? col : '#e0e0e0'; ctx.beginPath(); for (let t = 0; t < teeth * 4; t++) { const a = t * Math.PI / (teeth * 2), rr = (t >> 1) % 2 ? r : r * 0.84; ctx.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); } ctx.closePath(); ctx.fill(); ctx.fillStyle = ctx === c ? shadeHex(col, -0.35) : '#555'; ctx.beginPath(); ctx.arc(x, y, r * 0.38, 0, 7); ctx.fill(); }
+      c.fillStyle = shadeHex(col, 0.3); c.beginPath(); c.arc(x, y, r * 0.12, 0, 7); c.fill(); }
+  },
+  choco(c, h, rng, p, S) { // a giant chocolate bar with caramel dripping from the top
+    c.fillStyle = p.mortar; c.fillRect(0, 0, S, S); h.fillStyle = '#333'; h.fillRect(0, 0, S, S);
+    const n = 4, w = S / n, m = S / 64;
+    for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) { const x = i * w + m, y = j * w + m, ww = w - 2 * m, col = shadeHex(R.pick(rng, p.wall), R.range(rng, -0.06, 0.06));
+      c.fillStyle = shadeHex(col, -0.25); rrect(c, x, y, ww, ww, m * 2); c.fill(); c.fillStyle = col; rrect(c, x + m, y + m, ww - 2 * m, ww - 2 * m, m * 1.5); c.fill();
+      c.fillStyle = 'rgba(255,240,220,0.16)'; rrect(c, x + m * 1.5, y + m * 1.5, ww * 0.5, ww * 0.12, m); c.fill();
+      h.fillStyle = '#999'; rrect(h, x, y, ww, ww, m * 2); h.fill(); h.fillStyle = '#ddd'; rrect(h, x + m, y + m, ww - 2 * m, ww - 2 * m, m); h.fill(); }
+    if (p.sprinkle) { c.fillStyle = p.sprinkle[0]; c.fillRect(0, 0, S, S / 30); for (let x = 0; x < S; x += S / 14) { rrect(c, x + R.range(rng, 0, S / 28), 0, S / 34, R.range(rng, S / 30, S / 9), S / 68); c.fill(); } }
+  },
+  mosaic(c, h, rng, p, S) { // Persian tilework: eight-pointed stars and crosses in turquoise, cobalt and cream
+    c.fillStyle = p.mortar; c.fillRect(0, 0, S, S); h.fillStyle = '#444'; h.fillRect(0, 0, S, S);
+    const n = 4, w = S / n, poly = (ctx, x, y, r0, r1, k0) => { ctx.beginPath(); for (let k = 0; k < k0 * 2; k++) { const a = k * Math.PI / k0, rr = k % 2 ? r1 : r0; ctx.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); } ctx.closePath(); ctx.fill(); };
+    for (let i = 0; i <= n; i++) for (let j = 0; j <= n; j++) { const x = i * w, y = j * w;
+      c.fillStyle = p.wall[0]; poly(c, x, y, w * 0.42, w * 0.28, 8); h.fillStyle = '#ddd'; poly(h, x, y, w * 0.42, w * 0.28, 8);
+      c.fillStyle = p.wall[2] || '#fff'; poly(c, x, y, w * 0.22, w * 0.14, 8);
+      c.fillStyle = p.wall[1]; poly(c, x, y, w * 0.1, w * 0.07, 8);
+      const cx = x + w / 2, cy = y + w / 2; c.fillStyle = p.wall[1]; poly(c, cx, cy, w * 0.24, w * 0.11, 4); h.fillStyle = '#bbb'; poly(h, cx, cy, w * 0.24, w * 0.11, 4);
+      c.fillStyle = p.stripe || '#ffd36b'; c.beginPath(); c.arc(cx, cy, w * 0.05, 0, 7); c.fill();
+    }
+  },
   coral(c, h, rng, p, S) {
     grad(c, S, 0, S, p.wall[0], p.wall[1]); h.fillStyle = '#777'; h.fillRect(0, 0, S, S);
     for (let i = 0; i < 260; i++) { const x = rng() * S, y = rng() * S, r = R.range(rng, S / 80, S / 22); const v = R.int(rng, 60, 230);
@@ -917,6 +1009,32 @@ const FLOORS = {
   checker(c, h, rng, p, S) { const n = 4, w = S / n; for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) { c.fillStyle = (i + j) % 2 ? p.floor[0] : p.floor[1]; c.fillRect(i * w, j * w, w, w); } h.fillStyle = '#999'; h.fillRect(0, 0, S, S); speckle(c, rng, S, 120, p.sprinkle || ['#fff'], 0.6, 0.9, 3, 6); },
   carpet(c, h, rng, p, S) { FLOORS.wood(c, h, rng, { floor: [p.wood, shadeHex(p.wood, -0.1)], mortar: shadeHex(p.wood, -0.5) }, S); c.fillStyle = p.floor[0]; c.fillRect(S * .18, 0, S * .64, S); c.strokeStyle = p.floor[1]; c.lineWidth = S / 40; c.strokeRect(S * .24, -10, S * .52, S + 20); speckle(c, rng, S, 400, [p.floor[1]], 0.15, 0.3, 2, 4); }
 };
+
+// ---- v7 floors
+Object.assign(FLOORS, {
+  parquet(c, h, rng, p, S) { // basket-weave parquet
+    c.fillStyle = p.mortar; c.fillRect(0, 0, S, S); h.fillStyle = '#333'; h.fillRect(0, 0, S, S);
+    const n = 4, w = S / n, t = w / 3;
+    for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) for (let k = 0; k < 3; k++) { const col = shadeHex(R.pick(rng, p.floor), R.range(rng, -0.1, 0.1)), x = i * w, y = j * w;
+      const r = (i + j) % 2 ? [x + 1, y + k * t + 1, w - 2, t - 2] : [x + k * t + 1, y + 1, t - 2, w - 2]; c.fillStyle = col; c.fillRect(...r); h.fillStyle = '#bbb'; h.fillRect(...r);
+      c.fillStyle = 'rgba(255,255,255,0.06)'; c.fillRect(r[0], r[1], r[2], r[3] * 0.3); }
+  },
+  ripple(c, h, rng, p, S) { // wind- or water-rippled sand
+    c.fillStyle = p.floor[0]; c.fillRect(0, 0, S, S); h.fillStyle = '#888'; h.fillRect(0, 0, S, S);
+    for (let k = 0; k < 24; k++) { const y0 = k * S / 24; for (const [ctx, col, off] of [[c, shadeHex(p.floor[0], 0.12), 0], [c, shadeHex(p.floor[1] || p.floor[0], -0.14), S / 90], [h, '#ddd', 0], [h, '#444', S / 90]]) { ctx.strokeStyle = col; ctx.lineWidth = S / 140; ctx.beginPath(); for (let x = 0; x <= S; x += 8) { const y = y0 + off + Math.sin(x / S * 6.283 * 2 + k) * S / 70; x ? ctx.lineTo(x, y) : ctx.moveTo(x, y); } ctx.stroke(); } }
+    speckle(c, rng, S, 600, p.floor, 0.2, 0.5, 1, 3); c.globalAlpha = 1;
+  },
+  snowF(c, h, rng, p, S) { // fresh snow with soft blue hollows and glints
+    c.fillStyle = p.floor[0]; c.fillRect(0, 0, S, S); h.fillStyle = '#999'; h.fillRect(0, 0, S, S);
+    for (let i = 0; i < 60; i++) { const x = rng() * S, y = rng() * S, r = R.range(rng, S / 20, S / 7); c.fillStyle = 'rgba(150,180,225,0.13)'; c.beginPath(); c.ellipse(x, y, r, r * 0.6, 0, 0, 7); c.fill(); h.fillStyle = 'rgba(40,40,40,0.2)'; h.beginPath(); h.ellipse(x, y, r, r * 0.6, 0, 0, 7); h.fill(); }
+    speckle(c, rng, S, 500, ['#ffffff', '#cfe8ff'], 0.5, 1, 1, 2.5); c.globalAlpha = 1;
+  },
+  tilesF(c, h, rng, p, S) { PATTERNS.tiles(c, h, rng, { wall: p.floor, mortar: p.mortar }, S); },
+  mosaicF(c, h, rng, p, S) { PATTERNS.mosaic(c, h, rng, { wall: p.floor, mortar: p.mortar, stripe: p.stripe }, S); },
+  cloudF(c, h, rng, p, S) { PATTERNS.clouds(c, h, rng, { wall: p.floor }, S); },
+  stoneF(c, h, rng, p, S) { PATTERNS.cobble(c, h, rng, { wall: p.floor, mortar: p.mortar }, S); }
+});
+function starPath(c, x, y, r) { c.beginPath(); for (let k = 0; k < 10; k++) { const a = k * Math.PI / 5 - Math.PI / 2, rr = k % 2 ? r * 0.45 : r; c.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); } c.closePath(); c.fill(); }
 
 const texCache = [];
 function makeTex(fn, pal, seed, S, rep) {
@@ -960,7 +1078,21 @@ const THEMES = [
   { id: 'hedge', name: 'هزارتوی پرچین', walls: ['hedge'], wall: ['#3f7a35', '#2f6428', '#4f8f40', '#356e2d'], mortar: '#102208', floorK: 'grass', floor: ['#3d6a2c', '#335a25', '#487a35'], ceil: '#000', torch: '#fff0a0', fog: '#050a10', fogD: .036, amb: .42, props: ['flower', 'plant'], fav: ['bee', 'frog', 'hedgehog', 'slime'], sky: true, flowers: ['#ff8fb8', '#ffffff', '#b98cff', '#ffd36b'] },
   { id: 'candy', name: 'قصر آب‌نباتی', walls: ['bricks', 'blocks'], wall: ['#d987ad', '#c46e98', '#e6a2c3'], mortar: '#efd2df', floorK: 'checker', floor: ['#e2bfd0', '#a8507e'], ceil: '#5c2a46', torch: '#ff9ad5', fog: '#14060f', fogD: .044, amb: .36, props: ['lollipop', 'cane'], fav: ['slime', 'cloud', 'bee', 'frog'], sprinkle: ['#ffffff', '#7fd8ff', '#ffe36b', '#9cf09a'] },
   { id: 'gold', name: 'معبد طلایی', walls: ['blocks', 'bricks'], wall: ['#c9a24c', '#b08a38', '#dcbc72'], mortar: '#d8cdb2', floorK: 'flag', floor: ['#cbbd9c', '#b3a47f'], ceil: '#3d2f14', torch: '#ffe28a', fog: '#0d0904', fogD: .042, amb: .4, props: ['column', 'pot'], fav: ['golem', 'robot', 'cactus', 'crab'] },
-  { id: 'cosmic', name: 'ایستگاه ستاره‌ای', walls: ['panels'], wall: ['#2a2f5a', '#22264a', '#353b6e'], mortar: '#0c0e22', floorK: 'metal', floor: ['#262a4c', '#1d2040'], ceil: '#0a0b1a', torch: '#a88dff', fog: '#05061a', fogD: .04, amb: .38, props: ['orb', 'pipe'], fav: ['robot', 'cloud', 'firefly', 'slime'], stars: true, stripe: '#6ff0ff' }
+  { id: 'cosmic', name: 'ایستگاه ستاره‌ای', walls: ['panels'], wall: ['#2a2f5a', '#22264a', '#353b6e'], mortar: '#0c0e22', floorK: 'metal', floor: ['#262a4c', '#1d2040'], ceil: '#0a0b1a', torch: '#a88dff', fog: '#05061a', fogD: .04, amb: .38, props: ['orb', 'pipe'], fav: ['robot', 'cloud', 'firefly', 'slime'], stars: true, stripe: '#6ff0ff' },
+  // ---- v7 places
+  { id: 'toys', name: 'اتاق اسباب‌بازی‌ها', walls: ['wallpaper', 'tiles'], wall: ['#7fb8e6', '#ffe9a8', '#e88aa8'], wood: '#b07a48', mortar: '#3a5a78', floorK: 'parquet', floorKs: ['parquet', 'checker'], floor: ['#c48c56', '#a8723e', '#d6a06a'], ceil: '#2e3a5a', torch: '#ffd08a', fog: '#0a0c18', fogD: .04, amb: .42, props: ['toyblock', 'ball', 'crate'], fav: ['robot', 'slime', 'bee', 'cloud'], decor: ['paintings', 'rugs', 'fairy', 'trim', 'band'], motes: 'dust' },
+  { id: 'persian', name: 'کاخ کاشی‌کاری', walls: ['mosaic', 'tiles'], wall: ['#1f8fa8', '#1c4fa0', '#f2efe6'], mortar: '#173452', stripe: '#e8c25a', floorK: 'mosaicF', floorKs: ['mosaicF', 'flag'], floor: ['#c9a25a', '#8a2a3a', '#f0e6d0'], ceil: '#14263e', ceilK: 'mosaic', torch: '#ffd08a', fog: '#05080f', fogD: .042, amb: .42, props: ['pot', 'column', 'lantern'], fav: ['golem', 'cloud', 'bee', 'cactus'], decor: ['rugs', 'lamps', 'banners', 'pillars', 'trim'], motes: 'dust' },
+  { id: 'bamboo', name: 'جنگل بامبو', walls: ['bamboo'], wall: ['#7fae4a', '#6a9a3c', '#94c25a', '#a8b85a'], mortar: '#1a2a10', floorK: 'grass', floor: ['#4a6a2c', '#3e5c24', '#56783a'], ceil: '#000', torch: '#ffb070', fog: '#0a0812', fogD: .038, amb: .44, props: ['lantern', 'plant', 'rock'], fav: ['frog', 'bee', 'hedgehog', 'mushroom'], sky: true, decor: ['fairy', 'glow', 'vines'], motes: 'fireflies' },
+  { id: 'cloudland', name: 'سرزمین ابرها', walls: ['clouds'], wall: ['#e8ecff', '#c8d0f5', '#f8f0ff', '#d8e4ff'], mortar: '#8a96c8', floorK: 'cloudF', floor: ['#dfe6ff', '#c2ccf2'], ceil: '#000', torch: '#fff0b0', fog: '#141a3a', fogD: .034, amb: .52, props: ['orb', 'flower', 'ball'], fav: ['cloud', 'firefly', 'bee', 'slime'], sky: true, stars: true, decor: ['fairy', 'glow', 'band'], motes: 'sparkles' },
+  { id: 'choco', name: 'کارخانهٔ شکلات', walls: ['choco'], wall: ['#6a3a22', '#5a301a', '#7a4428'], mortar: '#2a140a', sprinkle: ['#e8a85a'], floorK: 'checker', floorKs: ['checker', 'tilesF'], floor: ['#f0dcc0', '#7a4428'], ceil: '#2a160c', torch: '#ffc27a', fog: '#0f0704', fogD: .044, amb: .38, props: ['lollipop', 'barrel', 'cane'], fav: ['slime', 'bee', 'cloud', 'frog'], decor: ['band', 'lamps', 'trim', 'fairy'], motes: 'dust' },
+  { id: 'clock', name: 'برج ساعت‌ها', walls: ['gears'], wall: ['#6a5640', '#5a4834', '#7a6650'], mortar: '#20180f', stripe: '#e0b04a', floorK: 'parquet', floorKs: ['parquet', 'metal'], floor: ['#7a5a3a', '#6a4a2e', '#8a6844'], ceil: '#1e160e', ceilK: 'panels', torch: '#ffd9a0', fog: '#0a0704', fogD: .044, amb: .38, props: ['gear', 'pipe', 'crate'], fav: ['robot', 'golem', 'beetle', 'firefly'], beams: true, decor: ['lamps', 'pillars', 'band', 'paintings'], motes: 'dust' },
+  { id: 'ship', name: 'کشتی دزدان دریایی', walls: ['logs', 'planks'], wall: ['#8a5a36', '#74482a', '#9a6a40'], mortar: '#2a180c', floorK: 'wood', floor: ['#8a6038', '#7a5430', '#966a40'], ceil: '#24160c', ceilK: 'planks', torch: '#ffb35a', fog: '#080608', fogD: .046, amb: .36, props: ['barrel', 'crate', 'anchor'], fav: ['crab', 'frog', 'slime', 'beetle'], beams: true, decor: ['lamps', 'trim', 'paintings', 'puddles', 'banners'], motes: 'dust' },
+  { id: 'deep', name: 'اعماق اقیانوس', walls: ['scales', 'coral'], wall: ['#2a6a8a', '#1f5470', '#3a86a8', '#2a7a7a'], mortar: '#0a2232', sprinkle: ['#bff8ff', '#ffd6f0'], floorK: 'ripple', floor: ['#c8b888', '#b0a070'], ceil: '#06202e', torch: '#5ef2ff', fog: '#021624', fogD: .05, amb: .42, props: ['coral', 'shell', 'anchor'], fav: ['crab', 'slime', 'frog', 'cloud'], decor: ['glow', 'vines', 'fairy', 'drips'], motes: 'bubbles' },
+  { id: 'snowy', name: 'دهکدهٔ برفی', walls: ['logs'], wall: ['#7a5236', '#6a4630', '#8a5e3e'], mortar: '#2a180c', snowTop: true, floorK: 'snowF', floor: ['#eef6ff', '#d8e8f8'], ceil: '#000', torch: '#ffd9a0', fog: '#0c1426', fogD: .036, amb: .5, props: ['snow', 'lantern', 'crate'], fav: ['snowman', 'hedgehog', 'cloud', 'bee'], sky: true, decor: ['fairy', 'glow', 'band'], motes: 'snow' },
+  { id: 'circus', name: 'سیرک شاد', walls: ['stripes'], wall: ['#e84a5a', '#f6efe0', '#3a7ad8', '#f6efe0'], mortar: '#3a1a1a', stripe: '#ffd36b', floorK: 'checker', floorKs: ['checker', 'parquet'], floor: ['#3a2a5a', '#e8c25a'], ceil: '#2a1430', torch: '#ffe08a', fog: '#10060c', fogD: .042, amb: .42, props: ['ball', 'cane', 'toyblock'], fav: ['bee', 'slime', 'frog', 'cloud'], decor: ['banners', 'fairy', 'rugs', 'band'], motes: 'sparkles' },
+  { id: 'ruins', name: 'ویرانه‌های صحرا', walls: ['blocks', 'sand'], wall: ['#c8a46a', '#b08c58', '#dab884'], mortar: '#6a5434', floorK: 'ripple', floorKs: ['ripple', 'flag'], floor: ['#d6b47a', '#c09c62'], ceil: '#000', torch: '#ffb347', fog: '#100a14', fogD: .036, amb: .46, props: ['column', 'rock', 'pot'], fav: ['cactus', 'beetle', 'crab', 'golem'], sky: true, decor: ['pillars', 'glow', 'vines', 'banners'], motes: 'dust' },
+  { id: 'lab', name: 'آزمایشگاه رنگی', walls: ['tiles'], wall: ['#e8f2f4', '#d0e4e8', '#f4fafa'], mortar: '#8aa4aa', stripe: '#3ad8c0', floorK: 'tilesF', floor: ['#c8d8dc', '#aec4ca'], ceil: '#1c2a30', ceilK: 'panels', torch: '#b0ffef', fog: '#040a0c', fogD: .044, amb: .42, props: ['flask', 'orb', 'pipe'], fav: ['robot', 'slime', 'firefly', 'ghosty'], decor: ['lamps', 'band', 'trim', 'puddles', 'paintings'], motes: 'sparkles' },
+  { id: 'blossom', name: 'باغ شکوفه‌ها', walls: ['hedge'], wall: ['#f2a6c8', '#e888b4', '#fac8de', '#ffffff'], mortar: '#5a2a40', floorK: 'grass', floor: ['#5a8a3a', '#4e7a32', '#6a9a44'], ceil: '#000', torch: '#ffd6e8', fog: '#0c0816', fogD: .036, amb: .48, props: ['flower', 'lantern', 'plant'], fav: ['bee', 'frog', 'hedgehog', 'firefly'], sky: true, flowers: ['#ffffff', '#ffd36b', '#ff8fb8'], decor: ['fairy', 'glow', 'vines'], motes: 'petals' }
 ];
 
 // Non-scary, toy-like creatures. unlock = first level they may appear on
@@ -994,14 +1126,35 @@ const ROOM_STEPS = [[5, 1], [10, 2], [20, 4], [50, 7], [150, 9], [250, 11], [400
 function floorCount(L) { for (const [m, n] of ROOM_STEPS) if (L <= m) return n + 1; return 17; }
 const cycleName = c => c ? (CYCLE_NAMES[c] || ('بخش ' + fa(c + 1))) : '';
 // a maze that only story mode visits: dark tiles crossed by glowing neon lines
-const NEON_THEME = { id: 'neon', name: 'هزارتوی نئونی', walls: ['neon'], wall: ['#1d1a3c', '#17142f', '#241f4a'], mortar: '#08061a', floorK: 'grid', floor: ['#13102a', '#0e0c20'], ceil: '#0a0818', torch: '#ff6af0', fog: '#07041a', fogD: .04, amb: .42, props: ['orb', 'pipe'], fav: ['robot', 'ghosty', 'firefly', 'zippy'], neon: ['#ff3df5', '#3df5ff', '#9dff3d', '#ffd23d'] };
+const THEME_ORDER = ['stone', 'toys', 'ice', 'persian', 'jungle', 'bamboo', 'sand', 'choco', 'crystal', 'clock', 'mine', 'ship', 'shroom', 'cloudland', 'coral', 'deep', 'factory', 'lab', 'volcano', 'ruins', 'library', 'circus', 'autumn', 'snowy', 'hedge', 'blossom', 'candy', 'gold', 'cosmic'];
+THEMES.sort((a, b) => THEME_ORDER.indexOf(a.id) - THEME_ORDER.indexOf(b.id));
+// more variety for the original places: other floors, decorations and drifting motes per floor
+Object.entries({
+  stone: { floorKs: ['flag', 'stoneF', 'tilesF'], decor: ['trim', 'banners', 'pillars', 'drips', 'puddles', 'paintings'], motes: 'dust' },
+  ice: { floorKs: ['smooth', 'snowF'], decor: ['drips', 'glow', 'band', 'fairy'], motes: 'snow' },
+  jungle: { floorKs: ['flag', 'grass'], decor: ['vines', 'pillars', 'glow', 'puddles'], motes: 'fireflies' },
+  sand: { floorKs: ['dirt', 'ripple'], decor: ['banners', 'pillars', 'trim', 'paintings'], motes: 'dust' },
+  crystal: { floorKs: ['smooth', 'stoneF'], decor: ['drips', 'glow', 'fairy', 'band'], motes: 'sparkles' },
+  mine: { floorKs: ['dirt', 'wood'], decor: ['lamps', 'trim', 'puddles', 'drips'], motes: 'dust' },
+  shroom: { decor: ['glow', 'vines', 'fairy', 'puddles'], motes: 'fireflies' },
+  coral: { floorKs: ['dirt', 'ripple'], decor: ['glow', 'vines', 'band', 'fairy'], motes: 'bubbles' },
+  factory: { floorKs: ['metal', 'tilesF'], decor: ['lamps', 'band', 'trim', 'puddles', 'pillars'], motes: 'dust' },
+  volcano: { floorKs: ['dirt', 'stoneF'], decor: ['glow', 'drips', 'trim', 'pillars'], motes: 'embers' },
+  library: { floorKs: ['carpet', 'parquet'], decor: ['paintings', 'trim', 'rugs', 'lamps', 'banners'], motes: 'dust' },
+  autumn: { decor: ['fairy', 'vines', 'glow'], motes: 'leaves' },
+  hedge: { decor: ['fairy', 'glow', 'vines'], motes: 'fireflies' },
+  candy: { floorKs: ['checker', 'tilesF'], decor: ['band', 'fairy', 'paintings', 'rugs', 'trim'], motes: 'sparkles' },
+  gold: { floorKs: ['flag', 'mosaicF'], decor: ['banners', 'pillars', 'trim', 'band', 'rugs'], motes: 'sparkles' },
+  cosmic: { floorKs: ['metal', 'grid'], decor: ['band', 'lamps', 'glow', 'trim'], motes: 'sparkles' }
+}).forEach(([id, o]) => { const t = THEMES.find(x => x.id === id); if (t) Object.assign(t, o); });
+const NEON_THEME = { id: 'neon', name: 'هزارتوی نئونی', decor: ['band', 'glow', 'fairy'], motes: 'sparkles', walls: ['neon'], wall: ['#1d1a3c', '#17142f', '#241f4a'], mortar: '#08061a', floorK: 'grid', floor: ['#13102a', '#0e0c20'], ceil: '#0a0818', torch: '#ff6af0', fog: '#07041a', fogD: .04, amb: .42, props: ['orb', 'pipe'], fav: ['robot', 'ghosty', 'firefly', 'zippy'], neon: ['#ff3df5', '#3df5ff', '#9dff3d', '#ffd23d'] };
 function makeTheme(ti, cycle, L) { return makeThemeFrom(THEMES[ti], cycle, L); }
 function makeThemeFrom(base, cycle, L) {
   const hue = cycle === 0 ? 0 : ((cycle * 37) % 40) - 20, lit = cycle === 0 ? 0 : (((cycle * 53) % 30) - 15) / 100;
   const sh = c => hueShift(c, hue, lit);
   return Object.assign({}, base, {
     wall: base.wall.map(sh), floor: base.floor.map(sh), mortar: sh(base.mortar),
-    wallKind: base.walls[(cycle + L) % base.walls.length],
+    wallKind: base.walls[(cycle + L) % base.walls.length], floorK: (base.floorKs || [base.floorK])[(cycle + L * 3) % (base.floorKs || [base.floorK]).length],
     torch: cycle === 0 ? base.torch : hueShift(base.torch, hue * 0.6, 0),
     fogD: base.fogD * (1 + ((cycle * 29) % 7 - 3) * 0.04)
   });
@@ -1186,7 +1339,8 @@ const World = {
     if (this.hole) { const fm = new THREE.Mesh(keep(this.holedFloor(W, this.hole)), floorMat); fm.userData.noCast = true; G.add(fm); }
     else { const floor = new THREE.Mesh(fg, floorMat); floor.position.set((W - 1) * T / 2, 0, (W - 1) * T / 2); floor.userData.noCast = true; G.add(floor); }
     if (!th.sky) {
-      const ct = makeTex(PATTERNS.cobble, { wall: [th.ceil, shadeHex(th.ceil, 0.15), shadeHex(th.ceil, -0.2)], mortar: shadeHex(th.ceil, -0.5) }, cfg.seed + 2, 256, W); keep(ct.map); keep(ct.bump);
+      const ck = th.ceilK || ['cobble', 'planks', 'blocks', 'panels', 'cobble'][(cfg.seed >>> 3) % 5], cp = PATTERNS[ck] || PATTERNS.cobble;
+      const ct = makeTex(cp, { wall: [th.ceil, shadeHex(th.ceil, 0.15), shadeHex(th.ceil, -0.2)], mortar: shadeHex(th.ceil, -0.5), stripe: th.stripe && shadeHex(th.stripe, -0.4) }, cfg.seed + 2, 256, W); keep(ct.map); keep(ct.bump);
       const cm = keep(new THREE.MeshStandardMaterial({ map: ct.map, roughness: 1, side: THREE.DoubleSide })); let ceil;
       if (this.stairCut) { const r0 = this.stairRect(); ceil = new THREE.Mesh(keep(this.holedFloor(W, r0)), cm); ceil.position.y = WALL_H; }
       else { ceil = new THREE.Mesh(fg, cm); ceil.position.set((W - 1) * T / 2, WALL_H, (W - 1) * T / 2); ceil.rotation.x = Math.PI; }
@@ -1209,6 +1363,7 @@ const World = {
     if (this.lastFloor) this.buildExit(G, th, keep); else this.buildStairs(G, th, keep, wallMat);
     if (this.hole) this.buildArrival(G, th, keep); else this.buildTable(G, keep);
     this.buildProps(G, th, rng, keep);
+    this.buildDecor(G, th, mulberry32(cfg.seed + 33), keep); this.buildMotes(G, th, mulberry32(cfg.seed + 44), keep);
     if (this.floor > 0) this.buildPads(G, rng, keep, this.W >= 17 ? 2 : 1);
     if (th.beams) this.buildBeams(G, keep);
 
@@ -1578,16 +1733,130 @@ const World = {
       lollipop: g => { g.add(mk(Gm('lst', () => new THREE.CylinderGeometry(0.03, 0.03, 1.4, 6)), M('#ffffff'), 0, 0.7, 0)); const o = mk(Gm('ltop', () => new THREE.CylinderGeometry(0.4, 0.4, 0.1, 20)), M(R.pick(rng, ['#ff6ab0', '#6ad0ff', '#ffd36b'])), 0, 1.5, 0); o.rotation.x = Math.PI / 2; g.add(o); g.rotation.y = rng() * 3; return 0.2; },
       cane: g => { const o = mk(Gm('cane', () => new THREE.TorusGeometry(0.25, 0.06, 8, 16, Math.PI)), M('#ff4a6a'), 0, 1.3, 0); g.add(o); g.add(mk(Gm('cst', () => new THREE.CylinderGeometry(0.06, 0.06, 1.3, 8)), M('#ffffff'), 0.25, 0.65, 0)); g.rotation.y = rng() * 3; return 0.2; },
       column: g => { g.add(mk(Gm('col', () => new THREE.CylinderGeometry(0.32, 0.36, WALL_H, 14)), M('#f2ead8'), 0, WALL_H / 2, 0)); g.add(mk(Gm('colb', () => new THREE.BoxGeometry(0.9, 0.25, 0.9)), M('#e3c46a', { metalness: 0.6, roughness: 0.3 }), 0, 0.12, 0)); return 0.45; },
+      toyblock: g => { const cols = ['#e84a5a', '#3a7ad8', '#ffd36b', '#5ac85a']; for (let k = 0; k < 3; k++) { const s = R.range(rng, 0.45, 0.6), o = mk(Gm('tb', () => new THREE.BoxGeometry(1, 1, 1)), M(R.pick(rng, cols), { roughness: 0.5 }), R.range(rng, -0.3, 0.3), k === 2 ? 0.55 + s / 2 : s / 2, k === 1 ? 0.55 : k === 2 ? 0.25 : 0, s); o.rotation.y = rng(); g.add(o); } return 0.6; },
+      ball: g => { g.add(mk(Gm('ball', () => new THREE.SphereGeometry(0.38, 18, 12)), M(R.pick(rng, ['#e84a5a', '#3a7ad8', '#ffd36b', '#ff8fd0']), { roughness: 0.35 }), 0, 0.38, 0)); const b = mk(Gm('bst', () => new THREE.TorusGeometry(0.385, 0.035, 6, 24)), M('#ffffff', { roughness: 0.35 }), 0, 0.38, 0); b.rotation.x = 0.5; g.add(b); return 0.4; },
+      lantern: g => { g.add(mk(Gm('lpo', () => new THREE.CylinderGeometry(0.04, 0.05, 1.6, 6)), M('#3a2a1c'), 0, 0.8, 0)); const c = R.pick(rng, ['#ffd28a', '#ffb0c8', '#b8f0ff']); g.add(mk(Gm('lbox', () => new THREE.CylinderGeometry(0.2, 0.24, 0.42, 6)), M(c, { emissive: c, emissiveIntensity: 0.9 }), 0, 1.75, 0)); g.add(mk(Gm('lcap', () => new THREE.ConeGeometry(0.28, 0.2, 6)), M('#3a2a1c'), 0, 2.06, 0)); return 0.3; },
+      gear: g => { g.add(mk(Gm('gear', () => { const sh = new THREE.Shape(), n = 12; for (let k = 0; k < n * 4; k++) { const a = k * Math.PI / (n * 2), r = (k >> 1) % 2 ? 0.62 : 0.52; k ? sh.lineTo(Math.cos(a) * r, Math.sin(a) * r) : sh.moveTo(r, 0); } sh.holes.push(new THREE.Path().absarc(0, 0, 0.18, 0, Math.PI * 2, true)); const ge = new THREE.ExtrudeGeometry(sh, { depth: 0.14, bevelEnabled: false }); ge.translate(0, 0, -0.07); return ge; }), M('#c8963a', { metalness: 0.7, roughness: 0.35 }), 0, 0.64, 0)); g.rotation.y = rng() * 3; return 0.4; },
+      anchor: g => { const m = M('#4a4e56', { metalness: 0.7, roughness: 0.4 }); g.add(mk(Gm('ash', () => new THREE.CylinderGeometry(0.06, 0.06, 1.5, 8)), m, 0, 0.95, 0)); const a = mk(Gm('aarm', () => new THREE.TorusGeometry(0.45, 0.06, 6, 16, Math.PI)), m, 0, 0.66, 0); a.rotation.z = Math.PI; g.add(a); g.add(mk(Gm('aring', () => new THREE.TorusGeometry(0.14, 0.04, 6, 14)), m, 0, 1.78, 0)); g.add(mk(Gm('abar', () => new THREE.BoxGeometry(0.7, 0.08, 0.08)), m, 0, 1.45, 0)); g.rotation.y = rng() * 3; return 0.4; },
+      flask: g => { g.add(mk(Gm('ftab', () => new THREE.BoxGeometry(1.1, 0.08, 0.6)), M('#e8eef0'), 0, 0.85, 0)); for (const x of [-0.45, 0.45]) g.add(mk(Gm('fleg', () => new THREE.BoxGeometry(0.06, 0.85, 0.06)), M('#9aa4a8', { metalness: 0.5 }), x, 0.42, 0)); for (let k = 0; k < 3; k++) { const c2 = R.pick(rng, ['#3ad8c0', '#ff6ab0', '#ffd36b', '#8a7aff']); g.add(mk(Gm('flk', () => new THREE.SphereGeometry(0.12, 12, 8)), M(c2, { emissive: c2, emissiveIntensity: 0.6 }), -0.3 + k * 0.3, 1.01, 0)); g.add(mk(Gm('fneck', () => new THREE.CylinderGeometry(0.035, 0.035, 0.16, 8)), M('#cfeff0', { roughness: 0.2 }), -0.3 + k * 0.3, 1.17, 0)); } g.rotation.y = rng() * 3; return 0.6; },
       orb: g => { g.add(mk(Gm('orbp', () => new THREE.CylinderGeometry(0.15, 0.25, 0.8, 8)), M('#3a3f6a', { metalness: 0.5 }), 0, 0.4, 0)); g.add(mk(Gm('orb', () => new THREE.SphereGeometry(0.26, 16, 12)), M('#a8f0ff', { emissive: '#6ff0ff', emissiveIntensity: 1.2 }), 0, 1.0, 0)); return 0.3; }
     };
     const max = Math.min(spots.length, 14 + this.W);
     for (let k = 0; k < max; k++) {
-      const g = new THREE.Group(); const kind = R.pick(rng, th.props); const r = B[kind](g);
+      const g = new THREE.Group(); const kind = R.pick(rng, th.props); const r = (B[kind] || B.crate)(g);
       g.position.set(spots[k][0], 0, spots[k][1]); G.add(g); if (r) this.colliders.push({ x: g.position.x, z: g.position.z, r });
     }
     for (const rm of this.rooms) if (!rm.pillar && rm.w >= 3 && rm.h >= 3 && rng() < 0.5) {
-      for (const [cx, cz] of [[rm.x0, rm.z0], [rm.x0 + rm.w - 1, rm.z0 + rm.h - 1]]) { const g = new THREE.Group(); B[R.pick(rng, th.props)](g); g.position.set(cx * T + R.range(rng, -1.4, 1.4), 0, cz * T + R.range(rng, -1.4, 1.4)); G.add(g); this.colliders.push({ x: g.position.x, z: g.position.z, r: 0.45 }); }
+      for (const [cx, cz] of [[rm.x0, rm.z0], [rm.x0 + rm.w - 1, rm.z0 + rm.h - 1]]) { const g = new THREE.Group(); (B[R.pick(rng, th.props)] || B.crate)(g); g.position.set(cx * T + R.range(rng, -1.4, 1.4), 0, cz * T + R.range(rng, -1.4, 1.4)); G.add(g); this.colliders.push({ x: g.position.x, z: g.position.z, r: 0.45 }); }
     }
+  },
+
+  // v7: every floor dresses its corridors differently: a few decoration sets picked per floor from the place's list
+  buildDecor(G, th, rng, keep) {
+    const W = this.W, faces = [], sc = this.stairCut, sky = !!th.sky;
+    for (let j = 0; j < W; j++) for (let i = 0; i < W; i++) if (!this.isWall(i, j)) for (const [dx, dz] of DIRS)
+      if (this.isWall(i + dx, j + dz) && !(sc && i + dx === sc[0] && j + dz === sc[1])) faces.push({ i, j, x: i * T + dx * T / 2, z: j * T + dz * T / 2, yaw: Math.atan2(-dx, -dz), spawn: i <= 3 && j <= 2 });
+    let pool = (th.decor || ['trim', 'band', 'banners', 'paintings', 'glow', 'puddles', 'fairy']).filter(k => !(sky && (k === 'lamps' || k === 'drips')));
+    const picks = R.shuffle(rng, pool.slice()).slice(0, 3); if (!picks.includes('trim') && !sky && rng() < 0.5) picks.push('trim'); this.decor = picks;
+    const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), sv = new V3(), pv = new V3(), accent = th.stripe || th.torch;
+    const facePos = (f, along, up, out) => pv.set(f.x + Math.cos(f.yaw) * along + Math.sin(f.yaw) * out, up, f.z - Math.sin(f.yaw) * along + Math.cos(f.yaw) * out);
+    const inst = (geo, mat, list, fn) => { if (!list.length) return null; const im = new THREE.InstancedMesh(keep(geo), mat, list.length); list.forEach((f, k) => { fn(f, k); im.setMatrixAt(k, m4); }); G.add(im); return im; };
+    const onFace = (f, along, up, out, sx, sy, sz, rx) => { q.setFromEuler(e.set(rx || 0, f.yaw, 0, 'YXZ')); m4.compose(facePos(f, along, up, out), q, sv.set(sx || 1, sy || 1, sz || 1)); };
+    const glowT = keep((() => { const a = canv(64, 64), c = a.getContext('2d'), rg = c.createRadialGradient(32, 32, 1, 32, 32, 32); rg.addColorStop(0, 'rgba(255,255,255,1)'); rg.addColorStop(0.35, 'rgba(255,255,255,0.45)'); rg.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = rg; c.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(a); })());
+    const pts = (list, size, opacity) => { if (!list.length) return; const pos = new Float32Array(list.length * 3), col = new Float32Array(list.length * 3), cc = new THREE.Color();
+      list.forEach((o, k) => { pos.set([o.x, o.y, o.z], k * 3); cc.set(o.c); col.set([cc.r, cc.g, cc.b], k * 3); });
+      const g = keep(new THREE.BufferGeometry()); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('color', new THREE.BufferAttribute(col, 3));
+      const p = new THREE.Points(g, keep(new THREE.PointsMaterial({ map: glowT, size, vertexColors: true, transparent: true, opacity: opacity || 0.9, blending: THREE.AdditiveBlending, depthWrite: false }))); G.add(p); };
+    const canvasTex = (w, h, draw) => { const a = canv(w, h), c = a.getContext('2d'); draw(c, w, h); const t = keep(new THREE.CanvasTexture(a)); t.encoding = THREE.sRGBEncoding; t.anisotropy = 4; return t; };
+    const darkWood = th.wood || shadeHex(th.wall[0], -0.45);
+    for (const kind of picks) {
+      if (kind === 'trim') { // a skirting board along every wall, and a thinner rail above it
+        const mat = keep(new THREE.MeshStandardMaterial({ color: th.id === 'gold' ? '#e8c25a' : darkWood, roughness: 0.6, metalness: th.id === 'gold' ? 0.6 : 0 }));
+        inst(new THREE.BoxGeometry(T, 0.26, 0.08), mat, faces, f => onFace(f, 0, 0.13, 0.04));
+        inst(new THREE.BoxGeometry(T, 0.07, 0.06), mat, faces, f => onFace(f, 0, 1.05, 0.03));
+      } else if (kind === 'band') { // a coloured band around the walls at head height
+        const mat = keep(new THREE.MeshStandardMaterial({ color: accent, roughness: 0.4, metalness: 0.3, emissive: accent, emissiveIntensity: th.neon ? 0.8 : 0.12 }));
+        inst(new THREE.BoxGeometry(T, 0.14, 0.05), mat, faces, f => onFace(f, 0, 2.35, 0.025));
+      } else if (kind === 'pillars') { // flat pilasters with capitals on every other wall
+        const list = faces.filter((f, k) => (f.i + f.j) % 2 === 0), mat = keep(new THREE.MeshStandardMaterial({ color: shadeHex(th.wall[0], 0.12), roughness: 0.75 })), cap = keep(new THREE.MeshStandardMaterial({ color: shadeHex(th.wall[0], -0.25), roughness: 0.6 }));
+        inst(new THREE.BoxGeometry(0.7, sky ? WALL_H : WALL_H - 0.02, 0.22), mat, list, f => onFace(f, 0, (sky ? WALL_H : WALL_H - 0.02) / 2, 0.11));
+        inst(new THREE.BoxGeometry(0.95, 0.24, 0.34), cap, list, f => onFace(f, 0, 0.12, 0.17));
+        inst(new THREE.BoxGeometry(0.95, 0.24, 0.34), cap, list, f => onFace(f, 0, sky ? WALL_H - 0.12 : WALL_H - 0.14, 0.17));
+      } else if (kind === 'banners') { // hanging cloth banners with a friendly emblem
+        const cl = R.pick(rng, ['#b8343c', '#2a5aa8', '#2a8a5a', '#7a3aa8', '#c8782a']), em = R.int(rng, 0, 4);
+        const tex = canvasTex(128, 256, (c, w, h) => { c.fillStyle = cl; c.beginPath(); c.moveTo(0, 0); c.lineTo(w, 0); c.lineTo(w, h); c.lineTo(w / 2, h * 0.82); c.lineTo(0, h); c.closePath(); c.fill();
+          c.strokeStyle = '#ffd36b'; c.lineWidth = 8; c.beginPath(); c.moveTo(8, 4); c.lineTo(8, h - 18); c.moveTo(w - 8, 4); c.lineTo(w - 8, h - 18); c.stroke(); c.fillStyle = '#ffd36b'; c.fillRect(0, 0, w, 14);
+          c.fillStyle = '#ffe9a8'; const x = w / 2, y = h * 0.42; if (em === 0) starPath(c, x, y, 34); else if (em === 1) { c.beginPath(); c.arc(x, y, 30, 0.6, 5.7); c.arc(x + 14, y, 24, 5.4, 0.9, true); c.fill(); } else if (em === 2) { c.beginPath(); c.moveTo(x, y + 30); c.bezierCurveTo(x - 50, y - 6, x - 22, y - 40, x, y - 14); c.bezierCurveTo(x + 22, y - 40, x + 50, y - 6, x, y + 30); c.fill(); } else if (em === 3) { c.beginPath(); c.arc(x, y, 22, 0, 7); c.fill(); for (let k = 0; k < 10; k++) { const a = k * 0.628; c.fillRect(x + Math.cos(a) * 30 - 3, y + Math.sin(a) * 30 - 3, 6, 6); } } else { c.beginPath(); c.moveTo(x - 30, y + 18); c.lineTo(x - 30, y - 14); c.lineTo(x - 15, y + 2); c.lineTo(x, y - 24); c.lineTo(x + 15, y + 2); c.lineTo(x + 30, y - 14); c.lineTo(x + 30, y + 18); c.closePath(); c.fill(); } });
+        const list = faces.filter(f => !f.spawn && rng() < 0.22), off = list.map(() => R.range(rng, -1.2, 1.2)), mat = keep(new THREE.MeshStandardMaterial({ map: tex, alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.95 }));
+        inst(new THREE.PlaneGeometry(1.1, 2.2), mat, list, (f, k) => onFace(f, off[k], 3.6, 0.07));
+        inst(new THREE.CylinderGeometry(0.035, 0.035, 1.35, 6).rotateZ(Math.PI / 2), keep(new THREE.MeshStandardMaterial({ color: '#e8c25a', metalness: 0.7, roughness: 0.3 })), list, (f, k) => onFace(f, off[k], 4.72, 0.09));
+      } else if (kind === 'paintings') { // framed pictures: hills, a sun and a smiling cloud
+        const list = faces.filter(f => !f.spawn && rng() < 0.14), sky0 = R.pick(rng, ['#8fd0ff', '#ffc89a', '#c8b0ff', '#9fe8c8']);
+        const tex = canvasTex(256, 192, (c, w, h) => { const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, sky0); g.addColorStop(1, '#fff4dc'); c.fillStyle = g; c.fillRect(0, 0, w, h);
+          c.fillStyle = '#ffd36b'; c.beginPath(); c.arc(w * 0.78, h * 0.28, 22, 0, 7); c.fill();
+          for (const [x, y, r, col] of [[w * 0.25, h * 1.05, w * 0.42, '#6ab85a'], [w * 0.75, h * 1.1, w * 0.45, '#4f9a48'], [w * 0.5, h * 1.2, w * 0.5, '#82c86a']]) { c.fillStyle = col; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); }
+          c.fillStyle = '#ffffff'; for (const [x, r] of [[60, 18], [82, 24], [106, 17]]) { c.beginPath(); c.arc(x, 52, r, 0, 7); c.fill(); } c.fillStyle = '#3a2a2a'; c.fillRect(74, 50, 4, 6); c.fillRect(90, 50, 4, 6); c.fillRect(78, 62, 12, 3); });
+        const frameM = keep(new THREE.MeshStandardMaterial({ color: R.pick(rng, ['#8a5a2a', '#e8c25a', '#3a2a1c']), roughness: 0.5, metalness: 0.3 })), picM = keep(new THREE.MeshStandardMaterial({ map: tex, roughness: 0.8 }));
+        const off = list.map(() => R.range(rng, -1.1, 1.1));
+        inst(new THREE.BoxGeometry(1.5, 1.15, 0.08), frameM, list, (f, k) => onFace(f, off[k], 2.45, 0.04));
+        inst(new THREE.PlaneGeometry(1.3, 0.95), picM, list, (f, k) => onFace(f, off[k], 2.45, 0.085));
+      } else if (kind === 'lamps') { // lamps hanging on chains from the ceiling
+        const tiles = []; for (let j = 0; j < W; j++) for (let i = 0; i < W; i++) if (!this.isWall(i, j) && !(i <= 3 && j <= 3) && !(this.exitTile[0] === i && this.exitTile[1] === j) && rng() < 0.3) tiles.push({ x: i * T + R.range(rng, -0.8, 0.8), z: j * T + R.range(rng, -0.8, 0.8) });
+        const list = tiles.slice(0, 40), lc = R.pick(rng, ['#ffd28a', '#fff0c0', shadeHex(th.torch, 0.3)]), metal = keep(new THREE.MeshStandardMaterial({ color: '#3a3430', metalness: 0.7, roughness: 0.4 }));
+        const put = (o, y, s) => { q.identity(); m4.compose(pv.set(o.x, y, o.z), q, sv.set(s, s, s)); };
+        inst(new THREE.CylinderGeometry(0.015, 0.015, 1.3, 4), metal, list, o => put(o, WALL_H - 0.65, 1));
+        inst(new THREE.ConeGeometry(0.34, 0.26, 10, 1, true), keep(new THREE.MeshStandardMaterial({ color: R.pick(rng, ['#2a4a3a', '#6a2a2a', '#3a3a5a', '#7a5a2a']), side: THREE.DoubleSide, roughness: 0.6, metalness: 0.4 })), list, o => put(o, WALL_H - 1.38, 1));
+        inst(new THREE.SphereGeometry(0.1, 10, 8), keep(new THREE.MeshBasicMaterial({ color: lc, toneMapped: false })), list, o => put(o, WALL_H - 1.5, 1));
+        pts(list.map(o => ({ x: o.x, y: WALL_H - 1.52, z: o.z, c: lc })), 1.5, 0.6);
+      } else if (kind === 'rugs') { // a rug in every room
+        const tex = canvasTex(256, 256, (c, w, h) => { const a = R.pick(rng, ['#8a2a3a', '#2a4a8a', '#2a6a4a', '#7a4a8a']), b = R.pick(rng, ['#e8c25a', '#f2e6d0', '#ff9a6a']); c.fillStyle = a; c.fillRect(0, 0, w, h); c.strokeStyle = b; c.lineWidth = 10; c.strokeRect(14, 14, w - 28, h - 28); c.lineWidth = 3; c.strokeRect(30, 30, w - 60, h - 60);
+          c.fillStyle = b; c.beginPath(); for (let k = 0; k < 16; k++) { const an = k * Math.PI / 8, r = k % 2 ? 34 : 60; c.lineTo(w / 2 + Math.cos(an) * r, h / 2 + Math.sin(an) * r); } c.closePath(); c.fill(); c.fillStyle = a; c.beginPath(); c.arc(w / 2, h / 2, 18, 0, 7); c.fill();
+          for (let k = 0; k < 4; k++) { c.fillStyle = b; c.beginPath(); c.arc(k % 2 ? w - 52 : 52, k < 2 ? 52 : h - 52, 9, 0, 7); c.fill(); } });
+        const mat = keep(new THREE.MeshStandardMaterial({ map: tex, roughness: 1 }));
+        for (const rm of this.rooms) { if (rm.w < 2 || rm.h < 2) continue; const w = rm.w * T - 2.4, d = rm.h * T - 2.4, m = new THREE.Mesh(keep(new THREE.PlaneGeometry(w, d).rotateX(-Math.PI / 2)), mat); m.position.set((rm.x0 + (rm.w - 1) / 2) * T, 0.014, (rm.z0 + (rm.h - 1) / 2) * T); m.userData.noCast = true; G.add(m); }
+      } else if (kind === 'glow') { // little glowing stones and mushrooms along the foot of the walls
+        const list = faces.filter(() => rng() < 0.35), cols = [th.torch, shadeHex(th.torch, 0.3), accent];
+        const items = list.map(f => { const p = facePos(f, R.range(rng, -2, 2), 0.12, 0.25); return { x: p.x, y: 0.12, z: p.z, c: R.pick(rng, cols) }; });
+        const mat = keep(new THREE.MeshBasicMaterial({ color: '#ffffff', toneMapped: false }));
+        const im = inst(new THREE.IcosahedronGeometry(0.13, 0), mat, items, (o, k) => { q.setFromEuler(e.set(k, k * 2, 0)); m4.compose(pv.set(o.x, o.y, o.z), q, sv.set(1, 0.8, 1)); });
+        if (im) { const cc = new THREE.Color(); items.forEach((o, k) => im.setColorAt(k, cc.set(o.c))); }
+        pts(items.map(o => ({ x: o.x, y: 0.2, z: o.z, c: o.c })), 1.1, 0.7);
+      } else if (kind === 'puddles') { // shiny puddles that catch the torchlight
+        const tiles = []; for (let j = 0; j < W; j++) for (let i = 0; i < W; i++) if (!this.isWall(i, j) && rng() < 0.18) tiles.push({ x: i * T + R.range(rng, -1.3, 1.3), z: j * T + R.range(rng, -1.3, 1.3), s: R.range(rng, 0.6, 1.3), r: rng() * 6 });
+        inst(new THREE.CircleGeometry(1, 20).rotateX(-Math.PI / 2), keep(new THREE.MeshStandardMaterial({ color: shadeHex(th.floor[0], -0.55), roughness: 0.04, metalness: 0.5, transparent: true, opacity: 0.55, depthWrite: false })), tiles, o => { q.setFromEuler(e.set(0, o.r, 0)); m4.compose(pv.set(o.x, 0.012, o.z), q, sv.set(o.s, 1, o.s * 0.7)); });
+      } else if (kind === 'vines') { // leafy vines hanging down the walls
+        const leafC = th.leaves ? th.leaves[0] : th.id === 'deep' || th.id === 'coral' ? '#3aa88a' : th.id === 'blossom' ? '#e888b4' : '#4f9a45';
+        const tex = canvasTex(64, 256, (c, w, h) => { c.strokeStyle = shadeHex(leafC, -0.4); c.lineWidth = 4; c.beginPath(); for (let y = 0; y <= h; y += 8) c.lineTo(w / 2 + Math.sin(y * 0.05) * 8, y); c.stroke();
+          for (let y = 6; y < h - 4; y += 14) for (const s of [-1, 1]) { c.fillStyle = shadeHex(leafC, R.range(rng, -0.15, 0.2)); c.beginPath(); c.ellipse(w / 2 + Math.sin(y * 0.05) * 8 + s * 11, y, 11, 6, s * 0.6, 0, 7); c.fill(); } });
+        const list = faces.filter(() => rng() < 0.3), mat = keep(new THREE.MeshStandardMaterial({ map: tex, alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.9 })), off = list.map(() => R.range(rng, -2, 2)), len = list.map(() => R.range(rng, 1.6, 3.4));
+        inst(new THREE.PlaneGeometry(0.5, 1).translate(0, -0.5, 0), mat, list, (f, k) => onFace(f, off[k], WALL_H, 0.05, 1, len[k], 1));
+      } else if (kind === 'drips') { // stalactites hanging from the ceiling near the walls
+        const list = faces.filter(() => rng() < 0.4), items = list.map(f => { const p = facePos(f, R.range(rng, -2, 2), 0, R.range(rng, 0.3, 1.1)); return { x: p.x, z: p.z, s: R.range(rng, 0.5, 1.3) }; });
+        inst(new THREE.ConeGeometry(0.16, 0.9, 6).rotateX(Math.PI).translate(0, -0.45, 0), keep(new THREE.MeshStandardMaterial({ color: shadeHex(th.wall[0], -0.1), roughness: 0.6, metalness: th.id === 'ice' || th.id === 'crystal' ? 0.3 : 0 })), items, o => { q.identity(); m4.compose(pv.set(o.x, WALL_H, o.z), q, sv.set(o.s, o.s, o.s)); });
+      } else if (kind === 'fairy') { // strings of little coloured lights along the tops of the walls
+        const items = [], cols = ['#ff7ab8', '#ffd36b', '#7ae8ff', '#9dff7a', '#c99aff'], y0 = sky ? WALL_H + 0.02 : WALL_H - 0.35;
+        for (const f of faces) for (let k = 0; k < 7; k++) { const t = k / 6, p = facePos(f, (t - 0.5) * T, y0 - Math.sin(t * Math.PI) * 0.35, 0.08); items.push({ x: p.x, y: p.y, z: p.z, c: cols[(k + f.i + f.j) % cols.length] }); }
+        pts(items.slice(0, 5000), 0.5, 0.95);
+      }
+    }
+  },
+  // drifting motes for each place: dust in torchlight, bubbles under the sea, snow, petals, fireflies, embers
+  buildMotes(G, th, rng, keep) {
+    const kind = th.motes || 'dust', W = this.W, n = Math.min(900, W * W * 3), pos = new Float32Array(n * 3), ph = new Float32Array(n);
+    const open = []; for (let j = 0; j < W; j++) for (let i = 0; i < W; i++) if (!this.isWall(i, j)) open.push([i, j]);
+    for (let k = 0; k < n; k++) { const [i, j] = R.pick(rng, open); pos.set([i * T + R.range(rng, -2.3, 2.3), rng() * WALL_H, j * T + R.range(rng, -2.3, 2.3)], k * 3); ph[k] = rng() * 100; }
+    const g = keep(new THREE.BufferGeometry()); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('phase', new THREE.BufferAttribute(ph, 1));
+    const P = { dust: ['#ffe8c0', 0.05, 0.06, 0.35], bubbles: ['#c8f8ff', 0.7, 0.1, 0.55], snow: ['#ffffff', -0.55, 0.09, 0.8], petals: ['#ffc0dc', -0.35, 0.11, 0.85], fireflies: ['#d8ff7a', 0.08, 0.09, 0.95], embers: ['#ff9a4a', 0.5, 0.07, 0.9], sparkles: ['#fff2b0', 0.12, 0.07, 0.75], leaves: ['#e8963a', -0.4, 0.12, 0.85] }[kind] || ['#ffe8c0', 0.05, 0.06, 0.35];
+    const col = new THREE.Color(kind === 'dust' ? shadeHex(th.torch, 0.4) : P[0]);
+    const mat = keep(new THREE.ShaderMaterial({ uniforms: { time: this.padUni.time, col: { value: col }, rise: { value: P[1] }, sz: { value: P[2] * 900 }, al: { value: P[3] }, H: { value: WALL_H }, glow: { value: kind === 'fireflies' || kind === 'embers' || kind === 'sparkles' ? 1 : 0 } }, transparent: true, depthWrite: false, blending: kind === 'snow' || kind === 'petals' || kind === 'leaves' ? THREE.NormalBlending : THREE.AdditiveBlending,
+      vertexShader: `attribute float phase; uniform float time, rise, sz, H; varying float vA; varying float vPh;
+        void main(){ vec3 p = position; float t = time + phase; p.y = mod(p.y + t * rise, H); p.x += sin(t * 0.6 + phase) * 0.35; p.z += cos(t * 0.45 + phase * 1.3) * 0.35;
+          vec4 mv = modelViewMatrix * vec4(p, 1.0); float d = -mv.z; vA = smoothstep(0.0, 0.6, p.y) * smoothstep(H, H - 0.6, p.y) * smoothstep(22.0, 8.0, d); vPh = phase;
+          gl_PointSize = sz / max(d, 0.5); gl_Position = projectionMatrix * mv; }`,
+      fragmentShader: `uniform vec3 col; uniform float al, time, glow; varying float vA; varying float vPh;
+        void main(){ vec2 q = gl_PointCoord * 2.0 - 1.0; float r = length(q); float a = glow > 0.5 ? pow(max(0.0, 1.0 - r), 2.0) * (0.55 + 0.45 * sin(time * 3.0 + vPh * 5.0)) : smoothstep(1.0, 0.55, r);
+          if (a * vA < 0.01) discard; gl_FragColor = vec4(col, a * al * vA); }` }));
+    const pts = new THREE.Points(g, mat); pts.frustumCulled = false; G.add(pts); this.motes = pts;
   },
 
   updateLights(px, pz, dt, time) {

@@ -302,6 +302,98 @@ const PATTERNS = {
       }
     }
   },
+  // ---- v7 walls
+  tiles(c, h, rng, p, S) { // glossy square tiles with grout
+    c.fillStyle = p.mortar; c.fillRect(0, 0, S, S); h.fillStyle = '#333'; h.fillRect(0, 0, S, S);
+    const n = 8, w = S / n, m = S / 200;
+    for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
+      const col = shadeHex(R.pick(rng, p.wall), R.range(rng, -0.06, 0.06)), x = i * w + m, y = j * w + m, ww = w - 2 * m;
+      const g = c.createLinearGradient(x, y, x + ww, y + ww); g.addColorStop(0, shadeHex(col, 0.18)); g.addColorStop(1, shadeHex(col, -0.08));
+      c.fillStyle = g; rrect(c, x, y, ww, ww, m * 2); c.fill(); h.fillStyle = '#c8c8c8'; rrect(h, x, y, ww, ww, m * 2); h.fill();
+      c.fillStyle = 'rgba(255,255,255,0.3)'; c.fillRect(x + ww * 0.12, y + ww * 0.12, ww * 0.3, ww * 0.06);
+    }
+    if (p.stripe) { c.fillStyle = p.stripe; c.fillRect(0, S * 0.56, S, w * 0.45); h.fillStyle = '#eee'; h.fillRect(0, S * 0.56, S, w * 0.45); }
+  },
+  wallpaper(c, h, rng, p, S) { // striped wallpaper with little stars above a wooden wainscot
+    const cols = p.wall, n = 16, w = S / n;
+    for (let i = 0; i < n; i++) { c.fillStyle = i % 2 ? cols[0] : shadeHex(cols[0], 0.1); c.fillRect(i * w, 0, w, S); }
+    h.fillStyle = '#999'; h.fillRect(0, 0, S, S);
+    c.fillStyle = cols[1] || '#fff'; for (let k = 0; k < 46; k++) starPath(c, rng() * S, rng() * S * 0.6, S / 75);
+    const y0 = S * 0.66, wd = p.wood || shadeHex(cols[2] || cols[0], -0.4); c.fillStyle = wd; c.fillRect(0, y0, S, S - y0); h.fillStyle = '#bbb'; h.fillRect(0, y0, S, S - y0);
+    c.fillStyle = shadeHex(wd, 0.25); c.fillRect(0, y0, S, S / 50); h.fillStyle = '#eee'; h.fillRect(0, y0, S, S / 50);
+    c.strokeStyle = shadeHex(wd, -0.3); c.lineWidth = S / 150; h.strokeStyle = '#666'; h.lineWidth = S / 150;
+    for (let i = 0; i < 4; i++) for (const ctx of [c, h]) ctx.strokeRect(i * S / 4 + S / 40, y0 + S / 28, S / 4 - S / 20, S - y0 - S / 14);
+  },
+  bamboo(c, h, rng, p, S) { // a fence of bamboo stalks with knots and a few leaves
+    c.fillStyle = p.mortar; c.fillRect(0, 0, S, S); h.fillStyle = '#222'; h.fillRect(0, 0, S, S);
+    const n = 9, w = S / n;
+    for (let i = 0; i < n; i++) {
+      const x = i * w + R.range(rng, -2, 2), col = shadeHex(R.pick(rng, p.wall), R.range(rng, -0.1, 0.1)), ww = w * 0.86;
+      const g = c.createLinearGradient(x, 0, x + ww, 0); g.addColorStop(0, shadeHex(col, -0.3)); g.addColorStop(0.35, shadeHex(col, 0.22)); g.addColorStop(1, shadeHex(col, -0.35));
+      c.fillStyle = g; c.fillRect(x, 0, ww, S); const hg = h.createLinearGradient(x, 0, x + ww, 0); hg.addColorStop(0, '#555'); hg.addColorStop(0.4, '#eee'); hg.addColorStop(1, '#444'); h.fillStyle = hg; h.fillRect(x, 0, ww, S);
+      let y = rng() * S / 5; while (y < S) { c.fillStyle = shadeHex(col, -0.4); c.fillRect(x - 1, y, ww + 2, S / 80); h.fillStyle = '#fff'; h.fillRect(x - 1, y, ww + 2, S / 80); y += R.range(rng, S / 6, S / 4); }
+    }
+    for (let k = 0; k < 22; k++) { c.fillStyle = shadeHex(R.pick(rng, p.wall), R.range(rng, 0, 0.2)); c.beginPath(); c.ellipse(rng() * S, rng() * S, S / 26, S / 110, R.range(rng, -0.9, 0.9), 0, 7); c.fill(); }
+  },
+  clouds(c, h, rng, p, S) { // soft, puffy cloud walls
+    c.fillStyle = p.wall[1] || p.wall[0]; c.fillRect(0, 0, S, S); h.fillStyle = '#777'; h.fillRect(0, 0, S, S);
+    for (let i = 0; i < 80; i++) { const x = rng() * S, y = rng() * S, r = R.range(rng, S / 18, S / 8), col = R.pick(rng, p.wall);
+      for (const ox of [-S, 0, S]) for (const oy of [-S, 0, S]) { const gg = c.createRadialGradient(x + ox, y + oy - r * 0.3, r * 0.1, x + ox, y + oy, r); gg.addColorStop(0, shadeHex(col, 0.2)); gg.addColorStop(1, shadeHex(col, -0.06)); c.fillStyle = gg; c.beginPath(); c.arc(x + ox, y + oy, r, 0, 7); c.fill(); const v = R.int(rng, 150, 240); h.fillStyle = `rgb(${v},${v},${v})`; h.beginPath(); h.arc(x + ox, y + oy, r * 0.95, 0, 7); h.fill(); } }
+    if (p.stars) { speckle(c, rng, S, 120, ['#ffffff', '#fff3b0'], 0.4, 1, 1, 3); c.globalAlpha = 1; }
+  },
+  stripes(c, h, rng, p, S) { // circus-tent stripes under a scalloped band
+    const n = 8, w = S / n; for (let i = 0; i < n; i++) { c.fillStyle = p.wall[i % p.wall.length]; c.fillRect(i * w, 0, w, S); h.fillStyle = i % 2 ? '#a0a0a0' : '#808080'; h.fillRect(i * w, 0, w, S); }
+    c.fillStyle = p.stripe || '#ffd36b'; c.fillRect(0, S * 0.06, S, S * 0.06); for (let i = 0; i < 16; i++) { c.beginPath(); c.arc(i * S / 16 + S / 32, S * 0.12, S / 32, 0, Math.PI); c.fill(); }
+    h.fillStyle = '#ddd'; h.fillRect(0, S * 0.06, S, S * 0.09);
+    c.fillStyle = shadeHex(p.wall[0], -0.45); c.fillRect(0, S * 0.9, S, S * 0.1);
+    speckle(c, rng, S, 200, ['#ffffff'], 0.05, 0.15, 2, 5); c.globalAlpha = 1;
+  },
+  logs(c, h, rng, p, S) { // a log-cabin wall, with snow along each log if the theme has it
+    const n = 8, lh = S / n;
+    for (let r = 0; r < n; r++) { const y = r * lh, col = shadeHex(R.pick(rng, p.wall), R.range(rng, -0.1, 0.08));
+      const g = c.createLinearGradient(0, y, 0, y + lh); g.addColorStop(0, shadeHex(col, -0.4)); g.addColorStop(0.3, shadeHex(col, 0.15)); g.addColorStop(1, shadeHex(col, -0.45));
+      c.fillStyle = g; c.fillRect(0, y, S, lh); const hg = h.createLinearGradient(0, y, 0, y + lh); hg.addColorStop(0, '#333'); hg.addColorStop(0.4, '#ddd'); hg.addColorStop(1, '#222'); h.fillStyle = hg; h.fillRect(0, y, S, lh);
+      c.strokeStyle = shadeHex(col, -0.3); c.globalAlpha = 0.4; c.lineWidth = 1; for (let k = 0; k < 4; k++) { c.beginPath(); const yy = y + lh * R.range(rng, 0.3, 0.8); c.moveTo(0, yy); for (let x = 0; x <= S; x += 24) c.lineTo(x, yy + Math.sin(x * 0.02 + k) * 2); c.stroke(); } c.globalAlpha = 1;
+      for (let k = 0; k < 2; k++) { c.fillStyle = shadeHex(col, -0.3); c.beginPath(); c.ellipse(rng() * S, y + lh / 2, lh * 0.18, lh * 0.14, 0, 0, 7); c.fill(); }
+      if (p.snowTop) { c.fillStyle = '#f4fbff'; for (let x = 0; x < S; x += S / 24) { c.beginPath(); c.ellipse(x + R.range(rng, -3, 3), y + lh * 0.04, S / 36, lh * 0.13, 0, 0, 7); c.fill(); } }
+    }
+  },
+  scales(c, h, rng, p, S) { // shimmering fish-scale shingles
+    c.fillStyle = p.mortar; c.fillRect(0, 0, S, S); h.fillStyle = '#222'; h.fillRect(0, 0, S, S);
+    const n = 10, w = S / n, rh = w * 0.6;
+    for (let r = -1; r < S / rh + 1; r++) for (let i = -1; i <= n; i++) {
+      const x = i * w + (r % 2 ? w / 2 : 0), y = r * rh, col = shadeHex(R.pick(rng, p.wall), R.range(rng, -0.12, 0.12));
+      const g = c.createRadialGradient(x, y + rh * 0.4, 1, x, y, w * 0.6); g.addColorStop(0, shadeHex(col, 0.3)); g.addColorStop(1, shadeHex(col, -0.25));
+      c.fillStyle = g; c.beginPath(); c.arc(x, y, w * 0.55, 0, Math.PI); c.fill(); const v = R.int(rng, 140, 230); h.fillStyle = `rgb(${v},${v},${v})`; h.beginPath(); h.arc(x, y, w * 0.5, 0, Math.PI); h.fill();
+    }
+    speckle(c, rng, S, 120, p.sprinkle || ['#bff8ff'], 0.3, 0.8, 1, 3); c.globalAlpha = 1;
+  },
+  gears(c, h, rng, p, S) { // riveted panels with brass gears: the inside of a clock tower
+    PATTERNS.panels(c, h, rng, Object.assign({}, p, { stripe: null }), S);
+    for (let k = 0; k < 7; k++) { const x = rng() * S, y = rng() * S, r = R.range(rng, S / 16, S / 7), col = shadeHex(p.stripe || '#d8a84a', R.range(rng, -0.15, 0.1)), teeth = R.int(rng, 8, 14);
+      for (const ctx of [c, h]) { ctx.fillStyle = ctx === c ? col : '#e0e0e0'; ctx.beginPath(); for (let t = 0; t < teeth * 4; t++) { const a = t * Math.PI / (teeth * 2), rr = (t >> 1) % 2 ? r : r * 0.84; ctx.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); } ctx.closePath(); ctx.fill(); ctx.fillStyle = ctx === c ? shadeHex(col, -0.35) : '#555'; ctx.beginPath(); ctx.arc(x, y, r * 0.38, 0, 7); ctx.fill(); }
+      c.fillStyle = shadeHex(col, 0.3); c.beginPath(); c.arc(x, y, r * 0.12, 0, 7); c.fill(); }
+  },
+  choco(c, h, rng, p, S) { // a giant chocolate bar with caramel dripping from the top
+    c.fillStyle = p.mortar; c.fillRect(0, 0, S, S); h.fillStyle = '#333'; h.fillRect(0, 0, S, S);
+    const n = 4, w = S / n, m = S / 64;
+    for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) { const x = i * w + m, y = j * w + m, ww = w - 2 * m, col = shadeHex(R.pick(rng, p.wall), R.range(rng, -0.06, 0.06));
+      c.fillStyle = shadeHex(col, -0.25); rrect(c, x, y, ww, ww, m * 2); c.fill(); c.fillStyle = col; rrect(c, x + m, y + m, ww - 2 * m, ww - 2 * m, m * 1.5); c.fill();
+      c.fillStyle = 'rgba(255,240,220,0.16)'; rrect(c, x + m * 1.5, y + m * 1.5, ww * 0.5, ww * 0.12, m); c.fill();
+      h.fillStyle = '#999'; rrect(h, x, y, ww, ww, m * 2); h.fill(); h.fillStyle = '#ddd'; rrect(h, x + m, y + m, ww - 2 * m, ww - 2 * m, m); h.fill(); }
+    if (p.sprinkle) { c.fillStyle = p.sprinkle[0]; c.fillRect(0, 0, S, S / 30); for (let x = 0; x < S; x += S / 14) { rrect(c, x + R.range(rng, 0, S / 28), 0, S / 34, R.range(rng, S / 30, S / 9), S / 68); c.fill(); } }
+  },
+  mosaic(c, h, rng, p, S) { // Persian tilework: eight-pointed stars and crosses in turquoise, cobalt and cream
+    c.fillStyle = p.mortar; c.fillRect(0, 0, S, S); h.fillStyle = '#444'; h.fillRect(0, 0, S, S);
+    const n = 4, w = S / n, poly = (ctx, x, y, r0, r1, k0) => { ctx.beginPath(); for (let k = 0; k < k0 * 2; k++) { const a = k * Math.PI / k0, rr = k % 2 ? r1 : r0; ctx.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); } ctx.closePath(); ctx.fill(); };
+    for (let i = 0; i <= n; i++) for (let j = 0; j <= n; j++) { const x = i * w, y = j * w;
+      c.fillStyle = p.wall[0]; poly(c, x, y, w * 0.42, w * 0.28, 8); h.fillStyle = '#ddd'; poly(h, x, y, w * 0.42, w * 0.28, 8);
+      c.fillStyle = p.wall[2] || '#fff'; poly(c, x, y, w * 0.22, w * 0.14, 8);
+      c.fillStyle = p.wall[1]; poly(c, x, y, w * 0.1, w * 0.07, 8);
+      const cx = x + w / 2, cy = y + w / 2; c.fillStyle = p.wall[1]; poly(c, cx, cy, w * 0.24, w * 0.11, 4); h.fillStyle = '#bbb'; poly(h, cx, cy, w * 0.24, w * 0.11, 4);
+      c.fillStyle = p.stripe || '#ffd36b'; c.beginPath(); c.arc(cx, cy, w * 0.05, 0, 7); c.fill();
+    }
+  },
   coral(c, h, rng, p, S) {
     grad(c, S, 0, S, p.wall[0], p.wall[1]); h.fillStyle = '#777'; h.fillRect(0, 0, S, S);
     for (let i = 0; i < 260; i++) { const x = rng() * S, y = rng() * S, r = R.range(rng, S / 80, S / 22); const v = R.int(rng, 60, 230);
@@ -329,6 +421,32 @@ const FLOORS = {
   checker(c, h, rng, p, S) { const n = 4, w = S / n; for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) { c.fillStyle = (i + j) % 2 ? p.floor[0] : p.floor[1]; c.fillRect(i * w, j * w, w, w); } h.fillStyle = '#999'; h.fillRect(0, 0, S, S); speckle(c, rng, S, 120, p.sprinkle || ['#fff'], 0.6, 0.9, 3, 6); },
   carpet(c, h, rng, p, S) { FLOORS.wood(c, h, rng, { floor: [p.wood, shadeHex(p.wood, -0.1)], mortar: shadeHex(p.wood, -0.5) }, S); c.fillStyle = p.floor[0]; c.fillRect(S * .18, 0, S * .64, S); c.strokeStyle = p.floor[1]; c.lineWidth = S / 40; c.strokeRect(S * .24, -10, S * .52, S + 20); speckle(c, rng, S, 400, [p.floor[1]], 0.15, 0.3, 2, 4); }
 };
+
+// ---- v7 floors
+Object.assign(FLOORS, {
+  parquet(c, h, rng, p, S) { // basket-weave parquet
+    c.fillStyle = p.mortar; c.fillRect(0, 0, S, S); h.fillStyle = '#333'; h.fillRect(0, 0, S, S);
+    const n = 4, w = S / n, t = w / 3;
+    for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) for (let k = 0; k < 3; k++) { const col = shadeHex(R.pick(rng, p.floor), R.range(rng, -0.1, 0.1)), x = i * w, y = j * w;
+      const r = (i + j) % 2 ? [x + 1, y + k * t + 1, w - 2, t - 2] : [x + k * t + 1, y + 1, t - 2, w - 2]; c.fillStyle = col; c.fillRect(...r); h.fillStyle = '#bbb'; h.fillRect(...r);
+      c.fillStyle = 'rgba(255,255,255,0.06)'; c.fillRect(r[0], r[1], r[2], r[3] * 0.3); }
+  },
+  ripple(c, h, rng, p, S) { // wind- or water-rippled sand
+    c.fillStyle = p.floor[0]; c.fillRect(0, 0, S, S); h.fillStyle = '#888'; h.fillRect(0, 0, S, S);
+    for (let k = 0; k < 24; k++) { const y0 = k * S / 24; for (const [ctx, col, off] of [[c, shadeHex(p.floor[0], 0.12), 0], [c, shadeHex(p.floor[1] || p.floor[0], -0.14), S / 90], [h, '#ddd', 0], [h, '#444', S / 90]]) { ctx.strokeStyle = col; ctx.lineWidth = S / 140; ctx.beginPath(); for (let x = 0; x <= S; x += 8) { const y = y0 + off + Math.sin(x / S * 6.283 * 2 + k) * S / 70; x ? ctx.lineTo(x, y) : ctx.moveTo(x, y); } ctx.stroke(); } }
+    speckle(c, rng, S, 600, p.floor, 0.2, 0.5, 1, 3); c.globalAlpha = 1;
+  },
+  snowF(c, h, rng, p, S) { // fresh snow with soft blue hollows and glints
+    c.fillStyle = p.floor[0]; c.fillRect(0, 0, S, S); h.fillStyle = '#999'; h.fillRect(0, 0, S, S);
+    for (let i = 0; i < 60; i++) { const x = rng() * S, y = rng() * S, r = R.range(rng, S / 20, S / 7); c.fillStyle = 'rgba(150,180,225,0.13)'; c.beginPath(); c.ellipse(x, y, r, r * 0.6, 0, 0, 7); c.fill(); h.fillStyle = 'rgba(40,40,40,0.2)'; h.beginPath(); h.ellipse(x, y, r, r * 0.6, 0, 0, 7); h.fill(); }
+    speckle(c, rng, S, 500, ['#ffffff', '#cfe8ff'], 0.5, 1, 1, 2.5); c.globalAlpha = 1;
+  },
+  tilesF(c, h, rng, p, S) { PATTERNS.tiles(c, h, rng, { wall: p.floor, mortar: p.mortar }, S); },
+  mosaicF(c, h, rng, p, S) { PATTERNS.mosaic(c, h, rng, { wall: p.floor, mortar: p.mortar, stripe: p.stripe }, S); },
+  cloudF(c, h, rng, p, S) { PATTERNS.clouds(c, h, rng, { wall: p.floor }, S); },
+  stoneF(c, h, rng, p, S) { PATTERNS.cobble(c, h, rng, { wall: p.floor, mortar: p.mortar }, S); }
+});
+function starPath(c, x, y, r) { c.beginPath(); for (let k = 0; k < 10; k++) { const a = k * Math.PI / 5 - Math.PI / 2, rr = k % 2 ? r * 0.45 : r; c.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); } c.closePath(); c.fill(); }
 
 const texCache = [];
 function makeTex(fn, pal, seed, S, rep) {
