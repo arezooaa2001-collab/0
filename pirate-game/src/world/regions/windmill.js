@@ -71,13 +71,16 @@ export function decorate(c) {
   { const soil = new THREE.Color(0x8a6a42), cc = new THREE.Color(); paintTerrain(isl, (x, z, y, col) => { const [lx, lz] = toLocal(isl, x, z); const [u, v] = fieldUV(lx, lz); if (Math.abs(u) > FIELD.w / 2 + 1 || Math.abs(v) > FIELD.d / 2 + 1) return false;
     const si = Math.floor((v + FIELD.d / 2) / FIELD.stripe); const fv = (v + FIELD.d / 2) / FIELD.stripe - si; const edge = Math.abs(u) > FIELD.w / 2 - 0.5 || si < 0 || si >= nS;
     if (edge || fv < 0.16 || fv > 0.84) col.lerp(soil, 0.75); else col.lerp(cc.set(stripeCol(si)), 0.82); return true; }, [{ x: L.tulips.x, z: L.tulips.z, r: 44 }]); }
-  { const mats = [], cols = []; const sp = 0.95 / Math.sqrt(Math.max(0.5, dens)); const base = new THREE.Color(), tmp = new THREE.Color();
+  { // ~2000 tulips written straight into typed arrays (no per-tulip objects)
+    const sp = 0.95 / Math.sqrt(Math.max(0.5, dens)); const cap = Math.ceil(nS * 3 * (FIELD.w / sp + 2)); const mArr = new Float32Array(cap * 16), cArr = new Float32Array(cap * 3); let n = 0; const base = new THREE.Color();
     for (let si = 0; si < nS; si++) { base.set(stripeCol(si)); const v0 = -FIELD.d / 2 + (si + 0.5) * FIELD.stripe;
-      for (const dv of [-1.0, 0, 1.0]) for (let u = -FIELD.w / 2 + 1; u < FIELD.w / 2 - 1; u += sp) {
+      for (const dv of [-1.0, 0, 1.0]) for (let u = -FIELD.w / 2 + 1; u < FIELD.w / 2 - 1 && n < cap; u += sp) {
         const [lx, lz] = fieldXZ(u + (r() - 0.5) * 0.4, v0 + dv + (r() - 0.5) * 0.3); const p = P(lx, lz); const y = H(p.x, p.z);
-        const s = 0.9 + r() * 0.35; mats.push(new THREE.Matrix4().compose(_v.set(p.x, y - 0.03, p.z), _q.setFromEuler(_e.set((r() - 0.5) * 0.12, r() * TAU, (r() - 0.5) * 0.12)), _s.set(s, s * (0.9 + r() * 0.25), s)));
-        cols.push(tmp.copy(base).offsetHSL((r() - 0.5) * 0.03, 0, (r() - 0.5) * 0.08).getHex()); } }
-    const ti = instanced(WM.tulip(), mats, { colors: cols }); ti.name = 'tulips'; isl.meshes.deco.add(ti); nearSwitch(c, ti, 230); }
+        const s = 0.9 + r() * 0.35; _m.compose(_v.set(p.x, y - 0.03, p.z), _q.setFromEuler(_e.set((r() - 0.5) * 0.12, r() * TAU, (r() - 0.5) * 0.12)), _s.set(s, s * (0.9 + r() * 0.25), s)).toArray(mArr, n * 16);
+        const k = 0.9 + r() * 0.18; cArr[n * 3] = base.r * k; cArr[n * 3 + 1] = base.g * k; cArr[n * 3 + 2] = base.b * k; n++; } }
+    const ti = new THREE.Group(); ti.name = 'tulips';
+    for (const pt of WM.tulip()) { const im = new THREE.InstancedMesh(pt.geometry, pt.material, n); im.instanceMatrix.array.set(mArr.subarray(0, n * 16)); im.instanceColor = new THREE.InstancedBufferAttribute(cArr.slice(0, n * 3), 3); im.receiveShadow = true; im.computeBoundingSphere(); ti.add(im); }
+    isl.meshes.deco.add(ti); nearSwitch(c, ti, 230); }
 
   // ================================================================ windmills (towers static, rotors instanced + spinning)
   const rotorBase = []; const rotorCols = [];
