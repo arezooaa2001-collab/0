@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { Noise, clamp, smoothstep, lerp, rng } from '../core/util.js';
 import { groundDetail } from '../core/textures.js';
+import { shaderTime } from '../core/materials.js';
 import { WORLD_SIZE } from './data.js';
 import { REGION_TYPES } from './regions/index.js';
 
@@ -308,9 +309,37 @@ function distToSeg(x, z, p) {
 }
 
 let _tm = null, _tml = null;
+// uCaus: shallow-water caustics strength (set per frame from quality fx >= 2 and the sun; 0 = skipped by a uniform branch)
+export const terrainFx = { uCaus: { value: 0 } };
 export function terrainMaterial() {
   if (_tm) return _tm;
   _tm = new THREE.MeshStandardMaterial({ vertexColors: true, map: groundDetail(), roughness: 0.93, metalness: 0 });
+  // wet sand: a darker, glossier band above the waterline that follows the ocean's swash; caustics on the shallow sea floor
+  _tm.onBeforeCompile = (sh) => {
+    sh.uniforms.uTime = shaderTime; sh.uniforms.uCaus = terrainFx.uCaus;
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vTW;')
+      .replace('#include <project_vertex>', '#include <project_vertex>\n  vTW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>
+      uniform float uTime, uCaus; varying vec3 vTW;
+      float causticF(vec2 p, float t){
+        vec2 q = p + vec2(sin(p.y * 1.3 + t), sin(p.x * 1.1 - t * 0.8)) * 0.6;
+        float a = sin(q.x * 2.1 + t * 0.7) + sin(q.y * 2.3 - t * 0.6);
+        vec2 r = p * 1.7 + vec2(sin(p.y * 0.9 - t * 0.7), sin(p.x * 1.4 + t * 0.6)) * 0.5;
+        float b = sin(r.x * 1.9 - t * 0.5) + sin(r.y * 1.6 + t * 0.8);
+        return pow(clamp(1.0 - abs(a + b) * 0.45, 0.0, 1.0), 4.0);
+      }`)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+      float wl = 0.22 + 0.32 * (sin(uTime * 0.75 + (vTW.x + vTW.z) * 0.04) * 0.5 + 0.5);
+      float wet = (1.0 - smoothstep(wl, wl + 0.55, vTW.y)) * smoothstep(-1.2, -0.3, vTW.y);
+      diffuseColor.rgb *= 1.0 - wet * 0.3;`)
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n      roughnessFactor = mix(roughnessFactor, 0.38, wet * 0.75);')
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+      if (uCaus > 0.001 && vTW.y < 0.1) {
+        float dz = -vTW.y; float ck = smoothstep(0.05, 0.7, dz) * (1.0 - smoothstep(2.5, 8.0, dz));
+        if (ck > 0.0) totalEmissiveRadiance += diffuseColor.rgb * causticF(vTW.xz * 0.55, uTime * 0.9) * ck * uCaus;
+      }`);
+  };
+  _tm.customProgramCacheKey = () => 'terrainWet';
   return _tm;
 }
 export function terrainMaterialLow() {

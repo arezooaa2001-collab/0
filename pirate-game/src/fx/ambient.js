@@ -6,6 +6,7 @@
 import * as THREE from 'three';
 import { shaderTime, windUniform } from '../core/materials.js';
 import { particleAtlas } from '../core/textures.js';
+import { terrainFx } from '../world/terrain.js';
 
 const MAX = { leaves: 64, flies: 20, glow: 56, birds: 132 };
 // isl.life is a flat list: x, ground y, z, plant height, type (see LIFE_TYPES in decor.js)
@@ -190,9 +191,12 @@ export class Ambient {
   }
   update(dt) {
     const g = this.game; if (!this.leaves) return;
-    const life = g.quality?.life ?? 1; const indoor = !!g.inInterior || g.mode === 'title';
+    const life = g.quality?.life ?? 1; const indoor = !!g.inInterior;
     const night = g.sky?.night ?? 0; const day = 1 - night * 0.72;
-    for (const L of [this.leaves, this.flies, this.birds]) L.uniforms.uDay.value = day;
+    this.leaves.uniforms.uDay.value = this.flies.uniforms.uDay.value = this.birds.uniforms.uDay.value = day;
+    // shader detail switches are uniforms (no recompiles when quality changes): sea sparkles medium+, caustics high+
+    const fx = g.quality?.fx ?? 1; if (g.ocean?.uniforms?.uFx) g.ocean.uniforms.uFx.value = fx >= 1 ? 1 : 0;
+    terrainFx.uCaus.value = fx >= 2 && g.sky ? g.sky.uniforms.uSunVis.value * (1 - night) * (1 - Math.min(1, (g.weather?.storm || 0) * 1.5)) * 0.85 : 0;
     this.glow.uniforms.uNight.value = Math.min(1, Math.max(0, (night - 0.35) * 2.5));
     // gulls: always there (count by quality), hidden indoors and in very bad weather
     const bn = indoor ? 0 : Math.min(this.birds.count, Math.round(this.birds.count * Math.min(1, life * 0.6)) * (g.weather?.storm > 0.6 ? 0 : 1));

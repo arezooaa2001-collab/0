@@ -412,6 +412,7 @@ export class Game {
     const under = !this.inInterior && this.camera.position.y < this.ocean.heightAt(this.camera.position.x, this.camera.position.z) - 0.05;
     if (under !== this.underwater) { this.underwater = under; this.audio.setAmbience({ underwater: under }); }
     this.renderer.setGrade?.({ uUnder: under ? 1 : 0 });
+    this.renderer.setSun?.(this.inInterior || under ? null : this.sky, this.camera);
     this.updateAudio(dt);
     // autosave
     if (this.mode !== 'title' && this.mode !== 'cutscene') { this.autosaveT -= dt; if (this.autosaveT <= 0) { this.autosaveT = 75; this.save('auto'); } }
