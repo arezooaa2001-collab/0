@@ -61,7 +61,8 @@ export class Spyglass {
     this.on = true; this.prev = g.mode; this.zoom = 1.2; this.zoomT = 3;
     this.yaw = c.yaw; this.pitch = 0.02; this.saved = { yaw: c.yaw, pitch: c.pitch, zoom: c.zoom };
     this.cy = c.yaw; this.cp = 0.5; this.cz = 1; c.pitch = 0.5; c.zoom = 1;
-    if (this.prev === 'foot') { p.vel.set(0, 0); p.group.visible = false; this.yaw = p.heading; } else { p.char.setTool('spyglass'); }
+    if (this.prev === 'foot') { p.vel.set(0, 0); p.group.visible = false; this.yaw = p.heading; }
+    else { p.char.setTool('spyglass'); this.sailBefore = g.ship.sailTarget; g.ship.sailTarget = 0; } // nobody at the helm: reef the sails so the ship coasts to a stop instead of sailing on blind
     this.fun.enterMode(this, 'spy'); this.view.classList.remove('hidden'); this.resize(); g.ui.hud?.layer?.classList.add('spying'); g.uiRoot?.classList.add('spying');
     g.audio.play('funSpy');
     this.fun.tip('spy', this.fun.touchy() ? '🔭 دوربین شکاری! با جوی‌استیک یا کشیدن انگشت نگاه کن و با ➕ و ➖ بزرگ‌نمایی کن. چیزهای جالب برچسب می‌گیرن!' : '🔭 دوربین شکاری! با موس یا WASD نگاه کن، با چرخ موس یا + و - بزرگ‌نمایی کن. Esc می‌بندتش.', 6.5);
@@ -70,8 +71,8 @@ export class Spyglass {
     if (!this.on) return; const g = this.g; const p = g.player; const c = g.cameraCtl; this.on = false;
     this.view.classList.add('hidden'); g.ui.hud?.layer?.classList.remove('spying'); g.uiRoot?.classList.remove('spying'); for (const l of this.labels) { l.shown = false; l.el.classList.add('hidden'); }
     p.group.visible = true; if (this.saved) { c.yaw = this.yaw; c.pitch = 0.3; c.zoom = this.saved.zoom; }
-    if (this.prev === 'ship') { p.char.setTool(null); p.char.play('steer'); }
-    g.camera.fov = 55; g.camera.updateProjectionMatrix();
+    if (this.prev === 'ship') { p.char.setTool(null); p.char.play('steer'); if (!force && this.sailBefore > 0 && !g.ship.anchored && g.mode === 'spy') g.ship.sailTarget = this.sailBefore; } // back at the helm: sails as they were
+    this.sailBefore = 0; g.camera.fov = 55; g.camera.updateProjectionMatrix();
     if (!force) { this.fun.exitMode(this.prev === 'ship' ? 'ship' : 'foot'); g.audio.play('funSpy', { vol: 0.5 }); }
   }
   resize() { const r = Math.min(innerWidth, innerHeight) * 0.46; this.R = r; this.view.style.setProperty('--sr', r + 'px'); }

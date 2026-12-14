@@ -141,7 +141,9 @@ export async function buildTowns(game, step) {
   // ---------------- static batching ----------------
   // ~860 separate meshes (each also drawn again for shadows) → a few merged meshes per material per 70 m cell.
   // Moving parts stay separate: ships, buoys, lighthouse beam, flags, crane, doors (all exposed via userData).
-  try { const keep = animatedRefs(deco); batchStatic(deco, { keep, cell: 70, dedup: true }); batchStatic(deco, { keep, skipBatched: true }); shadowProxy(deco, { keep, cell: 70 }); } catch (e) { console.warn('town batch', e); }
+  let keepRefs = null;
+  try { const keep = keepRefs = animatedRefs(deco); batchStatic(deco, { keep, cell: 70, dedup: true }); batchStatic(deco, { keep, skipBatched: true }); shadowProxy(deco, { keep, cell: 70 }); } catch (e) { console.warn('town batch', e); }
+  townDetailCull(game, deco, keepRefs);
 
   // ---------------- townsfolk ----------------
   const pts = []; const C = W.colliders;
@@ -151,4 +153,37 @@ export async function buildTowns(game, step) {
   const pts2 = []; for (let x = PIER2.x; x <= PIER2.x + 70; x += 5) for (let z = PIER2.z - 30; z <= PIER2.z + 30; z += 5) { const h = H(x, z); if (h < 1.6 || h > 6) continue; if (C.query(x, z, 1.1).some((o) => o.y1 > h + 0.5)) continue; pts2.push({ x, z }); }
   npcs()?.addTownsfolk(Math.round(5 * Math.max(0.6, dens)), pts2, p2spots, 21);
   void SHIPS;
+}
+
+// Small town props (lamps, crates, barrels, signs, buoys, the fittings of the moored ships…) cost a draw call each and
+// are only a few pixels tall from across the bay. Below "high" quality they drop out past a distance scaled by their
+// size (and by the camera zoom, so the spyglass still sees them). Hidden by camera layer, which leaves `visible` to the
+// game's own toggles. Parts that move (moored ships bobbing, buoys) re-read their position at each check, which runs
+// ~3×/s without allocating.
+const CULL_LAYER = 3;
+function townDetailCull(game, root, keep) {
+  const moving = new Set(); if (keep) for (const o of keep) o.traverse?.((c) => moving.add(c));
+  const list = []; const c = new THREE.Vector3(); root.updateMatrixWorld(true);
+  root.traverse((o) => {
+    if (!o.isMesh || o.isInstancedMesh || o.isSkinnedMesh || o.layers.mask !== 1 || !o.geometry) return;
+    const g = o.geometry; if (!g.boundingSphere) g.computeBoundingSphere(); const bs = g.boundingSphere; if (!bs) return;
+    const r = bs.radius * o.matrixWorld.getMaxScaleOnAxis(); if (!(r > 0 && r < 3)) return;
+    c.copy(bs.center).applyMatrix4(o.matrixWorld);
+    list.push({ o, x: c.x, y: c.y, z: c.z, r: Math.max(0.9, r), off: false, move: moving.has(o) ? bs.center : null });
+  });
+  if (!list.length) return;
+  const tan30 = Math.tan(Math.PI / 6); let t = 0, active = false;
+  game.townDetail = { count: list.length, hidden: () => list.reduce((n, e) => n + (e.off ? 1 : 0), 0) }; // for tests
+  game.world.onUpdate((dt, cam) => {
+    t -= dt; if (t > 0 || !cam) return; t = 0.3;
+    const dens = game.quality?.density ?? 1;
+    if (dens >= 1) { if (active) { active = false; for (const e of list) if (e.off) { e.off = false; e.o.layers.set(0); } } return; }
+    active = true;
+    const fov = game.camera?.fov || 60; const K = (40 + dens * 70) * tan30 / Math.tan(fov * Math.PI / 360); // veryLow 61, low 75, medium 92 m per metre of size
+    for (let i = 0; i < list.length; i++) {
+      const e = list[i]; if (e.move) { c.copy(e.move).applyMatrix4(e.o.matrixWorld); e.x = c.x; e.y = c.y; e.z = c.z; }
+      const dx = e.x - cam.x, dy = e.y - cam.y, dz = e.z - cam.z; const d2 = dx * dx + dy * dy + dz * dz; const lim = e.r * K;
+      if (e.off) { if (d2 < lim * lim * 0.81) { e.off = false; e.o.layers.set(0); } } else if (d2 > lim * lim) { e.off = true; e.o.layers.set(CULL_LAYER); }
+    }
+  });
 }

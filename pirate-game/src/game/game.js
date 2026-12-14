@@ -189,13 +189,15 @@ export class Game {
       const m = this.ui.menus; if (this.ui.dialog?.isOpen) { this.ui.dialog.close?.(); return true; }
       if (this.ui.map?.isOpen) { this.ui.map.close(); return true; }
       if (m?.isOpen()) { if (m.current === 'title') return true; m.back(); return true; }
+      if (this.mode === 'cutscene' && this.skipCutscene()) return true; // a skippable cutscene or ride keeps playing behind a menu: back skips it instead
       if (this.mode !== 'title') m?.open('pause'); return true;
     };
     window.onAndroidPause = () => { this.audio.suspend?.(); if (this.mode !== 'title' && this.mode !== 'loading') this.save('auto'); };
     window.onAndroidResume = () => { this.audio.resume?.(); };
     document.addEventListener('visibilitychange', () => { if (document.hidden) window.onAndroidPause(); else window.onAndroidResume(); });
   }
-  toggleMenu() { const m = this.ui.menus; if (!m || this.mode === 'title') return; if (m.isOpen()) m.back(); else m.open('pause'); }
+  toggleMenu() { const m = this.ui.menus; if (!m || this.mode === 'title') return; if (m.isOpen()) m.back(); else if (this.mode !== 'cutscene' || !this.skipCutscene()) m.open('pause'); }
+  skipCutscene() { const f = this.ui.dialog?.onSkip; if (!f) return false; this.audio.play('click'); f(); return true; }
   pause(on) { this.paused = !!on; if (on) this.input.clear(); }
 
   // ---------- new game / save / load ----------

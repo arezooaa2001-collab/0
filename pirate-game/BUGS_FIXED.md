@@ -147,6 +147,15 @@ Each entry says what went wrong for the player and what changed.
     next story chapter never began. The ride itself stayed "in use" for the rest of the session. A load or new
     game now ends any ride without a reward and releases every lock, and a lock can no longer drop below zero.
 
+## Fun features
+
+38. **Raising the spyglass on deck left the ship sailing at full speed with nobody at the helm.** It ran straight on
+    while you looked around, into rocks or an island. The sails are now reefed while you look, so the ship coasts
+    to a stop. When you lower the glass, the sails go back to how they were.
+39. **The Android Back button (and Esc) opened the pause menu during a ride or a cutscene, which kept playing
+    behind the menu.** Back now skips a skippable cutscene or ride, the same as its skip button. Only a cutscene
+    that cannot be skipped still opens the pause menu.
+
 ### Hardening (not counted above)
 
 - Photo mode now always ends when its panel is left with "back", and the photo key does nothing over a menu or
