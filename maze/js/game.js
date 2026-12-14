@@ -23,7 +23,7 @@ if (!Array.isArray(save.guns)) save.guns = []; save.guns = save.guns.filter(id =
 if (!Array.isArray(save.skins)) save.skins = ['base']; if (!save.skins.includes('base')) save.skins.unshift('base');
 save.story = clamp(save.story | 0 || 1, 1, STORY_N + 1); save.xp = Math.max(0, +save.xp || 0); save.timedBest = Math.max(0, save.timedBest | 0);
 for (const m of ['arena', 'timed']) if (!Array.isArray(save.lb[m])) save.lb[m] = [];
-if (typeof save.name !== 'string') save.name = ''; save.autoFire = save.autoFire === undefined ? isTouch : !!save.autoFire;
+if (typeof save.name !== 'string') save.name = ''; if (save.stairs !== 'auto') save.stairs = 'walk'; save.autoFire = save.autoFire === undefined ? isTouch : !!save.autoFire;
 if (!WEAPONS[save.wpn | 0]) save.wpn = 0;
 if (isTouch) document.body.classList.add('touch');
 const up = id => save.up[id] | 0;
@@ -137,7 +137,8 @@ function show(id) { for (const o of overlays) $(o).classList.toggle('hidden', o 
   $('hud').classList.toggle('hidden', !inGame); $('touch').classList.toggle('hidden', !(isTouch && inGame && !id)); }
 function lock() { if (isTouch) return; try { const p = canvas.requestPointerLock && canvas.requestPointerLock(); if (p && p.catch) p.catch(() => { }); } catch (e) { } }
 function unlock() { try { if (document.pointerLockElement) document.exitPointerLock(); } catch (e) { } }
-const fade = v => { $('fade').style.opacity = v; };
+const fade = v => { $('fade').style.transition = ''; $('fade').style.opacity = v; };
+const setFade = v => { const e = $('fade'); e.style.transition = 'none'; e.style.opacity = v.toFixed(3); };
 const floorLabel = () => G.cfg.story ? G.cfg.name : G.floors > 1 ? 'طبقهٔ ' + fa(G.floor + 1) + ' از ' + fa(G.floors) + ' • ' + G.cfg.name : G.cfg.name;
 const floorSecrets = () => { const L = G.L, F = G.floors, f = G.floor, v = f === vaultFloor(L, F), g = f === goldenFloor(L, F);
   return v && g ? ' این طبقه یک کلید طلایی، یک صندوق افسانه‌ای و یک موجود طلایی دارد!' : v ? ' در این طبقه یک کلید طلایی و یک صندوق افسانه‌ای پنهان است!' : g ? ' یک موجود طلایی هم این‌جا قایم شده.' : ''; };
@@ -306,7 +307,7 @@ function buildLevel(L, forMenu, floor, carry, over) {
   G.explored = new Uint8Array(World.W * World.W); G.flow = World.bfs(...World.tileOf(hero.pos.x, hero.pos.z)); G.firing = false;
   if (!forMenu && !cfg.reverse) Team.spawn(scene, activeTeam(), hero.pos, hero.yaw); else Team.clear(); renderTeamHud(); G.auto = null; G.cine = null; G.cineW = 0; G.readShown = false;
   World.exit.uni.open.value = 0; if (World.paper) { World.paper.position.copy(World.paperHome); World.paper.quaternion.copy(World.paperHomeQ); }
-  G.par = parTime(); G.climb = null; G.arrive = null; G.padCd = 0; G.padLock = null; G.floorStart = null;
+  G.par = parTime(); G.climb = null; G.arrive = null; G.gy = 0; G.jumping = false; G.onStair = false; G.holeOK = false; G.leaving = false; G.stairFade = 0; G.stairTip = false; G.camY = 1.62; G.padCd = 0; G.padLock = null; G.floorStart = null;
   G.super = 0; G.ms = newTally(); G.misRun = new Set(); G.missions = special || forMenu ? [] : levelMissions(L, cfg.floors); G.wave = 0; G.waveWait = !!cfg.arena; G.waveT = 3.5;
   G.vy = 0; G.hj = false; G.hjCd = 0; G.airMax = 0; G.shockCd = 0; G.radar = 0; G.lamp = 0; G.skey = false; G.lockT = 0; G.zoom = 0; G.scopeHold = false; G.touchScope = false; G.fireOnce = false;
   G.timeLeft = cfg.timed ? TIMED_SEC : 0; G.spawnT = 1.5; G.tk = 0; G.tcfg = null; G.goldenDone = false; G.sprintT = 0; G.callT = 6; G.aimOn = false; G.beamAcc = 0; G.beamN = 0; G.storyAllT = 0;
@@ -335,7 +336,10 @@ function buildLevel(L, forMenu, floor, carry, over) {
     else if (cfg.story) banner(storyWorld(cfg.story).name, 'مرحلهٔ ' + fa(cfg.story) + ' از ' + fa(STORY_N) + (cfg.boss ? ' • غول بزرگ!' : ' • کلید را پیدا کن'));
     else if (G.floor > 0) {
       banner('طبقهٔ ' + fa(G.floor + 1) + ' از ' + fa(G.floors), cfg.name + (cfg.boss ? ' • طبقهٔ رئیس' : ''));
-      G.arrive = { t: 0 }; hero.pos.copy(World.arrival.from);
+      if (walkStairs()) { // you walk up out of the stairwell yourself while the screen slowly brightens
+        const A = World.arrival, z = A.h.z0 + 1.45; hero.pos.set(World.spawn.x, A.tread(z + 0.12), z); hero.yaw = 0; hero.vel.set(0, 0, 0); G.camYaw = 0; G.camPitch = -0.14;
+        G.arrive = { t: 0, walk: true }; G.holeOK = true; A.box.heroOff = true; G.introT = 2.6; G.cine = null; G.cineW = 0; setFade(1);
+      } else { G.arrive = { t: 0 }; hero.pos.copy(World.arrival.from); }
       save.ckpt = { L, f: G.floor, c: G.floorStart }; store();
     } else banner('مرحله ' + fa(L), cfg.name + (G.floors > 1 ? ' • ' + fa(G.floors) + ' طبقه' : '') + (cfg.boss ? ' • مرحلهٔ رئیس' : ''));
   }
@@ -395,9 +399,9 @@ function buildSkills() {
 $('skills').addEventListener('click', e => { const b = e.target.closest('[data-w]'); if (b) switchWeapon(+b.dataset.w); });
 function startLevel(L, floor, carry, internal) {
   if (!internal && needAmmo(() => startLevel(L, floor, carry))) return;
-  G.mode = 'level'; Sound.init(); G.state = 'loading'; show('loading'); lock();
+  G.mode = 'level'; Sound.init(); G.state = 'loading'; if (internal && walkStairs()) { show(null); setFade(1); } else show('loading'); lock();
   $('loadTxt').textContent = floor ? 'در حال بالا رفتن به طبقهٔ ' + fa(floor + 1) + ' از ' + fa(floorCount(L)) + '…' : 'در حال ساختن مرحلهٔ ' + fa(L) + '…';
-  setTimeout(() => { buildLevel(L, false, floor, carry); fade(0); }, 40);
+  setTimeout(() => { buildLevel(L, false, floor, carry); if (!(G.arrive && G.arrive.walk)) fade(0); }, 40);
 }
 // continue a many-floored level from the last floor you reached
 // v6 modes: story stages and the three-minute timed run
@@ -412,16 +416,39 @@ function startTimed() {
 }
 function resumeOrStart(L) { const c = save.ckpt; if (c && c.L === L && c.f > 0 && c.c) startLevel(L, c.f, c.c); else startLevel(L); }
 function retryFloor() { if (G.mode === 'arena') { startArena(); return; } if (G.mode === 'timed') { startTimed(); return; } if (G.mode === 'story') { startStory(G.cfg.story); return; } if (G.floor > 0 && G.floorStart) startLevel(G.L, G.floor, Object.assign({}, G.floorStart, { hp: null })); else startLevel(G.L); }
-function climbStairs() {
+function climbStairs() { // the short automatic climb (chosen in settings)
   const ex = World.exit; G.state = 'climb'; G.firing = false; G.climb = { t: 0 }; G.cine = climbCam; Sound.stairs(); buzz(30);
   hero.yaw = Math.atan2(ex.side[0], ex.side[1]); toast('به طبقهٔ ' + fa(G.floor + 2) + ' می‌روی…', 2);
 }
 function updateClimb(dt) {
   const ex = World.exit, c = G.climb; c.t += dt;
-  const z = -1.55 + Math.min(c.t, 1.9) * 2.0, p = ex.local(z);
-  hero.pos.set(p.x, ex.climb(z), p.z); hero.vel.set(ex.side[0] * 2.2, 0, ex.side[1] * 2.2); hero.yaw = dampAngle(hero.yaw, Math.atan2(ex.side[0], ex.side[1]), 10, dt);
-  if (c.t > 1.2 && !c.fade) { c.fade = true; fade(1); }
-  if (c.t > 1.75 && !c.gone) { c.gone = true; nextFloor(); }
+  const z = ex.z0 - 0.6 + c.t * 2.6, p = ex.local(z);
+  hero.pos.set(p.x, ex.climb(z), p.z); hero.vel.set(ex.side[0] * 2.9, 0, ex.side[1] * 2.9); hero.yaw = dampAngle(hero.yaw, Math.atan2(ex.side[0], ex.side[1]), 10, dt);
+  const k = clamp((z - 2.2) / (ex.zEnd - 0.55 - 2.2), 0, 1); setFade(smooth(k));
+  if (k >= 1 && !c.gone) { c.gone = true; nextFloor(); }
+}
+// ------------------------------------------------------------------ v7: stairs you walk up yourself
+const walkStairs = () => save.stairs !== 'auto';
+function groundY() { // the height of whatever is under your feet
+  G.onStair = false; const ex = World.exit, A = World.arrival;
+  if (ex && ex.stairs && G.exitOpen && walkStairs()) { const g = ex.ground(hero.pos); if (g) { G.onStair = true; G.stairL = g.l; return g.y; } }
+  if (G.holeOK && A) { const h = A.h; if (hero.pos.z < h.z1) return A.tread(hero.pos.z + 0.12); }
+  return 0;
+}
+function stairFence() { // keeps you inside the stairwells while you're in them
+  const A = World.arrival;
+  if (G.holeOK && A) { const h = A.h, p = hero.pos; if (p.z < h.z1 + 0.36) { p.x = clamp(p.x, h.x0 + 0.36, h.x1 - 0.36); p.z = Math.max(p.z, h.z0 + 0.36); } else G.holeOK = false; A.box.heroOff = G.holeOK; }
+  const ex = World.exit;
+  if (ex && ex.stairs && World.stairCut) { const l = ex.toLocal(hero.pos); if (l.z > T / 2 - 0.4 && l.z < T * 1.5 && Math.abs(l.x) < 1.45) { const x = clamp(l.x, -0.93, 0.93), z = Math.min(l.z, ex.zEnd - 0.36); if (x !== l.x || z !== l.z) { const q = ex.local(z, x); hero.pos.x = q.x; hero.pos.z = q.z; } } }
+}
+function stairWalk(dt) { // the higher you climb into the stairwell, the darker it gets; at the top you're on the next floor
+  const ex = World.exit; if (!ex || !ex.stairs) return;
+  ex.block.heroOff = walkStairs() && G.exitOpen; ex.sign.visible = !(G.onStair || G.state === 'climb');
+  if (G.state === 'climb' || G.leaving) return;
+  if (!G.onStair || !walkStairs()) { if (G.stairFade > 0) { G.stairFade = Math.max(0, G.stairFade - dt * 2); setFade(G.stairFade); } return; }
+  if (!G.stairTip) { G.stairTip = true; toast('از پله‌ها بالا برو تا به طبقهٔ ' + fa(G.floor + 2) + ' برسی.', 2.5); Sound.stairs(); }
+  const k = clamp((G.stairL.z - 2.2) / (ex.zEnd - 0.55 - 2.2), 0, 1); G.stairFade = smooth(k); setFade(G.stairFade);
+  if (k >= 1) { G.leaving = true; G.firing = false; nextFloor(); }
 }
 function nextFloor() {
   const left = coins.take(); save.coins += left; G.coinsGot += left; G.ammoW[G.wi] = G.ammo;
@@ -430,7 +457,8 @@ function nextFloor() {
   store(); startLevel(G.L, G.floor + 1, carry, true);
 }
 function updateArrive(dt) { // climbing out of the stairwell onto a new floor
-  const a = G.arrive, A = World.arrival; a.t += dt; const k = smooth(Math.min(1, a.t / 1.6)), z = A.from.z + (World.spawn.z - A.from.z) * k;
+  const a = G.arrive, A = World.arrival; a.t += dt;
+  if (a.walk) { setFade(1 - smooth(Math.min(1, a.t / 2))); if (a.t >= 2) { G.arrive = null; fade(0); } return; } const k = smooth(Math.min(1, a.t / 1.6)), z = A.from.z + (World.spawn.z - A.from.z) * k;
   hero.pos.set(World.spawn.x, A.y(z), z); hero.vel.set(0, 0, k < 1 ? 2.2 : 0); hero.yaw = 0;
   if (a.t >= 1.6) { hero.pos.copy(World.spawn); hero.vel.set(0, 0, 0); G.arrive = null; }
 }
@@ -466,18 +494,20 @@ const gunCam = () => ({ pos: hero.local(1.45, 1.35, 1.25), look: hero.local(0, 0
 const koCam = () => ({ pos: hero.local(0.4, 2.3, 2.3), look: hero.local(0, 0.7, 0) });
 const climbCam = () => ({ pos: hero.local(0.8, 2.1, -2.6), look: hero.local(0, 1.3, 1.6) });
 const winCam = () => ({ pos: hero.local(0.5, 1.6, 2.6), look: hero.local(0, 1.2, 0) });
-function blocked(p, r) { return World.wallAt(p.x + r, p.z + r) || World.wallAt(p.x - r, p.z + r) || World.wallAt(p.x + r, p.z - r) || World.wallAt(p.x - r, p.z - r); }
+function blocked(p, r) { return World.solidAt(p.x + r, p.z + r) || World.solidAt(p.x - r, p.z + r) || World.solidAt(p.x + r, p.z - r) || World.solidAt(p.x - r, p.z - r); }
 function safeCam(from, to) { const d = to.clone().sub(from), L = d.length(); d.normalize(); let t = 0.2; for (; t < L; t += 0.08) if (blocked(from.clone().addScaledVector(d, t), 0.22)) { t -= 0.12; break; } return from.clone().addScaledVector(d, Math.min(t, L)); }
 
 const _pos = new V3(), _look = new V3();
 function updateCamera(dt) {
   const cy = G.camYaw, cp = G.camPitch;
   const dir = new V3(Math.sin(cy) * Math.cos(cp), Math.sin(cp), Math.cos(cy) * Math.cos(cp)), right = new V3(-Math.cos(cy), 0, Math.sin(cy));
-  const z = G.zoom, pivot = new V3(hero.pos.x, 1.62 - 0.07 * z + Math.max(0, hero.pos.y) * 0.85, hero.pos.z);
+  const ex = World.exit, hy = G.state === 'climb' ? hero.pos.y : G.onStair && !G.jumping ? ex.climb(G.stairL.z + 0.12) : G.onStair ? hero.pos.y : hero.pos.y < 0 ? hero.pos.y * 0.3 : hero.pos.y * 0.85;
+  G.camY = damp(G.camY == null ? hy : G.camY, hy, 14, dt);
+  const z = G.zoom, pivot = new V3(hero.pos.x, 1.62 - 0.07 * z + G.camY, hero.pos.z);
   let sh = 0.5 - 0.3 * z; for (let t = 0.1; t <= 0.5; t += 0.05) if (blocked(pivot.clone().addScaledVector(right, t), 0.2)) { sh = Math.max(0, t - 0.15); break; }
   const shoulder = pivot.clone().addScaledVector(right, sh);
   const want = lerp(isTouch ? 3.4 : 3.1, 0.12, z); let d = want;
-  for (let t = 0.2; t <= want; t += 0.08) { const p = shoulder.clone().addScaledVector(dir, -t); if (blocked(p, 0.24) || (!G.cfg.theme.sky && p.y > WALL_H - 0.25) || p.y < 0.25) { d = Math.max(0.3, t - 0.12); break; } }
+  for (let t = 0.2; t <= want; t += 0.08) { const p = shoulder.clone().addScaledVector(dir, -t); if (blocked(p, 0.24) || (!G.cfg.theme.sky && p.y > (World.inShaft(p, 0.2) ? ex.roofY - 0.4 : WALL_H - 0.25)) || p.y < 0.25) { d = Math.max(0.3, t - 0.12); break; } }
   G.camDist = d < G.camDist || z > 0.05 ? (z > 0.05 ? damp(G.camDist, d, 14, dt) : d) : damp(G.camDist, d, 5, dt);
   _pos.copy(shoulder).addScaledVector(dir, -G.camDist); _look.copy(_pos).add(dir);
   G.cineW = damp(G.cineW, G.cine ? 1 : 0, G.cine ? 3.2 : 2.6, dt);
@@ -806,7 +836,7 @@ const ctx = {
     if (G.shield > 0) { G.inv = 0.4; Sound.block(); sparkles.burst(new V3(hero.pos.x, 1.0, hero.pos.z), '#8fd8ff', 16, 4, 0.22, 0.5); nums.add(new V3(hero.pos.x, 1.9, hero.pos.z), 'سپر', 'block'); return; }
     G.hp -= dmg; G.dmgTaken += dmg; G.inv = 0.55; hero.flinch = 1; G.shake = 0.22; Sound.hurt(); buzz(45); const h = $('hurt'); h.style.opacity = 1; setTimeout(() => h.style.opacity = 0, 180);
     G.combo = 0; G.comboT = 0; if (G.scopeHold && !G.touchScope) { G.scopeHold = false; }
-    const dx = hero.pos.x - from.x, dz = hero.pos.z - from.z, L = Math.hypot(dx, dz) || 1; hero.pos.x += dx / L * 0.35; hero.pos.z += dz / L * 0.35; World.collide(hero.pos, 0.35);
+    const dx = hero.pos.x - from.x, dz = hero.pos.z - from.z, L = Math.hypot(dx, dz) || 1; hero.pos.x += dx / L * 0.35; hero.pos.z += dz / L * 0.35; World.collide(hero.pos, 0.35, true); stairFence();
     if (G.hp <= 0) knockOut();
   },
   killed(c) {
@@ -899,22 +929,26 @@ const GRAV = 19, _lp = new V3();
 const hjCdOf = () => 6 * (1 - 0.15 * up('jump')), shockCdOf = () => 9 * (1 - 0.12 * up('shock'));
 function jump() {
   if (!playing() || G.arrive) return;
-  if (hero.pos.y <= 0.001 && G.vy <= 0) { G.vy = 6.4; G.airMax = 0; Sound.jump(); buzz(10); sparkles.burst(new V3(hero.pos.x, 0.08, hero.pos.z), '#d8c8a8', 6, 1.6, 0.16, 0.3); return; }
+  if (hero.pos.y <= G.gy + 0.04 && G.vy <= 0) { G.vy = 6.4; G.airMax = 0; G.jumping = true; Sound.jump(); buzz(10); sparkles.burst(new V3(hero.pos.x, 0.08, hero.pos.z), '#d8c8a8', 6, 1.6, 0.16, 0.3); return; }
   if (!G.hj && G.hjCd <= 0) { // a second press in the air: the springy high jump
-    G.vy = 9.6 + 0.9 * up('jump'); G.hj = true; G.hjCd = hjCdOf(); Sound.hiJump(); buzz(30); G.fovKick = Math.max(G.fovKick, 0.5);
+    G.vy = 9.6 + 0.9 * up('jump'); G.hj = true; G.jumping = true; G.hjCd = hjCdOf(); Sound.hiJump(); buzz(30); G.fovKick = Math.max(G.fovKick, 0.5);
     addRing(new V3(hero.pos.x, 0, hero.pos.z), 1.8, 0.35, '#c8ff5a', hero.pos.y + 0.05); sparkles.burst(new V3(hero.pos.x, hero.pos.y + 0.2, hero.pos.z), '#c8ff5a', 24, 4, 0.22, 0.5); return;
   }
   if (G.hjCd > 0 && G.hintT <= 0) { weaponPop('پرش بلند تا ' + fa(Math.ceil(G.hjCd)) + ' ثانیهٔ دیگر آماده است'); G.hintT = 1; }
 }
 function updateAir(dt) {
-  if (G.state === 'climb' || G.arrive) { G.vy = 0; G.hj = false; return; }
-  if (hero.pos.y <= 0 && G.vy <= 0) { hero.pos.y = 0; return; }
+  if (G.state === 'climb' || (G.arrive && !G.arrive.walk)) { G.vy = 0; G.hj = false; G.gy = 0; return; }
+  const gy = G.gy = groundY();
+  // walking on steps: feet follow the treads (up quickly, down a touch softer) instead of falling off each one
+  if (!G.jumping && G.vy <= 0 && hero.pos.y < gy + 0.5) {
+    hero.pos.y = hero.pos.y < gy ? Math.min(gy, damp(hero.pos.y, gy, 20, dt) + 0.02) : Math.max(gy, damp(hero.pos.y, gy, 16, dt) - 0.02); G.vy = 0; return;
+  }
   G.vy -= GRAV * dt; hero.pos.y += G.vy * dt;
-  const top = G.cfg.theme.sky ? 6 : WALL_H - 1.95; if (hero.pos.y > top) { hero.pos.y = top; if (G.vy > 0) G.vy = 0; }
-  G.airMax = Math.max(G.airMax, hero.pos.y);
-  if (hero.pos.y <= 0) {
-    hero.pos.y = 0; G.vy = 0; const h = G.airMax; Sound.land(Math.min(1, h / 2));
-    if (h > 0.5) sparkles.burst(new V3(hero.pos.x, 0.08, hero.pos.z), '#d8c8a8', 8 + Math.round(h * 6), 2.5, 0.2, 0.4);
+  const top = G.cfg.theme.sky || G.onStair ? gy + 6 : WALL_H - 1.95; if (hero.pos.y > top) { hero.pos.y = top; if (G.vy > 0) G.vy = 0; }
+  G.airMax = Math.max(G.airMax, hero.pos.y - gy);
+  if (hero.pos.y <= gy) {
+    hero.pos.y = gy; G.vy = 0; G.jumping = false; const h = G.airMax; Sound.land(Math.min(1, h / 2));
+    if (h > 0.5) sparkles.burst(new V3(hero.pos.x, gy + 0.08, hero.pos.z), '#d8c8a8', 8 + Math.round(h * 6), 2.5, 0.2, 0.4);
     if (G.hj && h > 1.4 && playing()) landStomp(h); G.hj = false; G.airMax = 0;
   }
 }
@@ -1127,7 +1161,7 @@ function control(dt) {
   const [ix, iz] = moveInput();
   const sprint = (keys.ShiftLeft || keys.ShiftRight || G.run || Math.hypot(joy.x, joy.y) > 0.95) && iz > 0.2;
   const cy = G.camYaw, fx = Math.sin(cy), fz = Math.cos(cy), rx = -Math.cos(cy), rz = Math.sin(cy);
-  const sp = (sprint ? 6.8 : (G.aimHold > 0 ? 3.8 : 4.4)) * (1 + 0.06 * up('speed')) * (G.boots > 0 ? 1.35 : 1);
+  const sp = (sprint ? 6.8 : (G.aimHold > 0 ? 3.8 : 4.4)) * (1 + 0.06 * up('speed')) * (G.boots > 0 ? 1.35 : 1) * (G.onStair || G.holeOK ? 0.72 : 1); // steps slow you down a little
   const tx = (fx * iz + rx * ix) * sp, tz = (fz * iz + rz * ix) * sp;
   if (G.dashT > 0) {
     G.dashT -= dt; hero.vel.copy(G.dashV);
@@ -1136,9 +1170,9 @@ function control(dt) {
     for (const y of [0.55, 1.05, 1.5]) tracers.line(new V3(hero.pos.x, y + hero.pos.y, hero.pos.z), new V3(hero.pos.x - G.dashV.x * 0.05, y + hero.pos.y, hero.pos.z - G.dashV.z * 0.05), G.boots > 0 ? '#c8ff5a' : '#8ffcff', 0.03, 0.25);
   } else { hero.vel.x = damp(hero.vel.x, tx, 11, dt); hero.vel.z = damp(hero.vel.z, tz, 11, dt); }
   if (G.boots > 0 && Math.hypot(hero.vel.x, hero.vel.z) > 3 && Math.random() < dt * 20) sparkles.emit(hero.pos.x, 0.08, hero.pos.z, 0, 0.4, 0, '#c8ff5a', 0.22, 0.4, 0);
-  hero.pos.addScaledVector(hero.vel, dt); World.collide(hero.pos, 0.35); World.collideProps(hero.pos, 0.35);
+  hero.pos.addScaledVector(hero.vel, dt); stairFence(); World.collide(hero.pos, 0.35, true); World.collideProps(hero.pos, 0.35, true);
   for (const c of Herd.list) { if (c.hp <= 0 || c.y > 1.2 || hero.pos.y > c.y + c.h * 0.75) continue; const dx = hero.pos.x - c.pos.x, dz = hero.pos.z - c.pos.z, d = Math.hypot(dx, dz), rr = c.r + 0.3; if (d < rr && d > 1e-4) { hero.pos.x += dx / d * (rr - d) * 0.5; hero.pos.z += dz / d * (rr - d) * 0.5; } }
-  World.collide(hero.pos, 0.35);
+  World.collide(hero.pos, 0.35, true); stairFence();
   hero.sprint = sprint || G.dashT > 0; const moving = Math.hypot(hero.vel.x, hero.vel.z) > 0.3;
   if (hero.hasGun && !((sprint || G.dashT > 0) && moving)) hero.yaw = dampAngle(hero.yaw, G.camYaw, 14, dt);
   else if (moving) hero.yaw = dampAngle(hero.yaw, Math.atan2(hero.vel.x, hero.vel.z), 10, dt);
@@ -1277,7 +1311,8 @@ function update(dt) {
   if (st === 'play') control(dt); else if (st !== 'auto') { hero.vel.multiplyScalar(Math.exp(-12 * dt)); }
   if (G.auto) autopilot(dt);
   if (st === 'climb') updateClimb(dt); else if (G.arrive) updateArrive(dt);
-  hero.onStairs = st === 'climb' || !!G.arrive; if (st !== 'loading') updateAir(dt); ctx.playerY = hero.pos.y;
+  if (st !== 'loading') updateAir(dt); hero.onStairs = st === 'climb' || (!!G.arrive && !G.arrive.walk) || ((G.onStair || G.holeOK) && !G.jumping); ctx.playerY = hero.pos.y;
+  if (st === 'play' || st === 'climb') stairWalk(dt);
   G.fireCd -= dt; G.inv -= dt; G.hintT -= dt; G.aimHold -= dt; G.power = Math.max(0, G.power - dt);
   G.shield = Math.max(0, G.shield - dt); G.boots = Math.max(0, G.boots - dt); G.triple = Math.max(0, G.triple - dt); G.comboT -= dt; G.dashCd = Math.max(0, G.dashCd - dt);
   G.hjCd = Math.max(0, G.hjCd - dt); G.shockCd = Math.max(0, G.shockCd - dt); G.radar = Math.max(0, G.radar - dt); G.lamp = Math.max(0, G.lamp - dt); G.alertT -= dt; G.clinkT -= dt;
@@ -1308,8 +1343,8 @@ function update(dt) {
   // exit gate
   const ex = World.exit; ex.uni.open.value = damp(ex.uni.open.value, G.exitOpen ? 1 : 0, 2, dt); ex.light.intensity = G.exitOpen ? 2.4 + Math.sin(time * 3) * 0.4 : 1.0; ex.gem.rotation.y = time * 1.5;
   const de = Math.hypot(ex.pos.x - hero.pos.x, ex.pos.z - hero.pos.z);
-  if (ex.stairs && G.exitOpen && Math.random() < dt * 16) { const z = Math.random() * 3.2 - 0.9, p = ex.local(z, (Math.random() - 0.5) * 2); sparkles.emit(p.x, ex.climb(z) + 0.1, p.z, 0, 1.1 + Math.random(), 0, '#ffe9a8', 0.15, 1.3, 0); }
-  if (playing() && G.exitOpen && de < 1.3) { if (ex.stairs) climbStairs(); else levelComplete(); }
+  if (ex.stairs && G.exitOpen && Math.random() < dt * 22) { const z = ex.z0 + Math.random() * (ex.zEnd - ex.z0 - 0.3), p = ex.local(z, (Math.random() - 0.5) * 2); sparkles.emit(p.x, ex.climb(z) + 0.1, p.z, 0, 1.1 + Math.random(), 0, '#ffe9a8', 0.15, 1.3, 0); }
+  if (playing() && G.exitOpen && de < 1.3 && !(ex.stairs && walkStairs())) { if (ex.stairs) climbStairs(); else levelComplete(); }
   else if (playing() && G.mode === 'story' && !G.exitOpen && de < 2.6 && G.exitWarnT <= 0) { toast('در خروج قفل است. ' + (G.cfg.boss ? 'غول بزرگ کلید را دارد!' : 'کلید آبی مرحله را پیدا کن.'), 3); G.exitWarnT = 6; Sound.empty(); }
   else if (playing() && G.mode === 'level' && !G.exitOpen && de < 2.6 && G.exitWarnT <= 0) { toast((ex.stairs ? 'پله‌های طبقهٔ بعد هنوز بسته است. ' : 'دروازه هنوز بسته است. ') + fa(Herd.alive()) + ' موجود دیگر مانده.', 3); G.exitWarnT = 6; }
   G.exitWarnT -= dt;
@@ -1340,7 +1375,7 @@ function updateDrone(dt) {
   if (!D.g.visible) return;
   const P = D.g.position, want = hero.local(1.05, 2.2 + Math.sin(time * 2.3) * 0.09, 0.35);
   if (P.distanceTo(want) > 8) P.copy(want);
-  P.x = damp(P.x, want.x, 4, dt); P.y = damp(P.y, want.y, 5, dt); P.z = damp(P.z, want.z, 4, dt); World.collide(P, 0.3);
+  P.x = damp(P.x, want.x, 4, dt); P.y = damp(P.y, want.y, 5, dt); P.z = damp(P.z, want.z, 4, dt); World.collide(P, 0.3, true);
   D.fins.rotation.z += dt * 18; D.body.rotation.z = Math.sin(time * 1.7) * 0.08; D.body.rotation.x = 0.08 + Math.sin(time * 1.3) * 0.05;
   G.droneScan -= dt;
   if (G.droneScan <= 0) {
@@ -1399,7 +1434,7 @@ function frame(now) {
 function pause() { if (!playing()) return; G.state = 'pause'; G.firing = false; G.scopeHold = false; G.touchScope = false; unlock(); const ar = G.mode === 'arena', md = G.mode;
   $('pauseSub').textContent = ar ? 'میدان بقا • موج ' + fa(G.wave) + ' • بهترین ' + fa(save.arenaBest) : md === 'timed' ? 'زمان‌دار • ' + fmtTime(Math.ceil(G.timeLeft)) + ' مانده • ' + fa(G.kills) + ' موجود' : md === 'story' ? G.cfg.name : 'مرحلهٔ ' + fa(G.L) + ' • ' + floorLabel();
   $('restartBtn').textContent = ar ? 'شروع دوبارهٔ میدان' : md === 'timed' ? 'شروع دوباره' : md === 'story' ? 'شروع دوبارهٔ این مرحله' : G.floor > 0 ? 'شروع دوبارهٔ این طبقه' : 'شروع دوبارهٔ مرحله';
-  $('pSens').value = save.sens; $('pAuto').setAttribute('aria-pressed', save.autoFire); $('pAuto').textContent = save.autoFire ? 'روشن' : 'خاموش';
+  $('pSens').value = save.sens; $('pStairs').value = save.stairs; $('pAuto').setAttribute('aria-pressed', save.autoFire); $('pAuto').textContent = save.autoFire ? 'روشن' : 'خاموش';
   $('pMis').innerHTML = G.missions.length ? '<h3>مأموریت‌های این مرحله</h3>' + misHTML() : ''; show('pause'); }
 function resume() { G.state = 'play'; show(null); lock(); last = performance.now(); }
 function toggleAuto() { save.autoFire = !save.autoFire; store(); for (const id of ['autoBtn', 'pAuto']) { $(id).setAttribute('aria-pressed', save.autoFire); $(id).textContent = save.autoFire ? 'روشن' : 'خاموش'; } }
@@ -1412,7 +1447,7 @@ function refreshMenu() {
   $('vibBtn').setAttribute('aria-pressed', save.vib); $('vibBtn').textContent = save.vib ? 'روشن' : 'خاموش';
   $('mCoins').textContent = fa(save.coins); $('mStars').textContent = fa(totalStars());
   $('sens').value = save.sens; $('quality').value = save.quality;
-  $('autoBtn').setAttribute('aria-pressed', save.autoFire); $('autoBtn').textContent = save.autoFire ? 'روشن' : 'خاموش';
+  $('autoBtn').setAttribute('aria-pressed', save.autoFire); $('autoBtn').textContent = save.autoFire ? 'روشن' : 'خاموش'; $('stairsSel').value = save.stairs;
   $('mRank').innerHTML = rankHTML(true); $('nameIn').value = save.name;
   $('storyBtn').innerHTML = 'حالت داستانی' + `<small>${save.story > STORY_N ? 'تمام شد! ★ ' + fa(Object.values(save.sstars).reduce((a, b) => a + (b | 0), 0)) : 'مرحلهٔ ' + fa(save.story) + ' از ' + fa(STORY_N) + ' • ' + storyWorld(Math.min(save.story, STORY_N)).name}</small>`;
   $('timedBtn').innerHTML = 'زمان‌دار' + `<small>${save.timedBest ? 'رکورد ' + fa(save.timedBest) + ' موجود' : 'سه دقیقه'}</small>`;
@@ -1437,6 +1472,7 @@ $('nameIn').onchange = e => { save.name = e.target.value.trim().slice(0, 14); st
 $('lvBtn').onclick = openLevels; $('lvBack').onclick = () => show('menu');
 $('sndBtn').onclick = () => { save.sound = !save.sound; Sound.init(); Sound.setOn(save.sound); store(); refreshMenu(); };
 $('sens').oninput = e => { save.sens = +e.target.value; store(); };
+for (const id of ['stairsSel', 'pStairs']) $(id).onchange = e => { save.stairs = e.target.value === 'auto' ? 'auto' : 'walk'; $('stairsSel').value = $('pStairs').value = save.stairs; store(); };
 $('quality').onchange = e => { save.quality = e.target.value; store(); resize(); toMenu(); };
 $('resumeBtn').onclick = resume; $('restartBtn').onclick = retryFloor; $('menuBtn').onclick = toMenu;
 $('nextBtn').onclick = () => { if (G.mode === 'story') { const s = G.cfg.story; if (s >= STORY_N) { toMenu(); setTimeout(openStory, 120); } else startStory(s + 1); } else startLevel(G.L >= MAX_LEVEL ? 1 : G.L + 1); };

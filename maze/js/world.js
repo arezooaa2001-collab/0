@@ -41,19 +41,21 @@ const World = {
   isWall(i, j) { return i < 0 || j < 0 || i >= this.W || j >= this.W || this.grid[j * this.W + i] === 1; },
   wallAt(x, z) { return this.isWall(Math.round(x / T), Math.round(z / T)); },
   tileOf(x, z) { return [Math.round(x / T), Math.round(z / T)]; },
-  collide(p, r) { // push a circle out of walls and colliders
-    const [ti, tj] = this.tileOf(p.x, p.z); let hit = false;
+  collide(p, r, pass) { // push a circle out of walls and colliders (pass: the hero, who may use the stairwell tile)
+    const [ti, tj] = this.tileOf(p.x, p.z); let hit = false, sc = pass && this.stairCut;
     for (let j = tj - 1; j <= tj + 1; j++) for (let i = ti - 1; i <= ti + 1; i++) {
-      if (!this.isWall(i, j)) continue;
+      if (!this.isWall(i, j) || (sc && i === sc[0] && j === sc[1])) continue;
       const minX = i * T - T / 2, maxX = i * T + T / 2, minZ = j * T - T / 2, maxZ = j * T + T / 2;
       const cx = clamp(p.x, minX, maxX), cz = clamp(p.z, minZ, maxZ); const dx = p.x - cx, dz = p.z - cz, d2 = dx * dx + dz * dz;
       if (d2 < r * r) { hit = true; if (d2 > 1e-8) { const d = Math.sqrt(d2), k = (r - d) / d; p.x += dx * k; p.z += dz * k; } else { p.x += (p.x > i * T ? 1 : -1) * r; } }
     }
     return hit;
   },
-  collideProps(p, r) {
+  collideProps(p, r, hero) {
     for (const c of this.colliders) {
-      if (c.box) { const cx = clamp(p.x, c.x - c.hw, c.x + c.hw), cz = clamp(p.z, c.z - c.hd, c.z + c.hd); const dx = p.x - cx, dz = p.z - cz, d2 = dx * dx + dz * dz; if (d2 < r * r && d2 > 1e-8) { const d = Math.sqrt(d2), k = (r - d) / d; p.x += dx * k; p.z += dz * k; } }
+      if (hero && c.heroOff) continue;
+      if (c.box) { const cx = clamp(p.x, c.x - c.hw, c.x + c.hw), cz = clamp(p.z, c.z - c.hd, c.z + c.hd); const dx = p.x - cx, dz = p.z - cz, d2 = dx * dx + dz * dz; if (d2 < r * r && d2 > 1e-8) { const d = Math.sqrt(d2), k = (r - d) / d; p.x += dx * k; p.z += dz * k; }
+        else if (d2 <= 1e-8 && c.solid) { const ex = [c.x + c.hw - p.x, p.x - (c.x - c.hw), c.z + c.hd - p.z, p.z - (c.z - c.hd)], m = Math.min(...ex), k = ex.indexOf(m); if (k === 0) p.x = c.x + c.hw + r; else if (k === 1) p.x = c.x - c.hw - r; else if (k === 2) p.z = c.z + c.hd + r; else p.z = c.z - c.hd - r; } }
       else { const dx = p.x - c.x, dz = p.z - c.z, d2 = dx * dx + dz * dz, rr = r + c.r; if (d2 < rr * rr && d2 > 1e-8) { const d = Math.sqrt(d2), k = (rr - d) / d; p.x += dx * k; p.z += dz * k; } }
     }
   },
@@ -93,10 +95,18 @@ const World = {
     if (th.neon) { for (const [m, k] of [[wallMat, 0.85], [floorMat, 0.7]]) { m.emissive = new THREE.Color('#ffffff'); m.emissiveMap = m.map; m.emissiveIntensity = k; } wallMat.roughness = 0.4; wallMat.metalness = 0.3; }
     keep(wt.map); keep(wt.bump); keep(ft.map); keep(ft.bump);
 
+    // ---------- spawn hall and exit first: the stairwell to the next floor cuts through the wall tile behind the stairs
+    this.spawn = new V3(2 * T, 0, this.hole ? 6.5 : 5.7); this.spawnYaw = 0;
+    const dist = this.bfs(2, 2); this.spawnDist = dist;
+    let best = -1, ex = [2, 2];
+    for (let j = 0; j < W; j++) for (let i = 0; i < W; i++) { const d = dist[j * W + i]; const dead = DIRS.filter(([a, b]) => !this.isWall(i + a, j + b)).length === 1; const score = d + (dead ? 3 : 0); if (d > 0 && score > best) { best = score; ex = [i, j]; } }
+    this.exitTile = ex; this.stairCut = null; this.stairSide = null;
+    if (!this.lastFloor) { const sd = this.exitSide(); this.stairSide = sd; this.stairCut = [ex[0] + sd[0], ex[1] + sd[1]]; }
+
     // ---------- walls (only those touching open tiles)
     const wallTiles = [];
     for (let j = 0; j < W; j++) for (let i = 0; i < W; i++) {
-      if (!this.isWall(i, j)) continue;
+      if (!this.isWall(i, j) || (this.stairCut && i === this.stairCut[0] && j === this.stairCut[1])) continue;
       if (DIRS.some(([dx, dz]) => { const a = i + dx, b = j + dz; return a >= 0 && b >= 0 && a < W && b < W && !this.isWall(a, b); })) wallTiles.push([i, j]);
     }
     const wg = keep(new THREE.BoxGeometry(T, WALL_H, T));
@@ -110,8 +120,10 @@ const World = {
     else { const floor = new THREE.Mesh(fg, floorMat); floor.position.set((W - 1) * T / 2, 0, (W - 1) * T / 2); floor.userData.noCast = true; G.add(floor); }
     if (!th.sky) {
       const ct = makeTex(PATTERNS.cobble, { wall: [th.ceil, shadeHex(th.ceil, 0.15), shadeHex(th.ceil, -0.2)], mortar: shadeHex(th.ceil, -0.5) }, cfg.seed + 2, 256, W); keep(ct.map); keep(ct.bump);
-      const ceil = new THREE.Mesh(fg, keep(new THREE.MeshStandardMaterial({ map: ct.map, roughness: 1, side: THREE.DoubleSide })));
-      ceil.position.set((W - 1) * T / 2, WALL_H, (W - 1) * T / 2); ceil.rotation.x = Math.PI; G.add(ceil); this.ceil = ceil;
+      const cm = keep(new THREE.MeshStandardMaterial({ map: ct.map, roughness: 1, side: THREE.DoubleSide })); let ceil;
+      if (this.stairCut) { const r0 = this.stairRect(); ceil = new THREE.Mesh(keep(this.holedFloor(W, r0)), cm); ceil.position.y = WALL_H; }
+      else { ceil = new THREE.Mesh(fg, cm); ceil.position.set((W - 1) * T / 2, WALL_H, (W - 1) * T / 2); ceil.rotation.x = Math.PI; }
+      G.add(ceil); this.ceil = ceil;
       scene.background = new THREE.Color(th.fog);
     } else this.buildSky(G, th, rng, keep, W);
 
@@ -125,14 +137,9 @@ const World = {
     strips.forEach(([i, j, dx, dz], k) => { q.setFromAxisAngle(up, Math.atan2(-dx, -dz)); m4.compose(new V3(i * T + dx * T / 2, 0, j * T + dz * T / 2), q, s1); ao.setMatrixAt(k, m4); });
     G.add(ao);
 
-    // ---------- spawn hall, exit, torches
-    this.spawn = new V3(2 * T, 0, this.hole ? 6.5 : 5.7); this.spawnYaw = 0;
-    const dist = this.bfs(2, 2); this.spawnDist = dist;
-    let best = -1, ex = [2, 2];
-    for (let j = 0; j < W; j++) for (let i = 0; i < W; i++) { const d = dist[j * W + i]; const dead = DIRS.filter(([a, b]) => !this.isWall(i + a, j + b)).length === 1; const score = d + (dead ? 3 : 0); if (d > 0 && score > best) { best = score; ex = [i, j]; } }
-    this.exitTile = ex;
+    // ---------- torches, exit
     this.buildTorches(G, th, rng, keep, cfg);
-    if (this.lastFloor) this.buildExit(G, th, keep); else this.buildStairs(G, th, keep);
+    if (this.lastFloor) this.buildExit(G, th, keep); else this.buildStairs(G, th, keep, wallMat);
     if (this.hole) this.buildArrival(G, th, keep); else this.buildTable(G, keep);
     this.buildProps(G, th, rng, keep);
     if (this.floor > 0) this.buildPads(G, rng, keep, this.W >= 17 ? 2 : 1);
@@ -176,7 +183,7 @@ const World = {
     add(1, 3, -1, 0); add(3, 3, 1, 0); add(3, 1, 0, -1, -0.3);   // the last one lights the computer desks
     for (const [i, j] of cand) {
       if (lit.some(([a, b]) => Math.abs(a - i) + Math.abs(b - j) < cfg.torchEvery)) continue;
-      const sides = DIRS.filter(([dx, dz]) => this.isWall(i + dx, j + dz)); if (!sides.length) continue;
+      const sides = DIRS.filter(([dx, dz]) => this.isWall(i + dx, j + dz) && !(this.stairCut && i + dx === this.stairCut[0] && j + dz === this.stairCut[1])); if (!sides.length) continue;
       const [dx, dz] = R.pick(rng, sides); add(i, j, dx, dz);
     }
     // instanced torch bodies
@@ -260,40 +267,72 @@ const World = {
     this.exit = { grp, uni, light, pos: new V3(i * T + side[0] * 1.4, 0, j * T + side[1] * 1.4), gem, lock };
   },
 
-  // stairs to the next floor: a stone flight rising toward the wall into a shaft of light from above,
-  // sealed by a shimmering curtain until every creature on this floor is cleared
-  buildStairs(G, th, keep) {
-    const [i, j] = this.exitTile, side = this.exitSide(), n = 9, run = 0.36, rise = 0.37, z0 = -0.95, wide = 2.3;
+  // stair frame: local z runs from the exit tile up through the wall behind it, x across the flight
+  stairLocal(z, x) { const [i, j] = this.exitTile, s = this.stairSide; return new V3(i * T + s[0] * z + s[1] * x, 0, j * T + s[1] * z - s[0] * x); },
+  toStair(p) { const [i, j] = this.exitTile, s = this.stairSide, dx = p.x - i * T, dz = p.z - j * T; return { z: dx * s[0] + dz * s[1], x: dx * s[1] - dz * s[0] }; },
+  stairRect() { const a = this.stairLocal(-1.45, -1.3), b = this.stairLocal(7.15, 1.3); return { x0: Math.min(a.x, b.x), x1: Math.max(a.x, b.x), z0: Math.min(a.z, b.z), z1: Math.max(a.z, b.z) }; },
+  // inside the open stairwell (the camera may rise above the ceiling there)
+  inShaft(p, pad) { if (!this.stairCut) return false; const l = this.toStair(p), m = pad || 0; return l.z > -1.45 + m && l.z < 7.15 - m && Math.abs(l.x) < 1.3 - m; },
+  // a wall for the camera: the stairwell's channel is open even though the grid still calls that tile a wall
+  solidAt(x, z) { if (!this.wallAt(x, z)) return false; if (!this.stairCut) return true; const [i, j] = this.tileOf(x, z); if (i !== this.stairCut[0] || j !== this.stairCut[1]) return true; const l = this.toStair({ x, z }); return !(Math.abs(l.x) < 1.25 && l.z < 7.1); },
+
+  // stairs to the next floor: a real flight you can walk up yourself. It climbs out of the exit tile, through the
+  // wall behind it and up an open, lamp-lit stairwell past the ceiling toward a warm doorway, sealed by a
+  // shimmering curtain until every creature on this floor is cleared
+  buildStairs(G, th, keep, wallMat) {
+    const [i, j] = this.exitTile, side = this.stairSide || this.exitSide(), n = 21, run = 0.36, rise = 0.32, z0 = -1.2, wide = 2.3, zEnd = 7.15, top = n * rise, CH = 1.3;
+    const sky = !!th.sky, roofY = WALL_H + 4.4, hiY = sky ? top + 3.4 : roofY;
     const grp = new THREE.Group(); grp.position.set(i * T, 0, j * T); grp.rotation.y = Math.atan2(side[0], side[1]);
     const stone = keep(new THREE.MeshStandardMaterial({ color: shadeHex(th.wall[0], -0.05), roughness: 0.8 }));
-    const stone2 = keep(new THREE.MeshStandardMaterial({ color: shadeHex(th.wall[0], -0.3), roughness: 0.85 }));
+    const stone2 = keep(new THREE.MeshStandardMaterial({ color: shadeHex(th.wall[0], -0.25), roughness: 0.85 }));
     const gold = keep(new THREE.MeshStandardMaterial({ color: '#e8c25a', roughness: 0.3, metalness: 0.8 }));
+    const ub = keep(new THREE.BoxGeometry(1, 1, 1)), m4 = new THREE.Matrix4(), q0 = new THREE.Quaternion();
+    const S1 = new THREE.InstancedMesh(ub, stone, Math.ceil(n / 2)), S2 = new THREE.InstancedMesh(ub, stone2, Math.floor(n / 2)), NO = new THREE.InstancedMesh(ub, gold, n);
+    let a1 = 0, a2 = 0;
     for (let k = 0; k < n; k++) {
-      const za = z0 + k * run, zb = k === n - 1 ? T / 2 - 0.02 : za + run, h = (k + 1) * rise;
-      const st = new THREE.Mesh(keep(new THREE.BoxGeometry(wide, h, zb - za)), k % 2 ? stone : stone2); st.position.set(0, h / 2, (za + zb) / 2); grp.add(st);
-      const nose = new THREE.Mesh(keep(new THREE.BoxGeometry(wide + 0.04, 0.045, 0.06)), gold); nose.position.set(0, h - 0.01, za + 0.02); grp.add(nose);
+      const za = z0 + k * run, zb = k === n - 1 ? zEnd : za + run, h = (k + 1) * rise;
+      m4.compose(new V3(0, h / 2, (za + zb) / 2), q0, new V3(wide, h, zb - za)); if (k % 2) S2.setMatrixAt(a2++, m4); else S1.setMatrixAt(a1++, m4);
+      m4.compose(new V3(0, h - 0.012, za + 0.03), q0, new V3(wide + 0.02, 0.045, 0.06)); NO.setMatrixAt(k, m4);
     }
-    const top = n * rise, zTop = z0 + (n - 1) * run;
-    for (const x of [-1, 1]) { // rails
-      for (let k = 0; k <= n; k += 3) { const kk = Math.min(k, n - 1), p = new THREE.Mesh(keep(new THREE.CylinderGeometry(0.035, 0.035, 0.95, 8)), gold); p.position.set(x * (wide / 2 + 0.06), (kk + 1) * rise + 0.47, z0 + kk * run + run / 2); grp.add(p); }
-      const a = new V3(x * (wide / 2 + 0.06), rise + 0.95, z0 + run / 2), b = new V3(x * (wide / 2 + 0.06), top + 0.95, zTop + run / 2), L = a.distanceTo(b);
+    grp.add(S1, S2, NO);
+    // the stairwell's walls, textured like the maze so it reads as a passage cut through the wall
+    const scaleUV = (g, w, h, d) => { const uv = g.attributes.uv, f = [[d / T, h / WALL_H], [d / T, h / WALL_H], [w / T, d / T], [w / T, d / T], [w / T, h / WALL_H], [w / T, h / WALL_H]]; for (let k = 0; k < uv.count; k++) { const [su, sv] = f[Math.floor(k / 4)]; uv.setXY(k, uv.getX(k) * su, uv.getY(k) * sv); } };
+    const wbox = (x0, x1, y0, y1, za, zb, mat) => { const w = x1 - x0, h = y1 - y0, d = zb - za, g = keep(new THREE.BoxGeometry(w, h, d)); scaleUV(g, w, h, d); const m = new THREE.Mesh(g, mat || wallMat); m.position.set((x0 + x1) / 2, (y0 + y1) / 2, (za + zb) / 2); grp.add(m); return m; };
+    wbox(-T / 2, -CH, 0, hiY, T / 2, T * 1.5); wbox(CH, T / 2, 0, hiY, T / 2, T * 1.5); wbox(-CH, CH, 0, hiY, zEnd, T * 1.5);
+    if (!sky) { // above the ceiling: the shaft over the exit tile and a roof
+      wbox(-CH - 0.3, -CH, WALL_H - 0.02, roofY, -1.75, T / 2); wbox(CH, CH + 0.3, WALL_H - 0.02, roofY, -1.75, T / 2); wbox(-CH, CH, WALL_H - 0.02, roofY, -1.75, -1.45);
+      wbox(-CH - 0.3, CH + 0.3, roofY, roofY + 0.3, -1.75, T * 1.5, stone2);
+      // a stone lip around the opening in the ceiling
+      const lip = (x0, x1, za, zb) => wbox(x0, x1, WALL_H - 0.22, WALL_H, za, zb, stone2);
+      lip(-CH - 0.18, -CH, -1.6, T / 2); lip(CH, CH + 0.18, -1.6, T / 2); lip(-CH - 0.18, CH + 0.18, -1.63, -1.45);
+    } else { // in the open air: the flight rises between two tall pillars toward an archway
+      const cap = (x) => wbox(x - 0.75, x + 0.75, hiY, hiY + 0.35, T / 2 - 0.1, T * 1.5 + 0.1, stone2); cap(-1.9); cap(1.9);
+      wbox(-CH, CH, top + 3.0, hiY, T / 2, T / 2 + 0.5);
+    }
+    // handrails all the way up, and small lanterns along the stairwell walls
+    for (const x of [-1, 1]) {
+      const rx = x * (wide / 2 + 0.06);
+      for (let k = 0; k < n; k += 3) { const p = new THREE.Mesh(keep(new THREE.CylinderGeometry(0.035, 0.035, 0.95, 8)), gold); p.position.set(rx, (k + 1) * rise + 0.47, z0 + k * run + run / 2); grp.add(p); }
+      const a = new V3(rx, rise + 0.95, z0 + run / 2), b = new V3(rx, top + 0.95, z0 + (n - 1) * run + run / 2), L = a.distanceTo(b);
       const rail = new THREE.Mesh(keep(new THREE.CylinderGeometry(0.045, 0.045, L, 8)), gold); rail.position.copy(a).add(b).multiplyScalar(0.5);
       rail.quaternion.setFromUnitVectors(new V3(0, 1, 0), b.clone().sub(a).normalize()); grp.add(rail);
     }
+    const lampM = keep(new THREE.MeshBasicMaterial({ color: '#ffe2a0', toneMapped: false })), lampG = keep(new THREE.BoxGeometry(0.1, 0.32, 0.22));
+    const glowT = keep((() => { const a = canv(64, 64), c = a.getContext('2d'), rg = c.createRadialGradient(32, 32, 1, 32, 32, 32); rg.addColorStop(0, 'rgba(255,255,255,1)'); rg.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = rg; c.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(a); })());
+    const halo = keep(new THREE.MeshBasicMaterial({ map: glowT, color: '#ffc870', transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false })), haloG = keep(new THREE.PlaneGeometry(1.1, 1.1));
+    for (const z of [1.2, 4.0, 6.2]) for (const x of [-1, 1]) { const y = (z < z0 ? 0 : Math.min(n, (z - z0) / run) * rise) + 2.1, l = new THREE.Mesh(lampG, lampM); l.position.set(x * (CH - 0.05), y, z); grp.add(l); const hm = new THREE.Mesh(haloG, halo); hm.position.set(x * (CH - 0.07), y, z); hm.rotation.y = -x * Math.PI / 2; grp.add(hm); }
     const uni = { time: { value: 0 }, open: { value: 0 } };
     const vs = 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }';
-    // light pouring in from the floor above
-    const hole = new THREE.Mesh(keep(new THREE.PlaneGeometry(2.4, 2.2)), keep(new THREE.ShaderMaterial({ uniforms: uni, transparent: true, depthWrite: false, side: THREE.DoubleSide, vertexShader: vs,
+    // the doorway at the top: light from the next floor
+    const door = new THREE.Mesh(keep(new THREE.PlaneGeometry(2.1, 2.7)), keep(new THREE.ShaderMaterial({ uniforms: uni, transparent: true, depthWrite: false, vertexShader: vs,
       fragmentShader: `uniform float time; uniform float open; varying vec2 vUv;
-        void main(){ vec2 p = vUv-0.5; float e = smoothstep(0.5,0.3,max(abs(p.x),abs(p.y)));
-          vec3 c = mix(vec3(0.45,0.3,0.8), vec3(1.0,0.86,0.55), open) * (0.75 + 0.25*sin(time*2.0+p.x*6.0));
-          gl_FragColor = vec4(c*e*mix(0.6,1.6,open), e); }` })));
-    hole.rotation.x = Math.PI / 2; hole.position.set(0, (th.sky ? top + 2.2 : WALL_H) - 0.03, zTop - 0.4); grp.add(hole);
-    const shaft = new THREE.Mesh(keep(new THREE.CylinderGeometry(1.05, 1.45, (th.sky ? 2.2 : WALL_H - top), 20, 1, true)), keep(new THREE.ShaderMaterial({ uniforms: uni, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, vertexShader: vs,
-      fragmentShader: `uniform float time; uniform float open; varying vec2 vUv;
-        void main(){ float a = pow(vUv.y,1.6)*(0.55+0.45*sin(vUv.x*40.0+time*1.5)*sin(vUv.x*17.0-time));
-          vec3 c = mix(vec3(0.5,0.35,0.9), vec3(1.0,0.85,0.5), open); gl_FragColor = vec4(c*a*mix(0.12,0.42,open), 1.0); }` })));
-    shaft.position.set(0, top + (th.sky ? 2.2 : WALL_H - top) / 2, zTop - 0.4); grp.add(shaft);
+        void main(){ vec2 p = vUv-0.5; float arch = step(length(vec2(p.x*1.0, max(0.0,p.y-0.18)*1.4)), 0.46)*step(-0.5,p.y);
+          float sw = 0.8 + 0.2*sin(time*2.0+p.y*8.0);
+          vec3 c = mix(vec3(0.45,0.3,0.85), vec3(1.0,0.9,0.66), open) * sw + vec3(1.0)*smoothstep(0.35,0.0,length(p))*open*0.6;
+          gl_FragColor = vec4(c*mix(0.8,1.7,open), arch); }` })));
+    door.position.set(0, top + 1.35, zEnd - 0.02); door.rotation.y = Math.PI; grp.add(door);
+    const doorGlow = new THREE.Mesh(keep(new THREE.PlaneGeometry(3.6, 3.6)), keep(new THREE.MeshBasicMaterial({ map: glowT, color: '#ffd890', transparent: true, opacity: 0.45, blending: THREE.AdditiveBlending, depthWrite: false })));
+    doorGlow.position.set(0, top + 1.35, zEnd - 0.12); doorGlow.rotation.y = Math.PI; grp.add(doorGlow);
     // the curtain at the foot of the stairs
     const curtain = new THREE.Mesh(keep(new THREE.PlaneGeometry(wide + 0.5, 2.7)), keep(new THREE.ShaderMaterial({ uniforms: uni, transparent: true, depthWrite: false, side: THREE.DoubleSide, vertexShader: vs,
       fragmentShader: `uniform float time; uniform float open; varying vec2 vUv;
@@ -303,10 +342,13 @@ const World = {
           gl_FragColor = vec4(mix(vec3(0.55,0.35,0.95), vec3(0.9,0.75,1.0), hex), a); }` })));
     curtain.position.set(0, 1.35, z0 - 0.12); grp.add(curtain);
     const gem = new THREE.Mesh(keep(new THREE.OctahedronGeometry(0.22)), keep(new THREE.MeshStandardMaterial({ color: '#ffffff', emissive: '#c9a6ff', emissiveIntensity: 1.5 }))); gem.position.set(0, 3.0, z0 - 0.3); grp.add(gem);
-    const light = new THREE.PointLight('#b58cff', 1.2, 12, 1.5); light.position.set(0, 2.6, 0.4); grp.add(light);
+    const light = new THREE.PointLight('#b58cff', 1.2, 13, 1.5); light.position.set(0, sky ? top : WALL_H + 0.3, 2.6); grp.add(light);
     G.add(grp);
-    const cx = i * T + side[0] * ((z0 + T / 2) / 2), cz = j * T + side[1] * ((z0 + T / 2) / 2), half = (T / 2 - z0) / 2;
-    this.colliders.push({ box: true, x: cx, z: cz, hw: side[0] ? half : wide / 2 + 0.1, hd: side[1] ? half : wide / 2 + 0.1 });
+    // colliders: the closed curtain, the rails, and the stairwell walls (the hero walks through the grid's wall tile)
+    const box = (x0, x1, za, zb) => { const a = this.stairLocal(za, x0), b = this.stairLocal(zb, x1), c = { box: true, solid: true, x: (a.x + b.x) / 2, z: (a.z + b.z) / 2, hw: Math.abs(a.x - b.x) / 2, hd: Math.abs(a.z - b.z) / 2 }; this.colliders.push(c); return c; };
+    const block = box(-wide / 2 - 0.1, wide / 2 + 0.1, z0 - 0.15, T / 2);
+    box(-wide / 2 - 0.2, -wide / 2 - 0.06, z0 + 0.8, T / 2); box(wide / 2 + 0.06, wide / 2 + 0.2, z0 + 0.8, T / 2);
+    box(-T / 2, -CH, T / 2, T * 1.5); box(CH, T / 2, T / 2, T * 1.5); box(-CH, CH, zEnd, T * 1.5);
     // a glowing sign so the stairs read clearly from down the corridor
     const sc = canv(512, 128), c2 = sc.getContext('2d'); c2.fillStyle = 'rgba(20,12,6,0.82)'; rrect(c2, 4, 4, 504, 120, 26); c2.fill();
     c2.strokeStyle = '#ffd36b'; c2.lineWidth = 6; rrect(c2, 4, 4, 504, 120, 26); c2.stroke();
@@ -314,9 +356,12 @@ const World = {
     c2.fillText('▲ پله به طبقهٔ ' + fa(this.floor + 2), 256, 68);
     const st = keep(new THREE.CanvasTexture(sc)); st.encoding = THREE.sRGBEncoding;
     const sign = new THREE.Mesh(keep(new THREE.PlaneGeometry(2.3, 0.575)), keep(new THREE.MeshBasicMaterial({ map: st, transparent: true, toneMapped: false, side: THREE.DoubleSide })));
-    sign.position.set(0, th.sky ? 4.2 : Math.min(4.35, WALL_H - 0.75), z0 - 0.25); sign.rotation.y = Math.PI; grp.add(sign);
-    this.exit = { grp, uni, light, gem, stairs: true, side, curtain, sign, pos: new V3(i * T - side[0] * 1.55, 0, j * T - side[1] * 1.55),
-      climb: z => clamp((z - z0) / run, 0, n) * rise, local: (z, x) => new V3(i * T + side[0] * z + side[1] * (x || 0), 0, j * T + side[1] * z - side[0] * (x || 0)) };
+    sign.position.set(0, sky ? 4.2 : Math.min(4.35, WALL_H - 0.75), z0 - 0.25); sign.rotation.y = Math.PI; grp.add(sign);
+    const climb = z => z < z0 ? 0 : Math.min(n, (z - z0) / run) * rise;            // a smooth ramp, for cameras and the auto climb
+    const tread = z => z < z0 ? 0 : Math.min(n, Math.floor((z - z0) / run) + 1) * rise; // the step under your feet
+    this.exit = { grp, uni, light, gem, stairs: true, side, curtain, sign, block, door, z0, zEnd, top, run, rise, n, roofY: sky ? 1e9 : roofY,
+      pos: this.stairLocal(z0 - 0.6, 0), climb, tread, local: (z, x) => this.stairLocal(z, x || 0), toLocal: p => this.toStair(p),
+      ground: p => { const l = this.toStair(p); return l.z < z0 - 0.05 || l.z > zEnd || Math.abs(l.x) > wide / 2 + 0.14 ? null : { y: tread(l.z + 0.12), l }; } };
   },
 
   // upper floors: floor mesh with the stairwell cut out
@@ -342,6 +387,7 @@ const World = {
     const wall = (W, H, x, y, z, ry) => { const m = new THREE.Mesh(keep(new THREE.PlaneGeometry(W, H)), dark); m.position.set(x, y, z); m.rotation.y = ry; G.add(m); };
     wall(h.z1 - h.z0, deep, h.x0, -deep / 2, (h.z0 + h.z1) / 2, Math.PI / 2); wall(h.z1 - h.z0, deep, h.x1, -deep / 2, (h.z0 + h.z1) / 2, -Math.PI / 2);
     wall(w, deep, cx, -deep / 2, h.z0, 0);
+    wall(w, rise, cx, -rise / 2, h.z1, Math.PI); // the riser under the floor's edge
     // warm light rising from the floor below, painted on the far wall of the stairwell
     const gc = canv(64, 64), g2 = gc.getContext('2d'), rg = g2.createRadialGradient(32, 40, 2, 32, 40, 32); rg.addColorStop(0, 'rgba(255,255,255,1)'); rg.addColorStop(1, 'rgba(255,255,255,0)'); g2.fillStyle = rg; g2.fillRect(0, 0, 64, 64);
     const glow = new THREE.Mesh(keep(new THREE.PlaneGeometry(w * 1.2, 2.6)), keep(new THREE.MeshBasicMaterial({ map: keep(new THREE.CanvasTexture(gc)), color: th.torch, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false })));
@@ -350,8 +396,9 @@ const World = {
       for (const z of [h.z0 + 0.15, (h.z0 + h.z1) / 2, h.z1]) { const p = new THREE.Mesh(keep(new THREE.CylinderGeometry(0.04, 0.05, 1.0, 8)), gold); p.position.set(x, 0.5, z); G.add(p); }
       const r = new THREE.Mesh(keep(new THREE.BoxGeometry(0.07, 0.07, h.z1 - h.z0 - 0.1)), gold); r.position.set(x, 1.0, (h.z0 + h.z1) / 2 + 0.05); G.add(r);
     }
-    this.colliders.push({ box: true, x: cx, z: (h.z0 + h.z1) / 2, hw: w / 2 + 0.16, hd: (h.z1 - h.z0) / 2 });
-    this.arrival = { from: new V3(cx, -1.45, h.z1 - 3.5 * run), y: z => z >= h.z1 ? 0 : -clamp((h.z1 - z) / run, 0, n) * rise };
+    const box = { box: true, x: cx, z: (h.z0 + h.z1) / 2, hw: w / 2 + 0.16, hd: (h.z1 - h.z0) / 2 }; this.colliders.push(box);
+    this.arrival = { from: new V3(cx, -1.45, h.z1 - 3.5 * run), y: z => z >= h.z1 ? 0 : -clamp((h.z1 - z) / run, 0, n) * rise, box, h,
+      tread: z => z >= h.z1 ? 0 : -Math.min(n, Math.floor((h.z1 - z) / run) + 1) * rise };
   },
 
   // teleport pads, only on upper floors: step on one and you pop out at its twin across the maze
