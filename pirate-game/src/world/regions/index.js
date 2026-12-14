@@ -20,4 +20,6 @@ export const REGION_TYPES = {};
 import * as candy from './candy.js';
 import * as dino from './dino.js';
 import * as sunken from './sunken.js';
-Object.assign(REGION_TYPES, { candy, dino, sunken });
+import * as lantern from './lantern.js';
+import * as windmill from './windmill.js';
+Object.assign(REGION_TYPES, { candy, dino, sunken, lantern, windmill });

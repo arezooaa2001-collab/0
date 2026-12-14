@@ -25,6 +25,14 @@ export default async ({ ev, shot, sim }) => {
       ['sk-under', 'plaza', 15, 2.3, 0.3, 1.6, 11, 'under'], ['sk-under-temple', 'temple', 17, 3.2, 0, 3, 12, 'under'], ['sk-under-amph', 'amph', 18, 4.5, 0.2, 0, 12, 'under'],
       ['sk-night', 'plaza', 15, 2.3, 0.3, 1.6, 22, 'under'], ['sk-night-sea', null, 260, 50, 0.3, -4, 21.5],
     ],
+    lantern: [
+      ['ln-sea', null, 380, 90, 0, 0, 10.5], ['ln-hut', 'hut', 16, 4.5, 0.35, 2, 11], ['ln-lagoon', 'lagoon', 46, 12, 0.6, 0, 15.5], ['ln-dusk', 'pier', 16, 4, 0.5, 3, 19],
+      ['ln-night', 'lagoon', 46, 12, 0.4, 4, 21.5], ['ln-jelly', 'lagoon', 10, -1.2, 0.3, -1.4, 22, 'under'], ['ln-night-sea', null, 300, 60, 0.2, 0, 21],
+    ],
+    windmill: [
+      ['wm-sea', null, 420, 80, 0, 10, 10.5], ['wm-farm', 'farm', 40, 12, 0.4, 3, 10], ['wm-tulips', 'tulips', 36, 8, 0.5, 2, 16], ['wm-picnic', 'picnic', 12, 4, 0.2, 1, 11],
+      ['wm-view', 'picnic', 120, 3.2, 0.25, -14, 17.5, 'from'], ['wm-paddock', 'paddock', 26, 8, 0.3, 1, 9.5], ['wm-mill', 'mill1', 30, 6, 0.1, 9, 12], ['wm-night', 'farm', 40, 14, 0.5, 3, 22], ['wm-night-sea', null, 380, 70, 0.2, 10, 21.5],
+    ],
   };
   const regs = (process.env.REG || 'candy').split(','); const only = process.env.VIEWS ? process.env.VIEWS.split(',') : null;
   for (const id of regs) {
@@ -32,6 +40,7 @@ export default async ({ ev, shot, sim }) => {
       if (only && !only.includes(name)) continue;
       const info = await ev(({ id, key, dist, h, side, lookH, hour, extra }) => {
         const g = __game; const W = g.world; const isl = W.islandById(id); if (!isl) return { err: 'no island ' + id };
+        g.ui.dialog?.cutscene?.(false); g.cameraCtl.cinematic = null; if (g.mode === 'cutscene') g.mode = 'foot';
         W.decorateNear(isl.x, isl.z, 10);
         const lm = key ? isl.landmarks?.[key] : null; if (key && !lm) return { err: 'no landmark ' + key, keys: Object.keys(isl.landmarks || {}) };
         const tx = lm ? lm.x : isl.x, tz = lm ? lm.z : isl.z; const ty = lm ? (lm.y ?? g.terrain.heightAt(tx, tz)) : 0;
@@ -42,7 +51,7 @@ export default async ({ ev, shot, sim }) => {
         const Vc = g.camera.position.constructor;
         const pd = extra === 'under' ? dist + 4 : Math.min(8, dist * 0.3); g.player.setPos(tx + Math.sin(yaw) * pd, 0, tz + Math.cos(yaw) * pd, yaw + Math.PI);
         g.player.pos.y = Math.max(0, g.terrain.heightAt(g.player.pos.x, g.player.pos.z));
-        g.debugCam = { pos: new Vc(cx, cy, cz), look: new Vc(tx, ty + lookH, tz) };
+        g.debugCam = extra === 'from' ? { pos: new Vc(tx - Math.sin(yaw) * 2, ty + h, tz - Math.cos(yaw) * 2), look: new Vc(cx, ty + lookH, cz) } : { pos: new Vc(cx, cy, cz), look: new Vc(tx, ty + lookH, tz) };
         g.ui.hud.setVisible(false); g.touch.btnWrap.style.visibility = 'hidden'; if (g.touch.joyEl) g.touch.joyEl.style.visibility = 'hidden'; g.ui.menus?.close?.();
         return { t: [tx, ty, tz].map((v) => +v.toFixed(1)), cam: [cx, cy, cz].map(Math.round), decorMs: window.__decor[id] };
       }, { id, key, dist, h, side, lookH, hour, extra });

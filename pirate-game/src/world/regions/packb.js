@@ -96,7 +96,7 @@ export class Geo {
   push(x = 0, y = 0, z = 0, yaw = 0) { this.stack.push([this.xf.clone(), this.yaw]); this.xf.multiply(new THREE.Matrix4().makeRotationY(yaw).setPosition(x, y, z)); this.yaw += yaw; return this; }
   pop() { const s = this.stack.pop(); this.xf = s[0]; this.yaw = s[1]; return this; }
   pt(x, y, z) { return new THREE.Vector3(x, y, z).applyMatrix4(this.xf); }
-  colBox(x, y, z, w, h, d, o = {}) { const p = this.pt(x, y, z); const c = { type: 'box', x: p.x, y: p.y, z: p.z, w, h, d, rot: this.yaw + (o.rot || 0), ...o }; delete c.rot0; this.cols.push(c); return c; }
+  colBox(x, y, z, w, h, d, o = {}) { const p = this.pt(x, y, z); const c = { type: 'box', ...o, x: p.x, y: p.y, z: p.z, w, h, d, rot: this.yaw + (o.rot || 0) }; this.cols.push(c); return c; }
   colCyl(x, y, z, r, h, o = {}) { const p = this.pt(x, y, z); const c = { type: 'cyl', x: p.x, y: p.y, z: p.z, r, h, ...o }; this.cols.push(c); return c; }
   add(material, geo, o = {}) {
     // indexed geometry is kept indexed (3-6x fewer vertices than toNonIndexed); non-indexed ones get a trivial index
