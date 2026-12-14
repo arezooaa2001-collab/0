@@ -5,6 +5,7 @@ import { ITEMS, SHIPS, SHIP_ORDER, UPGRADES, HULL_COLORS, SAIL_COLORS, FLAGS, FI
 import { fa, faNum, clamp } from '../core/util.js';
 import { drawEmblem } from '../core/textures.js';
 import { portraitHTML } from './dialog.js';
+import { FUN_GUIDE } from '../game/fun/data.js';
 
 // ------------------------------------------------------------------ helpers
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -391,7 +392,7 @@ export class Menus {
   }
 
   p_guide() {
-    const { cur, html: tabs } = this.tabBar('guide', [['controls', '🎮 کنترل‌ها'], ['sail', '⛵ دریانوردی'], ['dig', '⛏️ گنج'], ['fight', '💣 نبرد'], ['fish', '🎣 ماهیگیری'], ['tips', '💡 نکته‌ها']]);
+    const { cur, html: tabs } = this.tabBar('guide', [['controls', '🎮 کنترل‌ها'], ['sail', '⛵ دریانوردی'], ['dig', '⛏️ گنج'], ['fight', '💣 نبرد'], ['fish', '🎣 ماهیگیری'], ['fun', '🎪 سرگرمی‌ها'], ['tips', '💡 نکته‌ها']]);
     const steps = (arr) => `<div class="g-steps">${arr.map(([i, t, d]) => `<div class="g-step"><div class="g-ic">${i}</div><div><b>${t}</b><p>${d}</p></div></div>`).join('')}</div>`;
     const kb = (keys, d) => `<div class="krow"><span class="keys">${keys.split(' ').map((k) => `<kbd>${k}</kbd>`).join('')}</span><span>${d}</span></div>`;
     const tb = (i, d) => `<div class="krow"><span class="tbtn">${i}</span><span>${d}</span></div>`;
@@ -410,6 +411,7 @@ export class Menus {
     else if (cur === 'dig') body = steps([['❌', 'ضربدر روی ماسه', 'علامت ضربدر یعنی گنج بزرگی زیرش است!'], ['✨', 'برق ماسه', 'جاهایی که روی ماسه برق می‌زند گنج کوچکی دارند.'], ['⛏️', 'کندن', 'دکمه‌ی حفاری را بزن و صبر کن تا نوار طلایی پر شود.'], ['📜', 'نقشه‌ی گنج', 'تکه‌های نقشه را جمع کن تا جای گنج‌های افسانه‌ای معلوم شود.'], ['🍾', 'بطری‌های شناور', 'بطری‌های روی آب پیام و سرنخ دارند.'], ['🏛️', 'موزه', 'گنج‌های کمیاب را به موزه بده تا تجربه و جایزه بگیری.']]);
     else if (cur === 'fight') body = steps([['💣', 'شلیک از پهلو', 'توپ‌ها از کناره‌ی کشتی شلیک می‌کنند؛ دشمن را کنار کشتی بیاور و بزن!'], ['⏳', 'پر کردن توپ', 'دایره‌ی دور دکمه نشان می‌دهد توپ کی دوباره آماده است.'], ['⛓️', 'گلوله‌ها', '⚫ معمولی · ⛓️ زنجیری: دشمن را کند می‌کند · 🎨 رنگی: دشمن را گیج می‌کند.'], ['🔧', 'تعمیر', 'در کارگاه کشتی‌سازی کشتی را تعمیر کن یا جعبه‌ابزار بخر.'], ['⚔️', 'روی خشکی', 'با شمشیر خرچنگ‌های شیطون را فراری بده.'], ['🛟', 'غرق شدی؟', 'نگران نباش! ملوان‌های بندر نجاتت می‌دهند و دوباره شروع می‌کنی.']]);
     else if (cur === 'fish') body = steps([['🎣', 'شروع ماهیگیری', 'روی اسکله یا روی کشتیِ لنگرانداخته، دکمه‌ی ماهیگیری را بزن.'], ['💦', 'صبر کن...', 'وقتی چوب‌پنبه زیر آب رفت، سریع دکمه را بزن!'], ['🍲', 'غذا', 'ماهی‌ها را بخور یا با آشپز کشتی غذای خوشمزه بپز.'], ['💰', 'فروش', 'ماهی‌های اضافه را در بازار بفروش.'], ['🧊', 'آب‌های مختلف', 'در آب‌های سرد و عمیق ماهی‌های تازه‌ای پیدا می‌شود.'], ['✨', 'ماهی افسانه‌ای', 'ماهی طلایی خیلی کمیاب است. خوش‌شانس باشی!']]);
+    else if (cur === 'fun') body = steps(FUN_GUIDE);
     else body = `<div class="tips">${TIPS.map((t) => `<div class="tip">💡 ${esc(t.replace(/^نکته:\s*/, ''))}</div>`).join('')}</div>`;
     return { title: '📖 راهنمای بازی', cls: 'p-guide', head: tabs, html: body };
   }
@@ -441,7 +443,7 @@ export class Menus {
       if (it.kind === 'fish' && it.heal) btn = `<button class="btn green" data-act="use" data-id="${sel}">${hasCook ? '🍳 پختن و خوردن' : '🍽️ خوردن'}</button>`;
       else if (it.kind === 'food') btn = `<button class="btn green" data-act="use" data-id="${sel}">🍲 خوردن</button>`;
       else if (sel === 'repairKit') btn = `<button class="btn green" data-act="use" data-id="${sel}">🧰 تعمیر کشتی</button>`;
-      const note = it.kind === 'ammo' ? '💣 در نبرد با دکمه‌ی گلوله انتخابش کن.' : sel === 'bait' ? '🎣 موقع ماهیگیری خودکار استفاده می‌شود.' : it.kind === 'quest' ? '📜 برای داستان لازم است؛ فروختنی نیست.' : it.museum && !(S.museum || {})[sel] ? '🏛️ می‌توانی این را به موزه هدیه بدهی!' : '';
+      const note = it.note ? it.note : it.kind === 'ammo' ? '💣 در نبرد با دکمه‌ی گلوله انتخابش کن.' : sel === 'bait' ? '🎣 موقع ماهیگیری خودکار استفاده می‌شود.' : it.kind === 'quest' ? '📜 برای داستان لازم است؛ فروختنی نیست.' : it.museum && !(S.museum || {})[sel] ? '🏛️ می‌توانی این را به موزه هدیه بدهی!' : '';
       det = `<div class="det r${it.rarity}"><div class="big">${it.icon}</div><div class="det-info"><div class="nm">${it.name}</div>
         <div class="tags"><span class="rar r${it.rarity}">${RARITY[it.rarity]}</span><span>${KIND[it.kind] || ''}</span></div>
         <div class="kv sm">${it.value ? `<span>ارزش ${coin(it.value)}</span>` : ''}${it.heal ? `<span>❤️ +${fa(it.heal)}</span>` : ''}<span>×${fa(inv[sel])}</span></div>

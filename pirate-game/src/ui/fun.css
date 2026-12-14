@@ -1,0 +1,32 @@
+/* «سرگرمی‌ها»: status pill, spyglass view, wish bubbles, floating score, target timer */
+.fun-pill{position:absolute;top:calc(var(--u)*14);left:50%;transform:translateX(-50%);padding:calc(var(--u)*.5) calc(var(--u)*1.8);border-radius:99px;background:rgba(40,22,8,.72);color:#ffe9b0;font-weight:900;font-size:calc(var(--u)*2.1);border:2px solid #f2c14e;pointer-events:none;z-index:24;white-space:nowrap;display:flex;align-items:center;gap:.4em;direction:rtl;}
+.fun-pill.hidden{display:none;}
+.fun-pill .det-bar{display:inline-block;width:calc(var(--u)*14);height:calc(var(--u)*1.5);border-radius:99px;background:rgba(0,0,0,.45);border:1px solid rgba(255,230,160,.5);overflow:hidden;direction:ltr;}
+.fun-pill .det-bar i{display:block;height:100%;background:linear-gradient(90deg,#4cc9f0,#80ed99 45%,#ffd60a 70%,#ff4d6d);transition:width .15s;}
+.fun-pill.fp-det.fp-blink{border-color:#fff;box-shadow:0 0 12px rgba(255,240,160,.8);}
+.fun-pill.fp-det.fp-hot{color:#9bff9b;animation:funHot .5s ease-in-out infinite alternate;}
+@keyframes funHot{from{transform:translateX(-50%) scale(1)}to{transform:translateX(-50%) scale(1.07)}}
+.hud-layer.hud-off .fun-pill{display:none;}
+.spy-view{position:absolute;inset:0;pointer-events:none;z-index:1;--sr:200px;background:radial-gradient(circle at 50% 50%,rgba(0,0,0,0) calc(var(--sr) - 3px),rgba(18,10,3,.97) calc(var(--sr) + 2px));}
+.spy-view.hidden{display:none;}
+.spy-ring{position:absolute;left:50%;top:50%;width:calc(var(--sr)*2 + 14px);height:calc(var(--sr)*2 + 14px);transform:translate(-50%,-50%);border-radius:50%;border:7px solid #b8862e;box-shadow:inset 0 0 40px rgba(0,0,0,.55),0 0 0 3px #5b3a12;}
+.spy-cross{position:absolute;left:50%;top:50%;width:calc(var(--sr)*.5);height:calc(var(--sr)*.5);transform:translate(-50%,-50%);background:linear-gradient(rgba(255,255,255,.35),rgba(255,255,255,.35)) center/1px 100% no-repeat,linear-gradient(rgba(255,255,255,.35),rgba(255,255,255,.35)) center/100% 1px no-repeat;opacity:.7;}
+.spy-zoom{position:absolute;left:50%;top:calc(50% + var(--sr) - 3em);transform:translateX(-50%);color:#ffe9b0;font-weight:900;font-size:max(13px,calc(var(--u)*2));text-shadow:0 1px 2px #000;direction:ltr;}
+.spy-labels{position:absolute;inset:0;clip-path:circle(var(--sr) at 50% 50%);}
+.spy-lab{position:absolute;left:0;top:0;margin:-1.2em 0 0 0;translate:-50% -100%;padding:.15em .7em;border-radius:99px;font-weight:800;font-size:max(12px,calc(var(--u)*1.7));white-space:nowrap;color:#fff;background:rgba(20,10,3,.72);border:2px solid #f2c14e;box-shadow:0 2px 6px rgba(0,0,0,.4);}
+.spy-lab::after{content:'';position:absolute;left:50%;bottom:-.65em;width:2px;height:.6em;background:#f2c14e;}
+.spy-lab.isl{border-color:#7ee081;}.spy-lab.tre{border-color:#ffd60a;color:#fff3b0;}.spy-lab.ani{border-color:#4cc9f0;}.spy-lab.bad{border-color:#ff4d6d;}.spy-lab.qst{border-color:#b388eb;}
+.spy-lab.hidden{display:none;}
+.hud-layer.spying .hud-top,.hud-layer.spying .hud-left,.hud-layer.spying .compass,.hud-layer.spying .hud-mid,.hud-layer.spying .minimap,.hud-layer.spying .prompt,.hud-layer.spying .island-name,.hud-layer.spying .speedo,.hud-layer.spying .hint-ring,.hud-layer.spying .hint-text,.hud-layer.spying .dig-bar{visibility:hidden;}
+.hud-layer.spying .parrot{z-index:3;}
+#ui.spying>.joy,#ui.spying>.abtns{z-index:2;}
+.wish-bubble{position:absolute;left:0;top:0;translate:-50% -12%;justify-content:flex-end !important;padding-bottom:calc(var(--u)*1.2);box-sizing:border-box;width:calc(var(--u)*12);height:calc(var(--u)*12);border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:auto;cursor:pointer;touch-action:none;z-index:26;
+  background:radial-gradient(circle,rgba(255,250,210,.18),rgba(255,240,160,.05) 60%,rgba(0,0,0,0) 70%);border:2px dashed rgba(255,240,170,.75);color:#fff7cf;font-weight:900;font-size:calc(var(--u)*1.6);text-shadow:0 1px 2px #000;animation:wishP .7s ease-in-out infinite alternate;}
+.wish-bubble span{font-size:calc(var(--u)*3.6);line-height:1;}
+.wish-bubble.hidden{display:none;}
+@keyframes wishP{from{scale:1}to{scale:1.12}}
+.fun-float{position:absolute;translate:-50% -50%;color:#fff3a0;font-weight:900;font-size:max(18px,calc(var(--u)*3.4));text-shadow:0 2px 0 #7a3c00,0 0 8px rgba(0,0,0,.6);pointer-events:none;z-index:26;}
+.fun-float.hidden{display:none;}
+.fun-float.go{animation:funFloat 1.1s ease-out forwards;}
+@keyframes funFloat{0%{transform:translateY(0) scale(.6);opacity:0}15%{transform:translateY(-10px) scale(1.2);opacity:1}100%{transform:translateY(-70px) scale(1);opacity:0}}
+.game-timer.fun-timer{top:calc(var(--u)*14);}

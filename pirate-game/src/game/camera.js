@@ -29,6 +29,7 @@ export class CameraController {
   update(dt, ctx) {
     const g = this.game; this.idle += dt;
     if (this.cinematic) return this.updateCinematic(dt);
+    if (this.override && this.override(dt, ctx)) return; // feature cameras (spyglass...) may tweak ctx or take over
     const size = ctx.size || 1;
     let dist, pitchMin = -0.2, height = 1.4;
     if (ctx.isShip) { dist = 9 + size * 1.25; height = 3 + size * 0.15; } else { dist = ctx.interior ? 4.6 : 5.8; height = 1.5; }

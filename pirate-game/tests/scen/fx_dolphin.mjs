@@ -1,0 +1,26 @@
+import { start, tap, clean } from './fx_common.mjs';
+export default async ({ ev, shot, sim }) => {
+  await start(ev, sim);
+  await ev(() => { const g = __game; g.player.setPos(100, -1, 100, Math.PI * 0.8); g.cameraCtl.snapBehind(Math.PI * 0.8, 0.25); });
+  await sim(1);
+  console.log('swim', JSON.stringify(await ev(() => { const g = __game; return { st: g.player.state, tm: g.touch.mode, whistle: !g.touch.els.whistle?.classList.contains('hidden'), can: g.sys.fun.dolphin.canWhistle() }; })));
+  await shot('fx-dol-0-swim');
+  await tap(ev, 'whistle');
+  await sim(0.8); await clean(ev); await shot('fx-dol-1-coming');
+  await sim(4);
+  console.log('after', JSON.stringify(await ev(() => { const g = __game; const d = g.sys.fun.dolphin; return { mode: g.mode, st: d.state, tm: g.touch.mode, pos: d.pos.toArray().map(Math.round) }; })));
+  await sim(1); await clean(ev); await shot('fx-dol-2-ride');
+  await ev(() => { __game.input.press('up'); });
+  await sim(2.5); await clean(ev); await shot('fx-dol-3-riding');
+  await tap(ev, 'leap'); await sim(0.45); await clean(ev); await shot('fx-dol-4-leap');
+  await tap(ev, 'boost'); await sim(1.2); await tap(ev, 'leap'); await sim(0.5); await clean(ev); await shot('fx-dol-5-boostleap');
+  await ev(() => { __game.input.release('up'); });
+  await sim(1);
+  await ev(() => { const g = __game; const c = g.cameraCtl; c.yaw = g.sys.fun.dolphin.heading + 2.2; c.pitch = 0.12; c._z0 = c.zoom; c.zoom = 0.55; c.idle = -99; });
+  await sim(1.2); await clean(ev); await shot('fx-dol-6-close');
+  console.log('close', JSON.stringify(await ev(() => { const g = __game; return { p: g.player.pos.toArray().map((v) => +v.toFixed(2)), d: g.sys.fun.dolphin.pos.toArray().map((v) => +v.toFixed(2)), cam: g.camera.position.toArray().map((v) => +v.toFixed(2)) }; })));
+  await ev(() => { const c = __game.cameraCtl; c.zoom = c._z0; });
+  await tap(ev, 'getoff'); await sim(1.5);
+  console.log('off', JSON.stringify(await ev(() => { const g = __game; return { mode: g.mode, st: g.player.state, tm: g.touch.mode, dol: g.sys.fun.dolphin.state, ach: Object.keys(g.state.ach) }; })));
+  await clean(ev); await shot('fx-dol-7-off');
+};

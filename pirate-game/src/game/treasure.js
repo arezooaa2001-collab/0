@@ -249,7 +249,7 @@ export class Treasure {
       if (this.hintT <= 0) {
         this.hintT = 0.25; const p = g.player.pos;
         for (const s of this.sites) {
-          if (this.isDone(s.id) || (s.kind === 'story' && !s.marked?.())) continue; const d = Math.hypot(s.x - p.x, s.z - p.z);
+          if (this.isDone(s.id) || s.quiet || (s.kind === 'story' && !s.marked?.())) continue; const d = Math.hypot(s.x - p.x, s.z - p.z);
           if (d < 9) { g.particles.sparkle(_v.set(s.x + (Math.random() - 0.5), s.y + 0.4, s.z + (Math.random() - 0.5)), 3); if (d < 6 && !s.hinted) { s.hinted = true; g.say(s.kind === 'hidden' ? 'اون برق رو ببین! ✨ شاید چیزی زیر ماسه باشه... ⛏️' : 'ضربدر همینجاست! ⛏️ حفاری کن!', 3.5); } }
         }
       }
