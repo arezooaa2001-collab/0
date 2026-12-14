@@ -68,6 +68,7 @@ export class Quests {
   // ---------- events ----------
   onEvent(type, a) {
     const g = this.game; const st = this.step();
+    for (const s of g.systemList || []) if (s.onGameEvent) s.onGameEvent(type, a); // town life, people, sea traffic
     if (st) {
       if (st.type === 'board' && type === 'board') this.advance();
       else if (st.type === 'land' && type === 'land' && a === st.island) this.advance();

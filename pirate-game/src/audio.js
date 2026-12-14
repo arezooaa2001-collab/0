@@ -1102,6 +1102,41 @@ const SFX = {
   _pop(v, t) {
     v.burst(t, 0.02, 2.0, { type: 'bandpass', f: rnd(1500, 4000), Q: 1 });
   },
+  // --- town life & sea traffic (appended) ---------------------------------------
+  tuneLute(v, t) { // a few plucked tar notes in a Persian-ish mode
+    const sc = [62, 63, 66, 67, 69, 70, 72, 74]; let tt = t; let i = (Math.random() * 4) | 0;
+    for (let k = 0; k < 5; k++) { i = Math.max(0, Math.min(sc.length - 1, i + pick([-1, 1, 1, 2, -2]))); const f = mtof(sc[i]); const d = pick([0.16, 0.16, 0.32]); v.tone('triangle', f, tt, d + 0.25, 0.16, { a: 0.003 }); v.tone('sawtooth', f, tt, 0.12, 0.04, { a: 0.002, filter: ['lowpass', 2200, 1] }); tt += d; }
+  },
+  tuneFlute(v, t) { // breathy ney phrase
+    const sc = [74, 75, 78, 79, 81, 82, 84]; let tt = t; let i = 2;
+    for (let k = 0; k < 4; k++) { i = Math.max(0, Math.min(sc.length - 1, i + pick([-1, 1, 2, -2]))); const d = pick([0.3, 0.45, 0.6]); v.tone('sine', mtof(sc[i]), tt, d, 0.1, { a: 0.06, sus: true, r: 0.1, vib: [5, 18] }); v.burst(tt, d, 0.03, { type: 'bandpass', f: mtof(sc[i]) * 2, Q: 4, a: 0.05, sus: true }); tt += d * 0.92; }
+  },
+  drumBeat(v, t) { // daf / tombak: dum - tak tak - dum
+    [[0, 'dum'], [0.22, 'tak'], [0.33, 'tak'], [0.55, 'dum'], [0.77, 'tak']].forEach(([dt, k]) => {
+      if (k === 'dum') { v.tone('sine', 110, t + dt, 0.22, 0.32, { path: [[0.2, 62]] }); v.burst(t + dt, 0.06, 0.12, { kind: 'pink', type: 'lowpass', f: 600 }); }
+      else { v.burst(t + dt, 0.05, 0.22, { type: 'bandpass', f: 2600, Q: 1.4 }); v.tone('triangle', 420, t + dt, 0.05, 0.08); for (let j = 0; j < 3; j++) v.burst(t + dt + j * 0.012, 0.03, 0.05, { type: 'highpass', f: 6000 }); }
+    });
+  },
+  bark(v, t) { // friendly "woof woof"
+    for (const k of [0, 0.22]) { const f = rnd(330, 420); v.formant(t + k, 0.12, f, f * 0.7, 'o', 'a', 0.5, { a: 0.005, r: 0.04 }); v.burst(t + k, 0.05, 0.12, { type: 'bandpass', f: 900, Q: 1 }); }
+  },
+  coo(v, t) { // pigeon "croo-coo"
+    v.tone('sine', 420, t, 0.28, 0.12, { path: [[0.12, 520], [0.28, 380]], vib: [18, 40] });
+    v.tone('sine', 400, t + 0.34, 0.22, 0.1, { path: [[0.22, 340]], vib: [16, 35] });
+  },
+  shipHorn(v, t) { // a merchant ship's friendly horn: two low toots
+    for (const [k, d] of [[0, 0.35], [0.5, 0.8]]) { brassy(v, t + k, 45, d, 0.16, { r: 0.2, vib: [4, 10] }); v.tone('sine', mtof(33), t + k, d, 0.2, { sus: true, a: 0.04, r: 0.2 }); }
+  },
+  clap(v, t) { // a few people clapping
+    for (let i = 0; i < 9; i++) v.burst(t + i * rnd(0.09, 0.13) + rnd(0, 0.03), 0.03, 0.35, { type: 'bandpass', f: rnd(1200, 2200), Q: 1.2 });
+  },
+  handBell(v, t) { // the night watchman's little bell
+    for (const k of [0, 0.28, 0.56]) bellAt(v, t + k, 1320 + rnd(-20, 20), 0.12, 0.6);
+  },
+  splashSmall(v, t) {
+    v.burst(t, 0.25, 0.3, { type: 'bandpass', f: 1200, Q: 0.8, path: [[0.25, 500]] });
+    for (let i = 0; i < 4; i++) v.tone('sine', rnd(700, 1300), t + 0.05 + i * 0.05, 0.06, 0.06, { path: [[0.06, rnd(1500, 2200)]] });
+  },
 };
 
 // ---------------------------------------------------------------------------

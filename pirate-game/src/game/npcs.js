@@ -98,6 +98,7 @@ export class Npcs {
   // points: walkable street points [{x,z}], spots: [{x,z,rot,kind:'shop'|'bench'|'look'}]
   addTownsfolk(count, points, spots = [], seed = 1) {
     const g = this.game; if (!points.length) return;
+    if (g.sys.townlife?.adoptFolk?.(count, points, spots, seed)) return; // pooled, schedule-aware strollers (game/townlife.js)
     for (let i = 0; i < count; i++) {
       const kid = i % 6 === 5; const look = randomLook(seed * 97 + i * 13, kid ? 'kid' : 'adult');
       const char = new Character(look, { name: 'folk' }); const p = points[(i * 7) % points.length];
