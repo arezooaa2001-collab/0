@@ -205,6 +205,90 @@ await sim(4);
 await startRec(); await tapBtn('jump'); await frames(3); check('swim "jump" works', true);
 await shot('e-swim');
 
+// ================================================================ 11b. fun features (dolphin, spyglass, detector, paraglider, fireworks, wishes, festival, zipline, targets)
+const vis = (id) => ev((id) => { const b = document.querySelector(`.abtn[data-id="${id}"]`); return !!b && !b.classList.contains('hidden') && b.getBoundingClientRect().width > 0; }, id);
+const F = (fn) => ev(fn);
+await closeAll();
+// dolphin ride: whistle while swimming in deep water, ride, leap, hop off
+await ev(() => { const g = window.__game; const palm = g.world.islandById('palm'); const l = g.world.landingSpot(palm, 0, 420); let k = 20; while (k < 160 && g.terrain.heightAt(l.water.x - l.dx * k, l.water.z - l.dz * k) > -6) k += 3; g.player.setPos(l.water.x - l.dx * k, -1, l.water.z - l.dz * k, 0); g.player.enterSwim?.(); });
+await sim(0.6);
+check('fun: swimming in deep water shows the 🐬 whistle button', await vis('whistle'), await F(() => ({ can: window.__game.sys.fun.dolphin.canWhistle(), depth: window.__game.sys.fun.dolphin.depth(window.__game.player.pos.x, window.__game.player.pos.z) })));
+await tapBtn('whistle'); await frames(3);
+check('fun: touch "whistle" calls a dolphin', await F(() => window.__game.sys.fun.dolphin.state !== 'idle'));
+for (let i = 0; i < 24 && (await F(() => window.__game.mode)) !== 'ride'; i++) await sim(0.5);
+check('fun: the dolphin arrives and the hero rides it (ride buttons)', await F(() => window.__game.mode === 'ride' && window.__game.touch.mode === 'ride') && await vis('leap') && await vis('getoff') && await vis('boost'));
+await tapBtn('leap'); await frames(3);
+check('fun: touch "leap" makes the dolphin jump', await F(() => window.__game.sys.fun.dolphin.air || window.__game.sys.fun.dolphin.yOff > 0.3));
+await sim(1.5); await shot('e-fun-dolphin');
+await tapBtn('getoff'); await frames(3); await sim(0.5);
+check('fun: touch "getoff" hops off the dolphin', await F(() => window.__game.mode === 'foot' && window.__game.state.ach.dolphinRide), await state());
+// on land: spyglass, metal detector, paraglider
+await ev(() => { const g = window.__game; Object.assign(g.state.inv, { spyglass: 1, detector: 1, paraglider: 1 }); for (const k of ['own_spyglass', 'own_detector', 'own_paraglider']) g.state.fun.tips[k] = 1; const s = g.sys.fun.detector.spots.find((x) => x.island === 'palm') || g.sys.fun.detector.spots[0]; window.__spot = s; g.player.setPos(s.x + 12, g.terrain.heightAt(s.x + 12, s.z), s.z, -Math.PI / 2); g.cameraCtl.snapBehind(-Math.PI / 2, 0.3); });
+await sim(0.6); await closeAll();
+check('fun: owning gadgets shows the 🔭 and 📡 buttons on foot', await vis('spy') && await vis('detector'));
+await tapBtn('spy'); await frames(3);
+check('fun: touch "spy" opens the spyglass view', await F(() => window.__game.mode === 'spy' && window.__game.touch.mode === 'spy' && !document.querySelector('.spy-view').classList.contains('hidden')));
+const z0 = await F(() => window.__game.sys.fun.spy.zoomT); await tapBtn('spyIn'); await frames(3);
+check('fun: spyglass ➕ zooms in', (await F(() => window.__game.sys.fun.spy.zoomT)) > z0);
+await shot('e-fun-spy');
+check('fun: Android back closes the spyglass first', await F(() => { const r = window.onAndroidBack(); window.__game.update(0.05); return r === true && window.__game.mode === 'foot' && window.__game.touch.mode === 'foot'; }));
+await tapBtn('detector'); await frames(3);
+check('fun: touch "detector" switches the metal detector on', await F(() => window.__game.sys.fun.detector.on));
+await ev(() => { const g = window.__game; const s = window.__spot; g.player.setPos(s.x + 0.5, g.terrain.heightAt(s.x + 0.5, s.z), s.z, -Math.PI / 2); }); await sim(1);
+check('fun: detector beeps "right here" over a buried spot', await F(() => window.__game.sys.fun.pill.className.includes('fp-hot')), await F(() => window.__game.sys.fun.pill.textContent));
+await tapBtn('dig'); await frames(3); await sim(6.5); await closeAll();
+check('fun: digging there finds a detector trinket', await F(() => window.__game.state.fun.detFound >= 1 && !!window.__game.state.digSites[window.__spot.id]));
+await tapBtn('detector'); await frames(3);
+check('fun: touch "detector" again switches it off', await F(() => !window.__game.sys.fun.detector.on));
+await ev(() => { const g = window.__game; const p = g.player; p.setPos(p.pos.x, p.pos.y + 26, p.pos.z, p.heading); p.state = 'air'; p.onGround = false; p.vy = 0; }); await sim(0.3);
+check('fun: high in the air the jump button becomes 🪂', await F(() => window.__game.sys.fun.glider.eligible && window.__game.touch.els.jump.textContent.includes('چتر')));
+await tapBtn('jump'); await frames(3);
+check('fun: touch "jump" mid-air opens the paraglider', await F(() => window.__game.mode === 'glide' && window.__game.touch.mode === 'glide'));
+await sim(2); await shot('e-fun-glide');
+await tapBtn('fold'); await frames(3); await sim(0.3);
+check('fun: touch "fold" closes the wing', await F(() => window.__game.mode === 'foot'));
+for (let i = 0; i < 12 && (await F(() => window.__game.player.state === 'air')); i++) await sim(0.5);
+check('fun: jump label is back to normal after gliding', await F(() => !window.__game.touch.els.jump.textContent.includes('چتر')));
+// night: fireworks and a shooting-star wish
+await ev(() => { const g = window.__game; g.state.inv.fireworks = 2; g.sky.hour = 21.5; g.weather.set('sunny', true); }); await sim(1); await closeAll();
+check('fun: at night the 🎆 button shows up', await vis('firework'));
+await tapBtn('firework'); await frames(3);
+check('fun: touch "firework" launches a rocket', await F(() => window.__game.state.fun.fwLaunched === 1 && window.__game.state.inv.fireworks === 1));
+await sim(2); await shot('e-fun-firework');
+let bub = false; for (let i = 0; i < 6 && !bub; i++) { await ev(() => window.__game.sys.fun.meteors.spawn()); for (let k = 0; k < 10 && !bub; k++) { await sim(0.1); bub = await F(() => !!document.querySelector('.wish-bubble:not(.hidden)')); } }
+if (bub) await tapSel('.wish-bubble:not(.hidden)'); else await ev(() => { const g = window.__game; g.input.press('wish'); g.update(0.05); g.input.release('wish'); });
+await frames(2);
+check('fun: tapping a shooting star makes a wish', await F(() => window.__game.state.fun.wishes >= 1), { bubble: bub });
+// the weekly port festival
+await ev(() => { const g = window.__game; window.__day = g.state.world.day; g.state.world.day = 3; g.sky.hour = 20.5; g.player.setPos(-30, 2.2, 246, Math.PI); g.cameraCtl.snapBehind(Math.PI, 0.2); }); await sim(8); await closeAll();
+check('fun: festival night decorates the port and rewards attending', await F(() => window.__game.sys.fun.fireworks.decor.visible && window.__game.state.ach.festival && window.__game.state.fun.festivalDay === 3));
+await shot('e-fun-festival');
+await ev(() => { const g = window.__game; g.state.world.day = window.__day; g.sky.hour = 10; }); await sim(0.5);
+// zipline on the Emerald Jungle
+await ev(() => { const g = window.__game; const L = g.sys.fun.zip.lines.find((q) => q.id === 'jungle'); const x = L.sx - Math.sin(L.yaw) * 0.8, z = L.sz - Math.cos(L.yaw) * 0.8; g.player.setPos(x, L.deckY + 0.05, z, L.yaw); g.cameraCtl.snapBehind(L.yaw, 0.3); }); await sim(0.6); await closeAll();
+check('fun: ziplines exist on 2-3 islands', await F(() => window.__game.sys.fun.zip.lines.length >= 2), await F(() => window.__game.sys.fun.zip.lines.map((q) => q.id)));
+await tapBtn('interact'); await frames(3);
+check('fun: touch "interact" on the platform starts the zipline', await F(() => window.__game.mode === 'zip' && window.__game.touch.mode === 'zip') && await vis('letgo'));
+await sim(2); await shot('e-fun-zip');
+for (let i = 0; i < 40 && (await F(() => window.__game.mode)) === 'zip'; i++) await sim(1);
+check('fun: the zipline ends on the beach', await F(() => window.__game.mode === 'foot' && window.__game.state.fun.zips.jungle >= 1 && window.__game.state.ach.zip1), await state());
+// cannon target practice (ship) and the mast jump
+await ev(() => { const g = window.__game; g.boardShip(true); }); await wait(1600); await sim(0.3); await closeAll();
+await ev(() => { const g = window.__game; const s = g.ship; const h = Math.atan2(165 - 100, 42 - 112) + Math.PI / 2; s.pos.set(100, 0, 112); s.heading = h; s.speed = 0; s.anchored = true; g.cameraCtl.snapBehind(h, 0.32); }); await sim(0.8); await closeAll();
+check('fun: near the 🎯 raft the ship shows an interact button', await F(() => window.__game.mode === 'ship') && await vis('interact'));
+await tapBtn('interact'); await frames(3);
+check('fun: touch "interact" starts target practice', await F(() => window.__game.sys.fun.targets.on && !document.querySelector('.fun-timer').classList.contains('hidden')));
+for (let k = 0; k < 4; k++) { await tapBtn('fireLeft'); await frames(2); await tapBtn('fireRight'); await frames(2); await sim(2.3); }
+await shot('e-fun-targets');
+check('fun: cannonballs pop the practice targets', await F(() => window.__game.sys.fun.targets.score > 0), await F(() => ({ score: window.__game.sys.fun.targets.score })));
+await sim(62); await closeAll();
+check('fun: the round ends with a score and a reward', await F(() => !window.__game.sys.fun.targets.on && window.__game.state.fun.targetRounds === 1 && window.__game.state.ach.target1));
+check('fun: owning the paraglider shows "jump from the mast" on the ship', await vis('mastJump'));
+await tapBtn('mastJump'); await frames(3);
+check('fun: touch "mastJump" glides off the mast (ship waits at anchor)', await F(() => window.__game.mode === 'glide' && window.__game.ship.anchored));
+await tapBtn('fold'); await frames(3); await sim(4); await closeAll();
+check('fun: market sells each gadget only once', await F(() => { const g = window.__game; g.state.gold += 500; const r = g.actions.buy('spyglass', 1); return r.ok === false; }));
+
 // ================================================================ 12. save / load (localStorage)
 await ev(() => { const g = window.__game; g.boardShip(true); }); await sim(1.5); await closeAll();
 const before = await ev(() => { const g = window.__game; g.state.gold = 4321; const r = g.actions.save(1); return { r, gold: g.state.gold, ship: g.ship.pos.toArray(), key: Object.keys(localStorage).filter((k) => k.startsWith("stormy-sea-treasures:")) }; });
@@ -214,6 +298,7 @@ const after = await ev(() => { const g = window.__game; const r = g.actions.load
 await sim(1.0); await closeAll();
 const restored = await ev(() => ({ gold: window.__game.state.gold, ship: window.__game.ship.pos.toArray() }));
 check('load restores gold and ship position', restored.gold === 4321 && Math.abs(restored.ship[0] - before.ship[0]) < 5, { after, restored });
+check('load restores the fun-feature progress (state.fun)', await ev(() => { const f = window.__game.state.fun; return !!f && f.detFound >= 1 && f.zips.jungle >= 1 && f.targetRounds === 1 && f.fwLaunched === 1; }));
 // survives a full page reload (as after an app restart)
 await page.reload(); await until(() => window.__ready === true, 240000);
 const persisted = await ev(() => { const g = window.__game; const r = g.actions.saveInfo ? g.actions.saveInfo(1) : null; return r; });
