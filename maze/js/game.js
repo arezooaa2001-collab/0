@@ -75,7 +75,8 @@ function resize() {
 function setPointScale(v) { if (World.flamePts) World.flamePts.uni.scale.value = v; if (World.tableFlames) World.tableFlames.uni.scale.value = v; sparkles.uni.scale.value = v; weather.setScale(v); mist.u.scale.value = v; flashlight.du.scale.value = v; }
 
 // ------------------------------------------------------------------ actors
-const hero = new Hero(); scene.add(hero.root); hero.onStep = run => Sound.step2(run, G.cfg ? G.cfg.theme.floorK : 'flag');
+const hero = new Hero(); scene.add(hero.root); const heroBlob = softShadow(); heroBlob.scale.setScalar(0.42); scene.add(heroBlob); hero.onStep = run => { Sound.step2(run, G.cfg ? G.cfg.theme.floorK : 'flag'); // v7: a little dust kicks up when you run
+  if (run && G.cfg && hero.pos.y < 0.05 && !G.cfg.theme.sky && G.state === 'play') puffs.puff(new V3(hero.pos.x - hero.vel.x * 0.05, 0.06, hero.pos.z - hero.vel.z * 0.05), (G.cfg.theme.floor && G.cfg.theme.floor[0]) || '#a89a88', 0.28); };
 const gunMesh = buildGun(); hero.gun = gunMesh;
 const sparkles = new Sparkles(scene, 1400), zaps = new Zaps(scene);
 const muzzle = new THREE.PointLight('#6ff6ff', 0, 9, 2); scene.add(muzzle);
@@ -530,7 +531,14 @@ function updateCamera(dt) {
     _pos.lerp(cpos, w); _look.lerp(G.cineLast.look, w);
   }
   if (G.shake > 0) { G.shake = Math.max(0, G.shake - dt); const s = G.shake * 0.25; _pos.x += (Math.random() - 0.5) * s; _pos.y += (Math.random() - 0.5) * s; }
-  camera.position.copy(_pos); camera.lookAt(_look);
+  // v7: a living camera: a gentle bob with your steps, a slight roll into turns and strafes, a dip when you land
+  const sp = Math.hypot(hero.vel.x, hero.vel.z), k = (1 - z) * (1 - G.cineW) * (G.state === 'play' ? 1 : 0), amp = hero.pos.y < 0.05 && !G.onStair ? clamp(sp / 6.8, 0, 1) * 0.035 : 0;
+  G.bobPh = (G.bobPh || 0) + dt * sp * 1.75; G.bobA = damp(G.bobA || 0, amp, 6, dt);
+  _pos.y += Math.sin(G.bobPh * 2) * G.bobA * k; _pos.addScaledVector(right, Math.sin(G.bobPh) * G.bobA * 0.45 * k);
+  const side = hero.vel.x * right.x + hero.vel.z * right.z, turn = G.lastCamYaw == null ? 0 : angDiff(G.camYaw, G.lastCamYaw) / Math.max(dt, 1e-3); G.lastCamYaw = G.camYaw;
+  G.camRoll = damp(G.camRoll || 0, clamp(side * 0.005 + turn * 0.006, -0.045, 0.045) * k, 5, dt);
+  G.landDip = damp(G.landDip || 0, 0, 6, dt); _pos.y -= G.landDip * k; _look.y -= G.landDip * 0.7 * k;
+  camera.position.copy(_pos); camera.lookAt(_look); if (Math.abs(G.camRoll) > 1e-4) camera.rotateZ(G.camRoll);
 }
 function menuCamera() {
   const a = time * 0.08, c = new V3(2 * T, 0, 2 * T - 1.5);
@@ -875,7 +883,8 @@ function revEnv() {
   return { player: Rev.me ? Rev.chest(hero) : hero.pos, alive: G.state === 'play' || G.state === 'cam', vis: Rev.visibility(), flow: G.flow, r: Rev.me ? Math.max(0.45, Rev.me.r * 0.9) : 0.5, aim: G.cfg.hunterAim, sparkles,
     hurt(d, from) { if (G.inv > 0) return; ctx.hurt(d, from); Rev.calmT = 0; }, spotted(m) { const q = panOf(m.pos); Sound.at(q.pan, clamp(0.7 - q.d / 30, 0.15, 0.6), () => Sound.camSw()); nums.add(new V3(m.pos.x, 2.4, m.pos.z), 'دیدمت!', 'block'); },
     shotSound(from, w) { const q = panOf(from); if (q.d < 26) Sound.at(q.pan, clamp(0.55 - q.d / 50, 0.08, 0.4), () => Sound[w.snd] ? Sound[w.snd]() : Sound.shoot()); },
-    landed(m, p, sneak) { onRevHits([{ m, sneak }]); }, hunt: huntEnv };
+    landed(m, p, sneak) { onRevHits([{ m, sneak }]); }, hunt: huntEnv,
+    step(p) { const q = panOf(p); if (q.d < 20) Sound.at(q.pan, clamp(0.45 - q.d / 44, 0.04, 0.35), () => Sound.step2(false, G.cfg.theme.floorK)); } };
 }
 function onRevHits(hits, stomp) {
   if (!hits.length) return; G.super = Math.min(100, G.super + 6 * hits.length); G.hitStop = 0.05; Sound.hit(); buzz(20); flashCross && flashCross();
@@ -1338,7 +1347,7 @@ function updateAir(dt) {
   const top = G.cfg.theme.sky || G.onStair ? gy + 6 : WALL_H - 1.95; if (hero.pos.y > top) { hero.pos.y = top; if (G.vy > 0) G.vy = 0; }
   G.airMax = Math.max(G.airMax, hero.pos.y - gy);
   if (hero.pos.y <= gy) {
-    hero.pos.y = gy; G.vy = 0; G.jumping = false; const h = G.airMax; Sound.land(Math.min(1, h / 2));
+    hero.pos.y = gy; G.vy = 0; G.jumping = false; const h = G.airMax; Sound.land(Math.min(1, h / 2)); G.landDip = Math.min(0.2, 0.05 + h * 0.06);
     if (h > 0.5) sparkles.burst(new V3(hero.pos.x, gy + 0.08, hero.pos.z), '#d8c8a8', 8 + Math.round(h * 6), 2.5, 0.2, 0.4);
     if (G.hj && h > 1.4 && playing()) landStomp(h); G.hj = false; G.airMax = 0;
   }
@@ -1716,11 +1725,11 @@ function update(dt) {
   G.hjCd = Math.max(0, G.hjCd - dt); G.shockCd = Math.max(0, G.shockCd - dt); G.radar = Math.max(0, G.radar - dt); G.lamp = Math.max(0, G.lamp - dt); G.alertT -= dt; G.clinkT -= dt;
   // the scoped rifle: zoom in while held (not while reloading)
   G.zoom = damp(G.zoom, G.scopeHold && st === 'play' && hero.hasGun && WEAPONS[G.wi].scope && G.reloadT <= 0 ? 1 : 0, 9, dt); if (G.zoom < 0.002) G.zoom = 0;
-  hero.root.visible = G.zoom < 0.55; $('scope').style.opacity = G.zoom > 0.3 ? Math.min(1, (G.zoom - 0.3) / 0.5).toFixed(2) : 0;
+  hero.root.visible = G.zoom < 0.55 && !(G.cfg && G.cfg.reverse); $('scope').style.opacity = G.zoom > 0.3 ? Math.min(1, (G.zoom - 0.3) / 0.5).toFixed(2) : 0;
   if (G.reloadT > 0) { G.reloadT -= dt; if (G.reloadT <= 0) { G.reloadT = 0; G.ammo = Math.min(G.mag, ammoOf(WEAPONS[G.wi])); } }
   if (G.ammoDirty && (G.saveT = (G.saveT || 8) - dt) <= 0) { G.saveT = 8; G.ammoDirty = false; store(); }
   G.noAmmoT -= dt;
-  hero.animate(dt, time); placePropsInHands();
+  hero.animate(dt, time); placePropsInHands(); heroBlob.visible = hero.root.visible; heroBlob.position.set(hero.pos.x, (G.onStair || G.holeOK ? G.gy || 0 : Math.min(hero.pos.y, G.gy || 0)) + 0.02, hero.pos.z); heroBlob.scale.setScalar(0.42 * clamp(1 - (hero.pos.y - (G.gy || 0)) / 4, 0.5, 1));
   if (koStars.visible) { const h = hero.local(0, 1.95, 0); koStars.children.forEach((s, i) => { const a = time * 3 + i * 2.09; s.position.set(h.x + Math.cos(a) * 0.3, h.y + Math.sin(time * 4 + i) * 0.04, h.z + Math.sin(a) * 0.3); s.rotation.y = time * 4; }); }
   updateBolts(dt);
   G.flowT -= dt; if (G.flowT <= 0) { G.flowT = 0.25; G.flow = World.bfs(...World.tileOf(hero.pos.x, hero.pos.z)); exploreAround(); }

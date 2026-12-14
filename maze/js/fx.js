@@ -155,7 +155,7 @@ class Puffs {
       const gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.65, 'rgba(255,255,255,0.85)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
       g.fillStyle = gr; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); }
     const tex = new THREE.CanvasTexture(c); tex.encoding = THREE.sRGBEncoding; this.pool = []; this.live = [];
-    for (let i = 0; i < 40; i++) { const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, color: '#ffffff', transparent: true, opacity: 0, depthWrite: false })); m.visible = false; scene.add(m); this.pool.push(m); }
+    for (let i = 0; i < 64; i++) { const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, color: '#ffffff', transparent: true, opacity: 0, depthWrite: false })); m.visible = false; scene.add(m); this.pool.push(m); }
   }
   puff(p, col, size) {
     const n = size > 1.5 ? 8 : 5;

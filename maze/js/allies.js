@@ -41,7 +41,7 @@ class Human {
     this.w = WEAPONS.find(x => x.id === spec.gun) || WEAPONS[0];
     const gun = buildGun(), parts = buildWeaponParts(gun); setWeaponLook(gun, parts, this.w, null);
     h.gunMount.add(gun); h.gun = gun; h.hasGun = true; this.gun = gun;
-    scene.add(h.root);
+    scene.add(h.root); this.blob = softShadow(); this.blob.scale.setScalar(0.42); scene.add(this.blob);
     this.maxHp = this.hp = (spec.hp || 100) * (1 + 0.35 * this.lv); this.dmgK = 1 + 0.3 * this.lv;
     this.cd = 0.6 + Math.random(); this.magMax = Math.max(4, Math.round(this.w.mag * 0.75)); this.mag = this.magMax; this.reloadT = 0;
     this.dizzy = 0; this.target = null; this.thinkT = 0; this.strafe = Math.random() < 0.5 ? 1 : -1; this.strafeT = 0; this.seen = 0; this.out = false;
@@ -53,7 +53,7 @@ class Human {
   get pos() { return this.h.pos; }
   place(p, yaw) { this.h.pos.copy(p); this.h.pos.y = 0; this.h.yaw = yaw || 0; this.h.vel.set(0, 0, 0); this.home.copy(p); }
   redrawTag() { const f = Math.max(0, this.hp / this.maxHp); if (Math.abs(f - this.shownF) < 0.02) return; this.shownF = f; const c = tagCanvas(this.spec.name, this.role === 'mate' ? '#bffcf4' : '#ffd0a0', f); this.tex.image = c; this.tex.needsUpdate = true; }
-  dispose() { this.scene.remove(this.h.root); this.scene.remove(this.tag); this.tex.dispose(); this.tag.material.dispose(); this.h.root.traverse(o => { if (o.isMesh) { o.geometry.dispose(); } }); }
+  dispose() { this.scene.remove(this.blob); this.scene.remove(this.h.root); this.scene.remove(this.tag); this.tex.dispose(); this.tag.material.dispose(); this.h.root.traverse(o => { if (o.isMesh) { o.geometry.dispose(); } }); }
   hit(dmg, from, env) { // take a hit; at zero health sit down dizzy for a while (teammates get back up)
     if (this.dizzy > 0 || this.out) return false;
     this.hp -= dmg; this.h.flinch = 1; this.hurtT = 0.25; this.redrawTag();
@@ -90,6 +90,7 @@ class Human {
     if (this.dizzy > 0) { h.vel.set(0, 0, 0); h.aiming = damp(h.aiming, 0, 6, dt); }
     h.animate(dt, time);
     if (this.dizzy > 0) { h.root.position.y = -0.38; h.j.spine.rotation.x += 0.35; h.root.rotation.z = Math.sin(time * 3) * 0.06; } else h.root.rotation.z = 0;
+    this.blob.position.set(h.pos.x, 0.02, h.pos.z); this.blob.scale.setScalar(this.dizzy > 0 ? 0.55 : 0.42);
     this.tag.position.set(h.pos.x, h.pos.y + 2.2 - (this.dizzy > 0 ? 0.45 : 0), h.pos.z); this.tag.visible = !this.out;
   }
 }

@@ -161,6 +161,7 @@ const Hunt = {
       if (d < 1.0 && d > 0.01) { gx -= dx / d * 1.2; gz -= dz / d * 1.2; }
       const L = Math.hypot(gx, gz); if (L > 1) { gx /= L; gz /= L; }
       m.move(gx, gz, sp, dt);
+      m.stepT -= dt * Math.hypot(h.vel.x, h.vel.z); if (m.stepT <= 0) { m.stepT = 1.5; env.step && env.step(pos); }   // you can hear them coming
       if (!faceP) { h.aiming = damp(h.aiming, m.state === 'hunt' ? 0.6 : 0, 5, dt); h.aimPitch = damp(h.aimPitch, 0, 5, dt); if (Math.hypot(h.vel.x, h.vel.z) > 0.4) h.yaw = dampAngle(h.yaw, Math.atan2(h.vel.x, h.vel.z), 7, dt); }
       m.pose(dt, time); this.markPos(m, time);
     }
@@ -206,7 +207,7 @@ const Rev = {
     else me.root.rotation.z = damp(me.root.rotation.z, 0, 6, dt);
     const want = this.faceT > 0 && this.face != null ? this.face : hero.yaw; me.yaw = dampAngle(me.yaw, want, this.faceT > 0 ? 20 : 12, dt);
     me.attackAnim = damp(me.attackAnim, 0, 5, dt); me.pop = damp(me.pop, 0, 8, dt);
-    me.root.position.set(hero.pos.x, y, hero.pos.z); me.root.rotation.y = me.yaw; me.root.scale.setScalar(me.scale * (1 + me.pop) * (1 + me.attackAnim * 0.12));
+    me.root.position.set(hero.pos.x, y, hero.pos.z); me.root.rotation.y = me.yaw; if (me.shadow) { const sc = me.scale * (1 + me.pop) * (1 + me.attackAnim * 0.12); me.shadow.position.y = (0.02 - y) / sc; me.shadow.scale.setScalar(me.def.r * 1.15 * clamp(1 - y / 5, 0.45, 1)); } me.root.scale.setScalar(me.scale * (1 + me.pop) * (1 + me.attackAnim * 0.12));
     if (f.stealth) me.vis = damp(me.vis, this.hideT > 0 ? 0.16 : 0.42, 4, dt);
     me.anim(dt, me.t);
     if (this.hideT > 0 && Math.random() < dt * 14) env.sparkles.emit(hero.pos.x + (Math.random() - 0.5) * 0.8, y + Math.random() * me.h, hero.pos.z + (Math.random() - 0.5) * 0.8, 0, 0.4, 0, '#c8f0ff', 0.14, 0.5, 0);

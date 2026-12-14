@@ -340,6 +340,9 @@ function blobShadow() {
   if (!blobMat) blobMat = new THREE.MeshBasicMaterial({ map: radialTex('rgba(0,0,0,0.85)', 'rgba(0,0,0,0)'), transparent: true, depthWrite: false, opacity: 0.75 });
   const m = new THREE.Mesh(geo('blob', () => { const g = new THREE.CircleGeometry(1, 24); g.rotateX(-Math.PI / 2); return g; }), blobMat); m.renderOrder = 1; return m;
 }
+// v7: a soft contact shadow under everyone, so creatures sit on the floor (and flyers show where they are)
+let softMat = null;
+function softShadow() { const m = blobShadow(); if (!softMat) softMat = new THREE.MeshBasicMaterial({ map: blobMat.map, transparent: true, depthWrite: false, opacity: 0.5 }); m.material = softMat; m.castShadow = false; return m; }
 
 class Creature {
   constructor(type, pos, cfg, rng, boss, golden) {
@@ -361,6 +364,7 @@ class Creature {
     // v6: soaked, chilled, dizzy, defeat animation, and the little tactics: surround, ambush from corners, duck behind walls
     this.wet = 0; this.chill = 0; this.dizzy = 0; this.dieT = 0; this.rolling = 0; this.diving = 0; this.diveCd = 1 + rng() * 2; this.vis = 1;
     this.slotT = 0; this.slotA = 0; this.ambusher = !boss && !golden && !d.ranged && !d.fly && rng() < 0.3; this.ambushT = 0; this.pounce = 0; this.coverT = 0; this.cover = null; this.alerted = false;
+    if (!d.invis) { const sh = softShadow(); sh.scale.setScalar(d.r * 1.15); sh.position.y = 0.02; this.root.add(sh); this.shadow = sh; }
     if (d.invis) { this.vis = 0.06; const sh = blobShadow(); sh.scale.setScalar(d.r * 1.25); sh.position.y = 0.025; this.root.add(sh); }
     if (d.heavy) this.heavy = true;
     this.root.traverse(o => { if (o.isMesh && !(o.material && o.material.isMeshBasicMaterial)) o.castShadow = true; });
@@ -598,7 +602,8 @@ const Herd = {
     c.t += dt; c.root.position.set(c.pos.x, c.y, c.pos.z);
     if (c.dieT <= 0) { c.root.visible = false; ctx.puff && ctx.puff(new V3(c.pos.x, c.y + c.h * 0.45, c.pos.z), c.col, c.boss ? 2.4 : Math.max(0.6, c.h * c.scale)); }
   },
-  barFace(c, dt, ctx) { if (c.bar.visible) { c.bar.quaternion.copy(ctx.camera.quaternion); c.bar.quaternion.premultiply(_q1.copy(c.root.quaternion).invert()); c.barT -= dt; if (c.barT < 0 && !c.boss) c.bar.visible = false; } },
+  barFace(c, dt, ctx) { if (c.shadow) { const s = c.scale * (1 + c.pop), h = Math.max(0, c.y); c.shadow.position.y = (0.02 - c.y) / s; c.shadow.scale.setScalar(c.def.r * 1.15 * clamp(1 - h / 5, 0.45, 1)); }
+    if (c.bar.visible) { c.bar.quaternion.copy(ctx.camera.quaternion); c.bar.quaternion.premultiply(_q1.copy(c.root.quaternion).invert()); c.barT -= dt; if (c.barT < 0 && !c.boss) c.bar.visible = false; } },
 
   // ---------------------------------------------------------------- bosses: a crowned creature with three moves
   // ring: a slow circle of soft orbs to weave through; slam: a leap that sends a shockwave along the floor (dash through it);
