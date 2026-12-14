@@ -172,7 +172,7 @@ export class Quests {
     g.particles.confetti?.(_v.copy(g.player.group.getWorldPosition(_v)).setY(g.player.pos.y + 3), 1.2);
   }
   sideProgress(id) { const s = this.S.side[id]; if (s?.state === 'active') { s.progress = (s.progress || 0) + 1; this.game.toast(`🐟 ${fa(Math.min(3, s.progress))} از ۳ ماهی برای کیان`); } }
-  failSide(id, msg) { const s = this.S.side[id]; if (!s) return; SIDE_QUESTS.find((x) => x.id === id)?.onFail?.(s, this.game); delete this.S.side[id]; if (this.S.tracked === id) this.S.tracked = null; if (id === 'delivery') this.game.removeItem('cargoCrate', 1); this.game.toast(msg || 'وقت تمام شد! ⏰ دوباره امتحان کن', 'red'); this.game.audio.play('error'); }
+  failSide(id, msg) { const s = this.S.side[id]; if (!s) return; SIDE_QUESTS.find((x) => x.id === id)?.onFail?.(s, this.game); delete this.S.side[id]; if (this.S.tracked === id) this.S.tracked = null; if (id === 'delivery') this.game.removeItem('cargoCrate', 1); if (id === 'timed') this.dropSite('timed_spot'); this.game.toast(msg || 'وقت تمام شد! ⏰ دوباره امتحان کن', 'red'); this.game.audio.play('error'); }
 
   // delivery turn-in at port2 merchant, rescue drop-off at port
   onNpcArrive(npc) {
@@ -183,7 +183,7 @@ export class Quests {
   makeTimedSpot() {
     const g = this.game; const T = g.sys.treasure; const opts = ['palm', 'flower', 'cactus', 'turtle', 'twins']; const isl = g.world.islandById(opts[Math.floor(Math.random() * opts.length)]);
     const l = g.world.landingSpot(isl, isl.x + 200, isl.z + 50); const x = l.x + l.dx * 12, z = l.z + l.dz * 12;
-    T.sites = T.sites.filter((s) => s.id !== 'timed_spot'); delete this.S.digSites.timed_spot;
+    this.dropSite('timed_spot'); delete this.S.digSites.timed_spot;
     T.addSite({ id: 'timed_spot', x, z, y: g.terrain.heightAt(x, z), kind: 'map', table: 'medium', gold: 200, island: isl.id }); T.refreshMarks();
     g.say(`ترانه روی ${isl.name} ضربدر زده! ⏳ عجله کن!`, 4);
   }
@@ -238,8 +238,14 @@ export class Quests {
   despawnCastaway() { const C = this.castaway; if (!C) return; C.npc?.remove?.(); this.game.world.removeInteract(C.it); this.castaway = null; }
   // side-quest props live only in the scene, not in the save: clear them on load / new game, rebuild them after a load
   despawnSide() {
-    const g = this.game; this.clearRace(); this.despawnLostCat(); this.despawnCastaway();
-    const T = g.sys.treasure; if (T?.sites) { T.sites = T.sites.filter((x) => x.id !== 'timed_spot' && x.id !== 'turtlePiece'); T.refreshMarks?.(); }
+    this.clearRace(); this.despawnLostCat(); this.despawnCastaway();
+    this.dropSite('timed_spot'); this.dropSite('turtlePiece');
+  }
+  // a quest dig spot goes together with its X on the sand (a scene object of its own, which refreshMarks no longer sees)
+  dropSite(id) {
+    const T = this.game.sys.treasure; if (!T?.sites) return;
+    for (const s of T.sites) if (s.id === id && s.mark) { s.mark.parent?.remove(s.mark); s.mark = null; }
+    T.sites = T.sites.filter((x) => x.id !== id); T.refreshMarks?.();
   }
   restoreSide() {
     const S = this.S; const s = S.side || {}; const st = this.step();
