@@ -131,6 +131,9 @@ export const ITEMS = {
   stormCompass: { name: 'قطب‌نمای طوفان', icon: '🧭', value: 0, rarity: 4, kind: 'quest' },
   stormCrown: { name: 'تاج ناخدای طوفان', icon: '👑', value: 0, rarity: 4, kind: 'quest', museum: true },
   cargoCrate: { name: 'جعبه‌ی بار', icon: '📦', value: 0, rarity: 1, kind: 'quest' },
+  // regions pack B
+  candy: { name: 'آب‌نبات رنگی', icon: '🍭', value: 14, rarity: 1, kind: 'goods' },
+  fossil: { name: 'فسیل دایناسور', icon: '🦴', value: 240, rarity: 3, kind: 'treasure', museum: true },
 };
 
 export const TREASURE_TABLES = {

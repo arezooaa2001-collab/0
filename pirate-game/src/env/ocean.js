@@ -44,6 +44,7 @@ void main(){
 
 const frag = /* glsl */`
 uniform float uTime, uWaveScale, uWorldSize, uRain, uStorm, uSunInt, uMoonInt, uUnder;
+uniform vec4 uClear[2]; // crystal-clear water zones (x, z, radius, strength): sunken ruins / lagoons seen from above
 uniform vec3 uSunDir, uSunColor, uMoonDir, uSkyZenith, uSkyHorizon, uShallow, uDeep, uAmbient;
 uniform sampler2D uDepthTex, uNormalTex, uFoamTex;
 varying vec3 vWorld; varying vec3 vNormal; varying float vCrest; varying float vDist;
@@ -106,6 +107,7 @@ void main(){
   vec3 foamCol = vec3(0.95, 0.98, 1.0) * (uAmbient * 0.9 + uSunColor * uSunInt * 0.55 + vec3(0.05));
   col = mix(col, foamCol, foam * 0.92);
   float alpha = mix(0.42, 0.97, smoothstep(0.0, 6.0, depth));
+  for (int i = 0; i < 2; i++) { float ck = uClear[i].w * (1.0 - smoothstep(uClear[i].z * 0.75, uClear[i].z, length(vWorld.xz - uClear[i].xy))); alpha = mix(alpha, min(alpha, mix(0.42, 0.85, smoothstep(2.0, 14.0, depth))), ck); }
   alpha = max(alpha, foam * 0.95);
   alpha = mix(alpha, 1.0, fres * 0.6);
   if (!front) {
@@ -143,6 +145,7 @@ export class Ocean {
       uTime: { value: 0 }, uWaveScale: { value: this.waveScale }, uWorldSize: { value: WORLD_SIZE }, uWaves: { value: wv },
       uDepthTex: { value: terrain.depthTex }, uNormalTex: { value: waterNormalTexture() }, uFoamTex: { value: foamTexture() },
       uRain: { value: 0 }, uStorm: { value: 0 }, uSunInt: { value: 1 }, uMoonInt: { value: 0 }, uUnder: { value: 0 },
+      uClear: { value: [new THREE.Vector4(0, 0, 1, 0), new THREE.Vector4(0, 0, 1, 0)] },
       uSunDir: { value: new THREE.Vector3(0, 1, 0) }, uSunColor: { value: new THREE.Color(1, 1, 1) }, uMoonDir: { value: new THREE.Vector3(0, 1, 0) },
       uSkyZenith: { value: new THREE.Color() }, uSkyHorizon: { value: new THREE.Color() },
       uShallow: { value: new THREE.Color(0x2fe0cf) }, uDeep: { value: new THREE.Color(0x0a3f86) }, uAmbient: { value: new THREE.Color(0.4, 0.45, 0.5) },
@@ -151,6 +154,8 @@ export class Ocean {
     this.material = new THREE.ShaderMaterial({ vertexShader: vert, fragmentShader: frag, uniforms: this.uniforms, transparent: true, fog: true, side: THREE.DoubleSide, depthWrite: true });
     this.setResolution(res);
   }
+  // crystal-clear water over a zone (slot 0/1): x, z, radius (m), strength 0..1
+  setClearZone(i, x, z, r, k = 1) { this.uniforms.uClear.value[i].set(x, z, r, k); }
   setResolution(res) {
     if (this.mesh && this.res === res) return;
     this.res = res;

@@ -1106,6 +1106,21 @@ const SFX = {
   _pop(v, t) {
     v.burst(t, 0.02, 2.0, { type: 'bandpass', f: rnd(1500, 4000), Q: 1 });
   },
+  // --- regions pack B ------------------------------------------------------------
+  boing(v, t) { // jelly trampoline / hay bounce: springy wobble
+    v.tone('sine', 140, t, 0.5, 0.55, { path: [[0.12, 520], [0.5, 380]], vib: [18, 90] });
+    v.tone('triangle', 280, t + 0.01, 0.35, 0.18, { path: [[0.12, 1040], [0.35, 700]], vib: [18, 90] });
+    v.burst(t, 0.05, 0.12, { type: 'lowpass', f: 600 });
+  },
+  dinoHonk(v, t) { // friendly long-neck "hoooonk" (low, soft, a bit silly)
+    const f = rnd(90, 120);
+    v.formant(t, 0.55, f, f * 1.25, 'o', 'u', 0.9, { a: 0.06, r: 0.15, vib: [5, 25] });
+    v.formant(t + 0.5, 0.35, f * 1.2, f * 0.85, 'u', 'o', 0.6, { a: 0.03, r: 0.12 });
+  },
+  baa(v, t) { // sheep / goat bleat
+    const f = rnd(330, 420);
+    v.formant(t, 0.42, f, f * 0.92, 'e', 'a', 0.55, { a: 0.03, r: 0.1, vib: [11, 70] });
+  },
 };
 
 // ---------------------------------------------------------------------------
