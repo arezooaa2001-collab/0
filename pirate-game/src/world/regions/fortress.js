@@ -216,7 +216,7 @@ function decorate(c) {
   for (const [u, v, ry] of [[-6, 20, 0], [12, 24, 0], [-20, 4, PI / 2]]) { PU2(B, D, u, YF, v, ry); D.box('wood', 2.0, 0.12, 0.5, 0, 0.45, 0, { color: 0x9a6234 }); for (const s of [-1, 1]) D.box('wood', 0.12, 0.45, 0.45, s * 0.8, 0.22, 0, { color: 0x6b4226 }); B.colBox(0, 0.25, 0, 2.0, 0.5, 0.5); PO2(B, D); sp(spots, u - Math.sin(ry) * 0.0, YF, v, ry + PI, 'bench'); }
   // wall-walk lanterns (inner face) and corner-tower braziers
   for (const [vv, s] of [[v1 - T / 2, -1], [v0 + T / 2, 1]]) for (let k = 0; k <= 4; k++) { const u = -28 + k * 14; if (s > 0 && Math.abs(u) < 16) continue; D.box('paint', 0.06, 0.06, 0.5, u, YF + WW - 0.86, vv + s * 0.25, { color: 0x2f2a24 }); lantern(D, u, YF + WW - 0.9, vv + s * 0.5, 1.1, 0xffb347, G, { y: YF + 0.06, r: 4.2 }); }
-  for (const [u, v] of [[u0, v0], [u1, v0], [u0, v1], [u1, v1]]) { const bx = u - Math.sign(u) * 3.2, bv = v - Math.sign(v) * 3.2; D.cyl('paint', 0.45, 0.3, 0.5, bx, YF + WW + 0.25, bv, { color: 0x2f2a24, seg: 8 }); D.cyl(glowVC('ember', 0.9, 2.6), 0.38, 0.38, 0.08, bx, YF + WW + 0.52, bv, { color: 0xff7a2e, seg: 8 }); G.add(V3(bx, YF + WW + 1.0, bv), 0xff9a3a, 2.4); B.colCyl(bx, YF + WW, bv, 0.5, 0.6); }
+  for (const [u, v] of [[u0, v0], [u1, v0], [u0, v1], [u1, v1]]) { const bx = u - Math.sign(u) * 3.2, bv = v - Math.sign(v) * 3.2; D.cyl('paint', 0.45, 0.3, 0.5, bx, YF + WW + 0.25, bv, { color: 0x2f2a24, seg: 8 }); D.cyl(glowVC('ember', 0.9, 2.6), 0.38, 0.38, 0.08, bx, YF + WW + 0.52, bv, { color: 0xff7a2e, seg: 8 }); G.add(V3(bx, YF + WW + 1.0, bv), 0xff9a3a, 2.4); G.add(V3(bx, YF + WW + 2.2, bv), 0xff8a30, 4.2); /* wide bloom: reads from the sea at night */ B.colCyl(bx, YF + WW, bv, 0.5, 0.6); }
 
   // ---- cliff road lanterns; quay + jetty
   { const [ax, az] = ROAD.a, [bx, bz] = ROAD.b; const L = Math.hypot(bx - ax, bz - az); const nx = (bz - az) / L, nz = -(bx - ax) / L;
@@ -225,7 +225,7 @@ function decorate(c) {
     for (let k = 1; k < 7; k++) { const s = k / 7, sd = k % 2 ? 1 : -1; const cu = ax + (bx - ax) * s, cv = az + (bz - az) * s, y = YF + (YQ - YF) * s;
       const pu = cu + nx * sd * (ROAD.hw - 0.3), pv = cv + nz * sd * (ROAD.hw - 0.3), lu = cu + nx * sd * (ROAD.hw - 0.95), lv = cv + nz * sd * (ROAD.hw - 0.95);
       B.cyl('paint', 0.1, 0.13, 3.4, pu, y + 1.6, pv, { color: 0x3a2a1e, seg: 5 }); B.colCyl(pu, y - 0.2, pv, 0.18, 3.6);
-      D.beam('paint', V3(pu, y + 3.25, pv), V3(lu, y + 3.25, lv), 0.07, 0.07, { color: 0x3a2a1e }); lantern(D, lu, y + 3.22, lv, 1, 0xffb347, G, { y: y + 0.06, r: 3.8 }); } }
+      D.beam('paint', V3(pu, y + 3.25, pv), V3(lu, y + 3.25, lv), 0.07, 0.07, { color: 0x3a2a1e }); lantern(D, lu, y + 3.22, lv, 1, 0xffb347, G, { y: y + 0.06, r: 3.8 }); G.add(V3(lu, y + 2.8, lv), 0xffa040, 2.2); } }
   { const qv0 = QUAY.v0, qv1 = QUAY.v1, qm = (qv0 + qv1) / 2, ql = qv1 - qv0, qu = QUAY.u;
     B.box('stone', 1.8, YQ + 8.4, ql, qu, (YQ - 8.4) / 2 + 0.1, qm, { color: STONE, uv: 0.35, shade: (x, y) => (y > 4.5 ? 1 : 0.62) }); B.colBox(qu, (YQ - 8.4) / 2 + 0.1, qm, 1.8, YQ + 8.4, ql, { walk: true });
     B.box('stone', 20, 0.25, ql, qu - 10, YQ - 0.1, qm, { color: 0xcfc4b0, uv: 0.3 }); B.colBox(qu - 10, YQ - 0.6, qm, 20, 1.2, ql, { walk: true });
