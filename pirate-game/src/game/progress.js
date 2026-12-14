@@ -71,7 +71,7 @@ export class Progress {
     c('gold1k', S.gold >= 1000); c('gold10k', S.gold >= 10000); c('newShip', Object.keys(S.ships).length >= 2); c('goldenShip', !!S.ships.golden);
     c('fullCrew', Object.keys(CREW_ROLES).every((r) => S.crew.some((m) => m.role === r))); c('museum5', Object.keys(S.museum).length >= 5);
     c('chapter5', S.story.chapter > 5); c('story', !!S.story.flags.finished); c('photo5', Object.keys(S.story.flags.photos || {}).length >= 5);
-    c('daily3', S.daily.streak >= 3); c('dive', (st.dives || 0) >= 1 || !!g.sys.treasure?.sunken?.some((x) => S.opened[x.id])); // underwater chests only, not cave chests or the altar c('dance', (st.beachDance || 0) >= 1);
+    c('daily3', S.daily.streak >= 3); c('dive', (st.dives || 0) >= 1 || !!g.sys.treasure?.sunken?.some((x) => S.opened[x.id])); c('dance', (st.beachDance || 0) >= 1); // dive: underwater chests only, not cave chests or the altar
     c('goldfish', (S.inv.goldfish || 0) > 0 || (st.goldfish || 0) > 0);
   }
   // ---------- discovery ----------
