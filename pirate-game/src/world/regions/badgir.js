@@ -203,7 +203,7 @@ function dhow(seed, L = 14, Bm = 3.8) {
 function decorate(c) {
   const { game, isl, N } = c; const W = game.world; const r = rng(isl.seed * 7 + 1); const yaw = fy(isl); const F = frame(isl, yaw);
   bindUniforms(game); A = adobeMat();
-  const B = new Mk(isl.seed), D = new Mk(isl.seed + 1), G = new Glow(); const tile = tileMat();
+  const B = new Mk(isl.seed), D = new Mk(isl.seed + 1, { remap: { gold: ['gloss', 0xe8b84a], metal: 'paint', doorwood: 'wood', planks: 'wood' } }), G = new Glow(); const tile = tileMat();
   const spots = [];
   const sp = (u, y, v, rot, kind) => { const p = F.w(u, v); spots.push({ x: p.x, z: p.z, y, rot: rot + yaw, kind }); };
   // ---- quay, quay wall, bastions, jetty

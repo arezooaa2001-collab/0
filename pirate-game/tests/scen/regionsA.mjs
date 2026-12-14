@@ -14,10 +14,23 @@ const VIEWS = {
     ['n-street', 21.5, { foot: [0, 2.6, 128, Math.PI] }],
     ['n-bazaar', 21.5, { foot: [0, 2.6, 66, 0] }],
   ],
+  carnival: [
+    ['sea', 10.5, { cam: [70, 25.6, 300], look: [0, 11.6, 60] }],
+    ['entrance', 16, { foot: [0, 4, 152, Math.PI] }],
+    ['midway', 11, { cam: [6, 6.1, 112], look: [0, 6.6, 50] }],
+    ['wheel', 9.5, { cam: [-12, 7.6, 58], look: [-40, 14.6, 24] }],
+    ['carousel', 15, { cam: [12, 6.1, 54], look: [30, 4.6, 36] }],
+    ['coaster', 10, { cam: [-14, 13.6, 4], look: [34, 8.6, -58] }],
+    ['bigtop', 16.5, { cam: [-6, 6.6, 94], look: [-34, 6.6, 78] }],
+    ['bell', 10.5, { foot: [8.6, 4, 68, Math.PI / 2] }],
+    ['n-sea', 21, { cam: [60, 23.6, 290], look: [0, 11.6, 50] }],
+    ['n-midway', 21.5, { foot: [0, 4, 128, Math.PI] }],
+    ['n-wheel', 21, { cam: [-6, 8.6, 64], look: [-40, 16.6, 24] }],
+  ],
 };
 export default async ({ ev, shot, sim }) => {
   await ev(() => { const g = __game; const W = g.world; const T = (window.__decT = {}); const f = W.decorFn; W.decorFn = (isl) => { const a = performance.now(); f(isl); T[isl.id] = +(performance.now() - a).toFixed(1); }; T._pre = [...W.decorated]; });
-  await ev(() => { const g = __game; g.actions.newGame({ name: 'آرش', parrotName: 'پیکو' }); });
+  await ev(() => { const g = __game; g.actions.newGame({ name: 'آرش', parrotName: 'پیکو' }); const d = new Date(); g.state.daily.last = `${d.getFullYear()}-${d.getMonth() + 1}-${d.getDate()}`; if (g.sys.progress) g.sys.progress.dailyAvailable = () => false; });
   await sim(1.0);
   await ev(() => { const g = __game; g.ui.dialog?.cutscene?.(false); g.cameraCtl.cinematic = null; if (g.mode === 'cutscene') { g.mode = 'foot'; g.touch.setMode('foot'); } g.sys.progress?.skipTutorial?.(); g.ui.dialog?.close?.(); g.locks = 0; });
   const only = process.env.ONLY ? process.env.ONLY.split(',') : Object.keys(VIEWS);

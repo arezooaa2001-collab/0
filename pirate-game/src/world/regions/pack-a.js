@@ -38,8 +38,9 @@ class Buf { // growable float buffer
 
 // ---------------------------------------------------------------- Mk: fast Kit
 export class Mk {
-  constructor(seed = 1) {
-    this.r = rng(seed); this.M = buildingMaterials(); this.B = new Map(); this.group = new THREE.Group();
+  // o.remap: { key: 'otherKey' | ['otherKey', defaultColour] } folds materials together (fewer draw calls)
+  constructor(seed = 1, o = {}) {
+    this.remap = o.remap || null; this.r = rng(seed); this.M = buildingMaterials(); this.B = new Map(); this.group = new THREE.Group();
     this.colliders = []; this.doors = []; this.spots = {}; this.lights = []; this.night = new Set(); this.noShadow = new Set();
     this.xf = new THREE.Matrix4(); this.yaw = 0; this.stack = [];
   }
@@ -54,7 +55,9 @@ export class Mk {
   }
   // geo: template (tpl) or any geometry; o: p, r (YXZ), s, color, jit, shade(x,y,z,i), cfn(x,y,z,i), uv (scale|false), uo, vo, wonk
   add(m, geo, o = {}) {
-    const key = typeof m === 'string' ? m : null; const material = key ? this.M[key] : m;
+    let key = typeof m === 'string' ? m : null;
+    if (key && this.remap && this.remap[key]) { const rm = this.remap[key]; if (Array.isArray(rm)) { key = rm[0]; if (o.color == null) o = { ...o, color: rm[1] }; } else key = rm; }
+    const material = key ? this.M[key] : m;
     let g = geo; if (!g.userData.tpl) { if (g.index) g = g.toNonIndexed(); if (!g.attributes.normal) g.computeVertexNormals(); }
     const P = g.attributes.position.array, N = g.attributes.normal.array; const n = P.length / 3;
     let sx = 1, sy = 1, sz = 1; if (o.s != null) { if (typeof o.s === 'number') sx = sy = sz = o.s; else { sx = o.s[0]; sy = o.s[1]; sz = o.s[2]; } }
@@ -84,25 +87,25 @@ export class Mk {
     b.pos.n = pi; b.nor.n = pi; b.col.n = pi; b.uv.n = ui;
     return this;
   }
-  box(m, w, h, d, x, y, z, o = {}) { return this.add(m, tpl('box', () => new THREE.BoxGeometry(1, 1, 1)), { ...o, p: [x, y, z], sc: [w, h, d] }); }
+  box(m, w, h, d, x, y, z, o = {}) { return this.add(m, tpl('box', () => new THREE.BoxGeometry(1, 1, 1)), { ...o, p: [x, y, z], s: [w, h, d] }); }
   cyl(m, rt, rb, h, x, y, z, o = {}) {
     const R = Math.max(rt, rb, 1e-4); const a = q3(rt / R), b = q3(rb / R); const seg = o.seg || 10; const open = !!o.open;
     const g = tpl(`cyl:${a}:${b}:${seg}:${open}`, () => new THREE.CylinderGeometry(a, b, 1, seg, 1, open));
-    return this.add(m, g, { ...o, p: [x, y, z], sc: [R, h, R] });
+    return this.add(m, g, { ...o, p: [x, y, z], s: [R, h, R] });
   }
   cone(m, r, h, x, y, z, o = {}) { return this.cyl(m, 0, r, h, x, y, z, o); }
-  sph(m, r, x, y, z, o = {}) { const ws = o.ws || 8, hs = o.hs || 6; return this.add(m, tpl(`sph:${ws}:${hs}`, () => new THREE.SphereGeometry(1, ws, hs)), { ...o, p: [x, y, z], sc: [r, r, r] }); }
-  dome(m, r, x, y, z, o = {}) { const ws = o.ws || 14, hs = o.hs || 6; return this.add(m, tpl(`dome:${ws}:${hs}`, () => new THREE.SphereGeometry(1, ws, hs, 0, PI * 2, 0, PI / 2)), { ...o, p: [x, y, z], sc: [r, r * (o.k ?? 1), r] }); }
-  ico(m, r, x, y, z, o = {}) { const d = o.detail ?? 0; return this.add(m, tpl('ico:' + d, () => new THREE.IcosahedronGeometry(1, d)), { ...o, p: [x, y, z], sc: [r, r, r] }); }
-  torus(m, R, t, x, y, z, o = {}) { const rs = o.rs || 6, ts = o.ts || 16, arc = o.arc ?? PI * 2; const k = q3(t / R); return this.add(m, tpl(`tor:${k}:${rs}:${ts}:${q3(arc)}`, () => new THREE.TorusGeometry(1, k, rs, ts, arc)), { ...o, p: [x, y, z], sc: [R, R, R] }); }
+  sph(m, r, x, y, z, o = {}) { const ws = o.ws || 8, hs = o.hs || 6; return this.add(m, tpl(`sph:${ws}:${hs}`, () => new THREE.SphereGeometry(1, ws, hs)), { ...o, p: [x, y, z], s: [r, r, r] }); }
+  dome(m, r, x, y, z, o = {}) { const ws = o.ws || 14, hs = o.hs || 6; return this.add(m, tpl(`dome:${ws}:${hs}`, () => new THREE.SphereGeometry(1, ws, hs, 0, PI * 2, 0, PI / 2)), { ...o, p: [x, y, z], s: [r, r * (o.k ?? 1), r] }); }
+  ico(m, r, x, y, z, o = {}) { const d = o.detail ?? 0; return this.add(m, tpl('ico:' + d, () => new THREE.IcosahedronGeometry(1, d)), { ...o, p: [x, y, z], s: [r, r, r] }); }
+  torus(m, R, t, x, y, z, o = {}) { const rs = o.rs || 6, ts = o.ts || 16, arc = o.arc ?? PI * 2; const k = q3(t / R); return this.add(m, tpl(`tor:${k}:${rs}:${ts}:${q3(arc)}`, () => new THREE.TorusGeometry(1, k, rs, ts, arc)), { ...o, p: [x, y, z], s: [R, R, R] }); }
   beam(m, a, b, w, h, o = {}) {
     const dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z; const L = Math.hypot(dx, dy, dz);
-    return this.add(m, tpl('box', () => new THREE.BoxGeometry(1, 1, 1)), { ...o, p: [(a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2], r: [-Math.atan2(dy, Math.hypot(dx, dz)), Math.atan2(dx, dz), o.roll || 0], sc: [w, h, L + (o.ext || 0)] });
+    return this.add(m, tpl('box', () => new THREE.BoxGeometry(1, 1, 1)), { ...o, p: [(a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2], r: [-Math.atan2(dy, Math.hypot(dx, dz)), Math.atan2(dx, dz), o.roll || 0], s: [w, h, L + (o.ext || 0)] });
   }
   rod(m, a, b, r, o = {}) {
     const dx = b.x - a.x, dy = b.y - a.y, dz = b.z - a.z; const L = Math.hypot(dx, dy, dz); const seg = o.seg || 6; const k = q3((o.r2 ?? r) / r);
     const g = tpl(`rod:${k}:${seg}`, () => new THREE.CylinderGeometry(k, 1, 1, seg, 1, true).rotateX(PI / 2));
-    return this.add(m, g, { ...o, p: [(a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2], r: [-Math.atan2(dy, Math.hypot(dx, dz)), Math.atan2(dx, dz), 0], sc: [r, r, L] });
+    return this.add(m, g, { ...o, p: [(a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2], r: [-Math.atan2(dy, Math.hypot(dx, dz)), Math.atan2(dx, dz), 0], s: [r, r, L] });
   }
   tube(m, curve, r, o = {}) { return this.add(m, new THREE.TubeGeometry(curve, o.seg || 10, r, o.rs || 4, false), { ...o, uv: false }); }
   // gameplay data (in the current frame), same as Kit
@@ -221,8 +224,23 @@ export function stringLights(k, a, b, sag, n, o = {}) {
   const mid = a.clone().lerp(b, 0.5); mid.y -= sag * 2; const curve = new THREE.QuadraticBezierCurve3(a.clone(), mid, b.clone());
   k.tube(o.wire || 'paint', curve, 0.018, { color: 0x2a2a2a, seg: 8, rs: 3 });
   const bulb = glowVC('bulb', 0.35, 2.4); const cols = o.colors || BULBS; const glow = o.glow; const pt = new THREE.Vector3();
-  for (let i = 1; i < n; i++) { curve.getPoint(i / n, pt); const c = cols[(i + (o.ofs || 0)) % cols.length]; k.sph(bulb, o.r || 0.09, pt.x, pt.y - 0.08, pt.z, { color: c, ws: 6, hs: 4 }); if (glow) { const w = k.pt(pt.x, pt.y - 0.08, pt.z); _c.set(c); glow.p.push(w.x, w.y, w.z); glow.c.push(_c.r, _c.g, _c.b); } }
+  for (let i = 1; i < n; i++) { curve.getPoint(i / n, pt); const c = cols[(i + (o.ofs || 0)) % cols.length]; k.sph(bulb, o.r || 0.09, pt.x, pt.y - 0.08, pt.z, { color: c, ws: 5, hs: 3 }); if (glow) glow.add(k.pt(pt.x, pt.y - 0.08, pt.z), c, o.gs ?? 0.7); }
   return curve;
+}
+// bunting: a sagging cord with little triangular pennants (cloth, double sided)
+const tplPennant = () => tpl('pa:pennant', () => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-0.5, 0, 0, 0.5, 0, 0, 0, -1, 0], 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute([0, 0, 1, 0, 0, 1, 0, 0, 1], 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute([0, 1, 1, 1, 0.5, 0], 2)); return g; });
+export function pennant(k, x, y, z, w, h, ry, color, m = 'cloth') { k.add(m, tplPennant(), { p: [x, y, z], r: [0, ry, 0], sc: [w, h, 1], color, uv: false }); }
+export function bunting(k, a, b, sag, n, colors = BULBS, o = {}) {
+  const mid = a.clone().lerp(b, 0.5); mid.y -= sag * 2; const curve = new THREE.QuadraticBezierCurve3(a.clone(), mid, b.clone());
+  k.tube('paint', curve, 0.014, { color: 0xf6f1e2, seg: 8, rs: 3 }); const pt = new THREE.Vector3();
+  const ry = Math.atan2(-(b.z - a.z), b.x - a.x);
+  for (let i = 1; i < n; i++) { curve.getPoint(i / n, pt); pennant(k, pt.x, pt.y, pt.z, o.w || 0.42, o.h || 0.55, ry, colors[(i + (o.ofs || 0)) % colors.length]); }
+}
+// stripes around a cylinder/cone template (seg radial segments): colour by the face's segment (cfn for Mk.add)
+export function stripes(seg, a, b, every = 1) { const A = new THREE.Color(a), Bc = new THREE.Color(b); return (x, y, z, i) => { const t = (i / 3) | 0; const sg = t < seg * 2 ? t >> 1 : (t - seg * 2) % seg; return Math.floor(sg / every) % 2 ? A : Bc; }; }
+// InstancedMesh per material of a Mk result (moving copies: gondolas, horses, coaster cars)
+export function instFrom(res, n, shadow = false) {
+  return res.meshes.map((m) => { const im = new THREE.InstancedMesh(m.geometry, m.material, n); im.castShadow = shadow; im.receiveShadow = true; im.frustumCulled = false; im.instanceMatrix.setUsage(THREE.DynamicDrawUsage); return im; });
 }
 
 // ---------------------------------------------------------------- ride cutscene
@@ -233,14 +251,14 @@ export function ride(game, o) {
   o.seat.add(p.group); p.group.position.set(0, 0, 0); p.group.rotation.set(0, 0, 0); p.char.play(o.pose || 'sit', true);
   let t = 0, done = false; const camPos = new THREE.Vector3(), look = new THREE.Vector3(), wp = new THREE.Vector3();
   const end = () => {
-    if (done) return; done = true; g.ui.dialog?.cutscene?.(false); g.scene.add(p.group); const ex = o.exit; p.setPos(ex.x, ex.y, ex.z, ex.heading);
+    if (done) return; done = true; g.ui.dialog?.cutscene?.(false); const ex = o.exit; p.setPos(ex.x, ex.y, ex.z, ex.heading); g.detachPlayer();
     g.mode = 'foot'; g.touch.setMode('foot'); g.cutscene = null; g.cameraCtl.snapBehind(ex.heading, 0.3); g.locks--; o.onEnd?.();
   };
   g.ui.dialog?.cutscene?.(true, () => { t = Math.max(t, o.dur); });
   g.cutscene = (dt) => {
     if (done) return; t += dt; const u = clamp(t / o.dur, 0, 1);
-    o.seat.getWorldPosition(wp); p.pos.copy(wp); p.char.update(dt, 0);
-    o.cam(t, u, camPos, look); g.camera.position.copy(camPos); g.camera.lookAt(look);
+    o.tick?.(dt); o.seat.getWorldPosition(wp); p.pos.copy(wp); p.char.update(dt, 0);
+    o.cam(t, u, camPos, look, wp); g.camera.position.copy(camPos); g.camera.lookAt(look);
     if (t >= o.dur) end();
   };
   return true;
