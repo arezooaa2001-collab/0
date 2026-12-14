@@ -29,6 +29,10 @@ public class MainActivity extends Activity {
         "if(vis('wheelView')){$('wheelBack').click();return 'ok'}" +
         "if(vis('storyView')){$('storyBack').click();return 'ok'}" +
         "if(vis('lbView')){if(vis('lbBack'))$('lbBack').click();else $('lbMenu').click();return 'ok'}" +
+        "if(vis('modesView')){$('mvBack').click();return 'ok'}" +
+        "if(vis('mdone')){$('mdModes').click();return 'ok'}" +
+        "if(vis('ammoOut')){if(vis('ammoNeedBack'))$('ammoNeedBack').click();else if(vis('ammoGoOn'))$('ammoGoOn').click();return 'ok'}" +
+        "if(s==='beast'||vis('beastView')){$('beastBack').click();return 'ok'}" +
         "if(s==='read'){$('closePaperX').click();return 'ok'}" +
         "if(s==='cam'){$('camExit').click();return 'ok'}" +
         "if(s==='play'){$('pauseBtn').click();return 'ok'}" +

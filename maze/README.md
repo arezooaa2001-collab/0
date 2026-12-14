@@ -43,6 +43,18 @@ A third-person 3D maze shooter that runs in the browser (Three.js, no build step
 - **Sound:** footsteps, breathing after sprinting or at low health, and distant creature calls that come from the creature's side.
 - **Touch:** a left joystick, drag on the right to aim, a big fire button, and buttons for jump, reload, weapon switch, dash, shockwave and super. There is an auto-fire option (on by default on phones) and an aim-sensitivity slider in the pause menu. Resolution adapts automatically to keep the game smooth on phones and tablets.
 
+## New in version 7
+
+- **Ammo:** rounds are no longer free. In the workshop's «مهمات» tab you buy magazines for each gun, as many as you like; the price depends on the gun and the amount. You need rounds to start a level. If you run dry mid-level the game gives you 200 bomb rounds once, ever; after that you get a small rescue ration only when you have no rounds and no coins.
+- **Teammates:** buy up to three helper humans in the «هم‌تیمی‌ها» tab. They follow you and shoot at creatures; when they run out of health they sit down dizzy for a while.
+- **Reverse mode:** play as one of five creatures (jelly, chubby bear, bee, little mushroom or invisible chameleon) against AI hunters who patrol, spot you («!»), search («?») and shoot. Bite from behind for double effect, roar to stun, hide to camouflage. Twelve stages.
+- **Five new modes,** each with its own new creatures: starless night (dark maze, lantern creatures), crystal hunt (timed), giants (one huge boss per stage), chick rescue (open the cages) and snowball escape (outrun a rolling snowball to the exit). Eleven new creatures appear only in these modes.
+- **Every floor looks different:** each floor of each level gets its own walls, floor, colours and props, with many new environments.
+- **Horde and rest levels:** levels 18–22 have 40× creatures; 40, 50, 52 and 53 have 200× creatures that are much stronger; 23, 24, 54 and 55 are rest levels with one weak creature per floor.
+- **Creature table:** behind you in every starting hall, a table shows a picture and name of every creature on that floor. Once in the whole game, for one level, you can choose how many creatures there are and how strong they are.
+- **Stairs:** walk up the stairs yourself; the screen fades out gradually and fades back in upstairs, and the stairwell is open above. An automatic option is in the settings.
+- **Realism:** camera bob and lean while walking and running, a soft landing dip, dust under your feet, soft contact shadows under everyone, and footsteps for the hunters.
+
 Run locally: `python3 -m http.server` in this folder and open `http://localhost:8000`.
 Three.js loads from the jsDelivr CDN, with `vendor/three.min.js` (MIT) as an offline fallback.
 
