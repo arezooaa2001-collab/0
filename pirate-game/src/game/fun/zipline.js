@@ -7,18 +7,19 @@ import { clamp, damp, lerp } from '../../core/util.js';
 import { colorGeo, mtx, fa } from './util.js';
 
 const ISLANDS = [
-  { id: 'jungle', name: 'جنگل زمردین', from: (isl) => isl.landmarks.camp, minH: 40 },
+  { id: 'jungle', name: 'جنگل زمردین', from: (isl) => isl.landmarks.camp, minH: 40, maxTower: 0.5 },
   { id: 'monkey', name: 'جزیره‌ی میمون‌ها', from: null, minH: 14 },
-  { id: 'volcano', name: 'آتشفشان', from: null, minH: 38, maxH: 60 },
+  { id: 'volcano', name: 'آتشفشان', from: null, minH: 22, maxH: 60, maxL: 300 },
 ];
 const HANG = 2.35; // cable -> feet
 const _v = new THREE.Vector3(), _t = new THREE.Vector3();
 
 export class Zipline {
   constructor(fun) { this.fun = fun; this.g = fun.game; this.mode = 'zip'; this.lines = []; this.ride = null; this.whirT = 0; }
-  // before decoration: find good routes and keep trees out of the corridor
+  // before decoration: find good routes and keep trees out of the corridor. Round hills need a wooden tower at
+  // the top (the cable must clear the slope all the way down); cliffs like the jungle camp need none.
   plan() {
-    const g = this.g; const T = g.terrain; const H = (x, z) => T.heightAt(x, z);
+    const g = this.g; const T = g.terrain; const H = (x, z) => T.heightAt(x, z); const N = 28;
     for (const def of ISLANDS) {
       const isl = g.islands.find((i) => i.id === def.id); if (!isl) continue;
       // start candidates
@@ -29,18 +30,25 @@ export class Zipline {
       for (const [sx, sz] of starts) {
         const hs = H(sx, sz); if (hs < def.minH || (def.maxH && hs > def.maxH)) continue;
         if (T.normalAt(sx, sz).y < 0.8) continue;
-        const ys = hs + 0.4 + HANG + 0.25;
-        for (let a = 0; a < 6.28; a += 0.13) for (let L = 90; L <= 240; L += 10) {
+        const ys0 = hs + 0.4 + HANG + 0.25;
+        for (let a = 0; a < 6.28; a += 0.13) for (let L = 90; L <= (def.maxL || 240); L += 10) {
           const ex = sx + Math.sin(a) * L, ez = sz + Math.cos(a) * L; const he = H(ex, ez); if (he < 0.6 || he > 3) continue;
-          const ye = he + HANG + 1.1; const slope = (ys - ye) / L; if (slope < 0.11 || slope > 0.42) continue;
-          const sag = L * 0.035; let ok = true;
-          for (let i = 1; i < 40 && ok; i++) { const t = i / 40; const x = lerp(sx, ex, t), z = lerp(sz, ez, t); const cy = lerp(ys, ye, t) - sag * 4 * t * (1 - t); const req = Math.min(2.2, 0.3 + t * L * 0.3, 0.3 + (1 - t) * L * 0.3) + Math.min(t, 1 - t) * 4; if (cy - HANG - H(x, z) < req) ok = false; }
-          if (!ok) continue;
-          const score = L - Math.abs(slope - 0.22) * 200; if (!best || score > best.score) best = { score, sx, sz, hs, ys, ex, ez, he, ye, L, sag };
+          const ye = he + HANG + 1.1; const sag = L * 0.035; const maxT = def.maxTower ?? 14;
+          if ((ys0 + maxT - ye) / L < 0.11 || (ys0 - ye) / L > 0.42) continue;
+          // lowest cable start that keeps the rider's feet clear of the ground (cable height is linear in ys)
+          let ysMin = -1e9;
+          for (let i = 1; i < N && ysMin - ys0 <= maxT; i++) {
+            const t = i / N; const hh = H(lerp(sx, ex, t), lerp(sz, ez, t));
+            const req = Math.min(2.2, 0.3 + t * L * 0.3, 0.3 + (1 - t) * L * 0.3) + Math.min(t, 1 - t) * 4;
+            const need = (hh + HANG + req - ye * t + sag * 4 * t * (1 - t)) / (1 - t); if (need > ysMin) ysMin = need;
+          }
+          const ys = Math.max(ys0, ysMin + 0.05); const tower = ys - ys0; if (tower > maxT) continue;
+          const slope = (ys - ye) / L; if (slope < 0.11 || slope > 0.42) continue;
+          const score = L - Math.abs(slope - 0.22) * 200 - tower * 7; if (!best || score > best.score) best = { score, sx, sz, hs, ys, ex, ez, he, ye, L, sag, tower };
         }
       }
       if (!best) continue;
-      isl.keep = isl.keep || []; isl.keep.push({ seg: [best.sx, best.sz, best.ex, best.ez], r: 7 }, { x: best.sx, z: best.sz, r: 5 }, { x: best.ex, z: best.ez, r: 4 });
+      isl.keep = isl.keep || []; isl.keep.push({ seg: [best.sx, best.sz, best.ex, best.ez], r: 7 }, { x: best.sx, z: best.sz, r: best.tower > 0.6 ? 7 : 5 }, { x: best.ex, z: best.ez, r: 4 });
       this.lines.push({ ...best, id: def.id, name: def.name, isl });
     }
   }
@@ -55,9 +63,18 @@ export class Zipline {
     for (const L of this.lines) {
       const yaw = Math.atan2(L.ex - L.sx, L.ez - L.sz); L.yaw = yaw; const fx = Math.sin(yaw), fz = Math.cos(yaw); const rx = Math.cos(yaw), rz = -Math.sin(yaw);
       // start platform (walk-on deck + A-frame) and end post with a stopper
-      const deckY = L.hs + 0.4; const parts = [];
+      const deckY = L.ys - HANG - 0.25; L.deckY = deckY; const legH = deckY - L.hs + 0.7; const parts = [];
       parts.push({ geo: new THREE.BoxGeometry(3.2, 0.25, 3.2), color: 0xa87448, m: mtx(L.sx, deckY - 0.12, L.sz, 0, yaw, 0) });
-      for (const [a, b] of [[-1.4, -1.4], [1.4, -1.4], [-1.4, 1.4], [1.4, 1.4]]) parts.push({ geo: new THREE.CylinderGeometry(0.12, 0.14, 1.6, 6), color: 0x6b4426, m: mtx(L.sx + rx * a + fx * b, deckY - 0.9, L.sz + rz * a + fz * b) });
+      for (const [a, b] of [[-1.4, -1.4], [1.4, -1.4], [-1.4, 1.4], [1.4, 1.4]]) parts.push({ geo: new THREE.CylinderGeometry(0.12, 0.15, legH, 6), color: 0x6b4426, m: mtx(L.sx + rx * a + fx * b, deckY - legH / 2, L.sz + rz * a + fz * b) });
+      if (L.tower > 0.6) {
+        // a lookout tower: rails around the deck, braces between the legs and a ladder at the back
+        for (const [a, b, w, d] of [[0, 1.5, 3.2, 0.1], [-1.5, 0, 0.1, 3.2], [1.5, 0, 0.1, 3.2]]) parts.push({ geo: new THREE.BoxGeometry(w, 0.1, d), color: 0x7a4a28, m: mtx(L.sx + rx * a + fx * b, deckY + 0.9, L.sz + rz * a + fz * b, 0, yaw, 0) });
+        for (const [a, b] of [[-1.5, 1.5], [1.5, 1.5], [-1.5, 0], [1.5, 0]]) parts.push({ geo: new THREE.CylinderGeometry(0.05, 0.05, 0.9, 5), color: 0x7a4a28, m: mtx(L.sx + rx * a + fx * b, deckY + 0.45, L.sz + rz * a + fz * b) });
+        for (let y = L.hs + 1.6; y < deckY - 0.8; y += 3.2) for (const [a, b, ry] of [[0, -1.4, 0], [0, 1.4, 0], [-1.4, 0, Math.PI / 2], [1.4, 0, Math.PI / 2]]) parts.push({ geo: new THREE.BoxGeometry(2.9, 0.14, 0.14), color: 0x7a4a28, m: mtx(L.sx + rx * a + fx * b, y, L.sz + rz * a + fz * b, 0, yaw + ry, 0) });
+        const lx = L.sx - fx * 1.75, lz = L.sz - fz * 1.75; const lh = deckY - L.hs + 1.1;
+        for (const s of [-1, 1]) parts.push({ geo: new THREE.BoxGeometry(0.09, lh, 0.09), color: 0x8a5a32, m: mtx(lx + rx * s * 0.36, L.hs + lh / 2 - 0.1, lz + rz * s * 0.36, 0, yaw, 0) });
+        for (let y = L.hs + 0.35; y < deckY + 0.9; y += 0.42) parts.push({ geo: new THREE.BoxGeometry(0.72, 0.06, 0.06), color: 0xa87448, m: mtx(lx, y, lz, 0, yaw, 0) });
+      }
       const topY = L.ys + 0.35;
       for (const s of [-1, 1]) parts.push({ geo: new THREE.CylinderGeometry(0.1, 0.13, topY - deckY + 0.2, 6), color: 0x7a4a28, m: mtx(L.sx + rx * s * 1.2 - fx * 0.6, (topY + deckY) / 2, L.sz + rz * s * 1.2 - fz * 0.6, 0, yaw, -s * 0.2) });
       parts.push({ geo: new THREE.BoxGeometry(2.0, 0.22, 0.22), color: 0x7a4a28, m: mtx(L.sx - fx * 0.6, topY, L.sz - fz * 0.6, 0, yaw, 0) });
@@ -69,8 +86,13 @@ export class Zipline {
       const pts = []; for (let i = 0; i <= 48; i++) { const t = i / 48; pts.push(new THREE.Vector3(lerp(L.sx - fx * 0.6, L.ex + fx * 0.5, t), this.cableY(L, t), lerp(L.sz - fz * 0.6, L.ez + fz * 0.5, t))); }
       L.curve = new THREE.CatmullRomCurve3(pts); const cable = new THREE.Mesh(new THREE.TubeGeometry(L.curve, 96, 0.045, 4), cableMat); g.scene.add(cable);
       L.handle = new THREE.Mesh(handleGeo, wood); L.handle.castShadow = true; g.scene.add(L.handle); this.placeHandle(L, 0.004);
-      W.colliders.add({ type: 'box', x: L.sx, y: deckY - 0.3, z: L.sz, w: 3.2, h: 0.6, d: 3.2, rot: yaw }, 'zip');
-      W.addInteract({ id: 'zip:' + L.id, x: L.sx, y: deckY, z: L.sz, r: 2.8, dy: 3, label: 'سواری با زیپ‌لاین 🚡', icon: '🚡', enabled: () => !this.ride, use: () => this.start(L) });
+      if (L.tower > 0.6) { // solid tower (climbed by its ladder), interact at the ladder foot
+        W.colliders.add({ type: 'box', x: L.sx, y: (deckY + L.hs - 0.6) / 2, z: L.sz, w: 3.2, h: deckY - L.hs + 0.6, d: 3.2, rot: yaw }, 'zip');
+        W.addInteract({ id: 'zip:' + L.id, x: L.sx - fx * 2.6, y: L.hs, z: L.sz - fz * 2.6, r: 2.6, dy: 3, label: 'بالا برو و زیپ‌لاین سوار شو', icon: '🚡', enabled: () => !this.ride, use: () => this.start(L) });
+      } else {
+        W.colliders.add({ type: 'box', x: L.sx, y: deckY - 0.3, z: L.sz, w: 3.2, h: 0.6, d: 3.2, rot: yaw }, 'zip');
+        W.addInteract({ id: 'zip:' + L.id, x: L.sx, y: deckY, z: L.sz, r: 2.8, dy: 3, label: 'سواری با زیپ‌لاین', icon: '🚡', enabled: () => !this.ride, use: () => this.start(L) });
+      }
     }
   }
   cableY(L, t) { return lerp(L.ys, L.ye, t) - L.sag * 4 * t * (1 - t); }
@@ -81,10 +103,24 @@ export class Zipline {
 
   start(L) {
     const g = this.g; const p = g.player; if (this.ride) return;
-    this.ride = { L, u: 0.004, v: 1.5, t: 0 }; this.fun.enterMode(this, 'zip'); p.vel.set(0, 0); p.action = null;
-    p.char.play('jump', true); g.audio.play('rope'); g.audio.play('funZip', { vol: 0.6 }); g.cameraCtl.zoom *= 1.3; this.zoomed = true; g.cameraCtl.snapBehind(L.yaw, 0.25);
+    const climb = L.tower > 0.6 ? 0.5 + (L.deckY - L.hs) * 0.13 : 0;
+    this.ride = { L, u: 0.004, v: 1.5, t: 0, climb, c: 0 }; this.fun.enterMode(this, 'zip'); p.vel.set(0, 0); p.action = null; p.seq = null;
+    if (climb) { g.audio.play('ladder'); g.cameraCtl.snapBehind(L.yaw, 0.12); } else this.grab();
     const S = this.fun.S; S.zips[L.id] = (S.zips[L.id] || 0) + 1; this.fun.ach('zip1'); if (this.lines.every((q) => S.zips[q.id])) this.fun.ach('zipAll');
     this.fun.tip('zip', this.fun.touchy() ? 'ویـــــژ! 🚡 محکم بچسب! هر وقت خواستی با 🙌 «رها کن» بپر پایین.' : 'ویـــــژ! 🚡 محکم بچسب! هر وقت خواستی با Space بپر پایین.', 5);
+  }
+  grab() {
+    const g = this.g; const L = this.ride.L; this.ride.climb = 0;
+    g.player.char.play('jump', true); g.audio.play('rope'); g.audio.play('funZip', { vol: 0.6 }); g.cameraCtl.zoom *= 1.3; this.zoomed = true; g.cameraCtl.snapBehind(L.yaw, 0.25);
+  }
+  // up the ladder at the back of the tower, then step to the handle
+  updateClimb(dt) {
+    const g = this.g; const p = g.player; const r = this.ride; const L = r.L; r.c += dt; const u = clamp(r.c / r.climb, 0, 1);
+    const fx = Math.sin(L.yaw), fz = Math.cos(L.yaw); const lx = L.sx - fx * 2.15, lz = L.sz - fz * 2.15;
+    if (u < 0.85) { const k = u / 0.85; p.pos.set(lx, lerp(L.hs, L.deckY, k), lz); p.char.play('climb'); p.char.update(dt, 1.4); }
+    else { const k = (u - 0.85) / 0.15; p.pos.set(lerp(lx, L.sx - fx * 0.6, k), L.deckY, lerp(lz, L.sz - fz * 0.6, k)); p.char.play('walk'); p.char.update(dt, 1.2); }
+    p.heading = L.yaw; p.state = 'air'; p.onGround = false; p.group.position.copy(p.pos); p.group.rotation.set(0, L.yaw, 0);
+    if (u >= 1) this.grab();
   }
   end(force, letGo = false) {
     const g = this.g; const p = g.player; const r = this.ride; if (!r) return; this.ride = null;
@@ -100,6 +136,7 @@ export class Zipline {
   }
   update(dt, blocked) {
     const g = this.g; const r = this.ride; if (!r || g.mode !== this.mode) return; const I = g.input; const p = g.player; const L = r.L;
+    if (r.climb) { this.updateClimb(dt); return; }
     r.t += dt;
     // gravity along the cable minus drag; the stopper brakes near the end
     L.curve.getTangentAt(clamp(r.u, 0, 1), _t); const slope = -_t.y; const brake = r.u > 0.93 ? (r.u - 0.93) * 140 : 0;

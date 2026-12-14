@@ -6,7 +6,8 @@ import { clamp } from '../../core/util.js';
 import { colorGeo, mtx, el, fa, puff } from './util.js';
 
 const START = { x: 92, z: 120 }, CENTER = { x: 165, z: 42 }, RING = 78, ROUND = 60, LIVE = 6;
-const KIND = { duck: { pts: 10, r: 1.7, h: 0.6 }, balloon: { pts: 15, r: 1.5, h: 0 }, gold: { pts: 40, r: 1.7, h: 0.6 } };
+const TS = 1.6; // targets are big and friendly: easy to spot from the deck
+const KIND = { duck: { pts: 10, r: 2.7, h: 1.0 }, balloon: { pts: 15, r: 2.4, h: 0 }, gold: { pts: 40, r: 2.7, h: 1.0 } };
 const BALLOON_COLS = [0xff4d6d, 0x4cc9f0, 0x80ed99, 0xb388eb, 0xffa94d];
 const _v = new THREE.Vector3(), _a = new THREE.Vector3(), _b = new THREE.Vector3();
 const FEATHER = { tile: 8, color: 0xffe066, size: 0.5, life: 1.4, gravity: 3, drag: 1.5, spin: 6, alpha: 1 };
@@ -79,7 +80,7 @@ export class Targets {
     }
     o.on = true; o.kind = kind; o.x = x; o.z = z; o.t = Math.random() * 10; o.pop = 0; o.cx = x; o.cz = z; o.rad = kind === 'balloon' ? 0 : 4 + Math.random() * 5; o.ang = Math.random() * 6.28; o.spd = (kind === 'gold' ? 0.5 : 0.22) * (Math.random() < 0.5 ? -1 : 1);
     o.m.geometry = kind === 'balloon' ? this.balloonGeos[Math.floor(Math.random() * this.balloonGeos.length)] : this.geos[kind];
-    o.m.scale.setScalar(0.01); o.m.visible = true; o.lift = kind === 'balloon' ? 4 + Math.random() * 3 : 0;
+    o.m.scale.setScalar(0.01); o.m.visible = true; o.lift = kind === 'balloon' ? 5.5 + Math.random() * 3 : 0;
   }
   drawTimer() { const s = `🎯 ${fa(this.score)}   ⏱️ ${fa(Math.ceil(this.t))}`; if (s !== this.tText) { this.tText = s; this.timer.textContent = s; } this.timer.classList.toggle('low', this.t < 10); }
   floatText(text, x, y, z) {
@@ -103,8 +104,8 @@ export class Targets {
     let live = 0;
     for (const o of this.list) {
       if (!o.on) continue; o.t += dt;
-      if (o.pop > 0) { o.pop += dt; const s = Math.max(0.01, 1 - o.pop * 4); o.m.scale.setScalar(s); if (o.pop > 0.3) { o.on = false; o.m.visible = false; } continue; }
-      live++; o.m.scale.setScalar(Math.min(1, o.m.scale.x + dt * 2.5));
+      if (o.pop > 0) { o.pop += dt; const s = Math.max(0.01, 1 - o.pop * 4) * TS; o.m.scale.setScalar(s); if (o.pop > 0.3) { o.on = false; o.m.visible = false; } continue; }
+      live++; o.m.scale.setScalar(Math.min(TS, o.m.scale.x + dt * 4));
       if (o.rad > 0) { o.ang += o.spd * dt * (6 / o.rad); o.x = o.cx + Math.cos(o.ang) * o.rad; o.z = o.cz + Math.sin(o.ang) * o.rad; }
       const w = g.ocean.heightAt(o.x, o.z); o.y = o.kind === 'balloon' ? w + o.lift + Math.sin(o.t * 1.3) * 0.5 : w - 0.15;
       o.m.position.set(o.x, o.y, o.z); o.m.rotation.set(o.kind === 'balloon' ? Math.sin(o.t * 0.9) * 0.08 : Math.sin(o.t * 2) * 0.06, o.rad > 0 ? -o.ang + (o.spd > 0 ? 0 : Math.PI) : o.t * 0.3, Math.cos(o.t * 1.7) * 0.06);
@@ -120,8 +121,8 @@ export class Targets {
     for (let i = C.balls.length - 1; i >= 0; i--) {
       const b = C.balls[i]; if (b.owner !== ship) continue;
       if (!this.seen.has(b)) { this.seen.add(b); this.aim(b); }
-      // segment test (last step) against each live target
-      _a.copy(b.pos).addScaledVector(b.vel, -dt); _b.copy(b.pos);
+      // segment test (last step and the coming one: combat drops balls that dip under the water first)
+      _a.copy(b.pos).addScaledVector(b.vel, -dt); _b.copy(b.pos).addScaledVector(b.vel, dt);
       for (const o of this.list) {
         if (!o.on || o.pop > 0) continue; const K = KIND[o.kind]; _v.set(o.x, o.y + K.h, o.z);
         if (segDist(_a, _b, _v) < K.r) { this.hit(o); C.killBall(i); break; }
@@ -135,14 +136,20 @@ export class Targets {
       const cos = (dx * hx + dz * hz) / (d * hl); if (cos < 0.55) continue; const n = this.claim.get(o) || 0; const sc = cos * 2 - d / 185 - n * 1.5; if (sc > bs) { bs = sc; best = o; }
     }
     if (!best) return; this.claim.set(best, (this.claim.get(best) || 0) + 1);
-    const K = KIND[best.kind]; const tx = best.x, tz = best.z; const dy = best.y + K.h - b.pos.y; const dx = tx - b.pos.x, dz = tz - b.pos.z; const d = Math.hypot(dx, dz);
-    const v = 62, G = 9.8; const k = (G * d * d) / (2 * v * v); const disc = d * d - 4 * k * (k + dy); if (disc < 0) return;
-    const T = (d - Math.sqrt(disc)) / (2 * k); const el = Math.atan(T) + (Math.random() - 0.5) * 0.006;
+    // ballistic elevation to where the target will be when the ball arrives (paddling ducks move)
+    const K = KIND[best.kind]; const v = 62, G = 9.8; let tx = best.x, tz = best.z, el = 0, dx = 0, dz = 0, d = 1;
+    for (let it = 0; it < 3; it++) {
+      const dy = best.y + K.h - b.pos.y; dx = tx - b.pos.x; dz = tz - b.pos.z; d = Math.hypot(dx, dz) || 1;
+      const k = (G * d * d) / (2 * v * v); const disc = d * d - 4 * k * (k + dy); if (disc < 0) return;
+      el = Math.atan((d - Math.sqrt(disc)) / (2 * k)); const tf = d / (v * Math.cos(el));
+      if (best.rad > 0) { const a = best.ang + best.spd * tf * (6 / best.rad); tx = best.cx + Math.cos(a) * best.rad; tz = best.cz + Math.sin(a) * best.rad; } else break;
+    }
+    el += (Math.random() - 0.5) * 0.004;
     b.vel.set((dx / d) * Math.cos(el) * v, Math.sin(el) * v, (dz / d) * Math.cos(el) * v); void g;
   }
   hit(o) {
     const g = this.g; const K = KIND[o.kind]; o.pop = 0.001; this.score += K.pts; this.hits++;
-    const p = _v.set(o.x, o.y + (o.kind === 'balloon' ? 0 : 1), o.z);
+    const p = _v.set(o.x, o.y + (o.kind === 'balloon' ? 0 : 1.5), o.z);
     if (o.kind === 'balloon') { g.particles.confetti(p, 0.6); g.audio.play('funPop', { pos: p }); }
     else { for (let i = 0; i < 14; i++) puff(g.particles, FEATHER, p.x, p.y, p.z, (Math.random() - 0.5) * 8, 3 + Math.random() * 5, (Math.random() - 0.5) * 8); g.particles.splash(_a.set(o.x, o.y + 0.2, o.z), 0.7); g.audio.play('funQuack', { pos: p }); if (o.kind === 'gold') { g.particles.coins(p, 16); g.audio.play('coins'); } }
     this.floatText(`+${fa(K.pts)}${o.kind === 'gold' ? ' ✨' : ''}`, p.x, p.y + 2, p.z); g.vibrate(20);
