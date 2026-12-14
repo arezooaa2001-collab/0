@@ -13,6 +13,7 @@ import {
   bunting, hangingCloth, ctex, railing, brazier, telescopeGeo, lifeRing, displacedSphere, ropeCurve, triPrism, roundWindow, fruitPile, n3, FLOWER, LEAF,
 } from '../models/buildings.js';
 import { buildCave } from './caves.js';
+import { REGION_TYPES } from './regions/index.js';
 
 const PI = Math.PI;
 const V3 = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
@@ -787,5 +788,6 @@ function buildTemple() {
 // ================================================================ registry
 const BUILDERS = { tavern: () => buildTavern(), captain: () => buildCaptain(), museum: () => buildMuseum(), temple: () => buildTemple(),
   cave_skull: () => buildCave('skull'), cave_rock: () => buildCave('rock'), cave_waterfall: () => buildCave('waterfall'), cave_crystal: () => buildCave('crystal') };
+for (const R of Object.values(REGION_TYPES)) Object.assign(BUILDERS, R.interiors || {}); // add-on regions
 export const INTERIOR_IDS = Object.keys(BUILDERS);
 export function buildInterior(id) { const f = BUILDERS[id]; if (!f) throw new Error('unknown interior ' + id); return f(); }

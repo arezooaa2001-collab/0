@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { clamp } from '../core/util.js';
 import { Colliders } from '../game/colliders.js';
 import { terrainMaterial, terrainMaterialLow } from './terrain.js';
+import { REGION_TYPES } from './regions/index.js';
 
 export class World {
   constructor(game) {
@@ -43,6 +44,7 @@ export class World {
   // surface under the player for footstep sounds / dust
   surfaceAt(x, z, y) {
     const isl = this.terrain.islandAt(x, z); if (!isl) return 'sand';
+    const R = REGION_TYPES[isl.type]; if (R && R.surface) { const s = R.surface(x, z, y, isl); if (s) return s; }
     if (isl.type === 'ice') return 'snow';
     if (isl.type === 'volcano' || isl.type === 'stack' || isl.type === 'whalerock') return y > 2 ? 'stone' : 'sand';
     for (const p of isl.paths) { if (distSeg(x, z, p) < p.w * 0.8) return 'stone'; }

@@ -8,6 +8,7 @@ import * as P from '../models/props.js';
 import { rng, clamp, lerp } from '../core/util.js';
 import { lumpGeo } from '../models/buildings.js';
 import { buildTowns, planTowns } from './town.js';
+import { REGION_TYPES } from './regions/index.js';
 
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _p = new THREE.Vector3(), _e = new THREE.Euler(), _n = new THREE.Vector3();
 const UP = new THREE.Vector3(0, 1, 0);
@@ -60,6 +61,13 @@ export function planWorld(terrain, islands) {
   { const c = I.ice; const d = dirTo(c, 0, 420); const x = c.x + d.x * c.r * 0.62, z = c.z + d.z * c.r * 0.62; const y = Math.max(2.2, H(c, x, z)); zone(c, x, z, 12, y, 12); L(c, 'village', { x, z, y, yaw: d.yaw }); }
   // flower island gazebo / meadow
   { const f = I.flower; zone(f, f.x, f.z, 9, Math.max(3, H(f, f.x, f.z) - 2), 14); L(f, 'meadow', { x: f.x, z: f.z, y: Math.max(3, H(f, f.x, f.z) - 2) }); }
+  // add-on regions (src/world/regions/*)
+  for (const isl of islands) {
+    const R = REGION_TYPES[isl.type]; if (!R || !R.plan) continue;
+    try {
+      R.plan({ isl, islands, terrain, I, H: (x, z) => H(isl, x, z), zone: (x, z, r, y, fall) => zone(isl, x, z, r, y, fall), path: (x1, z1, x2, z2, w) => path(isl, x1, z1, x2, z2, w), L: (k, o) => L(isl, k, o), dirTo: (tx, tz) => dirTo(isl, tx, tz) });
+    } catch (e) { console.error('region plan', isl.id, e); }
+  }
 }
 
 // ---------------------------------------------------------------- setup (after terrain + world exist)
@@ -138,7 +146,7 @@ export function decorate(game, isl) {
   const extraKeep = []; for (const s of game.sys?.treasure?.sites || []) if (Math.hypot(s.x - isl.x, s.z - isl.z) < isl.r * 1.5) extraKeep.push({ x: s.x, z: s.z, r: 2.2 });
   const keep = (x, z, pad) => inKeep(isl, x, z, pad) || extraKeep.some((k) => Math.hypot(x - k.x, z - k.z) < k.r);
   const area = clamp((isl.r / 125) ** 2, 0.25, 3.2); const dens = q.density ?? 1;
-  const table = T[isl.type] || T.palm; const nVar = dens < 0.6 ? 2 : 3;
+  const table = T[isl.type] || REGION_TYPES[isl.type]?.veg || T.palm; const nVar = dens < 0.6 ? 2 : 3;
   for (const [kind, n0, where, sc0, opts0] of table) {
     const sc = sc0 || [0.8, 1.2]; const opts = opts0 || {};
     const count = Math.round(n0 * area * (SMALL.has(kind) ? dens : Math.max(0.55, dens)));
@@ -286,7 +294,11 @@ function landmarks(game, isl, r) {
     case 'shell': { const sp = game.world.shorePoint(isl, isl.x - 200, isl.z); const u = P.beachUmbrella(); u.position.set(sp.x + sp.dx * 6, H(sp.x + sp.dx * 6, sp.z + sp.dz * 6), sp.z + sp.dz * 6); isl.meshes.deco.add(u); break; }
     case 'turtle': { for (let i = 0; i < 4; i++) { const sp = game.world.shorePoint(isl, isl.x + Math.sin(i * 1.6) * 300, isl.z + Math.cos(i * 1.6) * 300); const m = P.digMound?.(); if (m) { const g = m.group || m; g.position.set(sp.x + sp.dx * 5, H(sp.x + sp.dx * 5, sp.z + sp.dz * 5), sp.z + sp.dz * 5); isl.meshes.deco.add(g); } } break; }
     case 'lonely': { const t = N.variantMesh('palm', 77, { height: 9 }); t.position.set(isl.x, H(isl.x, isl.z), isl.z); isl.meshes.deco.add(t); game.world.colliders.add({ type: 'cyl', x: isl.x, y: H(isl.x, isl.z) - 1, z: isl.z, r: 0.4, h: 9 }); break; }
-    default: break;
+    default: {
+      const R = REGION_TYPES[isl.type];
+      if (R && R.decorate) R.decorate({ game, isl, r, H, place: (res, x, y, z, yaw = 0, tag = isl.id) => place(game, res, x, y, z, yaw, tag), addDoor: (d, opts) => addDoor(game, d, opts), animate: upd, L, B, P, N });
+      break;
+    }
   }
 }
 const DIALOGS_EXPLORER = [

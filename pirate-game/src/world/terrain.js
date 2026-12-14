@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { Noise, clamp, smoothstep, lerp, rng } from '../core/util.js';
 import { groundDetail } from '../core/textures.js';
 import { WORLD_SIZE } from './data.js';
+import { REGION_TYPES } from './regions/index.js';
 
 export const SEABED = -30;
 const CELL = 200;
@@ -154,6 +155,8 @@ export class Terrain {
         break;
       }
       default: {
+        const R = REGION_TYPES[isl.type];
+        if (R && R.shape) { y = R.shape(isl, { t, th, x, z, ln, lzn, N, land, under, smoothstep, clamp, lerp }); break; }
         y = t >= 1 ? under(t) : land(t, isl.h);
       }
     }
@@ -237,7 +240,7 @@ export class Terrain {
     return tex;
   }
 
-  biomeOf(isl) { return BIOMES[isl.type] || BIOMES.palm; }
+  biomeOf(isl) { return BIOMES[isl.type] || REGION_TYPES[isl.type]?.biome || BIOMES.palm; }
 
   // Build a terrain mesh from the island grid. lod 0 = full, 1 = low
   buildMesh(isl, lod = 0) {

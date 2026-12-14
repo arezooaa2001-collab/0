@@ -1,4 +1,5 @@
 // Game data: islands, ships, items, crew, quests, dialogue (Persian).
+import { REGION_ISLANDS } from './regions/list.js';
 
 export const WORLD_SIZE = 2400; // half extent
 
@@ -26,6 +27,7 @@ export const ISLANDS = [
   { id: 'shell', name: 'جزیره‌ی صدف', type: 'shell', x: 2060, z: -1180, r: 85, h: 8, seed: 201, desc: 'ساحلی پر از صدف و مروارید' },
   { id: 'lonely', name: 'جزیره‌ی تک‌درخت', type: 'lonely', x: -200, z: 1560, r: 38, h: 4, seed: 211, desc: 'یک نخل تنها وسط دریا' },
   { id: 'whale', name: 'صخره‌ی نهنگ', type: 'whalerock', x: -1960, z: -520, r: 75, h: 22, seed: 221, desc: 'صخره‌ای به شکل نهنگ' },
+  ...REGION_ISLANDS,
 ];
 
 export const SHIPS = {
