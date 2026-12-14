@@ -25,6 +25,8 @@ save.story = clamp(save.story | 0 || 1, 1, STORY_N + 1); save.xp = Math.max(0, +
 for (const m of ['arena', 'timed']) if (!Array.isArray(save.lb[m])) save.lb[m] = [];
 if (typeof save.name !== 'string') save.name = ''; if (save.stairs !== 'auto') save.stairs = 'walk'; save.autoFire = save.autoFire === undefined ? isTouch : !!save.autoFire;
 if (!WEAPONS[save.wpn | 0]) save.wpn = 0;
+// v7: the one-time choice at the creature table (how many creatures, how strong) for a single level
+if (!save.custom || typeof save.custom !== 'object' || !(save.custom.L > 0)) save.custom = null; save.customUsed = !!save.customUsed || !!save.custom;
 if (isTouch) document.body.classList.add('touch');
 const up = id => save.up[id] | 0;
 const buzz = ms => { if (save.vib && navigator.vibrate) try { navigator.vibrate(ms); } catch (e) { } };
@@ -132,7 +134,7 @@ function banner(a, b) { $('bannerT').textContent = a; $('bannerS').textContent =
 let shoutTimer = 0, popTimer = 0;
 function shout(msg) { const s = $('shout'); s.textContent = msg; s.classList.add('show'); clearTimeout(shoutTimer); shoutTimer = setTimeout(() => s.classList.remove('show'), 1300); }
 function weaponPop(msg) { const s = $('wpnPop'); s.textContent = msg; s.classList.add('show'); clearTimeout(popTimer); popTimer = setTimeout(() => s.classList.remove('show'), 1100); }
-const overlays = ['menu', 'levels', 'pause', 'paperView', 'done', 'ko', 'loading', 'shop', 'camView', 'achView', 'wheelView', 'storyView', 'lbView', 'ammoOut'];
+const overlays = ['menu', 'levels', 'pause', 'paperView', 'beastView', 'done', 'ko', 'loading', 'shop', 'camView', 'achView', 'wheelView', 'storyView', 'lbView', 'ammoOut'];
 function show(id) { for (const o of overlays) $(o).classList.toggle('hidden', o !== id); const inGame = !['menu', 'levels', 'loading', 'shop', 'camView', 'achView', 'wheelView', 'storyView', 'lbView', 'ammoOut'].includes(id || '') && G.state !== 'menu';
   $('hud').classList.toggle('hidden', !inGame); $('touch').classList.toggle('hidden', !(isTouch && inGame && !id)); }
 function lock() { if (isTouch) return; try { const p = canvas.requestPointerLock && canvas.requestPointerLock(); if (p && p.catch) p.catch(() => { }); } catch (e) { } }
@@ -278,7 +280,8 @@ function updateChests(dt) {
 }
 
 function buildLevel(L, forMenu, floor, carry, over) {
-  const base = levelConfig(L), cfg = G.cfg = over || floorConfig(base, clamp(floor | 0, 0, base.floors - 1)); G.L = L; G.floor = cfg.floor; G.floors = cfg.floors;
+  const base = levelConfig(L), cfg0 = G.cfgBase = over || floorConfig(base, clamp(floor | 0, 0, base.floors - 1)), cu = !over && save.custom && save.custom.L === L ? save.custom : null;
+  const cfg = G.cfg = cu ? customize(cfg0, cu) : cfg0; G.L = L; G.floor = cfg.floor; G.floors = cfg.floors;
   const special = !!(cfg.arena || cfg.story || cfg.timed);
   zaps.clear(); G.meteors = []; G.freezeT = 0; tracers.clear(); casings.clear(); confetti.clear(); puffs.clear(); drips.clear();
   if (gunMesh.parent) gunMesh.parent.remove(gunMesh);
@@ -291,6 +294,7 @@ function buildLevel(L, forMenu, floor, carry, over) {
   else { hero.hasGun = true; World.crate = null; mountGun(); }
   Herd.spawn(cfg, scene); spawnHorde(cfg, forMenu); spawnPickups(cfg); G.key = false; spawnChests(cfg);
   if (!special && cfg.floor === goldenFloor(L, cfg.floors)) Herd.addGolden(cfg);
+  if (!forMenu && !cfg.reverse) buildBeastTable(); else World.beast = null;
   if (cfg.arena || cfg.timed) World.exit.grp.visible = false;
   if (cfg.story) { World.exit.lock.visible = true; if (!cfg.boss) placeStoryKey(cfg); }
   coins.clear(); nums.clear(); for (const b of booms) scene.remove(b.m); booms.length = 0; weather.build(cfg.theme, save.quality); weather.setScale(flameScale);
@@ -307,7 +311,7 @@ function buildLevel(L, forMenu, floor, carry, over) {
   G.explored = new Uint8Array(World.W * World.W); G.flow = World.bfs(...World.tileOf(hero.pos.x, hero.pos.z)); G.firing = false;
   if (!forMenu && !cfg.reverse) Team.spawn(scene, activeTeam(), hero.pos, hero.yaw); else Team.clear(); renderTeamHud(); G.auto = null; G.cine = null; G.cineW = 0; G.readShown = false;
   World.exit.uni.open.value = 0; if (World.paper) { World.paper.position.copy(World.paperHome); World.paper.quaternion.copy(World.paperHomeQ); }
-  G.par = parTime(); G.climb = null; G.arrive = null; G.gy = 0; G.jumping = false; G.onStair = false; G.holeOK = false; G.leaving = false; G.stairFade = 0; G.stairTip = false; G.camY = 1.62; G.padCd = 0; G.padLock = null; G.floorStart = null;
+  G.par = parTime(); G.kills0 = null; G.climb = null; G.arrive = null; G.gy = 0; G.jumping = false; G.onStair = false; G.holeOK = false; G.leaving = false; G.stairFade = 0; G.stairTip = false; G.camY = 1.62; G.padCd = 0; G.padLock = null; G.floorStart = null;
   G.super = 0; G.ms = newTally(); G.misRun = new Set(); G.missions = special || forMenu ? [] : levelMissions(L, cfg.floors); G.wave = 0; G.waveWait = !!cfg.arena; G.waveT = 3.5;
   G.vy = 0; G.hj = false; G.hjCd = 0; G.airMax = 0; G.shockCd = 0; G.radar = 0; G.lamp = 0; G.skey = false; G.lockT = 0; G.zoom = 0; G.scopeHold = false; G.touchScope = false; G.fireOnce = false;
   G.timeLeft = cfg.timed ? TIMED_SEC : 0; G.spawnT = 1.5; G.tk = 0; G.tcfg = null; G.goldenDone = false; G.sprintT = 0; G.callT = 6; G.aimOn = false; G.beamAcc = 0; G.beamN = 0; G.storyAllT = 0;
@@ -323,7 +327,7 @@ function buildLevel(L, forMenu, floor, carry, over) {
     if (save.bonus.super) { G.super = 100; delete save.bonus.super; G.bonusMsg = 'جایزهٔ گردونه: قدرت ویژه از اول پر است!'; }
     if (save.bonus.shield) { G.shield = 25; delete save.bonus.shield; G.bonusMsg = (G.bonusMsg ? G.bonusMsg + ' ' : 'جایزهٔ گردونه: ') + 'سپر آغازین فعال شد!'; }
   }
-  koStars.visible = false;
+  koStars.visible = false; G.kills0 = G.kills;
   $('lvName').textContent = cfg.arena ? 'میدان بقا' : cfg.timed ? 'زمان‌دار' : cfg.story ? 'داستان • مرحلهٔ ' + fa(cfg.story) : 'مرحله ' + fa(L); $('lvTheme').textContent = floorLabel(); $('boss').classList.add('hidden');
   $('timer').classList.toggle('hidden', !cfg.timed); $('timer').classList.remove('low');
   renderMisHud();
@@ -531,6 +535,7 @@ addEventListener('keydown', e => {
   if (G.state === 'cam') { if (['Space', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Tab'].includes(e.code)) e.preventDefault(); cams.key(e, true); return; }
   if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault();
   if (G.state === 'read' && ['KeyE', 'Escape', 'Enter', 'Space'].includes(e.code)) { closeRead(); return; }
+  if (G.state === 'beast' && ['KeyE', 'Escape'].includes(e.code)) { closeBeast(); return; }
   if (e.code === 'KeyE') interact();
   if (e.code === 'KeyF') useSuper();
   if (e.code === 'KeyR') startReload();
@@ -602,6 +607,7 @@ function nearestInteract() {
   if (!hero.hasGun && World.crate) list.push({ id: 'gun', p: World.crate.crate.position, r: 2.0, label: 'برداشتن تفنگ' });
   for (const ch of chests) if (!ch.open) list.push({ id: 'chest', p: ch, r: ch.vault ? 2.3 : 1.9, label: ch.vault ? (G.key ? 'باز کردن صندوق افسانه‌ای' : 'صندوق افسانه‌ای • کلید طلایی لازم است') : 'باز کردن صندوق گنج', chest: ch });
   for (const d of cams.desks) list.push({ id: 'pc', p: d, r: 1.9, label: d.use, desk: d });
+  if (World.beast) list.push({ id: 'beast', p: World.beast.p, r: 1.8, label: 'دیدن موجودات این مرحله' });
   let best = null, bd = 1e9; for (const it of list) { const d = Math.hypot(it.p.x - hero.pos.x, it.p.z - hero.pos.z); if (d < it.r && d < bd) { bd = d; best = it; } }
   return best;
 }
@@ -609,6 +615,7 @@ function interact() {
   const it = G.interact; if (!it || !playing()) return; Sound.init(); G.firing = false; $('toast').classList.remove('show');
   if (it.id === 'chest') { openChest(it.chest); return; }
   if (it.id === 'pc') { useComputer(it.desk); return; }
+  if (it.id === 'beast') { openBeast(); return; }
   if (it.id === 'paper') {
     G.state = 'auto'; G.auto = { to: World.readSpot, yaw: World.readYaw, t: 0, then() { G.state = 'cine'; G.cine = readCam; hero.startAction('read', { paperHome: World.paperHome }); setTimeout(() => Sound.paper(), 750); } };
   } else if (it.id === 'gun') {
@@ -617,6 +624,111 @@ function interact() {
       hero.startAction('gun', { gunHome: home, done() { mountGun(); G.state = 'play'; G.cine = null; World.crate.ring.visible = false; Sound.pickup(); toast('تفنگ نوری آماده است! این مرحله ' + fa(G.floors) + ' طبقه دارد. پله‌های طبقهٔ بالا روی نقشه با نشانهٔ بنفش پیدا است؛ همهٔ موجودات را پیدا کن تا باز شود.', 6); lock(); } }); } };
   }
 }
+// ------------------------------------------------------------------ v7: the creature table behind where you start
+// Every kind of creature on this floor gets a little picture card (rendered from its real 3D model) with its name.
+// Once in the whole game you may choose how many creatures a level has and how strong they are.
+const CUST_CNT = [0.25, 0.5, 0.75, 1, 1.5, 2, 3], CUST_STR = [0.4, 0.6, 0.8, 1, 1.3, 1.7, 2.2];
+const CUST_CNT_N = ['خیلی کم', 'کم', 'کمی کمتر', 'عادی', 'بیشتر', 'دو برابر', 'سه برابر'], CUST_STR_N = ['خیلی ضعیف', 'ضعیف', 'کمی ضعیف‌تر', 'عادی', 'قوی‌تر', 'خیلی قوی', 'فوق‌العاده قوی'];
+function customize(c, cu) {
+  const st = clamp(+cu.str || 1, 0.3, 3), cn = clamp(+cu.cnt || 1, 0.2, 3);
+  return Object.assign({}, c, { count: Math.max(1, Math.round(c.count * cn)), hpMul: c.hpMul * st, dmgMul: c.dmgMul * Math.sqrt(st), spdMul: c.spdMul * (st >= 1 ? 1 + (st - 1) * 0.08 : 1 - (1 - st) * 0.2), custom: cu });
+}
+const PORT = 192, portCache = {}; let portRig = null;
+function portraitOf(type, boss) {
+  const key = type + (boss ? '+' : ''); if (portCache[key]) return portCache[key];
+  const S = PORT * 2;
+  if (!portRig) {
+    // the picture keeps the creature's own colours: soft key light, a cool rim, no tone mapping
+    const sc = new THREE.Scene(); sc.add(new THREE.HemisphereLight('#fff8f0', '#3a3048', 0.55));
+    const d = new THREE.DirectionalLight('#fff4e6', 0.85); d.position.set(2.5, 4, 5); const r = new THREE.DirectionalLight('#a8c8ff', 0.5); r.position.set(-4, 2.5, -3); sc.add(d, r);
+    portRig = { sc, cam: new THREE.PerspectiveCamera(26, 1, 0.05, 80), rt: new THREE.WebGLRenderTarget(S, S), buf: new Uint8Array(S * S * 4), big: canv(S) };
+  }
+  const { sc, cam, rt, buf, big } = portRig; let obj, mini = null;
+  if (type === 'mini') { mini = Swarm.makeMesh(1); mini.count = 1; mini.setMatrixAt(0, new THREE.Matrix4()); mini.setColorAt(0, new THREE.Color('#8fd0ff')); obj = mini; }
+  else { const c = new Creature(type, new V3(), { theme: { id: '' }, hpMul: 1, dmgMul: 1, spdMul: 1 }, mulberry32(11 + type.length * 7), !!boss, false); c.bar.visible = false; obj = c.root; obj.rotation.y = 0.32; }
+  sc.add(obj); obj.updateMatrixWorld(true);
+  const bb = mini ? new THREE.Box3(new V3(-1, -1, -1), new V3(1, 1, 1)) : new THREE.Box3().setFromObject(obj), ctr = bb.getCenter(new V3()), sz = bb.getSize(new V3());
+  const R0 = Math.max(sz.y * 0.56, sz.x * 0.5, sz.z * 0.42) * 1.12, dist = R0 / Math.tan(cam.fov * Math.PI / 360);
+  cam.position.copy(ctr).add(new V3(0.18, 0.3, 1).normalize().multiplyScalar(dist)); cam.lookAt(ctr); cam.updateMatrixWorld();
+  const prev = renderer.getRenderTarget(), pc = renderer.getClearColor(new THREE.Color()), pa = renderer.getClearAlpha();
+  try { renderer.setRenderTarget(rt); renderer.setClearColor(0x000000, 0); renderer.clear(); renderer.render(sc, cam); renderer.readRenderTargetPixels(rt, 0, 0, S, S, buf); }
+  finally { renderer.setRenderTarget(prev); renderer.setClearColor(pc, pa); sc.remove(obj); if (mini) { mini.geometry.dispose(); mini.material.dispose(); } }
+  const g = big.getContext('2d'), img = g.createImageData(S, S), D = img.data;
+  for (let y = 0; y < S; y++) { const src = (S - 1 - y) * S * 4, dst = y * S * 4;   // flip, and undo the blend onto the clear background
+    for (let x = 0; x < S * 4; x += 4) { const a = buf[src + x + 3], k = a ? 255 / a : 0; D[dst + x] = Math.min(255, buf[src + x] * k); D[dst + x + 1] = Math.min(255, buf[src + x + 1] * k); D[dst + x + 2] = Math.min(255, buf[src + x + 2] * k); D[dst + x + 3] = a; } }
+  g.putImageData(img, 0, 0); const out = canv(PORT); out.getContext('2d').drawImage(big, 0, 0, PORT, PORT);
+  return portCache[key] = out;
+}
+// what this floor really holds: the creatures already waiting in the maze, the boss, and the horde of minis
+function beastList() {
+  const by = new Map(), out = [];
+  for (const c of Herd.list) if (!c.golden && !c.boss && c.hp > 0) by.set(c.type, (by.get(c.type) || 0) + 1);
+  if (!by.size && !Herd.boss) for (const t of G.cfg.types) by.set(t, 0);   // arena and timed runs: they arrive later, in waves
+  for (const [t, n] of by) out.push({ type: t, n });
+  if (Herd.boss) out.push({ type: Herd.boss.type, boss: true, n: 1 });
+  if (Swarm.n > 0) out.push({ type: 'mini', mini: true, n: Swarm.n });
+  return out;
+}
+const beastName = e => e.mini ? 'ریزه‌های گرد' : (e.boss ? 'غول ' : '') + CREATURES[e.type].name;
+function beastCard(e) {
+  const a = canv(256, 342), c = a.getContext('2d'), base = e.mini ? '#8fd0ff' : e.boss ? '#ffd34a' : CREATURES[e.type].cols[0];
+  const dk = new THREE.Color(base).lerp(new THREE.Color('#140e18'), 0.55).getStyle(), lt = new THREE.Color(base).lerp(new THREE.Color('#ffffff'), 0.25).getStyle();
+  c.beginPath(); c.roundRect ? c.roundRect(6, 6, 244, 330, 22) : c.rect(6, 6, 244, 330); const g = c.createLinearGradient(0, 0, 0, 342); g.addColorStop(0, dk); g.addColorStop(1, '#120c16'); c.fillStyle = g; c.fill();
+  const rg = c.createRadialGradient(128, 118, 10, 128, 118, 120); rg.addColorStop(0, lt); rg.addColorStop(1, 'rgba(0,0,0,0)'); c.globalAlpha = 0.55; c.fillStyle = rg; c.fillRect(8, 8, 240, 230); c.globalAlpha = 1;
+  c.drawImage(portraitOf(e.type, e.boss), 20, 14, 216, 216);
+  c.lineWidth = 6; c.strokeStyle = e.boss ? '#ffd34a' : '#d8a848'; c.stroke();
+  c.direction = 'rtl'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = '#fff4e0'; const nm = beastName(e);
+  c.font = '800 ' + (nm.length > 13 ? 24 : 29) + 'px Vazirmatn, sans-serif'; c.fillText(nm, 128, 262);
+  c.font = '700 22px Vazirmatn, sans-serif'; c.fillStyle = e.boss ? '#ffd34a' : '#ffcf8a'; c.fillText(e.boss ? 'رئیس این مرحله' : e.n ? fa(e.n) + ' تا' : 'در موج‌ها می‌آید', 128, 304);
+  return a;
+}
+function buildBeastTable() {
+  const list = beastList(); if (!list.length) { World.beast = null; return; }
+  World.buildBestiary(list.map(beastCard), 'موجودات این ' + (G.floors > 1 ? 'طبقه' : 'مرحله'));
+}
+function strengthOf(e) { // 1–5 stars, against the plain slime of level one
+  if (e.mini) return clamp(Math.round(G.cfg.hpMul * (G.cfg.strong ? 1.6 : 1)), 1, 5);
+  const d = CREATURES[e.type], v = d.hp * G.cfg.hpMul * (e.boss ? 9 : 1) * (0.6 + d.dmg / 20);
+  return clamp(Math.round(Math.log2(v / 14) + 0.5), 1, 5);
+}
+function openBeast() {
+  if (!World.beast) return; G.state = 'beast'; G.firing = false; unlock(); Sound.paper();
+  const list = beastList(), total = list.reduce((s, e) => s + (e.n | 0), 0), sp = LEVEL_SPECIAL[G.L];
+  $('beastSub').textContent = (G.mode === 'level' ? 'مرحلهٔ ' + fa(G.L) + (G.floors > 1 ? '، طبقهٔ ' + fa(G.floor + 1) + ' از ' + fa(G.floors) : '') : 'این بازی') + (total ? ' • ' + fa(total) + ' موجود منتظرت هستند' : '') + (sp && G.mode === 'level' ? ' • ' + sp.label : '');
+  $('beastGrid').innerHTML = list.map(e => { const d = e.mini ? null : CREATURES[e.type], st = strengthOf(e), tags = [];
+    if (d) { if (d.ranged) tags.push('پرتاب می‌کند'); if (d.fly) tags.push('پرواز'); if (d.tiny) tags.push('ریز و تند'); if (d.heavy) tags.push('سنگین'); if (d.invis) tags.push('نامرئی'); if (d.split) tags.push('دو تا می‌شود'); if (d.move === 'charge') tags.push('یورش'); if (d.dive) tags.push('شیرجه'); }
+    else tags.push('گروهی می‌آیند');
+    return '<div class="bst' + (e.boss ? ' boss' : '') + '"><img alt="" src="' + portraitOf(e.type, e.boss).toDataURL() + '"><b>' + beastName(e) + '</b><small>' + (e.boss ? 'رئیس' : e.n ? fa(e.n) + ' تا' : 'در موج‌ها') + '</small><span class="stars">' + '★'.repeat(st) + '<span class="off">' + '★'.repeat(5 - st) + '</span></span><em>' + tags.join(' • ') + '</em></div>'; }).join('');
+  refreshCustom(); show('beastView');
+}
+function closeBeast() { if (G.state !== 'beast') return; show(null); G.state = 'play'; last = performance.now(); lock(); }
+let custPick = { c: 3, s: 3 };
+function refreshCustom() {
+  const box = $('beastCustom'), lv = G.mode === 'level', cu = save.custom, mine = cu && cu.L === G.L;
+  const fresh = G.kills === G.kills0 && !G.exitOpen;
+  box.classList.toggle('used', !!save.customUsed);
+  $('bcCnt').value = custPick.c; $('bcStr').value = custPick.s; $('bcCntV').textContent = CUST_CNT_N[custPick.c]; $('bcStrV').textContent = CUST_STR_N[custPick.s];
+  let note, can = false;
+  if (!lv) note = 'در این حالت بازی فقط می‌توانی موجودات را ببینی. انتخاب تعداد و قدرت مخصوص مرحله‌های اصلی است.';
+  else if (mine) note = 'انتخاب یک‌باره‌ات را برای همین مرحله استفاده کرده‌ای: تعداد «' + CUST_CNT_N[CUST_CNT.indexOf(cu.cnt)] + '» و قدرت «' + CUST_STR_N[CUST_STR.indexOf(cu.str)] + '».';
+  else if (save.customUsed) note = 'انتخاب یک‌باره را قبلاً' + (cu ? ' برای مرحلهٔ ' + fa(cu.L) : '') + ' استفاده کرده‌ای؛ فقط یک بار در کل بازی ممکن است.';
+  else if (!fresh) note = 'این انتخاب فقط قبل از اولین شکار در این طبقه ممکن است. در طبقهٔ بعد یا مرحلهٔ بعد دوباره سر بزن.';
+  else { note = 'فقط یک بار در کل بازی می‌توانی برای یک مرحله انتخاب کنی چند موجود بیاید و چقدر قوی یا ضعیف باشند. روی همهٔ طبقه‌های همین مرحله اثر دارد.'; can = true; }
+  $('bcNote').textContent = note; for (const id of ['bcCnt', 'bcStr', 'bcApply']) $(id).disabled = !can; $('bcRows').classList.toggle('hidden', !can);
+}
+$('bcCnt').oninput = () => { custPick.c = +$('bcCnt').value; refreshCustom(); };
+$('bcStr').oninput = () => { custPick.s = +$('bcStr').value; refreshCustom(); };
+$('bcApply').onclick = () => {
+  if (G.state !== 'beast' || G.mode !== 'level' || save.customUsed) return;
+  const cu = { L: G.L, cnt: CUST_CNT[custPick.c], str: CUST_STR[custPick.s] };
+  save.custom = cu; save.customUsed = true; store();
+  // bring the floor's creatures back the new way: same places, new numbers and strength
+  const cfg = G.cfg = customize(G.cfgBase, cu); Herd.spawn(cfg, scene); spawnHorde(cfg, false);
+  if (cfg.floor === goldenFloor(G.L, cfg.floors) && !G.goldenDone) Herd.addGolden(cfg);
+  buildBeastTable(); Sound.pickup(); openBeast(); toast('انتخاب یک‌باره ثبت شد: ' + CUST_CNT_N[custPick.c] + ' • ' + CUST_STR_N[custPick.s], 4);
+};
+$('beastBack').onclick = closeBeast;
+$('beastView').addEventListener('click', e => { if (e.target.id === 'beastView') closeBeast(); });
 function autopilot(dt) {
   const a = G.auto; a.t += dt; const dx = a.to.x - hero.pos.x, dz = a.to.z - hero.pos.z, d = Math.hypot(dx, dz);
   if (d > 0.03 && a.t < 5) { const sp = Math.min(2.6, d * 4 + 0.3); hero.vel.set(dx / d * sp, 0, dz / d * sp); hero.pos.addScaledVector(hero.vel, dt); if (Math.hypot(a.to.x - hero.pos.x, a.to.z - hero.pos.z) > d) hero.pos.set(a.to.x, 0, a.to.z); hero.yaw = dampAngle(hero.yaw, Math.atan2(dx, dz), 10, dt); }
@@ -1338,6 +1450,7 @@ function update(dt) {
     else if (G.mode === 'story') { const s0 = G.cfg.story; toast(((s0 - 1) % 4 === 0 ? storyWorld(s0).intro + ' ' : '') + (G.cfg.boss ? 'غول بزرگ کلید این مرحله را دارد. شکستش بده!' : 'کلید آبی مرحله را پیدا کن تا قفل در خروج باز شود. لازم نیست همهٔ موجودات را شکست بدهی.'), (s0 - 1) % 4 === 0 ? 8 : 5); }
     else if (F0 > 0) toast((World.lastFloor ? 'آخرین طبقه! همهٔ موجودات را پیدا کن تا دروازهٔ خروج باز شود.' : 'طبقهٔ تازه با راه‌ها و موجودات تازه! پله‌های طبقهٔ بعد روی نقشه پیدا است؛ همه را پیدا کن تا باز شود.' + (World.pads.length ? ' سکوهای جادویی تو را به آن سر هزارتو می‌برند.' : '')) + floorSecrets(), 6);
     else if (G.newWeapon) { toast('سلاح تازه باز شد: ' + G.newWeapon.name + '! ' + (isTouch ? 'با دکمهٔ سلاح' : 'با کلید ' + fa(WEAPONS.indexOf(G.newWeapon) + 1)) + ' انتخابش کن.', 5.5); shout(G.newWeapon.name); } else toast((G.floors > 1 ? 'این مرحله ' + fa(G.floors) + ' طبقه دارد. پله‌های طبقهٔ بالا روی نقشه با نشانهٔ بنفش پیدا است؛ همهٔ موجودات این طبقه را پیدا کن تا باز شود.' : 'همهٔ موجودات این مرحله را پیدا کن تا دروازهٔ خروج باز شود.') + floorSecrets(), 5.5);
+    if (!save.beastTip && World.beast && L0 > 1) { save.beastTip = true; store(); setTimeout(() => { if (G.state === 'play') toast('پشت سرت، کنار دیوار، میز موجودات است: عکس و اسم موجودهای این مرحله را آنجا ببین.', 5.5); }, 6200); }
     if (G.bonusMsg) { const m = G.bonusMsg; G.bonusMsg = null; setTimeout(() => toast(m, 4), 6500); } }, 1100); } }
   if (st === 'play' && G.mode === 'arena' && G.waveWait) { G.waveT -= dt; if (G.waveT <= 0) nextWave(); }
   if (st === 'play' && G.mode === 'timed') {
@@ -1452,7 +1565,7 @@ function frame(now) {
   time += dt;
   if (!World.group) return;
   if (G.state === 'menu') { hero.vel.set(0, 0, 0); hero.animate(dt, time); menuCamera(); updateDrone(dt); }
-  else if (G.state !== 'pause' && G.state !== 'loading') { update(dt); if (G.state !== 'cam') updateCamera(dt); }
+  else if (G.state !== 'pause' && G.state !== 'loading' && G.state !== 'beast') { update(dt); if (G.state !== 'cam') updateCamera(dt); }
   G.fovKick = G.fovKick > 0.002 ? damp(G.fovKick, 0, 7, real) : 0;
   const fov = (baseFov + 9 * G.fovKick) * (1 - 0.62 * G.zoom);
   if (Math.abs(camera.fov - fov) > 0.01) { camera.fov = fov; camera.updateProjectionMatrix(); setPointScale(flameScale * Math.tan(baseFov * Math.PI / 360) / Math.tan(fov * Math.PI / 360)); }

@@ -79,7 +79,7 @@ const World = {
     const th = cfg.theme, mz = genMaze(cfg), rng = mz.rng;
     this.grid = mz.g; this.W = mz.W; this.rooms = mz.rooms; this.cfg = cfg; this.torches = []; this.colliders = []; this.disposables = [];
     this.floor = cfg.floor | 0; this.lastFloor = this.floor >= (cfg.floors || 1) - 1;
-    this.table = this.paper = this.tableFlames = this.ceil = null; this.pads = []; this.padUni = { time: { value: 0 } };
+    this.table = this.paper = this.tableFlames = this.ceil = this.beast = null; this.pads = []; this.padUni = { time: { value: 0 } };
     // upper floors: you arrive up a stairwell cut into the floor where the table stands on floor one
     this.hole = this.floor > 0 ? { x0: 2 * T - 1, x1: 2 * T + 1, z0: T / 2, z1: T / 2 + 2.8 } : null;
     const W = this.W, G = this.group = new THREE.Group(); scene.add(G);
@@ -459,6 +459,46 @@ const World = {
     paper.position.copy(this.paperHome); paper.quaternion.copy(this.paperHomeQ);
     G.add(paper); this.paper = paper;
     this.readSpot = new V3(tbl.position.x, 0, tbl.position.z + 0.8); this.readYaw = Math.PI;
+  },
+
+  // v7: a second table behind where you start, with a standing picture card for every kind of creature on this floor
+  buildBestiary(cards, title) {
+    const old = this.beast; this.beast = null; if (old) { if (old.grp.parent) old.grp.parent.remove(old.grp); const i = this.colliders.indexOf(old.col); if (i >= 0) this.colliders.splice(i, 1); }
+    const G = this.group; if (!G || !cards.length) return;
+    const keep = o => { this.disposables.push(o); return o; };
+    const x = 2 * T - 3.75, z = T / 2 + 0.95;
+    if (this.wallAt(x, z + 1) || this.wallAt(x - 1, z + 1)) return;
+    const grp = new THREE.Group(); grp.position.set(x, 0, z); G.add(grp);
+    const wood = keep(new THREE.MeshStandardMaterial({ color: '#5a3a24', roughness: 0.7 })), dark = keep(new THREE.MeshStandardMaterial({ color: '#3a2416', roughness: 0.8 }));
+    const felt = keep(new THREE.MeshStandardMaterial({ color: '#2f5a4a', roughness: 0.95 })), brass = keep(new THREE.MeshStandardMaterial({ color: '#d8a848', metalness: 0.7, roughness: 0.3 }));
+    const box = (w, h, d, m, px, py, pz) => { const o = new THREE.Mesh(keep(new THREE.BoxGeometry(w, h, d)), m); o.position.set(px, py, pz); o.castShadow = o.receiveShadow = true; grp.add(o); return o; };
+    box(2.1, 0.07, 0.9, wood, 0, 0.78, 0); box(1.98, 0.012, 0.78, felt, 0, 0.82, 0);
+    for (const [lx, lz] of [[-0.97, -0.38], [0.97, -0.38], [-0.97, 0.38], [0.97, 0.38]]) box(0.08, 0.76, 0.08, dark, lx, 0.38, lz);
+    box(1.95, 0.09, 0.04, dark, 0, 0.7, 0.41); box(2.12, 0.02, 0.02, brass, 0, 0.825, 0.45);
+    const two = cards.length > 4, row = two ? Math.ceil(cards.length / 2) : cards.length;
+    if (two) box(1.9, 0.16, 0.34, wood, 0, 0.9, -0.2);
+    const fr = keep(new THREE.BoxGeometry(0.4, 0.52, 0.03)), pl = keep(new THREE.PlaneGeometry(0.36, 0.48)), foot = keep(new THREE.BoxGeometry(0.3, 0.02, 0.12));
+    cards.forEach((cv, k) => {
+      const back = two && k < row, i = two ? (back ? k : k - row) : k, nRow = two ? (back ? row : cards.length - row) : cards.length;
+      const cx = (i - (nRow - 1) / 2) * Math.min(0.46, 1.9 / nRow), cz = two ? (back ? -0.2 : 0.18) : 0, cy = (back ? 0.98 : 0.83);
+      const c = new THREE.Group(); c.position.set(cx, cy, cz); c.rotation.y = -cx * 0.25; grp.add(c);
+      const f = new THREE.Mesh(foot, dark); f.position.y = 0.01; c.add(f);
+      const card = new THREE.Group(); card.position.y = 0.02; card.rotation.x = -0.22; c.add(card);
+      const b = new THREE.Mesh(fr, brass); b.position.set(0, 0.26, -0.016); b.castShadow = true; card.add(b);
+      const t = keep(new THREE.CanvasTexture(cv)); t.encoding = THREE.sRGBEncoding; t.anisotropy = 4;
+      const face = new THREE.Mesh(pl, keep(new THREE.MeshBasicMaterial({ map: t, color: '#d8d2c8' }))); face.position.set(0, 0.26, 0.001); card.add(face);
+    });
+    // a little glowing lamp and a sign on the wall above
+    const lamp = new THREE.Mesh(keep(new THREE.SphereGeometry(0.07, 14, 10)), keep(new THREE.MeshBasicMaterial({ color: '#ffe2a0' }))); lamp.position.set(-0.95, 1.18, -0.3); grp.add(lamp);
+    box(0.02, 0.36, 0.02, brass, -0.95, 0.99, -0.3);
+    const halo = new THREE.Sprite(keep(new THREE.SpriteMaterial({ map: keep(radialTex('rgba(255,210,140,0.85)', 'rgba(255,190,110,0)')), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true })));
+    halo.scale.setScalar(0.9); halo.position.copy(lamp.position); grp.add(halo);
+    const a = canv(512, 128), g = a.getContext('2d'); g.fillStyle = 'rgba(30,20,14,0.88)'; g.beginPath(); g.roundRect ? g.roundRect(4, 4, 504, 120, 26) : g.rect(4, 4, 504, 120); g.fill();
+    g.strokeStyle = '#d8a848'; g.lineWidth = 5; g.stroke(); g.fillStyle = '#ffe2a8'; g.font = '800 46px Vazirmatn, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.direction = 'rtl'; g.fillText(title || 'موجودات این مرحله', 256, 66);
+    const st = keep(new THREE.CanvasTexture(a)); st.encoding = THREE.sRGBEncoding;
+    const sign = new THREE.Mesh(keep(new THREE.PlaneGeometry(1.5, 0.375)), keep(new THREE.MeshBasicMaterial({ map: st, transparent: true, color: '#e8e0d4' }))); sign.position.set(0, 1.95, -0.92); grp.add(sign);
+    const col = { box: true, x, z, hw: 1.1, hd: 0.5 }; this.colliders.push(col);
+    this.beast = { grp, col, p: new V3(x, 0, z + 0.5), lamp, halo };
   },
 
   buildCrate(G, gunMesh) {
