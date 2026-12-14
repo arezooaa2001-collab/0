@@ -242,8 +242,11 @@ export class SeaTraffic {
   buy(v, id, p) {
     const g = this.game; const S = g.state; const it = ITEMS[id];
     if (S.gold < p) { g.audio.play('error'); this.shop(v, 'ای وای! سکه‌هات کافی نیست. 🪙 یه چیز دیگه؟'); return; }
-    if (it.kind !== 'quest' && g.cargoUsed() + 1 > g.cargoMax()) { g.audio.play('error'); this.shop(v, 'انبار کشتیت پره! 📦 اول یه چیزی بفروش.'); return; }
-    g.addGold(-p, false); g.addItem(id, 1); g.audio.play('buy');
+    const ammo = it.kind === 'ammo'; // cannon shot goes to the ammo racks and takes no cargo space (as at the market)
+    if (!ammo && it.kind !== 'quest' && g.cargoUsed() + 1 > g.cargoMax()) { g.audio.play('error'); this.shop(v, 'انبار کشتیت پره! 📦 اول یه چیزی بفروش.'); return; }
+    g.addGold(-p, false);
+    if (ammo) { const a = id === 'chainShot' ? 'chain' : 'color'; S.ammo[a] = (S.ammo[a] || 0) + 1; g.toast(`${it.icon} ${it.name}`, 'green'); } else g.addItem(id, 1);
+    g.audio.play('buy');
     this.shop(v, pick(['خرید خوبی بود! 😄 دیگه چی؟', 'نوش جون! / مبارکت باشه! 🎁', 'معامله با تو کیف داره! چیز دیگه‌ای؟']));
   }
   sellAll(v, list) {
@@ -257,8 +260,13 @@ export class SeaTraffic {
     const tips = (g.state.story.flags.traderTips = g.state.story.flags.traderTips || {}); const day = g.state.world?.day || 1;
     if (text.includes('❌') && tips[v.captain] === day) text = C.news.find((x) => !x.includes('❌')) || 'امروز دریا آرومه؛ خبری نیست! 🌊';
     if (text.includes('❌')) {
-      tips[v.captain] = day; const hidden = T?.sites.filter((s) => s.kind === 'hidden' && !T.isDone(s.id) && !s.revealed) || [];
-      if (hidden.length) { const s = hidden[Math.floor(Math.random() * hidden.length)]; s.revealed = true; s.kind = 'map'; T.refreshMarks(); const isl = g.world.islandById(s.island); text = `یه خبر داغ: زیر ماسه‌های «${isl?.name || ''}» یه گنج خوابیده! روی نقشه‌ت علامت زدم. ❌`; }
+      // never on an island that is still a secret (the storm-crown island before the last chapter)
+      tips[v.captain] = day; const hidden = T?.sites.filter((s) => { if (s.kind !== 'hidden' || T.isDone(s.id) || s.revealed) return false; const i = g.world.islandById(s.island); return !(i?.hidden && !i.revealed); }) || [];
+      if (hidden.length) {
+        const s = hidden[Math.floor(Math.random() * hidden.length)]; s.revealed = true; s.kind = 'map'; s.traderTip = true; T.refreshMarks();
+        (g.state.story.flags.traderSites = g.state.story.flags.traderSites || {})[s.id] = 1; // kept in the save (see applyTips)
+        const isl = g.world.islandById(s.island); text = `یه خبر داغ: زیر ماسه‌های «${isl?.name || ''}» یه گنج خوابیده! روی نقشه‌ت علامت زدم. ❌`;
+      }
       else text = C.news.find((x) => !x.includes('❌')) || 'امروز دریا آرومه؛ خبری نیست! 🌊';
     }
     this.shop(v, text);
@@ -267,7 +275,21 @@ export class SeaTraffic {
   // ---------- map / hooks ----------
   // map / minimap dots: only ships within sight (SPOT_D) of the hero, so the map doesn't give away far seas
   mapShips() { const out = this._dots || (this._dots = []); out.length = 0; if (!this.ready) return out; const g = this.game; const f = g.mode === 'ship' ? g.ship.pos : g.player.pos; for (const v of this.ships) { if (Math.abs(v.x - f.x) > SPOT_D || Math.abs(v.z - f.z) > SPOT_D || g.inInterior) continue; const p = v.dot || (v.dot = { x: 0, z: 0, kind: v.kind }); p.x = v.x; p.z = v.z; out.push(p); } return out; }
-  onStart() { this.hailed = null; }
+  onStart() {
+    this.hailed = null; this.applyTips();
+    // saves from before cannon shot bought at sea went to the ammo racks: move it there from the hold
+    const S = this.game.state; if (S?.inv && S.ammo) for (const [k, a] of [['chainShot', 'chain'], ['colorShot', 'color']]) if (S.inv[k] > 0) { S.ammo[a] = (S.ammo[a] || 0) + S.inv[k]; delete S.inv[k]; }
+  }
+  // treasure spots the merchants marked (news ❌) live in the save: mark them again after a load or a restart, and unmark
+  // the ones from another game after a new game or a load
+  applyTips() {
+    const T = this.game.sys.treasure; if (!T?.sites) return; const keep = this.game.state?.story?.flags?.traderSites || {};
+    for (const s of T.sites) {
+      if (s.traderTip && !keep[s.id]) { s.traderTip = false; s.revealed = false; s.kind = 'hidden'; }
+      else if (keep[s.id] && s.kind === 'hidden') { s.traderTip = true; s.revealed = true; s.kind = 'map'; }
+    }
+    T.refreshMarks();
+  }
   reset() { this.hailed = null; }
   save() {}
   debugInfo() { return this.ships.map((v) => ({ kind: v.kind, x: Math.round(v.x), z: Math.round(v.z), speed: +v.speed.toFixed(1), shown: v.shown, d: Math.round(v.d), state: v.state || null, wi: v.wi ?? null, h: +this.game.terrain.heightAt(v.x, v.z).toFixed(1) })); }

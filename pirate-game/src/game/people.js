@@ -131,7 +131,14 @@ export class People {
   }
   has(need) { for (const k in need) if (this.count(k) < need[k]) return false; return true; }
   needText(need) { return Object.entries(need).map(([k, n]) => `${fa(n)} ${k === 'fish' ? 'ماهی 🐟' : `${ITEMS[k]?.name || k} ${ITEMS[k]?.icon || ''}`}`).join('، '); }
-  give(items) { for (const [k, n] of Object.entries(items || {})) this.game.addItem(k, n); }
+  give(items) {
+    const g = this.game;
+    for (const [k, n] of Object.entries(items || {})) {
+      // cannon shot goes to the ammo racks (as from the market or a sea battle), not into the hold where the cannons cannot reach it
+      const it = ITEMS[k]; if (it?.kind === 'ammo') { const a = k === 'chainShot' ? 'chain' : 'color'; this.S.ammo[a] = (this.S.ammo[a] || 0) + n; g.toast(`${it.icon} ${it.name} ×${fa(n)}`, 'green'); }
+      else g.addItem(k, n);
+    }
+  }
 
   wire(q) {
     const g = this.game; const P = this;
@@ -157,7 +164,7 @@ export class People {
       };
     } else if (q.type === 'stat') {
       q.goal = q.count;
-      q.progressOf = (s) => (s?.state === 'done' ? q.goal : clamp((P.S.stats[q.stat] || 0) - (s?.base || 0), 0, q.count));
+      q.progressOf = (s) => (s?.state === 'done' ? q.goal : s ? clamp((P.S.stats[q.stat] || 0) - (s.base || 0), 0, q.count) : 0); // counts from the moment it is accepted
       q.canTurnIn = (s) => q.progressOf(s) >= q.count;
       q.onAccept = (s) => { s.base = P.S.stats[q.stat] || 0; P.spawnBottles(q, s); };
       q.onComplete = () => P.clearBottles(); q.onFail = () => P.clearBottles();
