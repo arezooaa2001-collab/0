@@ -1,6 +1,6 @@
 // Save state: defaults, migration, persistence to localStorage with an Android bridge mirror
 // (window.AndroidBridge.saveData/loadData) so progress survives app restarts and WebView data clears.
-import { SHIPS } from '../world/data.js';
+import { SHIPS, PETS } from '../world/data.js';
 
 const KEY = 'stormy-sea-treasures:';
 export const SLOTS = ['auto', 0, 1, 2];
@@ -16,7 +16,7 @@ export function newState(name = 'ناخدا', parrotName = 'پیکو') {
     v: 2, name, parrotName, gold: 150, xp: 0, level: 1,
     ship: 'sloop', ships: { sloop: defaultShipData('sloop') },
     inv: { bait: 5, meal: 1 }, ammo: { chain: 4, color: 3 }, ammoType: 'normal',
-    crew: [], pet: null, museum: {}, found: { port: true }, visited: {},
+    crew: [], pet: null, petsOwned: [], museum: {}, found: { port: true }, visited: {},
     story: { chapter: 0, step: 0, flags: {} }, side: {}, tracked: null, waypoint: null,
     ach: {}, stats: { treasures: 0, fish: 0, enemies: 0, bosses: 0, digs: 0, photos: 0, distance: 0, bottles: 0, swims: 0, dives: 0, dances: 0, sold: 0, earned: 0 },
     daily: { last: null, streak: 0 }, photos: [], mapPieces: [], digSites: {}, opened: {},
@@ -50,6 +50,8 @@ function migrate(s) {
   for (const k of ['hour', 'day']) { const n = Number(s.world[k]); s.world[k] = Number.isFinite(n) ? n : d.world[k]; }
   if (!['auto', 'veryLow', 'low', 'medium', 'high', 'veryHigh', 'ultra'].includes(s.settings.quality)) s.settings.quality = 'auto';
   s.world.hour = ((s.world.hour % 24) + 24) % 24; if (!['sunny', 'cloudy', 'foggy', 'rainy', 'storm'].includes(s.world.weather)) s.world.weather = 'sunny';
+  if (s.pet && !PETS[s.pet]) s.pet = null; s.petsOwned = s.petsOwned.filter((k) => PETS[k]);
+  if (s.pet && !s.petsOwned.includes(s.pet)) s.petsOwned.push(s.pet); // saves from before owned pets were remembered
   // ships: forget types this version does not know (instead of failing the whole load)
   for (const t of Object.keys(s.ships)) if (!SHIPS[t] || !isObj(s.ships[t])) delete s.ships[t];
   if (!SHIPS[s.ship] || !s.ships[s.ship]) { s.ship = s.ships.sloop ? 'sloop' : Object.keys(s.ships)[0] || 'sloop'; }

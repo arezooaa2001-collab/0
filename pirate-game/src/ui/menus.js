@@ -618,7 +618,8 @@ export class Menus {
     } else if (cur === 'pets') {
       body = `<div class="grid pet-grid">${Object.keys(PETS).map((k) => {
         const p = PETS[k]; const mine = S.pet === k;
-        const btn = mine ? '<span class="badge ok">✔ همراه توست</span>' : p.price <= 0 ? '<small class="muted">🏝️ در جزیره‌ی میمون‌ها دوستش پیدا کن!</small>' : `<button class="btn small green" data-act="pet" data-id="${k}" ${(S.gold || 0) >= p.price ? '' : 'disabled'}>🏠 بخر ${coin(p.price)}</button>`;
+        const free = (S.petsOwned || []).includes(k) || (p.price <= 0 && (k !== 'monkey' || S.story?.flags?.monkeyPiece)); // owned, or the monkey king's friend
+        const btn = mine ? '<span class="badge ok">✔ همراه توست</span>' : free ? `<button class="btn small green" data-act="pet" data-id="${k}">🤝 همراه کن</button>` : p.price <= 0 ? '<small class="muted">🏝️ در جزیره‌ی میمون‌ها دوستش پیدا کن!</small>' : `<button class="btn small green" data-act="pet" data-id="${k}" ${(S.gold || 0) >= p.price ? '' : 'disabled'}>🏠 بخر ${coin(p.price)}</button>`;
         return `<div class="card pet-card ${mine ? 'sel' : ''}"><div class="ic bob">${p.icon}</div><div class="nm">${p.name}</div>${btn}</div>`;
       }).join('')}</div>`;
     } else {

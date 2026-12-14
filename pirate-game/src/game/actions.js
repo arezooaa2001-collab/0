@@ -136,10 +136,13 @@ export class Actions {
   dismiss(id) { const g = this.g; g.state.crew = g.state.crew.filter((c) => c.id !== id); g.ship.reloadTime = g.reloadTime(); g.sys.crew?.refresh?.(); return { ok: true, msg: 'خداحافظ رفیق! 👋' }; }
   buyPet(id) {
     const g = this.g; const p = PETS[id]; if (!p) return { ok: false };
+    if (g.state.pet === id) return { ok: false, msg: 'همین الان همراه توست 🐾' };
     if (id === 'monkey' && !g.state.story.flags.monkeyPiece) return { ok: false, msg: 'میمون‌ها فقط با دوستان شاه میمون‌ها میان! 🐒' };
-    if (g.state.gold < p.price) return { ok: false, msg: 'سکه‌ی کافی نداری 🪙' };
-    g.state.gold -= p.price; g.state.pet = id; g.sys.pets?.refresh?.(); g.audio.play('buy');
-    return { ok: true, msg: `${p.icon} ${p.name} حیوان خانگی کشتی شد!` };
+    const owned = (g.state.petsOwned ||= []).includes(id); // a pet bought once stays yours: switching back is free
+    if (!owned && g.state.gold < p.price) return { ok: false, msg: 'سکه‌ی کافی نداری 🪙' };
+    if (!owned) { g.state.gold -= p.price; g.state.petsOwned.push(id); }
+    g.state.pet = id; g.sys.pets?.refresh?.(); g.audio.play('buy');
+    return { ok: true, msg: owned ? `${p.icon} ${p.name} دوباره همراهت شد!` : `${p.icon} ${p.name} حیوان خانگی کشتی شد!` };
   }
   // ----- museum -----
   donate(id) {

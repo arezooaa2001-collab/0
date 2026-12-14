@@ -95,3 +95,11 @@ Each entry says what went wrong for the player and what changed.
     and the temple altar's ancient map. The treasure banner still listed them, and one-time chests stay opened, so a
     museum piece could be lost forever and the museum could never be completed. Museum-grade finds are now always
     kept, even past the hold's limit. The banner lists only what was actually received.
+
+## Pets
+
+28. **The monkey pet could never be obtained.** The pets page only said "find him on monkey island". Befriending the
+    monkey king gave a map piece but no monkey, and the page had no button for the monkey at any point. Once the
+    monkey king is your friend, the monkey can now be chosen.
+29. **Switching back to a pet you had already bought cost its full price again.** Pets you buy are now remembered,
+    and switching between them is free. Saves from older versions keep their current pet.
