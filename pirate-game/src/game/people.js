@@ -272,7 +272,7 @@ export class People {
   }
   dug(q) {
     const g = this.game; const s = this.sideOf(q.id); if (!s || s.state !== 'active') return; s.dug = true;
-    if (q.type === 'rival') { const Q = g.sys.quests; if (Q.timer?.id === q.id) Q.timer = null; this.after(3.2, () => { g.toast('🏁 رها: «چی؟! زودتر از من؟!» 😲', 'gold'); Q.completeSide(q.id); }); }
+    if (q.type === 'rival') { const Q = g.sys.quests; Q.clearTimer(q.id); this.after(3.2, () => { g.toast('🏁 رها: «چی؟! زودتر از من؟!» 😲', 'gold'); Q.completeSide(q.id); }); }
     else this.after(3.2, () => g.toast(`🗝️ پیداش کردی! برگرد پیش ${NPCS[q.giver]?.name || ''}`, 'gold'));
   }
   spawnBottles(q, s) {
@@ -428,7 +428,7 @@ export class People {
     for (const p of this.pickups) if (p.walk) { p.walk = null; p.mesh.scale.setScalar(1.4); p.mesh.position.set(p.x, p.y, p.z); }
     for (const q of PEOPLE_QUESTS) {
       const s = this.sideOf(q.id);
-      if (q.type === 'dig' || q.type === 'rival') { if (s?.state === 'active' && !s.dug) { this.digSite(q, s); if (q.type === 'rival' && !g.sys.quests.timer) g.sys.quests.timer = { id: q.id, t: q.time || 300 }; } else this.clearSite(q); }
+      if (q.type === 'dig' || q.type === 'rival') { if (s?.state === 'active' && !s.dug) { this.digSite(q, s); if (q.type === 'rival' && !g.sys.quests.hasTimer(q.id)) g.sys.quests.timer = { id: q.id, t: q.time || 300 }; } else this.clearSite(q); }
       if (q.type === 'stat' && s?.state === 'active' && !q.canTurnIn(s)) this.spawnBottles(q, s);
     }
     this.sync();

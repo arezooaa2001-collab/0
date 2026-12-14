@@ -179,6 +179,9 @@ Each entry says what went wrong for the player and what changed.
 47. **Treasure notes found in floating bottles had the same three problems as the merchants' tips.** The marked
     spot was lost after a restart, carried into a new game, and could be on the secret island in chapter 1. In the
     probe, 5 of 150 notes pointed there. Fixed the same way.
+48. **Only one quest countdown could run at a time.** Taking Raha's treasure race during Taraneh's timed treasure (or
+    the delivery job) silently erased the first countdown. That quest then never ran out: its treasure could be dug
+    up at any time. Several countdowns now run side by side; the HUD shows the most urgent and how many are running.
 
 ### Hardening (not counted above)
 

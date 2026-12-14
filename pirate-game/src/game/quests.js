@@ -9,8 +9,14 @@ function fa(n) { return String(n).replace(/[0-9]/g, (d) => '۰۱۲۳۴۵۶۷۸۹
 const lines = (key) => (DIALOGS[key] || []).map((l) => (Array.isArray(l) ? { who: l[0] === 'Q' ? 'parrot' : l[0], text: l[1] } : l));
 
 export class Quests {
-  constructor(game) { this.name = 'quests'; this.game = game; this.timer = null; this.rings = []; this.raceT = 0; }
+  constructor(game) { this.name = 'quests'; this.game = game; this.timers = []; this.rings = []; this.raceT = 0; }
   get S() { return this.game.state; }
+  // quest countdowns (delivery, timed treasure, Raha's race): several can run at once; the HUD shows the most urgent.
+  // `timer` reads that one and `timer = {id, t}` starts or restarts one; `timer = null` drops them all.
+  get timer() { let b = null; for (const t of this.timers) if (!b || t.t < b.t) b = t; return b; }
+  set timer(v) { if (!v) { this.timers.length = 0; return; } this.clearTimer(v.id); this.timers.push(v); }
+  clearTimer(id) { for (let i = this.timers.length - 1; i >= 0; i--) if (this.timers[i].id === id) this.timers.splice(i, 1); }
+  hasTimer(id) { return this.timers.some((t) => t.id === id); }
   chapter() { return CHAPTERS[this.S.story.chapter - 1] || null; }
   step() { const c = this.chapter(); return c ? c.steps[this.S.story.step] || null : null; }
   init() {
@@ -160,7 +166,7 @@ export class Quests {
   }
   completeSide(id) {
     const g = this.game; const q = SIDE_QUESTS.find((x) => x.id === id); const s = this.S.side[id]; if (!s || s.state !== 'active') return;
-    s.state = 'done'; s.at = Date.now(); if (this.S.tracked === id) this.S.tracked = null; if (this.timer?.id === id) this.timer = null;
+    s.state = 'done'; s.at = Date.now(); if (this.S.tracked === id) this.S.tracked = null; this.clearTimer(id);
     let reward = q.reward;
     if (q.onComplete) reward = q.onComplete(s, g) ?? reward;
     if (id === 'fishKian') { for (const f of ['sardine', 'mackerel', 'snapper', 'tuna', 'salmon', 'clownfish', 'puffer', 'squid', 'lobster', 'swordfish']) { let n = 3 - (s.paid || 0); while (n > 0 && (this.S.inv[f] || 0) > 0) { g.removeItem(f, 1); s.paid = (s.paid || 0) + 1; n--; } } }
@@ -172,7 +178,7 @@ export class Quests {
     g.particles.confetti?.(_v.copy(g.player.group.getWorldPosition(_v)).setY(g.player.pos.y + 3), 1.2);
   }
   sideProgress(id) { const s = this.S.side[id]; if (s?.state === 'active') { s.progress = (s.progress || 0) + 1; this.game.toast(`🐟 ${fa(Math.min(3, s.progress))} از ۳ ماهی برای کیان`); } }
-  failSide(id, msg) { const s = this.S.side[id]; if (!s) return; SIDE_QUESTS.find((x) => x.id === id)?.onFail?.(s, this.game); delete this.S.side[id]; if (this.S.tracked === id) this.S.tracked = null; if (id === 'delivery') this.game.removeItem('cargoCrate', 1); if (id === 'timed') this.dropSite('timed_spot'); this.game.toast(msg || 'وقت تمام شد! ⏰ دوباره امتحان کن', 'red'); this.game.audio.play('error'); }
+  failSide(id, msg) { this.clearTimer(id); const s = this.S.side[id]; if (!s) return; SIDE_QUESTS.find((x) => x.id === id)?.onFail?.(s, this.game); delete this.S.side[id]; if (this.S.tracked === id) this.S.tracked = null; if (id === 'delivery') this.game.removeItem('cargoCrate', 1); if (id === 'timed') this.dropSite('timed_spot'); this.game.toast(msg || 'وقت تمام شد! ⏰ دوباره امتحان کن', 'red'); this.game.audio.play('error'); }
 
   // delivery turn-in at port2 merchant, rescue drop-off at port
   onNpcArrive(npc) {
@@ -329,10 +335,15 @@ export class Quests {
     if (st && st.type === 'collect' && (S.mapPieces?.length || 0) >= st.count) this.onEvent('mapPiece', S.mapPieces.length);
     this.updateBoss(); this.updateRace(dt);
     if (S.side.rescue?.state === 'active' && S.side.rescue.rescued && g.location().port === 'port') { S.side.rescue.rescued = false; this.completeSide('rescue'); }
-    if (this.timer) {
-      this.timer.t -= dt; const t = Math.max(0, this.timer.t); this.timerEl.classList.remove('hidden'); this.timerEl.classList.toggle('low', t < 45);
-      this.timerEl.textContent = `⏳ ${fa(Math.floor(t / 60))}:${fa(String(Math.floor(t % 60)).padStart(2, '0'))}`;
-      if (this.timer.t <= 0) { const id = this.timer.id; this.timer = null; this.failSide(id); }
+    if (this.timers.length) {
+      for (const tm of this.timers) tm.t -= dt;
+      for (let i = this.timers.length - 1; i >= 0; i--) if (this.timers[i].t <= 0) { const id = this.timers[i].id; this.timers.splice(i, 1); this.failSide(id); }
+    }
+    const top = this.timer;
+    if (top) {
+      const t = Math.max(0, top.t); const txt = `⏳ ${fa(Math.floor(t / 60))}:${fa(String(Math.floor(t % 60)).padStart(2, '0'))}${this.timers.length > 1 ? ' ·' + fa(this.timers.length) : ''}`;
+      if (this.timerEl.classList.contains('hidden')) this.timerEl.classList.remove('hidden');
+      this.timerEl.classList.toggle('low', t < 45); if (txt !== this.timerTxt) { this.timerTxt = txt; this.timerEl.textContent = txt; }
     } else if (!this.timerEl.classList.contains('hidden')) this.timerEl.classList.add('hidden');
     void clamp; void ITEMS;
   }
