@@ -208,6 +208,7 @@ export class Game {
     this.cutscene = null; if (this.cameraCtl) this.cameraCtl.cinematic = null;
     this.locks = 0; // nothing that held a lock (a ride, a transition) carries on into the new game
     this.ui.dialog?.cutscene?.(false); // letterbox off: it hides the HUD and touch controls
+    this.ui.dialog?.close?.(); // a conversation (a quest turn-in, a merchant's shop) must not carry on into the loaded / new game
     if (this.player?.action) { this.player.action = null; this.player.actionT = 0; }
   }
   newGame({ name, parrotName }) {
