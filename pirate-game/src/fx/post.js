@@ -8,12 +8,12 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { FXAAPass } from 'three/addons/postprocessing/FXAAPass.js';
 
 export const QUALITY_PRESETS = {
-  veryLow: { name: 'خیلی کم', pixelRatio: 0.55, shadows: 0, bloom: false, post: false, aa: 'none', ocean: 96, density: 0.3, viewDist: 750, particles: 0.35, lights: 1, clouds: 0.4, maxDpr: 1 },
-  low: { name: 'کم', pixelRatio: 0.7, shadows: 0, bloom: false, post: true, aa: 'none', ocean: 128, density: 0.5, viewDist: 950, particles: 0.55, lights: 2, clouds: 0.6, maxDpr: 1.25 },
-  medium: { name: 'متوسط', pixelRatio: 0.85, shadows: 1024, bloom: true, post: true, aa: 'fxaa', ocean: 176, density: 0.75, viewDist: 1250, particles: 0.8, lights: 3, clouds: 0.8, maxDpr: 1.5 },
-  high: { name: 'زیاد', pixelRatio: 1.0, shadows: 2048, bloom: true, post: true, aa: 'fxaa', ocean: 224, density: 1.0, viewDist: 1600, particles: 1, lights: 4, clouds: 1, maxDpr: 1.75 },
-  veryHigh: { name: 'خیلی زیاد', pixelRatio: 1.0, shadows: 2048, bloom: true, post: true, aa: 'msaa', ocean: 272, density: 1.25, viewDist: 2000, particles: 1.2, lights: 4, clouds: 1, maxDpr: 2 },
-  ultra: { name: 'فوق‌العاده', pixelRatio: 1.0, shadows: 4096, bloom: true, post: true, aa: 'msaa', ocean: 320, density: 1.5, viewDist: 2400, particles: 1.4, lights: 4, clouds: 1, maxDpr: 2.5 },
+  veryLow: { name: 'خیلی کم', pixelRatio: 0.55, shadows: 0, bloom: false, post: false, aa: 'none', ocean: 96, density: 0.3, viewDist: 750, particles: 0.35, lights: 1, clouds: 0.4, maxDpr: 1, life: 0, fx: 0 },
+  low: { name: 'کم', pixelRatio: 0.7, shadows: 0, bloom: false, post: true, aa: 'none', ocean: 128, density: 0.5, viewDist: 950, particles: 0.55, lights: 2, clouds: 0.6, maxDpr: 1.25, life: 0.5, fx: 0 },
+  medium: { name: 'متوسط', pixelRatio: 0.85, shadows: 1024, bloom: true, post: true, aa: 'fxaa', ocean: 176, density: 0.75, viewDist: 1250, particles: 0.8, lights: 3, clouds: 0.8, maxDpr: 1.5, life: 1, fx: 1 },
+  high: { name: 'زیاد', pixelRatio: 1.0, shadows: 2048, bloom: true, post: true, aa: 'fxaa', ocean: 224, density: 1.0, viewDist: 1600, particles: 1, lights: 4, clouds: 1, maxDpr: 1.75, life: 1.5, fx: 2 },
+  veryHigh: { name: 'خیلی زیاد', pixelRatio: 1.0, shadows: 2048, bloom: true, post: true, aa: 'msaa', ocean: 272, density: 1.25, viewDist: 2000, particles: 1.2, lights: 4, clouds: 1, maxDpr: 2, life: 1.8, fx: 2 },
+  ultra: { name: 'فوق‌العاده', pixelRatio: 1.0, shadows: 4096, bloom: true, post: true, aa: 'msaa', ocean: 320, density: 1.5, viewDist: 2400, particles: 1.4, lights: 4, clouds: 1, maxDpr: 2.5, life: 2.2, fx: 2 },
 };
 export const QUALITY_ORDER = ['veryLow', 'low', 'medium', 'high', 'veryHigh', 'ultra'];
 

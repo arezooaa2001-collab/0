@@ -128,6 +128,9 @@ const T = {
 const COLLIDE = new Set(['palm', 'bananaTree', 'jungleTree', 'pine', 'cactus', 'boulder', 'rock', 'lavaRock', 'deadTree', 'iceCrystal', 'crystal', 'bamboo', 'flowerTree', 'mushroom']);
 const SHADOW = new Set(['palm', 'bananaTree', 'jungleTree', 'pine', 'cactus', 'boulder', 'rock', 'lavaRock', 'deadTree', 'iceCrystal', 'crystal', 'flowerTree', 'mushroom', 'bamboo']);
 const SMALL = new Set(['grass', 'flowers', 'fern', 'shell', 'starfish', 'pebbles', 'coral', 'seaweed', 'reeds']);
+// plants recorded per island (isl.life: x, ground y, z, height, type) for the GPU ambient life (fx/ambient.js):
+// 1-7 low plants (butterflies, fireflies), 10-14 trees that drop leaves or petals
+const LIFE_TYPES = { flowers: 1, bush: 2, grass: 3, fern: 4, sunflower: 5, reeds: 6, mushroom: 7, palm: 10, bananaTree: 11, jungleTree: 12, flowerTree: 13, deadTree: 14 };
 
 function inKeep(isl, x, z, pad = 0) {
   for (const k of isl.keep) {
@@ -163,6 +166,7 @@ export function decorate(game, isl) {
       if (SMALL.has(kind) || kind === 'rock' || kind === 'boulder' || kind === 'lavaRock') { const t = new THREE.Quaternion().setFromUnitVectors(UP, nrm); _q.premultiply(t); }
       _m.compose(_p.set(x, h - (kind === 'rock' || kind === 'boulder' || kind === 'lavaRock' ? 0.3 * s : 0.05), z), _q, _s.set(s, s, s));
       v.mats.push(_m.clone()); i++;
+      const lt = LIFE_TYPES[kind]; if (lt && (lt >= 10 || (i & 1))) (isl.life || (isl.life = [])).push(x, h, z, v.hi.height * s, lt);
       if (COLLIDE.has(kind) && v.hi.collider && !(kind === 'mushroom' && s < 1.5)) {
         const c = v.hi.collider; W.colliders.add({ type: 'cyl', x, y: h - 1, z, r: Math.max(0.25, c.r * s), h: c.h * s + 1, noShip: h > 0.3, climb: kind === 'palm' || kind === 'jungleTree' ? false : undefined }, 'veg:' + isl.id);
       }
