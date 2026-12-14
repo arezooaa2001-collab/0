@@ -86,3 +86,12 @@ Each entry says what went wrong for the player and what changed.
     Redbeard, the ghost ship and the octopus were affected, and the story could not continue. The same happened when
     a save was loaded during the octopus fight. The "boss already spawned" flag is now reset; the boss appears again
     when the player sails back to it.
+
+## Shops
+
+26. **With a full cargo hold, cannon ammunition could not be bought at the market.** Ammo takes no cargo space,
+    but the buy button stayed disabled and the quantity was stuck at 1. Ammo is now limited only by gold.
+27. **Treasure found with a full cargo hold was thrown away for good.** Affected finds were crowns, goblets, statues
+    and the temple altar's ancient map. The treasure banner still listed them, and one-time chests stay opened, so a
+    museum piece could be lost forever and the museum could never be completed. Museum-grade finds are now always
+    kept, even past the hold's limit. The banner lists only what was actually received.

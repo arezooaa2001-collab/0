@@ -517,8 +517,9 @@ export class Menus {
     if (cur === 'buy') {
       const ids = (M.items && M.items()) || [];
       rows = ids.map((id) => {
-        const it = ITEMS[id]; if (!it) return ''; const p = M.buyPrice(id); const max = Math.max(1, Math.min(free, Math.floor((S.gold || 0) / Math.max(1, p)), 99));
-        const n = clamp(this.qty[id] || 1, 1, max); this.qty[id] = n; const can = (S.gold || 0) >= p * n && free >= 1;
+        const it = ITEMS[id]; if (!it) return ''; const p = M.buyPrice(id); const room = it.kind === 'ammo' ? 99 : free; // ammo takes no cargo space
+        const max = Math.max(1, Math.min(room, Math.floor((S.gold || 0) / Math.max(1, p)), 99));
+        const n = clamp(this.qty[id] || 1, 1, max); this.qty[id] = n; const can = (S.gold || 0) >= p * n && room >= 1;
         return `<div class="mrow r${it.rarity}"><span class="mi">${it.icon}</span><div class="mn"><b>${it.name}</b><small>${KIND[it.kind] || ''}${inv[id] ? ` · داری ×${fa(inv[id])}` : ''}</small></div>
           <div class="mp">${coin(p)}${trend(id)}</div>${this.stepper(id, n, max)}<button class="btn small green buyb" data-act="buy" data-id="${id}" ${can ? '' : 'disabled'}>خرید ${coin(p * n)}</button></div>`;
       }).join('');
@@ -537,7 +538,7 @@ export class Menus {
       on: {
         qty: (b) => {
           const id = b.dataset.id; const real = id.startsWith('s') && !ITEMS[id] ? id.slice(1) : id; const sell = id !== real;
-          const max = sell ? inv[real] : Math.max(1, Math.min(free, Math.floor((S.gold || 0) / Math.max(1, M.buyPrice(real))), 99));
+          const max = sell ? inv[real] : Math.max(1, Math.min(ITEMS[real]?.kind === 'ammo' ? 99 : free, Math.floor((S.gold || 0) / Math.max(1, M.buyPrice(real))), 99));
           this.qty[id] = b.dataset.d === 'max' ? max : clamp((this.qty[id] || 1) + +b.dataset.d, 1, max); this.sfx('click'); this.refresh();
         },
         buy: (b) => { const id = b.dataset.id; const r = A.buy(id, this.qty[id] || 1); if (this.result(r, 'buy', r && r.msg)) this.qty[id] = 1; this.refresh(); },

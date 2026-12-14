@@ -270,7 +270,8 @@ export class Game {
   cargoMax() { const t = this.state.ship; return SHIPS[t].cargo + 10 * (this.state.ships[t].upgrades.hold || 0); }
   addItem(id, n = 1, toast = true) {
     const it = ITEMS[id]; if (!it) return false;
-    if (it.kind !== 'quest' && this.cargoUsed() + n > this.cargoMax()) { this.ui.hud?.toast('انبار کشتی پر است! 📦', 'red'); this.audio.play('error'); return false; }
+    // museum-grade finds (one-time chests, the temple altar) are never thrown away: they may overfill the hold
+    if (it.kind !== 'quest' && !it.museum && this.cargoUsed() + n > this.cargoMax()) { this.ui.hud?.toast('انبار کشتی پر است! 📦', 'red'); this.audio.play('error'); return false; }
     this.state.inv[id] = (this.state.inv[id] || 0) + n; if (toast) this.ui.hud?.toast(`${it.icon} ${it.name} ${n > 1 ? '×' + faN(n) : ''}`, it.rarity >= 3 ? 'gold' : 'green');
     this.sys.quests?.onItem?.(id, n); return true;
   }

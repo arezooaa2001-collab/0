@@ -149,9 +149,9 @@ export class Treasure {
   }
   give(rw, site) {
     const g = this.game;
-    g.addGold(rw.gold); for (const [id, n] of Object.entries(rw.items)) g.addItem(id, n);
+    g.addGold(rw.gold); const got = Object.entries(rw.items).filter(([id, n]) => g.addItem(id, n)); // the banner lists only what fit in the hold
     g.stat('treasures'); g.addXP(site?.legendary ? 600 : site?.kind === 'story' ? 120 : 60);
-    const names = Object.entries(rw.items).map(([id, n]) => `${ITEMS[id]?.icon || ''}${n > 1 ? '×' + fa(n) : ''}`).join(' ');
+    const names = got.map(([id, n]) => `${ITEMS[id]?.icon || ''}${n > 1 ? '×' + fa(n) : ''}`).join(' ');
     g.ui.hud?.banner?.('💰 گنج پیدا شد!', `${fa(rw.gold)} سکه ${names}`);
     site?.onDig?.();
     g.sys.quests?.onEvent?.('dig', site?.id);
