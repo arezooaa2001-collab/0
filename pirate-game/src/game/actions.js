@@ -9,6 +9,7 @@ const SELLS = {
   port: ['fruit', 'spice', 'tea', 'cocoa', 'banana', 'bait', 'meal', 'repairKit', 'chainShot', 'colorShot'],
   port2: ['silk', 'tea', 'spice', 'cocoa', 'bait', 'meal', 'repairKit', 'chainShot', 'colorShot'],
 };
+export { SELLS }; // feature modules add their stock
 const BIAS = { port: { silk: 1.25, fruit: 0.85, banana: 0.8 }, port2: { spice: 1.3, fruit: 1.35, silk: 0.8, tea: 0.85 } };
 
 export class Market {
@@ -60,6 +61,7 @@ export class Actions {
   buy(id, n = 1) {
     const g = this.g; const it = ITEMS[id]; if (!it) return { ok: false, msg: '؟' };
     if (!this.inPort()) return { ok: false, msg: 'فقط در بندر می‌شه خرید کرد' };
+    if (it.gadget) { if ((g.state.inv[id] || 0) > 0) return { ok: false, msg: `${it.icon} این رو داری! یکی کافیه 😉` }; n = 1; }
     const cost = g.market.buyPrice(id) * n; if (g.state.gold < cost) return { ok: false, msg: 'سکه‌ی کافی نداری 🪙' };
     if (it.kind === 'ammo') { g.state.gold -= cost; g.state.ammo[id === 'chainShot' ? 'chain' : 'color'] += n; g.audio.play('buy'); return { ok: true, msg: `${it.icon} ×${fa(n)} خریدی` }; }
     if (g.cargoUsed() + n > g.cargoMax()) return { ok: false, msg: 'انبار کشتی جا ندارد 📦' };

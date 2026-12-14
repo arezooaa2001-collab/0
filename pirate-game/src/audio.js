@@ -1102,6 +1102,58 @@ const SFX = {
   _pop(v, t) {
     v.burst(t, 0.02, 2.0, { type: 'bandpass', f: rnd(1500, 4000), Q: 1 });
   },
+  // --- fun features (dolphin rides, paraglider, spyglass, detector, fireworks, wishes, targets, zipline) ---
+  funWhistle(v, t) { // two-note "wheee-whoo" whistle to call a dolphin
+    v.tone('sine', 1250, t, 0.32, 0.32, { sus: true, a: 0.03, r: 0.05, path: [[0.12, 1900], [0.3, 1850]], vib: [7, 22] });
+    v.tone('sine', 1700, t + 0.38, 0.42, 0.3, { sus: true, a: 0.03, r: 0.1, path: [[0.2, 2300], [0.42, 1500]], vib: [6, 30] });
+    v.burst(t, 0.8, 0.05, { type: 'bandpass', f: 2400, Q: 6, a: 0.05 });
+  },
+  funGlide(v, t) { // canopy pops open: whoosh + flutter
+    v.burst(t, 0.55, 1.2, { kind: 'pink', type: 'bandpass', f: 400, Q: 1, path: [[0.25, 1800], [0.55, 700]], a: 0.04 });
+    for (let i = 0; i < 6; i++) v.burst(t + 0.1 + i * 0.05, 0.03, 0.35, { type: 'bandpass', f: 900, Q: 2 });
+    v.tone('triangle', 330, t + 0.15, 0.35, 0.15, { path: [[0.3, 660]] });
+  },
+  funFold(v, t) { v.burst(t, 0.3, 0.7, { kind: 'pink', type: 'bandpass', f: 1500, Q: 1, path: [[0.3, 400]], a: 0.02 }); v.tone('sine', 520, t, 0.2, 0.12, { path: [[0.2, 260]] }); },
+  funSpy(v, t) { // brass tube sliding open
+    v.burst(t, 0.25, 0.4, { type: 'bandpass', f: 2600, Q: 4, path: [[0.25, 1200]], a: 0.04 });
+    v.tone('triangle', 1400, t + 0.22, 0.06, 0.18); v.tone('sine', 2100, t + 0.24, 0.12, 0.08);
+  },
+  funBeep(v, t) { v.tone('square', 1320, t, 0.06, 0.12, { filter: ['lowpass', 3200, 1], r: 0.02 }); v.tone('sine', 1320, t, 0.08, 0.2); },
+  funRocket(v, t) { // rising whistle
+    v.tone('sine', 700, t, 1.5, 0.16, { sus: true, a: 0.05, r: 0.2, path: [[1.5, 2600]], vib: [11, 25] });
+    v.burst(t, 1.4, 0.35, { kind: 'pink', type: 'bandpass', f: 2200, Q: 1.5, a: 0.05, path: [[1.4, 3500]] });
+  },
+  funBang(v, t) { // round boom with a sparkly tail
+    v.tone('sine', 95, t, 0.7, 0.9, { a: 0.004, path: [[0.5, 38]] });
+    v.burst(t, 1.1, 1.1, { kind: 'brown', type: 'lowpass', f: 600, Q: 0.7, path: [[0.8, 150]] });
+    v.burst(t, 0.06, 0.5, { type: 'highpass', f: 1500 });
+    for (let i = 0; i < 12; i++) v.burst(t + 0.25 + rnd(0, 1.2), 0.015, 0.18, { type: 'bandpass', f: rnd(2500, 6000), Q: 2 });
+  },
+  funCrackle(v, t) {
+    v.tone('sine', 110, t, 0.5, 0.6, { a: 0.004, path: [[0.4, 45]] });
+    v.burst(t, 0.6, 0.6, { kind: 'brown', type: 'lowpass', f: 500 });
+    for (let i = 0; i < 26; i++) v.burst(t + 0.2 + rnd(0, 1.4), 0.012, 0.3, { type: 'bandpass', f: rnd(1800, 5000), Q: 1.5 });
+  },
+  funMeteor(v, t) { v.tone('sine', 2600, t, 0.9, 0.06, { a: 0.2, path: [[0.9, 1600]] }); v.burst(t, 0.9, 0.06, { type: 'highpass', f: 6000, a: 0.3 }); },
+  funWish(v, t) { // twinkly rising chime
+    const ms = [79, 83, 86, 91, 95, 98];
+    ms.forEach((m, i) => { v.tone('sine', mtof(m), t + i * 0.08, 0.6, 0.2); v.tone('triangle', mtof(m + 12), t + i * 0.08 + 0.01, 0.3, 0.05); });
+    v.burst(t, 1.0, 0.12, { type: 'highpass', f: 6500, a: 0.2 });
+  },
+  funPop(v, t) { // balloon pop
+    v.burst(t, 0.06, 2.2, { type: 'bandpass', f: 1800, Q: 0.8 });
+    v.tone('sine', 900, t, 0.08, 0.3, { path: [[0.08, 250]] });
+    v.burst(t + 0.04, 0.3, 0.2, { kind: 'pink', type: 'highpass', f: 2500, a: 0.01 });
+  },
+  funQuack(v, t) { // rubber duck squeak-quack
+    v.formant(t, 0.16, 520, 640, 'a', 'e', 0.5, { a: 0.01, r: 0.04 });
+    v.tone('sawtooth', 620, t, 0.16, 0.12, { path: [[0.08, 720], [0.16, 480]], filter: ['bandpass', 1400, 4] });
+    v.tone('sine', 1400, t + 0.18, 0.12, 0.12, { path: [[0.12, 2000]] });
+  },
+  funZip(v, t) { // trolley whirr on the cable
+    v.burst(t, 1.0, 0.45, { type: 'bandpass', f: 900, Q: 5, a: 0.15, path: [[1.0, 1300]] });
+    v.tone('sawtooth', 160, t, 1.0, 0.06, { sus: true, a: 0.15, r: 0.2, fm: [38, 30], filter: ['lowpass', 900, 2] });
+  },
 };
 
 // ---------------------------------------------------------------------------

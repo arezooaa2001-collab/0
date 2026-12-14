@@ -438,7 +438,7 @@ export class Menus {
       if (it.kind === 'fish' && it.heal) btn = `<button class="btn green" data-act="use" data-id="${sel}">${hasCook ? '🍳 پختن و خوردن' : '🍽️ خوردن'}</button>`;
       else if (it.kind === 'food') btn = `<button class="btn green" data-act="use" data-id="${sel}">🍲 خوردن</button>`;
       else if (sel === 'repairKit') btn = `<button class="btn green" data-act="use" data-id="${sel}">🧰 تعمیر کشتی</button>`;
-      const note = it.kind === 'ammo' ? '💣 در نبرد با دکمه‌ی گلوله انتخابش کن.' : sel === 'bait' ? '🎣 موقع ماهیگیری خودکار استفاده می‌شود.' : it.kind === 'quest' ? '📜 برای داستان لازم است؛ فروختنی نیست.' : it.museum && !(S.museum || {})[sel] ? '🏛️ می‌توانی این را به موزه هدیه بدهی!' : '';
+      const note = it.note ? it.note : it.kind === 'ammo' ? '💣 در نبرد با دکمه‌ی گلوله انتخابش کن.' : sel === 'bait' ? '🎣 موقع ماهیگیری خودکار استفاده می‌شود.' : it.kind === 'quest' ? '📜 برای داستان لازم است؛ فروختنی نیست.' : it.museum && !(S.museum || {})[sel] ? '🏛️ می‌توانی این را به موزه هدیه بدهی!' : '';
       det = `<div class="det r${it.rarity}"><div class="big">${it.icon}</div><div class="det-info"><div class="nm">${it.name}</div>
         <div class="tags"><span class="rar r${it.rarity}">${RARITY[it.rarity]}</span><span>${KIND[it.kind] || ''}</span></div>
         <div class="kv sm">${it.value ? `<span>ارزش ${coin(it.value)}</span>` : ''}${it.heal ? `<span>❤️ +${fa(it.heal)}</span>` : ''}<span>×${fa(inv[sel])}</span></div>

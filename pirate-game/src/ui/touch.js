@@ -20,6 +20,15 @@ export const DEFAULT_LAYOUT = {
   interior_jump: { r: 3, b: 3, s: 1 }, interior_interact: { r: 3.5, b: 18.5, s: 1 }, interior_run: { r: 18, b: 3.5, s: 1 }, interior_dance: { r: 30, b: 4, s: 1 }, interior_cam: { r: 4, b: 31, s: 1 },
 };
 
+// add-on buttons (feature modules): new BTN defs, extra ids per mode (new modes allowed), default layout
+// and optional `when` predicates (a button whose predicate is false starts hidden; the feature toggles it later)
+const WHEN = {};
+export function addButtons(btns = {}, modes = {}, layout = {}, when = {}) {
+  Object.assign(BTN, btns); Object.assign(WHEN, when);
+  for (const m in modes) { const l = MODES[m] || (MODES[m] = []); for (const id of modes[m]) if (!l.includes(id)) l.push(id); }
+  for (const k in layout) if (!DEFAULT_LAYOUT[k]) DEFAULT_LAYOUT[k] = layout[k];
+}
+
 export class TouchUI {
   constructor(root, input, opts = {}) {
     this.root = root; this.input = input; this.vibrate = opts.vibrate; this.layout = { ...DEFAULT_LAYOUT, ...(opts.layout || {}) };
@@ -58,6 +67,7 @@ export class TouchUI {
       const d = BTN[id]; const b = document.createElement('div'); b.className = 'abtn ' + (d.size || ''); b.dataset.id = id;
       b.innerHTML = `<div class="cd"></div><span class="i">${d.i}</span><span class="l">${d.l}</span>`;
       this.btnWrap.appendChild(b); this.els[id] = b; this.placeBtn(id);
+      if (!this.editing && WHEN[`${mode}_${id}`] && !WHEN[`${mode}_${id}`]()) b.classList.add('hidden');
       let pid = null;
       b.addEventListener('pointerdown', (e) => {
         e.preventDefault(); e.stopPropagation();

@@ -228,11 +228,11 @@ export class Game {
   }
   title() { let t = TITLES[0].name; for (const x of TITLES) if (this.state.level >= x.level) t = x.name; return t; }
   addGold(n, toast = true) { const S = this.state; S.gold = Math.max(0, S.gold + Math.round(n)); if (n > 0) S.stats.earned += n; if (toast && n) this.ui.hud?.toast(`${n > 0 ? '+' : ''}${faN(n)} 🪙`, n > 0 ? 'gold' : 'red'); if (n > 0) this.audio.play(n > 50 ? 'coins' : 'coin'); }
-  cargoUsed() { let n = 0; for (const [id, c] of Object.entries(this.state.inv)) { const it = ITEMS[id]; if (!it || it.kind === 'quest') continue; n += c; } return n; }
+  cargoUsed() { let n = 0; for (const [id, c] of Object.entries(this.state.inv)) { const it = ITEMS[id]; if (!it || it.kind === 'quest' || it.gadget) continue; n += c; } return n; }
   cargoMax() { const t = this.state.ship; return SHIPS[t].cargo + 10 * (this.state.ships[t].upgrades.hold || 0); }
   addItem(id, n = 1, toast = true) {
     const it = ITEMS[id]; if (!it) return false;
-    if (it.kind !== 'quest' && this.cargoUsed() + n > this.cargoMax()) { this.ui.hud?.toast('انبار کشتی پر است! 📦', 'red'); this.audio.play('error'); return false; }
+    if (it.kind !== 'quest' && !it.gadget && this.cargoUsed() + n > this.cargoMax()) { this.ui.hud?.toast('انبار کشتی پر است! 📦', 'red'); this.audio.play('error'); return false; }
     this.state.inv[id] = (this.state.inv[id] || 0) + n; if (toast) this.ui.hud?.toast(`${it.icon} ${it.name} ${n > 1 ? '×' + faN(n) : ''}`, it.rarity >= 3 ? 'gold' : 'green');
     this.sys.quests?.onItem?.(id, n); return true;
   }
