@@ -159,6 +159,121 @@ const MODELS = {
   }
 };
 
+// ---------------------------------------------------------------- v7: creatures that live only in the new modes
+let _glowT = null;
+const glowSpr = (p, col, sz, x, y, z) => { if (!_glowT) _glowT = radialTex('rgba(255,255,255,1)', 'rgba(255,255,255,0)');
+  const k = 'spr' + col; if (!MAT[k]) MAT[k] = new THREE.SpriteMaterial({ map: _glowT, color: col, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.8 });
+  const sp = new THREE.Sprite(MAT[k]); sp.scale.setScalar(sz); sp.position.set(x, y, z); p.add(sp); return sp; };
+const bulbMat = col => { const k = 'bulb' + col; return MAT[k] || (MAT[k] = new THREE.MeshBasicMaterial({ color: col })); };
+Object.assign(MODELS, {
+  lantern(c) { // a round fish that floats through the dark with a little lamp on a stalk
+    const b = c.body, cm = mat(c.col, { roughness: 0.3, emissiveIntensity: 0.25 });
+    mesh(b, SPH(0.34, 22, 16), cm, 0, 0, 0, 1, 0.95, 1.1); mesh(b, SPH(0.28), mat(shadeHex(c.col, 0.45)), 0, -0.07, 0.08, 0.95, 0.7, 0.9);
+    const tail = new THREE.Group(); tail.position.set(0, 0, -0.34); b.add(tail); mesh(tail, geo('fTail', () => new THREE.ConeGeometry(0.2, 0.3, 4)), cm, 0, 0, -0.1, 0.25, 1, 1).rotation.x = Math.PI / 2;
+    const fins = [-1, 1].map(s => { const f = mesh(b, geo('fFin', () => new THREE.CircleGeometry(0.14, 12)), mat(shadeHex(c.col, 0.2), { side: THREE.DoubleSide, transparent: true, opacity: 0.8 }), s * 0.33, -0.04, 0.02, 0.6, 1, 1); f.rotation.y = s * 1.2; return [f, s]; });
+    const stalk = mesh(b, geo('fStalk', () => new THREE.TorusGeometry(0.22, 0.018, 6, 12, Math.PI * 0.7)), cm, 0, 0.3, 0.06); stalk.rotation.set(0, Math.PI / 2, 0.3);
+    const bulb = mesh(b, SPH(0.075), bulbMat('#fff2b0'), 0, 0.42, 0.3); const halo = glowSpr(b, '#ffe08a', 0.9, 0, 0.42, 0.3);
+    cuteEyes(b, 0.08, 0.3, 0.08, 0.13); smile(b, -0.08, 0.36, 0.05); blush(b, -0.02, 0.34, 0.22, 0.05);
+    return (dt, t) => { tail.rotation.y = Math.sin(t * 6) * 0.5; fins.forEach(([f, s]) => f.rotation.z = Math.sin(t * 7 + s) * 0.4); const k = 0.8 + Math.sin(t * 3) * 0.2; halo.scale.setScalar(0.9 * k); bulb.position.y = 0.42 + Math.sin(t * 2.4) * 0.02; };
+  },
+  owl(c) { // a sleepy owl that swoops down when it spots you
+    const b = c.body, cm = mat(c.col), face = mat(shadeHex(c.col, 0.55));
+    mesh(b, SPH(0.36, 22, 16), cm, 0, 0, 0, 1, 1.12, 0.92); mesh(b, SPH(0.28), face, 0, -0.06, 0.12, 0.9, 1.0, 0.8);
+    mesh(b, SPH(0.24), face, 0, 0.17, 0.2, 1.15, 0.8, 0.55);
+    cuteEyes(b, 0.2, 0.34, 0.1, 0.12); mesh(b, geo('beak', () => new THREE.ConeGeometry(0.04, 0.1, 6)), mat('#ffb040'), 0, 0.1, 0.38).rotation.x = Math.PI / 2 + 0.4;
+    for (const s of [-1, 1]) mesh(b, geo('tuft', () => new THREE.ConeGeometry(0.07, 0.2, 6)), cm, s * 0.2, 0.42, 0.02).rotation.z = -s * 0.4;
+    const wings = [-1, 1].map(s => { const pv = new THREE.Group(); pv.position.set(s * 0.32, 0.1, -0.02); b.add(pv); mesh(pv, SPH(0.2), mat(shadeHex(c.col, -0.2)), s * 0.12, -0.08, 0, 0.45, 1, 0.9); return [pv, s]; });
+    for (const s of [-1, 1]) mesh(b, SPH(0.06, 10, 8), mat('#ffb040'), s * 0.1, -0.4, 0.06, 1.2, 0.5, 1.4);
+    return (dt, t) => { const fl = c.diving > 0 ? 1.2 : 0.55; wings.forEach(([pv, s]) => pv.rotation.z = s * (0.3 + Math.sin(t * 14) * fl)); b.rotation.x = c.diving > 0 ? 0.5 : Math.sin(t * 2) * 0.06; };
+  },
+  fluff(c) { // a fuzzy little shadow ball on tiny feet
+    const b = c.body, cm = mat(c.col, { roughness: 0.95 });
+    mesh(b, SPH(0.26, 20, 14), cm, 0, 0.3, 0);
+    for (let i = 0; i < 14; i++) { const u = (i * 0.618) % 1, a = i * 2.4, y = u * 2 - 1, r = Math.sqrt(1 - y * y); mesh(b, SPH(0.09, 8, 6), cm, Math.cos(a) * r * 0.25, 0.3 + y * 0.25, Math.sin(a) * r * 0.25 - 0.02); }
+    cuteEyes(b, 0.34, 0.22, 0.08, 0.1); smile(b, 0.25, 0.27, 0.04);
+    const feet = [-1, 1].map(s => mesh(b, SPH(0.06, 8, 6), mat(shadeHex(c.col, -0.35)), s * 0.1, 0.05, 0.04, 1, 0.6, 1.4));
+    return (dt, t) => { const w = c.moveAmt; feet.forEach((f, i) => f.position.y = 0.05 + Math.max(0, Math.sin(t * 16 + i * Math.PI)) * 0.06 * w); b.rotation.z = Math.sin(t * 16) * 0.08 * w; };
+  },
+  mole(c) { // digs through crystal caves with big pink paws; a crystal grows on its back
+    const b = c.body, cm = mat(c.col, { roughness: 0.8 }), pink = mat('#ff9ab8');
+    mesh(b, SPH(0.4, 22, 16), cm, 0, 0.3, 0, 1, 0.72, 1.15); mesh(b, SPH(0.1), pink, 0, 0.32, 0.47);
+    cuteEyes(b, 0.44, 0.36, 0.055, 0.12); smile(b, 0.25, 0.43, 0.05); blush(b, 0.3, 0.4, 0.22, 0.05);
+    const paws = [-1, 1].map(s => mesh(b, SPH(0.13, 12, 8), pink, s * 0.3, 0.16, 0.3, 1, 0.45, 1.1));
+    const cr = mesh(b, geo('crys', () => new THREE.OctahedronGeometry(0.16, 0)), mat('#7ae8ff', { roughness: 0.1, metalness: 0.2, emissiveIntensity: 0.7, transparent: true, opacity: 0.9 }), 0.05, 0.62, -0.1, 0.8, 1.4, 0.8); cr.rotation.z = 0.25;
+    mesh(b, geo('crys', () => new THREE.OctahedronGeometry(0.16, 0)), mat('#b48aff', { roughness: 0.1, emissiveIntensity: 0.7 }), -0.14, 0.55, -0.2, 0.5, 0.9, 0.5).rotation.z = -0.4;
+    return (dt, t) => { const w = Math.max(c.moveAmt, c.dashing > 0 ? 1 : 0); paws.forEach((p, i) => p.rotation.x = Math.sin(t * 14 + i * Math.PI) * 0.7 * w); b.rotation.x = c.windup > 0 ? -0.2 : c.dashing > 0 ? 0.25 : 0; };
+  },
+  bat(c) { // a fluffy bat with big ears and round wings
+    const b = c.body, cm = mat(c.col, { roughness: 0.9 }), wm = mat(shadeHex(c.col, -0.3), { side: THREE.DoubleSide, roughness: 0.7 });
+    mesh(b, SPH(0.25, 18, 14), cm, 0, 0, 0, 1, 1.05, 0.95);
+    for (const s of [-1, 1]) { mesh(b, geo('batEar', () => new THREE.ConeGeometry(0.08, 0.2, 6)), cm, s * 0.13, 0.26, 0).rotation.z = -s * 0.3; mesh(b, geo('fang', () => new THREE.ConeGeometry(0.016, 0.05, 5)), mat('#ffffff'), s * 0.04, -0.07, 0.23).rotation.x = Math.PI; }
+    cuteEyes(b, 0.06, 0.2, 0.075, 0.09); blush(b, -0.02, 0.21, 0.16, 0.04);
+    const wings = [-1, 1].map(s => { const pv = new THREE.Group(); pv.position.set(s * 0.2, 0.04, 0); b.add(pv); const w = mesh(pv, geo('batW', () => new THREE.CircleGeometry(0.3, 14, 0, Math.PI)), wm, s * 0.28, 0, 0, 1, 0.7, 1); w.rotation.set(-Math.PI / 2, 0, s > 0 ? -Math.PI / 2 : Math.PI / 2); return [pv, s]; });
+    return (dt, t) => { wings.forEach(([pv, s]) => pv.rotation.z = s * Math.sin(t * 22) * 0.7); b.position.y = Math.sin(t * 22) * 0.02; };
+  },
+  dragon(c) { // a baby dragon: puffs little fireballs and flaps tiny wings
+    const b = c.body, cm = mat(c.col), belly = mat('#ffe8b0'), horn = mat('#fff4d8');
+    mesh(b, SPH(0.4, 22, 16), cm, 0, 0.38, -0.05, 1, 0.95, 1.1); mesh(b, SPH(0.32), belly, 0, 0.34, 0.1, 0.9, 0.85, 0.8);
+    const head = new THREE.Group(); head.position.set(0, 0.8, 0.18); b.add(head);
+    mesh(head, SPH(0.28), cm, 0, 0, 0); mesh(head, SPH(0.16), cm, 0, -0.06, 0.22, 1.1, 0.8, 1); for (const s of [-1, 1]) { mesh(head, SPH(0.025, 6, 5), mat('#3a2020'), s * 0.06, -0.02, 0.37); mesh(head, geo('horn', () => new THREE.ConeGeometry(0.05, 0.16, 6)), horn, s * 0.14, 0.24, -0.05).rotation.z = -s * 0.3; }
+    cuteEyes(head, 0.07, 0.2, 0.08, 0.12); smile(head, -0.1, 0.33, 0.05); blush(head, -0.04, 0.26, 0.2, 0.05);
+    const wings = [-1, 1].map(s => { const pv = new THREE.Group(); pv.position.set(s * 0.25, 0.6, -0.2); b.add(pv); const w = mesh(pv, geo('dWing', () => new THREE.CircleGeometry(0.28, 3)), mat(shadeHex(c.col, -0.25), { side: THREE.DoubleSide }), s * 0.2, 0.1, 0, 1, 0.8, 1); w.rotation.y = s * 0.5; return [pv, s]; });
+    for (let i = 0; i < 4; i++) mesh(b, geo('spk', () => new THREE.ConeGeometry(0.05, 0.12, 5)), horn, 0, 0.75 - i * 0.1, -0.15 - i * 0.12).rotation.x = -0.5 - i * 0.2;
+    const tail = mesh(b, geo('dTail', () => new THREE.ConeGeometry(0.13, 0.55, 8)), cm, 0, 0.22, -0.55); tail.rotation.x = -Math.PI / 2 - 0.3;
+    const legs = [-1, 1].map(s => mesh(b, SPH(0.12, 10, 8), cm, s * 0.2, 0.08, 0.05, 1, 0.8, 1.2));
+    return (dt, t) => { wings.forEach(([pv, s]) => pv.rotation.z = s * (0.2 + Math.sin(t * 6) * 0.35)); tail.rotation.y = Math.sin(t * 3) * 0.3; head.rotation.x = -c.attackAnim * 0.4;
+      legs.forEach((l, i) => l.position.y = 0.08 + Math.max(0, Math.sin(t * 9 + i * Math.PI)) * 0.06 * c.moveAmt); };
+  },
+  turtle(c) { // an armoured turtle that pulls in its head and charges
+    const b = c.body, skin = mat('#a8d88a'), shell = mat(c.col, { roughness: 0.5 }), sp = mat(shadeHex(c.col, -0.3));
+    mesh(b, geo('shellG', () => new THREE.SphereGeometry(0.55, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2)), shell, 0, 0.22, 0, 1, 0.85, 1.1);
+    for (let i = 0; i < 7; i++) { const a = i / 6 * 6.283, r = i ? 0.3 : 0; mesh(b, geo('scute', () => new THREE.CylinderGeometry(0.13, 0.15, 0.06, 6)), sp, Math.cos(a) * r, i ? 0.55 : 0.68, Math.sin(a) * r * 1.1).rotation.set(Math.sin(a) * 0.5 * (i ? 1 : 0), 0, -Math.cos(a) * 0.5 * (i ? 1 : 0)); }
+    mesh(b, SPH(0.52, 22, 10), mat('#e8d890'), 0, 0.2, 0, 1, 0.25, 1.1);
+    const head = new THREE.Group(); head.position.set(0, 0.32, 0.55); b.add(head); mesh(head, SPH(0.2), skin, 0, 0, 0.06, 1, 0.9, 1.1);
+    cuteEyes(head, 0.06, 0.2, 0.06, 0.09); smile(head, -0.05, 0.25, 0.04); blush(head, -0.02, 0.23, 0.14, 0.04);
+    const legs = [[-0.38, 0.32], [0.38, 0.32], [-0.38, -0.32], [0.38, -0.32]].map(([x, z]) => mesh(b, SPH(0.13, 10, 8), skin, x, 0.08, z, 1, 0.7, 1.2));
+    return (dt, t) => { const hide = c.dashing > 0 || c.windup > 0 ? 1 : 0; head.position.z = damp(head.position.z, hide ? 0.4 : 0.55, 10, dt || 0.016);
+      legs.forEach((l, i) => l.position.y = 0.08 + Math.max(0, Math.sin(t * 7 + i * 1.6)) * 0.05 * c.moveAmt); };
+  },
+  spider(c) { // a fuzzy spider with eight bendy legs; spits sticky threads
+    const b = c.body, cm = mat(c.col, { roughness: 0.95 });
+    mesh(b, SPH(0.24, 18, 14), cm, 0, 0.32, -0.12, 1, 0.9, 1.15); mesh(b, SPH(0.17), cm, 0, 0.3, 0.16);
+    cuteEyes(b, 0.36, 0.29, 0.065, 0.07); for (const s of [-1, 1]) mesh(b, SPH(0.03, 8, 6), mat('#1b1530'), s * 0.13, 0.42, 0.26);
+    mesh(b, geo('fangS', () => new THREE.ConeGeometry(0.02, 0.06, 5)), mat('#ffffff'), 0, 0.22, 0.3).rotation.x = Math.PI;
+    const legs = []; for (const s of [-1, 1]) for (let i = 0; i < 4; i++) { const pv = new THREE.Group(); pv.position.set(s * 0.14, 0.32, 0.12 - i * 0.12); b.add(pv);
+      const up = mesh(pv, geo('legU', () => new THREE.CylinderGeometry(0.025, 0.025, 0.28, 5)), cm, s * 0.12, 0.06, 0); up.rotation.z = -s * 1.1; const lo = mesh(pv, geo('legL', () => new THREE.CylinderGeometry(0.022, 0.014, 0.32, 5)), cm, s * 0.28, -0.12, 0); lo.rotation.z = s * 0.35;
+      pv.rotation.y = -s * (i - 1.5) * 0.35; legs.push(pv); }
+    return (dt, t) => { const w = c.moveAmt; legs.forEach((l, i) => l.rotation.x = Math.sin(t * 18 + i * 1.3) * 0.35 * w); b.position.y = Math.abs(Math.sin(t * 18)) * 0.02 * w; };
+  },
+  snake(c) { // a springy snake that bounces along in coils
+    const b = c.body, cm = mat(c.col), st = mat(shadeHex(c.col, -0.3));
+    const coils = [0, 1, 2].map(i => { const m = mesh(b, geo('coil', () => new THREE.TorusGeometry(0.22, 0.09, 10, 20)), i % 2 ? st : cm, 0, 0.1 + i * 0.15, 0, 1 - i * 0.18); m.rotation.x = Math.PI / 2; return m; });
+    const head = new THREE.Group(); head.position.set(0, 0.6, 0.04); b.add(head); mesh(head, SPH(0.17), cm, 0, 0, 0, 1, 0.85, 1.15);
+    cuteEyes(head, 0.06, 0.13, 0.06, 0.08); smile(head, -0.04, 0.18, 0.035);
+    const tongue = mesh(head, geo('tng', () => new THREE.BoxGeometry(0.02, 0.01, 0.12)), mat('#ff4a6a'), 0, -0.05, 0.2);
+    return (dt, t) => { const s = c.squash; coils.forEach((m, i) => m.position.y = (0.1 + i * 0.15) * (1 - s * 0.45)); head.position.y = 0.6 * (1 - s * 0.4) + (c.air ? 0.05 : 0); head.rotation.y = Math.sin(t * 2.5) * 0.3; tongue.scale.z = 0.5 + Math.max(0, Math.sin(t * 8)) * 0.9; };
+  },
+  penguin(c) { // a penguin that belly-slides into you
+    const b = c.body, cm = mat(c.col), white = mat('#f8f8ff'), orange = mat('#ffa040');
+    mesh(b, SPH(0.36, 22, 16), cm, 0, 0.45, 0, 1, 1.25, 0.95); mesh(b, SPH(0.3), white, 0, 0.42, 0.1, 0.9, 1.15, 0.8);
+    mesh(b, SPH(0.2), white, 0, 0.78, 0.14, 1.1, 0.9, 0.7); cuteEyes(b, 0.82, 0.28, 0.065, 0.1); blush(b, 0.74, 0.3, 0.17, 0.045);
+    mesh(b, geo('pBeak', () => new THREE.ConeGeometry(0.05, 0.12, 6)), orange, 0, 0.73, 0.38).rotation.x = Math.PI / 2;
+    const flips = [-1, 1].map(s => { const f = mesh(b, SPH(0.16, 10, 8), cm, s * 0.36, 0.45, 0, 0.3, 1, 0.7); return [f, s]; });
+    for (const s of [-1, 1]) mesh(b, SPH(0.08, 10, 6), orange, s * 0.13, 0.03, 0.1, 1, 0.35, 1.5);
+    return (dt, t) => { const sl = c.dashing > 0 ? 1 : 0; b.rotation.x = damp(b.rotation.x, sl * 1.25, 8, dt || 0.016); b.position.y = -sl * 0.25; b.rotation.z = sl ? 0 : Math.sin(t * 9) * 0.12 * c.moveAmt;
+      flips.forEach(([f, s]) => f.rotation.z = s * (0.2 + (sl ? 1 : Math.sin(t * 9) * 0.3 * c.moveAmt))); };
+  },
+  bunny(c) { // a snow bunny: long ears, a puff of a tail, big hops
+    const b = c.body, cm = mat(c.col, { roughness: 0.9 }), pink = mat('#ffb0c8');
+    mesh(b, SPH(0.26, 18, 14), cm, 0, 0.26, -0.04, 1, 0.95, 1.1); mesh(b, SPH(0.2), cm, 0, 0.5, 0.14);
+    const ears = [-1, 1].map(s => { const pv = new THREE.Group(); pv.position.set(s * 0.08, 0.66, 0.1); b.add(pv); mesh(pv, SPH(0.07, 10, 8), cm, 0, 0.16, 0, 0.7, 2.4, 0.5); mesh(pv, SPH(0.05, 8, 6), pink, 0, 0.16, 0.025, 0.5, 2.0, 0.3); return [pv, s]; });
+    mesh(b, SPH(0.09, 10, 8), mat('#ffffff', { roughness: 1 }), 0, 0.25, -0.3); mesh(b, SPH(0.03, 8, 6), pink, 0, 0.48, 0.33);
+    cuteEyes(b, 0.55, 0.28, 0.06, 0.09); blush(b, 0.47, 0.3, 0.14, 0.04);
+    for (const s of [-1, 1]) mesh(b, SPH(0.08, 8, 6), cm, s * 0.12, 0.05, 0.12, 1, 0.6, 1.5);
+    return (dt, t) => { const s = c.squash; b.scale.set(1 + s * 0.2, 1 - s * 0.3 + (c.air ? 0.1 : 0), 1); ears.forEach(([pv, k]) => pv.rotation.x = -0.2 + Math.sin(t * 5 + k) * 0.15 + (c.air ? -0.4 : 0)); };
+  }
+});
+
 // ---- v6 creatures
 Object.assign(MODELS, {
   zippy(c) { // a tiny fluffball on quick little feet

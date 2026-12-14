@@ -240,6 +240,23 @@ body.touch #misHud{display:none}
 #achPop{position:fixed;left:50%;top:max(14px,env(safe-area-inset-top));transform:translate(-50%,-140%);z-index:40;display:flex;gap:12px;align-items:center;padding:10px 18px;border-radius:16px;background:rgba(32,20,8,.92);border:1.5px solid #ffd36b;box-shadow:0 10px 40px rgba(255,180,60,.35);transition:transform .45s cubic-bezier(.2,1.4,.4,1);pointer-events:none;max-width:calc(100% - 24px)}
 #achPop.show{transform:translate(-50%,0)}
 #achPop small{display:block;font-size:12px;color:var(--dim)}#achPop b{display:block;font-size:17px;color:#ffd9a0;line-height:1.2}#achPop span{font-size:13px;color:#ffd36b;font-weight:700}
+#modesView .card{width:min(860px,100%)}
+.mvgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin:12px 0}
+.mv{display:flex;flex-direction:column;align-items:center;gap:3px;padding:10px 8px;border-radius:16px;border:0;cursor:pointer;color:inherit;font:inherit;background:linear-gradient(180deg,rgba(255,255,255,.07),rgba(255,255,255,.02));box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--c) 45%,transparent)}
+.mv.on{box-shadow:inset 0 0 0 2.5px var(--c),0 0 18px color-mix(in srgb,var(--c) 40%,transparent);background:linear-gradient(180deg,color-mix(in srgb,var(--c) 22%,transparent),rgba(255,255,255,.02))}
+.mv .pics{display:flex;justify-content:center;margin-bottom:2px}.mv .pics img{width:46px;height:46px;margin:0 -6px;filter:drop-shadow(0 3px 4px rgba(0,0,0,.5))}
+.mv b{color:var(--c);font-size:15.5px}.mv small{color:var(--dim);font-size:12px}
+.mvpanel{border-radius:16px;padding:12px 14px;margin:4px 0 14px;background:rgba(255,255,255,.04);box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--c) 40%,transparent)}
+.mvpanel h3{margin:2px 0 4px;color:var(--c)}.mvpanel h4{margin:10px 0 6px;font-size:14px;color:var(--dim)}
+.mvforms{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}.mvforms h4{width:100%;margin:4px 0 0}
+.fm{flex:1 1 140px;max-width:170px;display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px;border-radius:14px;border:0;cursor:pointer;color:inherit;font:inherit;background:rgba(255,255,255,.05);box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.1)}
+.fm.on{box-shadow:inset 0 0 0 2.5px var(--c);background:color-mix(in srgb,var(--c) 18%,transparent)}.fm img{width:74px;height:74px}.fm b{color:#ffe2a8;font-size:14px}.fm small{color:#ffcf8a;font-size:11.5px}.fm em{font-style:normal;color:var(--dim);font-size:11px;line-height:1.45}
+.mvtypes{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;width:100%}.mvtypes span{display:flex;flex-direction:column;align-items:center;width:96px}.mvtypes img{width:72px;height:72px}.mvtypes b{font-size:12.5px;color:#ffe2a8}
+.mvstages{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin-bottom:12px}
+.mvstages button{min-width:46px;padding:6px 4px 4px;border-radius:12px;border:0;cursor:pointer;font:800 15px Vazirmatn,sans-serif;color:#fff4e0;background:rgba(255,255,255,.08);display:flex;flex-direction:column;align-items:center}
+.mvstages button i{font-style:normal;font-size:9px;color:#ffd34a;min-height:11px;line-height:11px}.mvstages button.on{background:var(--c);color:#1a1008}.mvstages button.on i{color:#5a3a00}.mvstages button:disabled{opacity:.45;cursor:default}
+.mdstars{display:flex;justify-content:center;gap:6px;margin:-4px 0 6px;font-size:38px;line-height:1}.mdstars b{color:rgba(255,255,255,.18)}.mdstars b.on{color:#ffd34a;text-shadow:0 0 14px rgba(255,211,74,.6)}
+.mdstats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:8px 0 16px}.mdstats div{display:flex;flex-direction:column;padding:8px 4px;border-radius:12px;background:rgba(255,236,200,.06)}.mdstats b{font-size:18px;color:#ffe2a8}.mdstats span{font-size:12px;color:var(--dim)}
 #beastView .card{width:min(820px,100%)}
 .beastgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(132px,1fr));gap:10px;margin:12px 0 16px}
 .bst{display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 6px 10px;border-radius:16px;background:linear-gradient(180deg,rgba(255,236,200,.09),rgba(255,236,200,.02));box-shadow:inset 0 0 0 1.5px rgba(216,168,72,.35)}
@@ -406,7 +423,7 @@ table.lb tr.me td{background:rgba(255,190,90,.16)}
     <div id="lvTheme"></div>
     <div class="bar" aria-label="جان"><i id="hpBar"></i></div>
     <div class="stats"><span>جان <b id="hpTxt">۱۰۰</b></span><span><span id="wName">خشاب</span> <b id="ammo">—</b></span></div>
-    <div class="stats"><span>موجودات <b id="left">۰</b></span><span class="cn"><i class="coin"></i><b id="coinTxt">۰</b></span></div>
+    <div class="stats"><span><span id="leftL">موجودات</span> <b id="left">۰</b></span><span class="cn"><i class="coin"></i><b id="coinTxt">۰</b></span></div>
     <div class="sbar" id="supWrap" aria-label="قدرت ویژه"><i id="supBar"></i><span id="supLbl"></span></div>
     <div id="buffs"></div>
     <div id="team" class="hidden"></div>
@@ -452,6 +469,7 @@ table.lb tr.me td{background:rgba(255,190,90,.16)}
       <button class="btn" id="playBtn">شروع بازی</button>
       <button class="btn teal two" id="storyBtn">حالت داستانی</button>
       <div class="row2"><button class="btn teal two" id="arenaBtn">میدان بقا</button><button class="btn teal two" id="timedBtn">زمان‌دار</button></div>
+      <div class="row2"><button class="btn teal two" id="revBtn">حالت برعکس<small>تو موجودی، آدم‌ها شکارچی</small></button><button class="btn teal two" id="modesBtn">حالت‌های تازه<small>۵ حالت با موجودات تازه</small></button></div>
       <div class="row2"><button class="btn alt" id="lvBtn">انتخاب مرحله</button><button class="btn alt" id="shopBtn">کارگاه</button></div>
       <div class="row3"><button class="btn alt" id="achBtn">دستاوردها</button><button class="btn alt" id="wheelBtn">گردونهٔ شانس</button><button class="btn alt" id="lbBtn">جدول رکوردها</button></div>
       <div class="settings">
@@ -544,6 +562,33 @@ table.lb tr.me td{background:rgba(255,190,90,.16)}
   <div class="camBar" id="cctvBar"><button id="camPrev"><span class="lg">دوربین </span>قبلی</button><button id="camGrid" aria-pressed="true">همه<span class="lg">ٔ دوربین‌ها</span></button><button id="camNext"><span class="lg">دوربین </span>بعدی</button></div>
   <div class="camBar hidden" id="freeBar"><button id="fMove" aria-pressed="true">کشیدن: جابه‌جایی</button><button id="fLook" aria-pressed="false">کشیدن: چرخش</button><button id="fHome">برگشت</button><span class="sep"></span><button data-h="up">بالا</button><button data-h="down">پایین</button><button data-h="fwd">جلو</button><button data-h="back">عقب</button></div>
 </div>
+<div id="modesView" class="overlay hidden">
+  <div class="card">
+    <h2>حالت‌های تازه</h2>
+    <p class="sub">شش حالت تازه، هر کدام با موجودات و قانون‌های مخصوص خودش.</p>
+    <div id="mvGrid" class="mvgrid"></div>
+    <div id="mvPanel" class="mvpanel hidden">
+      <h3 id="mvName"></h3>
+      <p class="sub" id="mvDesc"></p>
+      <div id="mvForms" class="mvforms"></div>
+      <h4>مرحله</h4>
+      <div id="mvStages" class="mvstages"></div>
+      <button class="btn" id="mvGo">شروع</button>
+    </div>
+    <button class="btn alt" id="mvBack">بازگشت</button>
+  </div>
+</div>
+
+<div id="mdone" class="overlay hidden">
+  <div class="card">
+    <h2 id="mdT"></h2>
+    <div id="mdStars" class="mdstars"></div>
+    <p class="sub" id="mdS"></p>
+    <div id="mdStats" class="mdstats"></div>
+    <div class="col"><button class="btn" id="mdNext">مرحلهٔ بعد</button><div class="row2"><button class="btn alt" id="mdAgain">دوباره</button><button class="btn alt" id="mdModes">حالت‌ها</button></div><button class="btn alt" id="mdMenu">منوی اصلی</button></div>
+  </div>
+</div>
+
 <div id="beastView" class="overlay hidden">
   <div class="card">
     <h2>موجودات این مرحله</h2>
@@ -1149,7 +1194,19 @@ const CREATURES = {
   splitter: { name: 'ژلهٔ دوقلو',     unlock: 7,  hp: 34,  speed: 3.0, dmg: 7,  r: .52, h: .9,  move: 'hop',   score: 12, split: true, cols: ['#7fe0d0', '#ff9ad5', '#b39cff', '#ffc46b'] },
   birdie:   { name: 'پرندهٔ پفکی',    unlock: 9,  hp: 20,  speed: 4.6, dmg: 7,  r: .4,  h: .58, move: 'fly', fly: 2.7, dive: true, score: 13, cols: ['#ffd36b', '#9fd8ff', '#ffa3c8', '#b6f08a'] },
   chub:     { name: 'خرس تپل',       unlock: 12, hp: 150, speed: 1.55, dmg: 18, r: .8, h: 1.4, move: 'walk',  score: 26, heavy: true, stomp: true, cols: ['#c89a6a', '#f2efe8', '#e8b0c0', '#a8c8e8'] },
-  ghosty:   { name: 'آفتاب‌پرست نامرئی', unlock: 18, hp: 36, speed: 3.6, dmg: 9, r: .45, h: .62, move: 'walk', score: 18, invis: true, cols: ['#8ae07a', '#7ad0e0', '#e0a07a', '#c79aff'] }
+  ghosty:   { name: 'آفتاب‌پرست نامرئی', unlock: 18, hp: 36, speed: 3.6, dmg: 9, r: .45, h: .62, move: 'walk', score: 18, invis: true, cols: ['#8ae07a', '#7ad0e0', '#e0a07a', '#c79aff'] },
+  // v7: creatures that only live in the new modes (unlock 9999 keeps them out of the normal levels)
+  lantern:  { name: 'فانوس‌ماهی',      unlock: 9999, hp: 26, speed: 2.6, dmg: 7,  r: .45, h: .7,  move: 'fly', fly: 1.7, score: 14, glow: true, ranged: { cd: 2.4, dmg: 7, speed: 9, col: '#ffe28a', size: .15 }, cols: ['#5ab0ff', '#ff8ac0', '#8affd0', '#c08aff'] },
+  owl:      { name: 'جغد خواب‌آلود',    unlock: 9999, hp: 30, speed: 4.2, dmg: 8,  r: .45, h: .7,  move: 'fly', fly: 2.4, dive: true, score: 14, cols: ['#a8865a', '#c8b090', '#8a7a9a'] },
+  fluff:    { name: 'پشمک سایه‌ای',     unlock: 9999, hp: 14, speed: 6.4, dmg: 5,  r: .32, h: .5,  move: 'walk', tiny: true, score: 9, cols: ['#6a5a8a', '#4a5a7a', '#8a6a9a'] },
+  mole:     { name: 'موش‌کور کریستالی', unlock: 9999, hp: 36, speed: 3.4, dmg: 10, r: .5,  h: .6,  move: 'charge', score: 15, cols: ['#8a6a5a', '#a07a6a', '#6a5a5a'] },
+  bat:      { name: 'خفاش پشمالو',      unlock: 9999, hp: 20, speed: 4.8, dmg: 7,  r: .4,  h: .5,  move: 'fly', fly: 2.6, dive: true, score: 13, cols: ['#6a4a8a', '#4a4a6a', '#8a5a7a'] },
+  dragon:   { name: 'اژدهای کوچولو',    unlock: 9999, hp: 60, speed: 2.4, dmg: 10, r: .55, h: 1.1, move: 'walk', score: 20, ranged: { cd: 2.2, dmg: 9, speed: 11, col: '#ff9a3a', size: .18 }, cols: ['#6ad07a', '#ff7a6a', '#7aa8ff', '#c08aff'] },
+  turtle:   { name: 'لاک‌پشت زره‌پوش',  unlock: 9999, hp: 90, speed: 2.0, dmg: 14, r: .65, h: .8,  move: 'charge', heavy: true, score: 22, cols: ['#5aa86a', '#8ab05a', '#4a9a8a'] },
+  spider:   { name: 'عنکبوت پشمالو',    unlock: 9999, hp: 18, speed: 5.2, dmg: 6,  r: .38, h: .5,  move: 'walk', tiny: true, score: 12, ranged: { cd: 3, dmg: 5, speed: 9, col: '#f4f4ff', size: .12 }, cols: ['#4a3a5a', '#6a4a3a', '#3a4a6a'] },
+  snake:    { name: 'مار فنری',         unlock: 9999, hp: 28, speed: 3.8, dmg: 8,  r: .42, h: .7,  move: 'hop', score: 12, cols: ['#ffcf4a', '#7ae07a', '#ff8ad0'] },
+  penguin:  { name: 'پنگوئن سرسره‌ای',  unlock: 9999, hp: 34, speed: 3.2, dmg: 9,  r: .45, h: .9,  move: 'charge', score: 14, cols: ['#2a3040', '#30304a'] },
+  bunny:    { name: 'خرگوش برفی',       unlock: 9999, hp: 16, speed: 5.8, dmg: 5,  r: .35, h: .7,  move: 'hop', tiny: true, score: 10, cols: ['#ffffff', '#f4e8ff', '#ffe8f0'] },
 };
 const CREATURE_ORDER = Object.keys(CREATURES);
 
@@ -2343,6 +2400,121 @@ const MODELS = {
     return (dt, t) => { const w = c.moveAmt; torso.position.y = 0.95 + Math.abs(Math.sin(t * 4)) * 0.06 * w; torso.rotation.z = Math.sin(t * 4) * 0.05 * w; arms.forEach((a, i) => a.rotation.x = Math.sin(t * 4 + i * Math.PI) * 0.5 * w - (c.attackAnim > 0 ? 1.5 * c.attackAnim : 0)); legs.forEach((l, i) => l.position.z = Math.sin(t * 4 + i * Math.PI) * 0.18 * w); head.rotation.y = Math.sin(t * 0.8) * 0.25; };
   }
 };
+
+// ---------------------------------------------------------------- v7: creatures that live only in the new modes
+let _glowT = null;
+const glowSpr = (p, col, sz, x, y, z) => { if (!_glowT) _glowT = radialTex('rgba(255,255,255,1)', 'rgba(255,255,255,0)');
+  const k = 'spr' + col; if (!MAT[k]) MAT[k] = new THREE.SpriteMaterial({ map: _glowT, color: col, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0.8 });
+  const sp = new THREE.Sprite(MAT[k]); sp.scale.setScalar(sz); sp.position.set(x, y, z); p.add(sp); return sp; };
+const bulbMat = col => { const k = 'bulb' + col; return MAT[k] || (MAT[k] = new THREE.MeshBasicMaterial({ color: col })); };
+Object.assign(MODELS, {
+  lantern(c) { // a round fish that floats through the dark with a little lamp on a stalk
+    const b = c.body, cm = mat(c.col, { roughness: 0.3, emissiveIntensity: 0.25 });
+    mesh(b, SPH(0.34, 22, 16), cm, 0, 0, 0, 1, 0.95, 1.1); mesh(b, SPH(0.28), mat(shadeHex(c.col, 0.45)), 0, -0.07, 0.08, 0.95, 0.7, 0.9);
+    const tail = new THREE.Group(); tail.position.set(0, 0, -0.34); b.add(tail); mesh(tail, geo('fTail', () => new THREE.ConeGeometry(0.2, 0.3, 4)), cm, 0, 0, -0.1, 0.25, 1, 1).rotation.x = Math.PI / 2;
+    const fins = [-1, 1].map(s => { const f = mesh(b, geo('fFin', () => new THREE.CircleGeometry(0.14, 12)), mat(shadeHex(c.col, 0.2), { side: THREE.DoubleSide, transparent: true, opacity: 0.8 }), s * 0.33, -0.04, 0.02, 0.6, 1, 1); f.rotation.y = s * 1.2; return [f, s]; });
+    const stalk = mesh(b, geo('fStalk', () => new THREE.TorusGeometry(0.22, 0.018, 6, 12, Math.PI * 0.7)), cm, 0, 0.3, 0.06); stalk.rotation.set(0, Math.PI / 2, 0.3);
+    const bulb = mesh(b, SPH(0.075), bulbMat('#fff2b0'), 0, 0.42, 0.3); const halo = glowSpr(b, '#ffe08a', 0.9, 0, 0.42, 0.3);
+    cuteEyes(b, 0.08, 0.3, 0.08, 0.13); smile(b, -0.08, 0.36, 0.05); blush(b, -0.02, 0.34, 0.22, 0.05);
+    return (dt, t) => { tail.rotation.y = Math.sin(t * 6) * 0.5; fins.forEach(([f, s]) => f.rotation.z = Math.sin(t * 7 + s) * 0.4); const k = 0.8 + Math.sin(t * 3) * 0.2; halo.scale.setScalar(0.9 * k); bulb.position.y = 0.42 + Math.sin(t * 2.4) * 0.02; };
+  },
+  owl(c) { // a sleepy owl that swoops down when it spots you
+    const b = c.body, cm = mat(c.col), face = mat(shadeHex(c.col, 0.55));
+    mesh(b, SPH(0.36, 22, 16), cm, 0, 0, 0, 1, 1.12, 0.92); mesh(b, SPH(0.28), face, 0, -0.06, 0.12, 0.9, 1.0, 0.8);
+    mesh(b, SPH(0.24), face, 0, 0.17, 0.2, 1.15, 0.8, 0.55);
+    cuteEyes(b, 0.2, 0.34, 0.1, 0.12); mesh(b, geo('beak', () => new THREE.ConeGeometry(0.04, 0.1, 6)), mat('#ffb040'), 0, 0.1, 0.38).rotation.x = Math.PI / 2 + 0.4;
+    for (const s of [-1, 1]) mesh(b, geo('tuft', () => new THREE.ConeGeometry(0.07, 0.2, 6)), cm, s * 0.2, 0.42, 0.02).rotation.z = -s * 0.4;
+    const wings = [-1, 1].map(s => { const pv = new THREE.Group(); pv.position.set(s * 0.32, 0.1, -0.02); b.add(pv); mesh(pv, SPH(0.2), mat(shadeHex(c.col, -0.2)), s * 0.12, -0.08, 0, 0.45, 1, 0.9); return [pv, s]; });
+    for (const s of [-1, 1]) mesh(b, SPH(0.06, 10, 8), mat('#ffb040'), s * 0.1, -0.4, 0.06, 1.2, 0.5, 1.4);
+    return (dt, t) => { const fl = c.diving > 0 ? 1.2 : 0.55; wings.forEach(([pv, s]) => pv.rotation.z = s * (0.3 + Math.sin(t * 14) * fl)); b.rotation.x = c.diving > 0 ? 0.5 : Math.sin(t * 2) * 0.06; };
+  },
+  fluff(c) { // a fuzzy little shadow ball on tiny feet
+    const b = c.body, cm = mat(c.col, { roughness: 0.95 });
+    mesh(b, SPH(0.26, 20, 14), cm, 0, 0.3, 0);
+    for (let i = 0; i < 14; i++) { const u = (i * 0.618) % 1, a = i * 2.4, y = u * 2 - 1, r = Math.sqrt(1 - y * y); mesh(b, SPH(0.09, 8, 6), cm, Math.cos(a) * r * 0.25, 0.3 + y * 0.25, Math.sin(a) * r * 0.25 - 0.02); }
+    cuteEyes(b, 0.34, 0.22, 0.08, 0.1); smile(b, 0.25, 0.27, 0.04);
+    const feet = [-1, 1].map(s => mesh(b, SPH(0.06, 8, 6), mat(shadeHex(c.col, -0.35)), s * 0.1, 0.05, 0.04, 1, 0.6, 1.4));
+    return (dt, t) => { const w = c.moveAmt; feet.forEach((f, i) => f.position.y = 0.05 + Math.max(0, Math.sin(t * 16 + i * Math.PI)) * 0.06 * w); b.rotation.z = Math.sin(t * 16) * 0.08 * w; };
+  },
+  mole(c) { // digs through crystal caves with big pink paws; a crystal grows on its back
+    const b = c.body, cm = mat(c.col, { roughness: 0.8 }), pink = mat('#ff9ab8');
+    mesh(b, SPH(0.4, 22, 16), cm, 0, 0.3, 0, 1, 0.72, 1.15); mesh(b, SPH(0.1), pink, 0, 0.32, 0.47);
+    cuteEyes(b, 0.44, 0.36, 0.055, 0.12); smile(b, 0.25, 0.43, 0.05); blush(b, 0.3, 0.4, 0.22, 0.05);
+    const paws = [-1, 1].map(s => mesh(b, SPH(0.13, 12, 8), pink, s * 0.3, 0.16, 0.3, 1, 0.45, 1.1));
+    const cr = mesh(b, geo('crys', () => new THREE.OctahedronGeometry(0.16, 0)), mat('#7ae8ff', { roughness: 0.1, metalness: 0.2, emissiveIntensity: 0.7, transparent: true, opacity: 0.9 }), 0.05, 0.62, -0.1, 0.8, 1.4, 0.8); cr.rotation.z = 0.25;
+    mesh(b, geo('crys', () => new THREE.OctahedronGeometry(0.16, 0)), mat('#b48aff', { roughness: 0.1, emissiveIntensity: 0.7 }), -0.14, 0.55, -0.2, 0.5, 0.9, 0.5).rotation.z = -0.4;
+    return (dt, t) => { const w = Math.max(c.moveAmt, c.dashing > 0 ? 1 : 0); paws.forEach((p, i) => p.rotation.x = Math.sin(t * 14 + i * Math.PI) * 0.7 * w); b.rotation.x = c.windup > 0 ? -0.2 : c.dashing > 0 ? 0.25 : 0; };
+  },
+  bat(c) { // a fluffy bat with big ears and round wings
+    const b = c.body, cm = mat(c.col, { roughness: 0.9 }), wm = mat(shadeHex(c.col, -0.3), { side: THREE.DoubleSide, roughness: 0.7 });
+    mesh(b, SPH(0.25, 18, 14), cm, 0, 0, 0, 1, 1.05, 0.95);
+    for (const s of [-1, 1]) { mesh(b, geo('batEar', () => new THREE.ConeGeometry(0.08, 0.2, 6)), cm, s * 0.13, 0.26, 0).rotation.z = -s * 0.3; mesh(b, geo('fang', () => new THREE.ConeGeometry(0.016, 0.05, 5)), mat('#ffffff'), s * 0.04, -0.07, 0.23).rotation.x = Math.PI; }
+    cuteEyes(b, 0.06, 0.2, 0.075, 0.09); blush(b, -0.02, 0.21, 0.16, 0.04);
+    const wings = [-1, 1].map(s => { const pv = new THREE.Group(); pv.position.set(s * 0.2, 0.04, 0); b.add(pv); const w = mesh(pv, geo('batW', () => new THREE.CircleGeometry(0.3, 14, 0, Math.PI)), wm, s * 0.28, 0, 0, 1, 0.7, 1); w.rotation.set(-Math.PI / 2, 0, s > 0 ? -Math.PI / 2 : Math.PI / 2); return [pv, s]; });
+    return (dt, t) => { wings.forEach(([pv, s]) => pv.rotation.z = s * Math.sin(t * 22) * 0.7); b.position.y = Math.sin(t * 22) * 0.02; };
+  },
+  dragon(c) { // a baby dragon: puffs little fireballs and flaps tiny wings
+    const b = c.body, cm = mat(c.col), belly = mat('#ffe8b0'), horn = mat('#fff4d8');
+    mesh(b, SPH(0.4, 22, 16), cm, 0, 0.38, -0.05, 1, 0.95, 1.1); mesh(b, SPH(0.32), belly, 0, 0.34, 0.1, 0.9, 0.85, 0.8);
+    const head = new THREE.Group(); head.position.set(0, 0.8, 0.18); b.add(head);
+    mesh(head, SPH(0.28), cm, 0, 0, 0); mesh(head, SPH(0.16), cm, 0, -0.06, 0.22, 1.1, 0.8, 1); for (const s of [-1, 1]) { mesh(head, SPH(0.025, 6, 5), mat('#3a2020'), s * 0.06, -0.02, 0.37); mesh(head, geo('horn', () => new THREE.ConeGeometry(0.05, 0.16, 6)), horn, s * 0.14, 0.24, -0.05).rotation.z = -s * 0.3; }
+    cuteEyes(head, 0.07, 0.2, 0.08, 0.12); smile(head, -0.1, 0.33, 0.05); blush(head, -0.04, 0.26, 0.2, 0.05);
+    const wings = [-1, 1].map(s => { const pv = new THREE.Group(); pv.position.set(s * 0.25, 0.6, -0.2); b.add(pv); const w = mesh(pv, geo('dWing', () => new THREE.CircleGeometry(0.28, 3)), mat(shadeHex(c.col, -0.25), { side: THREE.DoubleSide }), s * 0.2, 0.1, 0, 1, 0.8, 1); w.rotation.y = s * 0.5; return [pv, s]; });
+    for (let i = 0; i < 4; i++) mesh(b, geo('spk', () => new THREE.ConeGeometry(0.05, 0.12, 5)), horn, 0, 0.75 - i * 0.1, -0.15 - i * 0.12).rotation.x = -0.5 - i * 0.2;
+    const tail = mesh(b, geo('dTail', () => new THREE.ConeGeometry(0.13, 0.55, 8)), cm, 0, 0.22, -0.55); tail.rotation.x = -Math.PI / 2 - 0.3;
+    const legs = [-1, 1].map(s => mesh(b, SPH(0.12, 10, 8), cm, s * 0.2, 0.08, 0.05, 1, 0.8, 1.2));
+    return (dt, t) => { wings.forEach(([pv, s]) => pv.rotation.z = s * (0.2 + Math.sin(t * 6) * 0.35)); tail.rotation.y = Math.sin(t * 3) * 0.3; head.rotation.x = -c.attackAnim * 0.4;
+      legs.forEach((l, i) => l.position.y = 0.08 + Math.max(0, Math.sin(t * 9 + i * Math.PI)) * 0.06 * c.moveAmt); };
+  },
+  turtle(c) { // an armoured turtle that pulls in its head and charges
+    const b = c.body, skin = mat('#a8d88a'), shell = mat(c.col, { roughness: 0.5 }), sp = mat(shadeHex(c.col, -0.3));
+    mesh(b, geo('shellG', () => new THREE.SphereGeometry(0.55, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2)), shell, 0, 0.22, 0, 1, 0.85, 1.1);
+    for (let i = 0; i < 7; i++) { const a = i / 6 * 6.283, r = i ? 0.3 : 0; mesh(b, geo('scute', () => new THREE.CylinderGeometry(0.13, 0.15, 0.06, 6)), sp, Math.cos(a) * r, i ? 0.55 : 0.68, Math.sin(a) * r * 1.1).rotation.set(Math.sin(a) * 0.5 * (i ? 1 : 0), 0, -Math.cos(a) * 0.5 * (i ? 1 : 0)); }
+    mesh(b, SPH(0.52, 22, 10), mat('#e8d890'), 0, 0.2, 0, 1, 0.25, 1.1);
+    const head = new THREE.Group(); head.position.set(0, 0.32, 0.55); b.add(head); mesh(head, SPH(0.2), skin, 0, 0, 0.06, 1, 0.9, 1.1);
+    cuteEyes(head, 0.06, 0.2, 0.06, 0.09); smile(head, -0.05, 0.25, 0.04); blush(head, -0.02, 0.23, 0.14, 0.04);
+    const legs = [[-0.38, 0.32], [0.38, 0.32], [-0.38, -0.32], [0.38, -0.32]].map(([x, z]) => mesh(b, SPH(0.13, 10, 8), skin, x, 0.08, z, 1, 0.7, 1.2));
+    return (dt, t) => { const hide = c.dashing > 0 || c.windup > 0 ? 1 : 0; head.position.z = damp(head.position.z, hide ? 0.4 : 0.55, 10, dt || 0.016);
+      legs.forEach((l, i) => l.position.y = 0.08 + Math.max(0, Math.sin(t * 7 + i * 1.6)) * 0.05 * c.moveAmt); };
+  },
+  spider(c) { // a fuzzy spider with eight bendy legs; spits sticky threads
+    const b = c.body, cm = mat(c.col, { roughness: 0.95 });
+    mesh(b, SPH(0.24, 18, 14), cm, 0, 0.32, -0.12, 1, 0.9, 1.15); mesh(b, SPH(0.17), cm, 0, 0.3, 0.16);
+    cuteEyes(b, 0.36, 0.29, 0.065, 0.07); for (const s of [-1, 1]) mesh(b, SPH(0.03, 8, 6), mat('#1b1530'), s * 0.13, 0.42, 0.26);
+    mesh(b, geo('fangS', () => new THREE.ConeGeometry(0.02, 0.06, 5)), mat('#ffffff'), 0, 0.22, 0.3).rotation.x = Math.PI;
+    const legs = []; for (const s of [-1, 1]) for (let i = 0; i < 4; i++) { const pv = new THREE.Group(); pv.position.set(s * 0.14, 0.32, 0.12 - i * 0.12); b.add(pv);
+      const up = mesh(pv, geo('legU', () => new THREE.CylinderGeometry(0.025, 0.025, 0.28, 5)), cm, s * 0.12, 0.06, 0); up.rotation.z = -s * 1.1; const lo = mesh(pv, geo('legL', () => new THREE.CylinderGeometry(0.022, 0.014, 0.32, 5)), cm, s * 0.28, -0.12, 0); lo.rotation.z = s * 0.35;
+      pv.rotation.y = -s * (i - 1.5) * 0.35; legs.push(pv); }
+    return (dt, t) => { const w = c.moveAmt; legs.forEach((l, i) => l.rotation.x = Math.sin(t * 18 + i * 1.3) * 0.35 * w); b.position.y = Math.abs(Math.sin(t * 18)) * 0.02 * w; };
+  },
+  snake(c) { // a springy snake that bounces along in coils
+    const b = c.body, cm = mat(c.col), st = mat(shadeHex(c.col, -0.3));
+    const coils = [0, 1, 2].map(i => { const m = mesh(b, geo('coil', () => new THREE.TorusGeometry(0.22, 0.09, 10, 20)), i % 2 ? st : cm, 0, 0.1 + i * 0.15, 0, 1 - i * 0.18); m.rotation.x = Math.PI / 2; return m; });
+    const head = new THREE.Group(); head.position.set(0, 0.6, 0.04); b.add(head); mesh(head, SPH(0.17), cm, 0, 0, 0, 1, 0.85, 1.15);
+    cuteEyes(head, 0.06, 0.13, 0.06, 0.08); smile(head, -0.04, 0.18, 0.035);
+    const tongue = mesh(head, geo('tng', () => new THREE.BoxGeometry(0.02, 0.01, 0.12)), mat('#ff4a6a'), 0, -0.05, 0.2);
+    return (dt, t) => { const s = c.squash; coils.forEach((m, i) => m.position.y = (0.1 + i * 0.15) * (1 - s * 0.45)); head.position.y = 0.6 * (1 - s * 0.4) + (c.air ? 0.05 : 0); head.rotation.y = Math.sin(t * 2.5) * 0.3; tongue.scale.z = 0.5 + Math.max(0, Math.sin(t * 8)) * 0.9; };
+  },
+  penguin(c) { // a penguin that belly-slides into you
+    const b = c.body, cm = mat(c.col), white = mat('#f8f8ff'), orange = mat('#ffa040');
+    mesh(b, SPH(0.36, 22, 16), cm, 0, 0.45, 0, 1, 1.25, 0.95); mesh(b, SPH(0.3), white, 0, 0.42, 0.1, 0.9, 1.15, 0.8);
+    mesh(b, SPH(0.2), white, 0, 0.78, 0.14, 1.1, 0.9, 0.7); cuteEyes(b, 0.82, 0.28, 0.065, 0.1); blush(b, 0.74, 0.3, 0.17, 0.045);
+    mesh(b, geo('pBeak', () => new THREE.ConeGeometry(0.05, 0.12, 6)), orange, 0, 0.73, 0.38).rotation.x = Math.PI / 2;
+    const flips = [-1, 1].map(s => { const f = mesh(b, SPH(0.16, 10, 8), cm, s * 0.36, 0.45, 0, 0.3, 1, 0.7); return [f, s]; });
+    for (const s of [-1, 1]) mesh(b, SPH(0.08, 10, 6), orange, s * 0.13, 0.03, 0.1, 1, 0.35, 1.5);
+    return (dt, t) => { const sl = c.dashing > 0 ? 1 : 0; b.rotation.x = damp(b.rotation.x, sl * 1.25, 8, dt || 0.016); b.position.y = -sl * 0.25; b.rotation.z = sl ? 0 : Math.sin(t * 9) * 0.12 * c.moveAmt;
+      flips.forEach(([f, s]) => f.rotation.z = s * (0.2 + (sl ? 1 : Math.sin(t * 9) * 0.3 * c.moveAmt))); };
+  },
+  bunny(c) { // a snow bunny: long ears, a puff of a tail, big hops
+    const b = c.body, cm = mat(c.col, { roughness: 0.9 }), pink = mat('#ffb0c8');
+    mesh(b, SPH(0.26, 18, 14), cm, 0, 0.26, -0.04, 1, 0.95, 1.1); mesh(b, SPH(0.2), cm, 0, 0.5, 0.14);
+    const ears = [-1, 1].map(s => { const pv = new THREE.Group(); pv.position.set(s * 0.08, 0.66, 0.1); b.add(pv); mesh(pv, SPH(0.07, 10, 8), cm, 0, 0.16, 0, 0.7, 2.4, 0.5); mesh(pv, SPH(0.05, 8, 6), pink, 0, 0.16, 0.025, 0.5, 2.0, 0.3); return [pv, s]; });
+    mesh(b, SPH(0.09, 10, 8), mat('#ffffff', { roughness: 1 }), 0, 0.25, -0.3); mesh(b, SPH(0.03, 8, 6), pink, 0, 0.48, 0.33);
+    cuteEyes(b, 0.55, 0.28, 0.06, 0.09); blush(b, 0.47, 0.3, 0.14, 0.04);
+    for (const s of [-1, 1]) mesh(b, SPH(0.08, 8, 6), cm, s * 0.12, 0.05, 0.12, 1, 0.6, 1.5);
+    return (dt, t) => { const s = c.squash; b.scale.set(1 + s * 0.2, 1 - s * 0.3 + (c.air ? 0.1 : 0), 1); ears.forEach(([pv, k]) => pv.rotation.x = -0.2 + Math.sin(t * 5 + k) * 0.15 + (c.air ? -0.4 : 0)); };
+  }
+});
 
 // ---- v6 creatures
 Object.assign(MODELS, {
@@ -3981,6 +4153,239 @@ const escapeHTML = t => String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<':
 function faDate() { try { return new Date().toLocaleDateString('fa-IR', { month: 'short', day: 'numeric' }); } catch (e) { return ''; } }
 
 </script>
+<script>// newmodes.js — v7: the reverse mode (you are one of the creatures and cartoon hunters look for you)
+// and five new modes, each with creatures of its own that never show up in the normal levels.
+// Nobody gets hurt for real: a hunter who runs out of energy sits down dizzy, seeing stars.
+'use strict';
+
+const MODES2 = [
+  { id: 'reverse', name: 'حالت برعکس', col: '#ff9a5a', n: 12, types: ['slime', 'chub', 'bee', 'mushroom', 'ghosty'],
+    desc: 'این بار تو یکی از موجوداتی! آدم‌های شکارچی با تفنگ نوری دنبالت می‌گردند. دزدکی نزدیک شو، بپر رویشان و همه را گیج کن.' },
+  { id: 'dark', name: 'شب بی‌ستاره', col: '#8a9aff', n: 6, types: ['lantern', 'owl', 'fluff'],
+    desc: 'همهٔ مشعل‌ها خاموش است و فقط چراغ‌قوه‌ات روشن است. فانوس‌ماهی‌ها، جغدها و پشمک‌های سایه‌ای را در تاریکی پیدا کن.' },
+  { id: 'crystal', name: 'شکار کریستال', col: '#7ae8ff', n: 6, types: ['mole', 'bat'],
+    desc: 'کریستال‌های درخشان در هزارتو پخش شده‌اند. پیش از تمام شدن وقت همه را جمع کن؛ موش‌کورها و خفاش‌ها نگهبانشان هستند.' },
+  { id: 'giants', name: 'نبرد غول‌ها', col: '#ffd34a', n: 5, types: ['dragon', 'turtle', 'penguin', 'spider', 'owl'],
+    desc: 'هر مرحله یک غول تازه: اژدهای کوچولو، لاک‌پشت زره‌پوش و دوستانشان، این بار غول‌پیکر!' },
+  { id: 'rescue', name: 'نجات جوجه‌ها', col: '#ffe066', n: 6, types: ['spider', 'snake'],
+    desc: 'جوجه‌های کوچولو در قفس‌های چوبی گیر افتاده‌اند و عنکبوت‌ها و مارهای فنری نگهبانشان هستند. پیدایشان کن و درِ قفس را باز کن.' },
+  { id: 'escape', name: 'فرار از گلوله‌برفی', col: '#bfe8ff', n: 6, types: ['penguin', 'bunny'],
+    desc: 'یک گلولهٔ برفی غول‌پیکر و خندان دنبالت می‌غلتد! پیش از اینکه بهت برسد خودت را به دروازهٔ آن سر هزارتو برسان.' }
+];
+const MODE_IDS = MODES2.map(m => m.id);
+const modeDef = id => MODES2.find(m => m.id === id);
+const GIANT_ORDER = ['dragon', 'turtle', 'penguin', 'spider', 'owl'];
+const GIANT_NAMES = { dragon: 'اژدهای غول‌پیکر', turtle: 'لاک‌پشت غول‌پیکر', penguin: 'پنگوئن غول‌پیکر', spider: 'عنکبوت غول‌پیکر', owl: 'جغد غول‌پیکر' };
+const GIANT_HELP = { dragon: ['lantern', 'bat'], turtle: ['snake', 'mole'], penguin: ['bunny', 'penguin'], spider: ['spider', 'bat'], owl: ['owl', 'fluff'] };
+
+// the creatures you can be in the reverse mode
+const REV_FORMS = [
+  { id: 'slime', name: 'ژله‌ای', hp: 150, speed: 1.0, bite: 24, reach: 1.9, hop: true, desc: 'متعادل. روی سر شکارچی‌ها بپر تا ضربه‌ات دوبرابر شود.' },
+  { id: 'chub', name: 'خرس تپل', hp: 240, speed: 0.84, bite: 36, reach: 2.2, wide: true, slam: true, desc: 'پرزور و سنگین. غرشش زمین را می‌لرزاند و همه را گیج می‌کند.' },
+  { id: 'bee', name: 'زنبور تپل', hp: 100, speed: 1.22, bite: 17, reach: 2.4, fly: 1.15, desc: 'تند و پرنده. از بالای سر شکارچی‌ها نیش می‌زند.' },
+  { id: 'mushroom', name: 'قارچ کوچولو', hp: 120, speed: 0.95, bite: 15, reach: 1.7, spit: true, desc: 'از دور هاگ‌های گیج‌کننده پرتاب می‌کند.' },
+  { id: 'ghosty', name: 'آفتاب‌پرست نامرئی', hp: 110, speed: 1.08, bite: 22, reach: 1.9, stealth: true, desc: 'تقریباً نامرئی؛ شکارچی‌ها خیلی دیرتر می‌بینندش.' }
+];
+const revForm = id => REV_FORMS.find(f => f.id === id) || REV_FORMS[0];
+
+function mode2Config(id, s) {
+  const d = modeDef(id); s = clamp(s | 0, 1, d.n);
+  const Leq = id === 'reverse' ? 4 + s * 4 : 6 + s * 7, base = levelConfig(Leq);
+  const pick = { dark: ['crystal', 'deep', 'shroom', 'stone', 'mine', 'ruins'], crystal: ['crystal', 'mine', 'lab', 'clock', 'deep', 'cosmic'],
+    giants: ['volcano', 'ruins', 'snowy', 'jungle', 'persian'], rescue: ['jungle', 'bamboo', 'toys', 'blossom', 'circus', 'cloudland'], escape: ['ice', 'snowy', 'ice', 'snowy', 'cloudland', 'ice'] }[id];
+  const tb = pick ? THEMES.find(t => t.id === pick[(s - 1) % pick.length]) || THEMES[0] : THEMES[(s * 5 + 2) % THEMES.length];
+  const theme = makeThemeFrom(tb, s % 3, s * 13 + id.length * 7);
+  const c = Object.assign({}, base, { mode2: id, mstage: s, seed: 770001 + MODE_IDS.indexOf(id) * 10007 + s * 7919, theme, floors: 1, floor: 0, newest: [],
+    boss: false, bossLevel: false, giant: false, bossType: null, horde: 0, strong: false, rest: false, name: d.name + ' • مرحلهٔ ' + fa(s) });
+  if (id === 'reverse') Object.assign(c, { reverse: true, n: clamp(5 + Math.floor(s / 2), 5, 10), count: 0, types: ['slime'], rooms: 2 + (s % 3), loops: 0.18,
+    hunters: Math.min(8, 2 + Math.floor(s * 0.55)), hunterHp: 60 + s * 12, hunterDmg: 4 + s * 0.7, hunterAim: Math.max(0.045, 0.11 - s * 0.005), hearts: 4 + Math.floor(s / 3) });
+  else if (id === 'dark') { c.n = clamp(6 + Math.floor(s / 2), 6, 9); c.count = 7 + s * 2; c.types = s < 2 ? ['lantern', 'fluff'] : s < 4 ? ['lantern', 'owl', 'fluff'] : ['lantern', 'owl', 'fluff', 'firefly'];
+    c.torchEvery = 99; c.dark = true; theme.amb *= 0.22; theme.fogD *= 1.5; c.hearts += 1; }
+  else if (id === 'crystal') { c.n = clamp(6 + Math.floor(s / 2), 6, 9); c.count = 5 + s; c.types = s < 4 ? ['mole', 'bat'] : ['mole', 'bat', 'beetle']; c.crystals = 5 + s; c.timeLimit = 150 + s * 20; c.loops = 0.2; }
+  else if (id === 'giants') { const g = GIANT_ORDER[s - 1]; Object.assign(c, { n: 5, rooms: 3, loops: 0.3, count: 2 + s, types: GIANT_HELP[g], boss: true, bossLevel: true, giant: true, bossType: g, hpMul: c.hpMul * 0.8, hearts: 4 + s, name: d.name + ' • ' + GIANT_NAMES[g] }); }
+  else if (id === 'rescue') { c.n = clamp(6 + Math.floor(s / 2), 6, 9); c.count = 5 + Math.round(s * 1.5); c.types = s < 4 ? ['spider', 'snake'] : ['spider', 'snake', 'crab']; c.cages = 3 + Math.ceil(s / 2); }
+  else if (id === 'escape') { c.n = clamp(6 + s, 7, 12); c.count = 3 + s; c.types = s < 3 ? ['bunny', 'penguin'] : ['bunny', 'penguin', 'snowman']; c.chase = 3.3 + s * 0.22; c.loops = 0.08; }
+  return c;
+}
+// coins for a cleared stage, and stars from how much health was left
+const mode2Reward = (id, s) => 40 + s * 15 + (id === 'giants' ? 40 : id === 'reverse' ? 10 : 0);
+
+// ------------------------------------------------------------------ the hunters of the reverse mode
+let _markTex = null;
+function markTex() { // the "!" and "?" that pop up above a hunter's head
+  if (_markTex) return _markTex;
+  _markTex = ['!', '?'].map((ch, k) => { const a = canv(64), c = a.getContext('2d'); c.fillStyle = k ? '#ffffff' : '#ffd34a'; c.strokeStyle = 'rgba(20,10,6,.85)'; c.lineWidth = 7;
+    c.font = '900 54px Vazirmatn, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.strokeText(ch, 32, 34); c.fillText(ch, 32, 34); const t = new THREE.CanvasTexture(a); t.encoding = THREE.sRGBEncoding; return t; });
+  return _markTex;
+}
+const _hv = new V3(), _hd = new V3();
+const Hunt = {
+  list: [], shots: [], scene: null, cfg: null, rng: Math.random, sGeo: null, sMat: {},
+  spawn(scene, cfg) {
+    this.clear(); this.scene = scene; this.cfg = cfg; this.rng = mulberry32(cfg.seed + 5);
+    const W = World.W, dist = World.spawnDist, tiles = [];
+    for (let j = 0; j < W; j++) for (let i = 0; i < W; i++) { const k = dist[j * W + i]; if (k >= 4 && !World.isWall(i, j)) tiles.push([i, j]); }
+    const chosen = [];
+    for (let k = 0; k < cfg.hunters && tiles.length; k++) { // spread them out: each one as far as possible from the others
+      let best = null, bd = -1; for (let n = 0; n < 40; n++) { const t = tiles[(this.rng() * tiles.length) | 0]; let md = 99; for (const o of chosen) md = Math.min(md, Math.abs(o[0] - t[0]) + Math.abs(o[1] - t[1])); if (md > bd) { bd = md; best = t; } }
+      chosen.push(best);
+      const spec = Object.assign({}, HUNTERS[k % HUNTERS.length], { name: 'شکارچی ' + fa(k + 1), hp: cfg.hunterHp });
+      const m = new Human(scene, spec, 'hunter', 0); m.maxHp = m.hp = cfg.hunterHp; m.redrawTag && (m.shownF = 0, m.redrawTag());
+      m.place(new V3(best[0] * T + (this.rng() - 0.5), 0, best[1] * T + (this.rng() - 0.5)), this.rng() * 6.28);
+      m.idx = k; m.state = 'patrol'; m.seenK = 0; m.stun = 0; m.goal = null; m.goalFlow = null; m.waitT = this.rng() * 2; m.lookT = 0; m.lost = 0; m.last = null; m.searchT = 0; m.strafeT = 1;
+      const mk = new THREE.Sprite(new THREE.SpriteMaterial({ map: markTex()[0], transparent: true, depthWrite: false })); mk.scale.setScalar(0.55); mk.visible = false; mk.renderOrder = 7; scene.add(mk); m.mark = mk;
+      this.list.push(m);
+    }
+  },
+  clear() {
+    for (const m of this.list) { m.dispose(); if (m.mark) { this.scene.remove(m.mark); m.mark.material.dispose(); } }
+    for (const s of this.shots) this.scene && this.scene.remove(s.m);
+    this.list = []; this.shots = [];
+  },
+  standing() { let n = 0; for (const m of this.list) if (m.dizzy <= 0) n++; return n; },
+  // a hunter heads off to look at a spot (a noise, or where a friend saw you)
+  goTo(m, p, search) { m.goal = p.clone(); const [i, j] = World.tileOf(p.x, p.z); m.goalFlow = World.isWall(i, j) ? null : World.bfs(i, j); if (search) { m.state = 'search'; m.searchT = 7 + this.rng() * 3; } },
+  noise(p, R) { for (const m of this.list) if (m.dizzy <= 0 && m.state !== 'hunt' && Math.hypot(m.pos.x - p.x, m.pos.z - p.z) < R) this.goTo(m, p, true); },
+  // the player's creature lands a blow: everyone in reach and in front (arc in radians either side)
+  strike(p, yaw, reach, arc, dmg, env) {
+    const out = [];
+    for (const m of this.list) {
+      if (m.dizzy > 0) continue; const dx = m.pos.x - p.x, dz = m.pos.z - p.z, d = Math.hypot(dx, dz);
+      if (d > reach + 0.35 || Math.abs(angDiff(yaw, Math.atan2(dx, dz))) > arc) continue;
+      const sneak = m.state !== 'hunt' || Math.abs(angDiff(m.h.yaw, Math.atan2(-dx, -dz))) > 2.0;   // from behind, or before it noticed you
+      const k = sneak ? 2 : 1; m.hit(dmg * k, p, env); m.stun = Math.max(m.stun, sneak ? 0.9 : 0.35);
+      if (m.dizzy <= 0) { m.state = 'hunt'; m.seenK = 1; m.last = p.clone(); m.lost = 0; }
+      out.push({ m, sneak });
+    }
+    return out;
+  },
+  roar(p, R, dmg, stun, env) { let n = 0; for (const m of this.list) { if (m.dizzy > 0) continue; const d = Math.hypot(m.pos.x - p.x, m.pos.z - p.z); if (d > R) continue; n++; m.stun = Math.max(m.stun, stun * (1 - d / R * 0.4)); if (dmg) m.hit(dmg, p, env); } return n; },
+  shoot(from, dir, speed, dmg, col, mine, size) {
+    if (!this.sGeo) this.sGeo = new THREE.SphereGeometry(1, 12, 8);
+    const mt = this.sMat[col] || (this.sMat[col] = new THREE.MeshBasicMaterial({ color: col }));
+    const m = new THREE.Mesh(this.sGeo, mt); m.scale.setScalar(size || 0.09); m.position.copy(from); this.scene.add(m);
+    this.shots.push({ m, p: from.clone(), v: dir.clone().multiplyScalar(speed), dmg, col, mine: !!mine, life: 1.8 });
+  },
+  fireAt(m, p, spread, env) {
+    if (m.reloadT > 0 || m.cd > 0) return;
+    if (m.mag <= 0) { m.reloadT = m.w.reload * 1.5; return; }
+    const w = m.w, from = m.gun.localToWorld(m.gun.userData.muzzle.clone()), dir = _hd.set(p.x, p.y, p.z).sub(from).normalize(), n = w.pellets > 1 ? 3 : 1;
+    for (let k = 0; k < n; k++) { const d = dir.clone().add(_hv.set(this.rng() * 2 - 1, (this.rng() * 2 - 1) * 0.4, this.rng() * 2 - 1).multiplyScalar(spread + (n > 1 ? 0.06 : 0))).normalize(); this.shoot(from, d, 17, this.cfg.hunterDmg * (n > 1 ? 0.55 : 1), w.glow); }
+    m.mag--; m.cd = (w.cd < 0.2 ? 0.55 : Math.max(0.7, w.cd * 1.8)) * (0.85 + this.rng() * 0.5); m.h.recoil = w.recoil; if (m.mag <= 0) m.reloadT = w.reload * 1.5;
+    env.shotSound && env.shotSound(from, w);
+  },
+  update(dt, time, env) {
+    const P = env.player, rng = this.rng;
+    for (const m of this.list) {
+      const h = m.h, pos = h.pos; m.cd -= dt; m.hurtT -= dt; if (m.reloadT > 0) { m.reloadT -= dt; if (m.reloadT <= 0) m.mag = m.magMax; }
+      if (m.dizzy > 0) { if (Math.random() < dt * 9) { const a = time * 5 + Math.random() * 6; env.sparkles.emit(pos.x + Math.cos(a) * 0.32, 1.45, pos.z + Math.sin(a) * 0.32, -Math.sin(a) * 0.6, 0.1, Math.cos(a) * 0.6, '#ffe68a', 0.15, 0.5, 0); }
+        m.mark.visible = false; m.pose(dt, time); continue; }
+      if (m.stun > 0) { m.stun -= dt; h.vel.set(0, 0, 0); h.aiming = damp(h.aiming, 0, 8, dt); m.pose(dt, time); h.root.rotation.z = Math.sin(time * 14) * 0.07;
+        if (Math.random() < dt * 6) env.sparkles.emit(pos.x, 2.0, pos.z, (Math.random() - 0.5), 0.6, (Math.random() - 0.5), '#bfe8ff', 0.12, 0.4, 0); this.markPos(m, time); continue; }
+      // can it see you? a cone in front, a short "hear you" circle all around; sneaky forms and camouflage shrink both
+      const dx = P.x - pos.x, dz = P.z - pos.z, d = Math.hypot(dx, dz), ang = Math.abs(angDiff(h.yaw, Math.atan2(dx, dz))), vis = env.vis;
+      const sees = env.alive && d < 18 * vis && (ang < 1.05 || d < 3.2 * vis + 0.6) && World.los(pos, P);
+      if (sees) m.seenK = Math.min(1, m.seenK + dt * (d < 6 ? 2.4 : 1.1) * (0.4 + 0.6 * vis)); else m.seenK = Math.max(0, m.seenK - dt * 0.35);
+      if (sees && m.seenK >= 1) {
+        if (m.state !== 'hunt') { m.state = 'hunt'; m.cd = Math.max(m.cd, 0.45); env.spotted && env.spotted(m); for (const o of this.list) if (o !== m && o.dizzy <= 0 && o.state !== 'hunt' && Math.hypot(o.pos.x - pos.x, o.pos.z - pos.z) < 14) this.goTo(o, P, true); }
+        m.last = new V3(P.x, 0, P.z); m.lost = 0;
+      } else if (m.state === 'hunt') { m.lost += dt; if (m.lost > 1.4) { this.goTo(m, m.last || P, true); } }
+      let gx = 0, gz = 0, sp = 2.2, faceP = false;
+      if (m.state === 'hunt') {
+        faceP = sees; sp = 3.7;
+        if (!sees) { const f = m.flowDir(env.flow); if (f) { gx = f[0]; gz = f[1]; } }
+        else if (d > 9) { const f = m.flowDir(env.flow); if (f) { gx = f[0]; gz = f[1]; } else { gx = dx / d; gz = dz / d; } }
+        else if (d < 4.6) { gx = -dx / d; gz = -dz / d; sp = 3.2; }
+        else { m.strafeT -= dt; if (m.strafeT <= 0) { m.strafe *= -1; m.strafeT = 1.2 + rng() * 1.6; } gx = -dz / d * m.strafe; gz = dx / d * m.strafe; sp = 2.4; }
+        if (sees) { const tp = _hv.set(P.x, P.y + 0.45, P.z); m.aimAt(tp, dt); if (Math.abs(angDiff(h.yaw, Math.atan2(dx, dz))) < 0.3 && m.seenK >= 1) this.fireAt(m, tp, env.aim, env); }
+      } else if (m.state === 'search') {
+        sp = 3.0; const gd = m.goal ? Math.hypot(m.goal.x - pos.x, m.goal.z - pos.z) : 0;
+        if (m.goal && gd > 1.4 && m.goalFlow) { const f = m.flowDir(m.goalFlow); if (f) { gx = f[0]; gz = f[1]; } else { gx = (m.goal.x - pos.x) / gd; gz = (m.goal.z - pos.z) / gd; } }
+        else { m.searchT -= dt; h.yaw += dt * 1.6 * (m.strafe || 1); if (m.searchT <= 0) { m.state = 'patrol'; m.goal = null; m.goalFlow = null; } }
+      } else { // patrol: stroll from one spot to another, stopping now and then to look around
+        if (m.waitT > 0) { m.waitT -= dt; h.yaw += Math.sin(time * 0.9 + m.idx) * dt * 1.2; }
+        else {
+          if (!m.goal || Math.hypot(m.goal.x - pos.x, m.goal.z - pos.z) < 1.3 || !m.goalFlow) {
+            const W = World.W; let g = null; for (let n = 0; n < 30 && !g; n++) { const i = 1 + ((rng() * (W - 2)) | 0), j = 1 + ((rng() * (W - 2)) | 0); if (!World.isWall(i, j) && Math.abs(i * T - pos.x) + Math.abs(j * T - pos.z) > 3 * T) g = new V3(i * T, 0, j * T); }
+            if (g) this.goTo(m, g, false); m.waitT = m.goal ? 0.6 + rng() * 1.8 : 1;
+          } else { const f = m.flowDir(m.goalFlow); if (f) { gx = f[0]; gz = f[1]; } }
+        }
+      }
+      // keep apart from each other and from you
+      for (const o of this.list) if (o !== m && o.dizzy <= 0) { const ox = pos.x - o.pos.x, oz = pos.z - o.pos.z, od = Math.hypot(ox, oz); if (od < 1.1 && od > 0.01) { gx += ox / od * 0.7; gz += oz / od * 0.7; } }
+      if (d < 1.0 && d > 0.01) { gx -= dx / d * 1.2; gz -= dz / d * 1.2; }
+      const L = Math.hypot(gx, gz); if (L > 1) { gx /= L; gz /= L; }
+      m.move(gx, gz, sp, dt);
+      if (!faceP) { h.aiming = damp(h.aiming, m.state === 'hunt' ? 0.6 : 0, 5, dt); h.aimPitch = damp(h.aimPitch, 0, 5, dt); if (Math.hypot(h.vel.x, h.vel.z) > 0.4) h.yaw = dampAngle(h.yaw, Math.atan2(h.vel.x, h.vel.z), 7, dt); }
+      m.pose(dt, time); this.markPos(m, time);
+    }
+    // their light shots, and your spores
+    let k = 0;
+    for (const s of this.shots) {
+      s.life -= dt; s.p.addScaledVector(s.v, dt); s.m.position.copy(s.p); let gone = s.life <= 0 || s.p.y < 0.02 || World.wallAt(s.p.x, s.p.z);
+      if (!gone && s.mine) { for (const m of this.list) { if (m.dizzy > 0) continue; if (Math.hypot(m.pos.x - s.p.x, m.pos.z - s.p.z) < 0.5 && s.p.y < 1.9) { const sneak = m.state !== 'hunt'; m.hit(s.dmg * (sneak ? 1.6 : 1), s.p, env); m.stun = Math.max(m.stun, 0.5); if (m.dizzy <= 0) { m.state = 'hunt'; m.seenK = 1; m.last = new V3(P.x, 0, P.z); } env.landed && env.landed(m, s.p, sneak); gone = true; break; } } }
+      else if (!gone && env.alive && Math.hypot(P.x - s.p.x, P.z - s.p.z) < env.r && Math.abs(s.p.y - (P.y + 0.45)) < 0.75) { env.hurt(s.dmg, s.p); gone = true; }
+      if (gone) { this.scene.remove(s.m); env.sparkles.burst(s.p, s.col, 5, 2, 0.12, 0.25); continue; }
+      if (Math.random() < dt * 30) env.sparkles.emit(s.p.x, s.p.y, s.p.z, 0, 0, 0, s.col, s.mine ? 0.16 : 0.12, 0.18, 0);
+      this.shots[k++] = s;
+    }
+    this.shots.length = k;
+  },
+  markPos(m, time) {
+    const show = m.state === 'hunt' || m.state === 'search'; m.mark.visible = show;
+    if (show) { m.mark.material.map = markTex()[m.state === 'hunt' ? 0 : 1]; m.mark.position.set(m.pos.x, 2.65 + Math.sin(time * 5) * 0.05, m.pos.z); }
+  }
+};
+
+// ------------------------------------------------------------------ you, as a creature
+const Rev = {
+  me: null, form: null, scene: null, atkCd: 0, hopPh: 0, wasAir: false, hideT: 0, face: null, faceT: 0, calmT: 0,
+  setup(scene, formId) {
+    this.clear(); this.scene = scene; const f = this.form = revForm(formId);
+    const me = this.me = new Creature(f.id, new V3(), { theme: { id: '' }, hpMul: 1, dmgMul: 1, spdMul: 1 }, mulberry32(f.id.length * 31 + 7), false, false);
+    me.ctrl = true; me.bar.visible = false; me.scale = me.scale * 1.15; if (f.stealth) me.vis = 0.42; scene.add(me.root);
+    this.atkCd = 0; this.hideT = 0; this.face = null; this.faceT = 0; this.calmT = 0; this.wasAir = false;
+  },
+  clear() { if (this.me && this.me.root.parent) this.me.root.parent.remove(this.me.root); this.me = null; },
+  pivot() { return this.form && this.form.fly ? 1.85 : this.form && this.form.id === 'chub' ? 1.7 : 1.3; },
+  chest(hero) { return new V3(hero.pos.x, hero.pos.y + (this.form.fly || 0), hero.pos.z); },
+  update(dt, time, hero, env) {
+    const me = this.me; if (!me) return; const f = this.form;
+    this.atkCd -= dt; this.hideT -= dt; this.faceT -= dt; this.calmT += dt;
+    const v = Math.hypot(hero.vel.x, hero.vel.z); me.t += dt; me.moveAmt = damp(me.moveAmt, clamp(v / 4, 0, 1), 8, dt);
+    let y = hero.pos.y;
+    if (me.def.move === 'hop') { if (v > 0.6 && hero.pos.y <= 0.02) { this.hopPh += dt * 7; const k = Math.abs(Math.sin(this.hopPh)); y += k * 0.3; me.squash = k < 0.2 ? 0.3 : damp(me.squash, 0, 12, dt); me.air = k > 0.3; } else { me.squash = damp(me.squash, 0, 8, dt); me.air = hero.pos.y > 0.05; } }
+    else me.air = hero.pos.y > 0.05;
+    if (f.fly) y += f.fly + Math.sin(time * 2.2) * 0.1;
+    if (env.ko) { me.root.rotation.z = damp(me.root.rotation.z, 1.2, 3, dt); if (Math.random() < dt * 8) { const a = time * 5 + Math.random() * 6; env.sparkles.emit(hero.pos.x + Math.cos(a) * 0.4, 1.1, hero.pos.z + Math.sin(a) * 0.4, 0, 0.1, 0, '#ffe68a', 0.15, 0.5, 0); } }
+    else me.root.rotation.z = damp(me.root.rotation.z, 0, 6, dt);
+    const want = this.faceT > 0 && this.face != null ? this.face : hero.yaw; me.yaw = dampAngle(me.yaw, want, this.faceT > 0 ? 20 : 12, dt);
+    me.attackAnim = damp(me.attackAnim, 0, 5, dt); me.pop = damp(me.pop, 0, 8, dt);
+    me.root.position.set(hero.pos.x, y, hero.pos.z); me.root.rotation.y = me.yaw; me.root.scale.setScalar(me.scale * (1 + me.pop) * (1 + me.attackAnim * 0.12));
+    if (f.stealth) me.vis = damp(me.vis, this.hideT > 0 ? 0.16 : 0.42, 4, dt);
+    me.anim(dt, me.t);
+    if (this.hideT > 0 && Math.random() < dt * 14) env.sparkles.emit(hero.pos.x + (Math.random() - 0.5) * 0.8, y + Math.random() * me.h, hero.pos.z + (Math.random() - 0.5) * 0.8, 0, 0.4, 0, '#c8f0ff', 0.14, 0.5, 0);
+    // landing on a hunter after a jump squashes the fight out of them
+    const air = hero.pos.y > 0.35; if (this.wasAir && !air && !f.fly) { const hits = Hunt.strike(hero.pos, me.yaw, 1.25, Math.PI, f.bite * 1.6, env.hunt); if (hits.length) env.stomped(hits); }
+    this.wasAir = air;
+  },
+  visibility() { return (this.hideT > 0 ? 0.2 : 1) * (this.form.stealth ? 0.5 : 1); },
+  attack(yaw, aimPoint, hero, env) {
+    if (this.atkCd > 0 || !this.me) return false; const f = this.form, me = this.me;
+    this.atkCd = f.spit ? 0.42 : f.id === 'chub' ? 0.7 : 0.5; this.face = yaw; this.faceT = 0.35; me.attackAnim = 1; this.calmT = 0;
+    if (f.spit) { const from = new V3(hero.pos.x, hero.pos.y + 0.95, hero.pos.z).addScaledVector(_hv.set(Math.sin(yaw), 0, Math.cos(yaw)), 0.4), dir = aimPoint.clone().sub(from).normalize(); Hunt.shoot(from, dir, 17, f.bite, '#a8ff7a', true, 0.14); env.spit(from); return true; }
+    env.lunge(yaw, f.fly ? 11 : 9);
+    setTimeout(() => { if (!this.me) return; const hits = Hunt.strike(hero.pos, yaw, f.reach, f.wide ? 1.25 : 0.85, f.bite, env.hunt); env.bit(hits); }, 90);
+    return true;
+  },
+  roar(hero, env) {
+    const f = this.form, R = f.slam ? 8 : 6, n = Hunt.roar(hero.pos, R, f.slam ? 16 : 6, f.slam ? 2.8 : 2.2, env.hunt); this.calmT = 0;
+    Hunt.noise(hero.pos, 16); return { R, n };
+  },
+  hide() { this.hideT = 6; for (const m of Hunt.list) if (m.dizzy <= 0) { m.seenK = 0; if (m.state === 'hunt') { const g = m.last ? m.last.clone().add(new V3((Math.random() - 0.5) * 6, 0, (Math.random() - 0.5) * 6)) : m.pos.clone(); Hunt.goTo(m, g, true); } } }
+};
+
+</script>
 <script>// cams.js — two computer desks in the starting hall of every floor.
 // Desk one: live pictures from hidden security cameras around the maze plus a live map of the whole maze.
 // Desk two: an invisible flying camera you steer by dragging on the screen (up, down, left, right, forward, back, turn).
@@ -4348,6 +4753,9 @@ save.story = clamp(save.story | 0 || 1, 1, STORY_N + 1); save.xp = Math.max(0, +
 for (const m of ['arena', 'timed']) if (!Array.isArray(save.lb[m])) save.lb[m] = [];
 if (typeof save.name !== 'string') save.name = ''; if (save.stairs !== 'auto') save.stairs = 'walk'; save.autoFire = save.autoFire === undefined ? isTouch : !!save.autoFire;
 if (!WEAPONS[save.wpn | 0]) save.wpn = 0;
+// v7 new modes: how far you got in each, and the stars per stage
+for (const k of ['mstage', 'mstars']) if (!save[k] || typeof save[k] !== 'object' || Array.isArray(save[k])) save[k] = {};
+if (!REV_FORMS.some(f => f.id === save.revForm)) save.revForm = 'slime';
 // v7: the one-time choice at the creature table (how many creatures, how strong) for a single level
 if (!save.custom || typeof save.custom !== 'object' || !(save.custom.L > 0)) save.custom = null; save.customUsed = !!save.customUsed || !!save.custom;
 if (isTouch) document.body.classList.add('touch');
@@ -4457,8 +4865,8 @@ function banner(a, b) { $('bannerT').textContent = a; $('bannerS').textContent =
 let shoutTimer = 0, popTimer = 0;
 function shout(msg) { const s = $('shout'); s.textContent = msg; s.classList.add('show'); clearTimeout(shoutTimer); shoutTimer = setTimeout(() => s.classList.remove('show'), 1300); }
 function weaponPop(msg) { const s = $('wpnPop'); s.textContent = msg; s.classList.add('show'); clearTimeout(popTimer); popTimer = setTimeout(() => s.classList.remove('show'), 1100); }
-const overlays = ['menu', 'levels', 'pause', 'paperView', 'beastView', 'done', 'ko', 'loading', 'shop', 'camView', 'achView', 'wheelView', 'storyView', 'lbView', 'ammoOut'];
-function show(id) { for (const o of overlays) $(o).classList.toggle('hidden', o !== id); const inGame = !['menu', 'levels', 'loading', 'shop', 'camView', 'achView', 'wheelView', 'storyView', 'lbView', 'ammoOut'].includes(id || '') && G.state !== 'menu';
+const overlays = ['menu', 'levels', 'pause', 'paperView', 'beastView', 'done', 'ko', 'loading', 'shop', 'camView', 'achView', 'wheelView', 'storyView', 'lbView', 'ammoOut', 'modesView', 'mdone'];
+function show(id) { for (const o of overlays) $(o).classList.toggle('hidden', o !== id); const inGame = !['menu', 'levels', 'loading', 'shop', 'camView', 'achView', 'wheelView', 'storyView', 'lbView', 'ammoOut', 'modesView', 'mdone'].includes(id || '') && G.state !== 'menu';
   $('hud').classList.toggle('hidden', !inGame); $('touch').classList.toggle('hidden', !(isTouch && inGame && !id)); }
 function lock() { if (isTouch) return; try { const p = canvas.requestPointerLock && canvas.requestPointerLock(); if (p && p.catch) p.catch(() => { }); } catch (e) { } }
 function unlock() { try { if (document.pointerLockElement) document.exitPointerLock(); } catch (e) { } }
@@ -4605,7 +5013,7 @@ function updateChests(dt) {
 function buildLevel(L, forMenu, floor, carry, over) {
   const base = levelConfig(L), cfg0 = G.cfgBase = over || floorConfig(base, clamp(floor | 0, 0, base.floors - 1)), cu = !over && save.custom && save.custom.L === L ? save.custom : null;
   const cfg = G.cfg = cu ? customize(cfg0, cu) : cfg0; G.L = L; G.floor = cfg.floor; G.floors = cfg.floors;
-  const special = !!(cfg.arena || cfg.story || cfg.timed);
+  const special = !!(cfg.arena || cfg.story || cfg.timed || cfg.mode2);
   zaps.clear(); G.meteors = []; G.freezeT = 0; tracers.clear(); casings.clear(); confetti.clear(); puffs.clear(); drips.clear();
   if (gunMesh.parent) gunMesh.parent.remove(gunMesh);
   for (const b of bolts) scene.remove(b.m); bolts.length = 0; sparkles.clear();
@@ -4615,10 +5023,11 @@ function buildLevel(L, forMenu, floor, carry, over) {
   G.camYaw = World.spawnYaw; G.camPitch = -0.1; G.camDist = 3;
   if (L === 1 && G.floor === 0) { hero.hasGun = false; World.buildCrate(World.group, gunMesh); }
   else { hero.hasGun = true; World.crate = null; mountGun(); }
+  if (cfg.reverse) { hero.hasGun = false; if (gunMesh.parent) gunMesh.parent.remove(gunMesh); }
   Herd.spawn(cfg, scene); spawnHorde(cfg, forMenu); spawnPickups(cfg); G.key = false; spawnChests(cfg);
   if (!special && cfg.floor === goldenFloor(L, cfg.floors)) Herd.addGolden(cfg);
   if (!forMenu && !cfg.reverse) buildBeastTable(); else World.beast = null;
-  if (cfg.arena || cfg.timed) World.exit.grp.visible = false;
+  if (cfg.arena || cfg.timed || (cfg.mode2 && cfg.mode2 !== 'escape')) World.exit.grp.visible = false;
   if (cfg.story) { World.exit.lock.visible = true; if (!cfg.boss) placeStoryKey(cfg); }
   coins.clear(); nums.clear(); for (const b of booms) scene.remove(b.m); booms.length = 0; weather.build(cfg.theme, save.quality); weather.setScale(flameScale);
   // mist near the floor, water dripping from the ceiling in damp caves, the flashlight's shadows on the high setting
@@ -4650,9 +5059,10 @@ function buildLevel(L, forMenu, floor, carry, over) {
     if (save.bonus.super) { G.super = 100; delete save.bonus.super; G.bonusMsg = 'جایزهٔ گردونه: قدرت ویژه از اول پر است!'; }
     if (save.bonus.shield) { G.shield = 25; delete save.bonus.shield; G.bonusMsg = (G.bonusMsg ? G.bonusMsg + ' ' : 'جایزهٔ گردونه: ') + 'سپر آغازین فعال شد!'; }
   }
+  setupMode2(cfg, forMenu);
   koStars.visible = false; G.kills0 = G.kills;
-  $('lvName').textContent = cfg.arena ? 'میدان بقا' : cfg.timed ? 'زمان‌دار' : cfg.story ? 'داستان • مرحلهٔ ' + fa(cfg.story) : 'مرحله ' + fa(L); $('lvTheme').textContent = floorLabel(); $('boss').classList.add('hidden');
-  $('timer').classList.toggle('hidden', !cfg.timed); $('timer').classList.remove('low');
+  $('lvName').textContent = cfg.arena ? 'میدان بقا' : cfg.timed ? 'زمان‌دار' : cfg.story ? 'داستان • مرحلهٔ ' + fa(cfg.story) : cfg.mode2 ? modeDef(cfg.mode2).name : 'مرحله ' + fa(L); $('lvTheme').textContent = floorLabel(); $('boss').classList.add('hidden');
+  $('timer').classList.toggle('hidden', !(cfg.timed || cfg.timeLimit)); $('timer').classList.remove('low');
   renderMisHud();
   if (World.paper) $('paperBody').innerHTML = paperHTML(cfg);
   hudCache = {};
@@ -4661,6 +5071,7 @@ function buildLevel(L, forMenu, floor, carry, over) {
     if (cfg.arena) banner('میدان بقا', 'موج‌های بی‌پایان • بهترین رکورد: ' + fa(save.arenaBest) + ' موج');
     else if (cfg.timed) banner('زمان‌دار', 'سه دقیقه • هر چند موجود که می‌توانی! • رکورد: ' + fa(save.timedBest));
     else if (cfg.story) banner(storyWorld(cfg.story).name, 'مرحلهٔ ' + fa(cfg.story) + ' از ' + fa(STORY_N) + (cfg.boss ? ' • غول بزرگ!' : ' • کلید را پیدا کن'));
+    else if (cfg.mode2) banner(modeDef(cfg.mode2).name, 'مرحلهٔ ' + fa(cfg.mstage) + ' از ' + fa(modeDef(cfg.mode2).n) + ' • ' + mode2Goal(cfg));
     else if (G.floor > 0) {
       banner('طبقهٔ ' + fa(G.floor + 1) + ' از ' + fa(G.floors), cfg.name + (cfg.boss ? ' • طبقهٔ رئیس' : ''));
       if (walkStairs()) { // you walk up out of the stairwell yourself while the screen slowly brightens
@@ -4718,6 +5129,9 @@ function cycleWeapon(d) { for (let k = 1; k < WEAPONS.length; k++) { const i = (
 // the skill bar shows only the guns you have; number keys follow that order
 const openList = () => WEAPONS.map((w, i) => i).filter(weaponOpen);
 function buildSkills() {
+  if (G.mode === 'reverse' && G.cfg && G.cfg.reverse) { // a creature has no guns: bite, dash, jump, roar and hide
+    $('skills').innerHTML = '<div class="slot atk" style="--c:#ff9a5a"><kbd>' + (isTouch ? '' : 'کلیک') + '</kbd><i></i>' + (Rev.form && Rev.form.spit ? 'هاگ' : 'حمله') + '</div><div class="slot dash"><kbd>Q</kbd><i></i>جاخالی<b class="cd"></b></div><div class="slot jmp"><kbd>Space</kbd><i></i>پرش<b class="cd"></b></div><div class="slot shk"><kbd>C</kbd><i></i>غرش<b class="cd"></b></div><div class="slot sup"><kbd>F</kbd><i></i>استتار<b class="fill"></b></div>';
+    hudCache.skills = null; hudCache.cd = hudCache.hj = hudCache.sk = null; G.skillKey = 'rev'; return; }
   const el = $('skills'), L = openList();
   el.innerHTML = L.map((i, n) => { const w = WEAPONS[i]; return `<button class="slot" data-w="${i}" style="--c:${w.glow}" aria-label="${w.name}"><kbd>${n < 9 ? fa(n + 1) : n === 9 ? fa(0) : ''}</kbd><i></i>${w.short}</button>`; }).join('') +
     '<div class="slot dash"><kbd>Q</kbd><i></i>جاخالی<b class="cd"></b></div><div class="slot jmp"><kbd>Space</kbd><i></i>پرش<b class="cd"></b></div><div class="slot shk"><kbd>C</kbd><i></i>ضربه<b class="cd"></b></div><div class="slot sup"><kbd>F</kbd><i></i>ویژه<b class="fill"></b></div>';
@@ -4742,7 +5156,7 @@ function startTimed() {
   setTimeout(() => { const Lb = clamp(save.max, 4, MAX_LEVEL); buildLevel(Lb, false, 0, null, timedConfig(Lb)); fade(0); }, 40);
 }
 function resumeOrStart(L) { const c = save.ckpt; if (c && c.L === L && c.f > 0 && c.c) startLevel(L, c.f, c.c); else startLevel(L); }
-function retryFloor() { if (G.mode === 'arena') { startArena(); return; } if (G.mode === 'timed') { startTimed(); return; } if (G.mode === 'story') { startStory(G.cfg.story); return; } if (G.floor > 0 && G.floorStart) startLevel(G.L, G.floor, Object.assign({}, G.floorStart, { hp: null })); else startLevel(G.L); }
+function retryFloor() { if (G.cfg && G.cfg.mode2) { startMode(G.cfg.mode2, G.cfg.mstage); return; } if (G.mode === 'arena') { startArena(); return; } if (G.mode === 'timed') { startTimed(); return; } if (G.mode === 'story') { startStory(G.cfg.story); return; } if (G.floor > 0 && G.floorStart) startLevel(G.L, G.floor, Object.assign({}, G.floorStart, { hp: null })); else startLevel(G.L); }
 function climbStairs() { // the short automatic climb (chosen in settings)
   const ex = World.exit; G.state = 'climb'; G.firing = false; G.climb = { t: 0 }; G.cine = climbCam; Sound.stairs(); buzz(30);
   hero.yaw = Math.atan2(ex.side[0], ex.side[1]); toast('به طبقهٔ ' + fa(G.floor + 2) + ' می‌روی…', 2);
@@ -4830,10 +5244,10 @@ function updateCamera(dt) {
   const dir = new V3(Math.sin(cy) * Math.cos(cp), Math.sin(cp), Math.cos(cy) * Math.cos(cp)), right = new V3(-Math.cos(cy), 0, Math.sin(cy));
   const ex = World.exit, hy = G.state === 'climb' ? hero.pos.y : G.onStair && !G.jumping ? ex.climb(G.stairL.z + 0.12) : G.onStair ? hero.pos.y : hero.pos.y < 0 ? hero.pos.y * 0.3 : hero.pos.y * 0.85;
   G.camY = damp(G.camY == null ? hy : G.camY, hy, 14, dt);
-  const z = G.zoom, pivot = new V3(hero.pos.x, 1.62 - 0.07 * z + G.camY, hero.pos.z);
+  const z = G.zoom, pivot = new V3(hero.pos.x, (G.mode === 'reverse' && Rev.me ? Rev.pivot() : 1.62) - 0.07 * z + G.camY, hero.pos.z);
   let sh = 0.5 - 0.3 * z; for (let t = 0.1; t <= 0.5; t += 0.05) if (blocked(pivot.clone().addScaledVector(right, t), 0.2)) { sh = Math.max(0, t - 0.15); break; }
   const shoulder = pivot.clone().addScaledVector(right, sh);
-  const want = lerp(isTouch ? 3.4 : 3.1, 0.12, z); let d = want;
+  const want = lerp(isTouch ? 3.4 : 3.1, 0.12, z) * (G.mode === 'reverse' ? (Rev.form && Rev.form.id === 'chub' ? 1.35 : 1.2) : 1); let d = want;
   for (let t = 0.2; t <= want; t += 0.08) { const p = shoulder.clone().addScaledVector(dir, -t); if (blocked(p, 0.24) || (!G.cfg.theme.sky && p.y > (World.inShaft(p, 0.2) ? ex.roofY - 0.4 : WALL_H - 0.25)) || p.y < 0.25) { d = Math.max(0.3, t - 0.12); break; } }
   G.camDist = d < G.camDist || z > 0.05 ? (z > 0.05 ? damp(G.camDist, d, 14, dt) : d) : damp(G.camDist, d, 5, dt);
   _pos.copy(shoulder).addScaledVector(dir, -G.camDist); _look.copy(_pos).add(dir);
@@ -4930,6 +5344,7 @@ function nearestInteract() {
   if (!hero.hasGun && World.crate) list.push({ id: 'gun', p: World.crate.crate.position, r: 2.0, label: 'برداشتن تفنگ' });
   for (const ch of chests) if (!ch.open) list.push({ id: 'chest', p: ch, r: ch.vault ? 2.3 : 1.9, label: ch.vault ? (G.key ? 'باز کردن صندوق افسانه‌ای' : 'صندوق افسانه‌ای • کلید طلایی لازم است') : 'باز کردن صندوق گنج', chest: ch });
   for (const d of cams.desks) list.push({ id: 'pc', p: d, r: 1.9, label: d.use, desk: d });
+  if (G.m2 && G.m2.cages) for (const c of G.m2.cages) if (!c.freed) list.push({ id: 'cage', p: c.p, r: 1.9, label: 'باز کردن قفس جوجه', cage: c });
   if (World.beast) list.push({ id: 'beast', p: World.beast.p, r: 1.8, label: 'دیدن موجودات این مرحله' });
   let best = null, bd = 1e9; for (const it of list) { const d = Math.hypot(it.p.x - hero.pos.x, it.p.z - hero.pos.z); if (d < it.r && d < bd) { bd = d; best = it; } }
   return best;
@@ -4939,6 +5354,7 @@ function interact() {
   if (it.id === 'chest') { openChest(it.chest); return; }
   if (it.id === 'pc') { useComputer(it.desk); return; }
   if (it.id === 'beast') { openBeast(); return; }
+  if (it.id === 'cage') { freeCage(it.cage); return; }
   if (it.id === 'paper') {
     G.state = 'auto'; G.auto = { to: World.readSpot, yaw: World.readYaw, t: 0, then() { G.state = 'cine'; G.cine = readCam; hero.startAction('read', { paperHome: World.paperHome }); setTimeout(() => Sound.paper(), 750); } };
   } else if (it.id === 'gun') {
@@ -5052,6 +5468,233 @@ $('bcApply').onclick = () => {
 };
 $('beastBack').onclick = closeBeast;
 $('beastView').addEventListener('click', e => { if (e.target.id === 'beastView') closeBeast(); });
+// ------------------------------------------------------------------ v7: the reverse mode and five new modes
+// (data, the hunters' minds and your creature live in newmodes.js; this part ties them to the game)
+const purlCache = {}; const purl = (t, b) => purlCache[t + (b ? '+' : '')] || (purlCache[t + (b ? '+' : '')] = portraitOf(t, b).toDataURL());
+function startMode(id, s, form) {
+  if (id !== 'reverse' && needAmmo(() => startMode(id, s, form))) return;
+  if (form) { save.revForm = form; store(); }
+  G.mode = id; Sound.init(); G.state = 'loading'; show('loading'); lock();
+  $('loadTxt').textContent = 'در حال ساختن ' + modeDef(id).name + '، مرحلهٔ ' + fa(s) + '…';
+  setTimeout(() => { const c = mode2Config(id, s); buildLevel(c.L, false, 0, null, c); fade(0); }, 40);
+}
+const mode2Goal = c => ({ reverse: fa(c.hunters) + ' شکارچی را گیج کن', dark: 'در تاریکی همه را پیدا کن', crystal: fa(c.crystals) + ' کریستال در ' + fmtTime(c.timeLimit), giants: GIANT_NAMES[c.bossType] + '!', rescue: fa(c.cages) + ' جوجه را نجات بده', escape: 'به دروازه برس!' })[c.mode2];
+function mode2Tip() {
+  const c = G.cfg, k = isTouch;
+  switch (c.mode2) {
+    case 'reverse': return 'تو ' + Rev.form.name + ' هستی! ' + (k ? 'دکمهٔ شلیک' : 'کلیک') + ' = ' + (Rev.form.spit ? 'پرتاب هاگ' : 'حمله') + '، ' + (k ? 'دکمهٔ ضربه' : 'C') + ' = غرش، ' + (k ? 'دکمهٔ ویژه' : 'F') + ' = استتار. حمله از پشت سر دوبرابر اثر دارد؛ «!» یعنی تو را دیده‌اند و «؟» یعنی دنبالت می‌گردند.';
+    case 'dark': return 'مشعل‌ها خاموش‌اند. چراغ‌قوه‌ات را به سمت صداها بگیر؛ فانوس‌ماهی‌ها از دور می‌درخشند و پشمک‌های سایه‌ای خیلی تندند.';
+    case 'crystal': return fa(c.crystals) + ' کریستال روی نقشه با الماس آبی پیدا است. پیش از تمام شدن وقت همه را جمع کن! موجودات تازه هم از راه می‌رسند.';
+    case 'giants': return GIANT_NAMES[c.bossType] + ' منتظر توست! شکستش بده تا مرحله تمام شود. از ضربهٔ زمین‌کوبش بپر.';
+    case 'rescue': return fa(c.cages) + ' جوجه در قفس‌های چوبی گیر افتاده‌اند. نزدیک هر قفس برو و ' + (k ? 'دکمهٔ کنش' : 'کلید E') + ' را بزن.';
+    case 'escape': return 'گلولهٔ برفی تا ۵ ثانیهٔ دیگر راه می‌افتد! راه دروازه روی نقشه پیدا است. بدو و از موجودات سر راه جاخالی بده.';
+  }
+  return '';
+}
+// spread k spots over the maze, each as far as possible from the others and from where you start
+function spreadSpots(k, minStart, seed) {
+  const W = World.W, d = World.spawnDist, rng = mulberry32(seed), tiles = [], out = [];
+  for (let j = 0; j < W; j++) for (let i = 0; i < W; i++) { const v = d[j * W + i]; if (v >= minStart && !World.isWall(i, j) && !(i === World.exitTile[0] && j === World.exitTile[1])) tiles.push([i, j]); }
+  for (let n = 0; n < k && tiles.length; n++) { let best = null, bd = -1; for (let t = 0; t < 50; t++) { const c = tiles[(rng() * tiles.length) | 0]; let md = 99; for (const o of out) md = Math.min(md, Math.abs(o[0] - c[0]) + Math.abs(o[1] - c[1])); if (md > bd) { bd = md; best = c; } } out.push(best); }
+  return out.map(([i, j]) => new V3(i * T + (rng() - 0.5) * 1.2, 0, j * T + (rng() - 0.5) * 1.2));
+}
+function makeCrystal(p) {
+  const g = new THREE.Group(); g.position.copy(p);
+  const gem = new THREE.Mesh(geo('m2gem', () => new THREE.OctahedronGeometry(0.32, 0)), mat('#7ae8ff', { roughness: 0.08, metalness: 0.3, emissiveIntensity: 0.9, transparent: true, opacity: 0.92 })); gem.scale.set(0.8, 1.35, 0.8); gem.position.y = 1.0; g.add(gem);
+  for (let k = 0; k < 3; k++) { const s2 = new THREE.Mesh(geo('m2gem', () => new THREE.OctahedronGeometry(0.32, 0)), mat('#b48aff', { roughness: 0.1, emissiveIntensity: 0.8 })); const a = k * 2.1; s2.scale.set(0.35, 0.6, 0.35); s2.position.set(Math.cos(a) * 0.35, 0.18, Math.sin(a) * 0.35); s2.rotation.z = Math.cos(a) * 0.4; g.add(s2); }
+  glowSpr(g, '#7ae8ff', 2.2, 0, 1.0, 0); scene.add(g); return { g, gem, p: p.clone(), got: false };
+}
+function makeCage(p) {
+  const g = new THREE.Group(); g.position.copy(p); const wood = mat('#8a5a32', { roughness: 0.85, emissiveIntensity: 0.05 }), dark = mat('#5a3a1e', { roughness: 0.9, emissiveIntensity: 0.03 });
+  const base = new THREE.Mesh(geo('cgBase', () => new THREE.CylinderGeometry(0.72, 0.78, 0.14, 12)), wood); base.position.y = 0.07; g.add(base);
+  const bars = new THREE.Group(); g.add(bars);
+  for (let k = 0; k < 12; k++) { const a = k / 12 * Math.PI * 2, b = new THREE.Mesh(geo('cgBar', () => new THREE.CylinderGeometry(0.03, 0.03, 1.15, 6)), dark); b.position.set(Math.cos(a) * 0.62, 0.72, Math.sin(a) * 0.62); bars.add(b); }
+  const ring = new THREE.Mesh(geo('cgRing', () => new THREE.TorusGeometry(0.62, 0.04, 6, 24)), wood); ring.rotation.x = Math.PI / 2; ring.position.y = 1.3; bars.add(ring);
+  const roof = new THREE.Mesh(geo('cgRoof', () => new THREE.ConeGeometry(0.85, 0.55, 12)), mat('#c8483a', { roughness: 0.7, emissiveIntensity: 0.05 })); roof.position.y = 1.6; bars.add(roof);
+  const chick = new THREE.Group(); chick.position.y = 0.14; g.add(chick); const yel = mat('#ffe066', { roughness: 0.8, emissiveIntensity: 0.25 });
+  mesh(chick, SPH(0.22, 16, 12), yel, 0, 0.22, 0, 1, 0.95, 1); const head = new THREE.Group(); head.position.set(0, 0.5, 0.06); chick.add(head); mesh(head, SPH(0.15, 14, 10), yel, 0, 0, 0);
+  cuteEyes(head, 0.03, 0.12, 0.045, 0.06); mesh(head, geo('cBeak', () => new THREE.ConeGeometry(0.035, 0.08, 6)), mat('#ff9a3a'), 0, -0.03, 0.16).rotation.x = Math.PI / 2; blush(head, -0.02, 0.12, 0.09, 0.025);
+  for (const sd of [-1, 1]) mesh(chick, SPH(0.08, 8, 6), yel, sd * 0.21, 0.24, -0.02, 0.5, 0.9, 1);
+  const hint = glowSpr(g, '#ffe066', 1.4, 0, 2.15, 0); scene.add(g);
+  return { g, bars, chick, hint, p: p.clone(), freed: false, t: 0 };
+}
+function makeSnowball() {
+  const r = 1.25, gm = new THREE.SphereGeometry(r, 36, 24), P = gm.attributes.position, v = new V3();
+  for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i).normalize(); const k = 1 + 0.045 * Math.sin(v.x * 9 + v.y * 4) * Math.cos(v.z * 7 - v.y * 3) + 0.03 * Math.sin(v.y * 13 + v.z * 5); v.multiplyScalar(r * k); P.setXYZ(i, v.x, v.y, v.z); }
+  gm.computeVertexNormals();
+  const g = new THREE.Group(), body = new THREE.Mesh(gm, new THREE.MeshStandardMaterial({ color: '#f2f8ff', roughness: 0.92, emissive: '#bcd8ff', emissiveIntensity: 0.12 })); body.castShadow = true; body.position.y = r; g.add(body);
+  const face = new THREE.Group(); face.position.set(0, r * 1.05, r * 0.92); g.add(face);
+  cuteEyes(face, 0.18, 0.02, 0.16, 0.3); smile(face, -0.22, 0.06, 0.22); blush(face, -0.1, 0.03, 0.45, 0.1);
+  mesh(face, geo('carrot', () => new THREE.ConeGeometry(0.1, 0.45, 10)), mat('#ff8a2a'), 0, -0.02, 0.22).rotation.x = Math.PI / 2;
+  for (const sd of [-1, 1]) { const arm = mesh(g, geo('stick', () => new THREE.CylinderGeometry(0.035, 0.05, 1.0, 6)), mat('#6a4428', { roughness: 0.9, emissiveIntensity: 0.02 }), sd * r * 1.15, r * 1.15, 0); arm.rotation.z = -sd * 1.0; }
+  g.visible = false; scene.add(g); return { g, body, face, r, p: new V3(), pause: 0, t: 0, rollT: 0, on: false };
+}
+function clearMode2() {
+  const m = G.m2; if (m) { for (const c of m.crystals || []) scene.remove(c.g); for (const c of m.cages || []) scene.remove(c.g); if (m.ball) { scene.remove(m.ball.g); m.ball.body.geometry.dispose(); m.ball.body.material.dispose(); } }
+  G.m2 = null; Hunt.clear(); Rev.clear();
+}
+function setupMode2(cfg, forMenu) {
+  clearMode2(); if (!cfg.mode2 || forMenu) return;
+  const m = G.m2 = { won: false, t: 0, need: 0, got: 0 }, id = cfg.mode2;
+  if (id === 'reverse') {
+    Hunt.spawn(scene, cfg); Rev.setup(scene, save.revForm); hero.root.visible = false;
+    G.hp = G.maxHp = Rev.form.hp + 12 * up('hp'); m.need = Hunt.list.length; buildSkills();
+  } else if (id === 'crystal') { m.crystals = spreadSpots(cfg.crystals, 3, cfg.seed + 71).map(makeCrystal); m.need = m.crystals.length; m.timeLeft = cfg.timeLimit; m.spawnT = 16; }
+  else if (id === 'rescue') { m.cages = spreadSpots(cfg.cages, 3, cfg.seed + 83).map(makeCage); m.need = m.cages.length;
+    for (const c of m.cages) { const a = Math.random() * 6.28, p = new V3(c.p.x + Math.cos(a) * 1.8, 0, c.p.z + Math.sin(a) * 1.8); World.collide(p, 0.5); Herd.add(new Creature(R.pick(Math.random, cfg.types), p, cfg, Math.random)); } }
+  else if (id === 'escape') { m.ball = makeSnowball(); m.ballT = 5; G.exitOpen = true; const [i, j] = World.exitTile; G.exitFlow = World.bfs(i, j); m.need = 1; }
+  else if (id === 'giants') m.boss = Herd.boss;
+}
+function updateMode2(dt, st) {
+  const m = G.m2, c = G.cfg; if (!m) return; m.t += dt; const live = st === 'play' || st === 'cam';
+  if (c.reverse) {
+    if (live || st === 'ko' || st === 'done') {
+      Hunt.update(dt, time, revEnv());
+      Rev.update(dt, time, hero, { ko: st === 'ko', sparkles, hunt: huntEnv, stomped(h) { onRevHits(h, true); } });
+      if (st === 'done' && Math.random() < dt * 2.5 && Rev.me) Rev.me.pop = 0.35;
+    }
+    if (live) {
+      G.super = Math.min(100, G.super + dt * 2.2); if (Rev.calmT > 5 && G.hp < G.maxHp) G.hp = Math.min(G.maxHp, G.hp + dt * 3);
+      if (!m.won && Hunt.standing() === 0) { m.won = true; G.slow = 0.8; shout('همه گیج شدند!'); setTimeout(modeWin, 900); }
+    }
+    return;
+  }
+  if (c.mode2 === 'crystal') {
+    for (const k of m.crystals) { if (k.got) continue; k.gem.rotation.y += dt * 1.6; k.gem.position.y = 1.0 + Math.sin(time * 2 + k.p.x) * 0.12;
+      if (live && Math.hypot(hero.pos.x - k.p.x, hero.pos.z - k.p.z) < 1.4) { k.got = true; m.got++; scene.remove(k.g); Sound.key(); buzz(25); sparkles.burst(k.p.clone().setY(1.0), '#7ae8ff', 50, 5, 0.3, 0.9); G.score += 150; G.super = Math.min(100, G.super + 12);
+        shout(fa(m.got) + ' از ' + fa(m.need)); if (m.got >= m.need && !m.won) { m.won = true; setTimeout(modeWin, 700); } } }
+    if (live && !m.won) { m.timeLeft -= dt; const p1 = Math.ceil(m.timeLeft); if (p1 !== m.lastSec && p1 <= 10 && p1 > 0) Sound.timer(p1 <= 3); m.lastSec = p1;
+      if (m.timeLeft <= 0) { m.timeLeft = 0; m.won = true; modeLose('وقت تمام شد!', 'هنوز ' + fa(m.need - m.got) + ' کریستال مانده بود. این بار از راه کوتاه‌تر برو.'); }
+      m.spawnT -= dt; if (m.spawnT <= 0) { m.spawnT = Math.max(9, 18 - c.mstage); Herd.prune(); if (Herd.alive() < c.count + 4) spawnSome(1 + (c.mstage > 3 ? 1 : 0), c, 4); } }
+  } else if (c.mode2 === 'rescue') {
+    for (const k of m.cages) { if (!k.freed) { k.hint.scale.setScalar(1.2 + Math.sin(time * 3 + k.p.z) * 0.25); k.chick.rotation.y = Math.sin(time * 1.3 + k.p.x) * 0.6; k.chick.position.y = 0.14 + Math.abs(Math.sin(time * 4 + k.p.x)) * 0.05; continue; }
+      if (k.t < 2.2) { k.t += dt; k.bars.position.y = Math.min(2.2, k.t * 3); k.bars.rotation.y += dt * 4; k.chick.position.y = 0.14 + Math.abs(Math.sin(k.t * 9)) * 0.45; k.chick.rotation.y += dt * 8;
+        if (k.t > 1.4) k.chick.scale.setScalar(Math.max(0.01, 1 - (k.t - 1.4) / 0.6)); if (Math.random() < dt * 20) sparkles.emit(k.p.x, 0.6 + Math.random(), k.p.z, (Math.random() - 0.5), 1, (Math.random() - 0.5), '#ffe066', 0.16, 0.6, 0);
+        if (k.t >= 2.2) { k.chick.visible = false; sparkles.burst(k.p.clone().setY(0.8), '#ffe066', 30, 4, 0.25, 0.7); } } }
+  } else if (c.mode2 === 'escape') {
+    const b = m.ball;
+    if (live && m.ballT > 0) { const p0 = Math.ceil(m.ballT); m.ballT -= dt; const p1 = Math.ceil(m.ballT); if (p1 !== p0 && p1 > 0) { shout(fa(p1)); Sound.timer(p1 <= 2); }
+      if (m.ballT <= 0) { b.on = true; b.g.visible = true; b.p.copy(World.spawn); sparkles.burst(b.p.clone().setY(1.2), '#ffffff', 60, 6, 0.35, 0.9); Sound.slam(); G.shake = 0.4; toast('گلولهٔ برفی راه افتاد! بدو!', 3); } }
+    if (b.on && (live || st === 'ko')) {
+      b.pause -= dt; const P = hero.pos, dx = P.x - b.p.x, dz = P.z - b.p.z, d = Math.hypot(dx, dz);
+      let gx = 0, gz = 0; const [ti, tj] = World.tileOf(b.p.x, b.p.z), [pi, pj] = World.tileOf(P.x, P.z);
+      if ((ti === pi && tj === pj) || d < 3) { gx = dx / (d || 1); gz = dz / (d || 1); }
+      else { const W = World.W, F = G.flow, here = F[tj * W + ti]; let best = here, bi = ti, bj = tj; for (const [a, e] of DIRS) { if (World.isWall(ti + a, tj + e)) continue; const v = F[(tj + e) * W + ti + a]; if (v >= 0 && (best < 0 || v < best)) { best = v; bi = ti + a; bj = tj + e; } }
+        const tx = bi * T - b.p.x, tz = bj * T - b.p.z, L = Math.hypot(tx, tz) || 1; gx = tx / L; gz = tz / L; }
+      const sp = b.pause > 0 ? 0 : c.chase * (G.freezeT > 0 ? 0.3 : 1) * (d > 25 ? 1.25 : 1); b.vx = damp(b.vx || 0, gx * sp, 3, dt); b.vz = damp(b.vz || 0, gz * sp, 3, dt);
+      b.p.x += b.vx * dt; b.p.z += b.vz * dt; World.collide(b.p, b.r * 0.85);
+      const v = Math.hypot(b.vx, b.vz); b.g.position.copy(b.p); if (v > 0.1) { const yaw = Math.atan2(b.vx, b.vz); b.g.rotation.y = dampAngle(b.g.rotation.y, yaw, 6, dt); b.rollT += v * dt / b.r; }
+      b.body.rotation.x = b.rollT; b.face.position.y = b.r * 1.05 + Math.sin(time * 7) * 0.03 * (v > 0.5 ? 1 : 0);
+      if (v > 0.5 && Math.random() < dt * 30) sparkles.emit(b.p.x + (Math.random() - 0.5) * 1.6, 0.1, b.p.z + (Math.random() - 0.5) * 1.6, -b.vx * 0.2, 0.8, -b.vz * 0.2, '#ffffff', 0.22, 0.6, -2);
+      b.t -= dt; if (b.t <= 0 && d < 16) { b.t = 0.7; const q = panOf(b.p); Sound.at(q.pan, clamp(1 - d / 16, 0.1, 0.8), () => Sound.roll()); }
+      if (live && d < b.r + 0.45 && P.y < 1.8 && b.pause <= 0) { ctx.hurt(22 + c.mstage * 2.5, b.p); b.pause = 1.3; G.shake = 0.5; sparkles.burst(P.clone().setY(1), '#ffffff', 40, 5, 0.3, 0.6); }
+    }
+  } else if (c.mode2 === 'giants') { if (live && !m.won && m.boss && m.boss.hp <= 0) { m.won = true; setTimeout(modeWin, 1600); } }
+  else if (c.mode2 === 'dark') { if (live && !m.won && m.t > 2 && aliveAll() === 0) { m.won = true; shout('همه پیدا شدند!'); setTimeout(modeWin, 900); } }
+}
+function freeCage(k) {
+  if (!G.m2 || k.freed) return; k.freed = true; G.m2.got++; Sound.key(); Sound.chest(); buzz(30); G.score += 200; G.super = Math.min(100, G.super + 15);
+  toast('جوجه آزاد شد و به خانه پرید! ' + fa(G.m2.got) + ' از ' + fa(G.m2.need), 2.5); scene.remove(k.hint); coins.burst(k.p.clone().setY(0.8), 6, 1);
+  if (G.m2.got >= G.m2.need && !G.m2.won) { G.m2.won = true; setTimeout(modeWin, 2300); }
+}
+// the reverse mode: what the hunters can sense and what happens when they land a hit on you
+const huntEnv = { down(m) { G.kills++; G.score += 120; nums.add(new V3(m.pos.x, 2.2, m.pos.z), 'گیج شد!', 'crit'); Sound.dizzy(); toast(m.spec.name + ' گیج شد و نشست! ' + fa(Hunt.standing()) + ' شکارچی مانده.', 2.2); coins.burst(new V3(m.pos.x, 1, m.pos.z), 4, 1); } };
+function revEnv() {
+  return { player: Rev.me ? Rev.chest(hero) : hero.pos, alive: G.state === 'play' || G.state === 'cam', vis: Rev.visibility(), flow: G.flow, r: Rev.me ? Math.max(0.45, Rev.me.r * 0.9) : 0.5, aim: G.cfg.hunterAim, sparkles,
+    hurt(d, from) { if (G.inv > 0) return; ctx.hurt(d, from); Rev.calmT = 0; }, spotted(m) { const q = panOf(m.pos); Sound.at(q.pan, clamp(0.7 - q.d / 30, 0.15, 0.6), () => Sound.camSw()); nums.add(new V3(m.pos.x, 2.4, m.pos.z), 'دیدمت!', 'block'); },
+    shotSound(from, w) { const q = panOf(from); if (q.d < 26) Sound.at(q.pan, clamp(0.55 - q.d / 50, 0.08, 0.4), () => Sound[w.snd] ? Sound[w.snd]() : Sound.shoot()); },
+    landed(m, p, sneak) { onRevHits([{ m, sneak }]); }, hunt: huntEnv };
+}
+function onRevHits(hits, stomp) {
+  if (!hits.length) return; G.super = Math.min(100, G.super + 6 * hits.length); G.hitStop = 0.05; Sound.hit(); buzz(20); flashCross && flashCross();
+  for (const h of hits) { const p = new V3(h.m.pos.x, 1.3, h.m.pos.z); sparkles.burst(p, h.sneak ? '#ffe36b' : '#ffb0d0', h.sneak ? 16 : 9, 3, 0.18, 0.4); if (h.sneak || stomp) nums.add(p.clone().setY(2.1), stomp ? 'پرش روی سر!' : 'غافلگیر!', 'crit'); }
+  Hunt.noise(hero.pos, 9);
+}
+function revAttack() {
+  if (!playing() || !Rev.me) return; const aim = aimInfo();
+  if (Rev.attack(G.camYaw, aim.point, hero, { hunt: huntEnv, lunge(yaw, v) { G.dashV.set(Math.sin(yaw) * v, 0, Math.cos(yaw) * v); G.dashT = 0.13; }, bit(h) { if (h.length) onRevHits(h); else Sound.dash(); }, spit(from) { Sound.splat(); sparkles.burst(from, '#a8ff7a', 6, 2, 0.14, 0.25); Hunt.noise(hero.pos, 7); } })) G.fireCd = Rev.atkCd;
+}
+function revRoar() {
+  if (!playing() || !Rev.me) return;
+  if (G.shockCd > 0) { if (G.hintT <= 0) { weaponPop('غرش تا ' + fa(Math.ceil(G.shockCd)) + ' ثانیهٔ دیگر آماده است'); G.hintT = 1; } return; }
+  G.shockCd = shockCdOf(); const r = Rev.roar(hero, { hunt: huntEnv }); Sound.shock(); G.shake = Rev.form.slam ? 0.5 : 0.3; buzz(60); Rev.me.pop = 0.4;
+  for (let k = 0; k < 40; k++) { const a = k / 40 * 6.283; sparkles.emit(hero.pos.x + Math.cos(a) * 0.6, 0.3, hero.pos.z + Math.sin(a) * 0.6, Math.cos(a) * r.R * 1.6, 0.4, Math.sin(a) * r.R * 1.6, Rev.form.slam ? '#ffcf8a' : '#c8f0ff', 0.25, 0.45, 0); }
+  if (r.n) nums.add(new V3(hero.pos.x, 2.2, hero.pos.z), fa(r.n) + ' گیج', 'crit');
+}
+function revHide() {
+  if (!playing() || !Rev.me) return;
+  if (G.super < 100) { if (G.hintT <= 0) { weaponPop('استتار هنوز پر نشده: ' + fa(Math.floor(G.super)) + '٪'); G.hintT = 1.2; } return; }
+  G.super = 0; Rev.hide(); Sound.freeze ? Sound.freeze() : Sound.superReady(); toast('استتار! تا ۶ ثانیه شکارچی‌ها تقریباً نمی‌بینندت.', 2.5); sparkles.burst(hero.pos.clone().setY(0.8), '#c8f0ff', 40, 4, 0.25, 0.7);
+}
+function modeHud() {
+  const m = G.m2, c = G.cfg; if (!m) return false;
+  if (c.reverse) { setText('leftL', 'شکارچی‌ها'); setText('left', fa(Hunt.standing()) + ' از ' + fa(Hunt.list.length)); setText('wName', 'شکل'); setText('ammo', Rev.form ? Rev.form.name : '—'); return true; }
+  if (c.mode2 === 'crystal') { setText('leftL', 'کریستال'); setText('left', fa(m.got) + ' از ' + fa(m.need)); const tl = Math.ceil(m.timeLeft), ts = fmtTime(tl); if (hudCache.timer !== ts) { hudCache.timer = ts; $('timer').textContent = ts; $('timer').classList.toggle('low', tl <= 15); } return true; }
+  if (c.mode2 === 'rescue') { setText('leftL', 'جوجه‌ها'); setText('left', fa(m.got) + ' از ' + fa(m.need)); return true; }
+  if (c.mode2 === 'escape') { const ex = World.exit.pos, [i, j] = World.tileOf(hero.pos.x, hero.pos.z), f = G.exitFlow ? G.exitFlow[j * World.W + i] : -1; setText('leftL', 'تا دروازه'); setText('left', f >= 0 ? fa(Math.max(1, Math.round(f * T))) + ' متر' : '—'); return true; }
+  return false;
+}
+function drawMode2Map(c, W, s) {
+  const m = G.m2, X = x => (W - 1) * s - x / T * s + s / 2;
+  for (const k of m.crystals || []) { if (k.got) continue; const x0 = X(k.p.x), y0 = X(k.p.z); c.fillStyle = '#7ae8ff'; c.beginPath(); c.moveTo(x0, y0 - 6); c.lineTo(x0 + 4.5, y0); c.lineTo(x0, y0 + 6); c.lineTo(x0 - 4.5, y0); c.closePath(); c.fill(); }
+  for (const k of m.cages || []) { if (k.freed) continue; c.fillStyle = '#ffe066'; c.beginPath(); c.arc(X(k.p.x), X(k.p.z), 4.5, 0, 7); c.fill(); c.strokeStyle = '#5a3a1e'; c.lineWidth = 1.5; c.stroke(); }
+  if (m.ball && m.ball.on) { c.fillStyle = '#ffffff'; c.strokeStyle = '#7ab8ff'; c.lineWidth = 2; c.beginPath(); c.arc(X(m.ball.p.x), X(m.ball.p.z), 7, 0, 7); c.fill(); c.stroke(); }
+  for (const h of Hunt.list) { const d = Math.hypot(h.pos.x - hero.pos.x, h.pos.z - hero.pos.z); if (h.dizzy <= 0 && d > 16 && h.state !== 'hunt' && G.radar <= 0) continue;
+    const x0 = X(h.pos.x), y0 = X(h.pos.z), a = Math.atan2(-Math.cos(h.h.yaw), -Math.sin(h.h.yaw)); c.save(); c.translate(x0, y0); c.rotate(a); c.fillStyle = h.dizzy > 0 ? '#8a8a8a' : h.state === 'hunt' ? '#ff5a4a' : '#ffae4a';
+    c.beginPath(); c.moveTo(7, 0); c.lineTo(-5, 5); c.lineTo(-5, -5); c.closePath(); c.fill(); c.restore(); }
+}
+function modeWin() {
+  const c = G.cfg; if (!c.mode2 || G.state === 'done' || G.state === 'ko') return;
+  const id = c.mode2, s = c.mstage, d = modeDef(id);
+  G.state = 'done'; G.firing = false; G.scopeHold = false; unlock(); hero.startAction('cheer'); G.cine = winCam; Sound.win(); confetti.burst(new V3(hero.pos.x, 2.4, hero.pos.z), 140, 6);
+  const f = G.hp / G.maxHp, stars = f > 0.6 ? 3 : f > 0.3 ? 2 : 1, left = coins.take(), prize = Math.round(mode2Reward(id, s) * (0.6 + 0.2 * stars));
+  save.coins += left + prize; G.coinsGot += left + prize;
+  save.mstage[id] = Math.max(save.mstage[id] | 0, Math.min(d.n + 1, s + 1)); save.mstars[id] = save.mstars[id] || {}; save.mstars[id][s] = Math.max(save.mstars[id][s] | 0, stars);
+  addXP(50 + s * 15); store(); setTimeout(() => { if (G.state === 'done') showMdone(true, stars, left + prize); }, 2000);
+}
+function modeLose(title, sub) {
+  G.state = 'done'; G.firing = false; G.scopeHold = false; unlock(); Sound.lose(); store();
+  setTimeout(() => { if (G.state === 'done') showMdone(false, 0, 0, title, sub); }, 1400);
+}
+const MODE_WIN_TXT = { reverse: 'همهٔ شکارچی‌ها گیج نشستند و ستاره دیدند!', dark: 'همهٔ موجودات شب را در تاریکی پیدا کردی!', crystal: 'همهٔ کریستال‌ها را به‌موقع جمع کردی!', giants: 'غول را شکست دادی!', rescue: 'همهٔ جوجه‌ها آزاد شدند و به خانه برگشتند!', escape: 'از دست گلولهٔ برفی فرار کردی!' };
+function showMdone(win, stars, prize, title, sub) {
+  const c = G.cfg, id = c.mode2, s = c.mstage, d = modeDef(id), last = s >= d.n; G.mdone = { id, s };
+  $('mdT').textContent = win ? (last ? 'همهٔ مرحله‌های «' + d.name + '» تمام شد!' : 'مرحلهٔ ' + fa(s) + ' تمام شد!') : title;
+  $('mdS').textContent = win ? MODE_WIN_TXT[id] : sub || '';
+  $('mdStars').innerHTML = win ? [1, 2, 3].map(k => '<b class="' + (k <= stars ? 'on' : '') + '">★</b>').join('') : '';
+  const stats = [[fmtTime(Math.round(G.time)), 'زمان'], [fa(Math.max(0, Math.round(G.hp / G.maxHp * 100))) + '٪', 'جان'], [fa(prize), 'سکه']];
+  if (id === 'reverse') stats.unshift([fa(Hunt.list.length - Hunt.standing()) + ' از ' + fa(Hunt.list.length), 'شکارچی']);
+  else if (id === 'crystal' || id === 'rescue') stats.unshift([fa(G.m2.got) + ' از ' + fa(G.m2.need), id === 'crystal' ? 'کریستال' : 'جوجه']); else stats.unshift([fa(G.kills), 'موجود']);
+  $('mdStats').innerHTML = stats.map(([v, l]) => `<div><b>${v}</b><span>${l}</span></div>`).join('');
+  $('mdNext').classList.toggle('hidden', !win || last); show('mdone');
+}
+$('mdNext').onclick = () => { const m = G.mdone; if (m) startMode(m.id, m.s + 1); };
+$('mdAgain').onclick = () => { const m = G.mdone; if (m) startMode(m.id, m.s); };
+$('mdModes').onclick = () => { const m = G.mdone; toMenuThen(() => openModes(m && m.id)); };
+$('mdMenu').onclick = () => toMenu();
+// the hub: six cards, a stage picker, and in the reverse mode the creature you want to be
+let mvSel = null, mvStage = 1, mvForm = null;
+function openModes(sel) { Sound.init(); mvSel = sel || mvSel; renderModes(); show('modesView'); }
+function renderModes() {
+  $('mvGrid').innerHTML = MODES2.map(d => { const un = Math.min(d.n, save.mstage[d.id] || 1), done = (save.mstage[d.id] | 0) > d.n, st = Object.values(save.mstars[d.id] || {}).reduce((a, b) => a + (b | 0), 0);
+    return `<button class="mv${mvSel === d.id ? ' on' : ''}" data-m="${d.id}" style="--c:${d.col}"><span class="pics">${d.types.slice(0, 3).map(t => `<img alt="" src="${purl(t)}">`).join('')}</span><b>${d.name}</b><small>${done ? 'تمام شد!' : 'مرحلهٔ ' + fa(un) + ' از ' + fa(d.n)} • ★ ${fa(st)}</small></button>`; }).join('');
+  const d = modeDef(mvSel); $('mvPanel').classList.toggle('hidden', !d); if (!d) return;
+  const un = Math.min(d.n, save.mstage[d.id] || 1); if (mvStage > un || mvStage < 1 || $('mvPanel').dataset.m !== d.id) mvStage = un; $('mvPanel').dataset.m = d.id; $('mvPanel').style.setProperty('--c', d.col);
+  $('mvName').textContent = d.name; $('mvDesc').textContent = d.desc;
+  if (d.id === 'reverse') { mvForm = mvForm || save.revForm;
+    $('mvForms').innerHTML = '<h4>کدام موجود باشی؟</h4>' + REV_FORMS.map(f => `<button class="fm${f.id === mvForm ? ' on' : ''}" data-f="${f.id}"><img alt="" src="${purl(f.id)}"><b>${f.name}</b><small>جان ${fa(f.hp)} • سرعت ${fa(Math.round(f.speed * 100))}٪</small><em>${f.desc}</em></button>`).join(''); }
+  else $('mvForms').innerHTML = '<h4>موجودات این حالت</h4><div class="mvtypes">' + d.types.map(t => `<span><img alt="" src="${purl(t)}"><b>${CREATURES[t].name}</b></span>`).join('') + '</div>';
+  const ss = save.mstars[d.id] || {};
+  $('mvStages').innerHTML = Array.from({ length: d.n }, (_, k) => k + 1).map(k => `<button data-s="${k}" class="${k === mvStage ? 'on' : ''}" ${k > un ? 'disabled' : ''}>${fa(k)}<i>${ss[k] ? '★'.repeat(ss[k]) : k > un ? '🔒' : ''}</i></button>`).join('');
+  $('mvGo').textContent = 'شروع ' + d.name + ' • مرحلهٔ ' + fa(mvStage);
+}
+$('mvGrid').addEventListener('click', e => { const b = e.target.closest('[data-m]'); if (!b) return; mvSel = b.dataset.m; Sound.swap && Sound.swap(); renderModes(); });
+$('mvForms').addEventListener('click', e => { const b = e.target.closest('[data-f]'); if (!b) return; mvForm = b.dataset.f; renderModes(); });
+$('mvStages').addEventListener('click', e => { const b = e.target.closest('[data-s]'); if (!b || b.disabled) return; mvStage = +b.dataset.s; renderModes(); });
+$('mvGo').onclick = () => { if (mvSel) startMode(mvSel, mvStage, mvSel === 'reverse' ? mvForm : null); };
+$('mvBack').onclick = () => { refreshMenu(); show('menu'); };
+$('modesBtn').onclick = () => openModes(mvSel || 'dark');
+$('revBtn').onclick = () => openModes('reverse');
 function autopilot(dt) {
   const a = G.auto; a.t += dt; const dx = a.to.x - hero.pos.x, dz = a.to.z - hero.pos.z, d = Math.hypot(dx, dz);
   if (d > 0.03 && a.t < 5) { const sp = Math.min(2.6, d * 4 + 0.3); hero.vel.set(dx / d * sp, 0, dz / d * sp); hero.pos.addScaledVector(hero.vel, dt); if (Math.hypot(a.to.x - hero.pos.x, a.to.z - hero.pos.z) > d) hero.pos.set(a.to.x, 0, a.to.z); hero.yaw = dampAngle(hero.yaw, Math.atan2(dx, dz), 10, dt); }
@@ -5101,6 +5744,7 @@ function aimInfo() {
   return { point: o.clone().addScaledVector(dir, tHit), target: null, t0, tHit, dir, o };
 }
 function fire() {
+  if (G.mode === 'reverse') { revAttack(); return; }
   if (!hero.hasGun) { if (G.hintT <= 0) { toast(World.crate ? 'اول تفنگ را از روی جعبهٔ چوبی بردار.' : 'تفنگی در دست نداری.'); G.hintT = 3; } return; }
   if (G.reloadT > 0 || G.fireCd > 0) return;
   const w = WEAPONS[G.wi];
@@ -5359,6 +6003,7 @@ function addRing(p, r, dur, col, y) {
   ring.position.set(p.x, y == null ? 0.12 : y, p.z); scene.add(ring); booms.push({ m: ring, t: 0, r, dur });
 }
 function useSuper() {
+  if (G.mode === 'reverse') { revHide(); return; }
   if (!playing() || !hero.hasGun) return;
   if (G.super < 100) { if (G.hintT <= 0) { weaponPop('قدرت ویژه هنوز پر نشده: ' + fa(Math.floor(G.super)) + '٪'); G.hintT = 1.2; } return; }
   const s = superOf(); G.super = 0; G.ms.supers++; stat('supers'); checkMissions();
@@ -5436,6 +6081,7 @@ function landStomp(h) {
 }
 // the shockwave: everything close gets pushed away, dizzy for a moment, and their soft shots vanish
 function shockwave() {
+  if (G.mode === 'reverse') { revRoar(); return; }
   if (!playing() || !hero.hasGun) return;
   if (G.shockCd > 0) { if (G.hintT <= 0) { weaponPop('ضربهٔ انفجاری تا ' + fa(Math.ceil(G.shockCd)) + ' ثانیهٔ دیگر آماده است'); G.hintT = 1; } return; }
   G.shockCd = shockCdOf(); const p = new V3(hero.pos.x, 0.9 + hero.pos.y, hero.pos.z), R0 = 6 + 0.6 * up('shock'), dmg = 20 * G.cfg.gunMul * (1 + 0.25 * up('shock')) * (1 + 0.12 * up('dmg')); G.lastW = 'shock';
@@ -5562,8 +6208,8 @@ function knockOut() {
   }
   $('koT').textContent = ar ? 'میدان بقا تمام شد!' : 'از هوش رفتی!';
   $('koS').textContent = ar ? fa(done) + ' موج را پاک کردی' + (done && done >= save.arenaBest ? ' و رکورد تازه زدی!' : '. بهترین رکوردت ' + fa(save.arenaBest) + ' موج است.') + ' ' + fa(G.kills) + ' موجود و ' + fa(G.coinsGot) + ' سکه.'
-    : 'موجودات بازیگوش این بار برنده شدند. نفس عمیقی بکش و دوباره امتحان کن.';
-  $('retryBtn').textContent = G.mode === 'story' ? 'دوباره همین مرحله' : 'دوباره امتحان کن';
+    : G.mode === 'reverse' ? 'شکارچی‌ها این بار با تور نوری گرفتنت! آرام‌تر نزدیک شو و از پشت سر حمله کن.' : G.cfg.mode2 === 'escape' ? 'گلولهٔ برفی بهت رسید! این بار زودتر بدو و از راه نقشه برو.' : 'موجودات بازیگوش این بار برنده شدند. نفس عمیقی بکش و دوباره امتحان کن.';
+  $('retryBtn').textContent = G.mode === 'story' || G.cfg.mode2 ? 'دوباره همین مرحله' : 'دوباره امتحان کن';
   setTimeout(() => { if (G.state === 'ko') show('ko'); }, 2200);
 }
 function openExit() {
@@ -5636,7 +6282,7 @@ function control(dt) {
   const [ix, iz] = moveInput();
   const sprint = (keys.ShiftLeft || keys.ShiftRight || G.run || Math.hypot(joy.x, joy.y) > 0.95) && iz > 0.2;
   const cy = G.camYaw, fx = Math.sin(cy), fz = Math.cos(cy), rx = -Math.cos(cy), rz = Math.sin(cy);
-  const sp = (sprint ? 6.8 : (G.aimHold > 0 ? 3.8 : 4.4)) * (1 + 0.06 * up('speed')) * (G.boots > 0 ? 1.35 : 1) * (G.onStair || G.holeOK ? 0.72 : 1); // steps slow you down a little
+  const sp = (sprint ? 6.8 : (G.aimHold > 0 ? 3.8 : 4.4)) * (1 + 0.06 * up('speed')) * (G.boots > 0 ? 1.35 : 1) * (G.onStair || G.holeOK ? 0.72 : 1) * (G.mode === 'reverse' && Rev.form ? Rev.form.speed : 1); // steps slow you down a little
   const tx = (fx * iz + rx * ix) * sp, tz = (fz * iz + rz * ix) * sp;
   if (G.dashT > 0) {
     G.dashT -= dt; hero.vel.copy(G.dashV);
@@ -5647,6 +6293,7 @@ function control(dt) {
   if (G.boots > 0 && Math.hypot(hero.vel.x, hero.vel.z) > 3 && Math.random() < dt * 20) sparkles.emit(hero.pos.x, 0.08, hero.pos.z, 0, 0.4, 0, '#c8ff5a', 0.22, 0.4, 0);
   hero.pos.addScaledVector(hero.vel, dt); stairFence(); World.collide(hero.pos, 0.35, true); World.collideProps(hero.pos, 0.35, true);
   for (const c of Herd.list) { if (c.hp <= 0 || c.y > 1.2 || hero.pos.y > c.y + c.h * 0.75) continue; const dx = hero.pos.x - c.pos.x, dz = hero.pos.z - c.pos.z, d = Math.hypot(dx, dz), rr = c.r + 0.3; if (d < rr && d > 1e-4) { hero.pos.x += dx / d * (rr - d) * 0.5; hero.pos.z += dz / d * (rr - d) * 0.5; } }
+  if (Hunt.list.length) for (const m of Hunt.list) { const dx = hero.pos.x - m.pos.x, dz = hero.pos.z - m.pos.z, d = Math.hypot(dx, dz), rr = 0.8; if (d < rr && d > 1e-4) { hero.pos.x += dx / d * (rr - d); hero.pos.z += dz / d * (rr - d); } }
   World.collide(hero.pos, 0.35, true); stairFence();
   hero.sprint = sprint || G.dashT > 0; const moving = Math.hypot(hero.vel.x, hero.vel.z) > 0.3;
   if (hero.hasGun && !((sprint || G.dashT > 0) && moving)) hero.yaw = dampAngle(hero.yaw, G.camYaw, 14, dt);
@@ -5720,6 +6367,7 @@ function drawMap() {
     const rad = G.radar > 0; if (cr.def.invis && cr.vis < 0.45 && !rad) continue;   // the chameleon only shows on radar or when seen
     if (d > 15 && alive > 3 && G.mode !== 'arena' && !rad) continue;
     c.fillStyle = cr.frozen > 0 ? '#9fe8ff' : cr.boss ? '#ffd34a' : cr.def.invis ? '#7affc0' : `rgba(255,110,90,${alive <= 3 ? pulse : 1})`; c.beginPath(); c.arc(cx, cy, cr.boss ? 5 : cr.def.tiny ? 2.4 : cr.def.heavy ? 4.2 : 3.2, 0, 7); c.fill(); }
+  if (G.m2) drawMode2Map(c, W, s);
   if (G.radar > 0) { // radar sweep around you
     const px = (W - 1) * s - hero.pos.x / T * s + s / 2, py = (W - 1) * s - hero.pos.z / T * s + s / 2, a = time * 3.2, R1 = S * 0.75;
     c.strokeStyle = 'rgba(90,255,154,0.55)'; c.lineWidth = 2; c.beginPath(); c.moveTo(px, py); c.lineTo(px + Math.cos(a) * R1, py + Math.sin(a) * R1); c.stroke();
@@ -5732,13 +6380,13 @@ let hudCache = {};
 function setText(id, v) { if (hudCache[id] !== v) { hudCache[id] = v; $(id).textContent = v; } }
 function updateHud() {
   const f = clamp(G.hp / G.maxHp, 0, 1); const w = Math.round(f * 100) + '%'; if (hudCache.hpw !== w) { hudCache.hpw = w; $('hpBar').style.width = w; }
-  setText('hpTxt', fa(Math.max(0, Math.ceil(G.hp)))); setText('ammo', hero.hasGun ? fa(G.ammo) + ' / ' + fa(Math.max(0, ammoOf(WEAPONS[G.wi]) - G.ammo)) : '—'); $('ammo').classList.toggle('low', hero.hasGun && ammoOf(WEAPONS[G.wi]) <= G.mag); setText('wName', hero.hasGun ? WEAPONS[G.wi].short : 'خشاب');
-  if (G.mode === 'timed') { setText('left', fa(G.kills) + ' شکست'); setText('lvTheme', 'زمان‌دار • رکورد ' + fa(save.timedBest));
+  setText('hpTxt', fa(Math.max(0, Math.ceil(G.hp)))); if (!G.cfg.reverse) setText('ammo', hero.hasGun ? fa(G.ammo) + ' / ' + fa(Math.max(0, ammoOf(WEAPONS[G.wi]) - G.ammo)) : '—'); $('ammo').classList.toggle('low', hero.hasGun && ammoOf(WEAPONS[G.wi]) <= G.mag); if (!G.cfg.reverse) setText('wName', hero.hasGun ? WEAPONS[G.wi].short : 'خشاب');
+  if (G.mode === 'timed') { setText('leftL', 'موجودات'); setText('left', fa(G.kills) + ' شکست'); setText('lvTheme', 'زمان‌دار • رکورد ' + fa(save.timedBest));
     const tl = Math.ceil(G.timeLeft), ts = fmtTime(tl); if (hudCache.timer !== ts) { hudCache.timer = ts; $('timer').textContent = ts; $('timer').classList.toggle('low', tl <= 10); } }
-  else setText('left', fa(aliveAll()) + ' از ' + fa(Herd.total() + (Swarm.total || 0)));
+  else if (!(G.cfg.mode2 && modeHud())) { setText('leftL', 'موجودات'); setText('left', fa(aliveAll()) + ' از ' + fa(Herd.total() + (Swarm.total || 0))); }
   if (G.mode === 'arena') setText('lvTheme', (G.waveWait ? (G.wave ? 'موج ' + fa(G.wave + 1) + ' تا ' + fa(Math.ceil(G.waveT)) + ' ثانیهٔ دیگر' : 'آماده باش…') : 'موج ' + fa(G.wave)) + ' • بهترین ' + fa(save.arenaBest));
   const sp = Math.floor(G.super);
-  if (hudCache.sup !== sp) { hudCache.sup = sp; const full = sp >= 100, S = superOf(); $('supBar').style.width = sp + '%'; $('supWrap').classList.toggle('full', full); $('superBtn').style.setProperty('--s', sp / 100); $('superBtn').classList.toggle('ready', full);
+  if (hudCache.sup !== sp) { hudCache.sup = sp; const full = sp >= 100, S = G.mode === 'reverse' ? { name: 'استتار' } : superOf(); $('supBar').style.width = sp + '%'; $('supWrap').classList.toggle('full', full); $('superBtn').style.setProperty('--s', sp / 100); $('superBtn').classList.toggle('ready', full);
     const sl = $('skills').querySelector('.sup'); if (sl) { sl.style.setProperty('--s', sp / 100); sl.classList.toggle('ready', full); }
     $('supLbl').textContent = full ? S.name + ' آماده است' + (isTouch ? '!' : ' • F') : S.name + ' ' + fa(sp) + '٪'; }
   const cs = fa(save.coins); if (hudCache.coinTxt !== cs) { const el = $('coinTxt'); if (hudCache.coinTxt !== undefined) { el.classList.remove('bump'); void el.offsetWidth; el.classList.add('bump'); } setText('coinTxt', cs); }
@@ -5749,7 +6397,7 @@ function updateHud() {
   const OL = openList(), sk = hero.hasGun + '|' + G.wi + '|' + OL.join(',');
   const ak = OL.map(i => ammoOf(WEAPONS[i])).join(',');
   if (hudCache.ammoK !== ak) { hudCache.ammoK = ak; [...$('skills').querySelectorAll('[data-w]')].forEach(b => { const n = ammoOf(WEAPONS[+b.dataset.w]); let e = b.querySelector('em'); if (!e) { e = document.createElement('em'); b.appendChild(e); } e.textContent = fa(n); b.classList.toggle('dry', n <= 0); }); }
-  if (hudCache.skills !== sk) { if (G.skillKey !== OL.join(',')) buildSkills(); hudCache.skills = sk; [...$('skills').querySelectorAll('[data-w]')].forEach(b => { const i = +b.dataset.w; b.classList.toggle('on', i === G.wi && hero.hasGun); });
+  if (hudCache.skills !== sk) { if (G.skillKey !== (G.mode === 'reverse' && G.cfg.reverse ? 'rev' : OL.join(','))) buildSkills(); hudCache.skills = sk; [...$('skills').querySelectorAll('[data-w]')].forEach(b => { const i = +b.dataset.w; b.classList.toggle('on', i === G.wi && hero.hasGun); });
     const w = WEAPONS[G.wi]; $('wpnBtn').innerHTML = hero.hasGun ? w.short + '<br>' + fa(Math.max(1, OL.indexOf(G.wi) + 1)) + '/' + fa(OL.length) : 'سلاح'; $('wpnBtn').style.setProperty('--wc', w.glow + '99'); }
   const hj = G.hjCd > 0 ? (G.hjCd / hjCdOf()).toFixed(2) : '0', shk = G.shockCd > 0 ? (G.shockCd / shockCdOf()).toFixed(2) : '0';
   if (hudCache.hj !== hj) { hudCache.hj = hj; const d = $('skills').querySelector('.jmp .cd'); if (d) d.style.setProperty('--cd', Math.min(1, +hj)); $('jumpBtn').style.setProperty('--r', 1 - Math.min(1, +hj)); }
@@ -5760,7 +6408,7 @@ function updateHud() {
   if (hudCache.cd !== cdr) { hudCache.cd = cdr; const d = $('skills').querySelector('.dash .cd'); if (d) d.style.setProperty('--cd', Math.min(1, +cdr)); $('dashBtn').style.setProperty('--r', 1 - Math.min(1, +cdr)); }
   setText('reload', G.reloadT > 0 ? 'در حال پر کردن خشاب…' : '');
   const B = Herd.boss; const showBoss = B && B.hp > 0 && B.aggro; $('boss').classList.toggle('hidden', !showBoss);
-  if (showBoss) { setText('bossName', B.giant ? 'غول بزرگ: ' + (STORY_BOSS_NAMES[G.cfg.story] || B.def.name) : 'رئیس تاج‌دار: ' + B.def.name); const bw = Math.round(B.hp / B.maxHp * 100) + '%'; if (hudCache.bw !== bw) { hudCache.bw = bw; $('bossBar').style.width = bw; } }
+  if (showBoss) { setText('bossName', B.giant ? 'غول بزرگ: ' + ((G.cfg.mode2 === 'giants' ? GIANT_NAMES[B.type] : STORY_BOSS_NAMES[G.cfg.story]) || B.def.name) : 'رئیس تاج‌دار: ' + B.def.name); const bw = Math.round(B.hp / B.maxHp * 100) + '%'; if (hudCache.bw !== bw) { hudCache.bw = bw; $('bossBar').style.width = bw; } }
   const it = G.interact, pr = $('prompt'), lab = it ? it.label + (isTouch ? '' : '<kbd>E</kbd>') : '';
   if (hudCache.prompt !== lab) { hudCache.prompt = lab; pr.innerHTML = lab; pr.classList.toggle('hidden', !it); }
 }
@@ -5768,6 +6416,7 @@ function updateHud() {
 function update(dt) {
   const st = G.state;
   if (st === 'intro') { G.introT += dt; if (G.introT > 2.6) { G.state = 'play'; G.cine = null; const L0 = G.L, F0 = G.floor; setTimeout(() => { if (G.L !== L0 || G.floor !== F0 || G.state !== 'play') return; if (L0 === 1) toast('پشت سرت یک میز هست. برگرد، نزدیکش برو و کاغذ روی آن را بخوان.', 6);
+    else if (G.cfg.mode2) toast(mode2Tip(), 8);
     else if (G.mode === 'arena') toast('موج‌ها یکی‌یکی از راه می‌رسند. تا جایی که می‌توانی دوام بیاور! بین موج‌ها جانت کمی پر می‌شود.', 5);
     else if (G.mode === 'timed') toast('سه دقیقه وقت داری! هر چند موجود که می‌توانی شکست بده. هر نیم دقیقه کمی سخت‌تر می‌شود.', 5);
     else if (G.mode === 'story') { const s0 = G.cfg.story; toast(((s0 - 1) % 4 === 0 ? storyWorld(s0).intro + ' ' : '') + (G.cfg.boss ? 'غول بزرگ کلید این مرحله را دارد. شکستش بده!' : 'کلید آبی مرحله را پیدا کن تا قفل در خروج باز شود. لازم نیست همهٔ موجودات را شکست بدهی.'), (s0 - 1) % 4 === 0 ? 8 : 5); }
@@ -5808,6 +6457,7 @@ function update(dt) {
   if (Swarm.n && st !== 'intro') { swarmEnv.flow = G.flow; swarmEnv.alive = playing(); swarmEnv.frozen = G.freezeT; G.popFx = 0; Swarm.update(dt, time, swarmEnv); }
   updatePickups(dt); updateChests(dt); updateBooms(dt); updateDrone(dt); updateShield(); updatePads(dt);
   if (Team.list.length && st !== 'intro') { teamTick(); Team.update(dt, time, teamEnv); }
+  if (G.cfg.mode2) updateMode2(dt, st);
   // ambience: water drops from the ceiling, creatures calling from somewhere far off in the maze
   drips.update(dt, G.dripRate, hero.pos, WALL_H, p => { const q = panOf(p); if (q.d < 11) { sparkles.burst(p, '#cfeeff', 6, 1.6, 0.12, 0.35); Sound.at(q.pan, clamp(1 - q.d / 11, 0.1, 0.8), () => Sound.drip()); } });
   G.callT -= dt;
@@ -5822,7 +6472,7 @@ function update(dt) {
   const ex = World.exit; ex.uni.open.value = damp(ex.uni.open.value, G.exitOpen ? 1 : 0, 2, dt); ex.light.intensity = G.exitOpen ? 2.4 + Math.sin(time * 3) * 0.4 : 1.0; ex.gem.rotation.y = time * 1.5;
   const de = Math.hypot(ex.pos.x - hero.pos.x, ex.pos.z - hero.pos.z);
   if (ex.stairs && G.exitOpen && Math.random() < dt * 22) { const z = ex.z0 + Math.random() * (ex.zEnd - ex.z0 - 0.3), p = ex.local(z, (Math.random() - 0.5) * 2); sparkles.emit(p.x, ex.climb(z) + 0.1, p.z, 0, 1.1 + Math.random(), 0, '#ffe9a8', 0.15, 1.3, 0); }
-  if (playing() && G.exitOpen && de < 1.3 && !(ex.stairs && walkStairs())) { if (ex.stairs) climbStairs(); else levelComplete(); }
+  if (playing() && G.exitOpen && de < 1.3 && !(ex.stairs && walkStairs())) { if (G.cfg.mode2) modeWin(); else if (ex.stairs) climbStairs(); else levelComplete(); }
   else if (playing() && G.mode === 'story' && !G.exitOpen && de < 2.6 && G.exitWarnT <= 0) { toast('در خروج قفل است. ' + (G.cfg.boss ? 'غول بزرگ کلید را دارد!' : 'کلید آبی مرحله را پیدا کن.'), 3); G.exitWarnT = 6; Sound.empty(); }
   else if (playing() && G.mode === 'level' && !G.exitOpen && de < 2.6 && G.exitWarnT <= 0) { toast((ex.stairs ? 'پله‌های طبقهٔ بعد هنوز بسته است. ' : 'دروازه هنوز بسته است. ') + fa(aliveAll()) + ' موجود دیگر مانده.', 3); G.exitWarnT = 6; }
   G.exitWarnT -= dt;
@@ -5912,8 +6562,8 @@ function frame(now) {
 
 // ------------------------------------------------------------------ menus
 function pause() { if (!playing()) return; G.state = 'pause'; G.firing = false; G.scopeHold = false; G.touchScope = false; unlock(); const ar = G.mode === 'arena', md = G.mode;
-  $('pauseSub').textContent = ar ? 'میدان بقا • موج ' + fa(G.wave) + ' • بهترین ' + fa(save.arenaBest) : md === 'timed' ? 'زمان‌دار • ' + fmtTime(Math.ceil(G.timeLeft)) + ' مانده • ' + fa(G.kills) + ' موجود' : md === 'story' ? G.cfg.name : 'مرحلهٔ ' + fa(G.L) + ' • ' + floorLabel();
-  $('restartBtn').textContent = ar ? 'شروع دوبارهٔ میدان' : md === 'timed' ? 'شروع دوباره' : md === 'story' ? 'شروع دوبارهٔ این مرحله' : G.floor > 0 ? 'شروع دوبارهٔ این طبقه' : 'شروع دوبارهٔ مرحله';
+  $('pauseSub').textContent = ar ? 'میدان بقا • موج ' + fa(G.wave) + ' • بهترین ' + fa(save.arenaBest) : md === 'timed' ? 'زمان‌دار • ' + fmtTime(Math.ceil(G.timeLeft)) + ' مانده • ' + fa(G.kills) + ' موجود' : md === 'story' || G.cfg.mode2 ? G.cfg.name : 'مرحلهٔ ' + fa(G.L) + ' • ' + floorLabel();
+  $('restartBtn').textContent = ar ? 'شروع دوبارهٔ میدان' : md === 'timed' ? 'شروع دوباره' : md === 'story' || G.cfg.mode2 ? 'شروع دوبارهٔ این مرحله' : G.floor > 0 ? 'شروع دوبارهٔ این طبقه' : 'شروع دوبارهٔ مرحله';
   $('pSens').value = save.sens; $('pStairs').value = save.stairs; $('pAuto').setAttribute('aria-pressed', save.autoFire); $('pAuto').textContent = save.autoFire ? 'روشن' : 'خاموش';
   $('pMis').innerHTML = G.missions.length ? '<h3>مأموریت‌های این مرحله</h3>' + misHTML() : ''; show('pause'); }
 function resume() { G.state = 'play'; show(null); lock(); last = performance.now(); }
@@ -5932,6 +6582,8 @@ function refreshMenu() {
   $('storyBtn').innerHTML = 'حالت داستانی' + `<small>${save.story > STORY_N ? 'تمام شد! ★ ' + fa(Object.values(save.sstars).reduce((a, b) => a + (b | 0), 0)) : 'مرحلهٔ ' + fa(save.story) + ' از ' + fa(STORY_N) + ' • ' + storyWorld(Math.min(save.story, STORY_N)).name}</small>`;
   $('timedBtn').innerHTML = 'زمان‌دار' + `<small>${save.timedBest ? 'رکورد ' + fa(save.timedBest) + ' موجود' : 'سه دقیقه'}</small>`;
   $('wheelBtn').classList.toggle('ready', save.wheelDay !== today()); $('achBtn').textContent = 'دستاوردها ' + fa(save.ach.length) + '/' + fa(ACHIEVEMENTS.length);
+  { const rv = save.mstage.reverse | 0, nd = MODES2.slice(1).reduce((n, d) => n + ((save.mstage[d.id] | 0) > d.n ? 1 : 0), 0);
+    $('revBtn').innerHTML = 'حالت برعکس' + `<small>${rv > 12 ? 'تمام شد!' : 'مرحلهٔ ' + fa(Math.max(1, rv)) + ' از ۱۲ • تو موجودی'}</small>`; $('modesBtn').innerHTML = 'حالت‌های تازه' + `<small>${nd ? fa(nd) + ' از ۵ تمام شد' : '۵ حالت با موجودات تازه'}</small>`; }
   $('arenaBtn').innerHTML = 'میدان بقا' + `<small>${save.arenaBest ? 'رکورد ' + fa(save.arenaBest) + ' موج' : 'موج‌های بی‌پایان'}</small>`;
 }
 function openLevels() {
@@ -6143,7 +6795,7 @@ addEventListener('resize', resize);
 resize();
 document.fonts && document.fonts.ready.then(() => { if (World.group && G.state === 'menu') { } });
 setTimeout(() => { buildLevel(save.max, true); G.state = 'menu'; refreshMenu(); show('menu'); requestAnimationFrame(frame); setTimeout(checkAch, 1200); }, 30);
-window.__game = { jump, shockwave, startStory, startTimed, openStory, openBoard, showResults, timedSpawn, storyConfig, addXP, flashlight, confetti, puffs, casings, tracers, openStoryGate, aimInfo, fire, renderShop, setShopTab(t) { shopTab = t; renderShop(); }, get prScale() { return prScale; }, useSuper, startArena, openWheel, spinWheel, openAch, checkMissions, nextWave, zaps, pickups, misHTML, superOf, bolts, buildLevel, renderer, G, hero, World, Herd, startLevel, interact, cams, nextFloor, climbStairs, retryFloor, resumeOrStart, useComputer, teleport, closeRead, camera, save, chests, coins, drone, switchWeapon, dash, openShop, addPickup, store, nearestInteract, forceKillAll() { for (const c of Herd.list.slice()) if (c.hp > 0) Herd.damage(c, 1e9, ctx); } };
+window.__game = { startMode, openModes, modeWin, freeCage, get m2() { return G.m2; }, jump, shockwave, startStory, startTimed, openStory, openBoard, showResults, timedSpawn, storyConfig, addXP, flashlight, confetti, puffs, casings, tracers, openStoryGate, aimInfo, fire, renderShop, setShopTab(t) { shopTab = t; renderShop(); }, get prScale() { return prScale; }, useSuper, startArena, openWheel, spinWheel, openAch, checkMissions, nextWave, zaps, pickups, misHTML, superOf, bolts, buildLevel, renderer, G, hero, World, Herd, startLevel, interact, cams, nextFloor, climbStairs, retryFloor, resumeOrStart, useComputer, teleport, closeRead, camera, save, chests, coins, drone, switchWeapon, dash, openShop, addPickup, store, nearestInteract, forceKillAll() { for (const c of Herd.list.slice()) if (c.hp > 0) Herd.damage(c, 1e9, ctx); } };
 }
 
 </script>

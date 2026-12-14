@@ -54,7 +54,19 @@ const CREATURES = {
   splitter: { name: 'ژلهٔ دوقلو',     unlock: 7,  hp: 34,  speed: 3.0, dmg: 7,  r: .52, h: .9,  move: 'hop',   score: 12, split: true, cols: ['#7fe0d0', '#ff9ad5', '#b39cff', '#ffc46b'] },
   birdie:   { name: 'پرندهٔ پفکی',    unlock: 9,  hp: 20,  speed: 4.6, dmg: 7,  r: .4,  h: .58, move: 'fly', fly: 2.7, dive: true, score: 13, cols: ['#ffd36b', '#9fd8ff', '#ffa3c8', '#b6f08a'] },
   chub:     { name: 'خرس تپل',       unlock: 12, hp: 150, speed: 1.55, dmg: 18, r: .8, h: 1.4, move: 'walk',  score: 26, heavy: true, stomp: true, cols: ['#c89a6a', '#f2efe8', '#e8b0c0', '#a8c8e8'] },
-  ghosty:   { name: 'آفتاب‌پرست نامرئی', unlock: 18, hp: 36, speed: 3.6, dmg: 9, r: .45, h: .62, move: 'walk', score: 18, invis: true, cols: ['#8ae07a', '#7ad0e0', '#e0a07a', '#c79aff'] }
+  ghosty:   { name: 'آفتاب‌پرست نامرئی', unlock: 18, hp: 36, speed: 3.6, dmg: 9, r: .45, h: .62, move: 'walk', score: 18, invis: true, cols: ['#8ae07a', '#7ad0e0', '#e0a07a', '#c79aff'] },
+  // v7: creatures that only live in the new modes (unlock 9999 keeps them out of the normal levels)
+  lantern:  { name: 'فانوس‌ماهی',      unlock: 9999, hp: 26, speed: 2.6, dmg: 7,  r: .45, h: .7,  move: 'fly', fly: 1.7, score: 14, glow: true, ranged: { cd: 2.4, dmg: 7, speed: 9, col: '#ffe28a', size: .15 }, cols: ['#5ab0ff', '#ff8ac0', '#8affd0', '#c08aff'] },
+  owl:      { name: 'جغد خواب‌آلود',    unlock: 9999, hp: 30, speed: 4.2, dmg: 8,  r: .45, h: .7,  move: 'fly', fly: 2.4, dive: true, score: 14, cols: ['#a8865a', '#c8b090', '#8a7a9a'] },
+  fluff:    { name: 'پشمک سایه‌ای',     unlock: 9999, hp: 14, speed: 6.4, dmg: 5,  r: .32, h: .5,  move: 'walk', tiny: true, score: 9, cols: ['#6a5a8a', '#4a5a7a', '#8a6a9a'] },
+  mole:     { name: 'موش‌کور کریستالی', unlock: 9999, hp: 36, speed: 3.4, dmg: 10, r: .5,  h: .6,  move: 'charge', score: 15, cols: ['#8a6a5a', '#a07a6a', '#6a5a5a'] },
+  bat:      { name: 'خفاش پشمالو',      unlock: 9999, hp: 20, speed: 4.8, dmg: 7,  r: .4,  h: .5,  move: 'fly', fly: 2.6, dive: true, score: 13, cols: ['#6a4a8a', '#4a4a6a', '#8a5a7a'] },
+  dragon:   { name: 'اژدهای کوچولو',    unlock: 9999, hp: 60, speed: 2.4, dmg: 10, r: .55, h: 1.1, move: 'walk', score: 20, ranged: { cd: 2.2, dmg: 9, speed: 11, col: '#ff9a3a', size: .18 }, cols: ['#6ad07a', '#ff7a6a', '#7aa8ff', '#c08aff'] },
+  turtle:   { name: 'لاک‌پشت زره‌پوش',  unlock: 9999, hp: 90, speed: 2.0, dmg: 14, r: .65, h: .8,  move: 'charge', heavy: true, score: 22, cols: ['#5aa86a', '#8ab05a', '#4a9a8a'] },
+  spider:   { name: 'عنکبوت پشمالو',    unlock: 9999, hp: 18, speed: 5.2, dmg: 6,  r: .38, h: .5,  move: 'walk', tiny: true, score: 12, ranged: { cd: 3, dmg: 5, speed: 9, col: '#f4f4ff', size: .12 }, cols: ['#4a3a5a', '#6a4a3a', '#3a4a6a'] },
+  snake:    { name: 'مار فنری',         unlock: 9999, hp: 28, speed: 3.8, dmg: 8,  r: .42, h: .7,  move: 'hop', score: 12, cols: ['#ffcf4a', '#7ae07a', '#ff8ad0'] },
+  penguin:  { name: 'پنگوئن سرسره‌ای',  unlock: 9999, hp: 34, speed: 3.2, dmg: 9,  r: .45, h: .9,  move: 'charge', score: 14, cols: ['#2a3040', '#30304a'] },
+  bunny:    { name: 'خرگوش برفی',       unlock: 9999, hp: 16, speed: 5.8, dmg: 5,  r: .35, h: .7,  move: 'hop', tiny: true, score: 10, cols: ['#ffffff', '#f4e8ff', '#ffe8f0'] },
 };
 const CREATURE_ORDER = Object.keys(CREATURES);
 
