@@ -56,10 +56,38 @@ export function tintMat(key = 'tint', rough = 0.6) {
   });
 }
 
+// Instanced creature material: tint like tintMat + a tiny per-vertex rig driven by the instanced attribute iAnim
+// (x walk phase, y leg amplitude, z neck pitch). aSwing part codes: +-1 legs (pitch about the hip, opposite phases),
+// 2 tail (idle yaw wag), 3 neck + head (pitch by iAnim.z), 4 wings (flap about the body axis), 0 rigid.
+// Whole herds animate in one draw call per material, no skinning, no per-frame geometry work.
+export function creatureMat(key = 'creature', rough = 0.6, o = {}) {
+  return mat('pb:creature:' + key + rough, () => {
+    const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: rough, metalness: 0, ...o });
+    m.onBeforeCompile = (sh) => {
+      sh.uniforms.uT = shaderTime;
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', `#include <common>
+attribute float aTint; attribute float aSwing; attribute vec3 aPivot; attribute vec3 iAnim; uniform float uT;
+mat3 pbRig() {
+  float s = aSwing; float ph = iAnim.x; float a = 0.0;
+  if (abs(s) > 0.5 && abs(s) < 1.5) { a = sin(ph + (s < 0.0 ? 3.14159 : 0.0)) * 0.6 * iAnim.y; float c = cos(a), n = sin(a); return mat3(1.0, 0.0, 0.0, 0.0, c, n, 0.0, -n, c); }
+  if (s > 1.5 && s < 2.5) { a = sin(uT * 2.2 + float(gl_InstanceID) * 1.7 + ph * 0.5) * 0.2; float c = cos(a), n = sin(a); return mat3(c, 0.0, -n, 0.0, 1.0, 0.0, n, 0.0, c); }
+  if (s > 2.5 && s < 3.5) { a = iAnim.z; float c = cos(a), n = sin(a); return mat3(1.0, 0.0, 0.0, 0.0, c, n, 0.0, -n, c); }
+  if (s > 3.5 && s < 4.5) { a = sin(ph) * 0.75 * iAnim.y * sign(position.x - aPivot.x); float c = cos(a), n = sin(a); return mat3(c, n, 0.0, -n, c, 0.0, 0.0, 0.0, 1.0); }
+  return mat3(1.0);
+}`).replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n  mat3 pbR = pbRig(); objectNormal = pbR * objectNormal;')
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\n  transformed = aPivot + pbR * (transformed - aPivot);')
+        .replace('#include <color_vertex>', THREE.ShaderChunk.color_vertex.replace('vColor.rgb *= instanceColor.rgb;', 'vColor.rgb *= mix(vec3(1.0), instanceColor.rgb, aTint);'));
+    };
+    m.customProgramCacheKey = () => 'pbcreature';
+    return m;
+  });
+}
+
 // ---------------------------------------------------------------- Geo: primitive builder
 // add(material, geometry, { p:[x,y,z], r:[x,y,z] (YXZ), s:number|[x,y,z], m: Matrix4, color, paint(x,y,z)->hex|Color (local), shade(x,y,z)->k, tint:0|1 })
 export class Geo {
-  constructor() { this.groups = new Map(); this.xf = new THREE.Matrix4(); this.yaw = 0; this.stack = []; this.cols = []; }
+  // anim: add rig attributes (aSwing part code + aPivot) for creatureMat; set G.rig = { swing, pivot:[x,y,z] } as default
+  constructor({ anim = false } = {}) { this.groups = new Map(); this.xf = new THREE.Matrix4(); this.yaw = 0; this.stack = []; this.cols = []; this.anim = anim; this.rig = null; }
   // local frames (like Kit.push): position + yaw; colliders follow the frame
   push(x = 0, y = 0, z = 0, yaw = 0) { this.stack.push([this.xf.clone(), this.yaw]); this.xf.multiply(new THREE.Matrix4().makeRotationY(yaw).setPosition(x, y, z)); this.yaw += yaw; return this; }
   pop() { const s = this.stack.pop(); this.xf = s[0]; this.yaw = s[1]; return this; }
@@ -85,10 +113,16 @@ export class Geo {
     }
     g.setAttribute('color', new THREE.BufferAttribute(col, 3));
     g.setAttribute('aTint', new THREE.BufferAttribute(new Float32Array(n).fill(o.tint ?? 1), 1));
+    if (this.anim) {
+      const rig = o.swing != null ? { swing: o.swing, pivot: o.pivot || [0, 0, 0] } : this.rig || { swing: 0, pivot: [0, 0, 0] };
+      const pv = _n.set(rig.pivot[0], rig.pivot[1], rig.pivot[2]); if (this.stack.length) pv.applyMatrix4(this.xf);
+      const piv = new Float32Array(n * 3); for (let i = 0; i < n * 3; i += 3) { piv[i] = pv.x; piv[i + 1] = pv.y; piv[i + 2] = pv.z; }
+      g.setAttribute('aSwing', new THREE.BufferAttribute(new Float32Array(n).fill(rig.swing), 1)); g.setAttribute('aPivot', new THREE.BufferAttribute(piv, 3));
+    }
     if (o.m) _m.copy(o.m);
     else {
       const s = o.s ?? 1; const r = o.r; const p = o.p;
-      if (!r && s === 1 && !this.stack.length && !o.pre) { if (p) g.translate(p[0], p[1], p[2]); return this._push(material, g); }
+      if (!r && s === 1 && !this.stack.length && !o.pre) { if (p) { g.attributes.position.applyMatrix4(_m.makeTranslation(p[0], p[1], p[2])); g.attributes.position.needsUpdate = true; } return this._push(material, g); }
       const sv = Array.isArray(s) ? s : [s, s, s];
       _m.compose(_p.set(p ? p[0] : 0, p ? p[1] : 0, p ? p[2] : 0), r ? _q.setFromEuler(_e.set(r[0], r[1], r[2], 'YXZ')) : _q.identity(), _s.set(sv[0], sv[1], sv[2]));
     }
@@ -137,9 +171,12 @@ export function eye(G, m, p, dir, r, { iris = 0x3a2414, white = 0xffffff, flat =
 }
 
 // ---------------------------------------------------------------- instancing
-export function instanced(parts, mats, { shadow = false, receive = true, colors = null, dynamic = false } = {}) {
+export function instanced(parts, mats, { shadow = false, receive = true, colors = null, dynamic = false, anim = false } = {}) {
   const g = new THREE.Group();
+  // creature rigs: one shared per-instance attribute iAnim = (walk phase, leg amplitude, neck pitch)
+  const ia = anim ? new THREE.InstancedBufferAttribute(new Float32Array(Math.max(1, mats.length) * 3), 3) : null; if (ia) { ia.setUsage(THREE.DynamicDrawUsage); g.userData.iAnim = ia; }
   for (const p of parts) {
+    if (ia) p.geometry.setAttribute('iAnim', ia);
     const im = new THREE.InstancedMesh(p.geometry, p.material, Math.max(1, mats.length)); im.count = mats.length;
     for (let i = 0; i < mats.length; i++) im.setMatrixAt(i, mats[i]);
     if (colors) for (let i = 0; i < mats.length; i++) im.setColorAt(i, _c.set(colors[i % colors.length]));
@@ -293,3 +330,8 @@ export function talk(game, lines, opts) { game.ui.dialog?.show?.(lines.map((l) =
 export function shoreAt(game, isl, a) { return game.world.shorePoint(isl, isl.x + Math.sin(a) * isl.r * 2.2, isl.z + Math.cos(a) * isl.r * 2.2); }
 // local-to-world helper for an island-centred frame rotated by yaw
 export function frame(isl, yaw = 0) { const c = Math.cos(yaw), s = Math.sin(yaw); return (lx, lz) => ({ x: isl.x + lx * c + lz * s, z: isl.z - lx * s + lz * c }); }
+// positional one-shot: distance attenuation from the listener (camera) + both option spellings used in the codebase
+export function sfx(game, name, pos = null, vol = 1) {
+  const o = { volume: vol, vol }; if (pos) { const c = game.camera.position; o.distance = Math.hypot(pos.x - c.x, pos.y - c.y, pos.z - c.z); o.pos = pos; }
+  game.audio.play(name, o);
+}

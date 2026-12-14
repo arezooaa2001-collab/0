@@ -4,7 +4,7 @@
 export default async ({ ev, shot, sim }) => {
   await ev(() => { const g = __game; g.actions.newGame({ name: 'آرش', parrotName: 'پیکو' }); });
   await sim(1.0);
-  await ev(() => { const g = __game; g.ui.dialog?.cutscene?.(false); g.cameraCtl.cinematic = null; if (g.mode === 'cutscene') g.mode = 'foot'; g.sys.progress?.skipTutorial?.(); g.ui.dialog?.close?.(); g.sky.hour = 10.5;
+  await ev(() => { const g = __game; g.ui.dialog?.cutscene?.(false); g.cameraCtl.cinematic = null; if (g.mode === 'cutscene') g.mode = 'foot'; g.sys.progress?.skipTutorial?.(); g.ui.dialog?.close?.(); g.sky.hour = 10.5; if (g.sys.progress) g.sys.progress.dailyAvailable = () => false;
     const R = g.renderer; const info = R.renderer.info; info.autoReset = false; const r = R.render.bind(R); window.__calls = 0;
     R.render = (dt) => { info.reset(); r(dt); window.__calls = info.render.calls; window.__tris = info.render.triangles; };
     const df = g.world.decorFn; window.__decor = {}; g.world.decorFn = (isl) => { const s = performance.now(); df(isl); window.__decor[isl.id] = Math.round(performance.now() - s); };
@@ -15,6 +15,10 @@ export default async ({ ev, shot, sim }) => {
       ['cd-sea', null, 360, 95, 0, 0, 10.5], ['cd-sea-w', null, 300, 60, -1.6, 0, 16.5],
       ['cd-plaza', 'plaza', 32, 11, 0.15, 2, 10.5], ['cd-shop', 'plaza', 14, 4, 0.05, 2, 11], ['cd-ice', 'icecream', 26, 7, 0.7, 4, 12],
       ['cd-pond', 'pond', 24, 9, -0.6, 0, 9.5], ['cd-path', 'beach', 18, 6, 0.0, 2, 15], ['cd-night', 'plaza', 34, 12, 0.3, 2, 22], ['cd-night-sea', null, 300, 70, 0.2, 0, 21.5],
+    ],
+    dino: [
+      ['dn-sea', null, 420, 110, 0, 10, 10.5], ['dn-meadow', 'meadow', 52, 16, 0.2, 4, 10], ['dn-close', 'meadow', 22, 5, -0.6, 3, 15.5], ['dn-nest', 'nest', 11, 4.5, 0.5, 0.5, 11],
+      ['dn-dig', 'dig', 22, 9, 0.9, 0, 12], ['dn-volcano', 'volcano', 160, 30, 0.6, -10, 13], ['dn-night', 'meadow', 48, 14, 0.2, 3, 22.5],
     ],
   };
   const regs = (process.env.REG || 'candy').split(','); const only = process.env.VIEWS ? process.env.VIEWS.split(',') : null;

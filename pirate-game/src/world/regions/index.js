@@ -18,4 +18,5 @@ export const REGION_TYPES = {};
 
 // ---- regions pack B: candy island, friendly dinosaurs, sunken coral city, lantern lagoon, windmill hills
 import * as candy from './candy.js';
-Object.assign(REGION_TYPES, { candy });
+import * as dino from './dino.js';
+Object.assign(REGION_TYPES, { candy, dino });

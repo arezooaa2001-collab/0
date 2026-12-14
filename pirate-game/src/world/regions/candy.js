@@ -6,7 +6,7 @@ import { rng, clamp, smoothstep } from '../../core/util.js';
 import { buildingMaterials } from '../../models/buildings.js';
 import { Character } from '../../models/character.js';
 import { Butterflies } from '../../models/animals.js';
-import { Geo, vcMat, instanced, scatter, paintTerrain, glowPoints, registerNight, regionState, talk, kept, signMat, trackNight, nearSwitch, PI, TAU } from './packb.js';
+import { Geo, vcMat, instanced, scatter, paintTerrain, glowPoints, registerNight, regionState, talk, kept, signMat, trackNight, nearSwitch, sfx, PI, TAU } from './packb.js';
 import * as CM from './candy-models.js';
 
 const { CANDY } = CM;
@@ -166,7 +166,7 @@ export function decorate(c) {
       const j = jel[i];
       if (game.mode === 'foot' && !game.inInterior && Math.abs(p.pos.x - j.x) < 1.45 && Math.abs(p.pos.z - j.z) < 1.45 && p.onGround && Math.abs(p.pos.y - (j.y + 1.1)) < 0.12 && p.vy <= 0.01) {
         const big = game.input.held.has('jump') || game.input.pressed.has('jump'); p.vy = big ? 17.5 : 13.5; p.onGround = false; p.state = 'air'; p.fallStart = p.pos.y + 6; p.char.play('jump', true); j.sq = 1;
-        game.audio.play('boing', { pos: p.pos }); game.particles.stars?.(jp.set(j.x, j.y + 1.2, j.z), 5); if (!boingT && big) { boingT = 6; game.say('ووووی! بالاتر! بالاتر! قار! 🦘', 2.5); }
+        sfx(game, 'boing', p.pos); game.particles.stars?.(jp.set(j.x, j.y + 1.2, j.z), 5); if (!boingT && big) { boingT = 6; game.say('ووووی! بالاتر! بالاتر! قار! 🦘', 2.5); }
       }
       j.sq = Math.max(0, j.sq - dt * 1.6); const w = Math.sin((1 - j.sq) * 18) * j.sq * 0.28;
       jMesh.setMatrixAt(i, jm.compose(jp.set(j.x, j.y, j.z), jq.identity(), js.set(1 + w * 0.6, 1 - w, 1 + w * 0.6)));
