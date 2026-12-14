@@ -120,6 +120,7 @@ export class InteriorManager {
   // ---------- interactable routing ----------
   use(inter, it) {
     const g = this.game; const D = g.ui.dialog; const id = it.id;
+    if (typeof it.use === 'function') { it.use(g, inter, it); return; } // add-on region interiors bring their own handlers
     if (id === 'counter' && inter.id === 'tavern') { g.sys.npcs?.talk('goli'); return; }
     if (id === 'curator' || id === 'counter' && inter.id === 'museum') { g.sys.npcs?.talk('niloofar'); return; }
     if (id === 'captain') { g.sys.npcs?.talk('bahram'); return; }

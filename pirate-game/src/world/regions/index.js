@@ -23,3 +23,10 @@ import * as sunken from './sunken.js';
 import * as lantern from './lantern.js';
 import * as windmill from './windmill.js';
 Object.assign(REGION_TYPES, { candy, dino, sunken, lantern, windmill });
+
+// region pack A: «بندر بادگیر», «شهربازی شادی», «قلعه‌ی ریش‌قرمز», «درخت کهن»
+import badgir from './badgir.js';
+import carnival from './carnival.js';
+import fortress from './fortress.js';
+import bigtree from './bigtree.js';
+Object.assign(REGION_TYPES, { badgir, carnival, fortress, bigtree });
