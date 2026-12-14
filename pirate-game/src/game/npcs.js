@@ -60,6 +60,7 @@ export class Npcs {
     // face the player
     if (n.char) { const p = g.player.pos; n.faceTo = Math.atan2(p.x - n.group.position.x, p.z - n.group.position.z); }
     if (g.sys.quests?.onNpcArrive?.(id)) return;
+    if (g.sys.people?.talk?.(id)) return; // named townspeople, their quests & letters (game/people.js)
     if (g.sys.quests?.talk?.(id)) return;
     if (!D) { if (PANEL[id]) g.ui.menus?.open(PANEL[id], { npc: id }); return; }
     const S = g.state; const met = (S.story.flags.met = S.story.flags.met || {});
@@ -208,7 +209,7 @@ export class Npcs {
       if (id === 'parrot' || id === 'Q') { const A = g.opts.animals; if (!A?.Parrot) return (this.portraits[id] = null); model = new A.Parrot(); model.update?.(0.016); }
       else if (id === 'player' || id === 'P') model = new Character(g.player.char.look);
       else if (def?.animal === 'monkeyKing') { const A = g.opts.animals; if (!A?.Monkey) return (this.portraits[id] = null); model = new A.Monkey({ king: true }); model.update?.(0.016); }
-      else if (def?.look) { model = new Character(def.look); model.update(0.016, 0); }
+      else if (def?.look) { model = def.portraitModel?.() || new Character(def.look); model.update(0.016, 0); }
       else return (this.portraits[id] = null);
       url = this.renderPortrait(model.group, id === 'parrot' || id === 'Q' ? 0.3 : def?.animal ? 0.85 : null);
     } catch (e) { console.warn('portrait', id, e); url = null; }
