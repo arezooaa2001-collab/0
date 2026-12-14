@@ -17,7 +17,7 @@ export class Spyglass {
     this.view = el('div', 'spy-view hidden', '<div class="spy-ring"></div><div class="spy-cross"></div><div class="spy-zoom"></div><div class="spy-labels"></div>');
     const layer = this.fun.layer; layer.insertBefore(this.view, layer.firstChild);
     this.zoomEl = this.view.querySelector('.spy-zoom'); this.labWrap = this.view.querySelector('.spy-labels');
-    this.labels = []; for (let i = 0; i < NL; i++) { const l = el('div', 'spy-lab hidden'); this.labWrap.appendChild(l); this.labels.push({ el: l, text: null, vis: false }); }
+    this.labels = []; for (let i = 0; i < NL; i++) { const l = el('div', 'spy-lab hidden'); this.labWrap.appendChild(l); this.labels.push({ el: l, key: null, dr: -1, cls: null, px: 0, py: 0, shown: false }); }
   }
   reset() { this.close(true); }
   abort() { this.close(true); }
@@ -68,7 +68,7 @@ export class Spyglass {
   }
   close(force = false) {
     if (!this.on) return; const g = this.g; const p = g.player; const c = g.cameraCtl; this.on = false;
-    this.view.classList.add('hidden'); g.ui.hud?.layer?.classList.remove('spying'); g.uiRoot?.classList.remove('spying'); for (const l of this.labels) { l.vis = false; l.el.classList.add('hidden'); }
+    this.view.classList.add('hidden'); g.ui.hud?.layer?.classList.remove('spying'); g.uiRoot?.classList.remove('spying'); for (const l of this.labels) { l.shown = false; l.el.classList.add('hidden'); }
     p.group.visible = true; if (this.saved) { c.yaw = this.yaw; c.pitch = 0.3; c.zoom = this.saved.zoom; }
     if (this.prev === 'ship') { p.char.setTool(null); p.char.play('steer'); }
     g.camera.fov = 55; g.camera.updateProjectionMatrix();
@@ -98,54 +98,59 @@ export class Spyglass {
     return true;
   }
   // ---------- labels ----------
+  // one label: projected into the lens; returns the distance from the lens centre (px) or -1 when not shown.
+  // Text is rebuilt only when its rounded distance changes (no per-frame strings for still labels).
+  label(x, y, z, text, cls, key) {
+    if (this.n >= NL) return -1; const cam = this.g.camera; const cx = x - cam.position.x, cy = y - cam.position.y, cz = z - cam.position.z;
+    if (cx * _d.x + cy * _d.y + cz * _d.z <= 1) return -1; // behind the glass (far points lie past the far plane: no z test)
+    _v.set(x, y, z).project(cam); const W = innerWidth, H = innerHeight;
+    const sx = (_v.x * 0.5 + 0.5) * W, sy = (-_v.y * 0.5 + 0.5) * H; const dc = Math.hypot(sx - W / 2, sy - H / 2); if (dc > this.R * 0.92) return -1;
+    const L = this.labels[this.n++]; const dist = Math.hypot(cx, cy, cz); const dr = dist < 100 ? Math.round(dist) : Math.round(dist / 10) * 10;
+    if (L.key !== key || L.dr !== dr) { L.key = key; L.dr = dr; L.el.textContent = text + '، ' + fa(dr) + ' متر'; }
+    if (L.cls !== cls) { L.cls = cls; L.el.className = 'spy-lab ' + cls; }
+    const px = Math.round(sx), py = Math.round(sy); if (L.px !== px || L.py !== py) { L.px = px; L.py = py; L.el.style.transform = `translate(${px}px,${py}px)`; }
+    this.lastDist = dist; return dc;
+  }
   updateLabels(dt) {
-    const g = this.g; const cam = g.camera; const S = this.fun.S; const W = innerWidth, H = innerHeight; const R = this.R || 200;
-    if (Math.abs(Math.min(W, H) * 0.46 - R) > 1) this.resize();
-    let n = 0; const z = this.zoom; this.seenT -= dt;
-    const add = (x, y, zz, text, cls, onCenter) => {
-      if (n >= NL) return; const cx = x - cam.position.x, cy = y - cam.position.y, cz = zz - cam.position.z;
-      if (cx * _d.x + cy * _d.y + cz * _d.z <= 1) return; // behind the glass (far points lie past the far plane: no z test)
-      const dist = Math.hypot(cx, cy, cz); _v.set(x, y, zz).project(cam);
-      const sx = (_v.x * 0.5 + 0.5) * W, sy = (-_v.y * 0.5 + 0.5) * H; const dc = Math.hypot(sx - W / 2, sy - H / 2); if (dc > R * 0.92) return;
-      const L = this.labels[n++]; const t = text + ' · ' + fa(Math.round(dist)) + ' متر';
-      if (L.text !== t) { L.text = t; L.el.textContent = t; } if (L.cls !== cls) { L.cls = cls; L.el.className = 'spy-lab ' + cls; }
-      L.el.style.transform = `translate(${sx.toFixed(1)}px,${sy.toFixed(1)}px)`; if (!L.vis) { L.vis = true; }
-      if (onCenter && dc < R * 0.4) onCenter(dist);
-    };
+    const g = this.g; const cam = g.camera; const S = this.fun.S;
+    if (Math.abs(Math.min(innerWidth, innerHeight) * 0.46 - (this.R || 0)) > 1) this.resize();
+    this.n = 0; const z = this.zoom; this.seenT -= dt; const C = this.R * 0.4; const px = cam.position.x, pz = cam.position.z;
     // islands
     for (const isl of g.islands) {
       if (isl.hidden && !g.state.found[isl.id]) continue;
-      const d = Math.hypot(isl.x - cam.position.x, isl.z - cam.position.z); if (d < isl.r * 0.9 || d > 3600 || d > 380 * z + 600) continue;
+      const d = Math.hypot(isl.x - px, isl.z - pz); if (d < isl.r * 0.9 || d > 3600 || d > 380 * z + 600) continue;
       const known = !!g.state.found[isl.id];
-      add(isl.x, Math.max(6, isl.h * 0.75) + 6, isl.z, known ? '🏝️ ' + isl.name : '❓ جزیره‌ی ناشناخته', 'isl', (dist) => {
+      const dc = this.label(isl.x, Math.max(6, isl.h * 0.75) + 6, isl.z, known ? '🏝️ ' + isl.name : '❓ جزیره‌ی ناشناخته', 'isl', isl.id + (known ? '+' : '?'));
+      if (dc >= 0 && dc < C) {
         if (!S.spied[isl.id]) { S.spied[isl.id] = 1; if (!known) g.toast('🔭 یه جزیره‌ی ناشناخته اون دور دیدی! بریم ببینیم چیه؟', 'info'); }
-        if (dist > 1200) this.fun.ach('spyFar');
-      });
+        if (this.lastDist > 1200) this.fun.ach('spyFar');
+      }
     }
     // treasure
     const T = g.sys.treasure; const reach = 160 * z + 120;
     if (T) {
-      for (const b of T.floaters) if (Math.hypot(b.x - cam.position.x, b.z - cam.position.z) < reach) add(b.x, 1.6, b.z, '🎁 صندوق شناور', 'tre');
-      for (const b of T.bottles) if (Math.hypot(b.x - cam.position.x, b.z - cam.position.z) < reach) add(b.x, 1.4, b.z, '🍾 بطری پیام', 'tre');
+      for (const b of T.floaters) if (Math.hypot(b.x - px, b.z - pz) < reach) this.label(b.x, 1.6, b.z, '🎁 صندوق شناور', 'tre', 'f');
+      for (const b of T.bottles) if (Math.hypot(b.x - px, b.z - pz) < reach) this.label(b.x, 1.4, b.z, '🍾 بطری پیام', 'tre', 'b');
       for (const s of T.sites) {
-        if (T.isDone(s.id)) continue; const marked = s.kind === 'map' || (s.kind === 'story' && s.marked?.()); const dd = Math.hypot(s.x - cam.position.x, s.z - cam.position.z);
-        if (marked && dd < reach * 2) add(s.x, (s.y || 0) + 1.6, s.z, '❌ جای گنج', 'tre');
-        else if (s.kind === 'hidden' && dd < 70 * z) add(s.x, (s.y || 0) + 1, s.z, '✨ یه برق روی ماسه', 'tre');
+        if (s.quiet || T.isDone(s.id)) continue; const dd = Math.hypot(s.x - px, s.z - pz);
+        if ((s.kind === 'map' || (s.kind === 'story' && s.marked?.())) && dd < reach * 2) this.label(s.x, (s.y || 0) + 1.6, s.z, '❌ جای گنج', 'tre', 'x');
+        else if (s.kind === 'hidden' && dd < 70 * z) this.label(s.x, (s.y || 0) + 1, s.z, '✨ یه برق روی ماسه', 'tre', 's');
       }
     }
     // rare animals (wildlife keeps a list of photo subjects near the camera)
     for (const a of g.sys.wildlife?.subjects?.() || []) {
-      const p = a.pos; const dd = Math.hypot(p.x - cam.position.x, p.z - cam.position.z); if (dd > 140 * z + 80) continue;
+      const p = a.pos; if (Math.hypot(p.x - px, p.z - pz) > 140 * z + 80) continue;
       const name = RARE_ANIMALS[a.kind] || (a.kind === 'turtle' ? 'لاک‌پشت' : null); if (!name) continue;
-      add(p.x, p.y + 2.5, p.z, (ANIMAL_ICON[a.kind] || '🐾') + ' ' + name, 'ani', () => {
-        if (S.spyRare[a.kind] || this.seenT > 0) return; S.spyRare[a.kind] = 1; this.seenT = 1.5; this.fun.ach('spyRare');
+      const dc = this.label(p.x, p.y + 2.5, p.z, (ANIMAL_ICON[a.kind] || '🐾') + ' ' + name, 'ani', a.kind);
+      if (dc >= 0 && dc < C && !S.spyRare[a.kind] && this.seenT <= 0) {
+        S.spyRare[a.kind] = 1; this.seenT = 1.5; this.fun.ach('spyRare');
         g.toast(`🔭 آفرین! یه ${name} دیدی! ${ANIMAL_ICON[a.kind] || ''}`, 'gold'); g.audio.play('unlock'); g.addXP?.(15);
-      });
+      }
     }
     // pirate ships and the quest target
-    for (const e of g.sys.combat?.enemies || []) { if (e.gone || e.ship.dead) continue; add(e.ship.pos.x, 9, e.ship.pos.z, e.surrendered ? '🏳️ کشتی تسلیم‌شده' : e.boss ? '☠️ کشتی ناخدای دزدها' : '🏴‍☠️ دزدان دریایی', 'bad'); }
-    const q = g.sys.quests?.target?.(); if (q && q.x !== undefined) add(q.x, 12, q.z, '📍 ' + (q.title || 'مقصد'), 'qst');
-    for (let i = 0; i < NL; i++) { const L = this.labels[i]; const v = i < n; if (L.shown !== v) { L.shown = v; L.el.classList.toggle('hidden', !v); } }
+    for (const e of g.sys.combat?.enemies || []) { if (e.gone || e.ship.dead) continue; this.label(e.ship.pos.x, 9, e.ship.pos.z, e.surrendered ? '🏳️ کشتی تسلیم‌شده' : e.boss ? '☠️ کشتی ناخدای دزدها' : '🏴‍☠️ دزدان دریایی', 'bad', e.surrendered ? 'es' : e.boss ? 'eb' : 'e'); }
+    const q = g.sys.quests?.target?.(); if (q && q.x !== undefined) this.label(q.x, 12, q.z, '📍 ' + (q.title || 'مقصد'), 'qst', 'q');
+    for (let i = 0; i < NL; i++) { const L = this.labels[i]; const v = i < this.n; if (L.shown !== v) { L.shown = v; L.el.classList.toggle('hidden', !v); } }
   }
   save(S) { if (this.on && this.prev === 'ship') S.pos.mode = 'ship'; }
 }

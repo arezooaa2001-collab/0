@@ -13,6 +13,9 @@ const ISLANDS = [
 ];
 const HANG = 2.35; // cable -> feet
 const _v = new THREE.Vector3(), _t = new THREE.Vector3();
+const _a = new THREE.Vector3();
+// cable direction at u without allocations (Curve.getTangentAt makes two new vectors per call)
+function tangentAt(curve, u, out) { curve.getPointAt(clamp(u - 0.002, 0, 1), _a); return curve.getPointAt(clamp(u + 0.002, 0, 1), out).sub(_a).normalize(); }
 
 export class Zipline {
   constructor(fun) { this.fun = fun; this.g = fun.game; this.mode = 'zip'; this.lines = []; this.ride = null; this.whirT = 0; }
@@ -105,12 +108,12 @@ export class Zipline {
     const g = this.g; const p = g.player; if (this.ride) return;
     const climb = L.tower > 0.6 ? 0.5 + (L.deckY - L.hs) * 0.13 : 0;
     this.ride = { L, u: 0.004, v: 1.5, t: 0, climb, c: 0 }; this.fun.enterMode(this, 'zip'); p.vel.set(0, 0); p.action = null; p.seq = null;
-    if (climb) { g.audio.play('ladder'); g.cameraCtl.snapBehind(L.yaw, 0.12); } else this.grab();
+    if (climb) { g.audio.play('ladder'); g.cameraCtl.snapBehind(L.yaw, 0.12); g.touch.setEnabled('letgo', false); } else this.grab();
     const S = this.fun.S; S.zips[L.id] = (S.zips[L.id] || 0) + 1; this.fun.ach('zip1'); if (this.lines.every((q) => S.zips[q.id])) this.fun.ach('zipAll');
     this.fun.tip('zip', this.fun.touchy() ? 'ویـــــژ! 🚡 محکم بچسب! هر وقت خواستی با 🙌 «رها کن» بپر پایین.' : 'ویـــــژ! 🚡 محکم بچسب! هر وقت خواستی با Space بپر پایین.', 5);
   }
   grab() {
-    const g = this.g; const L = this.ride.L; this.ride.climb = 0;
+    const g = this.g; const L = this.ride.L; this.ride.climb = 0; g.touch.setEnabled('letgo', true);
     g.player.char.play('jump', true); g.audio.play('rope'); g.audio.play('funZip', { vol: 0.6 }); g.cameraCtl.zoom *= 1.3; this.zoomed = true; g.cameraCtl.snapBehind(L.yaw, 0.25);
   }
   // up the ladder at the back of the tower, then step to the handle
@@ -125,7 +128,7 @@ export class Zipline {
   end(force, letGo = false) {
     const g = this.g; const p = g.player; const r = this.ride; if (!r) return; this.ride = null;
     if (this.zoomed) { g.cameraCtl.zoom /= 1.3; this.zoomed = false; }
-    this.placeHandle(r.L, 0.004); p.group.rotation.set(0, p.heading, 0); this.fun.setPill('zip', null);
+    this.placeHandle(r.L, 0.004); p.group.rotation.set(0, p.heading, 0); this.fun.setPill('zip', null); this.pillKey = -1;
     if (force) return;
     const fx = Math.sin(r.L.yaw), fz = Math.cos(r.L.yaw);
     if (letGo) { p.state = 'air'; p.onGround = false; p.vy = 1.5; p.vel.set(fx * r.v * 0.7, fz * r.v * 0.7); p.fallStart = p.pos.y; this.fun.exitMode('foot'); g.audio.play('jump'); return; }
@@ -139,7 +142,7 @@ export class Zipline {
     if (r.climb) { this.updateClimb(dt); return; }
     r.t += dt;
     // gravity along the cable minus drag; the stopper brakes near the end
-    L.curve.getTangentAt(clamp(r.u, 0, 1), _t); const slope = -_t.y; const brake = r.u > 0.93 ? (r.u - 0.93) * 140 : 0;
+    tangentAt(L.curve, r.u, _t); const slope = -_t.y; const brake = r.u > 0.93 ? (r.u - 0.93) * 140 : 0;
     r.v = clamp(r.v + (9.8 * slope - 0.012 * r.v * r.v - 0.15 - brake * r.v * 0.08) * dt, 1.2, 22);
     r.u += (r.v * dt) / L.curve.getLength();
     const hp = this.placeHandle(L, r.u);
@@ -150,7 +153,7 @@ export class Zipline {
     const swing = Math.sin(r.t * 2.2) * 0.06 * Math.min(1, r.v / 10);
     p.group.position.copy(p.pos); p.group.rotation.set(swing - r.v * 0.006, L.yaw, Math.sin(r.t * 1.7) * 0.04, 'YXZ');
     this.whirT -= dt; if (this.whirT <= 0) { this.whirT = 0.9; g.audio.play('funZip', { vol: clamp(0.25 + r.v * 0.03, 0.2, 0.9), pitch: 0.8 + r.v * 0.03 }); }
-    this.fun.setPill('zip', `🚡 ${fa(Math.round(r.v * 3.6))} کیلومتر بر ساعت`);
+    const kmh = Math.round(r.v * 3.6); if (kmh !== this.pillKey) { this.pillKey = kmh; this.fun.setPill('zip', `🚡 ${fa(kmh)} کیلومتر بر ساعت`); }
     if (r.v > 14 && Math.random() < dt * 2) g.cameraCtl.shake(0.05);
     if (!blocked && r.t > 0.3 && (I.pressed.has('letgo') || I.pressed.has('jump') || I.pressed.has('space'))) { this.end(false, true); return; }
     if (r.u >= 0.995) this.end(false);

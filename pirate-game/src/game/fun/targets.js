@@ -66,7 +66,7 @@ export class Targets {
     if (msg) { g.toast(msg, 'red'); return; }
     const S = this.fun.S; const best = this.score > S.targetBest; S.targetRounds++; if (best) S.targetBest = this.score;
     const gold = 10 + Math.floor(this.score / 5); g.addGold(gold);
-    g.ui.hud?.banner?.(`🎯 امتیاز: ${fa(this.score)}`, best && this.score > 0 ? `🏆 رکورد تازه! (+${fa(gold)} سکه)` : `بهترین رکورد: ${fa(S.targetBest)} · +${fa(gold)} سکه`);
+    g.ui.hud?.banner?.(`🎯 امتیاز: ${fa(this.score)}`, best && this.score > 0 ? `🏆 رکورد تازه! (+${fa(gold)} سکه)` : `بهترین رکورد: ${fa(S.targetBest)}، +${fa(gold)} سکه`);
     g.audio.play(best ? 'achievement' : 'cheer'); if (best) g.particles.confetti(_v.copy(g.ship.pos).setY(6), 1);
     this.fun.ach('target1'); if (this.score >= 250) this.fun.ach('targetPro');
   }
@@ -91,8 +91,8 @@ export class Targets {
   update(dt) {
     const g = this.g;
     // first visit: point the range out
-    if (!this.hinted && g.mode === 'ship' && Math.hypot(g.ship.pos.x - START.x, g.ship.pos.z - START.z) < 110) { this.hinted = true; this.fun.tip('range', this.fun.touchy() ? 'اون قایق 🎯 رو می‌بینی؟ میدان تمرین تیراندازیه! برو کنارش و دکمه‌ی ✋ رو بزن.' : 'اون قایق 🎯 رو می‌بینی؟ میدان تمرین تیراندازیه! برو کنارش و کلید E رو بزن.', 6); }
-    this.raft.position.y = g.ocean.heightAt(START.x, START.z) - 0.25; this.raft.rotation.z = Math.sin(g.time * 0.9) * 0.04;
+    if (!this.hinted && g.mode === 'ship' && !this.fun.S.tips.range && Math.hypot(g.ship.pos.x - START.x, g.ship.pos.z - START.z) < 110) { this.hinted = true; this.fun.tip('range', this.fun.touchy() ? 'اون قایق 🎯 رو می‌بینی؟ میدان تمرین تیراندازیه! برو کنارش و دکمه‌ی ✋ رو بزن.' : 'اون قایق 🎯 رو می‌بینی؟ میدان تمرین تیراندازیه! برو کنارش و کلید E رو بزن.', 6); }
+    const c = g.camera.position; if (Math.abs(c.x - START.x) + Math.abs(c.z - START.z) < 700) { this.raft.position.y = g.ocean.heightAt(START.x, START.z) - 0.25; this.raft.rotation.z = Math.sin(g.time * 0.9) * 0.04; }
     if (!this.on) return;
     // end conditions
     if (g.mode !== 'ship' && g.mode !== 'spy') { this.stop(false, '🎯 تمرین تیراندازی نیمه‌کاره موند!'); return; }

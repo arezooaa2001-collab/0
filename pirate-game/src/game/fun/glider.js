@@ -2,7 +2,7 @@
 // mast) and press jump again mid-air to open it. Glide down with the wind, steer with the stick, land with a roll.
 import * as THREE from 'three';
 import { clamp, damp, dampAngle, wrapAngle, easeOutBack } from '../../core/util.js';
-import { puff } from './util.js';
+import { puff, fa } from './util.js';
 
 const _v = new THREE.Vector3();
 const STRIPES = [0xff5d5d, 0xffb347, 0xffe25c, 0x6fdc7f, 0x55b8ff, 0xb27cff];
@@ -107,7 +107,8 @@ export class Glider {
     this.gustT -= dt; if (this.gustT <= 0) { this.gustT = 2.6 + Math.random() * 2.5; g.audio.play('gust', { vol: 0.35 + Math.min(0.4, this.speed * 0.03) }); }
     this.trail -= dt; if (this.trail <= 0 && g.particles.scale > 0.3) { this.trail = 0.12; for (const s of [-1, 1]) puff(g.particles, STREAK, p.pos.x + Math.cos(p.heading) * 3.4 * s, p.pos.y + 2.6, p.pos.z - Math.sin(p.heading) * 3.4 * s, -fx * 2, 0, -fz * 2); }
     // status
-    const h = this.heightAbove(); this.fun.setPill('glide', `🪂 ${Math.max(0, Math.round(h))} متر · ${Math.round(Math.hypot(p.pos.x - this.start.x, p.pos.z - this.start.z))} متر پرواز`.replace(/[0-9]/g, (d) => '۰۱۲۳۴۵۶۷۸۹'[d]));
+    const h = this.heightAbove(); const hm = Math.max(0, Math.round(h)), dm = Math.round(Math.hypot(p.pos.x - this.start.x, p.pos.z - this.start.z));
+    if (hm * 100000 + dm !== this.pillKey) { this.pillKey = hm * 100000 + dm; this.fun.setPill('glide', `🪂 ارتفاع ${fa(hm)} متر، پرواز ${fa(dm)} متر`); }
     // fold (jump again) or land
     if (!blocked && this.t > 0.4 && (I.pressed.has('fold') || I.pressed.has('jump') || I.pressed.has('space'))) { this.land(false); return; }
     if (h <= 0.05) this.land(true);
@@ -115,7 +116,7 @@ export class Glider {
   land(touched) {
     const g = this.g; const p = g.player; const dist = Math.hypot(p.pos.x - this.start.x, p.pos.z - this.start.z);
     const S = this.fun.S; S.glideBest = Math.max(S.glideBest, Math.round(dist)); if (dist >= 200) this.fun.ach('glideFar');
-    this.close(); this.fun.setPill('glide', null);
+    this.close(); this.fun.setPill('glide', null); this.pillKey = -1;
     const w = g.ocean.heightAt(p.pos.x, p.pos.z); const gr = p.groundAt(p.pos.x, p.pos.z, p.pos.y + 0.5);
     const heading = p.heading;
     if (!touched) { // folded in the air: fall from here

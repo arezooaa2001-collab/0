@@ -49,7 +49,7 @@ export class Detector {
     const g = this.g; if (v === this.on) return; this.on = v; g.touch.setOn('detector', v);
     if (!this.mesh) return;
     if (v) { g.player.char.handR.add(this.mesh); this.mesh.visible = true; this.beepT = 0.3; this.scanT = 0; }
-    else { this.mesh.visible = false; this.mesh.removeFromParent(); this.fun.setPill('det', null); g.touch.setGlow('dig', false); }
+    else { this.mesh.visible = false; this.mesh.removeFromParent(); this.fun.setPill('det', null); this.pillKey = -1; g.touch.setGlow('dig', false); }
   }
   toggle() {
     const g = this.g;
@@ -65,7 +65,7 @@ export class Detector {
     if (g.mode !== 'foot' || g.inInterior) { this.setOn(false); return; }
     const hold = this.fun.swimming() || p.busy() || g.sys.fishing?.active || !p.onGround && p.state !== 'air';
     this.mesh.visible = !hold && !p.char.tool;
-    if (hold) { this.fun.setPill('det', '📡 …', 'fp-det'); return; }
+    if (hold) { this.fun.setPill('det', '📡 …', 'fp-det'); this.pillKey = -1; return; }
     // nearest undug spot (hidden sparkles, quiet buried trinkets and revealed map spots)
     this.scanT -= dt;
     if (this.scanT <= 0) {
@@ -85,8 +85,8 @@ export class Detector {
       if (s > 0.5 && this.t - (this.vibT || 0) > 0.4) { this.vibT = this.t; g.vibrate(Math.round(10 + s * 22)); }
     }
     this.led.material.color.copy(this.blinkT > 0 ? (here ? this.ledHot : this.ledOn) : this.ledOff);
-    const pct = Math.round(this.str * 20) * 5;
-    this.fun.setPill('det', `📡 <span class="det-bar"><i style="width:${pct}%"></i></span> ${here ? 'همینجاست! ⛏️' : pct > 70 ? 'خیلی نزدیکه!' : pct > 30 ? 'گرم‌تر...' : 'سرد'}`, 'fp-det' + (here ? ' fp-hot' : '') + (this.blinkT > 0 ? ' fp-blink' : ''));
+    const pct = Math.round(this.str * 20) * 5; const blink = this.blinkT > 0; const key = pct * 4 + (here ? 2 : 0) + (blink ? 1 : 0);
+    if (key !== this.pillKey) { this.pillKey = key; this.fun.setPill('det', `📡 <span class="det-bar"><i style="width:${pct}%"></i></span> ${here ? 'همینجاست! ⛏️' : pct > 70 ? 'خیلی نزدیکه!' : pct > 30 ? 'گرم‌تر...' : 'سرد'}`, here ? (blink ? 'fp-det fp-hot fp-blink' : 'fp-det fp-hot') : blink ? 'fp-det fp-blink' : 'fp-det'); }
     g.touch.setGlow('dig', !!here);
     if (here !== this.wasHere) { this.wasHere = here; if (here) this.fun.tip('detHere', 'بوق بوق بوق! 📡 همینجاست! حالا حفاری کن ⛏️', 3.5); }
   }
