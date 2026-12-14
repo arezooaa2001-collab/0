@@ -28,15 +28,16 @@ const QUALITIES = {
 const TL_INTERVALS = [0.5, 1, 2, 5, 10];
 const SLOW_FACTORS = [2, 4, 8];
 const OUT_FPS = 30;
-const MODE_LABEL = { ultrawide: 'اولترا واید', photo: 'عکس', portrait: 'پرتره', video: 'ویدیو', cinema: 'سینمایی', fast: 'سریع', slow: 'آهسته', enhanced: 'HD' };
+const MODE_LABEL = { ultrawide: 'اولترا واید', night: 'شب', photo: 'عکس', portrait: 'پرتره', video: 'ویدیو', cinema: 'سینمایی', fast: 'سریع', slow: 'آهسته', enhanced: 'HD' };
 // Portrait and cinematic modes have their own zoom steps; values below 1x are ultra-wide and
 // appear wherever the phone's camera can actually go that wide.
 const MODE_ZOOM = {
   portrait: { environment: [1, 2, 3, 4, 5], user: [1, 2] },
+  night: { environment: [1, 2, 2.5, 5], user: [1, 2, 2.5] },
   cinema: { environment: [1, 2], user: [1, 2] },
 };
 const WIDE_STEPS = [0.4, 0.5, 0.6, 0.7, 0.8, 0.9];
-const isPhotoMode = (m = state.mode) => m === 'photo' || m === 'portrait';
+const isPhotoMode = (m = state.mode) => m === 'photo' || m === 'portrait' || m === 'night';
 const isMovieMode = (m = state.mode) => m === 'video' || m === 'cinema';
 const usesSegmentation = (m = state.mode) => m === 'portrait' || m === 'cinema';
 
@@ -50,7 +51,7 @@ let canvas = $('view');
 const saved = loadSettings();
 const state = {
   facing: saved.facing === 'user' ? 'user' : 'environment',
-  mode: ['photo', 'portrait', 'video', 'cinema', 'fast', 'slow'].includes(saved.mode) ? saved.mode : 'video',
+  mode: ['photo', 'portrait', 'night', 'video', 'cinema', 'fast', 'slow'].includes(saved.mode) ? saved.mode : 'video',
   quality: '4k',
   tlInterval: TL_INTERVALS.includes(saved.tlInterval) ? saved.tlInterval : 1,
   slowFactor: SLOW_FACTORS.includes(saved.slowFactor) ? saved.slowFactor : 4,
@@ -80,6 +81,7 @@ const state = {
   backIds: [],       // all back cameras, for the manual lens switch when none is named
   lens: 'main',      // 'main' | 'ultra'
   deviceId: null,    // the camera opened explicitly (ultra-wide or a chosen lens)
+  nativeUW: false,   // the native ultra-wide lens is showing behind the page
   trackFps: 30,
   rec: null,
   locked: null,
@@ -135,7 +137,7 @@ window.addEventListener('popstate', () => {
 });
 
 // ---------------------------------------------------------------- camera
-function profileFor(mode) { return mode === 'slow' ? 'slow' : 'normal'; }
+function profileFor(mode) { return mode === 'slow' ? 'slow' : mode === 'night' ? 'night' : 'normal'; }
 
 function cameraErrorText(err) {
   const n = err && err.name;
@@ -203,7 +205,8 @@ function openCamera() {
       width: { ideal: long },
       height: { ideal: short },
       // 30 fps is all a camera app needs; more only heats the phone (slow motion asks for the most).
-      frameRate: profile === 'slow' ? { ideal: 240 } : { ideal: 30, max: 30 },
+      // Night: fewer frames per second leave the camera time for longer, brighter exposures.
+      frameRate: profile === 'slow' ? { ideal: 240 } : profile === 'night' ? { ideal: 15, max: 30 } : { ideal: 30, max: 30 },
     };
     stopVideoStream();
     let stream;
@@ -235,6 +238,7 @@ function openCamera() {
     await waitForVideo();
     await maximizeResolution(profile, long, short);
     readCapabilities();
+    if (profile === 'night') await brightenExposure();
     countCameras();
     updateMirror();
     updateTopbar();
@@ -263,7 +267,7 @@ async function maximizeResolution(profile, long, short) {
     if (curLong >= wantLong - 8) return;
     const w = portrait ? wantShort : wantLong;
     const h = portrait ? wantLong : wantShort;
-    const fps = profile === 'slow' ? { ideal: 240 } : { ideal: 30, max: 30 };
+    const fps = profile === 'slow' ? { ideal: 240 } : profile === 'night' ? { ideal: 15, max: 30 } : { ideal: 30, max: 30 };
     for (const c of [{ width: { exact: w }, height: { exact: h }, frameRate: fps }, { width: { ideal: w }, height: { ideal: h }, frameRate: fps }]) {
       try {
         await t.applyConstraints(c);
@@ -344,7 +348,10 @@ function syncLens() {
   if (useNativeUltra()) {
     clearTimeout(lensTimer);
     if (state.zoom < 0.999) {
-      lensTimer = setTimeout(() => { if (!state.rec && state.zoom < 0.999) openNativeUltra(state.zoom); }, 250);
+      if (state.nativeUW) window.CameraBridge.ultraZoom(state.zoom);
+      else lensTimer = setTimeout(() => { if (!state.rec && state.zoom < 0.999) enterNativeUltra(state.zoom); }, 200);
+    } else if (state.nativeUW) {
+      lensTimer = setTimeout(() => { if (!state.rec && state.zoom >= 0.999) leaveNativeUltra(true); }, 200);
     }
     return;
   }
@@ -440,14 +447,46 @@ async function importInbox() {
   }
 }
 
-function openNativeUltra(z) {
-  // Free the camera for the native screen; the page reopens it when the app comes back.
+// The native ultra-wide picture shows through the (transparent) page, so it is used with the
+// same zoom bar, buttons and shutter as every other lens.
+function enterNativeUltra(z) {
+  if (state.nativeUW) { window.CameraBridge.ultraZoom(z); return; }
   stopLoop();
   stopVideoStream();
-  state.zoom = 1;
-  updateZoomUI();
-  window.CameraBridge.openUltraWide(z);
+  state.nativeUW = true;
+  document.body.classList.add('native-uw');
+  minimap.hidden = true;
+  window.CameraBridge.ultraStart(z);
 }
+
+function leaveNativeUltra(reopen = true) {
+  if (!state.nativeUW) return;
+  state.nativeUW = false;
+  document.body.classList.remove('native-uw');
+  try { window.CameraBridge.ultraStop(); } catch { /* gone */ }
+  if (reopen && state.screen === 'camScreen') reopenCamera();
+}
+
+// Events from the native ultra-wide camera.
+window.__ultraEvent = (type, message) => {
+  if (type === 'saved') {
+    importInbox();
+    toast('اولترا واید: در گالری برنامه ذخیره شد.', 1800);
+  } else if (type === 'error') {
+    if (state.rec && state.rec.kind === 'native') { state.rec = null; exitRecordingUI(); }
+    state.zoom = 1;
+    leaveNativeUltra(true);
+    updateZoomUI();
+    toast(message, 5000);
+  } else if (type === 'error-soft') {
+    toast(message, 3500);
+  } else if (type === 'stopped') {
+    // The app went to the background: the native camera closed itself.
+    if (state.rec && state.rec.kind === 'native') { state.rec = null; exitRecordingUI(); }
+    state.nativeUW = false;
+    document.body.classList.remove('native-uw');
+  }
+};
 function zoomMax() {
   const steps = MODE_ZOOM[state.mode];
   return steps ? steps[state.facing][steps[state.facing].length - 1] : MAX_ZOOM[state.facing] || 15;
@@ -766,6 +805,7 @@ function processFrame(now, meta) {
     state.out = out;
     updateTopbar();
   }
+  if (night.pending && !state.photoRequest) { state.photoRequest = night.pending; night.pending = null; }
   let target = state.locked || (state.photoRequest ? photoSize(vw, vh) : previewSize(out));
   if (target.w !== canvas.width || target.h !== canvas.height) {
     // A phone whose GPU cannot hold an 8K/5K picture gets the photo in 4K instead.
@@ -775,10 +815,13 @@ function processFrame(now, meta) {
     }
   }
   if (!renderer.upload(video, vw, vh)) return;
+  if (night.cap && !state.photoRequest) nightFrame(vw, vh);
+  renderer.nightGain = state.mode === 'night' ? night.gain : 0;
   const { crop, sharp } = drawCurrent();
   const rec = state.rec;
   if (rec && rec.kind === 'slow') slowFrame(rec, now, meta, crop, sharp);
-  renderer.draw({ crop, sharp });
+  // Night preview: also average with the previous frame for a calmer, less noisy picture.
+  renderer.draw({ crop, sharp, blend: state.mode === 'night' && !state.photoRequest ? 0.4 : 0 });
   if (rec && rec.kind === 'fast') fastFrame(rec, now);
   if (state.photoRequest) {
     const req = state.photoRequest;
@@ -801,15 +844,20 @@ function processFrame(now, meta) {
       }
     }
     req.resolve({ W, H, raw, blob: canvasToBlob(canvas, 'image/jpeg', 0.95), thumb: thumbFromSource(canvas, W, H).catch(() => null) });
+    renderer.useAccum = false;
   }
-  if (++loop.frames % 10 === 0) drawMinimap(vw, vh, crop);
+  if (++loop.frames % 10 === 0) {
+    drawMinimap(vw, vh, crop);
+    if (state.mode === 'night') updateNightGain();
+  }
   checkSpeed(now);
 }
 
 function drawMinimap(vw, vh, crop) {
   const visible = state.digital > 1.05 && state.screen === 'camScreen';
   minimap.hidden = !visible;
-  if (!visible) return;
+  // Night mode also reads the scene's brightness from this small picture.
+  if (!visible && state.mode !== 'night') return;
   const w = 160;
   const h = Math.max(40, Math.round((w * vh) / vw));
   if (minimap.width !== w || minimap.height !== h) { minimap.width = w; minimap.height = h; }
@@ -823,6 +871,7 @@ function drawMinimap(vw, vh, crop) {
 
 function resumeCamera() {
   acquireWakeLock();
+  if (useNativeUltra() && state.zoom < 0.999) { enterNativeUltra(state.zoom); return; }
   if (state.beauty.on) startTracker();
   syncSegmenter();
   syncStabilizer();
@@ -835,6 +884,7 @@ function resumeCamera() {
 
 function pauseCamera() {
   stopLoop();
+  leaveNativeUltra(false);
   stopTracker();
   if (segmenter) segmenter.stop();
   stabilizer.stop();
@@ -1080,6 +1130,7 @@ async function setTorch(on) {
 
 async function flipCamera() {
   if (state.busy || (state.rec && state.rec.kind !== 'video')) return;
+  if (state.nativeUW) leaveNativeUltra(false);
   state.busy = true;
   const old = state.facing;
   state.facing = old === 'user' ? 'environment' : 'user';
@@ -1201,7 +1252,7 @@ async function takePhoto() {
   flash();
   try {
     const wantAI = state.aiZoom && state.mode === 'photo' && state.digital > 1.3 && !beautyActive();
-    const shot = await new Promise((resolve, reject) => {
+    const shot = state.mode === 'night' ? await takeNightPhoto() : await new Promise((resolve, reject) => {
       state.photoRequest = { resolve, raw: wantAI };
       setTimeout(() => {
         if (state.photoRequest) { state.photoRequest = null; reject(new Error('no-frame')); }
@@ -1391,6 +1442,7 @@ function updateRecBadge() {
   $('recTime').textContent = fmtTime(secs);
   let info = '';
   if (rec.kind === 'video') info = rec.audio ? '🎤' : '🔇';
+  if (rec.kind === 'native') info = 'اولترا واید';
   if (rec.kind === 'fast') info = `${faNum(rec.n)} فریم · خروجی ${fmtTime(rec.n / OUT_FPS)}`;
   if (rec.kind === 'slow') info = `${rec.factor}× آهسته · خروجی ${fmtTime(rec.n / OUT_FPS)}`;
   $('recInfo').textContent = info;
@@ -1404,6 +1456,10 @@ async function stopRecording(reason = 'user') {
   rec.stopping = true;
   state.rec = null;
   exitRecordingUI();
+  if (rec.kind === 'native') {
+    try { window.CameraBridge.ultraVideoStop(); } catch { /* gone */ }
+    return;
+  }
   if (reason === 'hidden') stoppedWhileHidden = true;
   if (rec.kind !== 'video') showBusy('در حال ساخت ویدیو…');
   try {
@@ -1444,6 +1500,14 @@ async function stopRecording(reason = 'user') {
 async function onShutter() {
   if (state.busy) return;
   if (state.rec) { await stopRecording('user'); return; }
+  if (state.nativeUW) {
+    // Ultra-wide lens: photo modes take a photo, the others record video.
+    if (isPhotoMode()) { flash(); window.CameraBridge.ultraPhoto(); return; }
+    state.rec = { kind: 'native', start: performance.now(), n: 0 };
+    enterRecordingUI();
+    window.CameraBridge.ultraVideoStart();
+    return;
+  }
   if (isPhotoMode()) { await takePhoto(); return; }
   await startRecording();
 }
@@ -1623,9 +1687,19 @@ const BACK_HFOV = 66 * Math.PI / 180; // typical main camera, long side
 const FRONT_HFOV = 78 * Math.PI / 180;
 
 function stabOffset(vw, vh, hwZoom) {
-  if (!state.stab || !stabilizer.gotData || state.screen !== 'camScreen') return null;
+  if (!state.stab || !stabilizer.gotData || state.screen !== 'camScreen' || renderer.useAccum) return null;
   const d = stabilizer.shake();
   if (!d) return null;
+  const m = gyroToImage(d.x, d.y, vw, vh, hwZoom);
+  const front = state.facing === 'user';
+  const roll = clamp((front ? 1 : -1) * d.z, -STAB_MAX_ROLL, STAB_MAX_ROLL);
+  return { x: m.x, y: m.y, roll };
+}
+
+// How far the picture moves (normalized frame units, y down) when the phone turns by the
+// given angles (radians) around its x and y axes.
+function gyroToImage(ax, ay, vw, vh, hwZoom) {
+  const d = { x: ax, y: ay };
   const front = state.facing === 'user';
   const fov = (front ? FRONT_HFOV : BACK_HFOV) / (lensFactor() < 1 ? 0.55 : 1);
   // Focal length in camera pixels (long side), larger with hardware zoom.
@@ -1641,8 +1715,64 @@ function stabOffset(vw, vh, hwZoom) {
   let sx = dx * Math.cos(a) - dy * Math.sin(a);
   const sy = dx * Math.sin(a) + dy * Math.cos(a);
   if (front) sx = -sx; // the front picture is the camera's view, left-right flipped vs. the screen
-  const roll = clamp((front ? 1 : -1) * d.z, -STAB_MAX_ROLL, STAB_MAX_ROLL);
-  return { x: sx / vw, y: -sy / vh, roll };
+  return { x: sx / vw, y: -sy / vh };
+}
+
+// ---------------------------------------------------------------- night mode
+const NIGHT_FRAMES = 12;
+const night = { gain: 1.6, cap: null };
+
+async function brightenExposure() {
+  try {
+    const caps = state.track.getCapabilities ? state.track.getCapabilities() : {};
+    const ec = caps.exposureCompensation;
+    if (ec && ec.max > 0) await state.track.applyConstraints({ advanced: [{ exposureCompensation: ec.max * 0.6 }] });
+  } catch { /* the camera decides on its own */ }
+}
+
+// Exposure gain from the scene's brightness (measured on the small minimap picture).
+function updateNightGain() {
+  try {
+    const d = minimapCtx.getImageData(0, 0, minimap.width, minimap.height).data;
+    let sum = 0;
+    for (let i = 0; i < d.length; i += 16) sum += d[i] * 0.299 + d[i + 1] * 0.587 + d[i + 2] * 0.114;
+    const mean = sum / (d.length / 16) / 255;
+    const want = clamp(0.4 / Math.max(mean, 0.02), 1, 3.2);
+    night.gain += (want - night.gain) * 0.3;
+  } catch { /* keep the last gain */ }
+}
+
+// Night photo: 12 frames in a row are lined up with the gyroscope and averaged on the GPU,
+// which removes most of the noise of a dark scene; then the night tone curve brightens it.
+function takeNightPhoto() {
+  if (night.cap) return Promise.reject(new Error('busy'));
+  if (!stabilizer.on) { stabilizer.start(); night.tempStab = true; }
+  toast('حالت شب: گوشی را یک لحظه ثابت نگه دار…', 2500);
+  return new Promise((resolve, reject) => {
+    night.cap = { n: 0, angle0: null, resolve, reject };
+    setTimeout(() => { if (night.cap) { night.cap = null; renderer.useAccum = false; reject(new Error('timeout')); } }, 8000);
+  });
+}
+
+function nightFrame(vw, vh) {
+  const cap = night.cap;
+  if (cap.n === 0 && !renderer.accumBegin()) {
+    night.cap = null;
+    cap.reject(new Error('stack'));
+    return;
+  }
+  const ang = { ...stabilizer.angle };
+  if (!cap.angle0) cap.angle0 = ang;
+  const hw = state.hw.supported && state.lens === 'main' ? state.hw.applied : 1;
+  const off = stabilizer.gotData ? gyroToImage(ang.x - cap.angle0.x, ang.y - cap.angle0.y, vw, vh, hw) : { x: 0, y: 0 };
+  renderer.accumAdd(off.x, off.y);
+  if (++cap.n >= NIGHT_FRAMES) {
+    night.cap = null;
+    if (night.tempStab && !state.stab) { stabilizer.stop(); night.tempStab = false; }
+    renderer.useAccum = true;
+    // Taken on the next frame, so the canvas is first resized to the full photo resolution.
+    night.pending = { resolve: cap.resolve, night: true };
+  }
 }
 
 function syncStabilizer() {

@@ -41,6 +41,7 @@ uniform sampler2D u_mask; // person mask, same framing as the camera frame
 uniform float u_bokeh;    // background blur radius in source pixels (0 = off)
 uniform float u_grade;    // 1 = cinematic film look
 uniform float u_roll;     // stabilizer: rotation of the picture around its centre (radians)
+uniform float u_night;    // night mode exposure gain (0 = off)
 varying vec2 v_uv;
 
 const vec3 LUMA = vec3(0.299, 0.587, 0.114);
@@ -233,6 +234,23 @@ vec3 grade(vec3 c, vec2 outUv) {
   return clamp(c, 0.0, 1.0);
 }
 
+// Night mode: smooth noise in the dark parts, then lift the exposure with a soft shoulder so
+// lights do not blow out, and give back the colour that darkness takes away.
+vec3 night(vec2 uv, vec3 c) {
+  vec2 px = 1.0 / u_texSize;
+  vec3 n1 = texture2D(u_cur, uv + vec2(px.x, 0.0)).rgb;
+  vec3 n2 = texture2D(u_cur, uv - vec2(px.x, 0.0)).rgb;
+  vec3 n3 = texture2D(u_cur, uv + vec2(0.0, px.y)).rgb;
+  vec3 n4 = texture2D(u_cur, uv - vec2(0.0, px.y)).rgb;
+  vec3 avg = (c * 2.0 + n1 + n2 + n3 + n4) / 6.0;
+  c = mix(avg, c, smoothstep(0.12, 0.45, dot(c, LUMA)));
+  vec3 g = c * u_night;
+  g = g / (1.0 + g * 0.42) * 1.42;
+  float y = dot(g, LUMA);
+  g = mix(vec3(y), g, 1.12);
+  return clamp(g, 0.0, 1.0);
+}
+
 void main() {
   vec2 vo = v_uv;
   if (u_roll != 0.0) {
@@ -262,6 +280,7 @@ void main() {
     c = clamp(c + (c - blur) * u_sharp, lo - 0.01, hi + 0.01);
   }
   if (u_blend > 0.001) c = mix(c, sampleSource(u_prev, uv), u_blend);
+  if (u_night > 0.0) c = night(uv, c);
   if (u_bokeh > 0.5) c = bokeh(uv, c);
   if (u_beauty > 0.5) c = beauty(uv, uv0, c);
   if (u_grade > 0.5) c = grade(c, v_uv);
@@ -306,6 +325,8 @@ export class Renderer {
       gl.bindBuffer(gl.ARRAY_BUFFER, buf);
       gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), gl.STATIC_DRAW);
       const loc = gl.getAttribLocation(prog, 'a_pos');
+      this.prog = prog;
+      this.posLoc = loc;
       gl.enableVertexAttribArray(loc);
       gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
 
@@ -324,7 +345,7 @@ export class Renderer {
 
       this.u = {};
       for (const name of ['u_cur', 'u_prev', 'u_texSize', 'u_crop', 'u_mag', 'u_sharp', 'u_blend', 'u_beauty', 'u_face', 'u_faceAng',
-        'u_eyeL', 'u_eyeR', 'u_irisL', 'u_irisR', 'u_nose', 'u_noseW', 'u_amt', 'u_irisCol', 'u_mask', 'u_bokeh', 'u_grade', 'u_roll']) this.u[name] = gl.getUniformLocation(prog, name);
+        'u_eyeL', 'u_eyeR', 'u_irisL', 'u_irisR', 'u_nose', 'u_noseW', 'u_amt', 'u_irisCol', 'u_mask', 'u_bokeh', 'u_grade', 'u_roll', 'u_night']) this.u[name] = gl.getUniformLocation(prog, name);
       gl.uniform1i(this.u.u_cur, 0);
       gl.uniform1i(this.u.u_prev, 1);
       gl.uniform1i(this.u.u_mask, 2);
@@ -398,6 +419,79 @@ export class Renderer {
     return true;
   }
 
+  // ---------------------------------------------------------------- multi-frame stacking (night)
+  // A running average of camera frames on the GPU, each frame shifted by (offX, offY) so a
+  // hand-held burst lines up. While `useAccum` is set, draws use the average instead of the
+  // latest frame: noise averages away, detail stays.
+  accumBegin() {
+    if (this.kind !== 'webgl' || !this.ready) return false;
+    const gl = this.gl;
+    const w = this.sourceW;
+    const h = this.sourceH;
+    if (!this.accProg) {
+      const vs = gl.createShader(gl.VERTEX_SHADER);
+      gl.shaderSource(vs, VERTEX);
+      gl.compileShader(vs);
+      const fs = gl.createShader(gl.FRAGMENT_SHADER);
+      gl.shaderSource(fs, `precision highp float;
+uniform sampler2D u_src;
+uniform vec2 u_off;
+varying vec2 v_uv;
+void main() { gl_FragColor = vec4(texture2D(u_src, vec2(v_uv.x, 1.0 - v_uv.y) + u_off).rgb, 1.0); }`);
+      gl.compileShader(fs);
+      const prog = gl.createProgram();
+      gl.attachShader(prog, vs);
+      gl.attachShader(prog, fs);
+      gl.bindAttribLocation(prog, this.posLoc, 'a_pos');
+      gl.linkProgram(prog);
+      if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) return false;
+      this.accProg = prog;
+      this.accU = { src: gl.getUniformLocation(prog, 'u_src'), off: gl.getUniformLocation(prog, 'u_off') };
+      this.accFbo = gl.createFramebuffer();
+    }
+    if (!this.accTex || this.accW !== w || this.accH !== h) {
+      if (this.accTex) gl.deleteTexture(this.accTex);
+      this.accTex = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D, this.accTex);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, this.accFbo);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, this.accTex, 0);
+      const ok = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      if (!ok) { gl.deleteTexture(this.accTex); this.accTex = null; return false; }
+      this.accW = w;
+      this.accH = h;
+    }
+    this.accCount = 0;
+    return true;
+  }
+
+  // Adds the latest uploaded frame, shifted by (offX, offY) in normalized frame units.
+  accumAdd(offX, offY) {
+    if (!this.accTex || this.sourceW !== this.accW || this.sourceH !== this.accH) return false;
+    const gl = this.gl;
+    this.accCount++;
+    gl.useProgram(this.accProg);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.accFbo);
+    gl.viewport(0, 0, this.accW, this.accH);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, this.tex[this.cur]);
+    gl.uniform1i(this.accU.src, 0);
+    gl.uniform2f(this.accU.off, offX, offY);
+    gl.enable(gl.BLEND);
+    gl.blendColor(0, 0, 0, 1 / this.accCount);
+    gl.blendFunc(gl.CONSTANT_ALPHA, gl.ONE_MINUS_CONSTANT_ALPHA);
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    gl.disable(gl.BLEND);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.useProgram(this.prog);
+    return true;
+  }
+
   // Portrait / cinematic settings for the next draws. `mask` must have the camera frame's framing.
   setPortrait(mask, version, radius, grade) {
     this.gradeOn = !!grade;
@@ -449,10 +543,11 @@ export class Renderer {
       const gl = this.gl;
       const prev = 1 - this.cur;
       const [pw, ph] = this.texSize[prev];
-      const canBlend = blend > 0 && this.frames > 1 && pw === this.sourceW && ph === this.sourceH;
+      const useAcc = this.useAccum && this.accTex;
+      const canBlend = !useAcc && blend > 0 && this.frames > 1 && pw === this.sourceW && ph === this.sourceH;
       gl.viewport(0, 0, W, H);
       gl.activeTexture(gl.TEXTURE0);
-      gl.bindTexture(gl.TEXTURE_2D, this.tex[this.cur]);
+      gl.bindTexture(gl.TEXTURE_2D, useAcc ? this.accTex : this.tex[this.cur]);
       gl.activeTexture(gl.TEXTURE1);
       gl.bindTexture(gl.TEXTURE_2D, this.tex[canBlend ? prev : this.cur]);
       gl.uniform2f(this.u.u_texSize, this.sourceW, this.sourceH);
@@ -466,6 +561,7 @@ export class Renderer {
       gl.uniform1f(this.u.u_bokeh, this.bokehRadius || 0);
       gl.uniform1f(this.u.u_grade, this.gradeOn ? 1 : 0);
       gl.uniform1f(this.u.u_roll, this.roll || 0);
+      gl.uniform1f(this.u.u_night, this.nightGain || 0);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
     } else if (this.kind === '2d' && this.source) {
       const ctx = this.ctx;
