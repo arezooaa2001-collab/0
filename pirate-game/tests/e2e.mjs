@@ -258,9 +258,14 @@ check('fun: at night the 🎆 button shows up', await vis('firework'));
 await tapBtn('firework'); await frames(3);
 check('fun: touch "firework" launches a rocket', await F(() => window.__game.state.fun.fwLaunched === 1 && window.__game.state.inv.fireworks === 1));
 await sim(2); await shot('e-fun-firework');
-let bub = false; for (let i = 0; i < 6 && !bub; i++) { await ev(() => window.__game.sys.fun.meteors.spawn()); for (let k = 0; k < 10 && !bub; k++) { await sim(0.1); bub = await F(() => !!document.querySelector('.wish-bubble:not(.hidden)')); } }
-if (bub) await tapSel('.wish-bubble:not(.hidden)'); else await ev(() => { const g = window.__game; g.input.press('wish'); g.update(0.05); g.input.release('wish'); });
-await frames(2);
+// the bubble rides on a fast meteor: on a slow, loaded machine it can move away between measuring and the touch
+// landing, so a missed tap gets a fresh meteor (up to 3 tries)
+let bub = false;
+for (let attempt = 0; attempt < 3 && !(await F(() => window.__game.state.fun.wishes >= 1)); attempt++) {
+  bub = false; for (let i = 0; i < 6 && !bub; i++) { await ev(() => window.__game.sys.fun.meteors.spawn()); for (let k = 0; k < 10 && !bub; k++) { await sim(0.1); bub = await F(() => !!document.querySelector('.wish-bubble:not(.hidden)')); } }
+  if (bub) await tapSel('.wish-bubble:not(.hidden)', 5, 40); else await ev(() => { const g = window.__game; g.input.press('wish'); g.update(0.05); g.input.release('wish'); });
+  await frames(2);
+}
 check('fun: tapping a shooting star makes a wish', await F(() => window.__game.state.fun.wishes >= 1), { bubble: bub });
 // the weekly port festival
 await ev(() => { const g = window.__game; window.__day = g.state.world.day; g.state.world.day = 3; g.sky.hour = 20.5; g.player.setPos(-30, 2.2, 246, Math.PI); g.cameraCtl.snapBehind(Math.PI, 0.2); }); await sim(8); await closeAll();
