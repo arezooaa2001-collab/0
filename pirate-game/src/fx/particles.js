@@ -5,6 +5,9 @@ import { particleAtlas } from '../core/textures.js';
 
 export const TILE = { soft: 0, smoke: 1, star: 2, spark: 3, confetti: 4, coin: 5, drop: 6, ring: 7, leaf: 8, bubble: 9, heart: 10, sparkle: 11, splash: 12, dust: 13, note: 14, snow: 15 };
 
+const _bsDrop = { pos: null, count: 3, tile: TILE.drop, colors: [0xffffff, 0xe4f7ff], size: [0.25, 0.55], vel: null, speed: [1, 3], spreadY: 0.4, up: [2, 4.5], gravity: 11, life: [0.45, 0.8], alpha: 0.9, spin: 0, rot: 0, radius: 0.4 };
+const _bsMist = { pos: null, count: 1, tile: TILE.splash, color: 0xf4fbff, size: [1, 1.8], grow: 1.6, vel: [0, 0.6, 0], speed: [0.2, 0.8], drag: 1.5, life: [0.35, 0.6], alpha: 0.5, spin: 0.5, radius: 0.3 };
+
 const vert = /* glsl */`
 attribute vec3 aPos; attribute vec4 aColor; attribute vec3 aMisc; // size, tile, rot
 varying vec2 vUv; varying vec4 vColor;
@@ -85,7 +88,10 @@ class System {
 
 const rnd = (a, b) => a + Math.random() * (b - a);
 const _c = new THREE.Color();
-function rgba(c, a = 1) { _c.set(c); return [_c.r, _c.g, _c.b, a]; }
+function rgba(c, a = 1, out = [0, 0, 0, 0]) { _c.set(c); out[0] = _c.r; out[1] = _c.g; out[2] = _c.b; out[3] = a; return out; }
+// scratch objects so emitting particles allocates nothing per particle
+const _dir = new THREE.Vector3(); const _sp = { p: [0, 0, 0], v: [0, 0, 0], life: 1, s0: 1, s1: 1, c0: [0, 0, 0, 0], c1: [0, 0, 0, 0], tile: 0, rot: 0, spin: 0, grav: 0, drag: 0, floor: undefined };
+const _one = [0xffffff];
 
 export class Particles {
   constructor(scene) {
@@ -99,18 +105,21 @@ export class Particles {
   emit(o) {
     const count = Math.max(1, Math.round((o.count || 1) * (o.noScale ? 1 : this.scale)));
     const sys = o.additive ? this.add : this.normal;
-    const colors = o.colors || [o.color ?? 0xffffff];
+    const colors = o.colors || (o.color !== undefined ? (_one[0] = o.color, _one) : (_one[0] = 0xffffff, _one));
+    const S = _sp;
     for (let n = 0; n < count; n++) {
-      const dir = new THREE.Vector3(rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)); if (o.flat) dir.y = 0; dir.normalize();
+      const dir = _dir.set(rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)); if (o.flat) dir.y = 0; dir.normalize();
       const sp = rnd(o.speed?.[0] ?? 0, o.speed?.[1] ?? 1);
-      const v = [dir.x * sp * (o.spreadXZ ?? 1), dir.y * sp * (o.spreadY ?? 1), dir.z * sp * (o.spreadXZ ?? 1)];
+      const v = S.v; v[0] = dir.x * sp * (o.spreadXZ ?? 1); v[1] = dir.y * sp * (o.spreadY ?? 1); v[2] = dir.z * sp * (o.spreadXZ ?? 1);
       if (o.vel) { v[0] += o.vel[0]; v[1] += o.vel[1]; v[2] += o.vel[2]; }
       if (o.up) v[1] += rnd(o.up[0], o.up[1]);
       const r = o.radius || 0;
-      const p = [o.pos.x + rnd(-r, r), o.pos.y + rnd(-r, r) * (o.radiusY ?? 1), o.pos.z + rnd(-r, r)];
+      S.p[0] = o.pos.x + rnd(-r, r); S.p[1] = o.pos.y + rnd(-r, r) * (o.radiusY ?? 1); S.p[2] = o.pos.z + rnd(-r, r);
       const col = colors[Math.floor(Math.random() * colors.length)];
       const a0 = o.alpha ?? 1; const s = rnd(o.size?.[0] ?? 1, o.size?.[1] ?? 1);
-      sys.spawn({ p, v, life: rnd(o.life?.[0] ?? 1, o.life?.[1] ?? 1), s0: s, s1: s * (o.grow ?? 1), c0: rgba(col, a0), c1: rgba(o.colorEnd ?? col, o.alphaEnd ?? 0), tile: o.tile ?? 0, rot: Math.random() * 6.28, spin: rnd(-1, 1) * (o.spin ?? 1), grav: o.gravity ?? 0, drag: o.drag ?? 0, floor: o.floor });
+      S.life = rnd(o.life?.[0] ?? 1, o.life?.[1] ?? 1); S.s0 = s; S.s1 = s * (o.grow ?? 1); rgba(col, a0, S.c0); rgba(o.colorEnd ?? col, o.alphaEnd ?? 0, S.c1);
+      S.tile = o.tile ?? 0; S.rot = o.rot ?? Math.random() * 6.28; S.spin = rnd(-1, 1) * (o.spin ?? 1); S.grav = o.gravity ?? 0; S.drag = o.drag ?? 0; S.floor = o.floor;
+      sys.spawn(S);
     }
   }
   // ---- presets ----
@@ -124,6 +133,7 @@ export class Particles {
     this.emit({ pos, count: 14, tile: TILE.smoke, colors: [0xf2f2f2, 0xdadada, 0xc9c9c9], size: [1.2, 2.4], grow: 3.2, vel: [dir.x * 9, 1.2, dir.z * 9], speed: [0.5, 2.5], drag: 1.6, life: [1.5, 3], alpha: 0.85, gravity: -0.6 });
     this.emit({ pos, count: 8, tile: TILE.spark, additive: true, colors: [0xffd060, 0xff8a30], size: [0.6, 1.4], vel: [dir.x * 14, 1, dir.z * 14], speed: [1, 4], drag: 3, life: [0.15, 0.35], alpha: 1 });
     this.emit({ pos, count: 1, tile: TILE.soft, additive: true, color: 0xffb040, size: [4, 4], grow: 0.3, life: [0.15, 0.15], alpha: 1, speed: [0, 0] });
+    if (this.scale >= 0.75) this.smokeRing({ x: pos.x + dir.x * 1.2, y: pos.y + 0.2, z: pos.z + dir.z * 1.2 }, dir);
   }
   colorSmoke(pos, scale = 1) {
     const cols = [0xff5fa2, 0x7b6cff, 0x4ad6ff, 0x67e36a, 0xffd34d, 0xff8a3d];
@@ -157,7 +167,19 @@ export class Particles {
   fire(pos, scale = 1) { this.emit({ pos, count: 2, tile: TILE.soft, additive: true, colors: [0xff7b00, 0xffb703], size: [0.4 * scale, 0.8 * scale], grow: 0.2, up: [1, 2.2], speed: [0.1, 0.4], life: [0.4, 0.8], colorEnd: 0xff2a00, noScale: true }); }
   ghostWisps(pos) { this.emit({ pos, count: 2, tile: TILE.soft, additive: true, colors: [0x6bffb8, 0x9dffd8], size: [1, 2.5], grow: 1.6, up: [0.5, 1.5], speed: [0.2, 1], life: [1.5, 2.5], alpha: 0.6, radius: 3, noScale: true }); }
   rainSplash(pos) { this.normal.spawn({ p: [pos.x, pos.y, pos.z], v: [0, 0, 0], life: 0.35, s0: 0.15, s1: 0.6, c0: [1, 1, 1, 0.6], c1: [1, 1, 1, 0], tile: TILE.ring, rot: 0, spin: 0, grav: 0, drag: 0 }); }
-  footDust(pos, color) { this.emit({ pos, count: 2, tile: TILE.dust, color, size: [0.2, 0.35], grow: 2, up: [0.2, 0.6], speed: [0.2, 0.6], life: [0.4, 0.7], alpha: 0.5, drag: 3, noScale: true }); }
+  footDust(pos, color, count = 2, k = 1) { this.emit({ pos, count, tile: TILE.dust, color, size: [0.2 * k, 0.35 * k], grow: 2, up: [0.2, 0.6], speed: [0.2, 0.6], life: [0.4, 0.7], alpha: 0.5, drag: 3, noScale: true }); }
+  // small splash of a foot in shallow water: a few drops and a ripple ring
+  wade(pos, k = 1) {
+    this.emit({ pos, count: 4 * k, tile: TILE.drop, colors: [0xffffff, 0xd8f4ff], size: [0.12 * k, 0.26 * k], speed: [0.6, 1.6], spreadY: 0.2, up: [1.5, 3.2], gravity: 12, life: [0.3, 0.55], alpha: 0.9, spin: 0, floor: pos.y - 0.2 });
+    this.emit({ pos: { x: pos.x, y: pos.y + 0.03, z: pos.z }, count: 1, tile: TILE.ring, color: 0xffffff, size: [0.35 * k, 0.5 * k], grow: 3, life: [0.6, 0.9], alpha: 0.6, spin: 0, speed: [0, 0], noScale: true });
+  }
+  // bow spray: white drops thrown forward/outward from the stem plus a fine mist
+  bowSpray(pos, vel, k = 1) { // called every frame at speed: reuses its option objects (no allocations)
+    const d = _bsDrop, m = _bsMist; d.pos = m.pos = pos; d.vel = vel; d.count = 3 * k; d.size[0] = 0.25 * k; d.size[1] = 0.55 * k;
+    this.emit(d); m.count = k; m.size[0] = 0.7 * k; m.size[1] = 1.3 * k; m.vel[0] = vel[0] * 0.4; m.vel[2] = vel[2] * 0.4; this.emit(m);
+  }
+  // a puffy smoke ring that drifts out of a cannon mouth and widens
+  smokeRing(pos, dir) { this.emit({ pos, count: 1, tile: TILE.ring, color: 0xeeeeee, colorEnd: 0xdadada, size: [1.1, 1.3], grow: 3.4, vel: [dir.x * 4, 1.1, dir.z * 4], speed: [0, 0.2], drag: 1.1, life: [2.2, 2.6], alpha: 0.55, alphaEnd: 0, spin: 0.2, noScale: true }); }
   hitBonk(pos) { this.stars(pos, 7); this.emit({ pos, count: 1, tile: TILE.soft, additive: true, color: 0xffffff, size: [1.5, 1.5], grow: 2, life: [0.2, 0.2], speed: [0, 0], noScale: true }); }
   paint(pos) { this.emit({ pos, count: 30, tile: TILE.soft, colors: [0xff4dd2, 0x4dffea, 0xfff94d, 0x8a4dff], size: [0.5, 1.2], speed: [3, 8], up: [2, 6], gravity: 9, life: [0.8, 1.4], alpha: 1, noScale: true }); }
 }

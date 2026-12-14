@@ -18,6 +18,7 @@ import { CameraController } from './camera.js';
 import { Ship } from './ship.js';
 import { Player } from './player.js';
 import { ShipModel } from '../models/ship.js';
+import { Character, charRim } from '../models/character.js';
 import { TouchUI } from '../ui/touch.js';
 import { AudioSystem } from '../audio.js';
 import { Market, Actions } from './actions.js';
@@ -371,6 +372,7 @@ export class Game {
     const look = I.consumeLook(); if (!blocked) this.cameraCtl.input(look.dx, look.dy, look.zoom);
     if (I.pressed.has('camera') || I.pressed.has('cam')) { const m = this.cameraCtl.cycleMode(this.mode === 'ship'); this.toast('🎥 ' + ({ close: 'نزدیک', far: 'دور', top: 'دید بالا', helm: 'دید سکان' }[m]), 'info'); }
     const wind = this.weather.wind;
+    Character.focus = this.mode === 'foot' || this.mode === 'interior' ? this.player.pos : null; Character.focusOwner = this.player.char;
     // --- mode logic ---
     if (this.rowing) this.rowing(dt);
     else if (this.mode === 'title') this.updateTitle(dt);
@@ -400,7 +402,7 @@ export class Game {
       this.world.update(simDt, this.camera.position, this.quality.viewDist);
       windUniform.value.set(wind.x, 0, wind.z);
       // windows, lanterns & lamps glow at night
-      const n = this.sky.night; if (Math.abs(n - (this._nightPrev ?? -1)) > 0.01) { this._nightPrev = n; for (const m of this.nightMats) { const d = m.userData.dayIntensity ?? 0, k = m.userData.nightIntensity ?? 1; m.emissiveIntensity = d + (k - d) * n; } }
+      const n = this.sky.night; if (Math.abs(n - (this._nightPrev ?? -1)) > 0.01) { this._nightPrev = n; for (const m of this.nightMats) { const d = m.userData.dayIntensity ?? 0, k = m.userData.nightIntensity ?? 1; m.emissiveIntensity = d + (k - d) * n; } charRim.value = 0.3 * (1 - n * 0.8); }
     } else { this.interior?.update?.(simDt); this.sys.interiors?.update?.(simDt); }
     // camera
     if (this.debugCam) { this.camera.position.copy(this.debugCam.pos); this.camera.lookAt(this.debugCam.look); }

@@ -5,7 +5,7 @@ import { ShipModel } from '../models/ship.js';
 import { Wake } from '../fx/wake.js';
 import { SHIPS } from '../world/data.js';
 
-const _v = new THREE.Vector3();
+const _v = new THREE.Vector3(); const _sv = [0, 0, 0]; const SIDES = [1, -1];
 
 export class Ship {
   constructor(game, type, custom = {}, opts = {}) {
@@ -102,6 +102,28 @@ export class Ship {
     }
     this.model.setDetail(near);
     this.wake.update(dt, this.pos, this.heading, this.speed, !this.dead || this.speed > 0.5);
+    this.spray(dt);
+  }
+  // bow spray at speed and a white slap when the bow plunges into a wave (only near the camera)
+  spray(dt) {
+    const g = this.game; const P = g.particles; if (!P || dt <= 0 || this.sinking) return;
+    const dPitch = (this.pitch - (this._pitchPrev ?? this.pitch)) / dt; this._pitchPrev = this.pitch;
+    const sp = Math.abs(this.speed); if (sp < 2.5) return;
+    const c = g.camera.position; const dx = c.x - this.pos.x, dz = c.z - this.pos.z; if (dx * dx + dz * dz > 170 * 170) return;
+    const fx = Math.sin(this.heading), fz = Math.cos(this.heading), sx = Math.cos(this.heading), sz = -Math.sin(this.heading);
+    const L = this.halfLen * 0.78, B = this.model.beam * 0.4; const y = this.bob + 0.15; const k = Math.min(1.4, sp / 9);
+    this._sprayT = (this._sprayT || 0) - dt * (sp - 2) * 1.6 * (g.quality?.particles ?? 1);
+    while (this._sprayT < 0) {
+      this._sprayT += 1;
+      const side = Math.random() < 0.5 ? 1 : -1; const out = 2 + sp * 0.35;
+      _sv[0] = fx * sp * 0.55 + sx * side * out; _sv[1] = 0; _sv[2] = fz * sp * 0.55 + sz * side * out;
+      P.bowSpray(_v.set(this.pos.x + fx * L + sx * side * B, y, this.pos.z + fz * L + sz * side * B), _sv, k);
+    }
+    this._slapT = (this._slapT || 0) - dt;
+    if (dPitch > 0.1 && sp > 4 && this._slapT <= 0) {
+      this._slapT = 0.9; const sc = clamp(0.25 + dPitch * 0.9, 0.3, 0.75) * Math.min(1, sp / 8);
+      for (const side of SIDES) P.splash(_v.set(this.pos.x + fx * L * 0.82 + sx * side * this.model.beam * 0.42, this.bob + 0.1, this.pos.z + fz * L * 0.82 + sz * side * this.model.beam * 0.42), sc);
+    }
   }
 
   canFire(side) { return this.reload[side] <= 0 && !this.dead; }
