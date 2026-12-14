@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { clamp, lerp, smoothstep, rng } from '../core/util.js';
 import { woodPlanks, sailCloth, flagTexture, signTexture } from '../core/textures.js';
-import { mat, woodMat, ropeMat, metalMat, goldMat, glowMat, std, GeoBatch, addFlicker } from '../core/materials.js';
+import { mat, woodMat, ropeMat, metalMat, goldMat, glowMat, std, GeoBatch, addFlicker, shaderTime, windUniform } from '../core/materials.js';
 import { SHIPS, HULL_COLORS, SAIL_COLORS } from '../world/data.js';
 
 const DIMS = {
@@ -100,8 +100,8 @@ class Sail {
     this.unfurl = 1; this.billow = 0.6; this.flutter = 0; this.t = Math.random() * 10; this.side = side;
     this.update(0, 1, 0.6, 0);
   }
-  update(dt, unfurl, billow, flutter) {
-    this.t += dt; this.unfurl = unfurl; const a = this.geo.attributes.position.array; const b = this.base;
+  update(dt, unfurl, billow, flutter, luff = 0) {
+    this.t += dt; this.unfurl = unfurl; const a = this.geo.attributes.position.array; const b = this.base; const sq = this.kind === 'square';
     const H = this.h * Math.max(0.06, unfurl);
     for (let i = 0; i < a.length; i += 3) {
       const u = b[i] * 2; // -1..1
@@ -116,6 +116,8 @@ class Sail {
       const vert = Math.sin(Math.PI * (0.12 + 0.88 * v));
       z = billow * prof * vert * (this.kind === 'square' ? 1 : 0.8) * Math.min(this.w, this.h) * 0.16 * unfurl;
       z += flutter * Math.sin(this.t * 11 + u * 4 + v * 6) * 0.12 * (0.3 + v);
+      // luffing: a ripple running back along the cloth toward the free edges (into the wind / hard turns)
+      if (luff > 0.02) z += luff * Math.sin(this.t * 13 - (sq ? v * 5 + u * u * 2 : (u * 0.5 + 0.5) * 7 + v * 2)) * 0.17 * (sq ? (0.35 + 0.65 * v) * (0.5 + 0.5 * u * u) : (0.2 + 0.8 * (u * 0.5 + 0.5)) * (0.5 + 0.5 * v)) * unfurl;
       // furled: bunch cloth toward the top
       if (unfurl < 0.99) z += (1 - unfurl) * Math.sin(u * 20) * 0.08;
       a[i] = x; a[i + 1] = y; a[i + 2] = z;
@@ -125,18 +127,85 @@ class Sail {
 }
 
 // ---------- flag ----------
+// the wave runs in the vertex shader (normals from the analytic slope); the CPU only advances a phase
 class Flag {
   constructor(tex, w = 1.6, h = 1.0) {
     this.geo = new THREE.PlaneGeometry(w, h, 10, 5); this.geo.translate(w / 2, 0, 0);
-    this.base = this.geo.attributes.position.array.slice(); this.w = w; this.t = Math.random() * 5;
-    this.mesh = new THREE.Mesh(this.geo, new THREE.MeshStandardMaterial({ map: tex, side: THREE.DoubleSide, roughness: 0.9, transparent: true, alphaTest: 0.3 }));
+    this.w = w; this.t = Math.random() * 5; this.uni = { value: new THREE.Vector3(this.t, 1, w) };
+    const m = new THREE.MeshStandardMaterial({ map: tex, side: THREE.DoubleSide, roughness: 0.9, transparent: true, alphaTest: 0.3 });
+    m.onBeforeCompile = (sh) => {
+      sh.uniforms.uFlag = this.uni;
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform vec3 uFlag;')
+        .replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>
+        float fX = position.x / uFlag.z, fA = 0.18 * (0.5 + uFlag.y);
+        float fP1 = uFlag.x - fX * 5.0, fP2 = uFlag.x * 1.7 - fX * 9.0 + position.y * 3.0;
+        float fZ = sin(fP1) * fA * fX + sin(fP2) * 0.05 * fX;
+        float fDx = (sin(fP1) * fA - cos(fP1) * 5.0 * fA * fX + sin(fP2) * 0.05 - cos(fP2) * 0.45 * fX) / uFlag.z;
+        objectNormal = normalize(vec3(-fDx, -cos(fP2) * 0.15 * fX, 1.0));`)
+        .replace('#include <begin_vertex>', `#include <begin_vertex>
+        transformed.z += fZ; transformed.y -= fX * fX * 0.12 * (1.2 - uFlag.y);`);
+    };
+    m.customProgramCacheKey = () => 'flagWave';
+    this.mesh = new THREE.Mesh(this.geo, m);
     this.mesh.castShadow = true;
   }
   update(dt, strength = 1) {
-    this.t += dt * (6 + strength * 6); const a = this.geo.attributes.position.array, b = this.base;
-    for (let i = 0; i < a.length; i += 3) { const x = b[i] / this.w; a[i + 2] = Math.sin(this.t - x * 5) * 0.18 * x * (0.5 + strength) + Math.sin(this.t * 1.7 - x * 9 + b[i + 1] * 3) * 0.05 * x; a[i + 1] = b[i + 1] - x * x * 0.12 * (1.2 - strength); }
-    this.geo.attributes.position.needsUpdate = true; this.geo.computeVertexNormals();
+    this.t = (this.t + dt * (6 + strength * 6)) % (Math.PI * 20); this.uni.value.x = this.t; this.uni.value.y = strength;
   }
+}
+
+// ---------- pennants ----------
+// Long streamers laid out downwind in the vertex shader (world-space wind, shared time): no CPU work per frame.
+// All pennants of a ship are one mesh; every ship shares the one material.
+function pennantMat() {
+  return mat('pennant', () => {
+    const m = new THREE.MeshStandardMaterial({ vertexColors: true, side: THREE.DoubleSide, roughness: 0.85 });
+    m.onBeforeCompile = (sh) => {
+      sh.uniforms.uTime = shaderTime; sh.uniforms.uWind = windUniform;
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uTime; uniform vec3 uWind; attribute vec3 aPivot; attribute vec2 aPen;')
+        .replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>
+        vec3 pW = (modelMatrix * vec4(aPivot, 1.0)).xyz;
+        float pS = length(uWind.xz); vec2 pD = pS > 0.01 ? uWind.xz / pS : vec2(0.0, 1.0); vec2 pN = vec2(-pD.y, pD.x);
+        float pd = aPen.x, pk = 0.12 + pS * 0.1; float pPh = uTime * (4.0 + pS * 6.0) - pd * 1.6 + pW.x * 0.07 + pW.z * 0.05;
+        vec3 pOff = vec3(pD.x, 0.0, pD.y) * pd * (0.75 + min(pS, 1.0) * 0.25) + vec3(pN.x, 0.0, pN.y) * sin(pPh) * pk * pd;
+        pOff.y = aPen.y - pd * pd * 0.012 * (1.3 - min(pS, 1.2)) + sin(pPh * 0.7 + 1.3) * 0.04 * pd;
+        vec2 pTa = pD + pN * (sin(pPh) * pk - cos(pPh) * 1.6 * pk * pd);
+        objectNormal = (vec4(normalize(vec3(pTa.y, 0.0, -pTa.x)), 0.0) * modelMatrix).xyz;`)
+        .replace('#include <begin_vertex>', `#include <begin_vertex>
+        transformed = aPivot + (vec4(pOff, 0.0) * modelMatrix).xyz / dot(modelMatrix[0].xyz, modelMatrix[0].xyz);`);
+    };
+    m.customProgramCacheKey = () => 'pennantWave';
+    return m;
+  });
+}
+// list: [{ p: Vector3 pivot, len, h, c0, c1 }] -> one mesh
+function pennantMesh(list) {
+  const N = 10; const pos = [], piv = [], pen = [], col = [], idx = []; const ca = new THREE.Color(), cb = new THREE.Color(); let maxL = 0;
+  for (const it of list) {
+    const base = pos.length / 3; ca.set(it.c0); cb.set(it.c1); maxL = Math.max(maxL, it.len);
+    for (let i = 0; i <= N; i++) {
+      const t = i / N, d = t * it.len, hh = it.h * 0.5 * (1 - t * 0.85); const c = t < 0.22 ? cb : ca;
+      for (const y of [hh, -hh]) { pos.push(it.p.x, it.p.y + y, it.p.z - d); piv.push(it.p.x, it.p.y, it.p.z); pen.push(d, y); col.push(c.r, c.g, c.b); }
+      if (i < N) { const a = base + i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(new Float32Array(pos.length), 3));
+  g.setAttribute('aPivot', new THREE.Float32BufferAttribute(piv, 3)); g.setAttribute('aPen', new THREE.Float32BufferAttribute(pen, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx);
+  g.computeBoundingSphere(); g.boundingSphere.radius += maxL;
+  const m = new THREE.Mesh(g, pennantMat()); m.castShadow = false; m.name = 'pennants';
+  return m;
+}
+// sail cloth lets light through: sails glow warm when the sun is behind them, and never look muddy in shade
+function sailLight(m) {
+  m.onBeforeCompile = (sh) => {
+    sh.fragmentShader = sh.fragmentShader.replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+    #if NUM_DIR_LIGHTS > 0
+      reflectedLight.indirectDiffuse += diffuseColor.rgb * directionalLights[0].color * RECIPROCAL_PI * (max(0.0, -dot(normal, directionalLights[0].direction)) * 0.55 + 0.1);
+    #endif`);
+  };
+  m.customProgramCacheKey = () => 'sailCloth';
+  return m;
 }
 
 // ---------- small props ----------
@@ -308,8 +377,8 @@ export class ShipModel {
     }
     // masts, yards, sails, rigging
     const mastMat = woodMat(0x8b5a2b, 13); const yardMat = woodMat(0x6b4020, 14);
-    const sailMat = mat(`sail:${sailDef.id}:${golden}`, () => new THREE.MeshStandardMaterial({ map: sailCloth({ base: golden ? 0xfff2c0 : sailDef.c, seed: 11, patches: golden ? 0 : 3, stripes: sailDef.stripes ?? null, emblem: null }), side: THREE.DoubleSide, roughness: 0.92, emissive: golden ? 0xffc040 : 0x000000, emissiveIntensity: golden ? 0.55 : 0, emissiveMap: golden ? sailCloth({ base: 0xfff2c0, seed: 11, patches: 0 }) : null }));
-    const sailEmblemMat = mat(`sailE:${sailDef.id}:${C.flag}:${golden}`, () => new THREE.MeshStandardMaterial({ map: sailCloth({ base: golden ? 0xfff2c0 : sailDef.c, seed: 12, patches: golden ? 0 : 2, stripes: sailDef.stripes ?? null, emblem: C.flag }), side: THREE.DoubleSide, roughness: 0.92, emissive: golden ? 0xffc040 : 0, emissiveIntensity: golden ? 0.55 : 0 }));
+    const sailMat = mat(`sail:${sailDef.id}:${golden}`, () => sailLight(new THREE.MeshStandardMaterial({ map: sailCloth({ base: golden ? 0xfff2c0 : sailDef.c, seed: 11, patches: golden ? 0 : 3, stripes: sailDef.stripes ?? null, emblem: null }), side: THREE.DoubleSide, roughness: 0.92, emissive: golden ? 0xffc040 : 0x000000, emissiveIntensity: golden ? 0.55 : 0, emissiveMap: golden ? sailCloth({ base: 0xfff2c0, seed: 11, patches: 0 }) : null })));
+    const sailEmblemMat = mat(`sailE:${sailDef.id}:${C.flag}:${golden}`, () => sailLight(new THREE.MeshStandardMaterial({ map: sailCloth({ base: golden ? 0xfff2c0 : sailDef.c, seed: 12, patches: golden ? 0 : 2, stripes: sailDef.stripes ?? null, emblem: C.flag }), side: THREE.DoubleSide, roughness: 0.92, emissive: golden ? 0xffc040 : 0, emissiveIntensity: golden ? 0.55 : 0 })));
     const ropeM = ropeMat();
     const rope = (b, a, c, r = 0.022) => { const d = new THREE.Vector3().subVectors(c, a); const len = d.length(); const g = new THREE.CylinderGeometry(r, r, len, 4, 1, true); g.translate(0, len / 2, 0); const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()); g.applyQuaternion(q); g.translate(a.x, a.y, a.z); b.add(ropeM, g); };
     this.mastTops = [];
@@ -374,6 +443,13 @@ export class ShipModel {
     flagPole.add(this.flag.mesh); this.root.add(flagPole); this.flagPole = flagPole;
     // white flag for surrender (hidden)
     this.whiteFlag = new Flag(flagTexture('star', '#ffffff', '#ffffff'), this.flag.w * 0.8, 1.0); this.whiteFlag.mesh.visible = false; flagPole.add(this.whiteFlag.mesh);
+    // pennants: on every mast truck but the flag's, and on a stern staff for single-masted ships
+    if (this.mastTops.length) {
+      const pl = []; const tallest = this.mastTops.reduce((a, b) => (b.y > a.y ? b : a)); const pc = golden ? [0xffd34d, 0xffffff] : [0xd8322e, 0xfff4dc];
+      for (const t of this.mastTops) if (t !== tallest) { batch.add(mastMat, new THREE.CylinderGeometry(0.03, 0.04, 0.9, 5).translate(t.x, t.y + 0.45, t.z)); pl.push({ p: new THREE.Vector3(t.x, t.y + 0.75, t.z), len: dm.L * 0.24, h: 0.4 + dm.L * 0.008, c0: pc[0], c1: pc[1] }); }
+      if (this.mastTops.length === 1) { const sy = sheer(0, dm); batch.add(mastMat, new THREE.CylinderGeometry(0.03, 0.045, 2.3, 5).translate(0, sy + 1.05, -dm.L / 2 + 0.25)); pl.push({ p: new THREE.Vector3(0, sy + 2.05, -dm.L / 2 + 0.25), len: dm.L * 0.24, h: 0.5, c0: pc[0], c1: pc[1] }); }
+      this.pennants = pennantMesh(pl); this.detailGroup.add(this.pennants);
+    }
 
     // cannons
     const nC = this.def.cannons; const golden2 = golden;
@@ -465,9 +541,13 @@ export class ShipModel {
   // state: { sailLevel 0..1, steer -1..1, windSide -1..1 (wind relative side), windPower 0..1, speed, night 0..1, anchored, dt }
   updateSails(dt, st) {
     const target = st.sailLevel ?? 1; this.unfurl += (target - this.unfurl) * Math.min(1, dt * 1.5);
-    const billow = clamp(st.windPower ?? 0.6, 0.05, 1) * (0.6 + 0.4 * this.unfurl);
+    // luff: sails shiver when pointing into the wind or turning hard at speed; gusts make the cloth breathe
+    const luffT = clamp(1 - (st.windPower ?? 0.6) * 1.7, 0, 1) * 0.9 + Math.abs(st.steer || 0) * clamp(Math.abs(st.speed || 0) / 7, 0, 1) * 0.55;
+    this.luff = (this.luff ?? 0) + (luffT - (this.luff ?? 0)) * Math.min(1, dt * 2.5);
+    const gust = 1 + Math.sin(this.time * 0.83) * Math.sin(this.time * 0.31 + 1.7) * (0.1 + (st.storm || 0) * 0.15);
+    const billow = clamp(st.windPower ?? 0.6, 0.05, 1) * (0.6 + 0.4 * this.unfurl) * gust * (1 - this.luff * 0.3);
     const flutter = clamp(1 - (st.windPower ?? 0.6) * 1.5, 0, 1) * 0.8 + (st.storm || 0) * 0.5;
-    for (const s of this.sails) s.update(dt, this.unfurl, billow * (st.windSide < 0 && s.kind !== 'square' ? -1 : 1), flutter);
+    for (const s of this.sails) s.update(dt, this.unfurl, billow * (st.windSide < 0 && s.kind !== 'square' ? -1 : 1), flutter, this.luff);
     // brace yards toward wind, fore-and-aft sails swing to leeward
     const brace = clamp(st.windSide ?? 0, -1, 1);
     for (const y of this.yards) {
