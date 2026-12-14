@@ -339,8 +339,8 @@ export function terrainMaterial() {
         }
         float gk = clamp((diffuseColor.g - max(diffuseColor.r, diffuseColor.b)) * 5.0, 0.0, 1.0) * smoothstep(0.6, 0.85, vNY);
         if (gk > 0.01) { // sunny and shady patches in the grass
-          float mv = sin(vTW.x * 0.11 + sin(vTW.z * 0.13) * 1.6) * sin(vTW.z * 0.09 + sin(vTW.x * 0.12) * 1.4);
-          diffuseColor.rgb *= mix(vec3(1.0), mv > 0.0 ? vec3(1.12, 1.07, 0.8) : vec3(0.86, 0.95, 1.02), abs(mv) * gk * 0.55);
+          float mv = sin(vTW.x * 0.21 + sin(vTW.z * 0.17) * 1.6) * sin(vTW.z * 0.19 + sin(vTW.x * 0.15) * 1.4);
+          diffuseColor.rgb *= mix(vec3(1.0), mv > 0.0 ? vec3(1.12, 1.07, 0.8) : vec3(0.86, 0.95, 1.02), abs(mv) * gk * 0.8);
         }
       }
       float wl = 0.1 + 0.3 * (sin(uTime * 0.75 + (vTW.x + vTW.z) * 0.04) * 0.5 + 0.5);
