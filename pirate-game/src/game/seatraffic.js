@@ -242,8 +242,11 @@ export class SeaTraffic {
   buy(v, id, p) {
     const g = this.game; const S = g.state; const it = ITEMS[id];
     if (S.gold < p) { g.audio.play('error'); this.shop(v, 'ای وای! سکه‌هات کافی نیست. 🪙 یه چیز دیگه؟'); return; }
-    if (it.kind !== 'quest' && g.cargoUsed() + 1 > g.cargoMax()) { g.audio.play('error'); this.shop(v, 'انبار کشتیت پره! 📦 اول یه چیزی بفروش.'); return; }
-    g.addGold(-p, false); g.addItem(id, 1); g.audio.play('buy');
+    const ammo = it.kind === 'ammo'; // cannon shot goes to the ammo racks and takes no cargo space (as at the market)
+    if (!ammo && it.kind !== 'quest' && g.cargoUsed() + 1 > g.cargoMax()) { g.audio.play('error'); this.shop(v, 'انبار کشتیت پره! 📦 اول یه چیزی بفروش.'); return; }
+    g.addGold(-p, false);
+    if (ammo) { const a = id === 'chainShot' ? 'chain' : 'color'; S.ammo[a] = (S.ammo[a] || 0) + 1; g.toast(`${it.icon} ${it.name}`, 'green'); } else g.addItem(id, 1);
+    g.audio.play('buy');
     this.shop(v, pick(['خرید خوبی بود! 😄 دیگه چی؟', 'نوش جون! / مبارکت باشه! 🎁', 'معامله با تو کیف داره! چیز دیگه‌ای؟']));
   }
   sellAll(v, list) {
@@ -267,7 +270,11 @@ export class SeaTraffic {
   // ---------- map / hooks ----------
   // map / minimap dots: only ships within sight (SPOT_D) of the hero, so the map doesn't give away far seas
   mapShips() { const out = this._dots || (this._dots = []); out.length = 0; if (!this.ready) return out; const g = this.game; const f = g.mode === 'ship' ? g.ship.pos : g.player.pos; for (const v of this.ships) { if (Math.abs(v.x - f.x) > SPOT_D || Math.abs(v.z - f.z) > SPOT_D || g.inInterior) continue; const p = v.dot || (v.dot = { x: 0, z: 0, kind: v.kind }); p.x = v.x; p.z = v.z; out.push(p); } return out; }
-  onStart() { this.hailed = null; }
+  onStart() {
+    this.hailed = null;
+    // saves from before cannon shot bought at sea went to the ammo racks: move it there from the hold
+    const S = this.game.state; if (S?.inv && S.ammo) for (const [k, a] of [['chainShot', 'chain'], ['colorShot', 'color']]) if (S.inv[k] > 0) { S.ammo[a] = (S.ammo[a] || 0) + S.inv[k]; delete S.inv[k]; }
+  }
   reset() { this.hailed = null; }
   save() {}
   debugInfo() { return this.ships.map((v) => ({ kind: v.kind, x: Math.round(v.x), z: Math.round(v.z), speed: +v.speed.toFixed(1), shown: v.shown, d: Math.round(v.d), state: v.state || null, wi: v.wi ?? null, h: +this.game.terrain.heightAt(v.x, v.z).toFixed(1) })); }

@@ -131,7 +131,14 @@ export class People {
   }
   has(need) { for (const k in need) if (this.count(k) < need[k]) return false; return true; }
   needText(need) { return Object.entries(need).map(([k, n]) => `${fa(n)} ${k === 'fish' ? 'ماهی 🐟' : `${ITEMS[k]?.name || k} ${ITEMS[k]?.icon || ''}`}`).join('، '); }
-  give(items) { for (const [k, n] of Object.entries(items || {})) this.game.addItem(k, n); }
+  give(items) {
+    const g = this.game;
+    for (const [k, n] of Object.entries(items || {})) {
+      // cannon shot goes to the ammo racks (as from the market or a sea battle), not into the hold where the cannons cannot reach it
+      const it = ITEMS[k]; if (it?.kind === 'ammo') { const a = k === 'chainShot' ? 'chain' : 'color'; this.S.ammo[a] = (this.S.ammo[a] || 0) + n; g.toast(`${it.icon} ${it.name} ×${fa(n)}`, 'green'); }
+      else g.addItem(k, n);
+    }
+  }
 
   wire(q) {
     const g = this.game; const P = this;
