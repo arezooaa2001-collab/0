@@ -33,6 +33,9 @@ const SPH = (r, w = 12, h = 10) => new THREE.SphereGeometry(r, w, h);
 const CAP = (r, l, cs = 4, rs = 10) => new THREE.CapsuleGeometry(r, l, cs, rs);
 const CYL = (a, b, h, s = 10, open = false) => new THREE.CylinderGeometry(a, b, h, s, 1, open);
 
+// Extra animation poses registered by other modules (e.g. game/crowdkit.js): POSES[name] = (T, t, animT, face, char, dt, speed) => face?
+export const POSES = {};
+
 export const SKINS = [0xf6d2b5, 0xeab38f, 0xd99a6c, 0xc98d62, 0xa86b45, 0x8a5636, 0x6b4128];
 export const HAIRS = [0x2b1a0e, 0x5a2d16, 0x9a3b1e, 0xd9a441, 0x1e1e1e, 0x7a4a26, 0xeeeeee];
 const CLOTH = [0xd1442f, 0x2f80c8, 0x3fae5a, 0xf2c14e, 0x8e44ad, 0x16a085, 0xe67e22, 0x34495e, 0xf06292, 0xffffff, 0x795548];
@@ -318,6 +321,7 @@ export class Character {
       case 'shop': { T.shRX = -0.6 + Math.sin(t * 1.2) * 0.3; T.elRX = -1.1; T.shLX = -0.5; T.elLX = -1.2; T.neckY = Math.sin(t * 0.4) * 0.5; face.smile = 0.8; face.mouth = Math.max(0, Math.sin(t * 0.9)) * 0.3; break; }
       case 'knocked': { T.rootX = -1.2; T.shLZ = 2; T.shRZ = 2; T.hipLX = -0.8; T.hipRX = -0.2; face.mouth = 1; face.brow = 1; break; }
       case 'sleep': { T.hipsY = -this.dims.legLen * 0.5; T.hipLX = -1.5; T.hipRX = -1.5; T.kneeLX = 1.5; T.kneeRX = 1.5; T.neckX = 0.5; T.spineX = 0.3; face.blink = 1; break; }
+      default: { const f = POSES[anim]; if (f) face = f(T, t, a, face, this, dt, s) || face; }
     }
     // blend toward target
     const k = 1 - Math.exp(-dt * (anim === 'sword' ? 30 : 13));

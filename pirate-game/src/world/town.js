@@ -92,7 +92,7 @@ export async function buildTowns(game, step) {
   } });
   await step?.(0.64, 'چیدن خانه‌ها...');
   // houses facing the plaza
-  HOUSES.forEach(([x, z], i) => { const yaw = Math.atan2(-35 - x, 284 - z); const hs = prop(B.house({ seed: 10 + i, floors: i % 3 === 0 ? 2 : undefined }), x, z, yaw); if (hs.spots.front) spots.push({ ...hs.spots.front, kind: 'look' }); });
+  HOUSES.forEach(([x, z], i) => { const yaw = Math.atan2(-35 - x, 284 - z); const hs = prop(B.house({ seed: 10 + i, floors: i % 3 === 0 ? 2 : undefined }), x, z, yaw); if (hs.spots.front) spots.push({ ...hs.spots.front, kind: 'look' }); if (hs.spots.door) (W.homes = W.homes || []).push({ ...hs.spots.door, town: 'port' }); });
   // street furniture
   for (let x = -128; x <= 44; x += 20) { if (PIERS_X.some((p) => Math.abs(p - x) < 4)) continue; prop(B.lampPost(), x, 239.5, 0, DECK); }
   for (const [x, z] of [[-60, 268], [-10, 268], [-60, 300], [-10, 302], [-35, 316], [-80, 280], [10, 286]]) prop(B.lampPost(), x, z, 0, 2.6);
@@ -117,7 +117,7 @@ export async function buildTowns(game, step) {
   const st2 = prop(B.stall('spice'), PIER2.x + 30, PIER2.z - 8, Math.PI / 2, 2.4); npcs()?.place('shirin', { ...st2.spots.vendor });
   prop(B.stall('fish'), PIER2.x + 30, PIER2.z + 8, Math.PI / 2, 2.4);
   const p2spots = [];
-  [[PIER2.x + 48, PIER2.z - 22], [PIER2.x + 56, PIER2.z + 4], [PIER2.x + 46, PIER2.z + 24], [PIER2.x + 64, PIER2.z - 6]].forEach(([x, z], i) => { const hs = prop(B.house({ seed: 60 + i }), x, z, Math.atan2(PIER2.x + 20 - x, PIER2.z - z)); if (hs.spots.front) p2spots.push({ ...hs.spots.front, kind: 'look' }); });
+  [[PIER2.x + 48, PIER2.z - 22], [PIER2.x + 56, PIER2.z + 4], [PIER2.x + 46, PIER2.z + 24], [PIER2.x + 64, PIER2.z - 6]].forEach(([x, z], i) => { const hs = prop(B.house({ seed: 60 + i }), x, z, Math.atan2(PIER2.x + 20 - x, PIER2.z - z)); if (hs.spots.front) p2spots.push({ ...hs.spots.front, kind: 'look' }); if (hs.spots.door) (W.homes = W.homes || []).push({ ...hs.spots.door, town: 'port2' }); });
   for (const [x, z] of [[PIER2.x + 14, PIER2.z - 7], [PIER2.x + 14, PIER2.z + 7], [PIER2.x + 36, PIER2.z]]) prop(B.lampPost(), x, z, 0);
   prop(B.crateStack(9), PIER2.x + 8, PIER2.z + 6, 0.4, DECK); prop(B.barrelGroup(7), PIER2.x + 8, PIER2.z - 6, 1, DECK); prop(B.flagPole(0x1f8a70), PIER2.x + 20, PIER2.z + 12, 0);
   const b2 = prop(B.bench(), PIER2.x + 26, PIER2.z, Math.PI / 2); if (b2.spots.seat) p2spots.push({ ...b2.spots.seat, kind: 'bench' });

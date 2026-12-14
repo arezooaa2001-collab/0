@@ -236,7 +236,7 @@ export function drawPlayerArrow(ctx, x, y, yaw, s) {
   ctx.restore();
 }
 export function drawShipDot(ctx, x, y, kind, s) {
-  const col = kind === 'enemy' ? ['#ff6b55', '#7a1a0c'] : kind === 'boss' ? ['#b45cff', '#3a0d5e'] : ['#5fe07a', '#14501f'];
+  const col = kind === 'enemy' ? ['#ff6b55', '#7a1a0c'] : kind === 'boss' ? ['#b45cff', '#3a0d5e'] : kind === 'merchant' ? ['#ffd23a', '#7a520c'] : kind === 'fisher' ? ['#7fd3ff', '#16506f'] : ['#5fe07a', '#14501f'];
   ctx.save(); ctx.translate(x, y);
   ctx.fillStyle = col[0]; ctx.strokeStyle = col[1]; ctx.lineWidth = Math.max(1.2, s * 0.2);
   const r = kind === 'boss' ? s * 1.3 : s;
@@ -298,6 +298,8 @@ export class MapView {
         <div><i class="lg-dot e"></i> دزدان رقیب</div>
         <div><i class="lg-dot b"></i> غول دریا</div>
         <div><i class="lg-dot f"></i> کشتی دوست</div>
+        <div><i class="lg-dot m"></i> کشتی تجاری</div>
+        <div><i class="lg-dot fi"></i> قایق ماهیگیری</div>
         <div><i>☁️</i> کشف‌نشده</div>
       </div>
       <div class="map-hint">👆 روی نقشه بزن تا مقصد بگذاری</div>

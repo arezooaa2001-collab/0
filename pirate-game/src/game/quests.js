@@ -72,6 +72,7 @@ export class Quests {
   // ---------- events ----------
   onEvent(type, a) {
     const g = this.game; const st = this.step();
+    for (const s of g.systemList || []) if (s.onGameEvent) s.onGameEvent(type, a); // town life, people, sea traffic
     if (st) {
       if (st.type === 'board' && type === 'board') this.advance();
       else if (st.type === 'land' && type === 'land' && a === st.island) this.advance();
@@ -138,6 +139,7 @@ export class Quests {
   }
   canTurnIn(q) {
     const S = this.S; const s = S.side[q.id];
+    if (q.canTurnIn) return !!q.canTurnIn(s, this.game); // data-driven quests (game/people.js)
     if (q.id === 'fishKian') return (s.progress || 0) >= 3;
     if (q.id === 'fruit') return (S.inv.fruit || 0) >= 5;
     if (q.id === 'lostCat') return !!s.found;
@@ -149,6 +151,7 @@ export class Quests {
   acceptSide(id) {
     const g = this.game; const q = SIDE_QUESTS.find((x) => x.id === id); this.S.side[id] = { state: 'active', progress: 0, at: Date.now() }; this.S.tracked = id;
     g.audio.play('questComplete'); g.toast(`📜 مأموریت جدید: ${q.name}`, 'gold');
+    if (q.onAccept && q.onAccept(this.S.side[id], g) === false) { delete this.S.side[id]; if (this.S.tracked === id) this.S.tracked = null; return; }
     if (id === 'delivery') { if (!g.addItem('cargoCrate', 1)) { delete this.S.side[id]; return; } this.timer = { id, t: 8 * 60 }; }
     if (id === 'timed') { this.timer = { id, t: 6 * 60 }; this.makeTimedSpot(); }
     if (id === 'race') this.startRace();
@@ -159,6 +162,7 @@ export class Quests {
     const g = this.game; const q = SIDE_QUESTS.find((x) => x.id === id); const s = this.S.side[id]; if (!s || s.state !== 'active') return;
     s.state = 'done'; s.at = Date.now(); if (this.S.tracked === id) this.S.tracked = null; if (this.timer?.id === id) this.timer = null;
     let reward = q.reward;
+    if (q.onComplete) reward = q.onComplete(s, g) ?? reward;
     if (id === 'fishKian') { for (const f of ['sardine', 'mackerel', 'snapper', 'tuna', 'salmon', 'clownfish', 'puffer', 'squid', 'lobster', 'swordfish']) { let n = 3 - (s.paid || 0); while (n > 0 && (this.S.inv[f] || 0) > 0) { g.removeItem(f, 1); s.paid = (s.paid || 0) + 1; n--; } } }
     if (id === 'fruit') g.removeItem('fruit', 5);
     if (id === 'delivery') g.removeItem('cargoCrate', 1);
@@ -168,7 +172,7 @@ export class Quests {
     g.particles.confetti?.(_v.copy(g.player.group.getWorldPosition(_v)).setY(g.player.pos.y + 3), 1.2);
   }
   sideProgress(id) { const s = this.S.side[id]; if (s?.state === 'active') { s.progress = (s.progress || 0) + 1; this.game.toast(`🐟 ${fa(Math.min(3, s.progress))} از ۳ ماهی برای کیان`); } }
-  failSide(id, msg) { const s = this.S.side[id]; if (!s) return; delete this.S.side[id]; if (this.S.tracked === id) this.S.tracked = null; if (id === 'delivery') this.game.removeItem('cargoCrate', 1); this.game.toast(msg || 'وقت تمام شد! ⏰ دوباره امتحان کن', 'red'); this.game.audio.play('error'); }
+  failSide(id, msg) { const s = this.S.side[id]; if (!s) return; SIDE_QUESTS.find((x) => x.id === id)?.onFail?.(s, this.game); delete this.S.side[id]; if (this.S.tracked === id) this.S.tracked = null; if (id === 'delivery') this.game.removeItem('cargoCrate', 1); this.game.toast(msg || 'وقت تمام شد! ⏰ دوباره امتحان کن', 'red'); this.game.audio.play('error'); }
 
   // delivery turn-in at port2 merchant, rescue drop-off at port
   onNpcArrive(npc) {
@@ -269,7 +273,7 @@ export class Quests {
     const st = this.step(); const g = this.game; const S = this.S;
     if (S.tracked && S.side[S.tracked]?.state === 'active') {
       const id = S.tracked; const q = SIDE_QUESTS.find((x) => x.id === id);
-      let p = null;
+      let p = null; if (q?.target) p = q.target(S.side[id], g);
       if (id === 'delivery') p = g.world.islandById('port2'); if (id === 'race' && this.rings[this.raceIdx]) p = this.rings[this.raceIdx];
       if (id === 'lostCat') p = S.side.lostCat.found ? g.sys.npcs?.posOf?.('goli') : this.lostCatPos;
       if (id === 'rescue') p = S.side.rescue.rescued ? g.world.islandById('port') : this.castawayPos;
@@ -291,7 +295,7 @@ export class Quests {
     const c = this.chapter(); const S = this.S;
     return {
       chapter: c ? { num: c.id, title: c.title, desc: c.intro, steps: c.steps.map((s, i) => ({ text: s.text, done: i < S.story.step })) } : { num: 10, title: 'افسانه‌ی ابدی', desc: 'داستان تمام شد! حالا دریا مال توست 🌊', steps: [] },
-      side: SIDE_QUESTS.map((q) => ({ id: q.id, title: q.name, desc: q.desc, icon: q.icon, state: S.side[q.id]?.state || 'available', progress: S.side[q.id]?.progress || 0, goal: q.id === 'fishKian' ? 3 : q.id === 'photo' ? 5 : q.id === 'fruit' ? 5 : 1, reward: q.reward, giver: NPCS[q.giver]?.name })),
+      side: SIDE_QUESTS.filter((q) => !q.hide?.(S)).map((q) => ({ id: q.id, title: q.name, desc: q.desc, icon: q.icon, state: S.side[q.id]?.state || 'available', progress: q.progressOf ? q.progressOf(S.side[q.id]) : S.side[q.id]?.progress || 0, goal: q.goal || (q.id === 'fishKian' ? 3 : q.id === 'photo' ? 5 : q.id === 'fruit' ? 5 : 1), reward: q.reward, giver: NPCS[q.giver]?.name })),
     };
   }
 
