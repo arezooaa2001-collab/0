@@ -120,3 +120,6 @@ Each entry says what went wrong for the player and what changed.
 33. **After starting a new game, the previous game's lost cat, stranded sailor and timed treasure spot stayed in the
     world.** Picking up the old cat caused an error ("Cannot set properties of undefined"). They are now cleared
     when a new game starts or a save is loaded.
+34. **Chapter 2 ("the three-piece map"): after closing and reopening the game, the map-piece dig spot on Turtle
+    Island was gone.** The compass then sent the player after a random floating bottle somewhere at sea. The spot is
+    now restored after loading. In a new game, the old game's spot (and its ✕ on the map) no longer carries over.

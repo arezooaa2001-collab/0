@@ -101,7 +101,7 @@ export class Quests {
     if (!S.story.flags.ch2bottle) { S.story.flags.ch2bottle = true; const r = () => Math.random(); T.spawnBottle(r); const b = T.bottles[T.bottles.length - 1]; b.x = 60; b.z = 80; }
     if (!T.sites.find((s) => s.id === 'turtlePiece')) {
       const isl = g.world.islandById('turtle'); const l = g.world.landingSpot(isl, 0, 420);
-      T.addSite({ id: 'turtlePiece', x: l.x + l.dx * 7, z: l.z + l.dz * 7, y: g.terrain.heightAt(l.x + l.dx * 7, l.z + l.dz * 7), kind: 'story', table: 'small', items: {}, gold: 20, island: 'turtle', marked: () => S.story.chapter === 2, onDig: () => T.addMapPiece() });
+      T.addSite({ id: 'turtlePiece', x: l.x + l.dx * 7, z: l.z + l.dz * 7, y: g.terrain.heightAt(l.x + l.dx * 7, l.z + l.dz * 7), kind: 'story', table: 'small', items: {}, gold: 20, island: 'turtle', marked: () => this.S.story.chapter === 2, onDig: () => T.addMapPiece() });
       T.refreshMarks();
     }
   }
@@ -235,10 +235,11 @@ export class Quests {
   // side-quest props live only in the scene, not in the save: clear them on load / new game, rebuild them after a load
   despawnSide() {
     const g = this.game; this.clearRace(); this.despawnLostCat(); this.despawnCastaway();
-    const T = g.sys.treasure; if (T?.sites) { T.sites = T.sites.filter((x) => x.id !== 'timed_spot'); T.refreshMarks?.(); }
+    const T = g.sys.treasure; if (T?.sites) { T.sites = T.sites.filter((x) => x.id !== 'timed_spot' && x.id !== 'turtlePiece'); T.refreshMarks?.(); }
   }
   restoreSide() {
-    const S = this.S; const s = S.side || {};
+    const S = this.S; const s = S.side || {}; const st = this.step();
+    if (st?.type === 'collect' && st.item === 'mapPiece') this.ensureMapSources(); // chapter 2: the turtle island dig spot
     if (s.lostCat?.state === 'active' && !s.lostCat.found) this.spawnLostCat();
     if (s.rescue?.state === 'active' && !s.rescue.rescued) this.spawnCastaway();
     if (s.delivery?.state === 'active') this.timer = { id: 'delivery', t: 8 * 60 }; // the remaining time is not saved: start it again
