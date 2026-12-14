@@ -15,3 +15,9 @@
 //   surface(x, z, y) -> 'sand'|'grass'|'stone'|'wood'|'snow'|null   footstep surface override
 //   interiors      { id: () => builderResult }  extra enterable interiors (same contract as ../interiors.js builders)
 export const REGION_TYPES = {};
+// region pack A: «بندر بادگیر», «شهربازی شادی», «قلعه‌ی ریش‌قرمز», «درخت کهن»
+import badgir from './badgir.js';
+import carnival from './carnival.js';
+import fortress from './fortress.js';
+import bigtree from './bigtree.js';
+Object.assign(REGION_TYPES, { badgir, carnival, fortress, bigtree });
