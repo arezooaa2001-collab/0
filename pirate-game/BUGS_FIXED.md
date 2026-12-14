@@ -156,6 +156,30 @@ Each entry says what went wrong for the player and what changed.
     behind the menu.** Back now skips a skippable cutscene or ride, the same as its skip button. Only a cutscene
     that cannot be skipped still opens the pause menu.
 
+## People, merchants and their side quests
+
+40. **Cannon shot bought from a passing merchant ship, or given by Zhaleh for her silk, went into the cargo hold.**
+    The cannons only fire from the ammo racks, so the shot could never be used. With an almost full hold, the silk
+    favour took the silk and gave nothing. Shot now goes to the racks and takes no cargo space, as at the market.
+    Shot stuck in the hold of an older save is moved to the racks.
+41. **Loading a save in the middle of a conversation carried the conversation into the loaded game.** The menu can
+    be opened during a conversation. Finishing Zhaleh's thank-you there paid 260 gold without the silk. A merchant's
+    shop kept selling to a hero who was now standing in town. Loading or starting a game now closes the dialog.
+42. **A merchant's treasure tip (the "hot news ❌") disappeared after restarting the app, and showed up again in a
+    new game.** The "already told you today" flag was saved, so that captain gave no new tip that day. Tips are now
+    saved with the game and cleared in a new one.
+43. **A merchant's tip could give away the secret storm-crown island in chapter 1, by name, on the map.** In the
+    probe, 4 of 196 tips landed there. Tips now skip islands that are not revealed yet.
+44. **Taraneh's timed treasure could still be dug up for the full reward after time ran out.** The quest failed but
+    the X stayed. The spot is now removed when the timer ends.
+45. **Red X marks were left on the sand for good.** This happened when Taraneh's timed spot or the Turtle Island
+    map-piece spot was removed (by a load, a new game or a retry). The mark now goes with the spot.
+46. **Bahar's bottle-poem quest showed 3/3 in the quest log before it was taken, then fell to 0/3 on accepting it.**
+    It counted every bottle ever opened. It now counts only from when the quest is taken.
+47. **Treasure notes found in floating bottles had the same three problems as the merchants' tips.** The marked
+    spot was lost after a restart, carried into a new game, and could be on the secret island in chapter 1. In the
+    probe, 5 of 150 notes pointed there. Fixed the same way.
+
 ### Hardening (not counted above)
 
 - Photo mode now always ends when its panel is left with "back", and the photo key does nothing over a menu or

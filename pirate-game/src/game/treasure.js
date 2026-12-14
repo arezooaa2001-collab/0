@@ -187,9 +187,12 @@ export class Treasure {
     // story map pieces come from chapter 2; extra bottles carry clues to hidden spots or a bonus
     const ch2 = S.story.chapter === 2 && S.mapPieces.length < 3;
     if (ch2) { this.addMapPiece(); return; }
-    const hidden = this.sites.filter((s) => s.kind === 'hidden' && !this.isDone(s.id) && !s.revealed);
+    // never on an island that is still a secret (the storm-crown island before the last chapter)
+    const hidden = this.sites.filter((s) => { if (s.kind !== 'hidden' || this.isDone(s.id) || s.revealed) return false; const i = g.world.islandById(s.island); return !(i?.hidden && !i.revealed); });
     if (hidden.length && Math.random() < 0.75) {
       const s = hidden[Math.floor(Math.random() * hidden.length)]; s.revealed = true; s.kind = 'map';
+      // kept in the save like a merchant's tip, so it survives a restart and is unmarked in another game (SeaTraffic.applyTips)
+      s.traderTip = true; (S.story.flags.traderSites = S.story.flags.traderSites || {})[s.id] = 1;
       const isl = g.world.islandById(s.island);
       g.ui.dialog?.show?.([{ who: 'parrot', text: `یک نامه توی بطری! 📜 نوشته: «گنجی زیر ماسه‌های ${isl.name} خوابیده.» روی نقشه علامت زدم! ❌` }]);
       this.refreshMarks();
