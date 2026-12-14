@@ -91,7 +91,7 @@ export class World {
     }
     for (const f of this.updaters) f(dt, cam);
     // per-island LOD hooks
-    for (const isl of this.islands) if (isl.onLod && isl.meshes.group.visible) isl.onLod(Math.hypot(cam.x - isl.x, cam.z - isl.z));
+    for (const isl of this.islands) if (isl.onLod && isl.meshes.group.visible) isl.onLod(Math.hypot(cam.x - isl.x, cam.z - isl.z), cam);
     void g; void clamp;
   }
   // decorate everything near a point immediately (used at start / after teleports so nothing pops in)

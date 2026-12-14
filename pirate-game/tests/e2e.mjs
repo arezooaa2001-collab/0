@@ -6,7 +6,7 @@ import { createRequire } from 'node:module'; import path from 'node:path'; impor
 const require = createRequire(import.meta.url);
 let pw; try { pw = require('playwright'); } catch { pw = require('/opt/node22/lib/node_modules/playwright'); }
 const SHOTS = process.argv.includes('--shots'); const OUT = 'tests/out'; fs.mkdirSync(OUT, { recursive: true });
-const html = path.resolve('dist/pirate-treasure.html');
+const html = path.resolve(process.env.GAME_HTML || 'dist/pirate-treasure.html');
 const browser = await pw.chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] });
 const context = await browser.newContext({ viewport: { width: 1280, height: 720 }, hasTouch: true, deviceScaleFactor: 1 });
 const page = await context.newPage();
@@ -80,7 +80,8 @@ for (const [btn, test, label] of [
 ]) {
   await startRec(); await tapBtn(btn); await frames(3); await wait(250);
   check(`touch button "${btn}" (${label})`, test(await rec()), (await rec()).actions);
-  await sim(4.5); await closeAll();
+  // a random dig find can open a popup that pauses the game: close it and let the action finish before the next button
+  await sim(4.5); await closeAll(); await sim(2); await closeAll();
 }
 // fishing from the end of a pier (needs water)
 await ev(() => { const g = window.__game; g.player.setPos(-40, 2.1, 190, Math.PI); g.cameraCtl.snapBehind(Math.PI, 0.3); }); await sim(0.5);
@@ -157,9 +158,11 @@ await ev(() => { window.__game.state.inv.bait = 3; }); const fish0 = await ev(()
 await tapBtn('fish'); await frames(3);
 check('ship: fishing starts', await ev(() => window.__game.sys.fishing.active));
 const caught = await ev(() => { const g = window.__game; const F = g.sys.fishing; const I = g.input; g.noRender = true; let t = 0;
+  // any landed catch counts (a junk catch such as an old boot is a correct outcome too)
+  let landed = 0; const c0 = F.catch.bind(F); F.catch = (...a) => { landed++; return c0(...a); };
   while (t < 60 && F.active) { if (F.phase === 'bite') I.pressed.add('fish'); if (F.phase === 'reel') { if (F.tension < 0.5) I.held.add('fish'); else I.held.delete('fish'); } g.update(0.033); t += 0.033; }
-  I.held.delete('fish'); g.noRender = false; g.update(0.016); return { t, phase: F.phase, active: F.active, fish: g.state.stats.fish || 0 }; });
-check('fishing: bite → reel → catch a fish', caught.fish > fish0, caught);
+  I.held.delete('fish'); F.catch = c0; g.noRender = false; g.update(0.016); return { t, phase: F.phase, active: F.active, fish: g.state.stats.fish || 0, landed }; });
+check('fishing: bite → reel → catch', caught.fish > fish0 || caught.landed > 0, caught);
 await closeAll();
 
 // ================================================================ 7. ship combat (cartoon cannons)

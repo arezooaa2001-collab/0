@@ -6,6 +6,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { FXAAPass } from 'three/addons/postprocessing/FXAAPass.js';
+const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 
 export const QUALITY_PRESETS = {
   veryLow: { name: 'خیلی کم', pixelRatio: 0.55, shadows: 0, bloom: false, post: false, aa: 'none', ocean: 96, density: 0.3, viewDist: 750, particles: 0.35, lights: 1, clouds: 0.4, maxDpr: 1 },
@@ -53,7 +54,7 @@ const GradeShader = {
 export class Renderer {
   constructor(canvas) {
     this.canvas = canvas;
-    const isMobile = /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent);
+    const isMobile = /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent) || !!window.AndroidBridge;
     this.isMobile = isMobile;
     this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', stencil: false, preserveDrawingBuffer: false });
     const r = this.renderer;
@@ -61,33 +62,50 @@ export class Renderer {
     r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1.0;
     r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap;
     r.setClearColor(0x87b9e0);
-    this.qualityKey = 'medium'; this.q = QUALITY_PRESETS.medium; this.auto = true;
+    this.qualityKey = 'medium'; this.q = QUALITY_PRESETS.medium; this.auto = true; this.selKey = null;
     this.composer = null; this.grade = null;
-    this.fpsSamples = []; this.autoTimer = 0;
+    // frame-time tracking for dynamic resolution / auto quality
+    this.ft = []; this.evalT = 0; this.target = 60; this.measuredFps = 60;
+    this.dynRes = true; this.dynScale = 1; this.minScale = isMobile ? 0.55 : 0.6;
+    this.holdT = 0; this.holdLen = 20; this.upHold = 0; this.upHoldLen = 8; this.pending = null;
+    this.slowT = 0; this.autoDowns = 0;
   }
   get maxAnisotropy() { return this.renderer.capabilities.getMaxAnisotropy(); }
   setup(scene, camera) {
     this.scene = scene; this.camera = camera;
     this.applyQuality(this.qualityKey, true);
   }
-  // key: preset key or 'auto'
+  // key: preset key or 'auto'. Picking a preset by hand is the only thing that may rebuild shaders (shadows on/off, post on/off).
   setQuality(key) {
+    if (key === this.selKey) return; this.selKey = key;
+    this.dynScale = 1; this.pending = null; this.slowT = 0; this.autoDowns = 0; this.ft.length = 0;
     if (key === 'auto') { this.auto = true; this.applyQuality(this.isMobile ? 'medium' : 'high', true); }
-    else { this.auto = false; this.applyQuality(key, true); }
+    else { this.auto = false; this.applyQuality(QUALITY_PRESETS[key] ? key : 'medium', true); }
   }
-  applyQuality(key, force = false) {
+  setDynamicResolution(on) { this.dynRes = !!on; if (!on && this.dynScale !== 1) { this.dynScale = 1; this.applyPixelRatio(); } }
+  setTargetFps(fps) { this.target = fps || 60; this.ft.length = 0; }
+  basePixelRatio() { return Math.min(window.devicePixelRatio || 1, this.q.maxDpr) * this.q.pixelRatio; }
+  applyPixelRatio() {
+    const pr = Math.max(0.3, this.basePixelRatio() * this.dynScale);
+    if (Math.abs(this.renderer.getPixelRatio() - pr) < 1e-3) return;
+    this.renderer.setPixelRatio(pr); this.resize();
+  }
+  // keepPipeline: an automatic step down that changes only cheap knobs (resolution, view distance, shadow-map size,
+  // bloom, AA, ocean grid) and never shadows on/off or post on/off, which would recompile every material.
+  applyQuality(key, force = false, keepPipeline = false) {
     if (!force && key === this.qualityKey) return;
-    this.qualityKey = key; this.q = QUALITY_PRESETS[key];
-    const r = this.renderer; const q = this.q;
-    const dpr = Math.min(window.devicePixelRatio || 1, q.maxDpr);
-    r.setPixelRatio(dpr * q.pixelRatio);
-    r.shadowMap.enabled = q.shadows > 0;
+    const cur = this.q; let q = QUALITY_PRESETS[key];
+    if (keepPipeline) { q = { ...q, shadows: cur.shadows > 0 ? Math.max(512, Math.min(cur.shadows, q.shadows || 512)) : 0, post: cur.post }; if (!q.post) q.bloom = false; }
+    this.qualityKey = key; this.q = q;
+    const r = this.renderer;
+    r.setPixelRatio(Math.max(0.3, this.basePixelRatio() * this.dynScale));
+    if (!keepPipeline) r.shadowMap.enabled = q.shadows > 0;
     if (this.onQuality) this.onQuality(q);
     this.buildComposer();
     this.resize();
   }
   buildComposer() {
-    if (this.composer) { this.composer.renderTarget1.dispose(); this.composer.renderTarget2.dispose(); this.composer = null; }
+    if (this.composer) { this.composer.renderTarget1.dispose(); this.composer.renderTarget2.dispose(); for (const p of this.composer.passes) p.dispose?.(); this.composer = null; }
     const q = this.q; if (!q.post) { this.grade = null; return; }
     const size = this.renderer.getDrawingBufferSize(new THREE.Vector2());
     const rt = new THREE.WebGLRenderTarget(size.x, size.y, { type: THREE.HalfFloatType, samples: q.aa === 'msaa' ? 4 : 0 });
@@ -95,7 +113,8 @@ export class Renderer {
     this.renderPass = new RenderPass(this.scene, this.camera); comp.addPass(this.renderPass);
     if (q.bloom) { this.bloom = new UnrealBloomPass(new THREE.Vector2(size.x / 2, size.y / 2), 0.32, 0.55, 0.88); comp.addPass(this.bloom); } else this.bloom = null;
     comp.addPass(new OutputPass());
-    this.grade = new ShaderPass(GradeShader); comp.addPass(this.grade);
+    const prev = this.grade; this.grade = new ShaderPass(GradeShader); comp.addPass(this.grade);
+    if (prev) for (const k in prev.uniforms) if (k !== 'tDiffuse' && this.grade.uniforms[k]) { const v = prev.uniforms[k].value; if (v && v.clone) this.grade.uniforms[k].value.copy(v); else this.grade.uniforms[k].value = v; }
     if (q.aa === 'fxaa') comp.addPass(new FXAAPass());
     this.composer = comp;
   }
@@ -111,16 +130,41 @@ export class Renderer {
     if (this.composer) { this.grade.uniforms.uTime.value += dt; this.composer.render(dt); }
     else this.renderer.render(this.scene, this.camera);
   }
-  // Auto quality: only active when the player picked "auto"
-  trackFps(dt) {
-    if (!this.auto) return;
-    this.fpsSamples.push(dt); if (this.fpsSamples.length > 90) this.fpsSamples.shift();
-    this.autoTimer += dt; if (this.autoTimer < 4) return; this.autoTimer = 0;
-    const avg = this.fpsSamples.reduce((a, b) => a + b, 0) / this.fpsSamples.length; const fps = 1 / avg;
-    const QO = ['veryLow', 'low', 'medium', 'high', 'veryHigh'];
-    const i = Math.max(0, QO.indexOf(this.qualityKey));
-    if (fps < 26 && i > 0) this.applyQuality(QO[i - 1]);
-    else if (fps > 57 && i < QO.length - 1 && i < 3) this.applyQuality(QO[i + 1]);
+  // Called once per frame with the real (unclamped) frame time.
+  // 1) dynamic resolution: the render scale follows the frame rate in small steps (cheap, no shader work);
+  //    if lowering it does not help (CPU- or vsync-bound) it is undone and left alone for a while.
+  // 2) auto quality (only in "auto"): steps a preset down rarely, only when the scale is already at its floor,
+  //    and never toggles shadows/post-processing, so there are no recompiles and no back-and-forth.
+  trackFps(raw) {
+    if (!(raw > 0)) return;
+    if (raw > 0.25) { this.ft.length = 0; this.evalT = 0; return; } // a hitch or a tab switch says nothing about steady speed
+    const ft = this.ft; ft.push(raw); if (ft.length > 120) ft.shift();
+    this.evalT += raw; this.holdT = Math.max(0, this.holdT - raw); this.upHold = Math.max(0, this.upHold - raw);
+    if (this.evalT < 1.5 || ft.length < 24) return; this.evalT = 0;
+    const s = ft.slice().sort((a, b) => a - b); const fps = 1 / s[Math.floor(s.length * 0.6)];
+    this.measuredFps = fps;
+    const T = this.target, lo = T * 0.76, hi = T * 0.93;
+    if (this.dynRes) {
+      const pend = this.pending; this.pending = null;
+      if (pend && pend.down && fps < pend.fps * 1.05) {
+        // smaller picture did not make it faster: put it back and stop trying for a while (longer each time)
+        this.dynScale = pend.from; this.applyPixelRatio(); this.holdT = this.holdLen; this.holdLen = Math.min(240, this.holdLen * 2); ft.length = 0; return;
+      }
+      let k = this.dynScale;
+      if (fps < lo && this.holdT <= 0) { k -= fps < T * 0.55 ? 0.1 : 0.05; this.upHold = this.upHoldLen; this.upHoldLen = Math.min(60, this.upHoldLen * 1.5); }
+      else if (fps > hi && this.upHold <= 0) k += 0.05;
+      k = Math.round(clamp(k, this.minScale, 1) * 20) / 20;
+      if (k !== this.dynScale) { this.pending = { from: this.dynScale, fps, down: k < this.dynScale }; this.dynScale = k; this.applyPixelRatio(); ft.length = 0; }
+    }
+    if (this.auto) {
+      const atFloor = !this.dynRes || this.dynScale <= this.minScale + 1e-3 || this.holdT > 0;
+      if (fps < T * 0.45 && atFloor) this.slowT += 1.5; else this.slowT = Math.max(0, this.slowT - 3);
+      const i = QUALITY_ORDER.indexOf(this.qualityKey);
+      if (this.slowT >= 9 && this.autoDowns < 3 && i > 0) {
+        this.slowT = 0; this.autoDowns++; this.dynScale = Math.min(1, this.dynScale + 0.15); this.pending = null;
+        this.applyQuality(QUALITY_ORDER[i - 1], false, true); ft.length = 0;
+      }
+    }
   }
   setGrade(p) { if (!this.grade) return; for (const k in p) if (this.grade.uniforms[k]) { const u = this.grade.uniforms[k]; if (u.value && u.value.set && Array.isArray(p[k])) u.value.set(...p[k]); else u.value = p[k]; } }
 }

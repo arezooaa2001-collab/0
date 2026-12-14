@@ -5,7 +5,7 @@ let pw; try { pw = require('playwright'); } catch { pw = require(require('node:c
 const { chromium } = pw;
 import path from 'node:path';
 const [,, out, query = '', wait = '4000', w = '1280', h = '720'] = process.argv;
-const file = 'file://' + path.resolve('dist/pirate-treasure.html') + (query ? '?' + query : '');
+const file = 'file://' + path.resolve(process.env.GAME_HTML || 'dist/pirate-treasure.html') + (query ? '?' + query : '');
 const browser = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] });
 const page = await browser.newPage({ viewport: { width: +w, height: +h } });
 const logs = [];

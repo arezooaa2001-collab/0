@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { clamp, lerp, smoothstep, rng } from '../core/util.js';
 import { cloudTexture } from '../core/textures.js';
+const _sx = new THREE.Vector3(), _sy = new THREE.Vector3(), _sz = new THREE.Vector3(), _sc = new THREE.Vector3();
 
 // Key frames for the day cycle (hour -> colors, linear-ish values picked by eye)
 const KEYS = [
@@ -152,6 +153,7 @@ export class Sky {
     this.sun = new THREE.DirectionalLight(0xffffff, 3);
     this.sun.castShadow = true;
     this.sun.shadow.bias = -0.0004; this.sun.shadow.normalBias = 0.04;
+    this.sun.shadow.camera.layers.enable(1); // shadow-only proxies (see shadowProxy in core/materials.js)
     const sc = this.sun.shadow.camera; sc.left = -70; sc.right = 70; sc.top = 70; sc.bottom = -70; sc.near = 1; sc.far = 600;
     scene.add(this.sun); scene.add(this.sun.target);
     this.hemi = new THREE.HemisphereLight(0xbfdcff, 0x6b8f6a, 0.8); scene.add(this.hemi);
@@ -237,8 +239,12 @@ export class Sky {
     this.renderClearColor = fogC;
 
     this.dome.position.copy(center);
-    this.sun.position.copy(center).addScaledVector(this.lightDir, 250);
-    this.sun.target.position.copy(center);
+    // snap the shadow box to whole shadow-map texels (in the light's view) so shadows don't shimmer while moving
+    const sc = this.sun.shadow.camera; const texel = (sc.right - sc.left) / (this.sun.shadow.mapSize.x || 1024);
+    const z = _sz.copy(this.lightDir).normalize(); const x = _sx.set(0, 1, 0).cross(z); if (x.lengthSq() < 1e-6) x.set(1, 0, 0); x.normalize(); const y = _sy.copy(z).cross(x);
+    const cx = center.dot(x), cy = center.dot(y); const snapped = _sc.copy(center).addScaledVector(x, Math.round(cx / texel) * texel - cx).addScaledVector(y, Math.round(cy / texel) * texel - cy);
+    this.sun.position.copy(snapped).addScaledVector(this.lightDir, 250);
+    this.sun.target.position.copy(snapped);
     this.sun.target.updateMatrixWorld();
 
     // clouds

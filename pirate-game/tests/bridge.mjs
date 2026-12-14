@@ -6,7 +6,7 @@
 import { createRequire } from 'node:module'; import path from 'node:path';
 const require = createRequire(import.meta.url);
 let pw; try { pw = require('playwright'); } catch { pw = require('/opt/node22/lib/node_modules/playwright'); }
-const html = 'file://' + path.resolve('dist/pirate-treasure.html') + '?test=1';
+const html = 'file://' + path.resolve(process.env.GAME_HTML || 'dist/pirate-treasure.html') + '?test=1';
 const browser = await pw.chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required'] });
 let failed = 0; const errors = [];
 const check = (name, ok, info = '') => { if (!ok) failed++; console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${info !== '' ? '  — ' + JSON.stringify(info) : ''}`); };

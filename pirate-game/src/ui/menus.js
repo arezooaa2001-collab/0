@@ -324,7 +324,9 @@ export class Menus {
       html: `<div class="set-grid">
         <section class="set-sec"><h4>🎨 گرافیک</h4>
           <div class="setting col"><span>کیفیت تصویر</span><div class="seg">${QUALITY.map(([k, l]) => `<button class="${k === q ? 'on' : ''}" data-act="seg" data-k="quality" data-v="${k}">${l}</button>`).join('')}</div>
-          <small class="note">💡 فقط حالت «خودکار» کیفیت را خودش با توان دستگاه تنظیم می‌کند؛ گزینه‌های دیگر ثابت می‌مانند.</small></div>
+          <small class="note">💡 «خودکار» کیفیت را با توان دستگاه جور می‌کند. «روانی خودکار» در هر کیفیتی وضوح تصویر را کمی کم و زیاد می‌کند تا بازی روان بماند.</small></div>
+          <div class="setting"><span>🚀 روانی خودکار (وضوح پویا)</span>${tg('dynRes', st.dynRes !== false)}</div>
+          <div class="setting"><span>🔋 قفل ۳۰ فریم (یکنواخت‌تر، باتری کمتر)</span>${tg('fpsCap30', st.fpsCap === 30)}</div>
           <div class="setting"><span>📈 نمایش FPS</span>${tg('fps', st.fps)}</div>
         </section>
         <section class="set-sec"><h4>🔊 صدا</h4>

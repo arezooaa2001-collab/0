@@ -44,6 +44,8 @@ export class Game {
     this.camera = new THREE.PerspectiveCamera(55, innerWidth / innerHeight, 0.25, 6000); this.camera.position.set(0, 30, 120);
     this.renderer.setup(this.scene, this.camera);
     this.quality = this.renderer.q; this.renderer.onQuality = (q) => this.applyQualityPreset(q);
+    // pick the saved quality before anything is built (vegetation density etc. are read at build time)
+    this.renderer.setQuality(this.state.settings.quality || 'auto'); this.quality = this.renderer.q;
     await step(0.08, 'شکل دادن جزیره‌ها...');
     this.islands = ISLANDS.map((i) => ({ ...i }));
     this.terrain = new Terrain(this.islands);
@@ -55,6 +57,7 @@ export class Game {
     this.sky = new Sky(this.scene); this.sky.hour = 9;
     this.ocean = new Ocean(this.scene, this.terrain, this.quality.ocean);
     this.particles = new Particles(this.scene);
+    this.applyQualityPreset(this.quality); // sun shadow size, ocean grid, particle budget for the chosen preset
     await step(0.46, 'ساختن خشکی‌ها...');
     this.world = new World(this);
     this.weather = new Weather(this);
@@ -91,12 +94,35 @@ export class Game {
     for (const s of this.systemList) await s.init?.(step);
     this.bindInput(); this.bindPlatform();
     this.applySettings();
+    // build every island now, behind the loading bar, instead of mid-voyage (each one used to cost a 50–200 ms hitch)
+    await this.prebuildWorld(step);
     await step(0.95, 'آماده‌ی دریانوردی!');
     // initial placement (title backdrop) — ship moored at the port
     this.resetToPort(true);
     this.world.decorateNear(this.player.pos.x, this.player.pos.z, 500);
     this.mode = 'title'; this.touch.setMode('none'); this.ui.hud?.setVisible?.(false);
     window.__game = this;
+  }
+
+  async prebuildWorld(step) {
+    const W = this.world; if (!W.decorFn) return;
+    const todo = this.islands.filter((i) => !W.decorated.has(i.id)); let n = 0, t0 = performance.now();
+    for (const isl of todo) {
+      W.decorated.add(isl.id); try { W.decorFn(isl); } catch (e) { console.error('decor', isl.id, e); }
+      n++; if (performance.now() - t0 > 120) { t0 = performance.now(); await step(0.8 + 0.1 * n / todo.length, 'تزئین جزیره‌ها... ' + n + '/' + todo.length); }
+    }
+    await step(0.91, 'آماده کردن رنگ‌ها و نورها...');
+    await this.precompile();
+  }
+  // compile every material in the outdoor scene during loading so nothing compiles (and freezes) the first time it is seen
+  async precompile() {
+    // (three's compile() walks hidden objects too, and takes lights from the visible ones only — as in a real frame)
+    const r = this.renderer.renderer; let p = null;
+    // compile for the target the frame really goes to (the post-processing buffer → no tone mapping in the material)
+    const prevRT = r.getRenderTarget(); const comp = this.renderer.composer; if (comp) r.setRenderTarget(comp.readBuffer);
+    try { p = r.compileAsync ? r.compileAsync(this.scene, this.camera) : (r.compile(this.scene, this.camera), null); } catch (e) { console.warn('precompile', e); }
+    r.setRenderTarget(prevRT);
+    if (p) { try { await Promise.race([p, new Promise((res) => setTimeout(res, 15000))]); } catch (e) { console.warn('precompile', e); } }
   }
 
   // ---------- setup helpers ----------
@@ -133,13 +159,13 @@ export class Game {
   applyAudioSettings() { const s = this.state.settings; const a = this.audio; if (!a) return; a.setMasterVolume(s.master); a.setMusicVolume(s.music); a.setSfxVolume(s.sfx); a.setMuted(s.muted); }
   applySettings() {
     const s = this.state.settings;
-    this.renderer.setQuality(s.quality); this.applyAudioSettings();
+    this.renderer.setQuality(s.quality); this.renderer.setDynamicResolution(s.dynRes !== false); this.renderer.setTargetFps(s.fpsCap === 30 ? 30 : 60); this.applyAudioSettings();
     this.cameraCtl.sens = s.sens; this.cameraCtl.invertY = s.invertY;
     this.uiRoot.style.setProperty('--btn-alpha', s.btnAlpha);
     if (s.layout) { this.touch.layout = { ...this.touch.layout, ...s.layout }; this.touch.applyAll?.(); }
     writePrefs({ settings: s });
   }
-  setSetting(key, value) { this.state.settings[key] = value; this.applySettings(); return { ok: true }; }
+  setSetting(key, value) { if (key === 'fpsCap30') { key = 'fpsCap'; value = value ? 30 : 0; } this.state.settings[key] = value; this.applySettings(); return { ok: true }; }
   vibrate(ms = 12) { if (!this.state?.settings.vibrate) return; try { if (window.AndroidBridge?.vibrate) window.AndroidBridge.vibrate(ms); else navigator.vibrate?.(ms); } catch { /* ignore */ } }
 
   bindInput() {
@@ -340,9 +366,12 @@ export class Game {
   start() {
     let last = performance.now();
     const loop = () => {
-      const now = performance.now(); let dt = (now - last) / 1000; last = now; dt = Math.min(dt, 0.05);
-      try { this.update(dt); } catch (e) { console.error(e); this.errCount = (this.errCount || 0) + 1; }
       requestAnimationFrame(loop);
+      const now = performance.now(); const raw = (now - last) / 1000;
+      // optional 30 fps cap (steadier on weak phones, saves battery): skip vsyncs that come too early
+      if (this.state.settings.fpsCap === 30 && raw < 1 / 30 - 0.004) return;
+      last = now; this.rawDt = raw; const dt = Math.min(raw, 0.05);
+      try { this.update(dt); } catch (e) { console.error(e); this.errCount = (this.errCount || 0) + 1; }
     };
     requestAnimationFrame(loop);
   }
@@ -417,7 +446,7 @@ export class Game {
     if (this.mode !== 'title' && this.mode !== 'cutscene') { this.autosaveT -= dt; if (this.autosaveT <= 0) { this.autosaveT = 75; this.save('auto'); } }
     // HUD
     this.hudTimer -= dt; if (this.ui.hud && this.mode !== 'title') { this.ui.hud.update(dt, this.hudInfo()); }
-    if (!this.noRender) { this.renderer.render(dt); this.renderer.trackFps(dt); }
+    if (!this.noRender) { this.renderer.render(dt); this.renderer.trackFps(this.rawDt ?? dt); }
     I.endFrame();
   }
   focusPoint() { if (this.mode === 'ship' || this.mode === 'title') return _v.copy(this.ship.pos); return _v.copy(this.player.pos); }

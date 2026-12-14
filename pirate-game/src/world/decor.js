@@ -9,6 +9,7 @@ import { rng, clamp, lerp } from '../core/util.js';
 import { lumpGeo } from '../models/buildings.js';
 import { buildTowns, planTowns } from './town.js';
 import { REGION_TYPES } from './regions/index.js';
+import { batchStatic, animatedRefs, shadowProxy } from '../core/materials.js';
 
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _s = new THREE.Vector3(), _p = new THREE.Vector3(), _e = new THREE.Euler(), _n = new THREE.Vector3();
 const UP = new THREE.Vector3(0, 1, 0);
@@ -146,7 +147,7 @@ export function decorate(game, isl) {
   const extraKeep = []; for (const s of game.sys?.treasure?.sites || []) if (Math.hypot(s.x - isl.x, s.z - isl.z) < isl.r * 1.5) extraKeep.push({ x: s.x, z: s.z, r: 2.2 });
   const keep = (x, z, pad) => inKeep(isl, x, z, pad) || extraKeep.some((k) => Math.hypot(x - k.x, z - k.z) < k.r);
   const area = clamp((isl.r / 125) ** 2, 0.25, 3.2); const dens = q.density ?? 1;
-  const table = T[isl.type] || REGION_TYPES[isl.type]?.veg || T.palm; const nVar = dens < 0.6 ? 2 : 3;
+  const table = T[isl.type] || REGION_TYPES[isl.type]?.veg || T.palm; const nVar = dens < 0.6 ? 2 : 3; const vegSets = [];
   for (const [kind, n0, where, sc0, opts0] of table) {
     const sc = sc0 || [0.8, 1.2]; const opts = opts0 || {};
     const count = Math.round(n0 * area * (SMALL.has(kind) ? dens : Math.max(0.55, dens)));
@@ -172,14 +173,42 @@ export function decorate(game, isl) {
       const shadow = SHADOW.has(kind) && (q.shadows || 0) > 0;
       const gh = N.instanced(v.hi, v.mats, { castShadow: shadow, receiveShadow: true }); gh.name = kind; hi.add(gh);
       if (SMALL.has(kind)) gh.userData.small = true;
-      if (v.lo) { const gl = N.instanced(v.lo, v.mats, { castShadow: false, receiveShadow: false }); lo.add(gl); }
+      let gl = null; if (v.lo) { gl = N.instanced(v.lo, v.mats, { castShadow: false, receiveShadow: false }); lo.add(gl); }
+      const xz = new Float32Array(v.mats.length * 2); v.mats.forEach((m, i) => { xz[i * 2] = m.elements[12]; xz[i * 2 + 1] = m.elements[14]; });
+      vegSets.push({ hi: gh, lo: gl, mats: v.mats, xz, small: SMALL.has(kind) });
     }
   }
-  // distance LOD: near = full detail (small stuff only very near), far = low variants
-  const smalls = hi.children.filter((c) => c.userData.small);
-  isl.onLod = (d) => { const far = d - isl.r > 240; hi.visible = !far; lo.visible = far; const sv = d - isl.r < 140; for (const c of smalls) c.visible = sv; };
+  // distance LOD per plant (not per island): full detail near the camera, low-poly variants further out, small
+  // things (grass, shells, flowers) only close by. Same draw calls; far fewer triangles on big islands.
+  const R = Math.max(70, (q.viewDist || 1250) * 0.1), Rs = R * 0.6; let lastX = 1e9, lastZ = 1e9, mode = '';
+  const pack = (group, mats, idx, n) => { for (const im of group.children) { const a = im.instanceMatrix.array; for (let j = 0; j < n; j++) mats[idx[j]].toArray(a, j * 16); im.count = n; im.instanceMatrix.needsUpdate = true; } };
+  const all = (set) => { const n = set.mats.length; const idx = new Int32Array(n); for (let i = 0; i < n; i++) idx[i] = i; return idx; };
+  isl.onLod = (d, cam) => {
+    const far = d - isl.r > 240 || !cam;
+    if (far) {
+      if (mode !== 'far') { mode = 'far'; hi.visible = false; lo.visible = true; for (const s of vegSets) if (s.lo) { pack(s.lo, s.mats, all(s), s.mats.length); s.lo.visible = true; } }
+      return;
+    }
+    // no plant within reach of the detail radius: pack once ('mid'), no per-move work
+    const mid = d - isl.r * 1.12 > R;
+    if (mid) { if (mode === 'mid') return; } else if (mode === 'near' && Math.hypot(cam.x - lastX, cam.z - lastZ) < Math.max(8, R * 0.1)) return;
+    mode = mid ? 'mid' : 'near'; lastX = cam.x; lastZ = cam.z; hi.visible = true; lo.visible = true;
+    for (const s of vegSets) {
+      const n = s.mats.length; const nearI = s.nearI || (s.nearI = new Int32Array(n)), farI = s.farI || (s.farI = new Int32Array(n)); let a = 0, b = 0;
+      const lim = s.small ? Rs : s.lo ? R : 1e9; const lim2 = lim * lim;
+      for (let i = 0; i < n; i++) { const dx = s.xz[i * 2] - cam.x, dz = s.xz[i * 2 + 1] - cam.z; if (dx * dx + dz * dz < lim2) nearI[a++] = i; else farI[b++] = i; }
+      pack(s.hi, s.mats, nearI, a); s.hi.visible = a > 0;
+      if (s.lo) { pack(s.lo, s.mats, farI, b); s.lo.visible = b > 0; }
+    }
+  };
   // landmarks & island specials
   try { landmarks(game, isl, r); } catch (e) { console.error('landmarks', isl.id, e); }
+  // merge the static landmark meshes (huts, ruins, wrecks, rocks...) by material; animated things stay separate.
+  // Add-on regions opt in with `batch: true` in their module (their closures may move meshes we can't see).
+  const RT = REGION_TYPES[isl.type];
+  if (!RT || RT.batch) {
+    try { const keep = animatedRefs(isl.meshes.deco, new Set(isl.animKeep || [])); keep.add(hi); keep.add(lo); batchStatic(isl.meshes.deco, { keep, cell: 80 }); batchStatic(isl.meshes.deco, { keep, skipBatched: true }); shadowProxy(isl.meshes.deco, { keep, cell: 80 }); } catch (e) { console.warn('batch', isl.id, e); }
+  }
 }
 function placeOk(where, h, isl) {
   switch (where) {
@@ -211,7 +240,7 @@ export function addDoor(game, d, opts = {}) {
 function landmarks(game, isl, r) {
   const W = game.world; const tr = game.terrain; const L = isl.landmarks || {}; const S = () => game.state;
   const H = (x, z) => tr.heightAt(x, z);
-  const upd = (o) => { if (o?.update) W.onUpdate((dt, cam) => { if (isl.meshes.group.visible && Math.hypot(cam.x - isl.x, cam.z - isl.z) < isl.r + 400) o.update(dt); }); };
+  const upd = (o) => { if (o) (isl.animKeep || (isl.animKeep = new Set())).add(o.group || o); if (o?.update) W.onUpdate((dt, cam) => { if (isl.meshes.group.visible && Math.hypot(cam.x - isl.x, cam.z - isl.z) < isl.r + 400) o.update(dt); }); };
   switch (isl.type) {
     case 'temple': {
       const t = L.temple; const res = place(game, B.templeExterior(), t.x, t.y, t.z, t.yaw, 'temple');
@@ -268,7 +297,7 @@ function landmarks(game, isl, r) {
       // shake banana trees for bananas
       for (let i = 0; i < 5; i++) {
         const a = i * 1.26 + 0.3; const x = isl.x + Math.sin(a) * isl.r * 0.55, z = isl.z + Math.cos(a) * isl.r * 0.55; const h = H(x, z); if (h < 1) continue;
-        const tree = N.variantMesh('bananaTree', 900 + i); tree.position.set(x, h, z); tree.scale.setScalar(1.25); isl.meshes.deco.add(tree); W.colliders.add({ type: 'cyl', x, y: h - 1, z, r: 0.45, h: 6 }, 'monkey');
+        const tree = N.variantMesh('bananaTree', 900 + i); tree.userData.noBatch = true; tree.position.set(x, h, z); tree.scale.setScalar(1.25); isl.meshes.deco.add(tree); W.colliders.add({ type: 'cyl', x, y: h - 1, z, r: 0.45, h: 6 }, 'monkey');
         let t = 0; W.addInteract({ id: 'banana' + i, x, y: h, z, r: 2.8, label: 'تکان دادن درخت موز 🍌', icon: '🍌', enabled: () => game.time - t > 40, use: () => { t = game.time; tree.rotation.z = 0.12; setTimeout(() => (tree.rotation.z = -0.08), 120); setTimeout(() => (tree.rotation.z = 0), 260); game.particles.leaves?.(_p.set(x, h + 5, z), 10); game.player.doAction?.('push', 0.6); game.addItem('banana', 1 + (Math.random() < 0.4 ? 1 : 0)); game.audio.play('monkey'); } });
       }
       break;

@@ -10,7 +10,7 @@ const browser = await pw.chromium.launch({ args: ['--use-gl=angle', '--use-angle
 const page = await browser.newPage({ viewport: { width: 1280, height: 720 } });
 const errors = []; page.on('pageerror', (e) => errors.push(e.message));
 const t0 = Date.now();
-await page.goto('file://' + path.resolve('dist/pirate-treasure.html') + '?test=1');
+await page.goto('file://' + path.resolve(process.env.GAME_HTML || 'dist/pirate-treasure.html') + '?test=1');
 while (!(await page.evaluate(() => window.__ready === true).catch(() => false))) await page.waitForTimeout(200);
 console.log('load', ((Date.now() - t0) / 1000).toFixed(1) + 's');
 const ev = (fn, a) => page.evaluate(fn, a);
@@ -51,5 +51,7 @@ for (const [name, fn] of Object.entries(spots)) {
   console.log(name, JSON.stringify(out[name]));
 }
 console.log('decor', JSON.stringify(await ev(() => window.__t.decor)));
+// cost of decorating every remaining island right now (memory + time)
+console.log('decorAll', JSON.stringify(await ev(() => { const g = window.__game; const i = g.renderer.renderer.info; const m0 = performance.memory?.usedJSHeapSize || 0; const g0 = i.memory.geometries; const s = performance.now(); g.world.decorateNear(0, 0, 1e9); const ms = performance.now() - s; let tris = 0, meshes = 0; g.scene.traverse((o) => { if (o.isMesh && o.geometry) { meshes++; const ix = o.geometry.index; tris += (ix ? ix.count : (o.geometry.attributes.position?.count || 0)) / 3 * (o.isInstancedMesh ? o.count : 1); } }); return { ms: Math.round(ms), heapMB: Math.round(((performance.memory?.usedJSHeapSize || 0) - m0) / 1e6), geos: [g0, i.memory.geometries], sceneMeshes: meshes, sceneTrisM: +(tris / 1e6).toFixed(2), decorated: g.world.decorated.size, islands: g.islands.length }; })));
 console.log('errors', errors.slice(0, 5));
 await browser.close();

@@ -14,7 +14,7 @@ await page.addInitScript(() => {
   const patch = (proto) => { const st = proto.start; proto.start = function (when = 0, ...rest) { const c = this.context; rec.calls++; if (c && c.state === 'running') { const now = c.currentTime; if (when > 0 && when < now - 0.02) rec.late++; rec.starts.push(Math.max(when, now)); if (rec.starts.length > 20000) rec.starts.splice(0, 10000); } return st.call(this, when, ...rest); }; };
   patch(AudioScheduledSourceNode.prototype);
 });
-await page.goto('file://' + path.resolve('dist/pirate-treasure.html') + '?test=1');
+await page.goto('file://' + path.resolve(process.env.GAME_HTML || 'dist/pirate-treasure.html') + '?test=1');
 while (!(await page.evaluate(() => window.__ready === true).catch(() => false))) await page.waitForTimeout(200);
 await page.mouse.click(640, 600); // user gesture → unlock audio
 const ev = (fn, a) => page.evaluate(fn, a);

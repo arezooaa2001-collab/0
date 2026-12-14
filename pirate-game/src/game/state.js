@@ -9,7 +9,7 @@ export function defaultShipData(type) {
   return { upgrades: { sails: 0, hull: 0, cannons: 0, hold: 0, anchor: 0, lantern: 0 }, custom: { hull: 'natural', sail: 'cream', flag: 'skull', figure: type === 'golden' ? 'dragon' : 'none' }, hp: SHIPS[type].hp };
 }
 export function defaultSettings() {
-  return { quality: 'auto', master: 0.85, music: 0.6, sfx: 0.9, muted: false, vibrate: true, sens: 1, invertY: false, fps: false, btnAlpha: 0.78, layout: null };
+  return { quality: 'auto', dynRes: true, fpsCap: 0, master: 0.85, music: 0.6, sfx: 0.9, muted: false, vibrate: true, sens: 1, invertY: false, fps: false, btnAlpha: 0.78, layout: null };
 }
 export function newState(name = 'ناخدا', parrotName = 'پیکو') {
   return {

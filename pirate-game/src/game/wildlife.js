@@ -42,6 +42,8 @@ export class Wildlife {
     }
     if (A.Dolphin) { this.dolphins = []; for (let i = 0; i < 3; i++) { const d = new A.Dolphin(i === 1 ? 0x8ab8e0 : 0x6aa8d8); d.onSplash = (p, big) => g.particles.splash(p, big ? 0.8 : 0.5); d.group.visible = false; g.scene.add(d.group); this.dolphins.push({ m: d, off: (i - 1) * 7, side: i % 2 ? 1 : -1, lag: 6 + i * 4 }); } }
     this.volcano = isl('volcano');
+    // build every colony now (hidden) so nothing is created mid-game (spawning one cost ~100 ms)
+    for (const c of this.colonies) { this.spawnColony(c); for (const a of c.list) a.m.group.visible = false; }
   }
   addSea(o) { o.model.group.visible = false; this.game.scene.add(o.model.group); o.on = false; o.t = Math.random() * 30; this.sea.push(o); return o; }
   shallowPoint(isl, seed, out = 1.12) {

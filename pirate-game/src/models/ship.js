@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { clamp, lerp, smoothstep, rng } from '../core/util.js';
 import { woodPlanks, sailCloth, flagTexture, signTexture } from '../core/textures.js';
-import { mat, woodMat, ropeMat, metalMat, goldMat, glowMat, std, GeoBatch, addFlicker } from '../core/materials.js';
+import { mat, woodMat, ropeMat, metalMat, goldMat, glowMat, std, GeoBatch, addFlicker, batchStatic } from '../core/materials.js';
 import { SHIPS, HULL_COLORS, SAIL_COLORS } from '../world/data.js';
 
 const DIMS = {
@@ -452,6 +452,25 @@ export class ShipModel {
     batch.build(this.root); detail.build(this.detailGroup);
     this.root.traverse((o) => { if (o.isMesh) { o.castShadow = o.castShadow ?? true; o.receiveShadow = true; } });
     this.updateSails(0, { sailLevel: 1, windSide: 0.3, windPower: 0.7 });
+    this.batchStaticParts();
+  }
+  // Merge every part nobody moves: anything reachable from this model's own fields (sails, yards, cannons, lanterns,
+  // flags, helm, anchor, oars, ropes...) stays separate and animated; the rest becomes a few meshes per material.
+  batchStaticParts() {
+    const keep = new Set(); const seen = new Set();
+    const add = (v, d) => {
+      if (!v || typeof v !== 'object' || d > 3 || seen.has(v)) return; seen.add(v);
+      if (v.isObject3D) { keep.add(v); return; }
+      if (v.isMaterial || v.isBufferGeometry || v.isTexture || v.isVector3 || v.isColor || ArrayBuffer.isView(v)) return;
+      if (Array.isArray(v)) { for (const x of v) add(x, d + 1); return; }
+      for (const k of Object.keys(v)) add(v[k], d + 1);
+    };
+    for (const k of Object.keys(this)) if (k !== 'group' && k !== 'root' && k !== 'detailGroup') add(this[k], 0);
+    batchStatic(this.detailGroup, { keep });
+    keep.add(this.detailGroup);
+    batchStatic(this.root, { keep });
+    // each moving part (a cannon, a lantern, the wheel...) moves as one piece: merge inside it too
+    for (const k of [...keep]) if (k !== this.detailGroup && k.children.length) { keep.delete(k); batchStatic(k, { keep }); keep.add(k); }
   }
 
   setSurrender(on) { this.flag.mesh.visible = !on; this.whiteFlag.mesh.visible = on; }

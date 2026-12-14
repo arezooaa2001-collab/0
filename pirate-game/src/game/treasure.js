@@ -17,6 +17,8 @@ export class Treasure {
   }
   init() {
     const g = this.game; const T = g.terrain; const W = g.world;
+    // one reusable glow light (adding/removing lights at runtime recompiles every shader → long freezes on phones)
+    this.glow = new THREE.PointLight(0xffd36b, 0, 9, 2); this.glow.castShadow = false; g.scene.add(this.glow);
     // hidden spots on every island (deterministic)
     for (const isl of g.islands) {
       if (isl.type === 'port' || isl.type === 'port2') continue;
@@ -57,7 +59,7 @@ export class Treasure {
       if (show && !s.mark) { s.mark = this.makeMark(); s.mark.position.set(s.x, g.terrain.heightAt(s.x, s.z) + 0.03, s.z); g.scene.add(s.mark); }
       if (!show && s.mark) { g.scene.remove(s.mark); s.mark = null; }
     }
-    for (const c of this.sunken) c.group.visible = !g.state.opened[c.id];
+    this.cullSunken();
   }
   makeMark() {
     if (this.props.digMound) return this.props.digMound();
@@ -111,7 +113,7 @@ export class Treasure {
   revealChest(site, pos) {
     const g = this.game; const chest = this.makeChest(site.legendary ? 'gold' : 'wood'); const y0 = pos.y - 1.2;
     chest.group.position.set(pos.x, y0, pos.z); chest.group.rotation.y = g.player.heading + Math.PI; g.scene.add(chest.group);
-    const glow = new THREE.PointLight(0xffd36b, 0, 9, 2); glow.position.set(pos.x, pos.y + 1.2, pos.z); g.scene.add(glow);
+    const glow = this.glow; glow.intensity = 0; glow.position.set(pos.x, pos.y + 1.2, pos.z);
     let t = 0; g.audio.play('magic'); g.locks++;
     const rewards = this.rollRewards(site);
     g.player.pose = null;
@@ -124,7 +126,7 @@ export class Treasure {
       if (t > 2.2 && !this._given) { this._given = true; this.give(rewards, site); g.player.doAction('cheer', 2.2); }
       if (t > 5.5) {
         this._burst = this._given = false; this.anim = null; g.locks--;
-        let f = 0; const fade = (dt2) => { f += dt2; chest.group.position.y -= dt2 * 0.8; glow.intensity = Math.max(0, glow.intensity - dt2 * 4); if (f > 1.6) { g.scene.remove(chest.group); g.scene.remove(glow); return true; } return false; };
+        let f = 0; const fade = (dt2) => { f += dt2; chest.group.position.y -= dt2 * 0.8; glow.intensity = Math.max(0, glow.intensity - dt2 * 4); if (f > 1.6) { g.scene.remove(chest.group); glow.intensity = 0; return true; } return false; };
         this.fades = this.fades || []; this.fades.push(fade);
       }
     };
@@ -209,12 +211,13 @@ export class Treasure {
   addSunken(o) {
     const g = this.game; const y = g.terrain.heightAt(o.x, o.z);
     const c = this.makeChest('sunken'); c.group.position.set(o.x, y, o.z); c.group.rotation.set(0.15, Math.random() * 6, 0.1); g.scene.add(c.group);
+    c.group.traverse((m) => { if (m.isMesh) m.castShadow = false; }); c.group.visible = false; // under water: no shadow; shown only up close (see cullSunken)
     const it = g.world.addInteract({ id: o.id, x: o.x, y: y + 0.5, z: o.z, r: 2.6, dy: 3, modes: ['swim', 'foot'], label: 'باز کردن صندوق غرق‌شده', icon: '🧰', enabled: () => !g.state.opened[o.id] && g.player.state === 'dive', use: () => this.openSunken(o, c) });
     this.sunken.push({ ...o, id: o.id, group: c.group, it, chest: c });
   }
   openSunken(o, c) {
-    const g = this.game; g.state.opened[o.id] = Date.now(); let t = 0; g.audio.play('chestOpen');
-    this.fades = this.fades || []; this.fades.push((dt) => { t += dt; c.setOpen(clamp(t / 0.7, 0, 1)); if (Math.random() < 0.4) g.particles.bubbles(_v.copy(c.group.position).setY(c.group.position.y + 1), 3); if (t > 3) { c.group.visible = false; return true; } return false; });
+    const g = this.game; g.state.opened[o.id] = Date.now(); let t = 0; g.audio.play('chestOpen'); c.fading = true;
+    this.fades = this.fades || []; this.fades.push((dt) => { t += dt; c.setOpen(clamp(t / 0.7, 0, 1)); if (Math.random() < 0.4) g.particles.bubbles(_v.copy(c.group.position).setY(c.group.position.y + 1), 3); if (t > 3) { c.fading = false; c.group.visible = false; return true; } return false; });
     const rw = this.rollRewards({ table: o.table || 'sunken', items: o.items, gold: o.gold }); this.give(rw, { kind: 'sunken', id: o.id });
     g.sys.quests?.onEvent?.('dive', o.id);
   }
@@ -222,8 +225,14 @@ export class Treasure {
   // sword can pop open small crates later (hook)
   swordHit() {}
 
+  // sunken chests are drawn only near the camera (they used to be drawn from a kilometre away through the sea)
+  cullSunken() {
+    const g = this.game; const c = g.camera.position;
+    for (const s of this.sunken) { const show = (!g.state.opened[s.id] || s.chest.fading) && !g.inInterior && Math.hypot(c.x - s.x, c.z - s.z) < 150; if (s.group.visible !== show) s.group.visible = show; }
+  }
   update(dt) {
     const g = this.game; if (this.anim) this.anim(dt);
+    this.cullT = (this.cullT || 0) - dt; if (this.cullT <= 0) { this.cullT = 0.3; this.cullSunken(); }
     if (this.fades) for (let i = this.fades.length - 1; i >= 0; i--) if (this.fades[i](dt)) this.fades.splice(i, 1);
     this.updateFloating(dt);
     for (const s of this.sites) if (s.mark) { s.mark.rotation.y += dt * 0.3; }

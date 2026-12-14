@@ -8,6 +8,7 @@ import { ShipModel } from '../models/ship.js';
 import { SHIPS } from './data.js';
 import { place, addDoor } from './decor.js';
 import { rng } from '../core/util.js';
+import { batchStatic, animatedRefs, shadowProxy } from '../core/materials.js';
 
 const _v = new THREE.Vector3();
 const DECK = 2.0; const PIER_L = 44; const PIER_Z0 = 230; const PIERS_X = [-80, -40, 0];
@@ -131,6 +132,11 @@ export async function buildTowns(game, step) {
     piers: pierInfo, ports: [{ id: 'port', x: -35, z: 262, r: 160 }, { id: 'port2', x: PIER2.x + 20, z: PIER2.z, r: 110 }],
   };
   Object.defineProperty(W.portInfo, 'mooring', { get: () => mooringFor(game.state?.ship || 'sloop') });
+
+  // ---------------- static batching ----------------
+  // ~860 separate meshes (each also drawn again for shadows) → a few merged meshes per material per 70 m cell.
+  // Moving parts stay separate: ships, buoys, lighthouse beam, flags, crane, doors (all exposed via userData).
+  try { const keep = animatedRefs(deco); batchStatic(deco, { keep, cell: 70, dedup: true }); batchStatic(deco, { keep, skipBatched: true }); shadowProxy(deco, { keep, cell: 70 }); } catch (e) { console.warn('town batch', e); }
 
   // ---------------- townsfolk ----------------
   const pts = []; const C = W.colliders;

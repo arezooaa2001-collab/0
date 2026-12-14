@@ -28,6 +28,8 @@ export class InteriorManager {
     const A = data.ambient || { sky: 0xffe6c0, ground: 0x3a2a1a, intensity: 0.8 };
     scene.add(new THREE.HemisphereLight(A.sky, A.ground, A.intensity));
     for (const l of data.lights || []) if (!l.parent) scene.add(l);
+    // one spare light for effects (chest glow, beams): a fixed light count means no shader recompiles mid-play
+    const fxLight = new THREE.PointLight(0xffd36b, 0, 8, 2); fxLight.castShadow = false; scene.add(fxLight);
     const colliders = new Colliders(); for (const c of data.colliders || []) colliders.add(c);
     const zones = data.zones || [];
     data.onColliderToggle = (cid, en) => colliders.setEnabled(cid, en);
@@ -37,7 +39,7 @@ export class InteriorManager {
       slippery: (x, z) => zones.some((zn) => zn.type === 'slippery' && inZone(zn, x, z)),
       bounds: (p) => { if (p.y < (data.floor ?? 0) - 6) { const s = data.spawn; p.x = s.x; p.y = s.y; p.z = s.z; } },
     };
-    const inter = { id, scene, space, data, zones, inZone, interactables: [], music: id === 'tavern' || id === 'captain' || id === 'museum' ? 'port' : 'cave' };
+    const inter = { id, scene, space, data, zones, inZone, fxLight, interactables: [], music: id === 'tavern' || id === 'captain' || id === 'museum' ? 'port' : 'cave' };
     inter.clampDist = (target, yaw, pitch, d) => this.clampDist(inter, target, yaw, pitch, d);
     inter.update = (dt) => data.update?.(dt, { player: this.game.player.pos, time: this.game.time, night: this.game.sky.night });
     // exit
@@ -101,8 +103,8 @@ export class InteriorManager {
     const g = this.game; const key = 'chest_' + inter.id; if (this.S.opened[key]) return; this.S.opened[key] = Date.now();
     const ch = inter.chest; const pos = ch ? ch.group.position.clone() : g.player.pos.clone(); let t = 0;
     g.audio.play('chestOpen'); g.player.doAction('cheer', 2);
-    const light = new THREE.PointLight(0xffd36b, 0, 8, 2); light.position.copy(pos).add(_v.set(0, 1.4, 0)); inter.scene.add(light);
-    inter.anims = inter.anims || []; inter.anims.push((dt) => { t += dt; ch?.setOpen(clamp(t / 0.7, 0, 1)); light.intensity = Math.min(1, t) * 5 * (t < 3 ? 1 : Math.max(0, 1 - (t - 3))); if (t > 0.5 && !inter._burst) { inter._burst = true; g.particles.coins(_v.copy(pos).setY(pos.y + 1.2), 40); g.particles.sparkle(_v, 30); } if (t > 4.2) { inter.scene.remove(light); inter._burst = false; return true; } return false; });
+    const light = inter.fxLight; light.color.set(0xffd36b); light.distance = 8; light.intensity = 0; light.position.copy(pos).add(_v.set(0, 1.4, 0));
+    inter.anims = inter.anims || []; inter.anims.push((dt) => { t += dt; ch?.setOpen(clamp(t / 0.7, 0, 1)); light.intensity = Math.min(1, t) * 5 * (t < 3 ? 1 : Math.max(0, 1 - (t - 3))); if (t > 0.5 && !inter._burst) { inter._burst = true; g.particles.coins(_v.copy(pos).setY(pos.y + 1.2), 40); g.particles.sparkle(_v, 30); } if (t > 4.2) { light.intensity = 0; inter._burst = false; return true; } return false; });
     if (inter.id === 'temple') {
       g.addItem('greenGem', 1); g.addGold(350); g.addXP(150); g.ui.hud?.banner?.('🟢 گوهر سبز طوفان!', 'معبد خورشید رازش را به تو سپرد');
       this.templeSync(inter); inter.data.openDoor?.('vault'); inter.space.colliders.setEnabled('doorVault', false);

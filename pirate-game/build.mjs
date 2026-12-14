@@ -22,6 +22,7 @@ html = html.replace('/*__FONT__*/', `@font-face{font-family:'Vazirmatn';src:url(
   .replace('/*__JS__*/', () => js)
   .replace('__LICENSE__', fontLicense);
 fs.mkdirSync(path.join(root, 'dist'), { recursive: true });
-const out = path.join(root, 'dist/pirate-treasure.html');
+const outArg = process.argv.find((a) => a.startsWith('--out='));
+const out = outArg ? path.resolve(outArg.slice(6)) : path.join(root, 'dist/pirate-treasure.html');
 fs.writeFileSync(out, html);
 console.log('built', out, (html.length / 1024 / 1024).toFixed(2) + ' MB');
