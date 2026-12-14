@@ -9,7 +9,7 @@ import * as THREE from 'three';
 import { NPCS, ITEMS, SIDE_QUESTS } from '../world/data.js';
 import { PEOPLE, PEOPLE_ITEMS, PEOPLE_QUESTS, MAIL_LINES, MAIL_TO } from '../world/people-data.js';
 import { Character, POSES } from '../models/character.js';
-import { makeChar, makeProp, propGeometry, setShown, lodChar, glowMaterial, glassMaterial, sitLegs } from './crowdkit.js';
+import { makeChar, makeProp, propGeometry, setShown, lodChar, glowMaterial, glassMaterial, sitLegs, warmCompile } from './crowdkit.js';
 import { wrapAngle, clamp, fa } from '../core/util.js';
 
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
@@ -68,6 +68,8 @@ export class People {
     for (const q of PEOPLE_QUESTS) { try { this.wire(q); } catch (e) { console.warn('people quest', q.id, e); } }
     for (let i = 0; i < 2; i++) { const s = new THREE.Sprite(this.mats.mail); s.scale.setScalar(0.75); s.renderOrder = 5; this.mailMarks.push(s); }
     TL.addFeed((imp, cam, dt) => this.feed(imp, cam, dt));
+    const warm = new THREE.Group(); for (const k in this.mats) warm.add(new THREE.Sprite(this.mats[k]));
+    warmCompile(g, [this.root, warm, ...this.list.map((n) => n.char.group), ...this.pickups.flatMap((p) => [p.glow, p.lit, p.dark, p.mesh, p.bed, p.bloom])]);
     this.ready = true;
   }
   ground(x, z) { return this.game.sys.townlife.ground(x, z); }

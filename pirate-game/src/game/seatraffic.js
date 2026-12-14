@@ -13,7 +13,7 @@ import * as THREE from 'three';
 import { Ship } from './ship.js';
 import { NPCS, ITEMS } from '../world/data.js';
 import { CAPTAINS, MERCHANTS, FISHERS, SEA_TEXT } from '../world/seatraffic-data.js';
-import { makeChar, wardrobe, makeProp, setShown } from './crowdkit.js';
+import { makeChar, wardrobe, makeProp, setShown, warmCompile } from './crowdkit.js';
 import { clamp, wrapAngle, fa } from '../core/util.js';
 
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
@@ -39,6 +39,7 @@ export class SeaTraffic {
     FISHERS.forEach((d, k) => { try { this.buildFisher(d, k); } catch (e) { console.warn('seatraffic fisher', e); } });
     for (const [isl, dir] of this.extraGrounds) { const f = this.ships.filter((s) => s.kind === 'fisher').sort((a, b) => a.grounds.length - b.grounds.length)[0]; const p = f && this.groundPoint(isl, dir); if (p) f.grounds.push(p); }
     await step?.(0.93, 'کشتی‌های تجاری بادبان می‌کشن...');
+    warmCompile(this.game, this.ships.flatMap((v) => [v.ship.group, v.net, v.haul, v.gulls?.group, ...v.crew.map((c) => c.ch.group)]));
     this.ready = true;
   }
   deep(x, z, need = -7) { return this.game.terrain.heightAt(x, z) < need; }

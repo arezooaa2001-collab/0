@@ -6,12 +6,13 @@
 //
 // Cost control: everything is built during loading (no runtime model/material creation, no lights); towns sleep when
 // the camera is far; activities tick every frame < 60 m, every 3rd frame < 120 m, every 6th < 220 m, not at all beyond;
-// full models only within ~34 m (faces within 20 m), instanced impostors to 140 m, a cap on animated skeletons per frame.
+// full models only within ~34 m (faces within 20 m; the radius shrinks to keep at most 14 × density full models, nearest
+// first), instanced impostors to 140 m, a cap on animated skeletons per frame.
 import * as THREE from 'three';
 import { TOWNS, TL_TEXT } from '../world/townlife-data.js';
 import { ISLANDS } from '../world/data.js';
 import { REGION_TYPES } from '../world/regions/index.js';
-import { makeChar, wardrobe, adultLook, Impostors, lodChar, setShown, makeProp, makeLantern, Dog, Pigeons, Bubbles } from './crowdkit.js';
+import { makeChar, wardrobe, adultLook, Impostors, lodChar, lodBegin, setShown, makeProp, makeLantern, Dog, Pigeons, Bubbles } from './crowdkit.js';
 import { charMaterial } from '../models/character.js';
 import { clamp, wrapAngle } from '../core/util.js';
 
@@ -236,7 +237,7 @@ export class TownLife {
     this.frame++; this.bubbles.update(dt); this.reactCD = Math.max(0, this.reactCD - dt);
     const cam = g.camera.position; const h = g.sky?.hour ?? 12; const dens = g.quality?.density ?? 1;
     if (this.frame % 30 === 0 && g.mode !== 'title') this.checkTreasure();
-    this.imp.begin(); this.animated = 0; let full = 0;
+    this.imp.begin(); lodBegin(dens); this.animated = 0; let full = 0;
     for (const T of this.towns) {
       const dT = Math.hypot(cam.x - T.cx, cam.z - T.cz); const awake = dT < T.r + 170;
       if (awake !== T.awake) { T.awake = awake; for (const A of T.actors) for (const m of A.props) setShown(m, awake && A.presence !== 'gone', this.root); if (!awake) for (const P of T.persons) if (!P.hidden) { setShown(P.ch, false); P.ch._lod = 2; } }

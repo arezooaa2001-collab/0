@@ -173,13 +173,29 @@ export class Impostors {
 // ---------------------------------------------------------------- level of detail for one character
 // returns 0 = full model, 1 = impostor, 2 = hidden. Hidden / impostor characters are detached from the scene graph
 // (three.js still walks invisible subtrees in updateMatrixWorld, so `visible = false` alone saves little).
-export const LOD = { full: 34, hide: 140, face: 20 };
+// full: radius for full models (shrinks between minFull and maxFull to keep at most `cap` full models — nearest first —
+// since each full character is ~16 draw calls; impostors are one instanced call for the whole crowd)
+export const LOD = { full: 34, maxFull: 34, minFull: 12, hide: 140, face: 20, cap: 12, count: 0 };
+/** once per outdoor frame, before any lodChar(): adapt the full-model radius to last frame's count */
+export function lodBegin(density = 1) {
+  LOD.cap = Math.max(4, Math.round(14 * density)); const n = LOD.count; LOD.count = 0;
+  if (n > LOD.cap) LOD.full = Math.max(LOD.minFull, LOD.full - (n - LOD.cap > 4 ? 3 : 1));
+  else if (n < LOD.cap - 2) LOD.full = Math.min(LOD.maxFull, LOD.full + 0.5);
+}
 export function setShown(obj, on, parent) { const g = obj.group || obj; if (on) { if (g.parent !== parent) parent.add(g); } else if (g.parent) g.parent.remove(g); }
+/** compile the shader programs of pooled (possibly detached) objects during loading, with the outdoor scene's lights and
+ *  the render target the scene is really drawn into, so nothing compiles (and hitches) the first time it comes into view */
+export function warmCompile(g, objs) {
+  const R = g.renderer?.renderer; if (!R?.compile || !g.scene || !g.camera) return;
+  const prev = R.getRenderTarget(); const rt = g.renderer.composer?.renderTarget1 || null;
+  try { R.setRenderTarget(rt); for (const o of objs) if (o) R.compile(o, g.camera, g.scene); } catch (e) { console.warn('warmCompile', e); }
+  R.setRenderTarget(prev);
+}
 export function lodChar(imp, ch, d2, x, y, z, yaw, parent, bob = 0, mode = 0) {
   const prev = ch._lod ?? 2; const full = LOD.full + (prev === 0 ? 3 : 0);
   if (d2 > LOD.hide * LOD.hide) { setShown(ch, false); ch._lod = 2; return 2; }
   if (d2 > full * full && imp) { setShown(ch, false); imp.push(ch, x, y, z, yaw, bob, mode); ch._lod = 1; return 1; }
-  setShown(ch, true, parent); ch.setLOD(d2 > LOD.face * LOD.face); ch._lod = 0; return 0;
+  setShown(ch, true, parent); ch.setLOD(d2 > LOD.face * LOD.face); ch._lod = 0; LOD.count++; return 0;
 }
 
 // ---------------------------------------------------------------- props
