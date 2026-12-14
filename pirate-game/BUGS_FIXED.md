@@ -131,6 +131,14 @@ Each entry says what went wrong for the player and what changed.
     never donated. The museum display was also rechecked every frame because its count never matched. Interiors
     are now rebuilt from the save after a load or a new game, and the old ones' geometry is freed.
 
+## Daily reward
+
+36. **The daily-reward popup came up at the wrong time.** One minute into a new game it opened even when the reward
+    had already been claimed from the pause menu, and it could open over the intro cutscene. After "new game" then
+    "continue", the abandoned new game's timer still opened the popup inside the loaded game. Each of these pauses
+    the game unexpectedly. The popup now opens only while the reward is still unclaimed, waits for a cutscene,
+    menu, dialog, map or ride to finish, and a timer from an earlier game never fires into the current one.
+
 ### Hardening (not counted above)
 
 - Photo mode now always ends when its panel is left with "back", and the photo key does nothing over a menu or

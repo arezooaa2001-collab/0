@@ -24,8 +24,18 @@ export class Progress {
   onStart(isNew) {
     const g = this.game;
     if (isNew || !g.state.tutorial.done) { this.tutStep = g.state.tutorial.step || 0; g.tutT = 0; this.showTut(); }
-    if (this.dailyAvailable()) setTimeout(() => { if (!g.ui.menus?.isOpen?.() && !g.ui.dialog?.isOpen) g.ui.menus?.open?.('daily'); else this.pendingDaily = true; }, isNew ? 60000 : 2500);
+    // the daily-reward popup: a stale timer from an earlier game never fires into this one, and it is only offered
+    // if the reward is still unclaimed when the timer fires (the pause menu can claim it in the meantime)
+    const gen = this.gen = (this.gen || 0) + 1; this.pendingDaily = false;
+    if (this.dailyAvailable()) setTimeout(() => { if (gen === this.gen) this.offerDaily(); }, isNew ? 60000 : 2500);
   }
+  offerDaily() {
+    const g = this.game; if (!this.dailyAvailable() || g.mode === 'title' || g.mode === 'loading') { this.pendingDaily = false; return; }
+    // never over a menu, a dialog, a cutscene or a ride (paraglider, zipline...): wait for plain play
+    if (!g.ui.menus?.isOpen?.() && !g.ui.map?.isOpen && !g.ui.dialog?.isOpen && !g.locks && (g.mode === 'foot' || g.mode === 'ship' || g.mode === 'interior')) { this.pendingDaily = false; g.ui.menus?.open?.('daily'); }
+    else this.pendingDaily = true;
+  }
+  cancel() { this.gen = (this.gen || 0) + 1; this.pendingDaily = false; }
   reset() { this.tutStep = 0; }
   // ---------- tutorial ----------
   showTut() {
@@ -93,7 +103,7 @@ export class Progress {
     if (g.mode === 'ship' && g.weather.storm > 0.7) this.stormT += dt; else if (this.stormT > 45 && g.weather.storm < 0.2) { this.unlock('storm'); this.stormT = 0; }
     if (g.player.char.anim === 'dance' && g.mode === 'foot' && g.world.surfaceAt(g.player.pos.x, g.player.pos.z, g.player.pos.y) === 'sand') { if (!S.stats.beachDance) { S.stats.beachDance = 1; this.check(); } }
     // periodic checks
-    this.checkT -= dt; if (this.checkT <= 0) { this.checkT = 3; this.check(); if (this.pendingDaily && !g.ui.menus?.isOpen?.() && !g.ui.dialog?.isOpen && g.mode !== 'cutscene') { this.pendingDaily = false; g.ui.menus?.open?.('daily'); } }
+    this.checkT -= dt; if (this.checkT <= 0) { this.checkT = 3; this.check(); if (this.pendingDaily) this.offerDaily(); }
     // parrot chatter
     this.chatT -= dt;
     if (this.chatT <= 0 && !g.ui.dialog?.isOpen) {
