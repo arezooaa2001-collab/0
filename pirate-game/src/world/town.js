@@ -9,6 +9,7 @@ import { SHIPS } from './data.js';
 import { place, addDoor } from './decor.js';
 import { rng } from '../core/util.js';
 import { batchStatic, animatedRefs, shadowProxy } from '../core/materials.js';
+import { cobbleDisc } from '../core/textures.js';
 
 const _v = new THREE.Vector3();
 const DECK = 2.0; const PIER_L = 44; const PIER_Z0 = 230; const PIERS_X = [-80, -40, 0];
@@ -67,6 +68,10 @@ export async function buildTowns(game, step) {
   npcs()?.place('rahim', { ...mk.spots.shopkeeper, y: mk.spots.shopkeeper.y });
   for (const k of ['counter', 'vendor1', 'vendor2', 'center']) if (mk.spots[k]) spots.push({ ...mk.spots[k], kind: k === 'center' ? 'look' : 'shop' });
   const ft = prop(B.fountain(), -35, 266, 0, 2.6); for (const k of Object.keys(ft.spots)) if (k.startsWith('edge')) spots.push({ ...ft.spots[k], kind: 'look' });
+  if ((game.quality?.life ?? 1) > 0) { // cobbled square around the fountain (one mesh; skipped on the lowest quality)
+    const pv = new THREE.Mesh(new THREE.CircleGeometry(12, 40).rotateX(-Math.PI / 2), new THREE.MeshStandardMaterial({ map: cobbleDisc(12), alphaTest: 0.5, roughness: 0.92, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }));
+    pv.position.set(-35, 2.6 + 0.015, 266); pv.receiveShadow = true; pv.name = 'plaza'; deco.add(pv);
+  }
   // map-maker's stall
   const ms = prop(B.stall('fabric'), -2, 270, Math.PI, 2.6); npcs()?.place('taraneh', { ...ms.spots.vendor });
   // tavern, captain's house, museum

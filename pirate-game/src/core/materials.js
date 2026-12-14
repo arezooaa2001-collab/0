@@ -35,9 +35,13 @@ export function addSway(material, { amount = 0.15, freq = 1.4, heightScale = 0.1
         float hgt = max(position.y, 0.0) * ${heightScale.toFixed(4)};
         float ph = ip.x * 0.13 + ip.z * 0.17;
         float w = length(uWind.xz);
-        float s = (sin(uTime * ${freq.toFixed(3)} + ph) * 0.6 + sin(uTime * ${(freq * 2.3).toFixed(3)} + ph * 1.7) * 0.25 + w * 0.8) * ${amount.toFixed(4)} * hgt * hgt;
         vec2 wd = w > 0.001 ? uWind.xz / w : vec2(1.0, 0.0);
-        transformed.xz += wd * s;
+        // gust fronts roll across the island downwind; everything sways harder as the wind rises (storms)
+        vec3 gp = (modelMatrix * vec4(ip, 1.0)).xyz;
+        float gust = max(0.0, sin(dot(gp.xz, wd) * 0.12 - uTime * (0.8 + w * 0.8))); gust *= gust * gust;
+        float osc = 0.6 + w * 0.45;
+        float s = ((sin(uTime * ${freq.toFixed(3)} + ph) * 0.6 + sin(uTime * ${(freq * 2.3).toFixed(3)} + ph * 1.7) * 0.25) * osc + w * 0.8 + gust * (0.25 + w * 0.9)) * ${amount.toFixed(4)} * hgt * hgt;
+        transformed.xz += wd * s + vec2(-wd.y, wd.x) * sin(uTime * ${(freq * 1.37).toFixed(3)} + ph * 2.3) * 0.18 * osc * ${amount.toFixed(4)} * hgt * hgt;
         transformed.y -= abs(s) * 0.15;
       }`);
   };

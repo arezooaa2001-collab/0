@@ -50,9 +50,17 @@ const FLUTTER = /* glsl */`
     fip = vec3(instanceMatrix[3][0], instanceMatrix[3][1], instanceMatrix[3][2]);
   #endif
   float fph = dot(position, vec3(1.7, 0.9, 1.3)) + fip.x * 0.37 + fip.z * 0.29;
-  float fl = aFlex * (sin(uTime * 3.3 + fph) * 0.65 + sin(uTime * 5.9 + fph * 1.7) * 0.35);
+  float fl = aFlex * (sin(uTime * 3.3 + fph) * 0.65 + sin(uTime * 5.9 + fph * 1.7) * 0.35) * (0.55 + length(uWind.xz) * 0.65);
   transformed.y += fl;
   transformed.xz += fl * 0.45 * vec2(cos(fph * 1.3), sin(fph * 0.9));
+  #ifdef USE_COLOR
+  { // colour life: sun-bleached / yellowing tips on some clumps, broad patches of lusher and drier green
+    float th = fract(sin(dot(fip.xz, vec2(12.9898, 78.233))) * 43758.5453);
+    float green = clamp((vColor.g - max(vColor.r, vColor.b)) * 5.0, 0.0, 1.0);
+    vColor.rgb = mix(vColor.rgb, vColor.rgb * vec3(1.3, 1.12, 0.55), clamp(aFlex * 14.0, 0.0, 1.0) * green * th * 0.6);
+    vColor.rgb *= 1.0 + sin(fip.x * 0.045 + 1.3) * sin(fip.z * 0.05 + 0.7) * 0.1 * green;
+  }
+  #endif
 }
 #include <project_vertex>`;
 function applySway(m, profile, key) {

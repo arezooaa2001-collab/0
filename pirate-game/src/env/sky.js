@@ -4,6 +4,8 @@ import { clamp, lerp, smoothstep, rng } from '../core/util.js';
 import { cloudTexture } from '../core/textures.js';
 const _sx = new THREE.Vector3(), _sy = new THREE.Vector3(), _sz = new THREE.Vector3(), _sc = new THREE.Vector3();
 
+const _c1 = new THREE.Color(), _lit = new THREE.Color(); // scratch (no per-frame allocations)
+
 // Key frames for the day cycle (hour -> colors, linear-ish values picked by eye)
 const KEYS = [
   { h: 0, zen: 0x02060f, hor: 0x0b1530, sun: 0x9fb8ff, sunI: 0.0, amb: 0x1a2648, ambI: 0.55, fog: 0x0b1530 },
@@ -63,7 +65,18 @@ void main(){
     }
     // milky band
     float band = exp(-pow(dot(d, normalize(vec3(0.3, 0.6, 0.75))) * 3.0, 2.0));
-    col += vec3(0.18,0.2,0.32) * band * vnoise(d.xz * 18.0 + d.y * 7.0) * 0.35 * uNight * (1.0 - uStorm);
+    col += vec3(0.18,0.2,0.32) * band * (vnoise(d.xz * 7.0 + d.y * 3.0) * 0.55 + vnoise(d.xz * 21.0 + 3.1) * 0.3 + vnoise(d.xz * 70.0 - 1.7) * 0.15) * 0.4 * uNight * (1.0 - uStorm);
+    // shooting stars: in most 5 s slots a short bright streak with a fading tail crosses part of the sky
+    float slot = floor(uTime / 5.0), ph = fract(uTime / 5.0) * 5.0;
+    if (hash2(vec2(slot, 7.13)) > 0.4 && ph < 1.0) {
+      float az = hash2(vec2(slot, 1.7)) * 6.2832, el = 0.35 + hash2(vec2(slot, 3.1)) * 0.45;
+      vec3 a0 = vec3(cos(az) * cos(el), sin(el), sin(az) * cos(el));
+      vec3 dv = normalize(normalize(cross(a0, vec3(0.0, 1.0, 0.0))) * (hash2(vec2(slot, 5.3)) > 0.5 ? 1.0 : -1.0) - a0.y * vec3(0.0, 0.45, 0.0)); dv = normalize(dv - a0 * dot(dv, a0)); // tangent at the start point, heading a little downward
+      vec3 rel = d - a0 * dot(d, a0); float along = dot(rel, dv), across = length(rel - dv * along);
+      float head = ph * 0.32; float tl = clamp((head - along) / 0.14, 0.0, 1.0);
+      float m = step(0.0, along) * step(along, head) * (1.0 - tl) * smoothstep(0.0035, 0.0, across) * step(0.9, dot(d, a0));
+      col += vec3(0.9, 0.95, 1.0) * m * (1.0 + (1.0 - tl) * 2.0) * sin(ph * 3.1416) * 2.0 * uNight * (1.0 - uStorm);
+    }
   }
   // moon
   float md = max(dot(d, uMoonDir), 0.0);
@@ -79,14 +92,14 @@ void main(){
   col += vec3(0.25, 0.3, 0.5) * pow(md, 20.0) * 0.12 * uMoonVis;
   // aurora curtains
   if (uAurora > 0.01 && h > 0.05) {
-    float az = atan(d.z, d.x);
+    float az = atan(d.z, d.x); vec2 ring = normalize(d.xz + vec2(1e-5));
     float a = 0.0;
     for (int i = 0; i < 3; i++) {
       float fi = float(i);
-      float wave = sin(az * (3.0 + fi) + uTime * (0.07 + fi * 0.03) + vnoise(vec2(az * 2.0 + fi, uTime * 0.05)) * 3.0);
+      float wave = sin(az * (3.0 + fi) + uTime * (0.07 + fi * 0.03) + vnoise(ring * 2.0 + vec2(fi, uTime * 0.05)) * 3.0);
       float y0 = 0.25 + 0.08 * wave + fi * 0.06;
       float curtain = smoothstep(y0 - 0.02, y0 + 0.02, h) * (1.0 - smoothstep(y0 + 0.02, y0 + 0.32, h));
-      curtain *= 0.5 + 0.5 * vnoise(vec2(az * 30.0 + fi * 7.0, uTime * 0.3));
+      curtain *= 0.5 + 0.5 * vnoise(ring * 30.0 + vec2(fi * 7.0, uTime * 0.3));
       a += curtain;
     }
     vec3 ac = mix(vec3(0.1, 1.0, 0.55), vec3(0.55, 0.25, 1.0), smoothstep(0.3, 0.6, h));
@@ -104,23 +117,26 @@ const cloudVert = /* glsl */`
 attribute vec4 aOffset; // xyz pos, w scale
 attribute vec2 aShade;  // x: puff shade, y: rotation
 uniform vec3 uCamRight, uCamUp;
-varying vec2 vUv; varying float vShade; varying float vH; varying float vDist;
+varying vec2 vUv; varying float vShade; varying float vH; varying float vDist; varying vec3 vView;
 void main(){
   float c = cos(aShade.y), s = sin(aShade.y);
   vec2 p = vec2(position.x * c - position.y * s, position.x * s + position.y * c);
   vUv = uv; vShade = aShade.x; vH = position.y + 0.5;
   vec3 wp = aOffset.xyz + (uCamRight * p.x + uCamUp * p.y * 0.62) * aOffset.w;
-  vDist = length(wp - cameraPosition);
+  vDist = length(wp - cameraPosition); vView = (wp - cameraPosition) / max(vDist, 0.001);
   gl_Position = projectionMatrix * viewMatrix * vec4(wp, 1.0);
 }`;
 const cloudFrag = /* glsl */`
-uniform sampler2D uTex; uniform vec3 uLit, uShadow, uFogColor; uniform float uOpacity, uFlash, uFar;
-varying vec2 vUv; varying float vShade; varying float vH; varying float vDist;
+uniform sampler2D uTex; uniform vec3 uLit, uShadow, uFogColor, uSunDir, uSunCol; uniform float uOpacity, uFlash, uFar, uSunAmt;
+varying vec2 vUv; varying float vShade; varying float vH; varying float vDist; varying vec3 vView;
 void main(){
   vec4 t = texture2D(uTex, vUv);
   float a = t.a * uOpacity;
   if (a < 0.01) discard;
   vec3 col = mix(uShadow, uLit, clamp(vH * 0.9 + vShade * 0.5, 0.0, 1.0)) * (0.85 + t.r * 0.25);
+  // silver lining: thin cloud edges light up when the sun is behind them, and the sun side gets a warm glow
+  float toSun = max(dot(vView, uSunDir), 0.0);
+  col += uSunCol * (pow(toSun, 6.0) * (0.25 + (1.0 - smoothstep(0.12, 0.7, t.a)) * 1.6) + pow(toSun, 2.0) * 0.08) * uSunAmt;
   col += vec3(0.8,0.85,1.0) * uFlash;
   float fog = smoothstep(uFar * 0.45, uFar, vDist);
   col = mix(col, uFogColor, fog * 0.8);
@@ -183,7 +199,7 @@ export class Sky {
     this.cloudOffsets = new THREE.InstancedBufferAttribute(off, 4); this.cloudOffsets.setUsage(THREE.DynamicDrawUsage);
     geo.setAttribute('aOffset', this.cloudOffsets); geo.setAttribute('aShade', new THREE.InstancedBufferAttribute(shade, 2));
     geo.instanceCount = count;
-    this.cloudUniforms = { uTex: { value: cloudTexture() }, uLit: { value: new THREE.Color(1, 1, 1) }, uShadow: { value: new THREE.Color(0.6, 0.65, 0.75) }, uOpacity: { value: 0.85 }, uCamRight: { value: new THREE.Vector3() }, uCamUp: { value: new THREE.Vector3() }, uFogColor: { value: new THREE.Color() }, uFlash: { value: 0 }, uFar: { value: 2600 } };
+    this.cloudUniforms = { uTex: { value: cloudTexture() }, uLit: { value: new THREE.Color(1, 1, 1) }, uShadow: { value: new THREE.Color(0.6, 0.65, 0.75) }, uOpacity: { value: 0.85 }, uCamRight: { value: new THREE.Vector3() }, uCamUp: { value: new THREE.Vector3() }, uFogColor: { value: new THREE.Color() }, uFlash: { value: 0 }, uFar: { value: 2600 }, uSunDir: { value: this.sunDir }, uSunCol: { value: new THREE.Color() }, uSunAmt: { value: 0 } };
     this.clouds = new THREE.Mesh(geo, new THREE.ShaderMaterial({ vertexShader: cloudVert, fragmentShader: cloudFrag, uniforms: this.cloudUniforms, transparent: true, depthWrite: false }));
     this.clouds.frustumCulled = false; this.clouds.renderOrder = -5;
     this.scene.add(this.clouds);
@@ -217,7 +233,7 @@ export class Sky {
     const W = this.weather; const storm = W.storm, over = Math.max(W.cloud * 0.5, storm);
     U.uStorm.value = clamp(storm * 0.9 + W.rain * 0.25 + W.fog * 0.35, 0, 0.95);
     U.uStormTint.value.setRGB(0.22, 0.26, 0.31).lerp(this.horizon, 0.25).multiplyScalar(1 - this.night * 0.8);
-    if (W.fog > 0.01) U.uStormTint.value.lerp(new THREE.Color(0.75, 0.8, 0.85).multiplyScalar(1 - this.night * 0.85), W.fog * (1 - storm));
+    if (W.fog > 0.01) U.uStormTint.value.lerp(_c1.setRGB(0.75, 0.8, 0.85).multiplyScalar(1 - this.night * 0.85), W.fog * (1 - storm));
     // light setup
     const useMoon = this.sunDir.y < 0.02;
     this.lightDir.copy(useMoon ? this.moonDir : this.sunDir);
@@ -227,12 +243,12 @@ export class Sky {
     else { this.sun.color.copy(this.sunColor); this.sun.intensity = this.sunI * dim; }
     this.flash = Math.max(0, this.flash - dt * 4);
     U.uFlash.value = this.flash;
-    this.hemi.color.copy(this.zenith).lerp(this.horizon, 0.5).lerp(new THREE.Color(0.75, 0.82, 0.95), 0.45);
+    this.hemi.color.copy(this.zenith).lerp(this.horizon, 0.5).lerp(_c1.setRGB(0.75, 0.82, 0.95), 0.45);
     this.hemi.groundColor.setRGB(0.32, 0.36, 0.3).multiplyScalar(0.5 + 0.5 * (1 - this.night));
     this.hemi.intensity = this.ambI * (1.45 - over * 0.3) + this.flash * 3;
     this.ambient.color.copy(this.ambColor); this.ambient.intensity = 0.28 + this.night * 0.15 + this.flash * 2;
     // fog
-    const fogC = this.fogColor.clone().lerp(U.uStormTint.value, clamp(storm + W.fog * 0.8 + W.rain * 0.3, 0, 1));
+    const fogC = (this._fogC || (this._fogC = new THREE.Color())).copy(this.fogColor).lerp(U.uStormTint.value, clamp(storm + W.fog * 0.8 + W.rain * 0.3, 0, 1));
     this.scene.fog.color.copy(fogC);
     const viewFar = quality ? quality.viewDist : 1600;
     this.scene.fog.density = (1.6 / viewFar) * 0.5 + W.fog * 0.0055 + storm * 0.0012 + W.rain * 0.0006;
@@ -265,11 +281,12 @@ export class Sky {
     this.cloudOffsets.needsUpdate = true;
     const CU = this.cloudUniforms;
     if (camera) { CU.uCamRight.value.setFromMatrixColumn(camera.matrixWorld, 0); CU.uCamUp.value.setFromMatrixColumn(camera.matrixWorld, 1); }
-    const lit = new THREE.Color().copy(this.sunColor).multiplyScalar(Math.max(0.25, this.sunI * 0.45)).lerp(this.horizon, 0.25);
-    if (this.night > 0.5) lit.lerp(new THREE.Color(0.18, 0.22, 0.36), this.night);
-    lit.lerp(new THREE.Color(0.45, 0.48, 0.52).multiplyScalar(1 - this.night * 0.75), storm * 0.85);
+    const lit = _lit.copy(this.sunColor).multiplyScalar(Math.max(0.25, this.sunI * 0.45)).lerp(this.horizon, 0.25);
+    if (this.night > 0.5) lit.lerp(_c1.setRGB(0.18, 0.22, 0.36), this.night);
+    lit.lerp(_c1.setRGB(0.45, 0.48, 0.52).multiplyScalar(1 - this.night * 0.75), storm * 0.85);
     CU.uLit.value.copy(lit);
-    CU.uShadow.value.copy(this.zenith).lerp(this.horizon, 0.4).multiplyScalar(0.7).lerp(new THREE.Color(0.2, 0.22, 0.25).multiplyScalar(1 - this.night * 0.7), storm);
+    CU.uShadow.value.copy(this.zenith).lerp(this.horizon, 0.4).multiplyScalar(0.7).lerp(_c1.setRGB(0.2, 0.22, 0.25).multiplyScalar(1 - this.night * 0.7), storm);
+    CU.uSunCol.value.copy(this.sunColor); CU.uSunAmt.value = U.uSunVis.value * (1 - this.night) * (1 - storm) * 0.9;
     CU.uOpacity.value = 0.78 + storm * 0.2; CU.uFogColor.value.copy(fogC); CU.uFlash.value = this.flash * 0.8; CU.uFar.value = viewFar * 1.6;
   }
 }

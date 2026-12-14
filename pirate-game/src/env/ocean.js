@@ -43,7 +43,7 @@ void main(){
 }`;
 
 const frag = /* glsl */`
-uniform float uTime, uWaveScale, uWorldSize, uRain, uStorm, uSunInt, uMoonInt, uUnder;
+uniform float uTime, uWaveScale, uWorldSize, uRain, uStorm, uSunInt, uMoonInt, uUnder, uFx;
 uniform vec4 uClear[2]; // crystal-clear water zones (x, z, radius, strength): sunken ruins / lagoons seen from above
 uniform vec3 uSunDir, uSunColor, uMoonDir, uSkyZenith, uSkyHorizon, uShallow, uDeep, uAmbient;
 uniform sampler2D uDepthTex, uNormalTex, uFoamTex;
@@ -90,21 +90,29 @@ void main(){
   vec3 sky = mix(uSkyHorizon, uSkyZenith, pow(R.y, 0.35));
   float sd = max(dot(R, uSunDir), 0.0);
   float spec = pow(sd, 900.0) * 40.0 + pow(sd, 120.0) * 0.9 + pow(sd, 12.0) * 0.06;
-  vec3 col = mix(body, sky, fres * 0.72) + uSunColor * spec * uSunInt * (1.0 - uStorm * 0.85);
+  vec3 col = mix(body, sky, fres * 0.72 * mix(0.45, 1.0, smoothstep(0.4, 4.0, depth))) + uSunColor * spec * uSunInt * (1.0 - uStorm * 0.85);
   float md = max(dot(R, uMoonDir), 0.0);
-  col += vec3(0.75, 0.85, 1.0) * (pow(md, 500.0) * 10.0 + pow(md, 50.0) * 0.35) * uMoonInt;
+  vec2 mc = uv * 2.6; float mgl = step(0.965, hash(floor(mc) + floor(uTime * 4.0) + 31.0)) * smoothstep(0.32, 0.0, length(fract(mc) - 0.5));
+  float mpath = pow(md, 60.0);
+  col += vec3(0.75, 0.85, 1.0) * (pow(md, 2500.0) * 3.0 + mpath * 0.1 + mpath * mgl * 2.2 * detail) * uMoonInt;
   // sparkle glints
   vec2 gc = uv * 5.0; vec2 gf = fract(gc) - 0.5;
   float glint = step(0.992, hash(floor(gc) + floor(uTime * 5.0))) * smoothstep(0.22, 0.0, length(gf)) * pow(sd, 60.0) * detail;
   col += uSunColor * glint * 2.2 * uSunInt;
+  if (uFx > 0.5) {
+    vec2 gc2 = uv * 1.7 + 13.0; float tw = floor(uTime * 3.0 + hash(floor(gc2)) * 7.0);
+    float g2 = step(0.985, hash(floor(gc2) + tw)) * smoothstep(0.3, 0.0, length(fract(gc2) - 0.5)) * pow(sd, 7.0) * detail * (1.0 - uStorm);
+    col += uSunColor * g2 * 1.8 * uSunInt;
+  }
   // foam: shoreline bands + wave crests
-  float shore = 1.0 - smoothstep(0.0, 0.55, depth);
-  float bands = smoothstep(0.8, 1.0, sin(depth * 2.4 - uTime * 1.4) * 0.5 + 0.5) * (1.0 - smoothstep(0.4, 3.0, depth));
+  float swash = sin(uTime * 0.75 + (uv.x + uv.y) * 0.04) * 0.5 + 0.5;
+  float shore = 1.0 - smoothstep(0.0, 0.08 + 0.2 * swash, depth);
+  float bands = smoothstep(0.86, 1.0, sin(depth * 2.4 - uTime * 1.4) * 0.5 + 0.5) * (1.0 - smoothstep(0.3, 2.4, depth));
   float ft = texture2D(uFoamTex, uv * 0.085 + vec2(uTime * 0.012, 0.0)).a;
   float ft2 = texture2D(uFoamTex, uv * 0.19 - vec2(0.0, uTime * 0.015)).a;
   float crest = smoothstep(0.7, 1.0, crestN) * (smoothstep(0.7, 1.3, uWaveScale) * 0.6 + uStorm) * detail;
-  float foam = clamp(shore * (0.45 + ft * 0.8) + bands * ft * 0.75 + crest * ft2 * ft, 0.0, 1.0);
-  vec3 foamCol = vec3(0.95, 0.98, 1.0) * (uAmbient * 0.9 + uSunColor * uSunInt * 0.55 + vec3(0.05));
+  float foam = clamp(shore * (0.3 + smoothstep(0.3, 0.75, ft) * 0.7) + bands * ft * 0.7 + crest * ft2 * ft, 0.0, 1.0);
+  vec3 foamCol = vec3(0.95, 0.98, 1.0) * (uAmbient * 0.85 + uSunColor * uSunInt * 0.45 + vec3(0.04));
   col = mix(col, foamCol, foam * 0.92);
   float alpha = mix(0.42, 0.97, smoothstep(0.0, 6.0, depth));
   for (int i = 0; i < 2; i++) { float ck = uClear[i].w * (1.0 - smoothstep(uClear[i].z * 0.75, uClear[i].z, length(vWorld.xz - uClear[i].xy))); alpha = mix(alpha, min(alpha, mix(0.42, 0.85, smoothstep(2.0, 14.0, depth))), ck); }
@@ -144,7 +152,7 @@ export class Ocean {
     this.uniforms = THREE.UniformsUtils.merge([THREE.UniformsLib.fog, {
       uTime: { value: 0 }, uWaveScale: { value: this.waveScale }, uWorldSize: { value: WORLD_SIZE }, uWaves: { value: wv },
       uDepthTex: { value: terrain.depthTex }, uNormalTex: { value: waterNormalTexture() }, uFoamTex: { value: foamTexture() },
-      uRain: { value: 0 }, uStorm: { value: 0 }, uSunInt: { value: 1 }, uMoonInt: { value: 0 }, uUnder: { value: 0 },
+      uRain: { value: 0 }, uStorm: { value: 0 }, uSunInt: { value: 1 }, uMoonInt: { value: 0 }, uUnder: { value: 0 }, uFx: { value: 1 },
       uClear: { value: [new THREE.Vector4(0, 0, 1, 0), new THREE.Vector4(0, 0, 1, 0)] },
       uSunDir: { value: new THREE.Vector3(0, 1, 0) }, uSunColor: { value: new THREE.Color(1, 1, 1) }, uMoonDir: { value: new THREE.Vector3(0, 1, 0) },
       uSkyZenith: { value: new THREE.Color() }, uSkyHorizon: { value: new THREE.Color() },
@@ -197,10 +205,10 @@ export class Ocean {
     amb.addScalar(sky.flash * 0.6);
     U.uRain.value = weather.rain; U.uStorm.value = weather.storm;
     const st = weather.storm;
-    U.uShallow.value.setRGB(0.12, 0.86, 0.74).lerp(new THREE.Color(0.18, 0.4, 0.42), st * 0.7);
-    U.uDeep.value.setRGB(0.004, 0.075, 0.28).lerp(new THREE.Color(0.03, 0.1, 0.14), st * 0.8);
+    U.uShallow.value.setRGB(0.12, 0.86, 0.74).lerp(_oc.setRGB(0.18, 0.4, 0.42), st * 0.7);
+    U.uDeep.value.setRGB(0.004, 0.075, 0.28).lerp(_oc.setRGB(0.03, 0.1, 0.14), st * 0.8);
   }
 }
-const _s = { y: 0, nx: 0, nz: 0 };
+const _s = { y: 0, nx: 0, nz: 0 }; const _oc = new THREE.Color();
 export { WAVES };
 export const clampScale = (v) => clamp(v, 0.2, 1.8);

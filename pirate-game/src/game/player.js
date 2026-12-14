@@ -113,6 +113,7 @@ export class Player {
       this.coyote -= dt;
       if (this.pos.y <= gHere + 0.02 || (this.onGround && this.pos.y - gHere < 0.5 && this.vy <= 0)) {
         if (!this.onGround && this.fallStart - gHere > 2.5) { g.audio?.play('land'); g.particles?.dust(_p.set(this.pos.x, gHere + 0.1, this.pos.z), this.dustColor(), 6); }
+        if (!this.onGround && this.waterY > gHere + 0.04 && this.fallStart - gHere > 0.6) g.particles?.splash(_p.set(this.pos.x, this.waterY, this.pos.z), 0.35);
         this.pos.y = gHere; this.vy = 0; this.onGround = true; this.state = 'ground'; this.coyote = 0.12;
       } else { if (this.onGround) this.fallStart = this.pos.y; this.onGround = false; this.state = 'air'; this.fallStart = Math.max(this.fallStart, this.pos.y); }
       if (ctl.jump && (this.onGround || this.coyote > 0) && !this.action) { this.vy = 7.4; this.onGround = false; this.state = 'air'; this.coyote = 0; this.fallStart = this.pos.y; g.audio?.play('jump'); ch.play('jump', true); }
@@ -178,7 +179,11 @@ export class Player {
       if (ph !== this.stepPhase) {
         this.stepPhase = ph; const surf = this.surfaceHere();
         g.audio?.play('foot' + surf[0].toUpperCase() + surf.slice(1), { volume: running ? 0.8 : 0.55 });
-        if ((surf === 'sand' || surf === 'snow') && running) g.particles?.footDust(_p.set(this.pos.x, this.pos.y + 0.05, this.pos.z), surf === 'snow' ? 0xffffff : 0xe8d6a8);
+        // the planted foot: kick up a puff of sand / snow / dust, or a little splash when wading
+        const side = (ph & 1) ? 1 : -1; const fx = this.pos.x + Math.cos(this.heading) * 0.12 * side, fz = this.pos.z - Math.sin(this.heading) * 0.12 * side;
+        if (this.waterY > this.pos.y + 0.04) g.particles?.wade(_p.set(fx, this.waterY, fz), running ? 1.2 : 0.8);
+        else if (surf === 'sand' || surf === 'snow') g.particles?.footDust(_p.set(fx, this.pos.y + 0.05, fz), surf === 'snow' ? 0xffffff : 0xe8d6a8, running ? 2 : 1, running ? 1 : 0.8);
+        else if (surf === 'grass' && running) g.particles?.footDust(_p.set(fx, this.pos.y + 0.05, fz), 0xb7c97a, 1, 0.8);
       }
     }
     if (this.state === 'swim' && sp > 0.5 && Math.random() < dt * 4) g.particles?.splash(_p.set(this.pos.x + Math.sin(this.heading) * 0.6, this.waterY, this.pos.z + Math.cos(this.heading) * 0.6), 0.25);

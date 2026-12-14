@@ -11,6 +11,7 @@ void main(){ vUv = uv; vAge = aAge; vSide = aSide; vec4 mvPosition = modelViewMa
 }`;
 const wakeFrag = /* glsl */`
 uniform sampler2D uFoam; uniform float uTime; uniform vec3 uColor; uniform float uOpacity;
+uniform vec3 uAmb, uSunC; uniform float uSunI;
 varying vec2 vUv; varying float vAge; varying float vSide;
 #include <fog_pars_fragment>
 void main(){
@@ -20,7 +21,7 @@ void main(){
   float rim = smoothstep(0.0, 0.35, edge) * (0.55 + 0.45 * smoothstep(0.4, 0.0, edge));
   float a = (f * 0.8 + f2 * 0.5) * rim * (1.0 - vAge) * uOpacity;
   if (a < 0.02) discard;
-  gl_FragColor = vec4(uColor, a);
+  gl_FragColor = vec4(uColor * min(vec3(1.0), (uAmb * 0.85 + uSunC * uSunI * 0.45) * 1.3 + 0.06), a); // lit like the ocean's own foam
   #include <tonemapping_fragment>
   #include <colorspace_fragment>
   #include <fog_fragment>
@@ -29,7 +30,7 @@ void main(){
 let _mat = null;
 function wakeMaterial() {
   if (_mat) return _mat;
-  const uniforms = THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { uFoam: { value: null }, uTime: { value: 0 }, uColor: { value: new THREE.Color(1, 1, 1) }, uOpacity: { value: 0.9 } }]);
+  const uniforms = THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { uFoam: { value: null }, uTime: { value: 0 }, uColor: { value: new THREE.Color(1, 1, 1) }, uOpacity: { value: 0.9 }, uAmb: { value: new THREE.Color(0.8, 0.8, 0.8) }, uSunC: { value: new THREE.Color(1, 1, 1) }, uSunI: { value: 0.5 } }]);
   uniforms.uFoam.value = foamTexture();
   _mat = new THREE.ShaderMaterial({ vertexShader: wakeVert, fragmentShader: wakeFrag, uniforms, transparent: true, depthWrite: false, fog: true, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2 });
   return _mat;
@@ -51,6 +52,7 @@ export class Wake {
     this.geo.setAttribute('aAge', new THREE.BufferAttribute(this.age, 1).setUsage(THREE.DynamicDrawUsage));
     this.geo.setAttribute('aSide', new THREE.BufferAttribute(this.side, 1));
     this.mesh = new THREE.Mesh(this.geo, wakeMaterial()); this.mesh.frustumCulled = false; this.mesh.renderOrder = 3;
+    const OU = ocean?.uniforms; if (OU?.uAmbient) { const U = this.mesh.material.uniforms; U.uAmb = OU.uAmbient; U.uSunC = OU.uSunColor; U.uSunI = OU.uSunInt; } // share the ocean's light
     scene.add(this.mesh);
     // hull foam collar
     this.collar = null;
@@ -75,7 +77,8 @@ export class Wake {
     const L = this.sternOffset || 0;
     const sx = pos.x - fx * L, sz = pos.z - fz * L;
     if (!this.lastPos) this.lastPos = new THREE.Vector2(sx, sz);
-    const moved = Math.hypot(sx - this.lastPos.x, sz - this.lastPos.y);
+    let moved = Math.hypot(sx - this.lastPos.x, sz - this.lastPos.y);
+    if (moved > 40) { this.pts.length = 0; this.lastPos.set(sx, sz); moved = 0; } // teleported: don't stretch the old trail across the sea
     if (moved > 1.6 && Math.abs(speed) > 0.6) { this.pts.unshift({ x: sx, z: sz, t: 0, w: Math.min(1, Math.abs(speed) / 8), d: this.dist }); this.dist += moved; this.lastPos.set(sx, sz); if (this.pts.length > this.N) this.pts.pop(); }
     for (const p of this.pts) p.t += dt;
     while (this.pts.length && this.pts[this.pts.length - 1].t > this.life) this.pts.pop();

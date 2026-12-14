@@ -62,10 +62,16 @@ function cloneChar(tpl) {
     else if (Array.isArray(v)) c[k] = v.map((x) => (x && x.isObject3D ? map.get(x) || x : x));
     else if (v && typeof v === 'object' && Object.getPrototypeOf(v) === Object.prototype) c[k] = { ...v };
     else if (v && typeof v === 'object' && typeof v.clone === 'function' && !v.isMaterial && !v.isBufferGeometry && !v.isTexture) c[k] = v.clone();
+    else if (ArrayBuffer.isView(v)) c[k] = v.slice(); // per-person state (e.g. the hat/hair/coat spring values)
     else c[k] = v;
   }
+  // a skinned body must follow the clone's own bones (Object3D.clone keeps the template's skeleton)
+  for (let i = 0; i < src.length; i++) {
+    const a = src[i], b = dst[i]; if (!a.isSkinnedMesh) continue;
+    b.bind(new THREE.Skeleton(a.skeleton.bones.map((x) => map.get(x) || x), a.skeleton.boneInverses), a.bindMatrix);
+  }
   c.group = group; c.tools = {}; c.tool = null; c.pose = {}; c.target = {}; c.t = Math.random() * 10; c.phase = Math.random() * 6; c.anim = 'idle'; c.animT = 0; c.speed = 0; c.lod = 0;
-  c.face = { blink: 0, mouth: 0, smile: 0.4, brow: 0, talk: 0, look: 0 }; c.nextBlink = 1 + Math.random() * 3;
+  c.face = { ...tpl.face, blink: 0, mouth: 0, talk: 0 }; c.nextBlink = 1 + Math.random() * 3; // every face field the model reads (eye, pupil, look...)
   return c;
 }
 /** A Character sharing geometry with every other person of the same look (build once per look, at load time). */
