@@ -175,7 +175,7 @@ export class Game {
       if (a === 'menu') { this.toggleMenu(); return; }
       if (this.mode === 'title') return;
       if (a === 'map') { this.ui.map?.isOpen ? this.ui.map.close() : this.ui.map?.open(); return; }
-      if (a === 'photo') { this.ui.menus?.open('photo'); return; }
+      if (a === 'photo') { if (!this.ui.menus?.isOpen() && this.mode !== 'cutscene') this.ui.menus?.open('photo'); return; } // the photo key works from play, not over a menu
     };
     const unlock = () => { this.audio.unlock?.(); };
     addEventListener('pointerdown', unlock, { passive: true }); addEventListener('keydown', unlock);

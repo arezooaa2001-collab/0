@@ -130,3 +130,9 @@ Each entry says what went wrong for the player and what changed.
     without solving its puzzle, the statues stayed turned, and the museum kept showing pieces the loaded save had
     never donated. The museum display was also rechecked every frame because its count never matched. Interiors
     are now rebuilt from the save after a load or a new game, and the old ones' geometry is freed.
+
+### Hardening (not counted above)
+
+- Photo mode now always ends when its panel is left with "back", and the photo key does nothing over a menu or
+  during a cutscene. Before, pressing it there could leave the free photo camera on under the pause menu. This
+  needs a keyboard (desktop, or a phone or Chromebook with a keyboard), so it is not counted as a fixed bug.

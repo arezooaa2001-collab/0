@@ -122,6 +122,7 @@ export class Menus {
   }
   back() {
     if (this.modal) { this.closeModal(); return; }
+    if (this.current === 'photo' && this.game.photoMode) this.A.photoExit?.(); // leaving the photo panel always ends photo mode
     if (this.stack.length) {
       const p = this.stack.pop(); this.current = p.name; this.curOpts = p.opts; this.sub = null;
       this.render(true); this.syncPause(); this.sfx('close');
