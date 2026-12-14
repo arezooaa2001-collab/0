@@ -108,3 +108,15 @@ Each entry says what went wrong for the player and what changed.
 
 30. **The "Diver" achievement ("find a treasure under water") unlocked when opening a chest in a cave or the temple
     altar.** The game counted any opened chest and never counted dives. It now unlocks only for underwater chests.
+
+## Side quests
+
+31. **After closing and reopening the game, or loading a save, three side quests could never be finished.** "Lost
+    cat", "Rescue the sailor" and "Timed treasure" were affected. The quest stayed active, but the cat, the stranded
+    sailor and the marked treasure spot were gone. They are now rebuilt after loading. The timed treasure gets a new
+    spot and a fresh 6 minutes.
+32. **Loading a save made during the boat race left the race active with no rings, so it was stuck forever.** A race
+    in progress is now dropped on load, and Kian offers it again.
+33. **After starting a new game, the previous game's lost cat, stranded sailor and timed treasure spot stayed in the
+    world.** Picking up the old cat caused an error ("Cannot set properties of undefined"). They are now cleared
+    when a new game starts or a save is loaded.

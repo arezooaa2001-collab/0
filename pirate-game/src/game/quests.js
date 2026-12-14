@@ -18,13 +18,13 @@ export class Quests {
   }
   reset() { this.clearRace(); this.timer = null; }
   // a new game or a load makes every pending chapter-intro timer of the previous game stale
-  cancel() { this.gen = (this.gen || 0) + 1; this.bossSpawned = null; this.nightHint = false; } // the boss comes back when the player returns
+  cancel() { this.gen = (this.gen || 0) + 1; this.bossSpawned = null; this.nightHint = false; this.timer = null; this.despawnSide(); } // the boss comes back when the player returns
   later(ms, n) { const gen = this.gen || 0; setTimeout(() => { if ((this.gen || 0) === gen) this.chapterIntro(n); }, ms); }
   onStart(isNew) {
     if (isNew) { this.S.story.chapter = 1; this.S.story.step = 0; this.later(600, 1); }
     this.applyWorldFlags();
   }
-  load() { this.clearRace(); this.timer = null; this.applyWorldFlags(); }
+  load() { this.clearRace(); this.timer = null; this.applyWorldFlags(); this.restoreSide(); }
   applyWorldFlags() {
     const g = this.game; const sec = g.world.islandById('secret');
     if (g.world.stormWall) g.world.stormWall.active = !this.S.story.flags.finished;
@@ -213,18 +213,37 @@ export class Quests {
   }
   // lost cat on flower island
   spawnLostCat() {
-    const g = this.game; const isl = g.world.islandById('flower'); const l = g.world.landingSpot(isl, isl.x - 300, isl.z);
+    const g = this.game; this.despawnLostCat(); const isl = g.world.islandById('flower'); const l = g.world.landingSpot(isl, isl.x - 300, isl.z);
     const x = isl.x + (l.x - isl.x) * 0.4, z = isl.z + (l.z - isl.z) * 0.4;
     const A = g.opts.animals; let m = null;
-    if (A?.Cat) { m = new A.Cat(); m.group.position.set(x, g.terrain.heightAt(x, z), z); g.scene.add(m.group); m.setState?.('sit'); g.world.onUpdate((dt) => m.update(dt)); }
-    const it = g.world.addInteract({ id: 'lostCat', x, z, y: g.terrain.heightAt(x, z), r: 2.5, label: 'برداشتن گربه‌ی خاله گلی', icon: '🐱', use: () => { this.S.side.lostCat.found = true; g.world.removeInteract(it); if (m) g.scene.remove(m.group); g.audio.play('click'); g.say('میو! گربه پیدا شد! ببرش پیش خاله گلی 🐱', 4); } });
-    this.lostCatPos = { x, z };
+    if (A?.Cat) {
+      // one cat model for the whole session (world updaters cannot be removed), animated only while it is in the scene
+      if (!this.catModel) { const c = this.catModel = new A.Cat(); g.world.onUpdate((dt) => { if (c.group.parent) c.update(dt); }); }
+      m = this.catModel; m.group.position.set(x, g.terrain.heightAt(x, z), z); g.scene.add(m.group); m.setState?.('sit');
+    }
+    const it = g.world.addInteract({ id: 'lostCat', x, z, y: g.terrain.heightAt(x, z), r: 2.5, label: 'برداشتن گربه‌ی خاله گلی', icon: '🐱', use: () => { const q = this.S.side.lostCat; if (q) q.found = true; this.despawnLostCat(); g.audio.play('click'); g.say('میو! گربه پیدا شد! ببرش پیش خاله گلی 🐱', 4); } });
+    this.lostCat = { m, it }; this.lostCatPos = { x, z };
   }
+  despawnLostCat() { const L = this.lostCat; if (!L) return; if (L.m) this.game.scene.remove(L.m.group); this.game.world.removeInteract(L.it); this.lostCat = null; }
   spawnCastaway() {
-    const g = this.game; const isl = g.world.islandById('lonely'); const x = isl.x + 4, z = isl.z + 3; const y = g.terrain.heightAt(x, z);
+    const g = this.game; this.despawnCastaway(); const isl = g.world.islandById('lonely'); const x = isl.x + 4, z = isl.z + 3; const y = g.terrain.heightAt(x, z);
     const npc = g.sys.npcs?.spawnExtra?.('castaway', { skin: 0xd99a6c, hair: 0x2b1a0e, hat: 'straw', shirt: 0xffffff, stripes: 0x2f80c8, pants: 0x8a6d3b }, x, y, z, 'wave');
-    const it = g.world.addInteract({ id: 'castaway', x, z, y, r: 3, label: 'سوار کردن ملوان', icon: '🛟', use: () => { this.S.side.rescue.rescued = true; g.world.removeInteract(it); npc?.remove?.(); g.say('ملوان سوار شد! برگردیم بندر مرجان ⚓', 4); } });
-    this.castawayPos = { x, z };
+    const it = g.world.addInteract({ id: 'castaway', x, z, y, r: 3, label: 'سوار کردن ملوان', icon: '🛟', use: () => { const q = this.S.side.rescue; if (q) q.rescued = true; this.despawnCastaway(); g.say('ملوان سوار شد! برگردیم بندر مرجان ⚓', 4); } });
+    this.castaway = { npc, it }; this.castawayPos = { x, z };
+  }
+  despawnCastaway() { const C = this.castaway; if (!C) return; C.npc?.remove?.(); this.game.world.removeInteract(C.it); this.castaway = null; }
+  // side-quest props live only in the scene, not in the save: clear them on load / new game, rebuild them after a load
+  despawnSide() {
+    const g = this.game; this.clearRace(); this.despawnLostCat(); this.despawnCastaway();
+    const T = g.sys.treasure; if (T?.sites) { T.sites = T.sites.filter((x) => x.id !== 'timed_spot'); T.refreshMarks?.(); }
+  }
+  restoreSide() {
+    const S = this.S; const s = S.side || {};
+    if (s.lostCat?.state === 'active' && !s.lostCat.found) this.spawnLostCat();
+    if (s.rescue?.state === 'active' && !s.rescue.rescued) this.spawnCastaway();
+    if (s.delivery?.state === 'active') this.timer = { id: 'delivery', t: 8 * 60 }; // the remaining time is not saved: start it again
+    if (s.timed?.state === 'active') { this.timer = { id: 'timed', t: 6 * 60 }; this.makeTimedSpot(); }
+    if (s.race?.state === 'active') { delete s.race; if (S.tracked === 'race') S.tracked = null; } // a race cannot resume: Kian offers it again
   }
   // photo quest bookkeeping
   onPhoto(subjects) {
