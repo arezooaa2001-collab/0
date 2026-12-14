@@ -23,6 +23,7 @@ export function newState(name = 'ناخدا', parrotName = 'پیکو') {
     settings: defaultSettings(), world: { hour: 9, day: 1, weather: 'sunny' },
     pos: { mode: 'foot', x: 0, z: 0, y: 0, heading: 0, shipX: null, shipZ: null, shipHeading: 0 },
     tutorial: { done: false, step: 0 }, playTime: 0, savedAt: 0, market: {},
+    regions: {}, // per-region save data for the add-on regions (src/world/regions), keyed by region id
   };
 }
 function migrate(s) {

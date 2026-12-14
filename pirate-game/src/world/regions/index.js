@@ -15,3 +15,7 @@
 //   surface(x, z, y) -> 'sand'|'grass'|'stone'|'wood'|'snow'|null   footstep surface override
 //   interiors      { id: () => builderResult }  extra enterable interiors (same contract as ../interiors.js builders)
 export const REGION_TYPES = {};
+
+// ---- regions pack B: candy island, friendly dinosaurs, sunken coral city, lantern lagoon, windmill hills
+import * as candy from './candy.js';
+Object.assign(REGION_TYPES, { candy });
