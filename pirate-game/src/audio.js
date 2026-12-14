@@ -24,7 +24,11 @@
 // Constants & tiny helpers
 // ---------------------------------------------------------------------------
 const MAX_VOICES = 24;   // concurrent one-shot SFX voices (oldest is stolen)
-const LOOKAHEAD = 0.18;  // seconds of music scheduled ahead of currentTime
+// Seconds of music scheduled ahead of currentTime. The scheduler runs on the main thread, so a long frame
+// (shader compile, island streaming, GC) must not starve it: a short horizon made the music drop out and come
+// back while entering the game on phones. Nodes are cheap; silence is not.
+const AHEAD_DESKTOP = 0.6, AHEAD_MOBILE = 1.2;
+const IS_MOBILE = typeof navigator !== 'undefined' && (/Android|iPhone|iPad|Mobile/i.test(navigator.userAgent || '') || !!(globalThis && globalThis.AndroidBridge));
 const XFADE = 2.0;       // music crossfade time in seconds
 
 const rnd = (a, b) => a + Math.random() * (b - a);
@@ -1137,7 +1141,8 @@ export class AudioSystem {
       if (!this.ctx) {
         const AC = typeof globalThis !== 'undefined' && (globalThis.AudioContext || globalThis.webkitAudioContext);
         if (!AC) { this._dead = true; return; }
-        this.ctx = new AC({ latencyHint: 'interactive' });
+        // 'playback' = larger output buffer: no crackles/dropouts when a phone's CPU is busy with WebGL
+        try { this.ctx = new AC({ latencyHint: IS_MOBILE ? 'playback' : 'interactive' }); } catch (e) { this.ctx = new AC(); }
         this._build();
       }
       this._suspended = false;
@@ -1262,7 +1267,7 @@ export class AudioSystem {
     G.sfx = gainN(c, 1); G.sfx.connect(G.world);
     G.amb = gainN(c, 1); G.amb.connect(G.world);
     G.rev = c.createConvolver();
-    G.rev.buffer = makeIR(c);
+    G.rev.buffer = makeIR(c, IS_MOBILE ? 1.7 : 2.6); // shorter tail = far less convolution work on phones
     G.revOut = gainN(c, 0.9);
     wire(G.rev, G.revOut, G.world);
     G.musicWet = gainN(c, 1); G.musicWet.connect(G.rev);
@@ -1292,7 +1297,7 @@ export class AudioSystem {
     if (dt < 0.012) return;
     this._lastPump = now;
     // schedule further ahead when the heartbeat is throttled (background tabs)
-    this._schedMusic(now, now + Math.max(LOOKAHEAD, Math.min(1.5, dt * 1.5)));
+    this._schedMusic(now, now + Math.max(IS_MOBILE ? AHEAD_MOBILE : AHEAD_DESKTOP, Math.min(2.5, dt * 1.5)));
     this._ambientTick(now, Math.min(dt, 0.5));
     this._gc(now);
   }
@@ -1390,7 +1395,12 @@ export class AudioSystem {
 
   _schedMusic(now, horizon) {
     for (const tr of this._tracks) {
-      if (tr.next < now - 0.25) tr.next = now + 0.03; // fell behind: skip ahead
+      if (tr.next < now + 0.01) {
+        // fell behind (main thread stalled longer than the horizon): skip the missed steps instead of firing
+        // them all at once, and stay on the beat grid so the tune carries on in time
+        const n = Math.ceil((now + 0.01 - tr.next) / tr.sd);
+        if (n > 256) tr.next = now + 0.05; else { tr.next += n * tr.sd; tr.step += n; }
+      }
       const lim = tr.stopAt ? Math.min(horizon, tr.stopAt) : horizon;
       while (tr.next < lim) {
         try { this._step(tr, tr.next); } catch (e) { this._fail(e); }

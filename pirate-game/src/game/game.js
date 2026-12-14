@@ -182,7 +182,7 @@ export class Game {
     this.mode = this.mode === 'ship' ? 'ship' : 'foot'; this.paused = false; this.ui.menus?.close(); this.ui.hud?.setVisible?.(true);
     this.touch.setMode(this.mode === 'ship' ? 'ship' : 'foot');
     for (const s of this.systemList) s.onStart?.(isNew);
-    this.audio.setMusic(this.musicFor());
+    this.pickMusic(0, true);
   }
   snapshot() {
     const S = this.state; const sh = this.ship;
@@ -250,7 +250,7 @@ export class Game {
   detachPlayer() { const p = this.player; if (p.group.parent !== this.scene) { this.scene.add(p.group); } p.group.rotation.set(0, p.heading, 0); if (p.state === 'ship') p.state = 'ground'; }
   boardShip(fromPier = false) {
     if (this.mode === 'ship') return;
-    const done = () => { this.removeDinghy(); this.mode = 'ship'; this.attachPlayerToHelm(); this.touch.setMode('ship'); this.cameraCtl.snapBehind(this.ship.heading, 0.32); this.audio.play('ladder'); this.audio.setMusic(this.musicFor()); this.sys.quests?.onEvent?.('board'); };
+    const done = () => { this.removeDinghy(); this.mode = 'ship'; this.attachPlayerToHelm(); this.touch.setMode('ship'); this.cameraCtl.snapBehind(this.ship.heading, 0.32); this.audio.play('ladder'); this.pickMusic(0, true); this.sys.quests?.onEvent?.('board'); };
     if (fromPier || this.player.state === 'swim') { this.ui.dialog?.fade ? this.ui.dialog.fade(true, 0.35).then(() => { done(); this.ui.dialog.fade(false, 0.45); }) : done(); return; }
     // row back from the dinghy
     this.rowTo(this.dinghy ? { x: this.dinghy.x, z: this.dinghy.z } : this.player.pos, this.shipSideWater(), () => done(), true);
@@ -272,7 +272,7 @@ export class Game {
     this.rowTo(this.shipSideWater(), land.water, () => { this.placeDinghy(land.water.x, land.water.z); this.leaveShipTo(land.x, land.y, land.z, Math.atan2(land.dx, land.dz), true); }, false);
   }
   leaveShipTo(x, y, z, heading, noFade = false) {
-    const go = () => { this.detachPlayer(); this.player.setPos(x, y, z, heading); this.mode = 'foot'; this.touch.setMode('foot'); this.cameraCtl.snapBehind(heading, 0.3); this.audio.setMusic(this.musicFor()); this.sys.quests?.onEvent?.('land', this.terrain.islandAt(x, z)?.id); this.world.decorateNear(x, z, 300); };
+    const go = () => { this.detachPlayer(); this.player.setPos(x, y, z, heading); this.mode = 'foot'; this.touch.setMode('foot'); this.cameraCtl.snapBehind(heading, 0.3); this.pickMusic(0, true); this.sys.quests?.onEvent?.('land', this.terrain.islandAt(x, z)?.id); this.world.decorateNear(x, z, 300); };
     if (noFade || !this.ui.dialog?.fade) { go(); return; }
     this.ui.dialog.fade(true, 0.3).then(() => { go(); this.ui.dialog.fade(false, 0.45); });
   }
@@ -323,7 +323,7 @@ export class Game {
     inter.scene.add(this.player.group, this.particles.normal.mesh, this.particles.add.mesh); this.space = inter.space;
     const sp = inter.data.spawn; this.player.setPos(sp.x, sp.y, sp.z, sp.rot ?? Math.PI); this.cameraCtl.snapBehind(this.player.heading, 0.35);
     this.mode = 'interior'; this.touch.setMode('interior'); mgr.onEnter?.(inter);
-    this.audio.setMusic(this.musicFor()); this.sys.quests?.onEvent?.('enter', id);
+    this.pickMusic(0, true); this.sys.quests?.onEvent?.('enter', id);
     await this.ui.dialog?.fade?.(false, 0.45); this.locks--;
   }
   async exitInterior(instant = false) {
@@ -332,7 +332,7 @@ export class Game {
     this.sys.interiors?.onExit?.(this.interior);
     this.inInterior = false; this.interior = null; this.scene = this.outdoorScene; this.renderer.setScene(this.outdoorScene); this.scene.add(this.player.group, this.particles.normal.mesh, this.particles.add.mesh);
     this.space = this.outdoorSpace; const r = this.interiorReturn; this.player.setPos(r.x, r.y, r.z, r.heading); this.cameraCtl.snapBehind(r.heading, 0.3);
-    this.mode = 'foot'; this.touch.setMode('foot'); this.audio.setMusic(this.musicFor());
+    this.mode = 'foot'; this.touch.setMode('foot'); this.pickMusic(0, true);
     if (!instant) await this.ui.dialog?.fade?.(false, 0.45); this.locks--;
   }
 
@@ -351,11 +351,13 @@ export class Game {
     if (this.sys.combat?.boss?.()) return 'boss';
     if (this.sys.combat?.inBattle?.()) return 'battle';
     if (this.inInterior) return this.interior?.music || (this.interior?.id?.startsWith('cave') || this.interior?.id === 'temple' ? 'cave' : 'port');
-    if (this.weather?.storm > 0.6) return 'storm';
+    // hysteresis: thresholds depend on the current mood so the music never flips back and forth at a boundary
+    const cur = this.audio?._mode;
+    if (this.weather?.storm > (cur === 'storm' ? 0.42 : 0.6)) return 'storm';
     const p = this.mode === 'ship' ? this.ship.pos : this.player.pos;
-    const isl = this.terrain.islandAt(p.x, p.z, 1.3);
-    if (isl && (isl.type === 'port' || isl.type === 'port2') && Math.hypot(p.x - isl.x, p.z - isl.z) < isl.r * 1.4) return 'port';
-    if (this.sky.night > 0.6) return 'night';
+    const isl = this.terrain.islandAt(p.x, p.z, 1.45);
+    if (isl && (isl.type === 'port' || isl.type === 'port2' || isl.music === 'port') && Math.hypot(p.x - isl.x, p.z - isl.z) < isl.r * (cur === 'port' ? 1.6 : 1.35)) return 'port';
+    if (this.sky.night > (cur === 'night' ? 0.45 : 0.6)) return 'night';
     return 'sail';
   }
 
@@ -507,7 +509,16 @@ export class Game {
       crowd: port && !inside && this.sky.night < 0.7 ? 0.5 : inside && this.interior?.id === 'tavern' ? 0.7 : 0, creak: this.mode === 'ship' ? 0.5 + w.storm * 0.4 : 0,
       fire: inside && (this.interior?.id === 'tavern' || this.interior?.id === 'captain') ? 0.6 : 0, jungle: !inside && isl && (isl.type === 'jungle' || isl.type === 'monkey') && landD < 40 ? 0.7 : 0,
     });
-    const m = this.musicFor(); if (m !== this._music) { this._music = m; a.setMusic(m); }
+    this.pickMusic(0.5);
+  }
+  // Switch the music mood only after the new mood has held for a moment (battles start fast, calm returns slowly).
+  pickMusic(dt, now = false) {
+    const a = this.audio; const m = this.musicFor(); const cur = a._mode;
+    if (m === cur) { this._musicWant = null; return; }
+    if (m !== this._musicWant) { this._musicWant = m; this._musicWantT = 0; }
+    this._musicWantT += dt;
+    const need = now || !cur || cur === 'none' || cur === 'menu' || m === 'boss' || m === 'menu' ? 0 : m === 'battle' ? 0.4 : (cur === 'battle' || cur === 'boss') ? 6 : 2.5;
+    if (this._musicWantT >= need) { this._musicWant = null; a.setMusic(m); }
   }
 
   // ---------- HUD feed ----------
