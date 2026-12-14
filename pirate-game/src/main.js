@@ -14,6 +14,7 @@ import { Bosses } from './game/bosses.js';
 import { InteriorManager } from './game/interiorsys.js';
 import { TownLife } from './game/townlife.js';
 import { People } from './game/people.js';
+import { SeaTraffic } from './game/seatraffic.js';
 import { HUD } from './ui/hud.js';
 import { MapView, worldCanvas } from './ui/map.js';
 import { Dialog } from './ui/dialog.js';
@@ -32,7 +33,7 @@ const progress = (p, label) => { const v = Math.round(Math.min(1, p) * 100); if 
 
 const game = new Game({
   // order matters a little: npcs before quests/wildlife (placement), interiors last
-  systems: [Npcs, TownLife, People, Combat, Treasure, Fishing, Progress, Quests, Photo, Wildlife, Pets, Crew, Bosses, InteriorManager],
+  systems: [Npcs, TownLife, People, SeaTraffic, Combat, Treasure, Fishing, Progress, Quests, Photo, Wildlife, Pets, Crew, Bosses, InteriorManager],
   ui: { HUD, MapView, Dialog, Menus },
   planWorld, setupWorld, decorate, buildInterior,
   props: Props, animals: Animals,

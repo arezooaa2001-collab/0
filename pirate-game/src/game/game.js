@@ -528,7 +528,7 @@ export class Game {
     info.reload = { left: 1 - s.reload.left / s.reloadTime, right: 1 - s.reload.right / s.reloadTime };
     info.boss = this.sys.combat?.bossInfo?.() || null; info.air = p.state === 'dive' ? p.air : null; info.dig = this.sys.treasure?.digProgress ?? null;
     const isl = this.terrain.islandAt(pos.x, pos.z, 1.2); info.islandName = isl && S.found[isl.id] ? isl.name : null;
-    info.ships = this.sys.combat?.mapShips?.() || []; info.markers = this.mapMarkers();
+    info.ships = [...(this.sys.combat?.mapShips?.() || []), ...(this.sys.seatraffic?.mapShips?.() || [])]; info.markers = this.mapMarkers();
     info.fps = S.settings.fps ? Math.round(this.fpsAvg) : null; info.quality = this.renderer.qualityKey;
     return info;
   }
@@ -536,7 +536,7 @@ export class Game {
   location() { const P = this.port(); const p = this.mode === 'ship' ? this.ship.pos : this.player.pos; let port = null; if (P) for (const q of P.ports || []) if (Math.hypot(p.x - q.x, p.z - q.z) < q.r) port = q.id; return { port, inside: this.inInterior ? this.interior.id : null, mode: this.mode }; }
   mapInfo() {
     const s = this.ship; const p = this.mode === 'ship' ? s.pos : this.inInterior ? this.interiorReturn : this.player.pos;
-    return { player: { x: p.x, z: p.z, heading: this.mode === 'ship' ? s.heading : this.player.heading }, ship: { x: s.pos.x, z: s.pos.z, heading: s.heading }, ships: this.sys.combat?.mapShips?.() || [], markers: this.mapMarkers(), quest: this.sys.quests?.target?.() || null, waypoint: this.state.waypoint };
+    return { player: { x: p.x, z: p.z, heading: this.mode === 'ship' ? s.heading : this.player.heading }, ship: { x: s.pos.x, z: s.pos.z, heading: s.heading }, ships: [...(this.sys.combat?.mapShips?.() || []), ...(this.sys.seatraffic?.mapShips?.() || [])], markers: this.mapMarkers(), quest: this.sys.quests?.target?.() || null, waypoint: this.state.waypoint };
   }
   questInfo() { return this.sys.quests?.questInfo() || { chapter: null, side: [] }; }
   portrait(id) { return this.sys.npcs?.portrait?.(id) || null; }
