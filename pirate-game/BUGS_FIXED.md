@@ -103,3 +103,8 @@ Each entry says what went wrong for the player and what changed.
     monkey king is your friend, the monkey can now be chosen.
 29. **Switching back to a pet you had already bought cost its full price again.** Pets you buy are now remembered,
     and switching between them is free. Saves from older versions keep their current pet.
+
+## Achievements
+
+30. **The "Diver" achievement ("find a treasure under water") unlocked when opening a chest in a cave or the temple
+    altar.** The game counted any opened chest and never counted dives. It now unlocks only for underwater chests.

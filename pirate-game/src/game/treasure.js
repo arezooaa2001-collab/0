@@ -219,7 +219,7 @@ export class Treasure {
     const g = this.game; g.state.opened[o.id] = Date.now(); let t = 0; g.audio.play('chestOpen'); c.fading = true;
     this.fades = this.fades || []; this.fades.push((dt) => { t += dt; c.setOpen(clamp(t / 0.7, 0, 1)); if (Math.random() < 0.4) g.particles.bubbles(_v.copy(c.group.position).setY(c.group.position.y + 1), 3); if (t > 3) { c.fading = false; c.group.visible = false; return true; } return false; });
     const rw = this.rollRewards({ table: o.table || 'sunken', items: o.items, gold: o.gold }); this.give(rw, { kind: 'sunken', id: o.id });
-    g.sys.quests?.onEvent?.('dive', o.id);
+    g.stat('dives'); g.sys.quests?.onEvent?.('dive', o.id);
   }
 
   // sword can pop open small crates later (hook)

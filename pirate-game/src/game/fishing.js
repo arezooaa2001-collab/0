@@ -121,7 +121,7 @@ export class Fishing {
       g.sys.treasure.fades = g.sys.treasure.fades || [];
       g.sys.treasure.fades.push((dt) => { t += dt; const u = clamp(t / 0.8, 0, 1); model.position.lerpVectors(from, to, u); model.position.y += Math.sin(u * Math.PI) * 3; model.rotation.z = Math.sin(t * 20) * 0.5; model.rotation.y += dt * 6; if (t > 1.6) { g.scene.remove(model); return true; } return false; });
     }
-    if (it && id !== 'boot') { g.addItem(id, 1); g.stat('fish'); g.addXP(10 + (it.value || 0) * 0.4); }
+    if (it && id !== 'boot') { g.addItem(id, 1); if (id === 'goldfish') g.state.stats.goldfish = (g.state.stats.goldfish || 0) + 1; g.stat('fish'); g.addXP(10 + (it.value || 0) * 0.4); }
     else if (id === 'boot') g.addXP(3);
     const cook = g.state.crew.find((c) => c.role === 'cook'); if (cook) g.sys.combat?.crewXp(cook, 1);
     g.sys.quests?.onEvent?.('fish', id);
