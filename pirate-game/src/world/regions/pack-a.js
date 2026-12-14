@@ -244,7 +244,8 @@ export function instFrom(res, n, shadow = false) {
 }
 
 // ---------------------------------------------------------------- ride cutscene
-// o: { seat: Object3D the player sits on, dur, pose, cam(t, u, outPos, outLook), exit:{x,y,z,heading}, onEnd(), skippable }
+// o: { seat: Object3D the player sits on, dur, pose, cam(t, u, outPos, outLook), exit:{x,y,z,heading}, onEnd(aborted), skippable }
+// A load or a new game mid-ride calls game.abortRide (from cancelTransient): the ride resets, no reward, no teleport.
 const SOFT_ACT = new Set(['spyglass', 'cheer', 'wave', 'dance', 'hit']);
 export function ride(game, o) {
   const g = game; const p = g.player; if (p.action && SOFT_ACT.has(p.action) && !p.seq) { p.action = null; p.actionT = 0; if (!p.keepTool) p.char.setTool(null); } // a pose (spyglass, cheer...) never blocks a ride
@@ -253,9 +254,10 @@ export function ride(game, o) {
   o.seat.add(p.group); p.group.position.set(0, 0, 0); p.group.rotation.set(0, 0, 0); p.char.play(o.pose || 'sit', true);
   let t = 0, done = false; const camPos = new THREE.Vector3(), look = new THREE.Vector3(), wp = new THREE.Vector3();
   const end = () => {
-    if (done) return; done = true; g.ui.dialog?.cutscene?.(false); const ex = o.exit; p.setPos(ex.x, ex.y, ex.z, ex.heading); g.detachPlayer();
-    g.mode = 'foot'; g.touch.setMode('foot'); g.cutscene = null; g.cameraCtl.snapBehind(ex.heading, 0.3); g.locks--; o.onEnd?.();
+    if (done) return; done = true; g.abortRide = null; g.ui.dialog?.cutscene?.(false); const ex = o.exit; p.setPos(ex.x, ex.y, ex.z, ex.heading); g.detachPlayer();
+    g.mode = 'foot'; g.touch.setMode('foot'); g.cutscene = null; g.cameraCtl.snapBehind(ex.heading, 0.3); g.locks--; o.onEnd?.(false);
   };
+  g.abortRide = () => { if (done) return; done = true; g.abortRide = null; g.detachPlayer(); o.onEnd?.(true); };
   g.ui.dialog?.cutscene?.(true, () => { t = Math.max(t, o.dur); });
   g.cutscene = (dt) => {
     if (done) return; t += dt; const u = clamp(t / o.dur, 0, 1);

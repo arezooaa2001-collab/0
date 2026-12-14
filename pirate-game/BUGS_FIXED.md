@@ -139,6 +139,14 @@ Each entry says what went wrong for the player and what changed.
     the game unexpectedly. The popup now opens only while the reward is still unclaimed, waits for a cutscene,
     menu, dialog, map or ride to finish, and a timer from an earlier game never fires into the current one.
 
+## New regions
+
+37. **Loading a save (or starting a new game) during a ride on the Ferris wheel, the carousel or the giant tree's
+    zipline left the game half-locked.** The ride's lock was never released. The player could no longer get off
+    the ship, enter any building or shop, start another ride or use the spyglass and fireworks on the ship, and the
+    next story chapter never began. The ride itself stayed "in use" for the rest of the session. A load or new
+    game now ends any ride without a reward and releases every lock, and a lock can no longer drop below zero.
+
 ### Hardening (not counted above)
 
 - Photo mode now always ends when its panel is left with "back", and the photo key does nothing over a menu or

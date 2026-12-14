@@ -269,7 +269,7 @@ function decorate(c) {
         const d = e * (zlen - 1.5); trolley.position.copy(zs).addScaledVector(zdir, d); seat.position.copy(trolley.position); seat.position.y -= 1.95; seat.rotation.z = Math.sin(ZR.t * 3) * 0.06; },
       cam(tt, u, pos, look, wp) { fw.copy(zdir); fw.y = 0; fw.normalize().applyAxisAngle(_v.set(0, 1, 0), yaw); cpos.copy(wp).addScaledVector(fw, -7); cpos.y = wp.y + 3.2; pos.copy(cpos); look.copy(wp).addScaledVector(fw, 12); look.y = wp.y - 2;
         if (u > 0.35 && !cheer) { cheer = true; g.say('ووووییییی! مثل پرنده‌ها پرواز می‌کنم! 🦜', 3); g.audio.play('cheer', { vol: 0.6 }); } },
-      onEnd() { ZR.busy = false; trolley.position.copy(zs).addScaledVector(zdir, 1.2); seat.rotation.z = 0; if (!g.state.opened.bigtreeZip) { g.state.opened.bigtreeZip = 1; g.addXP?.(30); g.toast('🪂 هوراااا! از بالای درخت کهن تا پایین سُر خوردی!', 'gold'); } } });
+      onEnd(aborted) { ZR.busy = false; trolley.position.copy(zs).addScaledVector(zdir, 1.2); seat.rotation.z = 0; if (!aborted && !g.state.opened.bigtreeZip) { g.state.opened.bigtreeZip = 1; g.addXP?.(30); g.toast('🪂 هوراااا! از بالای درخت کهن تا پایین سُر خوردی!', 'gold'); } } });
     if (ok) { ZR.busy = true; ZR.t = 0; g.audio.play('rope'); }
   } });
 

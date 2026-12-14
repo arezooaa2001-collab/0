@@ -33,7 +33,9 @@ export class Game {
     this.opts = opts; this.canvas = document.getElementById('game'); this.uiRoot = document.getElementById('ui');
     this.time = 0; this.frame = 0; this.paused = false; this.mode = 'loading'; this.sys = {}; this.systemList = [];
     this.inInterior = false; this.underwater = false; this.hudTimer = 0; this.autosaveT = 60; this.slot = 'auto';
-    this.fpsAvg = 60; this.dayPrev = 9; this.cutscene = null; this.locks = 0; this.boat = null; this.dinghy = null; this.nightMats = [];
+    this.fpsAvg = 60; this.dayPrev = 9; this.cutscene = null; this.abortRide = null;
+    // locks never go below 0: a transition that was cut short by cancelTransient may still release its lock later
+    let locks = 0; Object.defineProperty(this, 'locks', { get: () => locks, set: (v) => { locks = Math.max(0, v | 0); }, enumerable: true }); this.boat = null; this.dinghy = null; this.nightMats = [];
   }
 
   async init(progress = () => {}) {
@@ -202,7 +204,9 @@ export class Game {
   cancelTransient() {
     if (this.rowing) { this.rowing = null; if (this.boat) this.boat.group.parent?.remove(this.boat.group); this.detachPlayer(); this.locks = Math.max(0, this.locks - 1); }
     for (const s of this.systemList) { try { s.cancel?.(); } catch (e) { console.warn('cancel', s.name, e); } }
+    if (this.abortRide) { const f = this.abortRide; this.abortRide = null; try { f(); } catch (e) { console.warn('ride', e); } } // a region ride (Ferris wheel, zipline...)
     this.cutscene = null; if (this.cameraCtl) this.cameraCtl.cinematic = null;
+    this.locks = 0; // nothing that held a lock (a ride, a transition) carries on into the new game
     this.ui.dialog?.cutscene?.(false); // letterbox off: it hides the HUD and touch controls
     if (this.player?.action) { this.player.action = null; this.player.actionT = 0; }
   }
