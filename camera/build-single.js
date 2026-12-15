@@ -3,6 +3,21 @@
 //   node camera/build-single.js
 const fs = require('fs');
 const path = require('path');
+const { execFileSync } = require('child_process');
+
+// Older phones can have an old built-in browser engine (Android System WebView that Google Play
+// has not updated). One unknown piece of syntax stops the whole app there, so every script is
+// lowered to ES2017 with esbuild (fetched by npx on first use).
+const ESBUILD = 'esbuild@0.24.2';
+function lower(code, name) {
+  try {
+    return execFileSync('npx', ['--yes', ESBUILD, '--target=es2017', '--loader=js', '--charset=utf8', '--log-level=error'], {
+      input: code, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024,
+    });
+  } catch (err) {
+    throw new Error(`esbuild could not lower ${name}: ${err.message}`);
+  }
+}
 
 const dir = __dirname;
 const read = (p) => fs.readFileSync(path.join(dir, p), 'utf8');
@@ -46,16 +61,16 @@ html = html
 
 const scripts = [
   `<script>window.__CAMERA_SINGLE_FILE = true;</script>`,
-  `<script>\n${safe(read('vendor/mp4-muxer.js'))}\n</script>`,
-  `<script type="text/plain" id="enhance-core-src">\n${safe(read('js/enhance-core.js'))}\n</script>`,
+  `<script>\n${safe(lower(read('vendor/mp4-muxer.js'), 'mp4-muxer'))}\n</script>`,
+  `<script type="text/plain" id="enhance-core-src">\n${safe(lower(read('js/enhance-core.js'), 'enhance-core'))}\n</script>`,
   `<script>
-(() => {
+${safe(lower(`(() => {
   'use strict';
   const core = document.getElementById('enhance-core-src').textContent;
   window.__ENHANCE_CORE_URL = URL.createObjectURL(new Blob([core], { type: 'text/javascript' }));
   const __m = {};
-${safe(MODULES.map(bundleModule).join('\n'))}
-})();
+${MODULES.map(bundleModule).join('\n')}
+})();`, 'app'))}
 </script>`,
 ].join('\n  ');
 

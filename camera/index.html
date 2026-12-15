@@ -14,6 +14,26 @@
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icons/icon-192.png">
   <link rel="stylesheet" href="css/style.css">
+  <script>
+    // Written in old JavaScript on purpose: if the app cannot start on a device (for example an
+    // outdated built-in browser engine), say so on screen instead of staying silent.
+    (function () {
+      var shown = false;
+      function report(msg) {
+        if (shown || window.__cameraBooted) return;
+        shown = true;
+        var el = document.getElementById('permError');
+        var m = navigator.userAgent.match(/Chrome\/(\d+)/);
+        var text = 'برنامه روی این دستگاه کامل اجرا نشد' + (m ? ' (نسخه موتور مرورگر: ' + m[1] + ')' : '') +
+          '. «Android System WebView» و «Google Chrome» را از Google Play به‌روز کن و برنامه را دوباره باز کن.' + (msg ? '\n' + msg : '');
+        if (el) { el.textContent = text; el.hidden = false; el.style.whiteSpace = 'pre-line'; }
+      }
+      window.addEventListener('error', function (e) { report(e && e.message); });
+      window.addEventListener('unhandledrejection', function (e) { report(e && e.reason && (e.reason.message || String(e.reason))); });
+      window.addEventListener('load', function () { setTimeout(function () { report(''); }, 3000); });
+      document.addEventListener('click', function (e) { if (e.target && e.target.id === 'permBtn') setTimeout(function () { report(''); }, 300); });
+    })();
+  </script>
 </head>
 <body>
   <!-- صفحه اجازه دسترسی -->

@@ -145,6 +145,43 @@ public class MainActivity extends Activity {
 
         if (savedInstanceState != null) web.restoreState(savedInstanceState);
         else web.loadUrl(START_URL);
+        checkWebViewVersion();
+    }
+
+    // The page runs inside Android System WebView. Where Google Play has not updated it, it can be
+    // too old for the camera page: say so and offer the update.
+    private void checkWebViewVersion() {
+        String version = null;
+        try {
+            Object info = WebView.class.getMethod("getCurrentWebViewPackage").invoke(null); // API 26+
+            if (info != null) version = ((android.content.pm.PackageInfo) info).versionName;
+        } catch (Exception ignored) {
+            // older Android: read it from the user agent below
+        }
+        if (version == null) {
+            String ua = web.getSettings().getUserAgentString();
+            int i = ua.indexOf("Chrome/");
+            if (i >= 0) version = ua.substring(i + 7);
+        }
+        int major = 0;
+        try { major = Integer.parseInt(version.split("\\.")[0].trim()); } catch (Exception ignored) { /* unknown */ }
+        if (major == 0 || major >= 64) return;
+        final String pkg = "com.google.android.webview";
+        new android.app.AlertDialog.Builder(this)
+                .setTitle("به‌روزرسانی لازم است")
+                .setMessage("موتور مرورگر داخلی این گوشی (Android System WebView نسخه " + major + ") برای Camera خیلی قدیمی است. آن را از Google Play به‌روز کن و برنامه را دوباره باز کن.")
+                .setPositiveButton("به‌روزرسانی", new android.content.DialogInterface.OnClickListener() {
+                    @Override
+                    public void onClick(android.content.DialogInterface d, int w) {
+                        try {
+                            startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=" + pkg)));
+                        } catch (Exception e) {
+                            startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://play.google.com/store/apps/details?id=" + pkg)));
+                        }
+                    }
+                })
+                .setNegativeButton("بعداً", null)
+                .show();
     }
 
     // ------------------------------------------------------------------ ultra-wide frames

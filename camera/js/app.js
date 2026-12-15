@@ -249,7 +249,10 @@ function openCamera() {
     setZoom(state.zoom);
     startLoop();
   })();
-  return state.opening.finally(() => { state.opening = null; });
+  const opening = state.opening;
+  const done = () => { state.opening = null; };
+  opening.then(done, done);
+  return opening;
 }
 
 // Some phones (and Android WebView) start at a low resolution even when asked for 4K:
@@ -2146,9 +2149,10 @@ function registerServiceWorker() {
 }
 
 async function boot() {
+  window.__cameraBooted = true;
+  bindUI(); // first, so the buttons always respond
   renderer = new Renderer(canvas);
   canvas = renderer.canvas;
-  bindUI();
   bindBeauty();
   updateBeautyUI();
   updateModeUI();
@@ -2169,7 +2173,13 @@ async function boot() {
   requestCamera();
 }
 
-boot();
+boot().catch((err) => {
+  // Show what went wrong instead of a silent screen.
+  console.error(err);
+  const el = $('permError');
+  el.textContent = `شروع برنامه ناموفق بود: ${(err && err.message) || err}`;
+  el.hidden = false;
+});
 
 // Exposed for automated testing only.
 window.__camera = { state, setZoom, setMode, onShutter, stopRecording, loop };
