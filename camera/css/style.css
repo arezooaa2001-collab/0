@@ -327,7 +327,3 @@ svg { width: 24px; height: 24px; fill: currentColor; }
   opacity: 0; pointer-events: none; transition: all .25s; z-index: 80;
 }
 .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
-
-/* Native ultra-wide lens (Android app): its picture shows through the page. */
-html:has(body.native-uw), body.native-uw, body.native-uw .cam-screen, body.native-uw .stage { background: transparent !important; }
-body.native-uw #view, body.native-uw #minimap { visibility: hidden; }

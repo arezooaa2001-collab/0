@@ -16,8 +16,6 @@ import android.provider.MediaStore;
 import android.provider.Settings;
 import android.util.Base64;
 import android.view.View;
-import android.view.TextureView;
-import android.widget.FrameLayout;
 import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
 import android.webkit.PermissionRequest;
@@ -56,7 +54,8 @@ public class MainActivity extends Activity {
     private static final int REQ_FILE = 3;
 
     private WebView web;
-    private UltraWideCamera ultra;
+    private UltraWideStream ultra;
+    private Motion motion;
 
     private static String jsString(String s) {
         return "\"" + (s == null ? "" : s.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", " ")) + "\"";
@@ -70,17 +69,11 @@ public class MainActivity extends Activity {
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         getWindow().getDecorView().setBackgroundColor(Color.BLACK);
 
-        // The page is transparent where the native ultra-wide picture shows through behind it.
-        FrameLayout root = new FrameLayout(this);
-        root.setBackgroundColor(Color.BLACK);
-        TextureView ultraView = new TextureView(this);
-        ultraView.setVisibility(View.INVISIBLE);
-        root.addView(ultraView, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
         web = new WebView(this);
-        web.setBackgroundColor(Color.TRANSPARENT);
-        root.addView(web, new FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
-        setContentView(root);
-        ultra = new UltraWideCamera(this, ultraView, new UltraWideCamera.Events() {
+        web.setBackgroundColor(Color.BLACK);
+        setContentView(web);
+        motion = new Motion(this);
+        ultra = new UltraWideStream(this, new UltraWideStream.Events() {
             @Override
             public void onEvent(String type, String message) {
                 String js = "window.__ultraEvent && window.__ultraEvent(" + jsString(type) + "," + jsString(message) + ")";
@@ -104,7 +97,10 @@ public class MainActivity extends Activity {
             @Override
             public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
                 Uri url = request.getUrl();
-                if (HOST.equals(url.getHost())) return serveAsset(url.getPath());
+                if (HOST.equals(url.getHost())) {
+                    if (url.getPath() != null && url.getPath().startsWith("/uw/")) return serveUltraWide(url);
+                    return serveAsset(url.getPath());
+                }
                 return null;
             }
 
@@ -151,13 +147,36 @@ public class MainActivity extends Activity {
         else web.loadUrl(START_URL);
     }
 
+    // ------------------------------------------------------------------ ultra-wide frames
+    // /uw/frame?after=N waits briefly for a newer frame; /uw/still takes a full-resolution still.
+    // Called on WebView's background threads, so waiting here never blocks the page.
+    private WebResourceResponse serveUltraWide(Uri url) {
+        Map<String, String> headers = new HashMap<String, String>();
+        headers.put("Cache-Control", "no-store");
+        if ("/uw/frame".equals(url.getPath())) {
+            long after = 0;
+            try { after = Long.parseLong(url.getQueryParameter("after")); } catch (Exception ignored) { /* 0 */ }
+            Object[] f = ultra.waitFrame(after, 400);
+            if (f == null) return new WebResourceResponse("text/plain", "UTF-8", 204, "No Content", headers, new java.io.ByteArrayInputStream(new byte[0]));
+            headers.put("X-Seq", String.valueOf(f[0]));
+            headers.put("X-Orientation", String.valueOf(ultra.sensorOrientation()));
+            return new WebResourceResponse("image/jpeg", null, 200, "OK", headers, new java.io.ByteArrayInputStream((byte[]) f[1]));
+        }
+        if ("/uw/still".equals(url.getPath())) {
+            byte[] jpeg = ultra.takeStill(3000);
+            if (jpeg == null) return new WebResourceResponse("text/plain", "UTF-8", 204, "No Content", headers, new java.io.ByteArrayInputStream(new byte[0]));
+            return new WebResourceResponse("image/jpeg", null, 200, "OK", headers, new java.io.ByteArrayInputStream(jpeg));
+        }
+        return notFound();
+    }
+
     // ------------------------------------------------------------------ assets
     private WebResourceResponse serveAsset(String path) {
         if (path == null || path.equals("/") || path.isEmpty()) path = "/Camera.html";
         if (path.contains("..")) return notFound();
         if (path.startsWith("/inbox/")) {
             // Ultra-wide photos/videos waiting to be moved into the in-app gallery.
-            File f = new File(UltraWideCamera.inboxDir(this), Uri.decode(path.substring(7)));
+            File f = new File(UltraWideStream.inboxDir(this), Uri.decode(path.substring(7)));
             if (!f.isFile() || f.getName().endsWith(".part")) return notFound();
             try {
                 return new WebResourceResponse(f.getName().endsWith(".mp4") ? "video/mp4" : "image/jpeg", null, new FileInputStream(f));
@@ -330,7 +349,7 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public String listInbox() {
             StringBuilder sb = new StringBuilder("[");
-            File[] files = UltraWideCamera.inboxDir(MainActivity.this).listFiles();
+            File[] files = UltraWideStream.inboxDir(MainActivity.this).listFiles();
             if (files != null) {
                 for (File f : files) {
                     if (!f.isFile() || f.getName().endsWith(".part")) continue;
@@ -344,7 +363,7 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public boolean deleteInbox(String name) {
             if (name == null || name.contains("/") || name.contains("..")) return false;
-            return new File(UltraWideCamera.inboxDir(MainActivity.this), name).delete();
+            return new File(UltraWideStream.inboxDir(MainActivity.this), name).delete();
         }
 
         // Real ultra-wide lens the WebView cannot open itself (see UltraWide), or "" if none.
@@ -355,15 +374,15 @@ public class MainActivity extends Activity {
             return "{\"min\":" + info.minZoom + ",\"ratio\":" + info.zoomRatio + "}";
         }
 
-        // The real ultra-wide lens behind the page (see UltraWideCamera). All calls hop to the UI thread.
+        // The real ultra-wide lens, streamed into the page (see UltraWideStream).
         @JavascriptInterface
-        public void ultraStart(final float zoom) {
-            runOnUiThread(new Runnable() { @Override public void run() { ultra.start(zoom); } });
+        public void ultraStart(final boolean night) {
+            runOnUiThread(new Runnable() { @Override public void run() { ultra.start(night); } });
         }
 
         @JavascriptInterface
-        public void ultraZoom(final float zoom) {
-            runOnUiThread(new Runnable() { @Override public void run() { ultra.setZoom(zoom); } });
+        public void ultraNight(final boolean night) {
+            runOnUiThread(new Runnable() { @Override public void run() { ultra.setNight(night); } });
         }
 
         @JavascriptInterface
@@ -371,19 +390,22 @@ public class MainActivity extends Activity {
             runOnUiThread(new Runnable() { @Override public void run() { ultra.stop(); } });
         }
 
+        // Gyroscope angles `lagMs` ago and gravity, for the stabilizer ("" without a gyroscope).
         @JavascriptInterface
-        public void ultraPhoto() {
-            runOnUiThread(new Runnable() { @Override public void run() { ultra.takePhoto(); } });
+        public String motion(int lagMs) {
+            return motion.sample(lagMs);
         }
 
         @JavascriptInterface
-        public void ultraVideoStart() {
-            runOnUiThread(new Runnable() { @Override public void run() { ultra.startVideo(); } });
+        public boolean motionStart() {
+            if (!motion.available()) return false;
+            motion.start();
+            return true;
         }
 
         @JavascriptInterface
-        public void ultraVideoStop() {
-            runOnUiThread(new Runnable() { @Override public void run() { ultra.stopVideo(); } });
+        public void motionStop() {
+            motion.stop();
         }
 
         private void abort(String id) {
@@ -495,6 +517,7 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onPause() {
+        if (motion != null) motion.stop();
         if (ultra != null && ultra.isActive()) {
             ultra.stop();
             web.evaluateJavascript("window.__ultraEvent && window.__ultraEvent('stopped','')", null);

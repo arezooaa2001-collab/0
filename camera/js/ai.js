@@ -99,8 +99,9 @@ const mean = (pts) => {
 };
 
 export class FaceTracker {
-  constructor(video) {
-    this.video = video;
+  constructor(source) {
+    // `source()` returns the current camera frame as { el, w, h }, or null.
+    this.source = source;
     this.face = null; // smoothed geometry in source-frame pixels
     this.running = false;
     this.missed = 0;
@@ -146,10 +147,10 @@ export class FaceTracker {
   }
 
   async detect(fa) {
-    const v = this.video;
-    const vw = v.videoWidth;
-    const vh = v.videoHeight;
-    if (!vw || !vh || v.readyState < 2) return;
+    const src = this.source();
+    if (!src) return;
+    const { el: v, w: vw, h: vh } = src;
+    this.frameEl = v;
     const s = Math.min(1, 360 / Math.max(vw, vh));
     const w = Math.round(vw * s);
     const h = Math.round(vh * s);
@@ -181,7 +182,7 @@ export class FaceTracker {
     const H = Math.max(8, Math.round((W * (y1 - y0)) / (x1 - x0)));
     this.eyeCanvas.width = W;
     this.eyeCanvas.height = H;
-    this.eyeCtx.drawImage(this.video, x0, y0, x1 - x0, y1 - y0, 0, 0, W, H);
+    this.eyeCtx.drawImage(this.frameEl, x0, y0, x1 - x0, y1 - y0, 0, 0, W, H);
     const d = this.eyeCtx.getImageData(0, 0, W, H).data;
     const lum = new Float32Array(W * H);
     const sorted = [];
@@ -269,8 +270,9 @@ function loadSegmentation() {
 }
 
 export class Segmenter {
-  constructor(video) {
-    this.video = video;
+  constructor(source) {
+    // `source()` returns the current camera frame as { el, w, h }, or null.
+    this.source = source;
     this.mask = null;      // latest mask (canvas/bitmap), same framing as the camera frame
     this.version = 0;
     this.running = false;
@@ -304,11 +306,12 @@ export class Segmenter {
   async loop(gen) {
     while (this.running && gen === this.gen) {
       const t0 = performance.now();
-      const v = this.video;
-      if (v.videoWidth && v.readyState >= 2) {
-        const s = 256 / Math.max(v.videoWidth, v.videoHeight);
-        const w = Math.round(v.videoWidth * s);
-        const h = Math.round(v.videoHeight * s);
+      const src = this.source();
+      if (src) {
+        const v = src.el;
+        const s = 256 / Math.max(src.w, src.h);
+        const w = Math.round(src.w * s);
+        const h = Math.round(src.h * s);
         if (this.canvas.width !== w || this.canvas.height !== h) { this.canvas.width = w; this.canvas.height = h; }
         this.ctx.drawImage(v, 0, 0, w, h);
         try { await this.seg.send({ image: this.canvas }); } catch (err) { console.warn('segmentation', err); }
