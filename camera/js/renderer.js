@@ -389,6 +389,28 @@ export class Renderer {
 
   // Returns false when the GPU could not give the full size (browsers silently shrink canvases
   // that exceed the device's limits, e.g. 8K on older phones).
+  // Switch to plain 2D drawing (for engines where WebGL shows only black).
+  fallback2D() {
+    this.gl = null;
+    this.ready = false;
+    this.init2D();
+  }
+
+  // True when the WebGL picture just drawn is black (sampled across the canvas).
+  looksBlack() {
+    if (this.kind !== 'webgl' || !this.gl) return false;
+    const gl = this.gl;
+    const px = new Uint8Array(4);
+    let max = 0;
+    for (const fx of [0.25, 0.5, 0.75]) {
+      for (const fy of [0.25, 0.5, 0.75]) {
+        gl.readPixels(Math.floor(gl.drawingBufferWidth * fx), Math.floor(gl.drawingBufferHeight * fy), 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+        max = Math.max(max, px[0], px[1], px[2]);
+      }
+    }
+    return max < 4;
+  }
+
   setSize(w, h) {
     if (this.canvas.width !== w || this.canvas.height !== h) {
       this.canvas.width = w;

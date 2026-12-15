@@ -937,11 +937,36 @@ function processFrame(now, meta) {
     renderer.useAccum = false;
     state.stillSource = null;
   }
+  if (!glChecked && renderer.kind === 'webgl' && ++glCheckFrames >= 30) checkGlPicture(el, vw, vh);
   if (++loop.frames % 10 === 0) {
     drawMinimap(src.el, src.w, src.h, crop);
     if (state.mode === 'night') updateNightGain();
   }
   checkSpeed(now);
+}
+
+// Some older engines upload camera video to WebGL as a black picture. Compare the drawn picture
+// with the camera's own: if only ours is black, draw with plain 2D canvas instead.
+let glChecked = false;
+let glCheckFrames = 0;
+const probe = document.createElement('canvas');
+probe.width = 8;
+probe.height = 8;
+function checkGlPicture(el, vw, vh) {
+  glChecked = true;
+  if (!renderer.looksBlack()) return;
+  let max = 0;
+  try {
+    const ctx = probe.getContext('2d');
+    ctx.drawImage(el, 0, 0, vw, vh, 0, 0, 8, 8);
+    const d = ctx.getImageData(0, 0, 8, 8).data;
+    for (let i = 0; i < d.length; i += 4) max = Math.max(max, d[i], d[i + 1], d[i + 2]);
+  } catch { return; }
+  if (max < 12) return; // the camera itself sees darkness
+  console.warn('WebGL shows black: switching to 2D drawing');
+  renderer.fallback2D();
+  canvas = renderer.canvas;
+  updateMirror();
 }
 
 function drawMinimap(el, vw, vh, crop) {
@@ -1358,7 +1383,7 @@ async function takePhoto() {
     // Ultra-wide (native lens): the photo comes from a full-resolution still, not a stream frame.
     if (state.nativeUW && (state.mode === 'photo' || state.mode === 'portrait')) state.stillSource = await fetchUltraStill();
     const fusion = state.mode === 'photo' && !state.stillSource && state.digital >= 1.8 && renderer.kind === 'webgl';
-    const shot = state.mode === 'night' ? await takeStackedPhoto(NIGHT_FRAMES, 'night')
+    const shot = state.mode === 'night' && renderer.kind === 'webgl' ? await takeStackedPhoto(NIGHT_FRAMES, 'night')
       : fusion ? await takeStackedPhoto(ZOOM_FUSION_FRAMES, 'zoom') : await new Promise((resolve, reject) => {
       state.photoRequest = { resolve, raw: wantAI };
       setTimeout(() => {
@@ -1902,7 +1927,8 @@ function nightFrame(vw, vh) {
   }
 }
 
-const STAB_LABEL = { off: 'لرزشگیر: خاموش', strong: 'لرزشگیر: قوی', lock: 'قفل افق ۳۶۰°' };
+// Short labels (the top bar is narrow on phones); green = on.
+const STAB_LABEL = { off: 'لرزشگیر', strong: 'لرزشگیر', lock: 'افق ۳۶۰°' };
 function syncStabilizer() {
   const on = state.stabMode !== 'off';
   stabilizer.smoothing = state.stabMode === 'lock' ? 0.8 : 0.6;
