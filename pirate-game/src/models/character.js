@@ -6,7 +6,7 @@
 // driven secondary motion for hats, hair, beards, scarves, coat tails and skirts.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { clamp, lerp, rng, wrapAngle } from '../core/util.js';
+import { clamp, lerp, rng, wrapAngle, smoothstep } from '../core/util.js';
 import { windUniform } from '../core/materials.js';
 
 let _mat = null, _skinMat = null;
@@ -95,6 +95,8 @@ const EXPR = {
 const ANIM_EXPR = { dance: 'happy', cheer: 'happy', laugh: 'happy', wave: 'happy', hit: 'surprised', fall: 'surprised', knocked: 'surprised', sword: 'determined', dig: 'determined', push: 'determined', rope: 'determined', reel: 'determined', cannon: 'determined', climb: 'determined', sleep: 'sleepy' };
 // animations that can turn the head toward the player
 const LOOK_ANIMS = new Set(['idle', 'talk', 'shop', 'sit', 'wave', 'laugh', 'mop', 'steer', 'fish', 'cheer']);
+// standing animations that shuffle the feet when the character turns on the spot
+const STEP_ANIMS = new Set(['idle', 'talk', 'shop', 'wave', 'laugh', 'point', 'scold', 'call', 'admire', 'clap', 'photo', 'carryIdle', 'ready', 'spyglass']);
 // secondary-motion springs: [bone key, stiffness, damping]
 const FLEX = [['hat', 140, 9], ['hairB', 55, 5], ['beard', 120, 8], ['scarf', 40, 3.5], ['coatT', 70, 6], ['skirt', 80, 7]];
 const _wp = new THREE.Vector3();
@@ -111,6 +113,12 @@ export class Character {
     this.shiftT = 3 + Math.random() * 4; this.shift = Math.random() < 0.5 ? -1 : 1; this.shiftK = 0;
     this.lean = 0; this._yaw = null; this._prev = null; this._vel = new THREE.Vector2(); this._acc = new THREE.Vector2(); this._bobV = 0; this._bobP = 0;
     this.flex = new Float32Array(FLEX.length * 4); this.flexBones = [];
+    // motion layers: walk/run gait blend, vertical speed (jump arcs), landing squash, acceleration lean,
+    // turn-in-place steps, idle fidgets, swim roll; optional inputs set by the owner: lookAt (a world point the
+    // head turns to), ik ({ l, r, w }: ground height under each foot, hero only), deck ({ roll, pitch }: ship tilt)
+    this.gait = 0; this.vy = 0; this.landK = 0; this.landT = 0; this.leanF = 0; this.turnK = 0; this.turnPh = 0; this.squash = 0;
+    this.fid = 0; this.fidK = 0; this.fidU = 0; this.fidD = 2; this.fidT = 2 + Math.random() * 8;
+    this.lookAt = null; this.ik = null; this.deck = null; this.swimP = 0; this.brakeK = 0; this.brakeT = 0; this.puff = 0;
     this.build();
   }
   build() {
@@ -306,43 +314,60 @@ export class Character {
   // ---------- animation ----------
   play(name, reset = false) { if (this.anim !== name || reset) { this.anim = name; this.animT = 0; } }
 
-  resetPose(T) { T.hipsY = 0; T.hipsX = 0; T.hipsZ = 0; T.hipsYaw = 0; T.spineX = 0.02; T.spineY = 0; T.spineZ = 0; T.neckX = 0; T.neckY = 0; T.neckZ = 0; T.shLX = 0.05; T.shLZ = 0.12; T.shRX = 0.05; T.shRZ = 0.12; T.elLX = -0.15; T.elRX = -0.15; T.hipLX = 0; T.hipLZ = 0; T.hipRX = 0; T.hipRZ = 0; T.kneeLX = 0.05; T.kneeRX = 0.05; T.rootX = 0; }
+  resetPose(T) { T.hipsY = 0; T.hipsX = 0; T.hipsZ = 0; T.hipsYaw = 0; T.spineX = 0.02; T.spineY = 0; T.spineZ = 0; T.neckX = 0; T.neckY = 0; T.neckZ = 0; T.shLX = 0.05; T.shLZ = 0.12; T.shRX = 0.05; T.shRZ = 0.12; T.elLX = -0.15; T.elRX = -0.15; T.hipLX = 0; T.hipLZ = 0; T.hipRX = 0; T.hipRZ = 0; T.kneeLX = 0.05; T.kneeRX = 0.05; T.rootX = 0; T.rootY = 0; }
+
+  // landing impact 0..1: a quick squash (knees give, hips dip, arms drop) that springs back
+  land(k) { if (k > this.landK * 0.6 || this.landT > 0.25) { this.landK = clamp(k, 0, 1); this.landT = 0; } }
+  // pulling up from a sprint (0..1): lean back over a braced front leg for a moment
+  brake(k) { this.brakeK = clamp(k, 0, 1); this.brakeT = 0; }
 
   update(dt, moveSpeed = 0) {
     this.t += dt; this.animT += dt; const t = this.t, a = this.animT; const T = this._T; const s = clamp(moveSpeed, 0, 12);
     const anim = this.anim; const face = this._face || (this._face = { smile: 0.4, mouth: 0, brow: 0, blink: 0 }); face.smile = 0.4; face.mouth = 0; face.brow = 0; face.blink = 0;
+    const near = !this.lod;
+    // yaw rate: leaning into turns and the little steps of a turn on the spot
+    const yawNow = this.group.rotation.y; let turn = 0;
+    if (this._yaw !== null && dt > 0) turn = clamp(wrapAngle(yawNow - this._yaw) / dt, -6, 6);
+    this._yaw = yawNow;
+    // out of breath after a sprint: deeper, quicker breathing for a while
+    this.puff = clamp((this.puff || 0) + (anim === 'run' ? dt * 0.12 : -dt * 0.07), 0, 1);
     this.resetPose(T);
     switch (anim) {
       case 'idle': {
         // breathing + slow weight shift from one leg to the other
         this.shiftT -= dt; if (this.shiftT < 0) { this.shiftT = 3.5 + Math.random() * 5; this.shift = -this.shift; }
-        this.shiftK += (this.shift - this.shiftK) * Math.min(1, dt * 1.6); const w = this.shiftK; const br = Math.sin(t * 1.7);
-        T.spineX = 0.03 + br * 0.018; T.shLZ = 0.12 + br * 0.025; T.shRZ = T.shLZ; T.shLX = 0.05 + br * 0.02; T.shRX = T.shLX;
-        T.hipsZ = w * 0.045; T.spineZ = -w * 0.06; T.hipLZ = -w * 0.045; T.hipRZ = w * 0.045; T.kneeLX = 0.05 + Math.max(0, -w) * 0.18; T.kneeRX = 0.05 + Math.max(0, w) * 0.18;
-        T.hipsY = br * 0.006 - Math.abs(w) * 0.012;
-        T.neckY = Math.sin(t * 0.37) * 0.35 * Math.max(0, Math.sin(t * 0.21)); T.neckX = Math.sin(t * 0.5) * 0.05; T.neckZ = w * 0.04;
+        this.shiftK += (this.shift - this.shiftK) * Math.min(1, dt * 1.6); const w = this.shiftK; const pf = this.puff;
+        const br = Math.sin(t * (1.7 + pf * 1.8)) * (1 + pf * 1.6);
+        T.spineX = 0.03 + br * 0.018 + pf * 0.12; T.shLZ = 0.12 + br * 0.025; T.shRZ = T.shLZ; T.shLX = 0.05 + br * 0.02; T.shRX = T.shLX;
+        T.hipsZ = w * 0.045; T.spineZ = -w * 0.06; T.hipLZ = -w * 0.045; T.hipRZ = w * 0.045; T.kneeLX = 0.05 + Math.max(0, -w) * 0.18 + pf * 0.12; T.kneeRX = 0.05 + Math.max(0, w) * 0.18 + pf * 0.12;
+        T.hipsY = br * 0.006 - Math.abs(w) * 0.012 - pf * 0.02; T.hipLX = -pf * 0.06; T.hipRX = -pf * 0.06;
+        T.neckY = Math.sin(t * 0.37) * 0.35 * Math.max(0, Math.sin(t * 0.21)); T.neckX = Math.sin(t * 0.5) * 0.05 - pf * 0.08; T.neckZ = w * 0.04;
+        if (pf > 0.05) face.mouth = pf * (0.25 + 0.2 * Math.max(0, br));
+        if (near && a > 2.5) this.fidget(T, face, dt, t); else if (this.fidK > 0) { this.fidK = 0; this.fidT = 3 + Math.random() * 6; }
         break;
       }
       case 'walk': case 'run': case 'push': {
-        const run = anim === 'run'; const push = anim === 'push';
-        this.phase += dt * (run ? 2.6 + s * 0.9 : 3.2 + s * 1.9) * (push ? 0.6 : 1);
-        const p = this.phase; const amp = run ? 0.95 : push ? 0.45 : 0.62; const sp = Math.sin(p), cp = Math.cos(p);
+        // one locomotion cycle; walk and run parameters blend by `gait` so a change of pace never pops
+        const push = anim === 'push';
+        this.gait += ((anim === 'run' ? 1 : 0) - this.gait) * Math.min(1, dt * 5); const rk = push ? 0 : this.gait;
+        this.phase += dt * lerp(3.2 + s * 1.9, 3.6 + s * 1.05, rk) * (push ? 0.6 : 1);
+        const p = this.phase; const amp = push ? 0.45 : lerp(0.62, 0.98, rk); const sp = Math.sin(p), cp = Math.cos(p);
         T.hipLX = -sp * amp; T.hipRX = sp * amp;
         // knees fold on the forward swing and stay soft at heel strike
-        T.kneeLX = Math.max(0, Math.sin(p + 1.4)) * (run ? 1.7 : 0.95) + 0.1; T.kneeRX = Math.max(0, Math.sin(p + 1.4 + Math.PI)) * (run ? 1.7 : 0.95) + 0.1;
-        // body is lowest when the legs are spread (double support), highest when passing
-        const bob = run ? 0.075 : 0.04; T.hipsY = (Math.cos(2 * p) * 0.5 + 0.5) * bob - (run ? 0.06 : 0.025);
-        T.hipsYaw = sp * (run ? 0.16 : 0.12); T.hipsZ = -cp * (run ? 0.03 : 0.045);
-        T.spineX = run ? 0.3 + s * 0.008 : push ? 0.45 : 0.07 + s * 0.012; T.spineY = -sp * (run ? 0.26 : 0.16); T.spineZ = cp * 0.03;
+        const kf = lerp(0.95, 1.75, rk); T.kneeLX = Math.max(0, Math.sin(p + 1.4)) * kf + 0.1 + rk * 0.08; T.kneeRX = Math.max(0, Math.sin(p + 1.4 + Math.PI)) * kf + 0.1 + rk * 0.08;
+        // walking: highest when the legs pass (vaulting over the stance leg); running: lowest at mid-stance, highest in flight
+        const c2 = Math.cos(2 * p) * 0.5 + 0.5; T.hipsY = lerp(c2 * 0.04 - 0.025, (1 - c2) * 0.085 - 0.07, rk);
+        T.hipsYaw = sp * lerp(0.12, 0.16, rk); T.hipsZ = -cp * lerp(0.045, 0.03, rk);
+        T.spineX = push ? 0.45 : lerp(0.07 + s * 0.012, 0.26 + s * 0.012, rk); T.spineY = -sp * lerp(0.16, 0.26, rk); T.spineZ = cp * 0.03;
         if (push) { T.shLX = -1.45; T.shRX = -1.45; T.elLX = -0.25; T.elRX = -0.25; T.shLZ = 0.15; T.shRZ = 0.15; }
         else {
           T.shLX = sp * amp * 0.95; T.shRX = -sp * amp * 0.95;
           // elbows bend more as the arm swings forward
-          T.elLX = (run ? -1.35 : -0.3) - Math.max(0, -sp) * (run ? 0.25 : 0.4); T.elRX = (run ? -1.35 : -0.3) - Math.max(0, sp) * (run ? 0.25 : 0.4);
-          T.shLZ = 0.1 + (run ? 0.08 : 0); T.shRZ = T.shLZ;
+          T.elLX = lerp(-0.3, -1.4, rk) - Math.max(0, -sp) * lerp(0.4, 0.25, rk); T.elRX = lerp(-0.3, -1.4, rk) - Math.max(0, sp) * lerp(0.4, 0.25, rk);
+          T.shLZ = 0.1 + rk * 0.08; T.shRZ = T.shLZ;
         }
         // head stays steady: counter the torso twist and bounce
-        T.neckY = -T.spineY * 0.75 - T.hipsYaw * 0.5; T.neckX = (run ? -0.25 : -0.05) + Math.cos(2 * p) * 0.02; face.smile = run ? 0.7 : 0.45; face.mouth = run ? 0.25 : 0;
+        T.neckY = -T.spineY * 0.75 - T.hipsYaw * 0.5; T.neckX = lerp(-0.05, -0.22, rk) + Math.cos(2 * p) * 0.02; face.smile = lerp(0.45, 0.7, rk); face.mouth = rk * 0.25 + this.puff * 0.15;
         break;
       }
       case 'climb': {
@@ -351,21 +376,24 @@ export class Character {
         T.hipLX = -0.9 + Math.sin(p) * 0.5; T.hipRX = -0.9 - Math.sin(p) * 0.5; T.kneeLX = 1.3 - Math.sin(p) * 0.4; T.kneeRX = 1.3 + Math.sin(p) * 0.4; T.spineX = -0.1; T.neckX = -0.35;
         face.brow = 0.6; break;
       }
-      case 'jump': {
-        T.hipLX = -0.9; T.hipRX = -0.3; T.kneeLX = 1.4; T.kneeRX = 0.7; T.shLX = -2.6; T.shRX = -2.3; T.shLZ = 0.4; T.shRZ = 0.4; T.elLX = -0.3; T.elRX = -0.3; T.spineX = -0.1; face.mouth = 0.6; face.smile = 0.8; break;
-      }
+      case 'jump': { this.jumpPose(T, face, a, s); break; }
       case 'fall': {
         T.hipLX = -0.4; T.hipRX = 0.1; T.kneeLX = 0.6; T.kneeRX = 0.3; T.shLZ = 1.3 + Math.sin(t * 14) * 0.2; T.shRZ = 1.3 + Math.cos(t * 14) * 0.2; T.shLX = -0.3; T.shRX = -0.3; face.mouth = 0.8; face.brow = 0.8; break;
       }
       case 'swim': {
-        const p = t * 3.6; T.rootX = 1.25;
-        T.shLX = -Math.PI + Math.sin(p) * 2.2; T.shRX = -Math.PI - Math.sin(p) * 2.2; T.shLZ = 0.35; T.shRZ = 0.35; T.elLX = -0.3; T.elRX = -0.3;
-        T.hipLX = Math.sin(p * 2) * 0.4; T.hipRX = -Math.sin(p * 2) * 0.4; T.kneeLX = 0.25; T.kneeRX = 0.25; T.neckX = -0.9; T.spineY = Math.sin(p) * 0.15; face.mouth = 0.2; break;
+        // crawl: the body rolls toward the pulling arm, the head turns with the roll to breathe, a 6-beat flutter kick
+        this.swimP += dt * (3.1 + s * 0.35); const p = this.swimP; const sp = Math.sin(p); T.rootX = 1.22; T.rootY = Math.sin(p - 0.5) * 0.42;
+        T.shLX = -Math.PI + sp * 2.2; T.shRX = -Math.PI - sp * 2.2; T.shLZ = 0.35 + Math.max(0, Math.cos(p)) * 0.3; T.shRZ = 0.35 + Math.max(0, -Math.cos(p)) * 0.3;
+        T.elLX = -0.25 - Math.max(0, Math.cos(p)) * 0.7; T.elRX = -0.25 - Math.max(0, -Math.cos(p)) * 0.7;
+        T.hipLX = Math.sin(p * 3) * 0.3 - 0.05; T.hipRX = -Math.sin(p * 3) * 0.3 - 0.05; T.kneeLX = 0.18 + Math.max(0, Math.sin(p * 3 + 1)) * 0.35; T.kneeRX = 0.18 + Math.max(0, -Math.sin(p * 3 + 1)) * 0.35;
+        T.neckX = -0.85; T.neckY = Math.sin(p - 0.5) * 0.45 * (0.4 + 0.6 * Math.max(0, Math.sin(p * 0.5))); T.spineY = sp * 0.14; face.mouth = 0.2 + Math.max(0, Math.sin(p - 0.5)) * 0.4; break;
       }
       case 'tread': {
-        const p = t * 2.4; T.hipsY = Math.sin(p) * 0.02;
-        T.shLZ = 0.9 + Math.sin(p) * 0.35; T.shRZ = 0.9 + Math.sin(p) * 0.35; T.shLX = -0.4; T.shRX = -0.4; T.elLX = -0.3; T.elRX = -0.3;
-        T.hipLX = -0.4 + Math.sin(p) * 0.35; T.hipRX = -0.4 - Math.sin(p) * 0.35; T.kneeLX = 0.6 + Math.cos(p) * 0.3; T.kneeRX = 0.6 - Math.cos(p) * 0.3; face.smile = 0.6; break;
+        // treading water: hands scull in small circles, legs egg-beat, the head bobs just above the surface
+        const p = t * 2.4; T.hipsY = Math.sin(p * 2) * 0.02; T.rootX = 0.12;
+        T.shLZ = 0.9 + Math.sin(p) * 0.3; T.shRZ = 0.9 + Math.sin(p + 0.6) * 0.3; T.shLX = -0.45 + Math.cos(p) * 0.25; T.shRX = -0.45 + Math.cos(p + 0.6) * 0.25; T.elLX = -0.35 - Math.sin(p) * 0.15; T.elRX = -0.35 - Math.sin(p + 0.6) * 0.15;
+        T.hipLX = -0.45 + Math.sin(p) * 0.35; T.hipRX = -0.45 - Math.sin(p) * 0.35; T.hipLZ = 0.18 + Math.cos(p) * 0.1; T.hipRZ = 0.18 - Math.cos(p) * 0.1; T.kneeLX = 0.7 + Math.cos(p) * 0.35; T.kneeRX = 0.7 - Math.cos(p) * 0.35;
+        T.neckX = -0.1 + Math.sin(p * 2) * 0.04; T.neckY = Math.sin(t * 0.45) * 0.4; face.smile = 0.6; break;
       }
       case 'dive': { T.rootX = 2.3; T.shLX = -3.0; T.shRX = -3.0; T.shLZ = 0.1; T.shRZ = 0.1; T.hipLX = Math.sin(t * 8) * 0.3; T.hipRX = -Math.sin(t * 8) * 0.3; T.kneeLX = 0.2; T.kneeRX = 0.2; T.neckX = -0.6; break; }
       case 'dig': {
@@ -396,7 +424,8 @@ export class Character {
       }
       case 'talk': {
         T.shRX = -0.5 + Math.sin(t * 2.3) * 0.25; T.elRX = -1.0 + Math.sin(t * 3.1) * 0.3; T.shLX = -0.2 + Math.sin(t * 1.7) * 0.15; T.elLX = -0.6; T.shLZ = 0.25; T.shRZ = 0.3 + Math.sin(t * 1.9) * 0.2;
-        T.neckZ = Math.sin(t * 1.3) * 0.08; T.neckX = Math.sin(t * 2.1) * 0.06 + Math.max(0, Math.sin(t * 4.3)) * 0.05; T.spineX = 0.04 + Math.sin(t * 1.5) * 0.02; face.mouth = 0.15 + Math.abs(Math.sin(t * 13)) * 0.5; face.smile = 0.6; face.brow = Math.max(0, Math.sin(t * 1.1)) * 0.6; break;
+        T.neckZ = Math.sin(t * 1.3) * 0.08; T.neckX = Math.sin(t * 2.1) * 0.06 + Math.max(0, Math.sin(t * 4.3)) * 0.05; T.spineX = 0.04 + Math.sin(t * 1.5) * 0.02; face.mouth = 0.15 + Math.abs(Math.sin(t * 13)) * 0.5; face.smile = 0.6; face.brow = Math.max(0, Math.sin(t * 1.1)) * 0.6;
+        if (near) this.gesture(T, face, dt); break;
       }
       case 'laugh': { T.spineX = -0.15 + Math.sin(t * 18) * 0.04; T.neckX = -0.45; T.shLZ = 0.5; T.shRZ = 0.5; T.elLX = -1.6; T.elRX = -1.6; T.shLX = -0.6; T.shRX = -0.6; T.hipsY = Math.abs(Math.sin(t * 9)) * 0.015; face.mouth = 0.6 + Math.sin(t * 18) * 0.3; face.smile = 1; face.brow = -0.4; break; }
       case 'sword': {
@@ -421,38 +450,151 @@ export class Character {
       case 'sleep': { T.hipsY = -this.dims.legLen * 0.5; T.hipLX = -1.5; T.hipRX = -1.5; T.kneeLX = 1.5; T.kneeRX = 1.5; T.neckX = 0.5; T.spineX = 0.3 + Math.sin(t * 1.2) * 0.02; face.blink = 1; break; }
       default: { const f = POSES[anim]; if (f) { const r = f(T, t, a, face, this, dt, s); if (r && r !== face) Object.assign(face, r); } }
     }
-    // turn toward the player standing nearby (named NPCs, townsfolk, crew); eyes lead the head
-    const near = !this.lod; let look = 0;
-    if (near && Character.focus && Character.focusOwner !== this && LOOK_ANIMS.has(anim)) {
-      const m = this.group.matrixWorld.elements; const f = Character.focus;
-      const dx = f.x - m[12], dz = f.z - m[14]; const d2 = dx * dx + dz * dz;
-      if (d2 < 49 && d2 > 0.04) {
-        const yaw = Math.atan2(m[8], m[10]); const rel = wrapAngle(Math.atan2(dx, dz) - yaw);
-        if (Math.abs(rel) < 2.0) { look = clamp((7 - Math.sqrt(d2)) / 1.5, 0, 1); this.lookYaw = clamp(rel, -1.05, 1.05); this.lookPitch = clamp(-Math.atan2((f.y ?? m[13]) + 1.5 - (m[13] + this.dims.legLen + this.dims.torsoLen + 0.3), Math.sqrt(d2)) * 0.6, -0.35, 0.3); }
+    if (anim !== 'walk' && anim !== 'run') this.gait *= Math.max(0, 1 - dt * 4);
+    // a turn on the spot: little alternating steps, the upper body and head lead into the turn
+    const tw = STEP_ANIMS.has(anim) && s < 0.4 ? clamp((Math.abs(turn) - 0.6) * 0.9, 0, 1) : 0;
+    this.turnK += (tw - this.turnK) * Math.min(1, dt * 8);
+    if (this.turnK > 0.01) {
+      const k = this.turnK; this.turnPh += dt * 10; const sl = Math.max(0, Math.sin(this.turnPh)), sr = Math.max(0, -Math.sin(this.turnPh)); const tc = clamp(turn, -3, 3);
+      T.hipLX -= sl * 0.32 * k; T.kneeLX += sl * 0.65 * k; T.hipRX -= sr * 0.32 * k; T.kneeRX += sr * 0.65 * k; T.hipsY -= 0.012 * k;
+      T.hipsYaw -= tc * 0.05 * k; T.spineY += tc * 0.06 * k; T.neckY += tc * 0.08 * k;
+    }
+    // head turns: townsfolk toward the hero standing nearby; the hero toward its own lookAt point (people,
+    // things to use, where the camera looks); eyes lead the head
+    let look = 0; if (!near) this.lookAt = null;
+    if (near) {
+      let f = null; const own = this.lookAt; this.lookAt = null; // consumed: the owner sets it again before every update
+      if (own) f = own; else if (Character.focus && Character.focusOwner !== this && LOOK_ANIMS.has(anim)) f = Character.focus;
+      if (f) {
+        const m = this.group.matrixWorld.elements; const r = own ? 12 : 7;
+        const dx = f.x - m[12], dz = f.z - m[14]; const d2 = dx * dx + dz * dz;
+        if (d2 < r * r && d2 > 0.04) {
+          const yaw = Math.atan2(m[8], m[10]); const rel = wrapAngle(Math.atan2(dx, dz) - yaw); const d = Math.sqrt(d2);
+          const lim = own ? (s > 0.5 ? 0.75 : 1.1) : 1.05;
+          if (Math.abs(rel) < (own ? 1.75 : 2.0)) {
+            look = own ? clamp((r - d) / 3, 0, 1) * (s > 4 ? 0.35 : s > 0.5 ? 0.7 : 1) * (this.lookAtW ?? 1) : clamp((7 - d) / 1.5, 0, 1);
+            // people not turned toward the hero only glance at a passer-by now and then (no constant staring)
+            if (!own && Math.abs(rel) > 0.6 && d > 2.5) look *= smoothstep(0.05, 0.5, Math.sin(t * 0.33 + (this._gph ?? (this._gph = Math.random() * 6.28))));
+            this.lookYaw = clamp(rel, -lim, lim);
+            const eyeY = m[13] + (this.dims.legLen + this.dims.torsoLen + 0.3) * (this.look.size || 1);
+            this.lookPitch = clamp(-Math.atan2((f.y ?? m[13]) + (own ? 0 : 1.5) - eyeY, d) * 0.6, -0.35, 0.3);
+          }
+        }
       }
     }
     this.lookW += (look - this.lookW) * Math.min(1, dt * 3);
-    if (this.lookW > 0.001) { const w = this.lookW; T.neckY = lerp(T.neckY, this.lookYaw - T.spineY, w); T.neckX = lerp(T.neckX, this.lookPitch, w * 0.8); }
+    if (this.lookW > 0.001) { const w = this.lookW; T.neckY = lerp(T.neckY, this.lookYaw - T.spineY, w); T.neckX = lerp(T.neckX, this.lookPitch, w * 0.8); if (this === Character.focusOwner) T.spineY += (this.lookYaw - T.spineY) * w * 0.2; }
     // blend toward target
     const k = 1 - Math.exp(-dt * (anim === 'sword' ? 30 : 13));
     for (const key in T) this.pose[key] = this.pose[key] === undefined ? T[key] : this.pose[key] + (T[key] - this.pose[key]) * k;
     const P = this.pose;
-    // lean into turns while moving (pivots at the feet)
-    const yawNow = this.group.rotation.y; let turn = 0;
-    if (this._yaw !== null && dt > 0) turn = clamp(wrapAngle(yawNow - this._yaw) / dt, -6, 6);
-    this._yaw = yawNow;
-    const leanT = (anim === 'walk' || anim === 'run') ? clamp(-turn * s * 0.022, -0.22, 0.22) : 0;
+    // lean into turns while moving, and with the acceleration (forward when setting off, back when braking); pivots at the feet
+    const leanT = (anim === 'walk' || anim === 'run') ? clamp(-turn * s * 0.024, -0.24, 0.24) : 0;
     this.lean += (leanT - this.lean) * Math.min(1, dt * 6);
-    this.hips.position.y = this.dims.legLen + P.hipsY; this.hips.rotation.set(P.hipsX, P.hipsYaw, P.hipsZ);
-    this.scaleGroup.rotation.set(P.rootX, 0, this.lean);
-    this.spine.rotation.set(P.spineX, P.spineY, P.spineZ); this.neck.rotation.set(P.neckX, P.neckY, P.neckZ);
-    this.shL.rotation.set(P.shLX, 0, P.shLZ); this.shR.rotation.set(P.shRX, 0, -P.shRZ);
+    let leanFT = 0;
+    if (near && this._prev && (anim === 'walk' || anim === 'run' || anim === 'idle')) { const m = this.group.matrixWorld.elements; const yaw = Math.atan2(m[8], m[10]); leanFT = clamp((this._acc.x * Math.sin(yaw) + this._acc.y * Math.cos(yaw)) * 0.012, -0.2, 0.15); }
+    this.leanF += (leanFT - this.leanF) * Math.min(1, dt * 7);
+    // landing squash (springs back) and take-off / fall stretch
+    let sq = 0, st = 0;
+    if (this.landK > 0) { this.landT += dt; const u = this.landT; sq = this.landK * (u < 0.05 ? u / 0.05 : Math.exp(-(u - 0.05) * 7)); if (u > 0.9) this.landK = 0; }
+    if (anim === 'jump') st = a < 0.2 ? (1 - a / 0.2) * 0.07 : clamp(-this.vy * 0.004, 0, 0.035);
+    const L = this.dims.legLen;
+    let hipL = P.hipLX - sq * 0.55, kneeL = P.kneeLX + sq * 1.0, hipR = P.hipRX - sq * 0.55, kneeR = P.kneeRX + sq * 1.0, hipsY = P.hipsY - sq * L * 0.13;
+    let hipsZ = P.hipsZ, spineX = P.spineX + sq * 0.32, spineZ = P.spineZ, hipLZ = P.hipLZ, hipRZ = P.hipRZ, rootX = P.rootX + this.leanF, shX = -sq * 0.3, shZ = sq * 0.3;
+    if (this.brakeK > 0) {
+      this.brakeT = (this.brakeT || 0) + dt; const u = this.brakeT; const bk = this.brakeK * (u < 0.07 ? u / 0.07 : Math.max(0, 1 - (u - 0.07) / 0.38)); if (u > 0.5) this.brakeK = 0;
+      rootX -= bk * 0.2; spineX -= bk * 0.12; hipsY -= bk * L * 0.07; shX -= bk * 0.7; shZ += bk * 0.25;
+      hipL = lerp(hipL, -0.6, bk); kneeL = lerp(kneeL, 0.12, bk); hipR = lerp(hipR, 0.3, bk); kneeR = lerp(kneeR, 0.75, bk);
+    }
+    // feet on uneven ground (hero): drop the hips to the lower foot, fold the other leg (2-bone IK)
+    const ik = this.ik;
+    if (ik && ik.on && ik.w > 0.01) {
+      ik.on = false; // consumed: refreshed by the owner every frame
+      const inv = 1 / (this.look.size || 1); const ol = clamp(ik.l * inv, -L * 0.4, L * 0.4), or = clamp(ik.r * inv, -L * 0.4, L * 0.4);
+      const drop = Math.min(0, ol, or); hipsY += drop * ik.w;
+      const A = L * 0.5, B = L * 0.5;
+      for (let i = 0; i < 2; i++) {
+        const need = ((i ? or : ol) - drop) * ik.w; if (need < 0.003) continue;
+        const k0 = i ? kneeR : kneeL; const D0 = Math.sqrt(A * A + B * B + 2 * A * B * Math.cos(k0)); const D = Math.max(D0 - need, (A + B) * 0.35);
+        const k1 = Math.acos(clamp((D * D - A * A - B * B) / (2 * A * B), -1, 1));
+        const dh = Math.asin(clamp(B * Math.sin(k1) / D, -1, 1)) - Math.asin(clamp(B * Math.sin(k0) / D0, -1, 1));
+        if (i) { kneeR = k1; hipR -= dh; } else { kneeL = k1; hipL -= dh; }
+      }
+    }
+    // standing on a rolling deck: the pelvis and spine counter the tilt (lagging a little), the uphill knee gives
+    const dk = this.deck; this.deck = null; // consumed: the ship / crew hand it over every frame
+    if (dk) {
+      const ry = this.group.rotation.y, cy = Math.cos(ry), sy = Math.sin(ry);
+      const pc = dk.pitch * cy - dk.roll * sy, rc = dk.pitch * sy + dk.roll * cy;
+      const kk = Math.min(1, dt * 4); this._dp = (this._dp || 0) + (pc - (this._dp || 0)) * kk; this._dr = (this._dr || 0) + (rc - (this._dr || 0)) * kk;
+      const dr = this._dr, dp = this._dp;
+      hipsZ -= dr * 0.55; hipLZ += dr * 0.55; hipRZ -= dr * 0.55; spineZ -= dr * 0.3; spineX -= dp * 0.7;
+      kneeL += Math.max(0, dr) * 0.6; kneeR += Math.max(0, -dr) * 0.6; hipL -= Math.max(0, dr) * 0.3; hipR -= Math.max(0, -dr) * 0.3; hipsY -= Math.abs(dr) * L * 0.08;
+    }
+    this.hips.position.y = L + hipsY; this.hips.rotation.set(P.hipsX, P.hipsYaw, hipsZ);
+    this.scaleGroup.rotation.set(rootX, P.rootY, this.lean);
+    if (sq > 0.002 || st > 0.002 || this.squash) {
+      const sc = this.look.size || 1; const y = 1 - sq * 0.08 + st, xz = 1 + sq * 0.05 - st * 0.5;
+      this.squash = sq > 0.002 || st > 0.002 ? 1 : 0; if (this.squash) this.scaleGroup.scale.set(sc * xz, sc * y, sc * xz); else this.scaleGroup.scale.setScalar(sc);
+    }
+    this.spine.rotation.set(spineX, P.spineY, spineZ); this.neck.rotation.set(P.neckX - sq * 0.22, P.neckY, P.neckZ);
+    this.shL.rotation.set(P.shLX + shX, 0, P.shLZ + shZ); this.shR.rotation.set(P.shRX + shX, 0, -P.shRZ - shZ);
     this.elL.rotation.x = P.elLX; this.elR.rotation.x = P.elRX;
-    this.hipL.rotation.set(P.hipLX, 0, P.hipLZ); this.hipR.rotation.set(P.hipRX, 0, -P.hipRZ);
-    this.kneeL.rotation.x = P.kneeLX; this.kneeR.rotation.x = P.kneeRX;
+    this.hipL.rotation.set(hipL, 0, hipLZ); this.hipR.rotation.set(hipR, 0, -hipRZ);
+    this.kneeL.rotation.x = kneeL; this.kneeR.rotation.x = kneeR;
     if (!near) return;
     this.updateFace(dt, face, anim, t);
     this.updateFlex(dt, s, anim);
+  }
+
+  // airborne: push-off stretch, then the lead knee tucks and the arms reach up while rising; at the top the legs
+  // reach down and the arms open out for balance (vy is set by the owner; 0 = a generic hop)
+  jumpPose(T, face, a, s) {
+    const f = smoothstep(2, -3.5, this.vy); const run = clamp((s - 2.5) / 4, 0, 1);
+    T.hipLX = lerp(-1.05, -0.4, f) - run * 0.45; T.kneeLX = lerp(1.45, 0.5, f) - run * 0.25;
+    T.hipRX = lerp(0.12, -0.2, f) + run * 0.45; T.kneeRX = lerp(0.6, 0.3, f) + run * 0.5;
+    T.shLX = lerp(-2.3, -0.75, f) + run * 0.6; T.shRX = lerp(-1.7, -0.55, f) - run * 0.4; T.shLZ = lerp(0.35, 1.05, f); T.shRZ = lerp(0.5, 1.15, f);
+    T.elLX = -0.35; T.elRX = -0.5; T.spineX = lerp(-0.1, 0.14, f) + run * 0.12; T.neckX = lerp(-0.18, 0.08, f); T.hipsY = lerp(0.02, -0.01, f);
+    if (a < 0.16) { const k = (1 - a / 0.16) * 0.75; T.hipLX = lerp(T.hipLX, 0.15, k); T.kneeLX = lerp(T.kneeLX, 0.08, k); T.hipRX = lerp(T.hipRX, 0.25, k); T.kneeRX = lerp(T.kneeRX, 0.1, k); T.spineX = lerp(T.spineX, -0.05, k); }
+    face.mouth = lerp(0.6, 0.4, f); face.smile = 0.8; face.brow = 0.15 + f * 0.35;
+  }
+
+  // conversation beats on top of the talk pose: open palms, a point, hand on the chest, a shrug, stroking the chin
+  gesture(T, face, dt) {
+    if (this.fidK <= 0 || this.fid < 11) { this.fidT -= dt * 2.5; if (this.fidT > 0 && this.fidK <= 0) return; this.fid = 11 + Math.floor(Math.random() * 5); this.fidU = 0; this.fidD = 1.3 + Math.random() * 1.3; this.fidK = 1e-4; }
+    this.fidU += dt / this.fidD; if (this.fidU >= 1) { this.fidK = 0; this.fidT = 1 + Math.random() * 3; return; }
+    const u = this.fidU; const w = smoothstep(0, 0.25, u) * (1 - smoothstep(0.7, 1, u)); this.fidK = Math.max(1e-4, w);
+    switch (this.fid) {
+      case 11: T.shLX = lerp(T.shLX, -0.75, w); T.shRX = lerp(T.shRX, -0.75, w); T.shLZ = lerp(T.shLZ, 0.6, w); T.shRZ = lerp(T.shRZ, 0.6, w); T.elLX = lerp(T.elLX, -0.55, w); T.elRX = lerp(T.elRX, -0.55, w); T.spineX -= 0.04 * w; face.brow = Math.max(face.brow, 0.6 * w); break;
+      case 12: T.shRX = lerp(T.shRX, -1.45, w); T.shRZ = lerp(T.shRZ, 0.15, w); T.elRX = lerp(T.elRX, -0.12, w); T.spineY -= 0.12 * w; T.neckX += 0.05 * w; break;
+      case 13: T.shRX = lerp(T.shRX, -0.6, w); T.shRZ = lerp(T.shRZ, -0.3, w); T.elRX = lerp(T.elRX, -2.0, w); T.neckZ += 0.12 * w; T.spineX -= 0.05 * w; face.smile = Math.max(face.smile, 0.8 * w); break;
+      case 14: { const k = Math.sin(u * Math.PI); T.shLZ += 0.35 * k; T.shRZ += 0.35 * k; T.shLX = lerp(T.shLX, -0.45, w); T.shRX = lerp(T.shRX, -0.45, w); T.elLX = lerp(T.elLX, -1.4, w); T.elRX = lerp(T.elRX, -1.4, w); T.neckZ += 0.18 * k; T.hipsY += 0.01 * k; face.brow = 0.5 * k; break; }
+      case 15: T.shRX = lerp(T.shRX, -0.95, w); T.shRZ = lerp(T.shRZ, -0.28, w); T.elRX = lerp(T.elRX, -2.35, w); T.shLX = lerp(T.shLX, -0.5, w); T.elLX = lerp(T.elLX, -1.5, w); T.neckX -= 0.1 * w; face.brow = 0.4 * w; break;
+    }
+  }
+
+  // idle fidgets (near characters, after a few seconds of standing): look around, stretch and yawn, scratch the
+  // head, shade the eyes to look far, cross the arms, glance down at the boots. Added on top of the idle pose.
+  fidget(T, face, dt, t) {
+    if (this.fidK <= 0) { this.fidT -= dt; if (this.fidT > 0) return; this.fid = 1 + Math.floor(Math.random() * 6); this.fidU = 0; this.fidD = this.fid === 5 ? 4 + Math.random() * 3 : 2.4 + Math.random() * 1.4; this.fidK = 1e-4; }
+    this.fidU += dt / this.fidD; if (this.fidU >= 1) { this.fidK = 0; this.fidT = 4 + Math.random() * 9; return; }
+    const u = this.fidU; const w = smoothstep(0, 0.22, u) * (1 - smoothstep(0.78, 1, u)); this.fidK = Math.max(1e-4, w);
+    switch (this.fid) {
+      case 1: { // look around: left, then right
+        const y = Math.sin(u * Math.PI * 2) * 0.95; T.neckY = lerp(T.neckY, y, w); T.spineY += y * 0.22 * w; T.neckX -= 0.06 * w; break; }
+      case 2: { // stretch & yawn
+        const k = w * w; T.shLZ = lerp(T.shLZ, 2.65, k); T.shRZ = lerp(T.shRZ, 2.65, k); T.shLX = lerp(T.shLX, -0.25, k); T.shRX = lerp(T.shRX, -0.25, k); T.elLX = lerp(T.elLX, -0.7, k); T.elRX = lerp(T.elRX, -0.7, k);
+        T.spineX -= 0.2 * k; T.neckX -= 0.3 * k; T.hipsY += 0.012 * k; face.mouth = Math.max(face.mouth, 0.85 * k); face.blink = Math.max(face.blink, k * 0.85); face.brow = 0.5 * k; break; }
+      case 3: { // scratch the head (right hand)
+        T.shRX = lerp(T.shRX, -2.35, w); T.shRZ = lerp(T.shRZ, 0.75, w); T.elRX = lerp(T.elRX, -1.75 + Math.sin(t * 14) * 0.12 * w, w); T.neckZ += 0.16 * w; T.neckX += 0.06 * w; face.brow = 0.5 * w; face.smile = 0.3; break; }
+      case 4: { // shade the eyes and look into the distance
+        T.shRX = lerp(T.shRX, -2.05, w); T.shRZ = lerp(T.shRZ, 0.2, w); T.elRX = lerp(T.elRX, -1.95, w); const y = Math.sin(u * Math.PI * 1.5) * 0.4; T.neckY = lerp(T.neckY, y, w); T.neckX -= 0.12 * w; T.spineY += y * 0.15 * w; face.brow = -0.2; break; }
+      case 5: { // arms crossed, weight on one leg
+        T.shLX = lerp(T.shLX, -0.62, w); T.shRX = lerp(T.shRX, -0.62, w); T.shLZ = lerp(T.shLZ, -0.22, w); T.shRZ = lerp(T.shRZ, -0.12, w); T.elLX = lerp(T.elLX, -2.05, w); T.elRX = lerp(T.elRX, -1.85, w);
+        T.hipsZ += 0.04 * w; T.kneeRX += 0.15 * w; T.spineX -= 0.04 * w; T.neckZ -= 0.08 * w; break; }
+      case 6: { // glance down at the boots, nudge the ground with one foot
+        T.neckX = lerp(T.neckX, 0.55, w); T.spineX += 0.08 * w; const k = Math.max(0, Math.sin(u * Math.PI * 6)) * w; T.hipRX -= 0.25 * k; T.kneeRX += 0.25 * k; face.smile = 0.3; break; }
+    }
   }
 
   updateFace(dt, face, anim, t) {

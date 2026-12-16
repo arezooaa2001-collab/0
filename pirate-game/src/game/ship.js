@@ -16,6 +16,8 @@ export class Ship {
     this.pos = new THREE.Vector3(opts.x || 0, 0, opts.z || 0); this.heading = opts.heading || 0;
     this.speed = 0; this.yawRate = 0; this.sailLevel = opts.sailLevel ?? 0; this.sailTarget = this.sailLevel; this.anchored = false;
     this.roll = 0; this.pitch = 0; this.bob = 0; this.steer = 0;
+    // buoyancy springs (pitch / roll / heave velocities) and the deck tilt handed to whoever stands on it
+    this.pitchV = 0; this.rollV = 0; this.bobV = 0; this.tilt = { roll: 0, pitch: 0 };
     this.upgrades = opts.upgrades || {};
     this.maxHp = Math.round(this.def.hp * (1 + 0.22 * (this.upgrades.hull || 0)) * (opts.hpMul || 1)); this.hp = opts.hp ?? this.maxHp;
     this.reload = { left: 0, right: 0 }; this.reloadTime = opts.reloadTime || 2.6;
@@ -83,11 +85,21 @@ export class Ship {
     const hl = oc.heightAt(this.pos.x + sx * B, this.pos.z + sz * B), hr = oc.heightAt(this.pos.x - sx * B, this.pos.z - sz * B);
     const sizeDamp = clamp(12 / this.model.length, 0.35, 1.2);
     const targetY = (hb + hs + hl + hr) * 0.25 - (this.sinking || 0);
-    this.bob = damp(this.bob, targetY, 3, dt);
-    const tPitch = Math.atan2(hs - hb, L * 2) * sizeDamp * 1.2;
+    // the bow lifts a little with speed and squats at the stern while accelerating
+    const tPitch = Math.atan2(hs - hb, L * 2) * sizeDamp * 1.2 - clamp(this.speed, -3, 12) * 0.004;
     const heel = this.yawRate * Math.abs(this.speed) * 0.03 - (this.windPower || 0) * Math.sign(wrapAngle(windDir - this.heading)) * 0.05 + storm * Math.sin(g.time * 1.3 + this.pos.x) * 0.05;
-    const tRoll = Math.atan2(hl - hr, B * 2) * sizeDamp + heel;
-    this.pitch = damp(this.pitch, tPitch, 2.5, dt); this.roll = damp(this.roll, clamp(tRoll, -0.45, 0.45), 2.2, dt);
+    const tRoll = clamp(Math.atan2(hl - hr, B * 2) * sizeDamp + heel, -0.45, 0.45);
+    // the hull has weight: pitch, roll and heave follow the water on damped springs (slower and heavier for big
+    // ships), so it overshoots a little, rocks back and settles instead of sliding along the wave slope
+    const big = clamp(this.model.length / 14, 0.6, 2.2); const wP = 2.9 / Math.sqrt(big), wR = 2.4 / Math.sqrt(big), wH = 3.2 / Math.sqrt(big);
+    for (let h = dt, n = 0; h > 1e-6 && n < 4; n++) {
+      const st = Math.min(h, 0.034); h -= st;
+      this.pitchV += ((tPitch - this.pitch) * wP * wP - this.pitchV * 2 * 0.55 * wP) * st; this.pitch += this.pitchV * st;
+      this.rollV += ((tRoll - this.roll) * wR * wR - this.rollV * 2 * 0.42 * wR) * st; this.roll += this.rollV * st;
+      this.bobV += ((targetY - this.bob) * wH * wH - this.bobV * 2 * 0.6 * wH) * st; this.bob += this.bobV * st;
+    }
+    if (!Number.isFinite(this.pitch + this.roll + this.bob)) { this.pitch = tPitch; this.roll = tRoll; this.bob = targetY; this.pitchV = this.rollV = this.bobV = 0; }
+    this.roll = clamp(this.roll, -0.5, 0.5); this.tilt.roll = this.roll; this.tilt.pitch = this.pitch;
     this.slow = Math.max(0, this.slow - dt); this.confused = Math.max(0, this.confused - dt);
     for (const s of ['left', 'right']) this.reload[s] = Math.max(0, this.reload[s] - dt);
   }
@@ -101,6 +113,14 @@ export class Ship {
       this.model.update(near ? dt : dt * 4, { sailLevel: this.sailLevel, windSide: clamp(Math.sin(rel) * 1.2, -1, 1), windPower: clamp(this.windPower ?? 0.5, 0.15, 1), steer: this.steer, night, speed: this.speed, anchored: this.anchored, windLocalAngle: rel + Math.PI / 2, storm: this.game.weather?.storm || 0, anchorSpeed: 1.2 + (this.upgrades.anchor || 0) * 0.8 });
     }
     this.model.setDetail(near);
+    if (this.isPlayer) {
+      // whoever stands at the helm balances against the deck's roll (Character.deck)
+      const pl = this.game.player; if (pl && pl.group.parent === this.model.root) pl.char.deck = this.tilt;
+      // the anchor hits the water: a splash where it goes in
+      const m = this.model; const under = !!m.anchorWet;
+      if (under && !this._anchorIn && near && this.game.particles && dt > 0) { m.anchor.updateWorldMatrix(true, false); m.anchor.getWorldPosition(_v); this.game.particles.splash(_v.setY(this.bob + 0.1), 0.55); }
+      this._anchorIn = under;
+    }
     this.wake.update(dt, this.pos, this.heading, this.speed, !this.dead || this.speed > 0.5);
     this.spray(dt);
   }

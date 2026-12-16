@@ -13,6 +13,9 @@ export class CameraController {
     this.shakeAmt = 0; this.shakeOff = new THREE.Vector3(); this.sens = 1; this.invertY = false;
     this.cinematic = null; this.fov = 55;
     this._dist = 20;
+    // soft follow: the look target's height trails the hero a little (steps, jumps); a landing dips the camera on a spring;
+    // at sea the horizon leans a little with the ship
+    this._ty = null; this.kickY = 0; this.kickV = 0; this.roll = 0;
   }
   cycleMode(isShip) {
     const list = isShip ? CAM_MODES : ['close', 'far', 'top'];
@@ -23,6 +26,8 @@ export class CameraController {
     if (dz) this.zoom = clamp(this.zoom * (1 + dz), 0.45, 2.6);
   }
   shake(a) { this.shakeAmt = Math.min(1.6, this.shakeAmt + a); }
+  // a hard landing: the camera dips and springs back (k 0..1)
+  kick(k) { this.kickV = Math.max(-3, this.kickV - clamp(k, 0, 1) * 2.4); }
   snapBehind(heading, pitch = 0.3) { this.yaw = heading; this.pitch = pitch; }
 
   // ctx: { target, heading, isShip, size, moving, under, eye (helm world pos), eyeHeading }
@@ -41,7 +46,9 @@ export class CameraController {
     if ((ctx.moving || mode === 'helm') && this.idle > (mode === 'helm' ? 0.8 : 1.6) && mode !== 'top') this.yaw = dampAngle(this.yaw, ctx.heading, ctx.isShip ? 0.8 : 1.6, dt);
     let pitch = this.pitch;
     if (mode === 'top') pitch = Math.max(pitch, 1.05);
-    this.target.set(ctx.target.x, ctx.target.y + height, ctx.target.z);
+    let ty = ctx.target.y + height;
+    if (!ctx.isShip && !ctx.snap && this._ty !== null && Math.abs(ty - this._ty) < 3) ty = this._ty = damp(this._ty, ty, 7, dt); else this._ty = ty;
+    this.target.set(ctx.target.x, ty, ctx.target.z);
     if (mode === 'helm' && ctx.eye) {
       // first person from the helm
       const p = ctx.eye; this.pos.copy(p);
@@ -75,9 +82,15 @@ export class CameraController {
     this.shakeAmt = Math.max(0, this.shakeAmt - dt * 2.2);
     const s = this.shakeAmt * this.shakeAmt * 0.6; const t = g.time;
     this.shakeOff.set(Math.sin(t * 47) * s, Math.sin(t * 59 + 1) * s, Math.sin(t * 53 + 2) * s);
-    this.camera.position.copy(this.pos).add(this.shakeOff);
-    this.camera.lookAt(this.look.x + this.shakeOff.x * 0.5, this.look.y, this.look.z);
-    const fov = lerp(55, 62, clamp(Math.abs(ctx.speed || 0) / 20, 0, 1));
+    // landing dip: a damped spring
+    if (dt > 0) { const h = Math.min(dt, 0.05); this.kickV += (-this.kickY * 70 - this.kickV * 12) * h; this.kickY += this.kickV * h; if (Math.abs(this.kickY) < 1e-4 && Math.abs(this.kickV) < 1e-3) this.kickY = this.kickV = 0; }
+    this.camera.position.copy(this.pos).add(this.shakeOff); this.camera.position.y += this.kickY;
+    this.camera.lookAt(this.look.x + this.shakeOff.x * 0.5, this.look.y + this.kickY * 1.6, this.look.z);
+    // at sea the horizon leans a little with the ship (more from the helm)
+    const rollT = ctx.isShip && g.ship ? clamp(g.ship.roll, -0.4, 0.4) * (mode === 'helm' ? 0.5 : 0.16) : 0;
+    this.roll += (rollT - this.roll) * Math.min(1, dt * 4); if (Math.abs(this.roll) > 1e-4) this.camera.rotateZ(this.roll);
+    // field of view opens with speed: sailing fast, or sprinting on foot
+    const fov = ctx.isShip ? lerp(55, 62, clamp(Math.abs(ctx.speed || 0) / 20, 0, 1)) : 55 + clamp((Math.abs(ctx.speed || 0) / 0.4 - 3.8) / 3.4, 0, 1) * 4;
     if (Math.abs(this.camera.fov - fov) > 0.05) { this.camera.fov = damp(this.camera.fov, fov, 2, dt); this.camera.updateProjectionMatrix(); }
   }
 

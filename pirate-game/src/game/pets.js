@@ -104,6 +104,12 @@ export class Pets {
     let st = 'perch';
     if (this.talkT > 0) st = 'talk';
     else if (pl.action === 'dance' || (pl.char.anim === 'dance' && this.mode === 'shoulder')) st = 'dance';
+    // on the hero's shoulder: wings flutter out to keep balance on jumps, landings and sprints; leans against the run
+    if (this.mode === 'shoulder') {
+      const c = pl.char; const air = pl.state === 'air' ? 1 : 0; const land = c.landK > 0 && c.landT < 0.35 ? c.landK : 0; const run = c.anim === 'run' ? 0.3 : 0;
+      const bT = Math.max(air, land, run, c.brakeK > 0 ? 0.7 : 0); P.balance = (P.balance || 0) + (bT - (P.balance || 0)) * Math.min(1, dt * (bT > (P.balance || 0) ? 14 : 3));
+      P.leanX = (P.leanX || 0) + ((c.anim === 'run' ? 0.22 : 0) - (c.leanF || 0) * 1.2 - (P.leanX || 0)) * Math.min(1, dt * 6);
+    } else { P.balance = 0; P.leanX = 0; }
     P.setState(st); P.talking = this.talkT > 0; P.update(dt, 0);
     // keep the parrot upright-ish on the shoulder while the hero tilts
     if (this.mode === 'shoulder') { P.group.getWorldQuaternion(_q); }
