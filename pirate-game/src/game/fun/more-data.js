@@ -1,5 +1,5 @@
 // Data for the second pack of «سرگرمی‌ها» (hot-air balloon, horse riding, whale watching, storm waterspouts &
-// whirlpools, pearl diving, beach campfire, sea-shanty rhythm game): items, achievements, tips, guide steps,
+// whirlpools, pearl diving, beach campfire, sea-shanty rhythm game, wakeboarding behind the ship): items, achievements, tips, guide steps,
 // touch buttons and keys. installMoreData() merges them into the shared tables once, at module load.
 import { ITEMS, ACHIEVEMENTS, TIPS } from '../../world/data.js';
 import { KEYMAP } from '../input.js';
@@ -34,6 +34,8 @@ export const MORE_ACHIEVEMENTS = [
   { id: 'chef', name: 'آشپز ساحل', desc: '۵ ماهی کنار آتش کباب کن', icon: '🍢' },
   { id: 'shanty1', name: 'آوازخوان عرشه', desc: 'یک آواز ملوانی را با خدمه تا آخر بخوان', icon: '🎵' },
   { id: 'shantyStar', name: 'ستاره‌ی عرشه', desc: 'در یک آواز ملوانی ۳ ستاره بگیر', icon: '⭐' },
+  { id: 'wake1', name: 'موج‌سوار', desc: 'پشت کشتی اسکی روی آب کن', icon: '🏄' },
+  { id: 'wakePro', name: 'استاد اسکی روی آب', desc: 'در یک دور اسکی روی آب ۶۰۰ امتیاز بگیر', icon: '🤙' },
 ];
 
 export const MORE_TIPS = [
@@ -44,6 +46,7 @@ export const MORE_TIPS = [
   'نکته: کنار جزیره‌ی صدف صدف‌های مروارید 🦪 زیر آب هست. شیرجه بزن و بازشان کن!',
   'نکته: شب‌ها روی ساحل شنی آتش 🔥 روشن کن؛ ماهی کباب کن، قصه بشنو و تا صبح بخواب.',
   'نکته: روی عرشه دکمه‌ی 🎵 را بزن و با خدمه آواز ملوانی بخوان؛ خدمه‌ی شاد کشتی را تندتر می‌برند!',
+  'نکته: وقتی کشتی تند می‌رود دکمه‌ی 🏄 را بزن و پشت کشتی اسکی روی آب کن؛ از روی موج بپر و بچرخ!',
 ];
 
 // steps appended to the guide's «سرگرمی‌ها» tab: [icon, title, text]
@@ -54,6 +57,7 @@ export const MORE_GUIDE = [
   ['🌪️', 'گردباد و گرداب', 'در طوفان گردبادهای دریایی راه می‌افتند؛ از آن‌ها دوری کن. اگر گرداب 🌀 کشتی‌ات را گرفت، بادبان را کامل باز کن و رو به بیرون فرمان بده!'],
   ['🦪', 'صید مروارید', 'کنار جزیره‌ی صدف، جزیره‌ی هلالی و جزیره‌ی لاک‌پشت‌ها صدف‌های مروارید کف دریا هستند. شنا کن، شیرجه 🤿 بزن و کنار صدف ✋ (E) را بزن. صدف‌ها روز بعد دوباره مروارید دارند.'],
   ['🔥', 'آتش ساحلی', 'شب روی ساحل شنی دکمه‌ی 🔥 (کلید N) را بزن. کنار آتش ماهی کباب کن 🍢، قصه‌ی ملوان‌ها را بشنو 📜، آواز بخوان 🎵 یا تا صبح بخواب 😴.'],
+  ['🏄', 'اسکی روی آب', 'وقتی کشتی با بادبان باز تند می‌رود، روی عرشه 🏄 (کلید ۸) را بزن. با جوی‌استیک چپ و راست برو؛ از روی موج پشت کشتی که رد شوی می‌پری (یا 🦘). وسط هوا جوی‌استیک را نگه دار تا بچرخی و صاف فرود بیا. از حلقه‌های طلایی رد شو! ✖️ (E) برمی‌گردی روی عرشه.'],
   ['🎵', 'آواز ملوانی', 'روی عرشه 🎵 (کلید O) را بزن. وقتی دایره‌ها به خط رسیدند، روی ستون خودشان بزن (یا کلیدهای ← ↓ →). هر چه بهتر بخوانی ستاره‌ی بیشتری می‌گیری و خدمه کشتی را تندتر می‌برند!'],
 ];
 
@@ -64,26 +68,29 @@ export const MORE_BTN = {
   camp: { i: '🔥', l: 'آتش', size: 'small' }, shanty: { i: '🎵', l: 'آواز', size: 'small' },
   cook: { i: '🍢', l: 'کباب ماهی' }, sing: { i: '🎵', l: 'آواز' }, story: { i: '📜', l: 'قصه' }, sleep: { i: '😴', l: 'خواب' }, campOff: { i: '🚶', l: 'بلند شو', size: 'big' },
   shantyQuit: { i: '✖️', l: 'بس', size: 'small' },
+  wakeboard: { i: '🏄', l: 'اسکی روی آب', size: 'small' }, bJump: { i: '🦘', l: 'پرش', size: 'big' }, boardOff: { i: '⛵', l: 'برگشت به عرشه' },
 };
 const MORE_MODES = {
-  foot: ['camp'], ship: ['shanty'],
+  foot: ['camp'], ship: ['shanty', 'wakeboard'],
   balloon: ['burner', 'vent', 'bLand', 'cam'], horse: ['hJump', 'gallop', 'hOff', 'cam'],
-  camp: ['campOff', 'cook', 'sing', 'story', 'sleep', 'cam'], shanty: ['shantyQuit'],
+  camp: ['campOff', 'cook', 'sing', 'story', 'sleep', 'cam'], shanty: ['shantyQuit'], board: ['bJump', 'boardOff', 'cam'],
 };
 const MORE_LAYOUT = {
-  foot_camp: { r: 45, b: 31, s: 1 }, ship_shanty: { r: 51, b: 16, s: 1 },
+  foot_camp: { r: 45, b: 31, s: 1 }, ship_shanty: { r: 41, b: 15.5, s: 1 },
   balloon_burner: { r: 3, b: 3, s: 1 }, balloon_vent: { r: 18, b: 3.5, s: 1 }, balloon_bLand: { r: 3.5, b: 18.5, s: 1 }, balloon_cam: { r: 4, b: 31, s: 1 },
   horse_hJump: { r: 3, b: 3, s: 1 }, horse_gallop: { r: 18, b: 3.5, s: 1 }, horse_hOff: { r: 3.5, b: 18.5, s: 1 }, horse_cam: { r: 4, b: 31, s: 1 },
   camp_campOff: { r: 3, b: 3, s: 1 }, camp_cook: { r: 18, b: 3.5, s: 1 }, camp_sing: { r: 3.5, b: 18.5, s: 1 }, camp_story: { r: 16, b: 17, s: 1 }, camp_sleep: { r: 30, b: 4, s: 1 }, camp_cam: { r: 4, b: 31, s: 1 },
   shanty_shantyQuit: { r: 3, b: 31, s: 1 },
+  ship_wakeboard: { r: 50, b: 28, s: 1 }, // (the mast jump's place: that one needs a stopped ship, this one a fast one)
+  board_bJump: { r: 3, b: 3, s: 1 }, board_boardOff: { r: 3.5, b: 18.5, s: 1 }, board_cam: { r: 4, b: 31, s: 1 },
 };
 // visibility predicates of the contextual buttons in the regular modes (filled in by the Fun system)
-export const MORE_WHEN_KEYS = { foot_camp: 1, ship_shanty: 1 };
+export const MORE_WHEN_KEYS = { foot_camp: 1, ship_shanty: 1, ship_wakeboard: 1 };
 const when = {};
 for (const k of Object.keys(MORE_WHEN_KEYS)) { const [m, id] = k.split('_'); when[k] = () => !!FUN_WHEN.fn?.(m, id); }
 
 // desktop keys (only codes no other feature uses)
-const MORE_KEYS = { KeyN: 'camp', KeyO: 'shanty', Digit4: 'cook', Digit5: 'sing', Digit6: 'story', Digit7: 'sleep' };
+const MORE_KEYS = { KeyN: 'camp', KeyO: 'shanty', Digit4: 'cook', Digit5: 'sing', Digit6: 'story', Digit7: 'sleep', Digit8: 'wakeboard' };
 
 let installed = false;
 export function installMoreData() {
@@ -106,6 +113,7 @@ export function moreDefaults() {
     pearl: { opened: {}, found: {}, count: 0 },
     camp: { fires: 0, cooked: 0, sleeps: 0, stories: 0 },
     shanty: { songs: {}, plays: 0, buffUntil: 0 },
+    wake: { rides: 0, best: 0 },
   };
 }
 // the pack's save record (created on first use, repaired on load)

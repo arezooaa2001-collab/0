@@ -124,11 +124,11 @@ export class Balloon {
     if (!aboard) return;
     p.group.rotation.set(0, p.heading, 0);
     if (force) { this.state = 'idle'; return; }
-    // step out beside the basket, on the side facing the camera
+    // step out beside the basket, on the camera's side
     const yaw = g.cameraCtl.yaw; let x = this.pos.x - Math.sin(yaw) * 1.9, z = this.pos.z - Math.cos(yaw) * 1.9;
     if (g.terrain.heightAt(x, z) < g.ocean.heightAt(x, z) - 0.6) { x = this.pos.x + Math.sin(yaw) * 1.9; z = this.pos.z + Math.cos(yaw) * 1.9; }
     const gy = Math.max(g.terrain.heightAt(x, z), g.world.colliders.groundAt(x, z, this.pos.y + 1.5, 0.3));
-    p.setPos(x, gy, z, yaw + Math.PI); this.fun.exitMode('foot'); g.audio.play('land'); g.cameraCtl.snapBehind(yaw, 0.3);
+    p.setPos(x, gy, z, yaw); this.fun.exitMode('foot'); g.audio.play('land'); g.cameraCtl.snapBehind(yaw, 0.3); // looking back at the balloon
     const P = this.pad; const atPad = Math.hypot(this.pos.x - P.x, this.pos.z - P.z) < 14;
     if (atPad) { this.home(); g.toast('🎈 بالن برگشت سر جاش. پرواز خوبی بود!', 'green'); return; }
     this.state = 'parked'; this.it.x = this.pos.x; this.it.z = this.pos.z; this.it.y = this.pos.y; this.it.label = 'دوباره سوار بالن شو';
@@ -155,7 +155,7 @@ export class Balloon {
     }
     // first visit: point the balloon out
     if (g.mode === 'foot' && !g.inInterior && this.state === 'idle' && !this.fun.S.tips.balloon) {
-      this.hintT -= dt; if (this.hintT <= 0) { this.hintT = 0.5; if (Math.hypot(g.player.pos.x - P.x, g.player.pos.z - P.z) < 30) this.fun.tip('balloon', this.fun.touchy() ? 'وای، یه بالن هوای گرم! 🎈 برو تو سبدش و دکمه‌ی ✋ رو بزن تا پرواز کنی!' : 'وای، یه بالن هوای گرم! 🎈 برو تو سبدش و کلید E رو بزن تا پرواز کنی!', 6); }
+      this.hintT -= dt; if (this.hintT <= 0) { this.hintT = 0.5; if (Math.hypot(g.player.pos.x - P.x, g.player.pos.z - P.z) < 95) this.fun.tip('balloon', this.fun.touchy() ? 'اون بالن رنگی رو می‌بینی؟ 🎈 کنار کارگاه کشتی‌سازیه! برو تو سبدش و دکمه‌ی ✋ رو بزن تا پرواز کنی!' : 'اون بالن رنگی رو می‌بینی؟ 🎈 کنار کارگاه کشتی‌سازیه! برو تو سبدش و کلید E رو بزن تا پرواز کنی!', 7); }
     }
     if (this.state === 'board') this.updateBoard(dt);
     else if (this.state === 'fly' && g.mode === this.mode) this.updateFly(dt, blocked);

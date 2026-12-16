@@ -23,13 +23,14 @@ export class Shanty {
     this.active = false; this.from = null; this.t = 0; this.notes = []; this.pool = []; this.free = []; this.wall = 0; this.buffShip = null; this.applied = 0; this.base = 1;
   }
   get D() { return moreOf(this.fun).shanty; }
-  wants(mode, id) { const g = this.g; return id === 'shanty' && mode === 'ship' && !this.active && !g.locks && !g.sys.combat?.inBattle?.() && !g.sys.fishing?.active; }
+  // (shares its place with the ship's ✋ button, which shows only next to something to use)
+  wants(mode, id) { const g = this.g; return id === 'shanty' && mode === 'ship' && !this.active && !g.locks && !g.sys.combat?.inBattle?.() && !g.sys.fishing?.active && !g.shipInteract?.(); }
   build() {
     if (this.root) return; const g = this.g;
     const r = this.root = el('div', 'shanty hidden');
-    r.innerHTML = '<div class="sh-head"><b class="sh-title"></b><span class="sh-score"></span><span class="sh-combo"></span></div><div class="sh-lanes"><div class="sh-line"></div></div><div class="sh-judge"></div><div class="sh-count"></div><div class="sh-prog"><i></i></div>';
+    r.innerHTML = '<div class="sh-head"><b class="sh-title"></b><span class="sh-score"></span><span class="sh-combo"></span></div><div class="sh-lanes"><div class="sh-line"></div><div class="sh-hint"></div></div><div class="sh-judge"></div><div class="sh-count"></div><div class="sh-prog"><i></i></div>';
     this.lanesEl = r.querySelector('.sh-lanes'); this.titleEl = r.querySelector('.sh-title'); this.scoreEl = r.querySelector('.sh-score'); this.comboEl = r.querySelector('.sh-combo');
-    this.judgeEl = r.querySelector('.sh-judge'); this.countEl = r.querySelector('.sh-count'); this.progEl = r.querySelector('.sh-prog i');
+    this.judgeEl = r.querySelector('.sh-judge'); this.countEl = r.querySelector('.sh-count'); this.progEl = r.querySelector('.sh-prog i'); this.hintEl = r.querySelector('.sh-hint');
     this.lanes = [0, 1, 2].map((i) => {
       const L = el('div', 'sh-lane'); L.style.left = (i * 33.333) + '%'; const pad = el('div', 'sh-pad', LANE_ICONS[i]); L.appendChild(pad); this.lanesEl.appendChild(L);
       L.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); this.tap(i); });
@@ -42,6 +43,7 @@ export class Shanty {
   start(from) {
     const g = this.g; if (this.active) return false;
     if (from === 'ship' && (g.mode !== 'ship' || g.sys.combat?.inBattle?.() || g.locks)) { g.toast('الان وقت آواز نیست! 💣', 'red'); g.audio.play('error'); return false; }
+    if (from === 'ship') g.sys.fishing?.cancel?.(); // put the rod away first
     this.build(); const D = this.D;
     // the first song not yet sung with three stars (then round and round)
     const song = SONGS.find((s) => (D.songs[s.id] || 0) < 3) || SONGS[D.plays % SONGS.length];
@@ -53,7 +55,8 @@ export class Shanty {
     this.root.classList.remove('hidden'); this.titleEl.textContent = '🎵 ' + song.name; this.judgeEl.textContent = ''; this.drawHead(); this.progEl.style.width = '0%';
     for (const n of this.pool) n.classList.add('hidden'); this.free = [...this.pool];
     g.audio.play('bell', { vol: 0.6 });
-    this.fun.tip('shanty', this.fun.touchy() ? 'وقتی دایره‌ها به خط طلایی رسیدن، روی ستون خودشون بزن! 🎵 هرچی دقیق‌تر، ستاره‌ی بیشتر.' : 'وقتی دایره‌ها به خط طلایی رسیدن، کلید ← ↓ → ستون خودشون رو بزن! 🎵', 6);
+    // how to play: inside the lanes during the count-in (a parrot tip would cover the pads on small phones)
+    this.hintEl.textContent = this.fun.touchy() ? 'وقتی دایره‌ها به خط طلایی رسیدند، روی ستون خودشان بزن! 🎵' : 'وقتی دایره‌ها به خط طلایی رسیدند، کلید ← ↓ → ستون خودشان را بزن! 🎵'; this.hintEl.classList.remove('hidden');
     return true;
   }
   // close the overlay; `done` = finished the song (rewards), otherwise quit early
@@ -93,7 +96,7 @@ export class Shanty {
   update(dt, blocked) {
     const g = this.g;
     this.buff(); // the happy-crew speed bonus (kept in the save)
-    if (g.mode === 'ship' && !blocked && g.input.pressed.has('shanty') && this.wants('ship', 'shanty')) this.start('ship');
+    if (g.mode === 'ship' && !blocked && g.input.pressed.has('shanty') && !this.active) this.start('ship');
     if (!this.active || g.mode !== this.mode) return;
     if (blocked) { this.wall = performance.now(); return; }
     const I = g.input; this.t += dt; this.wall = performance.now();
@@ -105,7 +108,7 @@ export class Shanty {
     while (this.t >= this.nextBeat * this.beat && this.nextBeat * this.beat < this.end) {
       const b = this.nextBeat; this.nextBeat++;
       if (b < 0) { this.countEl.textContent = fa(-b); this.countEl.classList.remove('go'); void this.countEl.offsetWidth; this.countEl.classList.add('go'); g.audio.play('shantyClap', { vol: 0.7 }); continue; }
-      if (b === 0) this.countEl.textContent = '';
+      if (b === 0) this.countEl.textContent = ''; if (b === 2) this.hintEl.classList.add('hidden');
       g.audio.play(b % 2 ? 'shantyClap' : 'shantyStomp', { vol: b % 2 ? 0.6 : 0.85 });
       if (b % 4 === 0) { const root = this.song.bass[Math.floor(b / 4) % this.song.bass.length]; g.audio.play('shantyBass', { pitch: Math.pow(2, root / 12), vol: 0.8 }); }
     }

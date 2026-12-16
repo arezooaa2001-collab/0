@@ -73,14 +73,15 @@ export class Horses {
         { geo: new THREE.BoxGeometry(0.9, 0.7, 0.08), color: 0xffe2a8, m: mtx(px - fx * 2.4, S.y + 2.05, pz - fz * 2.4, 0, S.yaw + Math.PI / 2, 0) },
         { geo: new THREE.TorusGeometry(0.2, 0.05, 6, 12, Math.PI * 1.4), color: 0x8a8f98, m: mtx(px - fx * 2.4 - rx * 0.05, S.y + 2.02, pz - fz * 2.4 - rz * 0.05, 0, S.yaw + Math.PI / 2, Math.PI * 0.8) },
       ];
-      const st = new THREE.Mesh(colorGeo(parts), this.barMat); st.castShadow = true; st.receiveShadow = true; g.scene.add(st); S.stable = st;
+      S.stable = new THREE.Group(); g.scene.add(S.stable); // stable corner + jumping lane (hidden when far)
+      const st = new THREE.Mesh(colorGeo(parts), this.barMat); st.castShadow = true; st.receiveShadow = true; S.stable.add(st);
       S.post = { x: px + rx * 0.9, z: pz + rz * 0.9, yaw: S.yaw };
       // jumping lane: five striped bars across the lane
       S.bars = [];
       for (let i = 0; i < N_BARS; i++) {
         const d = LANE0 + i * GAP; const bx = S.x + fx * d, bz = S.z + fz * d; const by = g.terrain.heightAt(bx, bz);
-        const stand = new THREE.Mesh(standGeo, this.barMat); stand.position.set(bx, by, bz); stand.rotation.y = S.yaw; stand.castShadow = true; g.scene.add(stand);
-        const bar = new THREE.Mesh(barGeo, this.barMat); bar.castShadow = true; g.scene.add(bar);
+        const stand = new THREE.Mesh(standGeo, this.barMat); stand.position.set(bx, by, bz); stand.rotation.y = S.yaw; stand.castShadow = true; S.stable.add(stand);
+        const bar = new THREE.Mesh(barGeo, this.barMat); bar.castShadow = true; S.stable.add(bar);
         S.bars.push({ i, x: bx, z: bz, y: by, d, stand, bar, down: 0, fall: 0 });
       }
       this.resetBars(S);
@@ -137,13 +138,13 @@ export class Horses {
       if (h.state === 'free' && (Math.hypot(p.pos.x - h.x, p.pos.z - h.z) > 140 || g.mode === 'ship' || g.inInterior) && (Math.hypot(cam.x - h.x, cam.z - h.z) > 120 || g.inInterior)) this.home(S);
       // knocked bars stand up again after a moment
       for (const b of S.bars) if (b.down > 0) { b.down -= dt; b.fall = Math.min(1, b.fall + dt * 4); if (b.down <= 0) b.fall = 0; this.placeBar(S, b); }
-      const near = Math.abs(cam.x - h.x) + Math.abs(cam.z - h.z) < 340; S.horse.group.visible = near || this.ride === S; S.stable.visible = near || Math.abs(cam.x - S.x) + Math.abs(cam.z - S.z) < 340;
+      const near = Math.abs(cam.x - h.x) + Math.abs(cam.z - h.z) < 340; S.horse.group.visible = near || this.ride === S; S.stable.visible = near || Math.abs(cam.x - S.x) + Math.abs(cam.z - S.z) < 420;
       if (this.ride === S) continue;
       if (near) { S.horse.idle(dt, h); this.pose(S, dt); }
     }
     // first visit tip
     if (g.mode === 'foot' && !g.inInterior && !this.fun.S.tips.horse) {
-      this.hintT -= dt; if (this.hintT <= 0) { this.hintT = 0.6; for (const S of this.list) if (Math.hypot(p.pos.x - S.h.x, p.pos.z - S.h.z) < 22) { this.fun.tip('horse', this.fun.touchy() ? `یه اسب مهربون! 🐴 اسمش ${S.def.name}ه. برو کنارش و ✋ رو بزن تا سوارش شی.` : `یه اسب مهربون! 🐴 اسمش ${S.def.name}ه. برو کنارش و E رو بزن تا سوارش شی.`, 6); break; } }
+      this.hintT -= dt; if (this.hintT <= 0) { this.hintT = 0.6; for (const S of this.list) if (Math.hypot(p.pos.x - S.h.x, p.pos.z - S.h.z) < 40) { this.fun.tip('horse', this.fun.touchy() ? `یه اسب مهربون! 🐴 اسمش ${S.def.name}ه. برو کنارش و ✋ رو بزن تا سوارش شی.` : `یه اسب مهربون! 🐴 اسمش ${S.def.name}ه. برو کنارش و E رو بزن تا سوارش شی.`, 6); break; } }
     }
     const S = this.ride; if (!S || g.mode !== this.mode) return;
     if (this.mountT < 0.55) { this.updateMount(dt, S); return; }
