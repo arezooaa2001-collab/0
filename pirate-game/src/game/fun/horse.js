@@ -7,6 +7,8 @@ import { clamp, damp, dampAngle, lerp, wrapAngle } from '../../core/util.js';
 import { colorGeo, mtx, fa, puff } from './util.js';
 import { moreOf } from './more-data.js';
 import { charMaterial } from '../../models/character.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+const _bar = new THREE.Object3D(); // scratch transform for the instanced lane bars
 
 // stables: preferred spot on each island (the planner looks around it for a flat, dry lane)
 const STABLES = [
@@ -74,17 +76,19 @@ export class Horses {
         { geo: new THREE.TorusGeometry(0.2, 0.05, 6, 12, Math.PI * 1.4), color: 0x8a8f98, m: mtx(px - fx * 2.4 - rx * 0.05, S.y + 2.02, pz - fz * 2.4 - rz * 0.05, 0, S.yaw + Math.PI / 2, Math.PI * 0.8) },
       ];
       S.stable = new THREE.Group(); g.scene.add(S.stable); // stable corner + jumping lane (hidden when far)
-      const st = new THREE.Mesh(colorGeo(parts), this.barMat); st.castShadow = true; st.receiveShadow = true; S.stable.add(st);
       S.post = { x: px + rx * 0.9, z: pz + rz * 0.9, yaw: S.yaw };
-      // jumping lane: five striped bars across the lane
-      S.bars = [];
+      // jumping lane: five striped bars across the lane. The stands are baked into the stable mesh and the bars share
+      // one instanced mesh, so a whole stable is 2 draw calls (was 11)
+      S.bars = []; const geos = [colorGeo(parts)];
       for (let i = 0; i < N_BARS; i++) {
         const d = LANE0 + i * GAP; const bx = S.x + fx * d, bz = S.z + fz * d; const by = g.terrain.heightAt(bx, bz);
-        const stand = new THREE.Mesh(standGeo, this.barMat); stand.position.set(bx, by, bz); stand.rotation.y = S.yaw; stand.castShadow = true; S.stable.add(stand);
-        const bar = new THREE.Mesh(barGeo, this.barMat); bar.castShadow = true; S.stable.add(bar);
-        S.bars.push({ i, x: bx, z: bz, y: by, d, stand, bar, down: 0, fall: 0 });
+        geos.push(standGeo.clone().applyMatrix4(mtx(bx, by, bz, 0, S.yaw, 0)));
+        S.bars.push({ i, x: bx, z: bz, y: by, d, down: 0, fall: 0 });
       }
-      this.resetBars(S);
+      const st = new THREE.Mesh(mergeGeometries(geos, false), this.barMat); st.geometry.computeBoundingSphere(); st.castShadow = true; st.receiveShadow = true; S.stable.add(st);
+      for (const x of geos) x.dispose();
+      S.barMesh = new THREE.InstancedMesh(barGeo, this.barMat, N_BARS); S.barMesh.castShadow = true; S.stable.add(S.barMesh);
+      this.resetBars(S); S.barMesh.computeBoundingSphere(); S.barMesh.boundingSphere.radius += 1.5; // room for a falling bar
       // the horse
       S.horse = new HorseModel(S.def.look, mat); g.scene.add(S.horse.group);
       S.h = { x: S.post.x, z: S.post.z, y: S.y, yaw: S.yaw + Math.PI / 2, speed: 0, vy: 0, yOff: 0, air: false, ph: 0, state: 'home', t: Math.random() * 9, graze: 0 };
@@ -93,7 +97,7 @@ export class Horses {
     }
   }
   resetBars(S) { for (const b of S.bars) { b.down = 0; b.fall = 0; this.placeBar(S, b); } S.run = null; }
-  placeBar(S, b) { const fall = b.fall; b.bar.position.set(b.x + Math.sin(S.yaw) * fall * 0.6, b.y + BAR_H * (1 - fall) + 0.07 * fall, b.z + Math.cos(S.yaw) * fall * 0.6); b.bar.rotation.set(0, S.yaw, 0); }
+  placeBar(S, b) { const fall = b.fall; _bar.position.set(b.x + Math.sin(S.yaw) * fall * 0.6, b.y + BAR_H * (1 - fall) + 0.07 * fall, b.z + Math.cos(S.yaw) * fall * 0.6); _bar.rotation.set(0, S.yaw, 0); _bar.updateMatrix(); S.barMesh.setMatrixAt(b.i, _bar.matrix); S.barMesh.instanceMatrix.needsUpdate = true; }
   home(S) { const h = S.h; h.x = S.post.x; h.z = S.post.z; h.y = S.y; h.yaw = S.yaw + Math.PI / 2; h.speed = 0; h.vy = 0; h.yOff = 0; h.air = false; h.state = 'home'; h.along = undefined; S.it.x = h.x; S.it.z = h.z; S.it.y = h.y; this.pose(S, 0); }
   reset() { this.dropRider(); for (const S of this.list) { this.home(S); this.resetBars(S); } }
   load() { this.reset(); }
