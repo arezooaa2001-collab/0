@@ -22,7 +22,8 @@ for (const k of ['standard', 'physical', 'lambert', 'phong']) if (THREE.ShaderLi
   C.envmap_physical_pars_fragment = DECL + C.envmap_physical_pars_fragment;
   C.roughnessmap_pars_fragment = DECL + C.roughnessmap_pars_fragment;
   patch('lights_fragment_maps', 'iblIrradiance += getIBLIrradiance( geometryNormal );', 'iblIrradiance += getIBLIrradiance( geometryNormal ) * uGfx.y;');
-  patch('lights_fragment_maps', 'radiance += iblRadiance;', 'radiance += iblRadiance * uGfx.z;');
+  // (matte surfaces keep less of the sky sheen: chalky haze on rough wood / grass would wash the colours out)
+  patch('lights_fragment_maps', 'radiance += iblRadiance;', 'radiance += iblRadiance * uGfx.z * ( 1.0 - 0.65 * material.roughness * material.roughness );');
   // rain: surfaces darken (soaked) and turn glossy, most on the faces that look up at the sky
   C.lights_physical_fragment = `#ifdef GFX_U
 if ( uGfx.x > 0.001 ) {
@@ -45,7 +46,7 @@ vec2 cloudDeck(vec3 d, vec3 sunDir, float bias){
   float b = texture2D(uSkyNoise, p * 2.9 + vec2(0.31, 0.17) + uCloudDrift * 0.7, bias).g;
   float n = texture2D(uSkyNoise, p, bias).r * 0.64 + b * 0.36;
   float th = 1.0 - uCloudCover;
-  float dens = smoothstep(th, th + 0.26, n);
+  float dens = smoothstep(th, th + 0.15 + uCloudCover * 0.12, n); // crisp fair-weather puffs, softer overcast
   vec2 sd = sunDir.xz / max(length(sunDir.xz), 1e-3);
   float ns = texture2D(uSkyNoise, p + sd * 0.03, bias + 0.5).r * 0.64 + b * 0.36;
   float lit = clamp(0.62 + (n - ns) * 7.0 - (n - th) * 0.9, 0.0, 1.0);
@@ -86,7 +87,7 @@ void main(){
   }
   col = mix(col, uStormTint * (0.6 + 0.4 * t), uStorm * 0.85 * mix(up, 1.0, 0.5));
   // the rough (sky-light) levels are a little less saturated than the sky: a softer, less blue fill in the shade
-  col = mix(vec3(dot(col, vec3(0.2126, 0.7152, 0.0722))), col, 1.0 - 0.35 * smoothstep(0.45, 1.0, r));
+  col = mix(vec3(dot(col, vec3(0.2126, 0.7152, 0.0722))), col, 1.0 - 0.55 * smoothstep(0.45, 1.0, r));
   gl_FragColor = vec4(col, 1.0);
 }`;
 
@@ -126,8 +127,8 @@ export class EnvLight {
     if (!this.enabled) return;
     if (!outdoor) { if (scene !== this.intScene) this.renderInterior(renderer, scene); gfxUniform.y = this.intK; gfxUniform.z = 0.9; return; }
     const n = this.sky.night;
-    gfxUniform.y = 0.6; gfxUniform.z = 0.85;
-    this.sky.hemiScale = 0.32 + 0.5 * n;
+    gfxUniform.y = 0.45; gfxUniform.z = 0.85;
+    this.sky.hemiScale = 0.5 + 0.35 * n;
     if (outdoor) this.step(renderer, dt, (g.quality?.fx ?? 1) >= 2 ? 0.3 : 0.6);
   }
   // a room / cave: soft gradient from its hemisphere fill (ceiling colour above, floor colour below), no sun, no clouds

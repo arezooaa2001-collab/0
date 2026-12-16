@@ -131,24 +131,30 @@ void main(){
 const cloudVert = /* glsl */`
 attribute vec4 aOffset; // xyz pos, w scale
 attribute vec2 aShade;  // x: puff shade, y: rotation
-uniform vec3 uCamRight, uCamUp;
-varying vec2 vUv; varying float vShade; varying float vH; varying float vDist; varying vec3 vView;
+uniform vec3 uCamRight, uCamUp, uSunDir;
+varying vec2 vUv; varying float vShade; varying float vH; varying float vDist; varying vec3 vView; varying vec2 vSunUv;
 void main(){
   float c = cos(aShade.y), s = sin(aShade.y);
   vec2 p = vec2(position.x * c - position.y * s, position.x * s + position.y * c);
-  vUv = uv; vShade = aShade.x; vH = position.y + 0.5;
+  vUv = uv; vShade = aShade.x; vH = p.y + 0.5; // top of the puff on screen (the quad itself is spun at random)
+  // the sun's direction across the screen, taken into the puff's own (spun, squashed) uv frame: self-shadow lookups
+  vec2 sd = vec2(dot(uSunDir, uCamRight), dot(uSunDir, uCamUp) / 0.62);
+  vSunUv = vec2(sd.x * c + sd.y * s, -sd.x * s + sd.y * c) * 0.08;
   vec3 wp = aOffset.xyz + (uCamRight * p.x + uCamUp * p.y * 0.62) * aOffset.w;
   vDist = length(wp - cameraPosition); vView = (wp - cameraPosition) / max(vDist, 0.001);
   gl_Position = projectionMatrix * viewMatrix * vec4(wp, 1.0);
 }`;
 const cloudFrag = /* glsl */`
-uniform sampler2D uTex; uniform vec3 uLit, uShadow, uFogColor, uSunDir, uSunCol; uniform float uOpacity, uFlash, uFar, uSunAmt;
-varying vec2 vUv; varying float vShade; varying float vH; varying float vDist; varying vec3 vView;
+uniform sampler2D uTex; uniform vec3 uLit, uShadow, uFogColor, uSunDir, uSunCol; uniform float uOpacity, uFlash, uFar, uSunAmt, uCloudFx;
+varying vec2 vUv; varying float vShade; varying float vH; varying float vDist; varying vec3 vView; varying vec2 vSunUv;
 void main(){
   vec4 t = texture2D(uTex, vUv);
   float a = t.a * uOpacity;
   if (a < 0.01) discard;
-  vec3 col = mix(uShadow, uLit, clamp(vH * 0.9 + vShade * 0.5, 0.0, 1.0)) * (0.85 + t.r * 0.25);
+  float lit = clamp(vH * 0.9 + vShade * 0.5, 0.0, 1.0);
+  // medium+: self-shadowing — denser puff toward the sun means this side is in shade, the sun-facing rim is lit
+  if (uCloudFx > 0.0) { float ts = texture2D(uTex, vUv + vSunUv).a; lit = clamp(lit * 0.6 + 0.4 + (t.a - ts) * 2.4, 0.0, 1.0); }
+  vec3 col = mix(uShadow, uLit, lit) * (0.85 + t.r * 0.25);
   // silver lining: thin cloud edges light up when the sun is behind them, and the sun side gets a warm glow
   float toSun = max(dot(vView, uSunDir), 0.0);
   col += uSunCol * (pow(toSun, 6.0) * (0.25 + (1.0 - smoothstep(0.12, 0.7, t.a)) * 1.6) + pow(toSun, 2.0) * 0.08) * uSunAmt;
@@ -217,7 +223,7 @@ export class Sky {
     this.cloudOffsets = new THREE.InstancedBufferAttribute(off, 4); this.cloudOffsets.setUsage(THREE.DynamicDrawUsage);
     geo.setAttribute('aOffset', this.cloudOffsets); geo.setAttribute('aShade', new THREE.InstancedBufferAttribute(shade, 2));
     geo.instanceCount = count;
-    this.cloudUniforms = { uTex: { value: cloudTexture() }, uLit: { value: new THREE.Color(1, 1, 1) }, uShadow: { value: new THREE.Color(0.6, 0.65, 0.75) }, uOpacity: { value: 0.85 }, uCamRight: { value: new THREE.Vector3() }, uCamUp: { value: new THREE.Vector3() }, uFogColor: { value: new THREE.Color() }, uFlash: { value: 0 }, uFar: { value: 2600 }, uSunDir: { value: this.sunDir }, uSunCol: { value: new THREE.Color() }, uSunAmt: { value: 0 } };
+    this.cloudUniforms = { uTex: { value: cloudTexture() }, uLit: { value: new THREE.Color(1, 1, 1) }, uShadow: { value: new THREE.Color(0.6, 0.65, 0.75) }, uOpacity: { value: 0.85 }, uCamRight: { value: new THREE.Vector3() }, uCamUp: { value: new THREE.Vector3() }, uFogColor: { value: new THREE.Color() }, uFlash: { value: 0 }, uFar: { value: 2600 }, uCloudFx: { value: 0 }, uSunDir: { value: this.sunDir }, uSunCol: { value: new THREE.Color() }, uSunAmt: { value: 0 } };
     this.clouds = new THREE.Mesh(geo, new THREE.ShaderMaterial({ vertexShader: cloudVert, fragmentShader: cloudFrag, uniforms: this.cloudUniforms, transparent: true, depthWrite: false }));
     this.clouds.frustumCulled = false; this.clouds.renderOrder = -5;
     this.scene.add(this.clouds);
@@ -309,7 +315,7 @@ export class Sky {
     CU.uOpacity.value = 0.78 + storm * 0.2; CU.uFogColor.value.copy(fogC); CU.uFlash.value = this.flash * 0.8; CU.uFar.value = viewFar * 1.6;
     // cloud deck on the dome (and in the environment map): same colours as the puffs, coverage from the weather
     U.uCloudLit.value.copy(CU.uLit.value); U.uCloudShade.value.copy(CU.uShadow.value);
-    U.uCloudCover.value = clamp(0.3 + cover * 0.55, 0, 0.88); U.uCloudDrift.value.set((this.cloudDrift.x * 0.00006) % 10, (this.cloudDrift.y * 0.00006) % 10); // wraps where both noise layers repeat
-    U.uCloudFx.value = quality && (quality.fx ?? 0) >= 1 ? 1 : 0;
+    U.uCloudCover.value = clamp(0.25 + cover * 0.62, 0, 0.88); U.uCloudDrift.value.set((this.cloudDrift.x * 0.00006) % 10, (this.cloudDrift.y * 0.00006) % 10); // wraps where both noise layers repeat
+    U.uCloudFx.value = CU.uCloudFx.value = quality && (quality.fx ?? 0) >= 1 ? 1 : 0;
   }
 }
