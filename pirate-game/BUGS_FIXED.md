@@ -183,6 +183,13 @@ Each entry says what went wrong for the player and what changed.
     the delivery job) silently erased the first countdown. That quest then never ran out: its treasure could be dug
     up at any time. Several countdowns now run side by side; the HUD shows the most urgent and how many are running.
 
+## Smoothness (round 3)
+
+49. **Changing the graphics quality in the middle of a game caused short freezes for a while afterwards.** Going to a
+    quality that turns post-processing or shadows on or off needs every shader rebuilt. They were rebuilt one by one,
+    the first time each thing came into view. In the probe, 30 stutters were spread over the next islands visited.
+    All of them are now rebuilt at once, right after the change, behind the settings menu.
+
 ### Hardening (not counted above)
 
 - Photo mode now always ends when its panel is left with "back", and the photo key does nothing over a menu or

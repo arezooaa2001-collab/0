@@ -116,8 +116,10 @@ export class Game {
       n++; if (performance.now() - t0 > 120) { t0 = performance.now(); await step(0.8 + 0.1 * n / todo.length, 'تزئین جزیره‌ها... ' + n + '/' + todo.length); }
     }
     await step(0.91, 'آماده کردن رنگ‌ها و نورها...');
-    await this.precompile();
+    await this.precompile(); this.compiledFor = this.pipelineKey(this.quality);
   }
+  // shaders differ with post-processing on/off (tone mapping in the material or not) and shadows on/off
+  pipelineKey(q) { return (q?.post ? 'p' : 'd') + (q?.shadows > 0 ? 's' : 'n'); }
   // compile every material in the outdoor scene during loading so nothing compiles (and freezes) the first time it is seen
   async precompile() {
     // (three's compile() walks hidden objects too, and takes lights from the visible ones only — as in a real frame)
@@ -156,6 +158,10 @@ export class Game {
 
   applyQualityPreset(q) {
     this.quality = q;
+    // a quality picked in the settings that switches post-processing or shadows needs every shader again: build them all
+    // now, in one go behind the settings menu (after the renderer has rebuilt its pipeline), not one hitch per object later
+    const key = this.pipelineKey(q);
+    if (this.compiledFor && key !== this.compiledFor && !this.inInterior) { this.compiledFor = key; setTimeout(() => { if (this.pipelineKey(this.quality) === key && !this.inInterior) this.precompile(); }, 60); }
     if (this.sky) { const s = this.sky.sun; s.castShadow = q.shadows > 0; if (q.shadows > 0 && s.shadow.mapSize.x !== q.shadows) { s.shadow.mapSize.set(q.shadows, q.shadows); s.shadow.map?.dispose(); s.shadow.map = null; } }
     this.ocean?.setResolution?.(q.ocean); this.particles?.setScale(q.particles);
     this.camera.far = Math.max(2600, q.viewDist * 2.4); this.camera.updateProjectionMatrix();
