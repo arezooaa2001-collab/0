@@ -152,9 +152,11 @@ export class TownLife {
   walk(P, tx, tz, spd, dt, near) {
     if (P.ov) { P.spd = 0; return false; }
     const dx = tx - P.x, dz = tz - P.z; const d = Math.hypot(dx, dz);
-    if (d < 0.3) { P.spd = 0; return true; }
+    if (d < 0.3) { P.spd = 0; P.spdR = Math.min(P.spdR || 0, 0.45); return true; }
     const want = Math.atan2(dx, dz); const err = wrapAngle(want - P.h); P.h += clamp(err, -dt * 5, dt * 5);
-    const k = Math.max(0.15, Math.cos(err)); const s = Math.min(spd * k, d / Math.max(dt, 0.001));
+    // set off gently (a few steps to reach pace) and ease into the last half metre instead of sliding to a stop
+    const k = Math.max(0.15, Math.cos(err)); P.spdR = Math.min(spd, (P.spdR || 0) + dt * 3.2);
+    const s = Math.min(spd * k, P.spdR, 0.35 + d * 1.6, d / Math.max(dt, 0.001));
     P.x += Math.sin(P.h) * s * dt; P.z += Math.cos(P.h) * s * dt; P.spd = s;
     if (near) {
       const g = this.game; const pl = g.player.pos; const pd = Math.hypot(P.x - pl.x, P.z - pl.z);
@@ -244,7 +246,11 @@ export class TownLife {
       if (!awake) continue;
       for (const A of T.actors) {
         const want = this.wanted(A, h, dens);
-        A.d2 = (A.x - cam.x) ** 2 + (A.z - cam.z) ** 2; const d = Math.sqrt(A.d2);
+        A.d2 = (A.x - cam.x) ** 2 + (A.z - cam.z) ** 2;
+        // wanderers can roam far from their actor's anchor: tier by whichever is nearer (else a stroller near the
+        // camera but far from its anchor would never tick and walk on the spot)
+        const R0 = A.people[0]; if (R0 && R0.mobile && !R0.hidden) { const dp = (R0.x - cam.x) ** 2 + (R0.z - cam.z) ** 2; if (dp < A.d2) A.d2 = dp; }
+        const d = Math.sqrt(A.d2);
         if (want !== A.want || (want && A.presence === 'away') || (!want && A.presence === 'in')) { A.want = want; if ((want && A.presence !== 'in') || (!want && A.presence === 'in')) this.setPresence(A, want, d < 70 && this.frame > 5); }
         if (A.presence === 'away') continue;
         // tiered activity ticks
@@ -357,6 +363,7 @@ KINDS.stroll = {
       if (near && Math.random() < dt * 0.12) for (const O of A.town.persons) { if (O === P || O.A.kind !== 'stroll' || O.A.st.state !== 'walk' || O.hidden) continue; if (Math.abs(O.x - P.x) < 2.4 && Math.abs(O.z - P.z) < 2.4) { this.chat(A, O.A, sys); break; } }
       return;
     }
+    P.spd = 0; // standing still (chatting, shopping, looking...): no walking speed left over for the animation
     if (s.state === 'sit') { P.anim = 'sit'; P.seated = true; P.imp = 1; }
     else if (s.state === 'shop') P.anim = 'shop';
     else if (s.state === 'chat') { P.anim = Math.sin(s.t * 0.9 + P.x) > 0.6 ? 'laugh' : 'talk'; P.ch.talking = Math.sin(s.t * 1.3 + (s.flip ? 2 : 0)) > 0; if (s.partner) sys.face(P, s.partner.people[0].x, s.partner.people[0].z, dt); }

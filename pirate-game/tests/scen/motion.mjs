@@ -101,6 +101,21 @@ export default async ({ ev, shot }) => {
     for (let i = 0; i < 6; i++) { await helmCam(); await step(0.2); await helmCam(); await step(0.001); await shot(`${PRE}-helm-${i}`); }
     await ev(() => { const g = __game; g.input.held.clear(); });
   }
+  // ---- the game's own camera at sea (close view) while the ship rolls and turns: horizon lean, follow
+  if (want('shipcam')) {
+    await ev(() => { const g = __game; g.debugCam = null; if (g.mode !== 'ship') g.boardShip(true); }); await step(1.0); await hide();
+    await ev(() => { const g = __game; const s = g.ship; s.pos.x = 320; s.pos.z = 60; s.heading = 2.2; s.speed = 8; s.sailTarget = 1; s.anchored = false; g.weather.set('storm', true); g.sky.hour = 13; g.cameraCtl.mode = 'close'; g.cameraCtl.snapBehind(s.heading, 0.2); g.cameraCtl.idle = 0; });
+    await step(3); await hide();
+    await ev(() => { __game.input.held.add('right'); });
+    for (let i = 0; i < 10; i++) { await step(0.3); await shot(`${PRE}-shipcam-${i}`); }
+    await ev(() => { const g = __game; g.input.held.clear(); g.weather.set('sunny', true); });
+  }
+  // ---- the game's own camera following a jump off a ledge (landing dip)
+  if (want('landcam')) {
+    await ev(() => { const g = __game; g.debugCam = null; if (g.mode === 'ship') { g.detachPlayer(); g.mode = 'foot'; g.touch.setMode('foot'); } }); await step(0.5);
+    await home(); await ev(() => { const g = __game; g.debugCam = null; g.player.pos.y += 3.5; g.player.onGround = false; g.player.state = 'air'; g.player.fallStart = g.player.pos.y; g.cameraCtl.snapBehind(g.player.heading + 0.9, 0.15); g.cameraCtl.idle = -99; });
+    for (let i = 0; i < 12; i++) { await step(0.07); await shot(`${PRE}-landcam-${i}`); }
+  }
   // ---- gulls over the port
   if (want('gulls')) {
     await ev(() => { const g = __game; if (g.mode === 'ship') { g.ship.speed = 0; } g.debugCam = null; });

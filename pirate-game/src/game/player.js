@@ -21,7 +21,7 @@ export class Player {
     this.slip = false; this.fallStart = 0; this.idleT = 0;
   }
   get space() { return this.game.space; }
-  setPos(x, y, z, heading) { this.pos.set(x, y, z); if (heading !== undefined) this.heading = heading; this.vel.set(0, 0); this.vy = 0; this.state = 'ground'; this.group.position.copy(this.pos); this.group.rotation.y = this.heading; }
+  setPos(x, y, z, heading) { this.pos.set(x, y, z); this.visY = y; this.stepOff = 0; if (heading !== undefined) this.heading = heading; this.vel.set(0, 0); this.vy = 0; this.state = 'ground'; this.group.position.copy(this.pos); this.group.rotation.y = this.heading; }
 
   groundAt(x, z, maxY) {
     const sp = this.space; let g = sp.terrain ? sp.terrain.heightAt(x, z) : (sp.floor ?? 0);
@@ -272,6 +272,13 @@ export class Player {
 
   sync(dt) {
     this.group.position.copy(this.pos);
+    // stairs, kerbs and rocks: the body eases up or down a step instead of popping (visual only)
+    // (only sudden steps are eased: a smooth slope is followed exactly)
+    const step = this.pos.y - (this.visY ?? this.pos.y); this.visY = this.pos.y;
+    const grounded = this.onGround && this.state === 'ground'; const was = this._wasG; this._wasG = grounded;
+    if (grounded && was && Math.abs(step) > 0.07 && Math.abs(step) < 0.6) this.stepOff = (this.stepOff || 0) - step;
+    this.stepOff = grounded && Math.abs(this.stepOff || 0) < 0.6 ? (this.stepOff || 0) * Math.exp(-(dt || 0) * 14) : 0;
+    this.group.position.y += this.stepOff;
     // swimming the crawl the body lies along the surface (the rig pivots at the feet, so lift it); treading water stays upright
     this.swimLift = damp(this.swimLift || 0, this.state === 'swim' && this.char.anim === 'swim' ? 0.62 : 0, 4, dt || 0);
     if (this.state === 'swim') this.group.position.y += Math.sin(this.game.time * 2.2) * 0.04 + this.swimLift;

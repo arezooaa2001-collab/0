@@ -491,8 +491,8 @@ export class Character {
     // lean into turns while moving, and with the acceleration (forward when setting off, back when braking); pivots at the feet
     const leanT = (anim === 'walk' || anim === 'run') ? clamp(-turn * s * 0.024, -0.24, 0.24) : 0;
     this.lean += (leanT - this.lean) * Math.min(1, dt * 6);
-    let leanFT = 0;
-    if (near && this._prev && (anim === 'walk' || anim === 'run' || anim === 'idle')) { const m = this.group.matrixWorld.elements; const yaw = Math.atan2(m[8], m[10]); leanFT = clamp((this._acc.x * Math.sin(yaw) + this._acc.y * Math.cos(yaw)) * 0.012, -0.2, 0.15); }
+    let leanFT = 0; // (hero only: the crowd walks at a steady pace)
+    if (this === Character.focusOwner && this._prev && (anim === 'walk' || anim === 'run' || anim === 'idle')) { const m = this.group.matrixWorld.elements; const yaw = Math.atan2(m[8], m[10]); leanFT = clamp((this._acc.x * Math.sin(yaw) + this._acc.y * Math.cos(yaw)) * 0.012, -0.2, 0.15); }
     this.leanF += (leanFT - this.leanF) * Math.min(1, dt * 7);
     // landing squash (springs back) and take-off / fall stretch
     let sq = 0, st = 0;
@@ -543,6 +543,7 @@ export class Character {
     this.hipL.rotation.set(hipL, 0, hipLZ); this.hipR.rotation.set(hipR, 0, -hipRZ);
     this.kneeL.rotation.x = kneeL; this.kneeR.rotation.x = kneeR;
     if (!near) return;
+    this._hyF = hipsY; // the final hip height (landing dips included) drives the hat / hair / coat-tail bounce
     this.updateFace(dt, face, anim, t);
     this.updateFlex(dt, s, anim);
   }
@@ -638,7 +639,7 @@ export class Character {
     const aF = this._acc.x * fx + this._acc.y * fz, aS = this._acc.x * fz - this._acc.y * fx;
     const vF = this._vel.x * fx + this._vel.y * fz;
     // vertical bounce from the hips
-    const hy = this.pose.hipsY || 0; const bv = (hy - this._bobP) / dt; this._bobP = hy; const bounce = clamp((bv - this._bobV) / dt, -40, 40) * 0.004; this._bobV = bv;
+    const hy = this._hyF ?? (this.pose.hipsY || 0); const bv = (hy - this._bobP) / dt; this._bobP = hy; const bounce = clamp((bv - this._bobV) / dt, -40, 40) * 0.004; this._bobV = bv;
     const wd = windUniform.value; const wF = (wd.x * fx + wd.z * fz), wS = (wd.x * fz - wd.z * fx); const gust = Math.sin(this.t * 7.3) * 0.5 + Math.sin(this.t * 11.1) * 0.3;
     const run = Math.min(1, Math.abs(vF) / 7); const stride = anim === 'walk' || anim === 'run' ? Math.sin(this.phase) : 0;
     const F = this.flex;
