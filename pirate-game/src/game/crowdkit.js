@@ -72,6 +72,7 @@ function cloneChar(tpl) {
   }
   c.group = group; c.tools = {}; c.tool = null; c.pose = {}; c.target = {}; c.t = Math.random() * 10; c.phase = Math.random() * 6; c.anim = 'idle'; c.animT = 0; c.speed = 0; c.lod = 0;
   c.face = { ...tpl.face, blink: 0, mouth: 0, talk: 0 }; c.nextBlink = 1 + Math.random() * 3; // every face field the model reads (eye, pupil, look...)
+  c.fidT = 2 + Math.random() * 10; c.shiftT = 1 + Math.random() * 6; c.saccT = Math.random() * 2; // desynchronised idles (fidgets, weight shifts, glances)
   return c;
 }
 /** A Character sharing geometry with every other person of the same look (build once per look, at load time). */

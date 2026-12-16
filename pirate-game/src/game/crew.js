@@ -52,7 +52,7 @@ export class Crew {
       if (this.cheerT > 0) anim = 'cheer';
       if (m.act === 'mop') { m.char.group.position.x = m.base.x + Math.sin(m.t * 0.35) * 0.9; m.char.group.position.z = m.base.z + Math.sin(m.t * 0.22) * 1.6; m.char.group.rotation.y = Math.cos(m.t * 0.35) > 0 ? Math.PI / 2 : -Math.PI / 2; }
       if (anim === 'mop' && Math.random() < dt * 2) g.particles.bubbles?.(m.char.group.localToWorld(new THREE.Vector3(0, 0.1, 0.6)), 1);
-      m.char.setLOD(camD2 > 35 * 35); m.char.play(anim); m.char.update(dt, anim === 'mop' ? 0.4 : 0);
+      m.char.setLOD(camD2 > 35 * 35); m.char.play(anim); m.char.deck = ship.tilt; m.char.update(dt, anim === 'mop' ? 0.4 : 0);
     }
     if (this.cheerT > 0) this.cheerT -= dt;
     // crew XP while sailing

@@ -265,6 +265,9 @@ export class Parrot extends Creature {
     // ---- perched behaviours
     let headX = 0, headY = 0, headZ = 0, rootZ = 0, rootY = 0.075, rootX = 0.0, tailX = -1.15, tailY = Math.sin(t * 1.3) * 0.1, jaw = 0, bob = 0, sway = 0;
     let wingPose = 0; // 0 folded, 1 spread
+    // keeping its balance on a moving perch (set by the owner: 0..1 wing flutter, leanX body pitch)
+    if (!flying && this.balance > 0.02) { wingPose = this.balance * 0.6; rootX = this.leanX || 0; tailX -= this.balance * 0.35; }
+    else if (!flying && this.leanX) rootX = this.leanX;
     if (!flying) {
       this.nextLook -= dt;
       if (this.nextLook < 0) { this.nextLook = 0.6 + Math.random() * 2.2; this.look.y = (Math.random() - 0.5) * 1.6; this.look.z = Math.random() < 0.35 ? (Math.random() - 0.5) * 0.9 : 0; this.look.x = (Math.random() - 0.5) * 0.3; }
@@ -288,7 +291,7 @@ export class Parrot extends Creature {
     }
     this.root.position.y += (rootY + bob - this.root.position.y) * k;
     this.root.position.x += (sway * 0.012 - this.root.position.x) * k;
-    rotTo(this.root, rootX * F + (1 - F) * 0.0, 0, rootZ, k);
+    rotTo(this.root, flying ? rootX * F : rootX, 0, rootZ, k);
     // ruffle shake
     let sc = 1 + Math.sin(t * 2.2) * 0.012;
     if (this.act === 'ruffle') { const a = this.actT / 0.8; sc += Math.sin(a * Math.PI) * 0.09; this.root.rotation.z += Math.sin(this.actT * 55) * 0.12 * Math.sin(a * Math.PI); headX += 0.2 * Math.sin(a * Math.PI); }
@@ -357,7 +360,7 @@ export class GullFlock {
       const rad = r.range(15, 40), dir = r() < 0.75 ? 1 : -1, v = r.range(5.5, 8.5);
       this.gulls.push({ rad, dir, w: (v / rad) * dir, a0: r() * TAU, h: r.range(15, 35), cx: r.range(-7, 7), cz: r.range(-7, 7), bobPh: r() * TAU, flap: r() < 0.5 ? 1 : 0, flapT: r.range(0.5, 3), ph: r() * TAU, yaw: 0, prev: new THREE.Vector3(), init: false, flee: null, pos: new THREE.Vector3(), scale: r.range(0.9, 1.1) });
     }
-    this._m = new THREE.Matrix4(); this._mw = new THREE.Matrix4(); this._q = new THREE.Quaternion(); this._s = new THREE.Vector3(); this._p = new THREE.Vector3();
+    this._m = new THREE.Matrix4(); this._m2 = new THREE.Matrix4(); this._mw = new THREE.Matrix4(); this._q = new THREE.Quaternion(); this._s = new THREE.Vector3(); this._p = new THREE.Vector3();
   }
   circlePos(g, t, out) { const a = g.a0 + g.w * t; return out.set(g.cx + Math.cos(a) * g.rad, g.h + Math.sin(t * 0.35 + g.bobPh) * 2.0, g.cz + Math.sin(a) * g.rad); }
   // make every gull flap away (outward + up); they drift back after ~14 s
@@ -387,17 +390,18 @@ export class GullFlock {
       this._q.setFromEuler(_e.set(pitch, g.yaw, g.bank, 'YXZ'));
       this._mw.compose(P, this._q, this._s.setScalar(g.scale));
       this.mBody.setMatrixAt(i, this._mw);
-      for (const sd of [1, -1]) {
+      for (const sd of SIDES) {
         const mi = this._m.makeRotationZ(sd * flapIn); mi.setPosition(sd * 0.07, 0.04, 0.02); mi.premultiply(this._mw);
         (sd > 0 ? this.mLI : this.mRI).setMatrixAt(i, mi);
-        const mo = new THREE.Matrix4().makeRotationZ(sd * flapOut); mo.setPosition(sd * 0.34, 0, 0); mo.premultiply(mi);
+        const mo = this._m2.makeRotationZ(sd * flapOut); mo.setPosition(sd * 0.34, 0, 0); mo.premultiply(mi);
         (sd > 0 ? this.mLO : this.mRO).setMatrixAt(i, mo);
       }
     }
-    for (const im of [this.mBody, this.mLI, this.mLO, this.mRI, this.mRO]) im.instanceMatrix.needsUpdate = true;
+    this.mBody.instanceMatrix.needsUpdate = true; this.mLI.instanceMatrix.needsUpdate = true; this.mLO.instanceMatrix.needsUpdate = true; this.mRI.instanceMatrix.needsUpdate = true; this.mRO.instanceMatrix.needsUpdate = true;
   }
   setLOD() {}
 }
+const SIDES = [1, -1];
 
 // ================================================================ 3. DOLPHIN
 // Origin at the water surface. Swims along local +Z under water, periodically leaps (sometimes spinning).
@@ -1027,11 +1031,17 @@ export class FishSchool {
     return out.set(Math.cos(a) * R + Math.sin(a * 2.3 + f.ph) * 0.35, Math.sin(a * 1.6) * 0.7 + Math.sin(t * 0.8 + f.ph) * 0.15, Math.sin(a) * R * 0.75 + Math.cos(a * 1.7 + f.ph) * 0.35).add(f.off);
   }
   update(dt) {
-    this.t += dt; const t = this.t;
+    // the whole school surges now and then (a startle), otherwise cruises; every fish beats its tail (a body wiggle
+    // that quickens in a surge) and banks into its turns
+    this.burstT = (this.burstT ?? 2 + Math.random() * 6) - dt; if (this.burstT < 0) { this.burstT = 5 + Math.random() * 9; this.burst = 1; }
+    this.burst = Math.max(0, (this.burst || 0) - dt * 0.7); const b = this.burst * this.burst * (3 - 2 * this.burst);
+    this.t += dt * (1 + b * 2.4); const t = this.t; this.wt = (this.wt || 0) + dt * (9 + b * 12); const kb = kOf(5, dt);
     for (let i = 0; i < this.count; i++) {
       const f = this.fish[i]; this._path(t, f, this._a); this._path(t + 0.1, f, this._b);
       const d = this._b.sub(this._a); const yaw = Math.atan2(d.x, d.z), pitch = -Math.atan2(d.y, Math.hypot(d.x, d.z));
-      this._q.setFromEuler(_e.set(pitch, yaw, 0, 'YXZ'));
+      const dy = f.yaw === undefined ? 0 : Math.atan2(Math.sin(yaw - f.yaw), Math.cos(yaw - f.yaw)); f.yaw = yaw;
+      f.bank = (f.bank || 0) + (clamp(-dy / Math.max(dt, 1e-3) * 0.35, -0.7, 0.7) - (f.bank || 0)) * kb;
+      this._q.setFromEuler(_e.set(pitch, yaw + Math.sin(this.wt + f.ph * 3) * (0.09 + b * 0.1), f.bank, 'YXZ'));
       this._m.compose(this._a, this._q, this._s.setScalar(f.s)); this.mesh.setMatrixAt(i, this._m);
     }
     this.mesh.instanceMatrix.needsUpdate = true;

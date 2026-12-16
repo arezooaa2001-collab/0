@@ -192,7 +192,8 @@ export class Npcs {
         else if (dPl > 9) n.greeted = false;
         if (n.greetT > 0) n.greetT -= dt;
         const want = faceTo ?? n.home.rot; n.group.rotation.y += wrapAngle(want - n.group.rotation.y) * Math.min(1, dt * 5);
-        n.char.play(anim); n.char.update(dt, 0);
+        // far away (beyond ~40 m) the pose is refreshed every other frame with the accumulated time
+        n.char.play(anim); n.acc = (n.acc || 0) + dt; if (d2 < 1600 || ((g.frame + (n._par ??= this.list.indexOf(n))) & 1) === 0) { n.char.update(n.acc, 0); n.acc = 0; }
       } else { n.model.setState?.(n.talkT > 0 ? 'laugh' : dPl < 8 ? 'dance' : 'sit'); n.model.update?.(dt); }
       if (n.it) { n.it.x = P.x; n.it.z = P.z; n.it.y = P.y; }
     }

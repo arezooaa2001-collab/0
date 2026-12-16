@@ -237,6 +237,12 @@ function cannonMesh(scale = 1, gold = false) {
   g.scale.setScalar(scale);
   return g;
 }
+// damped pendulum toward a plumb target (rotation x / z), state kept in userData (no allocations)
+function swing(o, u, tz, tx, w, zeta, dt) {
+  if (u.vz === undefined) { u.vz = 0; u.vx = 0; o.rotation.z = tz; o.rotation.x = tx; }
+  u.vz += ((tz - o.rotation.z) * w * w - u.vz * 2 * zeta * w) * dt; o.rotation.z += u.vz * dt;
+  u.vx += ((tx - o.rotation.x) * w * w - u.vx * 2 * zeta * w) * dt; o.rotation.x += u.vx * dt;
+}
 export function lantern(glowColor = 0xffb347) {
   const g = new THREE.Group();
   const frame = metalMat(0x2f2a24);
@@ -581,17 +587,28 @@ export class ShipModel {
     // flag streams downwind in world space
     if (st.windLocalAngle !== undefined) this.flagPole.rotation.y += ((st.windLocalAngle) - this.flagPole.rotation.y) * Math.min(1, dt * 3);
     this.flag.update(dt, st.windPower ?? 0.6); if (this.whiteFlag.mesh.visible) this.whiteFlag.update(dt, st.windPower ?? 0.6);
-    // swinging ropes and lanterns react to roll
-    const roll = this.root.rotation.z, pitch = this.root.rotation.x;
-    for (let i = 0; i < this.swingRopes.length; i++) { const r = this.swingRopes[i]; r.rotation.z = -roll * 1.4 + Math.sin(t * 1.3 + i) * 0.06; r.rotation.x = -pitch * 1.2 + Math.cos(t * 1.1 + i) * 0.05; }
-    for (const l of this.lanterns) { l.rotation.z = -roll * 1.5 + Math.sin(t * 2 + l.userData.phase) * 0.08; l.rotation.x = -pitch * 1.3; l.userData.glass.emissiveIntensity = 0.6 + (st.night ?? 0) * 3.0; }
+    // hanging ropes and lanterns are pendulums: they hang plumb, lag behind the ship's rocking, swing past and settle
+    const roll = this.root.rotation.z, pitch = this.root.rotation.x; const sway = (st.storm || 0) * 0.6 + 0.15;
+    if (dt > 0 && dt < 0.07) {
+      for (let i = 0; i < this.swingRopes.length; i++) { const r = this.swingRopes[i]; swing(r, r.userData, -roll + Math.sin(t * 0.9 + i) * 0.05 * sway, -pitch + Math.cos(t * 0.7 + i * 1.7) * 0.04 * sway, 1.7, 0.12, dt); }
+      for (const l of this.lanterns) swing(l, l.userData, -roll + Math.sin(t * 1.3 + l.userData.phase) * 0.03 * sway, -pitch, 4.6, 0.07, dt);
+    } else {
+      for (const r of this.swingRopes) { r.rotation.z = -roll; r.rotation.x = -pitch; }
+      for (const l of this.lanterns) { l.rotation.z = -roll; l.rotation.x = -pitch; }
+    }
+    for (const l of this.lanterns) l.userData.glass.emissiveIntensity = 0.6 + (st.night ?? 0) * 3.0;
     if (this.windowMat) this.windowMat.emissiveIntensity = (st.night ?? 0) * 1.8;
     if (this.helm) this.helm.rotation.z += ((st.steer || 0) * -2.2 - this.helm.rotation.z) * Math.min(1, dt * 4);
     // cannon recoil
     for (const side of ['left', 'right']) for (const c of this.cannons[side]) { const u = c.userData; if (u.recoil > 0) { u.recoil = Math.max(0, u.recoil - dt * 2.2); const k = Math.sin(u.recoil * Math.PI) * 0.5; c.position.copy(u.base).addScaledVector(new THREE.Vector3(-u.side, 0, 0), k); } }
-    // anchor
-    const tgt = st.anchored ? 1 : 0; this.anchorDrop += (tgt - this.anchorDrop) * Math.min(1, dt * (st.anchorSpeed || 1.2));
-    this.anchor.position.copy(this.anchorRest); this.anchor.position.y -= this.anchorDrop * (this.anchorRest.y + 4);
+    // anchor: let go, it drops (free fall, then slowed by the water); weighed, the capstan winds it up steadily,
+    // swinging a little as it leaves the water
+    const travel = this.anchorRest.y + 4; let y = this.anchorDrop * travel; const wet = this.anchorRest.y - y < -0.2;
+    if (st.anchored) { this.anchorV = Math.min(wet ? 3.2 : 14, (this.anchorV || 0) + 9.8 * dt); if (wet && this.anchorV > 3.2) this.anchorV = 3.2; y = Math.min(travel, y + this.anchorV * dt); }
+    else { this.anchorV = 0; y = Math.max(0, y - dt * 0.75 * (st.anchorSpeed || 1.2)); }
+    this.anchorDrop = y / travel; this.anchorWet = wet;
+    this.anchor.position.copy(this.anchorRest); this.anchor.position.y -= y;
+    const moving = !st.anchored && y > 0.01; this.anchor.rotation.z = 0.15 + (moving ? Math.sin(t * 2.6) * 0.12 * Math.min(1, y) : 0) - roll * Math.min(1, y);
     this.anchor.visible = this.anchorDrop < 0.95;
     this.anchorChain.visible = this.anchorDrop > 0.05; this.anchorChain.position.copy(this.anchorRest).setY(this.anchorRest.y + 0.6); this.anchorChain.scale.y = Math.max(0.01, this.anchorDrop * (this.anchorRest.y + 4.6));
     // oars

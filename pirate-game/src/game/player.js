@@ -3,9 +3,12 @@
 import * as THREE from 'three';
 import { clamp, damp, dampAngle, wrapAngle, lerp } from '../core/util.js';
 import { Character } from '../models/character.js';
+import { TILE } from '../fx/particles.js';
 
 const R = 0.36, H = 1.7, STEP = 0.45, GRAV = 21;
-const _p = new THREE.Vector3();
+const _p = new THREE.Vector3(), _p2 = new THREE.Vector3();
+// a drop of water falling off the hero after a swim (one reused option object: no allocations)
+const DRIP = { pos: _p2, count: 1, tile: TILE.drop, colors: [0xffffff, 0xd8f4ff], size: [0.07, 0.13], speed: [0, 0.25], up: [-0.6, 0], gravity: 12, life: [0.3, 0.55], alpha: 0.85, spin: 0, radius: 0.2, radiusY: 2.6, floor: 0, noScale: true };
 
 export class Player {
   constructor(game, look) {
@@ -18,7 +21,7 @@ export class Player {
     this.slip = false; this.fallStart = 0; this.idleT = 0;
   }
   get space() { return this.game.space; }
-  setPos(x, y, z, heading) { this.pos.set(x, y, z); if (heading !== undefined) this.heading = heading; this.vel.set(0, 0); this.vy = 0; this.state = 'ground'; this.group.position.copy(this.pos); this.group.rotation.y = this.heading; }
+  setPos(x, y, z, heading) { this.pos.set(x, y, z); this.visY = y; this.stepOff = 0; if (heading !== undefined) this.heading = heading; this.vel.set(0, 0); this.vy = 0; this.state = 'ground'; this.group.position.copy(this.pos); this.group.rotation.y = this.heading; }
 
   groundAt(x, z, maxY) {
     const sp = this.space; let g = sp.terrain ? sp.terrain.heightAt(x, z) : (sp.floor ?? 0);
@@ -36,7 +39,7 @@ export class Player {
     const g = this.game; const ch = this.char; const sp = this.space;
     if (this.seq) { this.seq(dt); this.sync(dt); return; }
     if (this.actionT > 0) { this.actionT -= dt; if (this.actionT <= 0) { this.action = null; if (!this.keepTool) ch.setTool(null); } }
-    let mx = ctl.mx || 0, mz = ctl.mz || 0; const mag = Math.min(1, Math.hypot(mx, mz));
+    let mx = ctl.mx || 0, mz = ctl.mz || 0; const mag = Math.min(1, Math.hypot(mx, mz)); this.lastMag = mag;
     if (this.action && this.action !== 'sword') { mx = 0; mz = 0; }
     if (this.knock > 0) { this.knock -= dt; mx = mz = 0; }
     const running = (ctl.run || this.runToggle) && mag > 0.2;
@@ -48,7 +51,7 @@ export class Player {
     if (this.state === 'ground' || this.state === 'air') {
       if (deep > 1.25 && this.pos.y < water - 1.0) { this.enterSwim(); }
     }
-    if (this.state === 'swim' && deep < 1.15) { this.state = 'ground'; this.pos.y = ground; g.audio?.play('land'); }
+    if (this.state === 'swim' && deep < 1.15) { this.state = 'ground'; this.pos.y = ground; g.audio?.play('land'); this.wetT = 5; }
 
     if (this.state === 'climb') { this.updateClimb(dt, mx, mz, ctl); this.sync(dt); return; }
     if (this.state === 'rope') { this.updateRope(dt, mz, mx, ctl); this.sync(dt); return; }
@@ -112,6 +115,7 @@ export class Player {
       if (this.pos.y + H > ceil && this.vy > 0) { this.vy = 0; this.pos.y = ceil - H; }
       this.coyote -= dt;
       if (this.pos.y <= gHere + 0.02 || (this.onGround && this.pos.y - gHere < 0.5 && this.vy <= 0)) {
+        if (!this.onGround) this.landed(-this.vy);
         if (!this.onGround && this.fallStart - gHere > 2.5) { g.audio?.play('land'); g.particles?.dust(_p.set(this.pos.x, gHere + 0.1, this.pos.z), this.dustColor(), 6); }
         if (!this.onGround && this.waterY > gHere + 0.04 && this.fallStart - gHere > 0.6) g.particles?.splash(_p.set(this.pos.x, this.waterY, this.pos.z), 0.35);
         this.pos.y = gHere; this.vy = 0; this.onGround = true; this.state = 'ground'; this.coyote = 0.12;
@@ -160,9 +164,61 @@ export class Player {
     this.char.play('climb'); this.char.update(Math.abs(v) > 0.1 ? dt : dt * 0.05, 0);
   }
 
+  // touch-down: the body squashes by how hard it landed (softer while running on), the camera dips with it
+  landed(v) {
+    const k = clamp((v - 2.5) / 9, 0, 1); if (k < 0.04 || this.action) return;
+    this.char.land(k * (this.speed > 4 ? 0.65 : 1)); if (k > 0.3) this.game.cameraCtl?.kick?.(k);
+  }
+  // feet on uneven ground: ground height under each foot relative to the hero, smoothed (Character.ik)
+  feet(dt, a) {
+    const ch = this.char; const ik = ch.ik || (ch.ik = { l: 0, r: 0, w: 0 });
+    const on = (this.game.quality?.life ?? 1) > 0 && this.onGround && this.state === 'ground' && !this.action && this.knock <= 0;
+    const wT = !on ? 0 : a === 'idle' ? 1 : a === 'walk' ? 0.35 : a === 'run' ? 0.15 : 0;
+    ik.w += (wT - ik.w) * Math.min(1, dt * 8);
+    if (ik.w < 0.01) { ik.l *= 0.8; ik.r *= 0.8; return; }
+    ik.on = true;
+    const h = this.heading, sx = Math.cos(h), sz = -Math.sin(h), fx = Math.sin(h) * 0.05, fz = Math.cos(h) * 0.05;
+    const off = ch.dims.bodyW * 0.48 * (ch.look.size || 1); const y0 = this.pos.y, top = y0 + STEP;
+    const gl = this.footGround(this.pos.x + sx * off + fx, this.pos.z + sz * off + fz, top) - y0;
+    const gr = this.footGround(this.pos.x - sx * off + fx, this.pos.z - sz * off + fz, top) - y0;
+    const k = Math.min(1, dt * 14); ik.l += (clamp(gl, -0.35, 0.35) - ik.l) * k; ik.r += (clamp(gr, -0.35, 0.35) - ik.r) * k;
+  }
+  footGround(x, z, maxY) { const sp = this.space; let g = sp.terrain ? sp.terrain.heightAt(x, z) : (sp.floor ?? 0); if (sp.colliders) { const c = sp.colliders.groundAt(x, z, maxY, 0.06); if (c > g) g = c; } return g; }
+  // where the hero looks: the thing it can use, the nearest person in front, else where the camera looks
+  lookTarget(dt, a) {
+    const ch = this.char; const g = this.game;
+    if (this.state !== 'ground' && this.state !== 'air') { ch.lookAt = null; this.lookHas = false; return; }
+    this.lookCD = (this.lookCD || 0) - dt;
+    if (this.lookCD <= 0) {
+      this.lookCD = 0.3; const p = this.pos; this._lb = 36; this.lookHas = false;
+      const it = g.nearInteract; if (it && Number.isFinite(it.x)) this.lookConsider(it.x, (it.y ?? p.y) + 0.9, it.z, 0.45);
+      const inside = g.inInterior ? g.interior?.id : null;
+      const npcs = g.sys?.npcs?.list; if (npcs) for (const n of npcs) { if ((inside ? n.where !== inside : n.where !== 'outdoor') || !n.group.visible) continue; const P = n.group.position; this.lookConsider(P.x, P.y + 1.45, P.z, 0.8); }
+      if (!inside) {
+        const tl = g.sys?.townlife?.all; if (tl) for (const P of tl) { if (P.hidden || P.ch._lod !== 0) continue; this.lookConsider(P.x, P.y + P.yOff + (P.kid ? 1.0 : 1.45), P.z, 1); }
+        const pp = g.sys?.people?.list; if (pp) for (const n of pp) { if (n.char._lod !== 0) continue; this.lookConsider(n.x, n.y + 1.4, n.z, 0.8); }
+      }
+    }
+    const pt = this.lookPt || (this.lookPt = new THREE.Vector3()); let goal = this.lookHas ? this.lookGoal : null;
+    if (!goal && g.camera && a === 'idle') {
+      // nothing around: idle heroes glance where the player is looking
+      const d = g.camera.getWorldDirection(_p); goal = _p.set(this.pos.x + d.x * 10, this.pos.y + 1.5 + d.y * 6, this.pos.z + d.z * 10);
+    }
+    if (!goal) { ch.lookAt = null; return; }
+    if (!ch.lookAt) pt.copy(goal); else pt.lerp(goal, Math.min(1, dt * 5));
+    ch.lookAt = pt; ch.lookAtW = this.lookHas ? 1 : 0.6;
+  }
+
+  // nearest look candidate in front of the hero (weighted squared distance)
+  lookConsider(x, y, z, w) {
+    const p = this.pos; const dx = x - p.x, dz = z - p.z, d2 = dx * dx + dz * dz;
+    if (d2 > 0.3 && d2 * w < this._lb && dx * Math.sin(this.heading) + dz * Math.cos(this.heading) > -0.25 * Math.sqrt(d2)) { this._lb = d2 * w; (this.lookGoal || (this.lookGoal = new THREE.Vector3())).set(x, y, z); this.lookHas = true; }
+  }
+
   animate(dt, sp, running) {
     const ch = this.char; const g = this.game;
-    if (this.action) { ch.update(dt, sp); return; }
+    ch.vy = this.onGround ? 0 : this.vy;
+    if (this.action) { ch.lookAt = null; this.feet(dt, 'action'); ch.update(dt, sp); return; }
     let a = 'idle';
     if (this.state === 'swim') a = sp > 0.4 ? 'swim' : 'tread';
     else if (this.state === 'dive') a = 'dive';
@@ -171,8 +227,18 @@ export class Player {
     else if (sp > 0.35) a = this.slip ? 'fall' : running && sp > 4.5 ? 'run' : 'walk';
     else if (this.pose) a = this.pose;
     if (sp > 0.35 || !this.onGround) this.pose = null;
+    // let go of the stick mid-sprint: a quick brake
+    if (this.lastA === 'run' && a !== 'run' && this.onGround && sp > 4 && this.lastMag < 0.2) ch.brake(clamp((sp - 3) / 4, 0.3, 1));
+    this.lastA = a;
     ch.play(a);
+    this.feet(dt, a); this.lookTarget(dt, a);
+    const sw0 = ch.swimP;
     ch.update(dt, sp);
+    // a hand enters the water at the front of each stroke: a small splash on that side
+    if (a === 'swim' && Math.floor(ch.swimP / Math.PI) !== Math.floor(sw0 / Math.PI) && (g.camera?.position.distanceToSquared(this.pos) ?? 0) < 900) {
+      const side = Math.floor(ch.swimP / Math.PI) & 1 ? -1 : 1; const h = this.heading;
+      g.particles?.splash(_p.set(this.pos.x + Math.sin(h) * 0.85 + Math.cos(h) * 0.22 * side, this.waterY, this.pos.z + Math.cos(h) * 0.85 - Math.sin(h) * 0.22 * side), 0.2);
+    }
     // footsteps
     if (this.onGround && sp > 0.5 && (a === 'walk' || a === 'run')) {
       const ph = Math.floor(ch.phase / Math.PI);
@@ -182,11 +248,17 @@ export class Player {
         // the planted foot: kick up a puff of sand / snow / dust, or a little splash when wading
         const side = (ph & 1) ? 1 : -1; const fx = this.pos.x + Math.cos(this.heading) * 0.12 * side, fz = this.pos.z - Math.sin(this.heading) * 0.12 * side;
         if (this.waterY > this.pos.y + 0.04) g.particles?.wade(_p.set(fx, this.waterY, fz), running ? 1.2 : 0.8);
+        else if (this.wetT > 2) g.particles?.wade(_p.set(fx, this.pos.y + 0.02, fz), 0.45); // still dripping: wet footprints
         else if (surf === 'sand' || surf === 'snow') g.particles?.footDust(_p.set(fx, this.pos.y + 0.05, fz), surf === 'snow' ? 0xffffff : 0xe8d6a8, running ? 2 : 1, running ? 1 : 0.8);
         else if (surf === 'grass' && running) g.particles?.footDust(_p.set(fx, this.pos.y + 0.05, fz), 0xb7c97a, 1, 0.8);
       }
     }
-    if (this.state === 'swim' && sp > 0.5 && Math.random() < dt * 4) g.particles?.splash(_p.set(this.pos.x + Math.sin(this.heading) * 0.6, this.waterY, this.pos.z + Math.cos(this.heading) * 0.6), 0.25);
+    // fresh out of the water: drops keep falling off the clothes for a few seconds
+    if (this.wetT > 0) {
+      this.wetT -= dt; this.dripT = (this.dripT || 0) - dt * (0.6 + this.wetT * 1.6);
+      if (this.dripT <= 0 && this.state === 'ground' && (g.camera?.position.distanceToSquared(this.pos) ?? 1e9) < 400) { this.dripT = 0.12 + Math.random() * 0.1; DRIP.floor = this.pos.y; _p2.set(this.pos.x, this.pos.y + 0.85, this.pos.z); g.particles?.emit(DRIP); }
+    }
+    if (this.state === 'swim' && sp > 0.5 && Math.random() < dt * 1.2) g.particles?.splash(_p.set(this.pos.x - Math.sin(this.heading) * 0.9, this.waterY, this.pos.z - Math.cos(this.heading) * 0.9), 0.15); // kick froth
   }
   surfaceHere() {
     if (this._gc) return this.space.surface || 'wood';
@@ -203,7 +275,16 @@ export class Player {
 
   sync(dt) {
     this.group.position.copy(this.pos);
-    if (this.state === 'swim') this.group.position.y += Math.sin(this.game.time * 2.2) * 0.04;
+    // stairs, kerbs and rocks: the body eases up or down a step instead of popping (visual only)
+    // (only sudden steps are eased: a smooth slope is followed exactly)
+    const step = this.pos.y - (this.visY ?? this.pos.y); this.visY = this.pos.y;
+    const grounded = this.onGround && this.state === 'ground'; const was = this._wasG; this._wasG = grounded;
+    if (grounded && was && Math.abs(step) > 0.07 && Math.abs(step) < 0.6) this.stepOff = (this.stepOff || 0) - step;
+    this.stepOff = grounded && Math.abs(this.stepOff || 0) < 0.6 ? (this.stepOff || 0) * Math.exp(-(dt || 0) * 14) : 0;
+    this.group.position.y += this.stepOff;
+    // swimming the crawl the body lies along the surface (the rig pivots at the feet, so lift it); treading water stays upright
+    this.swimLift = damp(this.swimLift || 0, this.state === 'swim' && this.char.anim === 'swim' ? 0.62 : 0, 4, dt || 0);
+    if (this.state === 'swim') this.group.position.y += Math.sin(this.game.time * 2.2) * 0.04 + this.swimLift;
     this.group.rotation.y = this.heading;
   }
 }

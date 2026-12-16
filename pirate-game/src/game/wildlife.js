@@ -110,7 +110,9 @@ export class Wildlife {
       const dx = a.target.x - a.x, dz = a.target.z - a.z; const d = Math.hypot(dx, dz);
       if (d < 0.4) { a.target = null; a.t = Math.min(a.t, 0.5 + Math.random()); a.state = 'idle'; }
       else {
-        const spd = { crab: 1.1, turtle: 0.35, monkey: 1.6, penguin: a.state === 'slide' ? 3 : 0.7, skeleton: 0.9, chicken: 1.3, goat: 0.9, cat: 1.4 }[a.kind] || 1;
+        let spd = { crab: 1.1, turtle: 0.35, monkey: 1.6, penguin: a.state === 'slide' ? 3 : 0.7, skeleton: 0.9, chicken: 1.3, goat: 0.9, cat: 1.4 }[a.kind] || 1;
+        // crabs scuttle in stop-and-go bursts; chickens trot in little spurts
+        if (a.kind === 'crab' || a.kind === 'chicken') { const k = Math.max(0, Math.sin(g.time * (a.kind === 'crab' ? 3.4 : 2.2) + a.home.x * 1.7)); spd *= 0.2 + k * 1.9; if (k < 0.12) a.paused = true; else a.paused = false; }
         let want = Math.atan2(dx, dz); if (a.kind === 'crab') want -= Math.PI / 2; // crabs walk sideways
         a.h += clamp(wrapAngle(want - a.h), -dt * 3, dt * 3);
         const mx = a.kind === 'crab' ? Math.cos(a.h) * -1 : Math.sin(a.h), mz = a.kind === 'crab' ? Math.sin(a.h) : Math.cos(a.h);
@@ -121,7 +123,16 @@ export class Wildlife {
     }
     a.y = Math.max(T.heightAt(a.x, a.z), a.kind === 'penguin' ? g.ocean.heightAt(a.x, a.z) - 0.25 : -99);
     m.group.position.set(a.x, a.y, a.z); m.group.rotation.y = a.h;
-    if (m.setMoving) m.setMoving(moving);
+    // near animals stand along the slope they are on (pitch and roll follow the ground)
+    if (near && a.kind !== 'skeleton') {
+      const r = a.kind === 'goat' ? 0.45 : 0.25; const fx = Math.sin(a.h) * r, fz = Math.cos(a.h) * r;
+      const hf = T.heightAt(a.x + fx, a.z + fz), hb = T.heightAt(a.x - fx, a.z - fz), hr = T.heightAt(a.x + fz, a.z - fx), hl = T.heightAt(a.x - fz, a.z + fx);
+      const kk = Math.min(1, dt * 6); const sea = a.y > hf + 0.05;
+      a.tp = (a.tp || 0) + ((sea ? 0 : clamp(-Math.atan2(hf - hb, r * 2), -0.45, 0.45)) - (a.tp || 0)) * kk; a.tr = (a.tr || 0) + ((sea ? 0 : clamp(Math.atan2(hr - hl, r * 2), -0.35, 0.35)) - (a.tr || 0)) * kk;
+      if (m.group.rotation.order !== 'YXZ') m.group.rotation.order = 'YXZ';
+      m.group.rotation.x = a.tp; m.group.rotation.z = a.tr;
+    }
+    if (m.setMoving) m.setMoving(moving && !a.paused);
     if (m.setState) { const st = moving ? (a.kind === 'penguin' && a.state === 'slide' ? 'slide' : 'walk') : a.state === 'walk' || a.state === 'slide' ? (a.kind === 'monkey' || a.kind === 'cat' ? 'sit' : 'idle') : a.state; if (a.kind !== 'crab' && a.kind !== 'turtle') m.setState(st); }
     if (m.setLOD) m.setLOD(!near);
     m.update(dt, moving ? 1 : 0);
