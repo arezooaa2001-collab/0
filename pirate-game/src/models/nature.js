@@ -79,6 +79,11 @@ function emissiveFromVertexColor(m, key) {
   m.customProgramCacheKey = () => key;
   return m;
 }
+const LEAF_LIGHT = `#include <lights_fragment_end>
+#if NUM_DIR_LIGHTS > 0
+  { float bl = max(dot(-geometryViewDir, directionalLights[0].direction), 0.0); bl *= bl;
+    reflectedLight.indirectDiffuse += diffuseColor.rgb * vec3(1.0, 1.05, 0.7) * directionalLights[0].color * bl * bl * 0.35; }
+#endif`;
 // Bright bark/fibre detail map (values ~0.8..1 so vertex colours keep their brightness)
 let _barkTex = null;
 function barkTexture() {
@@ -111,9 +116,10 @@ export function natMat(surface, profile = 'none') {
     if (surface === 'leaf') {
       // thin foliage: keep the authored (sky-biased) normals on both sides instead of flipping for back faces
       const prev = m.onBeforeCompile; const pk = m.customProgramCacheKey;
-      m.onBeforeCompile = (sh, rr) => { prev.call(m, sh, rr); sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.replace('normal *= faceDirection;', '')); };
+      // + sunlight shining through the leaves when the camera looks toward the sun (golden canopies at dusk)
+      m.onBeforeCompile = (sh, rr) => { prev.call(m, sh, rr); sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', THREE.ShaderChunk.normal_fragment_begin.replace('normal *= faceDirection;', '')).replace('#include <lights_fragment_end>', LEAF_LIGHT); };
       const base = profile !== 'none' ? pk.call(m) : 'natleaf';
-      m.customProgramCacheKey = () => base + ':leafN';
+      m.customProgramCacheKey = () => base + ':leafN2';
     }
     return m;
   });
