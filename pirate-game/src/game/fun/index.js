@@ -13,6 +13,7 @@ import { Fireworks } from './fireworks.js';
 import { Meteors } from './meteors.js';
 import { Targets } from './targets.js';
 import { Zipline } from './zipline.js';
+import { MORE_PARTS, MORE_WHEN_KEYS, fixMoreState } from './more.js';
 
 installFunData();
 
@@ -22,6 +23,8 @@ export class Fun {
     this.dolphin = new DolphinRide(this); this.glider = new Glider(this); this.spy = new Spyglass(this); this.detector = new Detector(this);
     this.fireworks = new Fireworks(this); this.meteors = new Meteors(this); this.targets = new Targets(this); this.zip = new Zipline(this);
     this.parts = [this.dolphin, this.glider, this.spy, this.detector, this.fireworks, this.meteors, this.targets, this.zip];
+    // second pack (balloon, horses, whales, storm hazards, pearls, campfire, shanty): this.balloon, this.horses...
+    for (const P of MORE_PARTS) { const p = new P(this); this.parts.push(p); if (p.key && !(p.key in this)) this[p.key] = p; }
     // runs before the islands are decorated: features may reserve clear corridors (zipline cables)
     for (const p of this.parts) { try { p.plan?.(); } catch (e) { console.error('fun plan', e); } }
     FUN_WHEN.fn = (mode, id) => this.wants(mode, id);
@@ -38,6 +41,7 @@ export class Fun {
   // taken off again next frame, so the player's own camera angle is never lost)
   camera(dt, ctx) {
     const c = this.game.cameraCtl; c.pitch -= this.bias; this.bias = 0;
+    for (const p of this.parts) if (p.camCtx?.(dt, ctx)) { this.biasCur = 0; return true; } // a part may retarget (or take over) the view
     if (this.spy.camera(dt, ctx)) { this.biasCur = 0; return true; }
     const m = this.game.mode; const want = m === 'foot' || m === 'ship' ? this.fireworks.lookUp(dt) : 0;
     this.biasCur = damp(this.biasCur, want, want < this.biasCur ? 1.6 : 1, dt);
@@ -45,7 +49,7 @@ export class Fun {
     return false;
   }
   reset() { this.game.state.fun = funDefaults(); this.dropCustom(); for (const p of this.parts) p.reset?.(); }
-  load(S) { S.fun = { ...funDefaults(), ...(S.fun || {}) }; this.dropCustom(); for (const p of this.parts) p.load?.(S); }
+  load(S) { S.fun = { ...funDefaults(), ...(S.fun || {}) }; fixMoreState(S); this.dropCustom(); for (const p of this.parts) p.load?.(S); }
   save(S) { this.S; for (const p of this.parts) p.save?.(S); }
   onStart(isNew) {
     this.hook();
@@ -95,7 +99,7 @@ export class Fun {
       case 'firework': return this.fireworks.canLaunch();
       case 'interact': return mode === 'ship' && !!g.shipInteract?.();
       case 'mastJump': return this.glider.canMastJump();
-      default: return true;
+      default: for (const p of this.parts) if (p.btns?.includes(id)) return !!p.wants(mode, id); return true;
     }
   }
   syncButtons(dt) {
@@ -131,7 +135,7 @@ export class Fun {
   }
   markers() { const out = []; for (const p of this.parts) if (p.markers) out.push(...p.markers()); return out; }
 }
-const FUN_WHEN_KEYS = { foot_spy: 1, foot_detector: 1, foot_firework: 1, swim_whistle: 1, ship_interact: 1, ship_spy: 1, ship_firework: 1, ship_mastJump: 1 };
+const FUN_WHEN_KEYS = { foot_spy: 1, foot_detector: 1, foot_firework: 1, swim_whistle: 1, ship_interact: 1, ship_spy: 1, ship_firework: 1, ship_mastJump: 1, ...MORE_WHEN_KEYS };
 const GADGET_TIPS = {
   spyglass: ['دوربین شکاری گرفتی! 🔭 دکمه‌ی «دیدبانی» رو بزن و دوردست‌ها رو نگاه کن: جزیره‌ها، حیوون‌های کمیاب و گنج‌های قایم‌شده!', 'دوربین شکاری گرفتی! 🔭 کلید L رو بزن و دوردست‌ها رو نگاه کن: جزیره‌ها، حیوون‌های کمیاب و گنج‌های قایم‌شده! با + و - زوم کن.'],
   detector: ['فلزیاب گرفتی! 📡 روی جزیره‌ها دکمه‌ی 📡 رو بزن و دنبال بوق‌بوقش برو. هرچی تندتر بوق بزنه، به گنج نزدیک‌تری!', 'فلزیاب گرفتی! 📡 روی جزیره‌ها کلید Y رو بزن و دنبال بوق‌بوقش برو. هرچی تندتر بوق بزنه، به گنج نزدیک‌تری!'],
