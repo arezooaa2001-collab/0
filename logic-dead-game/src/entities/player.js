@@ -156,7 +156,8 @@ export class Player {
     if (G.dim.forceFly && !this.flying) { this.flying = true; G.ui.setFlyUI(true); }
     const wasGround = b.grounded, vy = this.vel.y;
     moveBody(b, dt);
-    if (b.grounded) { if (!wasGround && vy < -12 * sc) { Audio.sfx('land', Math.min(2, -vy / 20 / sc)); if (sc > 20) { G.cam.shake(Math.min(2, sc / 400)); G.particles.emit(this.pos, 30, { color: 0xc8b88a, speed: 8 * sc, life: 1.5, size: 2 * sc }); } } this.airT = 0; if (this.flying && this.vel.y < 0 && Input.held('down')) { } }
+    if (b.grounded) { if (!wasGround && vy < -6.5 * sc && !this.flying) { G.cam.dip?.(Math.min(0.35, -vy * 0.018) * sc, 0.32); if (sc <= 20) G.particles.emit(this.pos.clone().setY(this.pos.y + 0.05), 8 + Math.min(20, -vy | 0), { colors: [0xb9ab8f, 0xa89b80], speed: 1.6 * sc, life: 0.7, size: 0.45 * sc, gravity: 2 }); }
+      if (!wasGround && vy < -12 * sc) { Audio.sfx('land', Math.min(2, -vy / 20 / sc)); if (sc > 20) { G.cam.shake(Math.min(2, sc / 400)); G.particles.emit(this.pos, 30, { color: 0xc8b88a, speed: 8 * sc, life: 1.5, size: 2 * sc }); } } this.airT = 0; if (this.flying && this.vel.y < 0 && Input.held('down')) { } }
     else this.airT += dt;
     if (this.flying && b.grounded && Input.held('down')) { this.flying = false; G.ui.setFlyUI(false); }
     if (G.dim.kill !== undefined && this.pos.y < G.dim.kill) this.respawn();

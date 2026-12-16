@@ -215,7 +215,7 @@ export class UI {
     const html = `<div class="cards">${Object.entries(DIMS).map(([id, d]) => `<button class="card ${cur === id ? 'on' : ''}" data-d="${id}"><span class="si">${d.icon}</span> ${esc(d.name)}</button>`).join('')}</div>
       <h3>☁️ لایه آسمان</h3><div class="row"><input id="skyL" type="number" min="1" max="9000" value="9000" style="width:120px"><button data-sky="1">رفتن به این لایه</button></div>
       <h3>🌏 دنیاهای ساخت خودت</h3><div class="cards">${cust.map((c, i) => `<button class="card" data-c="${i}">🌐 ${esc(c.name)}</button>`).join('') || '<p>هنوز دنیایی نساختی.</p>'}<button class="card" data-new="1">➕ ساخت دنیای جدید</button></div>
-      <h3>📍 مکان‌های زمین</h3><div class="cards">${Object.values(G.pois).filter(q => q.dim === 'earth').map(q => `<button class="card" data-poi="${q.id}">📍 ${esc(q.name)}</button>`).join('')}</div>`;
+      ${Object.entries(DIMS).map(([id, d]) => { const ps = Object.values(G.pois).filter(q => q.dim === id); return ps.length ? `<h3>${d.icon} مکان‌های ${esc(d.name)}</h3><div class="cards">${ps.map(q => `<button class="card" data-poi="${q.id}">📍 ${esc(q.name)}</button>`).join('')}</div>` : ''; }).join('')}`;
     const p = this.panel('سفر بین دنیاها 🌀', html, { wide: true });
     p.onclick = e => {
       const b = e.target.closest('button'); if (!b) return;
@@ -223,7 +223,7 @@ export class UI {
       if (b.dataset.sky) G.world.switchDim('sky', { layer: clamp(+p.querySelector('#skyL').value || 1, 1, 9000) | 0 });
       if (b.dataset.c) G.world.switchDim('custom', { cfg: cust[+b.dataset.c] });
       if (b.dataset.new) this.createWorldMenu();
-      if (b.dataset.poi) { this.closeAll(); G.world.travel('earth', b.dataset.poi); }
+      if (b.dataset.poi) { this.closeAll(); G.world.travel(G.pois[b.dataset.poi].dim, b.dataset.poi); }
     };
   }
   createWorldMenu() {

@@ -61,13 +61,33 @@ export class Story {
   }
   checkDone() {
     const ep = this.ep; if (this.pending || !ep.obj.every((o, k) => this.objDone(ep, this.S.prog, k))) return;
-    this.pending = 1; const i = this.S.ep;
+    this.pending = 1; const i = this.S.ep; (this.S.doneEps ||= {})[i] = 1; this.S.max = Math.max(this.S.max || 0, i + 1);
     try { ep.done?.(); } catch (e) { console.error(e); }
     const reward = G.econ.scaled(20 + i * 2); G.econ.add(reward);
     Audio.sfx('levelup'); G.ui.banner(`✅ قسمت ${fa(i + 1)} کامل شد: «${ep.t}»`, `جایزه: ${fmt(reward)} سکه`);
     G.magic.fx(G.player.pos.clone().setY(G.player.pos.y + 1), 0xffe066, 2);
     Events.emit('episodeDone', i + 1);
-    setTimeout(() => { this.pending = 0; this.begin(i + 1, true); if (this.finished) { G.ui.banner('🏆 هر ۹۳ قسمت داستان تمام شد!', 'دنیا مال توئه: حالت آزاد، جادوها و ماموریت‌های فرعی منتظرتن.'); Events.emit('storyFinished'); } G.save?.auto(); }, 2600);
+    setTimeout(() => { this.pending = 0; let nx = i + 1; if (this.S.replay) { this.S.replay = false; nx = this.firstOpen(); } this.begin(nx, true); if (this.finished) { G.ui.banner('🏆 هر ۹۳ قسمت داستان تمام شد!', 'دنیا مال توئه: حالت آزاد، جادوها و ماموریت‌های فرعی منتظرتن.'); Events.emit('storyFinished'); } G.save?.auto(); }, 2600);
+  }
+  isDone(i) { const S = this.S; return !!(S.doneEps?.[i]) || (!S.doneEps && i < S.ep); }
+  firstOpen() { for (let i = 0; i < this.total; i++) if (!this.isDone(i)) return i; return this.total; }
+  /** play any episode directly (forward or replay). Earlier world changes are applied so the episode makes sense. */
+  jump(i) {
+    i = Math.max(0, Math.min(this.total - 1, i | 0)); const S = this.S;
+    if (!S.doneEps) { S.doneEps = {}; for (let k = 0; k < S.ep; k++) S.doneEps[k] = 1; }
+    const toast = G.ui.toast; G.ui.toast = () => { };
+    try {
+      for (let k = 0; k < i; k++) {
+        const e = EPISODES[k];
+        if (e.start && !(S.started ||= {})[k]) { S.started[k] = 1; try { e.start(); } catch (err) { } try { e.done?.(); } catch (err) { } }
+        for (const o of e.obj) { if (o.e === 'restaurantBuilt') G.S.flags.restaurantBuilt = true; if (o.e === 'hotelBuilt') G.S.flags.hotelBuilt = true; }
+      }
+      if (G.S.flags.magicLock && !EPISODES[i].start?.toString().includes('lock')) { G.S.flags.magicLock = false; G.ui.refreshMagicBtn?.(); }
+    } finally { G.ui.toast = toast; }
+    S.replay = this.isDone(i); S.max = Math.max(S.max || 0, i);
+    if (S.started) delete S.started[i];
+    this.pending = 0; G.chars.sync?.(); this.begin(i, true); G.save?.auto();
+    const ep = EPISODES[i]; if (ep.go && G.pois[ep.go] && G.pois[ep.go].dim !== G.dim.id) G.ui.toast('📍 مقصد این قسمت در دنیای دیگه‌ست: از دفتر داستان «تله‌پورت به مقصد» رو بزن', 6);
   }
   skip() { if (this.finished) return; this.S.prog = this.ep.obj.map(o => o.n || 1); G.ui.toast('✨ این قسمت با جادو رد شد'); this.checkDone(); }
   // ----- side quests
@@ -89,16 +109,22 @@ export class Story {
   }
   openLog() {
     const S = this.S; let html = '';
+    if (this.finished) html += '<div class="card wide"><div class="cardT">🏆 داستان اصلی تمام شد</div><small>هر قسمتی رو از فهرست پایین دوباره بازی کن.</small></div>';
     if (!this.finished) { const ep = this.ep; html += `<div class="card wide"><div class="cardT">▶️ قسمت ${fa(S.ep + 1)}: ${esc(ep.t)}</div><small>فصل ${fa(ep.chapter)}: ${CHAPTERS[ep.chapter]}</small>${ep.obj.map((o, k) => `<div>${this.objDone(ep, S.prog, k) ? '✅' : '⬜'} ${esc(o.t)} ${(o.n || 1) > 1 ? `(${fa(Math.floor(S.prog[k]))}/${fa(o.n)})` : ''}</div>`).join('')}<div class="row"><button data-a="intro">🔁 دیدن دوباره داستان</button><button data-a="skip">⏭️ رد کردن با جادو</button>${ep.go ? '<button data-a="go">📍 تله‌پورت به مقصد</button>' : ''}</div></div>`; }
-    html += '<h3>ماموریت‌های فرعی ⭐</h3><div class="cards">' + SIDE.map(sq => { const unlocked = this.finished || (this.ep && sq.chapter <= this.ep.chapter); const done = S.sideDone?.[sq.id]; return `<div class="card"><div class="cardT">${done ? '✅' : unlocked ? '⭐' : '🔒'} ${esc(sq.t)}</div><small>${esc(sq.obj.map(o => o.t).join(' • '))}</small>${!done && unlocked ? `<button data-side="${sq.id}">${S.sideActive === sq.id ? 'در حال انجام...' : 'شروع'}</button>` : ''}</div>`; }).join('') + '</div>';
-    html += '<h3>همه قسمت‌ها</h3><div class="eplist">' + EPISODES.map((e, i) => `<div class="${i < S.ep ? 'done' : i === S.ep ? 'cur' : ''}">${i < S.ep ? '✅' : i === S.ep ? '▶️' : '🔒'} ${fa(i + 1)}. ${esc(e.t)}</div>`).join('') + '</div>';
-    const p = G.ui.panel(`داستان: منطق کامل مرده، جادوی کامل فعال 📖 (${fa(Math.min(S.ep, this.total))}/${fa(this.total)})`, html, { wide: true });
+    html += '<h3>📚 همه قسمت‌ها: هر قسمتی رو که بخوای بزن تا همون رو بازی کنی</h3>';
+    for (let c = 1; c < CHAPTERS.length; c++) {
+      const eps = EPISODES.map((e, i) => [e, i]).filter(([e]) => e.chapter === c); if (!eps.length) continue;
+      html += `<div class="chap"><b>فصل ${fa(c)}: ${esc(CHAPTERS[c])}</b><div class="eplist">` + eps.map(([e, i]) => { const st = i === S.ep && !this.finished ? 'cur' : this.isDone(i) ? 'done' : ''; return `<button class="ep ${st}" data-ep="${i}">${st === 'cur' ? '▶️' : st === 'done' ? '✅' : '🎬'} ${fa(i + 1)}. ${esc(e.t)}</button>`; }).join('') + '</div></div>';
+    }
+    html += '<h3>ماموریت‌های فرعی ⭐ (همه باز)</h3><div class="cards">' + SIDE.map(sq => { const done = S.sideDone?.[sq.id]; return `<div class="card"><div class="cardT">${done ? '✅' : '⭐'} ${esc(sq.t)}</div><small>${esc(sq.obj.map(o => o.t).join(' • '))}</small><button data-side="${sq.id}">${S.sideActive === sq.id ? 'در حال انجام...' : done ? 'دوباره بازی کن' : 'شروع'}</button></div>`; }).join('') + '</div>';
+    const p = G.ui.panel(`داستان: منطق کامل مرده، جادوی کامل فعال 📖 (${fa(EPISODES.filter((e, i) => this.isDone(i)).length)}/${fa(this.total)} انجام‌شده)`, html, { wide: true });
     p.onclick = e => {
       const b = e.target.closest('button'); if (!b) return;
       if (b.dataset.a === 'intro') { G.ui.closeAll(); G.ui.storyDialog(`قسمت ${fa(S.ep + 1)}`, this.ep.t, this.ep.intro); }
       if (b.dataset.a === 'skip') { G.ui.closeAll(); this.skip(); }
       if (b.dataset.a === 'go') { G.ui.closeAll(); G.world.travel(G.pois[this.ep.go].dim, this.ep.go); }
       if (b.dataset.side) { G.ui.closeAll(); this.startSide(b.dataset.side); }
+      if (b.dataset.ep) { G.ui.closeAll(); this.jump(+b.dataset.ep); }
     };
   }
 }

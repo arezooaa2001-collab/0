@@ -1,7 +1,9 @@
 // Procedural character models: humanoids (smooth & blocky), the Pot, dog, ghost, talking furniture, UFO, blobs
 import * as THREE from 'three';
 import { mat, stdMat, geo } from '../world/textures.js';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { clamp, lerp, TAU } from '../core/util.js';
+import { G } from '../core/ctx.js';
 
 const capsule = (r, l) => geo('cap' + r + '_' + l, () => new THREE.CapsuleGeometry(r, l, 4, 10).translate(0, -l / 2 - r, 0));
 const boxDown = (w, h, d) => geo('bd' + w + h + d, () => new THREE.BoxGeometry(w, h, d).translate(0, -h / 2, 0));
@@ -10,13 +12,20 @@ const box = (w, h, d) => geo('b' + w + '_' + h + '_' + d, () => new THREE.BoxGeo
 const cyl = (a, b, h, n = 16) => geo('c' + a + '_' + b + '_' + h + '_' + n, () => new THREE.CylinderGeometry(a, b, h, n));
 const M = (g, m, x = 0, y = 0, z = 0, p) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); o.castShadow = true; if (p) p.add(o); return o; };
 const grp = (x = 0, y = 0, z = 0, p) => { const g = new THREE.Group(); g.position.set(x, y, z); if (p) p.add(g); return g; };
+const latheG = (key, pts, seg, sz = 1) => geo('L' + key, () => { const g = new THREE.LatheGeometry(pts.map(([r, y]) => new THREE.Vector2(r, y)), seg); g.scale(1, 1, sz); g.computeVertexNormals(); return g; });
+const taperG = (r0, r1, len, seg = 12) => geo('T' + r0 + '_' + r1 + '_' + len, () => new THREE.CylinderGeometry(r1, r0, len, seg, 3).translate(0, -len / 2, 0));
+const handG = () => geo('hand2', () => { const parts = [new THREE.BoxGeometry(0.075, 0.085, 0.03).translate(0, -0.045, 0)]; for (let i = 0; i < 4; i++) parts.push(new THREE.CapsuleGeometry(0.0085, 0.05 - Math.abs(i - 1.5) * 0.008, 3, 6).translate(-0.027 + i * 0.018, -0.115 + Math.abs(i - 1.5) * 0.004, 0.004)); parts.push(new THREE.CapsuleGeometry(0.01, 0.035, 3, 6).rotateZ(0.7).translate(0.045, -0.055, 0.012)); return mergeGeometries(parts.map(g => { g.deleteAttribute('uv'); return g.index ? g.toNonIndexed() : g; })); });
+const shoeG = () => [geo('shoeTop2', () => new THREE.CapsuleGeometry(0.052, 0.15, 4, 12).rotateX(Math.PI / 2).scale(1.05, 0.72, 1).translate(0, 0.035, 0.045)), geo('shoeSole2', () => new THREE.BoxGeometry(0.108, 0.025, 0.27).translate(0, -0.005, 0.045))];
 
+const hlMat = () => (hlMat.m ||= new THREE.MeshBasicMaterial({ color: 0xffffff }));
 export function addEyes(parent, y, z, sep, r, o = {}) {
   const eyes = [];
   for (const s of [-1, 1]) {
     const e = grp(s * sep, y, z, parent);
-    M(sph(r), o.white || mat('eyeW'), 0, 0, 0, e).castShadow = false;
-    M(sph(r * 0.55), o.pupil || mat('eyeB'), 0, 0, r * 0.6, e).castShadow = false;
+    M(sph(r, 14, 10), o.white || mat('eyeW'), 0, 0, 0, e).castShadow = false;
+    const ir = M(sph(r * 0.58, 12, 8), o.iris || stdMat(o.irisColor ?? 0x5a3a1e, { r: 0.25 }), 0, 0, r * 0.5, e); ir.scale.z = 0.55; ir.castShadow = false;
+    M(sph(r * 0.32, 10, 6), o.pupil || mat('eyeB'), 0, 0, r * 0.74, e).castShadow = false;
+    const hl = M(sph(r * 0.12, 8, 6), mat('white'), r * 0.22, r * 0.25, r * 0.86, e); hl.material = hlMat(); hl.castShadow = false;
     eyes.push(e);
   }
   return eyes;
@@ -39,15 +48,18 @@ export function buildHumanoid(o = {}) {
   // torso
   if (blocky) M(box(0.5, 0.62, 0.26), shirt, 0, 0.31, 0, spine);
   else {
-    const t = M(capsule(0.2, 0.28), shirt, 0, 0.62, 0, spine); t.scale.set(1.1 * belly, 1, 0.65 * belly);
+    const t = M(latheG('torso', [[0, 0.0], [0.16, 0.0], [0.172, 0.09], [0.158, 0.22], [0.168, 0.34], [0.2, 0.46], [0.212, 0.52], [0.182, 0.59], [0.11, 0.635], [0.07, 0.65], [0, 0.65]], 24, 0.62), shirt, 0, 0.02, 0, spine); t.scale.set(belly, 1, belly);
+    for (const sx of [-1, 1]) M(sph(0.078, 14, 10), shirt, sx * 0.205 * belly, 0.545, 0, spine);
+    M(new THREE.TorusGeometry(0.07, 0.016, 8, 18), shirt, 0, 0.64, 0.004, spine).rotation.x = Math.PI / 2;
     if (belly > 1.2) M(sph(0.22), shirt, 0, 0.28, 0.08, spine).scale.set(1.1, 0.9, 1);
-    M(capsule(0.17, 0.05), pants, 0, 0.12, 0, spine).scale.set(1.15 * Math.min(belly, 1.3), 1, 0.7);
+    const pel = M(latheG('pelvis', [[0, -0.12], [0.158, -0.12], [0.17, -0.04], [0.163, 0.04], [0.158, 0.06], [0, 0.06]], 20, 0.7), pants, 0, 0.0, 0, spine); pel.scale.set(Math.min(belly, 1.3), 1, Math.min(belly, 1.3));
+    M(cyl(0.162, 0.162, 0.035, 20), stdMat(0x2b1d14, { r: 0.5 }), 0, 0.045, 0, spine).scale.set(Math.min(belly, 1.3), 1, 0.7 * Math.min(belly, 1.3));
   }
   if (o.suit) { M(box(0.07, 0.38, 0.02), stdMat(o.tie ?? 0xc0102a), 0, 0.36, 0.14 * belly, spine); M(box(0.2, 0.06, 0.03), stdMat(0xffffff), 0, 0.55, 0.12 * belly, spine); }
   if (o.robe) { const r = M(cyl(0.22, 0.42, 1.0, 14), shirt, 0, -0.08, 0, spine); r.castShadow = true; }
   if (o.apron) M(box(0.36, 0.55, 0.02), stdMat(0xffffff), 0, 0.15, 0.15, spine);
   if (o.chain) { const c = M(new THREE.TorusGeometry(0.16, 0.025, 6, 16), mat('gold'), 0, 0.42, 0.09, spine); c.rotation.x = 1.2; }
-  if (o.cape) { const c = M(box(0.5, 0.9, 0.03), stdMat(o.cape, { side: THREE.DoubleSide }), 0, 0.02, -0.16, spine); c.geometry = geo('cape', () => new THREE.BoxGeometry(0.5, 0.9, 0.03).translate(0, -0.35, 0)); c.position.y = 0.6; J.cape = c; }
+  if (o.cape) { const c = M(box(0.5, 0.9, 0.03), stdMat(o.cape, { side: THREE.DoubleSide }), 0, 0.02, -0.16, spine); c.geometry = geo('cape', () => new THREE.BoxGeometry(0.5, 0.9, 0.03).translate(0, -0.35, 0)); c.position.y = 0.6; c.userData.keep = true; J.cape = c; }
   if (o.wings) for (const s of [-1, 1]) { const w = M(new THREE.SphereGeometry(0.35, 10, 8), stdMat(0xffffff, { r: 0.4, e: 0xffffee, ei: 0.3 }), s * 0.28, 0.45, -0.2, spine); w.scale.set(0.35, 1, 0.15); w.rotation.z = s * -0.6; }
   // neck/head
   const neck = grp(0, blocky ? 0.62 : 0.66, 0, spine); J.neck = neck;
@@ -65,7 +77,7 @@ export function buildHumanoid(o = {}) {
     J.eyes = [];
   } else {
     const big = o.type === 'alien' ? 1.45 : o.type === 'martian' ? 1.2 : 1;
-    hy = 0.17 * big; const hd = M(sph(0.17), skin, 0, hy, 0, head); hd.scale.set(big, big * (o.type === 'alien' ? 1.15 : 1.05), big);
+    hy = 0.17 * big; const hd = M(sph(0.17, 24, 18), skin, 0, hy, 0, head); hd.scale.set(big * (o.type ? 1 : 0.92), big * (o.type === 'alien' ? 1.15 : 1.08), big);
     if (o.type === 'alien') {
       J.eyes = [];
       for (const s of [-1, 1]) { const e = M(sph(0.06), mat('eyeB'), s * 0.09, hy + 0.02, 0.19, head); e.scale.set(1, 1.6, 0.6); e.rotation.z = s * 0.4; J.eyes.push(e); }
@@ -75,9 +87,14 @@ export function buildHumanoid(o = {}) {
       const e3 = addEyes(head, hy + 0.13, 0.15, 0, 0.04); J.eyes.push(...e3.slice(0, 1)); e3[1].visible = false;
       M(cyl(0.01, 0.01, 0.25), skin, 0, hy + 0.3, 0, head); M(sph(0.04), stdMat(0xffee00, { e: 0xffaa00, ei: 2 }), 0, hy + 0.43, 0, head);
     } else {
-      J.eyes = addEyes(head, hy + 0.03, 0.135, 0.06, 0.042);
-      M(sph(0.03), skin, 0, hy - 0.02, 0.17, head); // nose
-      J.mouth = addMouth(head, hy - 0.07, 0.145, 0.04);
+      M(cyl(0.055, 0.062, 0.12, 12), skin, 0, -0.02, -0.005, head);
+      M(sph(0.085, 16, 12), skin, 0, hy - 0.06, 0.035, head).scale.set(1, 0.85, 1);
+      for (const sx of [-1, 1]) { const ear = M(sph(0.026, 10, 8), skin, sx * 0.158, hy - 0.005, -0.01, head); ear.scale.set(0.5, 1, 0.75); }
+      J.eyes = addEyes(head, hy + 0.025, 0.125, 0.058, 0.034, { irisColor: o.eyeColor });
+      for (const [sx, e] of [[-1, J.eyes[0]], [1, J.eyes[1]]]) { const lid = M(new THREE.SphereGeometry(0.037, 14, 8, 0, TAU, 0, Math.PI * 0.5), skin, sx * 0.058, hy + 0.025, 0.125, head); lid.rotation.x = -0.35; lid.castShadow = false; lid.userData.keep = true; e.userData.lid = lid; }
+      for (const sx of [-1, 1]) { const b = M(box(0.06, 0.012, 0.018), stdMat(o.hair ?? 0x2b1b10, { r: 0.9 }), sx * 0.058, hy + 0.075, 0.148, head); b.rotation.z = -sx * 0.12; }
+      const nose = M(new THREE.ConeGeometry(0.022, 0.06, 10), skin, 0, hy - 0.02, 0.168, head); nose.rotation.x = Math.PI / 2 + 0.3;
+      J.mouth = addMouth(head, hy - 0.072, 0.148, 0.032, stdMat(0xb5544e, { r: 0.4 })); J.mouth.userData.keep = true;
       if (o.mustache) M(box(0.12, 0.025, 0.03), hairM.color.getHex() === 0xffffff ? hairM : stdMat(o.mustacheColor ?? 0x222222), 0, hy - 0.045, 0.16, head);
       if (o.beard) { const b = M(sph(0.13), stdMat(o.beardColor ?? 0xdddddd), 0, hy - 0.12, 0.06, head); b.scale.set(1, 1.2, 0.8); }
       const hsy = o.hairStyle || 'short';
@@ -102,21 +119,21 @@ export function buildHumanoid(o = {}) {
     const side = s > 0 ? 'L' : 'R';
     const sh = grp(s * (blocky ? 0.33 : 0.25 * belly), blocky ? 0.58 : 0.56, 0, spine); J['sh' + side] = sh;
     if (blocky) { M(boxDown(0.16, 0.32, 0.16), shirt, 0, 0, 0, sh); }
-    else M(capsule(0.06, 0.16), shirt, 0, 0, 0, sh);
+    else { M(taperG(0.062, 0.05, 0.29), shirt, 0, 0, 0, sh); M(sph(0.062, 12, 8), shirt, 0, 0, 0, sh); }
     const el = grp(0, blocky ? -0.32 : -0.28, 0, sh); J['el' + side] = el;
     if (blocky) M(boxDown(0.15, 0.3, 0.15), o.type === 'zombie' ? skin : shirt, 0, 0, 0, el);
-    else M(capsule(0.05, 0.16), o.longSleeve === false ? skin : shirt, 0, 0, 0, el);
+    else { const fm = o.longSleeve === false ? skin : shirt; M(taperG(0.048, 0.037, 0.27), fm, 0, 0, 0, el); M(sph(0.049, 10, 8), fm, 0, 0, 0, el); if (o.longSleeve !== false) M(taperG(0.04, 0.036, 0.03), skin, 0, -0.255, 0, el); }
     const hand = grp(0, blocky ? -0.3 : -0.28, 0, el); J['hand' + side] = hand;
-    if (!blocky) M(sph(0.06), o.gloves ? stdMat(o.gloves) : skin, 0, -0.02, 0, hand);
+    if (!blocky) { const hm = M(handG(), o.gloves ? stdMat(o.gloves) : skin, 0, 0.01, 0, hand); hm.scale.x = s; }
   }
   // legs
   for (const s of [-1, 1]) {
     const side = s > 0 ? 'L' : 'R';
     const hp = grp(s * (blocky ? 0.12 : 0.1), blocky ? 0 : 0.02, 0, hips); J['hip' + side] = hp;
-    if (blocky) M(boxDown(0.2, 0.46, 0.2), pants, 0, 0, 0, hp); else M(capsule(0.075, 0.28), pants, 0, 0, 0, hp);
+    if (blocky) M(boxDown(0.2, 0.46, 0.2), pants, 0, 0, 0, hp); else { M(taperG(0.088, 0.064, 0.44), pants, 0, 0, 0, hp); M(sph(0.085, 12, 8), pants, 0, 0, 0, hp).scale.y = 0.7; }
     const kn = grp(0, blocky ? -0.46 : -0.44, 0, hp); J['kn' + side] = kn;
-    if (blocky) M(boxDown(0.19, 0.46, 0.19), pants, 0, 0, 0, kn); else M(capsule(0.065, 0.3), pants, 0, 0, 0, kn);
-    if (!blocky) M(box(0.12, 0.08, 0.24), shoes, 0, -0.47, 0.05, kn); else M(box(0.2, 0.06, 0.24), shoes, 0, -0.46, 0.03, kn);
+    if (blocky) M(boxDown(0.19, 0.46, 0.19), pants, 0, 0, 0, kn); else { M(taperG(0.064, 0.048, 0.41), pants, 0, 0, 0, kn); M(sph(0.064, 12, 8), pants, 0, 0, 0, kn); }
+    if (!blocky) { const [tg, sg] = shoeG(); M(tg, shoes, 0, -0.475, 0, kn); M(sg, stdMat(0xf2f2f2, { r: 0.7 }), 0, -0.475, 0, kn); } else M(box(0.2, 0.06, 0.24), shoes, 0, -0.46, 0.03, kn);
   }
   // props in right hand
   const props = {};
@@ -130,7 +147,25 @@ export function buildHumanoid(o = {}) {
   J.props = props; J.mats = { skin, shirt, pants, shoes, hair: hairM };
   if (o.scale) root.scale.setScalar(o.scale);
   root.traverse(c => { if (c.isMesh) c.receiveShadow = false; });
+  mergeStatic(root);
   return J;
+}
+
+
+/** merge sibling meshes that share a material (per joint group) so a character costs a handful of draw calls */
+export function mergeStatic(node) {
+  const by = new Map();
+  for (const c of node.children) if (c.isMesh && !c.userData.keep && !c.children.length && c.visible) { const k = c.material.uuid; if (!by.has(k)) by.set(k, []); by.get(k).push(c); }
+  for (const list of by.values()) {
+    if (list.length < 2) continue;
+    const allUv = list.every(m => m.geometry.attributes.uv);
+    const geos = list.map(m => { m.updateMatrix(); let g = m.geometry.clone(); g.applyMatrix4(m.matrix); if (g.index) g = g.toNonIndexed(); for (const k of Object.keys(g.attributes)) if (!(k === 'position' || k === 'normal' || (k === 'uv' && allUv))) g.deleteAttribute(k); g.morphAttributes = {}; return g; });
+    const merged = mergeGeometries(geos); if (!merged) continue;
+    const mesh = new THREE.Mesh(merged, list[0].material); mesh.castShadow = list.some(m => m.castShadow); mesh.receiveShadow = list.some(m => m.receiveShadow);
+    node.add(mesh); for (const m of list) node.remove(m);
+  }
+  for (const c of node.children) if (!c.isMesh || c.children.length) mergeStatic(c);
+  return node;
 }
 
 export function addHat(head, hat, color, hy = 0.17, blocky) {
@@ -155,26 +190,59 @@ export function addHat(head, hat, color, hy = 0.17, blocky) {
 /** The Pot (قابلمه) model with cartoon face and hopping feet */
 export function buildPot(o = {}) {
   const root = new THREE.Group(); const body = grp(0, 0, 0, root);
-  const color = o.color ?? 0xc7ccd4; const m = o.enamel ? stdMat(color, { r: 0.25, m: 0.1 }) : stdMat(color, { r: 0.22, m: 0.95 });
-  const pts = []; for (let i = 0; i <= 12; i++) { const t = i / 12; pts.push(new THREE.Vector2(0.02 + 0.5 * Math.sin(Math.min(1, t * 1.6) * Math.PI / 2) - (t > 0.9 ? 0 : 0), t * 0.8)); }
-  pts.push(new THREE.Vector2(0.56, 0.8), new THREE.Vector2(0.56, 0.84), new THREE.Vector2(0.5, 0.84));
-  const pot = M(new THREE.LatheGeometry(pts, 28), m, 0, 0.18, 0, body); pot.material.side = THREE.DoubleSide;
+  const color = o.color ?? 0xc9ced6; const hq = (G.Q?.level ?? 3) >= 2;
+  const m = o.enamel ? new THREE.MeshPhysicalMaterial({ color, roughness: 0.18, metalness: 0.05, clearcoat: 1, clearcoatRoughness: 0.05 })
+    : hq ? new THREE.MeshPhysicalMaterial({ color, roughness: 0.26, metalness: 1, anisotropy: 0.75, anisotropyRotation: Math.PI / 2, clearcoat: 0.3, clearcoatRoughness: 0.15 }) : stdMat(color, { r: 0.24, m: 1 });
+  const inner = stdMat(o.enamel ? color : 0x8d939b, { r: 0.35, m: o.enamel ? 0.05 : 0.9 });
+  // body: flat base with rounded heel, straight-ish walls, rolled rim
+  const pts = [[0, 0], [0.38, 0], [0.47, 0.03], [0.515, 0.1], [0.53, 0.25], [0.535, 0.6], [0.54, 0.78], [0.565, 0.8], [0.578, 0.825], [0.565, 0.845], [0.535, 0.84]].map(([x, y]) => new THREE.Vector2(x, y));
+  const pot = M(geo('potBody2', () => new THREE.LatheGeometry(pts, 48)), m, 0, 0.18, 0, body);
+  M(geo('potIn2', () => new THREE.LatheGeometry([[0.525, 0.83], [0.52, 0.1], [0.0, 0.06]].map(([x, y]) => new THREE.Vector2(x, y)), 40)), inner, 0, 0.18, 0, body).castShadow = false;
+  // base ring (encapsulated base)
+  M(geo('potBase', () => new THREE.CylinderGeometry(0.4, 0.4, 0.02, 40)), stdMat(0x9aa0a8, { m: 1, r: 0.45 }), 0, 0.19, 0, body);
+  // lid: domed steel with rim + bakelite knob on a steel collar
   const lid = grp(0, 1.02, 0, body);
-  const lp = []; for (let i = 0; i <= 8; i++) { const t = i / 8; lp.push(new THREE.Vector2(0.55 * Math.cos(t * Math.PI / 2.4), 0.18 * Math.sin(t * Math.PI / 2))); }
-  M(new THREE.LatheGeometry(lp.reverse(), 28), m, 0, 0, 0, lid); M(sph(0.07), mat('black'), 0, 0.2, 0, lid);
-  for (const s of [-1, 1]) { const h = M(new THREE.TorusGeometry(0.11, 0.03, 8, 14, Math.PI), mat('black'), s * 0.56, 0.78, 0, body); h.rotation.z = s * -Math.PI / 2; }
-  if (o.dots) for (let i = 0; i < 10; i++) { const a = i / 10 * TAU; M(sph(0.045), mat('white'), Math.cos(a) * 0.5, 0.45 + (i % 2) * 0.22, Math.sin(a) * 0.5, body).scale.set(1, 1, 0.3); }
-  const eyes = addEyes(body, 0.68, 0.46, 0.15, 0.1);
-  const mouth = addMouth(body, 0.48, 0.5, 0.09);
+  const lp = []; for (let i = 0; i <= 14; i++) { const t = i / 14; lp.push(new THREE.Vector2(0.585 * Math.cos(t * Math.PI / 2.25), 0.17 * Math.sin(t * Math.PI / 2) + (i === 0 ? -0.015 : 0))); }
+  M(geo('potLid2', () => new THREE.LatheGeometry(lp.reverse(), 48)), m, 0, 0, 0, lid);
+  M(geo('potLidRim', () => new THREE.TorusGeometry(0.575, 0.016, 8, 48).rotateX(Math.PI / 2)), m, 0, -0.005, 0, lid);
+  M(cyl(0.06, 0.075, 0.04, 20), m, 0, 0.185, 0, lid);
+  const knob = mat('black').clone(); knob.roughness = 0.35; knob.userData.shared = false;
+  M(geo('potKnob', () => new THREE.LatheGeometry([[0, 0], [0.05, 0], [0.085, 0.03], [0.09, 0.06], [0.07, 0.09], [0, 0.1]].map(([x, y]) => new THREE.Vector2(x, y)), 24)), knob, 0, 0.2, 0, lid);
+  // riveted steel loop handles
+  for (const s of [-1, 1]) {
+    const h = M(geo('potHandle', () => new THREE.TorusGeometry(0.12, 0.025, 10, 20, Math.PI)), m, s * 0.6, 0.86, 0, body); h.rotation.set(0, s > 0 ? 0 : Math.PI, -Math.PI / 2);
+    for (const dz of [-1, 1]) { M(geo('potPlate', () => new THREE.BoxGeometry(0.03, 0.06, 0.05)), m, s * 0.545, 0.86, dz * 0.12, body); M(sph(0.011, 8, 6), m, s * 0.56, 0.86, dz * 0.12, body); }
+  }
+  if (o.dots) for (let i = 0; i < 10; i++) { const a = i / 10 * TAU; M(sph(0.045), mat('white'), Math.cos(a) * 0.54, 0.45 + (i % 2) * 0.22, Math.sin(a) * 0.54, body).scale.set(1, 1, 0.3); }
+  // face: glossy eyes with lids & brows, mouth
+  const eyes = addEyes(body, 0.68, 0.47, 0.16, 0.1, { irisColor: o.eyeColor ?? 0x3d6fb6 });
+  for (const [sx, e] of [[-1, eyes[0]], [1, eyes[1]]]) {
+    const lid2 = M(new THREE.SphereGeometry(0.106, 18, 10, 0, TAU, 0, Math.PI * 0.5), m, sx * 0.16, 0.68, 0.47, body); lid2.rotation.x = -0.55; lid2.castShadow = false; lid2.userData.keep = true; e.userData.lid = lid2;
+    const brow = M(geo('potBrow', () => new THREE.CapsuleGeometry(0.016, 0.1, 4, 8).rotateZ(Math.PI / 2)), mat('black'), sx * 0.16, 0.83, 0.5, body); brow.rotation.z = -sx * 0.15; brow.castShadow = false; brow.userData.keep = true; e.userData.brow = brow;
+  }
+  const mouth = addMouth(body, 0.48, 0.535, 0.09, stdMat(0x2a1010, { r: 0.4 }));
+  // limbs: slim black arms with white cartoon gloves, legs with sneakers
   const feet = [];
-  for (const s of [-1, 1]) { const f = grp(s * 0.22, 0.2, 0, body); M(capsule(0.05, 0.08), mat('black'), 0, 0, 0, f); M(box(0.14, 0.07, 0.22), stdMat(o.shoe ?? 0xd62828), 0, -0.2, 0.04, f); feet.push(f); }
-  const arms = [];
-  for (const s of [-1, 1]) { const a = grp(s * 0.5, 0.55, 0, body); M(capsule(0.035, 0.22), mat('black'), 0, 0, 0, a); M(sph(0.07), mat('white'), 0, -0.32, 0, a); a.rotation.z = s * 0.5; arms.push(a); }
+  const limb = stdMat(0x1c1c1e, { r: 0.45 });
+  for (const s of [-1, 1]) {
+    const f = grp(s * 0.22, 0.2, 0, body); M(taperG(0.045, 0.04, 0.17, 10), limb, 0, 0.02, 0, f);
+    const [tg, sg] = shoeG(); const sh = M(tg, stdMat(o.shoe ?? 0xd62828, { r: 0.45 }), 0, -0.17, 0.02, f); sh.scale.set(1.25, 1.25, 1.1); const so = M(sg, stdMat(0xf5f5f5, { r: 0.6 }), 0, -0.17, 0.02, f); so.scale.set(1.25, 1.25, 1.1);
+    feet.push(f);
+  }
+  const arms = [], glove = stdMat(0xffffff, { r: 0.55 });
+  for (const s of [-1, 1]) {
+    const a = grp(s * 0.53, 0.55, 0, body); M(taperG(0.032, 0.028, 0.27, 10), limb, 0, 0, 0, a);
+    const hnd = grp(0, -0.3, 0, a); M(sph(0.065, 14, 10), glove, 0, -0.02, 0, hnd).scale.set(1.1, 0.9, 0.75); M(cyl(0.05, 0.055, 0.045, 14), glove, 0, 0.035, 0, hnd);
+    for (let k = 0; k < 3; k++) M(geo('gf', () => new THREE.CapsuleGeometry(0.018, 0.045, 3, 8)), glove, -0.03 + k * 0.03, -0.085, 0.01, hnd);
+    M(geo('gt', () => new THREE.CapsuleGeometry(0.018, 0.035, 3, 8)), glove, s * 0.055, -0.03, 0.02, hnd).rotation.z = s * 0.8;
+    a.rotation.z = s * 0.5; arms.push(a);
+  }
   if (o.hat) addHat(lid, o.hat, o.hatColor, 0.05);
   if (o.beard) { const b = M(sph(0.2), stdMat(0xeeeeee), 0, 0.33, 0.42, body); b.scale.set(1, 1.3, 0.5); }
   if (o.halo) { const h = M(new THREE.TorusGeometry(0.35, 0.04, 8, 24), stdMat(0xffe680, { e: 0xffd040, ei: 2 }), 0, 1.55, 0, body); h.rotation.x = Math.PI / 2; }
   if (o.wings) for (const s of [-1, 1]) { const w = M(sph(0.5), stdMat(0xffffff, { e: 0xffffee, ei: 0.3 }), s * 0.75, 0.8, -0.2, body); w.scale.set(0.5, 0.9, 0.15); w.rotation.z = s * -0.5; }
-  root.traverse(c => c.isMesh && (c.castShadow = true));
+  root.traverse(c => c.isMesh && c.castShadow !== false && (c.castShadow = true));
+  mouth.userData.keep = true; mergeStatic(root);
   return { root, body, lid, eyes, mouth, feet, arms, mat: m, isPot: true };
 }
 
@@ -189,7 +257,7 @@ export function animatePot(P, dt, t, moving, speed = 1, state = 'idle') {
   P.arms.forEach((a, i) => { const s = i ? 1 : -1; a.rotation.z = s * (state === 'cast' || state === 'dance' || state === 'cheer' ? 2.4 + Math.sin(t * 8 + i) * 0.3 : 0.5 + (moving ? Math.sin(t * 9 + i * 3) * 0.3 : Math.sin(t * 2) * 0.05)); });
   blink(P.eyes, t);
 }
-export function blink(eyes, t) { if (!eyes) return; const b = (t % 3.7) < 0.12 ? 0.1 : 1; eyes.forEach(e => e.scale.y = b); }
+export function blink(eyes, t) { if (!eyes) return; const closed = (t % 3.7) < 0.12; eyes.forEach(e => { if (e.userData.lid) { e.userData.lid.rotation.x = closed ? 0.95 : -0.35; } else e.scale.y = closed ? 0.1 : 1; }); }
 
 export function buildDog(o = {}) {
   const root = new THREE.Group(); const b = grp(0, 0.55, 0, root); const fur = stdMat(o.fur ?? 0xc68642, { r: 0.9 }); const arm = stdMat(o.armor ?? 0x4fc3ff, { m: 0.9, r: 0.25, e: o.armor ?? 0x1a66ff, ei: 0.4 });
@@ -259,9 +327,9 @@ export class Animator {
       case 'walk': case 'run': case 'stomp': case 'zombie': {
         const run = state === 'run'; this.phase += dt * (run ? 11 : 7) * Math.max(0.5, speed);
         const p = this.phase, A = run ? 1.0 : state === 'stomp' ? 0.7 : 0.55;
-        t.hpLX = -s(p) * A; t.hpRX = s(p) * A; t.knLX = Math.max(0, s(p)) * A * 1.4; t.knRX = Math.max(0, -s(p)) * A * 1.4;
-        t.shLX = s(p) * A * 0.9; t.shRX = -s(p) * A * 0.9; t.elLX = run ? -1.3 : -0.2; t.elRX = run ? -1.3 : -0.2; t.shLZ = 0.1; t.shRZ = -0.1;
-        t.hipsY = Math.abs(c(p)) * (run ? 0.07 : 0.03) - (run ? 0.04 : 0); t.spX = run ? 0.18 : 0.03; t.spY = s(p) * 0.08;
+        t.hpLX = -s(p) * A; t.hpRX = s(p) * A; t.knLX = 0.08 + Math.max(0, c(p)) * A * 2.0; t.knRX = 0.08 + Math.max(0, -c(p)) * A * 2.0;
+        t.shLX = s(p) * A * 0.95; t.shRX = -s(p) * A * 0.95; t.elLX = (run ? -1.35 : -0.25) - Math.max(0, -s(p)) * 0.45; t.elRX = (run ? -1.35 : -0.25) - Math.max(0, s(p)) * 0.45; t.shLZ = 0.1; t.shRZ = -0.1;
+        t.hipsY = Math.abs(c(p)) * (run ? 0.07 : 0.035) - (run ? 0.05 : 0.012); t.spX = run ? 0.2 : 0.04; t.spY = s(p) * 0.09; t.nkY = -s(p) * 0.07; t.nkX = run ? -0.12 : 0;
         if (state === 'zombie') { t.shLX = t.shRX = -1.5; t.elLX = t.elRX = 0; t.spX = 0.1; t.nkX = 0.2; }
         if (state === 'stomp') { t.spX = 0.08; t.shLZ = 0.4; t.shRZ = -0.4; }
         break; }

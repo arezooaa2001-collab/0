@@ -6,8 +6,13 @@ import { Dimension } from './base.js';
 import { mulberry, smooth, fbm2, ridge2, vnoise2, hash2, clamp, disposeTree, rand, pick } from '../core/util.js';
 import { TEX, mat, BOXB } from '../world/textures.js';
 import { buildLandmarks } from '../world/structures.js';
+import { Grass } from '../world/grass.js';
+import { floraGeos, floraLow, floraMaterial } from '../world/flora.js';
+import { propGeos, propMaterial, blockSlots, propHash } from '../world/props.js';
+import { simpleCarGeo, simpleMat } from '../entities/vehicles.js';
 
 export const CELL = 1000, CH = 250;
+const WALK_H = 0.14, WALK_RING = [[8, 8, 92, 12], [8, 88, 92, 92], [8, 12, 12, 88], [88, 12, 92, 88]];
 export const REGIONS = {
   main: { name: 'شهر قابلمه (شهر اصلی)', city: 1, col: '#f0b44c' },
   luxury: { name: 'شهر مدرن و لوکس', city: 1, col: '#5fb8ff' },
@@ -56,38 +61,219 @@ export const RESERVED = {
 };
 
 export function buildingMaterial(U) {
-  const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.78, metalness: 0.05 });
+  const m = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.8, metalness: 0.02 });
   m.onBeforeCompile = sh => {
     Object.assign(sh.uniforms, U);
-    sh.vertexShader = 'attribute vec4 aMeta;\nvarying vec4 vMeta;\nvarying vec3 vWP;\nvarying vec3 vWN;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
-      vMeta = aMeta; vec4 _wp = modelMatrix * instanceMatrix * vec4(position,1.0); vWP = _wp.xyz; vWN = normalize(mat3(modelMatrix) * mat3(instanceMatrix) * normal);`);
-    sh.fragmentShader = 'uniform float uNight; uniform float uStyle; uniform float uTime; uniform float uLights;\nvarying vec4 vMeta;\nvarying vec3 vWP;\nvarying vec3 vWN;\nfloat h21(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}\n' + sh.fragmentShader
+    sh.vertexShader = 'attribute vec4 aMeta;\nvarying vec4 vMeta;\nvarying vec3 vWP;\nvarying vec3 vWN;\nvarying vec3 vLoc;\nvarying vec3 vScl;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+      vMeta = aMeta; vec4 _wp = modelMatrix * instanceMatrix * vec4(position,1.0); vWP = _wp.xyz; vWN = normalize(mat3(modelMatrix) * mat3(instanceMatrix) * normal);
+      vLoc = position; vScl = vec3(length(instanceMatrix[0].xyz), length(instanceMatrix[1].xyz), length(instanceMatrix[2].xyz));`);
+    sh.fragmentShader = `uniform float uNight; uniform float uStyle; uniform float uTime; uniform float uLights;
+varying vec4 vMeta; varying vec3 vWP; varying vec3 vWN; varying vec3 vLoc; varying vec3 vScl;
+float h21(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7))) * 43758.5453); }
+float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f); return mix(mix(h21(i), h21(i+vec2(1,0)), f.x), mix(h21(i+vec2(0,1)), h21(i+vec2(1,1)), f.x), f.y); }
+float box2(vec2 p, vec2 a, vec2 b){ return step(a.x,p.x)*step(p.x,b.x)*step(a.y,p.y)*step(p.y,b.y); }
+float aas(float e, float x, float w){ return smoothstep(e - w, e + w, x); }
+float boxA(vec2 p, vec2 a, vec2 b, vec2 w){ return aas(a.x,p.x,w.x)*(1.0-aas(b.x,p.x,w.x))*aas(a.y,p.y,w.y)*(1.0-aas(b.y,p.y,w.y)); }
+` + sh.fragmentShader
       .replace('#include <color_fragment>', `#include <color_fragment>
-        float side = step(abs(vWN.y), 0.5);
-        float uu = abs(vWN.x) > 0.5 ? vWP.z : vWP.x;
-        float ww = vMeta.w > 0.5 ? 2.0 : 3.2;
-        vec2 cell = vec2(floor(uu/ww), floor(vWP.y/3.6));
-        vec2 ff = vec2(fract(uu/ww), fract(vWP.y/3.6));
-        float isWin = side * step(0.16,ff.x)*step(ff.x,0.84)*step(0.22,ff.y)*step(ff.y,0.86) * step(2.0, vWP.y);
-        if (vMeta.w > 1.5) isWin = side * step(2.0, vWP.y) * step(0.1, ff.y);
-        float isLit = isWin * step(0.48, h21(cell + vMeta.z*13.0)) * max(uNight, uLights);
+        vec3 N0 = normalize(vWN); float side = step(abs(N0.y), 0.5);
+        float sd = floor(vMeta.z * 997.0 + 0.5) / 997.0; /* quantized: hashing an interpolated value would sparkle */ float r1 = h21(vec2(sd*91.7, 1.3)), r2 = h21(vec2(sd*37.1, 7.9)), r3 = h21(vec2(sd*13.3, 3.1));
+        bool onX = abs(N0.x) > 0.5; float faceW = onX ? vScl.z : vScl.x; float Hb = vScl.y;
+        float u = ((onX ? vLoc.z : vLoc.x) + 0.5) * faceW; float y = vLoc.y * Hb; float edgeD = min(u, faceW - u); float topD = Hb - y;
+        float fw = length(fwidth(vWP)); float aa = 1.0 - smoothstep(0.006, 0.028, fw); float mid = 1.0 - smoothstep(0.04, 0.16, fw);
+        float ws = vMeta.w; float wallT = floor(r1 * 3.0); // 0 concrete panels, 1 brick, 2 plaster/stone
+        float gf = 4.6, fh = 3.3 + r2 * 0.6, pil = Hb > 9.0 ? 0.7 : 0.35, par = Hb > 9.0 ? 1.2 : 0.6;
+        float span = max(faceW - 2.0 * pil, 0.5), wwant = ws > 1.5 ? 1.6 : ws > 0.5 ? 2.0 : 2.7 + r3 * 0.9;
+        float nW = max(1.0, floor(span / wwant)), cw = span / nW, uu = u - pil;
+        vec2 cell = vec2(floor(uu / cw), floor((y - gf) / fh)); vec2 ff = vec2(fract(uu / cw), fract((y - gf) / fh)); vec2 fwc = max(fwidth(vec2(uu / cw, (y - gf) / fh)) * 0.8, vec2(1e-4));
+        float upper = step(gf, y) * step(par, topD) * step(pil, edgeD) * side;
+        float wx = ws > 1.5 ? 0.03 : ws > 0.5 ? 0.12 : 0.2, wy0 = ws > 1.5 ? 0.06 : 0.27, wy1 = ws > 1.5 ? 0.97 : 0.86;
+        float isWin = upper * boxA(ff, vec2(wx, wy0), vec2(1.0 - wx, wy1), fwc);
+        float fr = ws > 1.5 ? 0.0 : 0.035; float isFrame = upper * boxA(ff, vec2(wx - fr, wy0 - fr * 1.6), vec2(1.0 - wx + fr, wy1 + fr), fwc) * (1.0 - isWin) * mid;
+        float sill = upper * boxA(ff, vec2(wx - 0.05, wy0 - 0.07), vec2(1.0 - wx + 0.05, wy0 - fr * 1.6), fwc) * step(ws, 1.5) * mid;
+        float mull = (isWin * (1.0 - aas(0.01, abs(ff.x - 0.5), fwc.x)) * step(ws, 0.5) * step(cw, 4.0) + isWin * (1.0 - aas(0.012, abs(ff.y - 0.62), fwc.y)) * step(ws, 0.5)) * mid;
+        mull = min(mull, 1.0);
+        float slab = upper * (1.0 - aas(0.075, ff.y, fwc.y)) * step(ws, 1.5) * mid;
+        // ground floor: shop fronts, awnings and sign band
+        float shopW = 4.2, sfx = fract(u / shopW), sid = floor(u / shopW);
+        float gfl = side * step(y, gf) * step(pil, edgeD);
+        float isShop = gfl * box2(vec2(sfx, y), vec2(0.07, 0.35), vec2(0.93, 3.25)) * step(0.25, h21(vec2(sid, sd * 9.0)));
+        float isDoor = gfl * box2(vec2(sfx, y), vec2(0.38, 0.0), vec2(0.62, 2.6)) * (1.0 - step(0.25, h21(vec2(sid, sd * 9.0))));
+        float awn = gfl * step(3.4, y) * step(y, 3.95) * step(0.5, h21(vec2(sid + 3.0, sd)));
+        float signB = gfl * step(3.95, y) * step(y, 4.5);
+        float isPar = side * step(topD, par); float cornice = side * step(topD, par) * step(par - 0.22, topD);
+        float isPil = side * (1.0 - step(pil, edgeD)) * step(0.0, y);
+        // wall material
         vec3 base = diffuseColor.rgb;
-        if (uStyle > 0.5 && uStyle < 1.5) base = mix(base, vec3(1.0,0.72,0.86) + 0.25*vec3(h21(vec2(vMeta.z)), h21(vec2(vMeta.z+3.0)), 0.6), 0.75);
-        if (uStyle > 2.5) base = 0.55 + 0.45*cos(6.28*(vWP.y*0.008 + uTime*0.08 + vMeta.z + vec3(0.0,0.33,0.67)));
+        if (uStyle > 0.5 && uStyle < 1.5) base = mix(base, vec3(1.0,0.72,0.86) + 0.25*vec3(h21(vec2(sd)), h21(vec2(sd+3.0)), 0.6), 0.75);
+        if (uStyle > 2.5) base = 0.55 + 0.45*cos(6.28*(vWP.y*0.008 + uTime*0.08 + sd + vec3(0.0,0.33,0.67)));
         if (vMeta.x > 0.5) base = vec3(1.0,0.77,0.28);
+        float bump = 0.0, wallRough = 0.85;
+        float nz = vn(vec2(u, y) * 1.7 + sd * 40.0) * 0.6 + vn(vec2(u, y) * 0.35) * 0.4;
+        if (wallT < 0.5) { // concrete panels
+          vec2 pj = abs(fract(vec2(u / 3.0, y / 1.5)) - 0.5); float joint = (1.0 - step(0.485, max(pj.x * 1.0, 0.0))) ; joint = step(0.488, max(pj.x, pj.y));
+          base *= 0.92 + nz * 0.16 - joint * 0.12 * aa; bump -= joint * 0.4 * aa; wallRough = 0.82;
+        } else if (wallT < 1.5) { // brick
+          float bh = 0.075, bw = 0.24, row = floor(y / bh); vec2 bf = vec2(fract(u / bw + 0.5 * mod(row, 2.0)), fract(y / bh));
+          float mort = 1.0 - box2(bf, vec2(0.05, 0.12), vec2(0.95, 0.88)); float bv = h21(vec2(floor(u / bw + 0.5 * mod(row, 2.0)), row));
+          vec3 brick = base * (0.82 + bv * 0.3); base = mix(base * (0.9 + nz * 0.2), mix(brick, vec3(0.78, 0.76, 0.72), mort), aa); bump -= mort * 0.35 * aa; wallRough = 0.92;
+        } else { // plaster / stone courses
+          float course = 1.0 - step(0.04, fract(y / 0.6)); base *= 0.94 + nz * 0.12 - course * 0.06 * aa; bump -= course * 0.25 * aa; wallRough = 0.78;
+        }
         base *= 1.0 - vMeta.y*0.6*(0.6+0.4*h21(floor(vWP.xz*0.4+vWP.y*0.3)));
-        vec3 glass = vMeta.x > 0.5 ? vec3(0.55,0.4,0.12) : (uStyle > 1.5 && uStyle < 2.5 ? vec3(0.3,0.6,0.9) : vec3(0.1,0.14,0.2));
-        diffuseColor.rgb = mix(base, glass, isWin * (1.0 - isLit*0.7));
-        if (vWN.y > 0.5) diffuseColor.rgb = base * 0.72;
-        if (uStyle > 1.5 && uStyle < 2.5) diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.55,0.85,1.0), 0.6);`)
+        // weathering: dirt at street level, streaks below sills
+        base *= mix(0.72, 1.0, smoothstep(0.0, 1.6, y)) * (1.0 - side * upper * (1.0 - isWin) * smoothstep(0.25, 0.0, ff.y) * 0.08 * vn(vec2(u * 4.0, 1.0)));
+        vec3 trim = vMeta.x > 0.5 ? vec3(1.0, 0.84, 0.4) : mix(vec3(0.86, 0.85, 0.82), base * 1.25, 0.25);
+        vec3 frameC = vMeta.x > 0.5 ? vec3(1.0, 0.8, 0.3) : (r2 > 0.6 ? vec3(0.12, 0.12, 0.13) : vec3(0.78, 0.79, 0.8));
+        vec3 col = base;
+        col = mix(col, trim, max(max(slab, sill), cornice) * 0.85);
+        col = mix(col, base * 1.1, isPil * 0.6); col = mix(col, base * 0.92, isPar * (1.0 - cornice));
+        col = mix(col, frameC, max(isFrame, mull));
+        // glass: interior variation (dark rooms, curtains, blinds) + night lights
+        float wid = h21(cell + sd * 13.0); float curtain = step(0.72, wid); float blinds = step(0.55, wid) * (1.0 - curtain);
+        vec3 glassT = vMeta.x > 0.5 ? vec3(0.45, 0.33, 0.1) : (uStyle > 1.5 && uStyle < 2.5 ? vec3(0.3,0.6,0.9) : mix(vec3(0.06, 0.09, 0.12), vec3(0.12, 0.16, 0.2), r3));
+        vec3 inside = curtain > 0.5 ? mix(vec3(0.85, 0.78, 0.62), vec3(0.6, 0.7, 0.8), h21(cell * 1.7)) * 0.55 : glassT;
+        if (blinds > 0.5) inside = mix(glassT, vec3(0.7, 0.7, 0.66) * 0.5, mix(0.5, step(0.5, fract(ff.y * 14.0)), aa));
+        float isLit = isWin * (1.0 - mull) * step(0.48, h21(cell + sd*13.0 + 0.5)) * max(uNight, uLights);
+        float shopLit = isShop * max(uNight, uLights);
+        vec3 shopC = mix(vec3(0.08, 0.09, 0.1), vec3(0.55, 0.5, 0.42), 0.25);
+        col = mix(col, inside, isWin * (1.0 - mull) * (1.0 - isLit * 0.7));
+        col = mix(col, shopC, isShop); col = mix(col, vec3(0.16, 0.12, 0.09), isDoor);
+        vec3 awnC = 0.5 + 0.45 * cos(6.28 * (h21(vec2(sid, sd)) + vec3(0.0, 0.33, 0.67)));
+        col = mix(col, awnC * (0.8 + 0.2 * step(0.5, fract(u * 1.4))), awn);
+        col = mix(col, mix(vec3(0.15), awnC * 0.7, 0.5), signB * step(0.4, h21(vec2(sid, sd + 1.0))));
+        float isGlass = max(isWin * (1.0 - mull) * (1.0 - curtain * 0.7), isShop);
+        bump += isPil * 0.5 + (slab + sill + cornice) * 0.6 + isFrame * 0.25 - isWin * 0.9 - isShop * 0.6 - isDoor * 0.5 + awn * 0.8;
+        // roof: gravel + parapet cap
+        if (N0.y > 0.5) { float er = min((0.5 - abs(vLoc.x)) * vScl.x, (0.5 - abs(vLoc.z)) * vScl.z); float cap = 1.0 - step(0.45, er);
+          col = mix(base * 0.5 * (0.85 + 0.3 * vn(vWP.xz * 3.0)), trim * 0.9, cap); bump = vn(vWP.xz * 6.0) * 0.4 + cap * 0.6; isGlass = 0.0; wallRough = 0.95; }
+        if (uStyle > 1.5 && uStyle < 2.5) col = mix(col, vec3(0.55,0.85,1.0), 0.6);
+        diffuseColor.rgb = col;
+        float isWinF = isGlass; float _bump = bump * 0.035 * mid;`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
-        roughnessFactor = mix(roughnessFactor, 0.06, isWin); if (vMeta.x > 0.5) roughnessFactor = mix(0.24, 0.1, isWin); if (uStyle > 1.5 && uStyle < 2.5) roughnessFactor = 0.04;`)
+        roughnessFactor = mix(wallRough, mix(0.22, 0.05, mid), isWinF); roughnessFactor = mix(roughnessFactor, 0.35, max(isFrame, mull) * (1.0 - isWinF));
+        if (vMeta.x > 0.5) roughnessFactor = mix(0.24, 0.08, isWinF); if (uStyle > 1.5 && uStyle < 2.5) roughnessFactor = 0.04;`)
       .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>
-        metalnessFactor = mix(metalnessFactor, 0.85, isWin); if (vMeta.x > 0.5) metalnessFactor = 1.0; if (uStyle > 1.5 && uStyle < 2.5) metalnessFactor = 0.95;`)
+        metalnessFactor = mix(0.02, 0.9, isWinF); metalnessFactor = max(metalnessFactor, max(isFrame, mull) * 0.6 * step(r2, 0.6));
+        if (vMeta.x > 0.5) metalnessFactor = 1.0; if (uStyle > 1.5 && uStyle < 2.5) metalnessFactor = 0.95;`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+        { vec3 sX = dFdx(-vViewPosition), sY = dFdy(-vViewPosition); float dBx = dFdx(_bump), dBy = dFdy(_bump);
+          vec3 R1 = cross(sY, normal), R2 = cross(normal, sX); float fDet = dot(sX, R1) * faceDirection;
+          vec3 vGrad = sign(fDet) * (dBx * R1 + dBy * R2); vec3 nn = abs(fDet) * normal - vGrad; normal = normalize(mix(normal, normalize(nn), mid)); }`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-        totalEmissiveRadiance += isLit * vec3(1.0,0.8,0.48) * (0.7 + 0.8*h21(cell*3.1));`);
+        totalEmissiveRadiance += isLit * mix(vec3(1.0,0.78,0.45), vec3(0.75,0.85,1.0), step(0.8, h21(cell*7.7))) * (0.6 + 0.9*h21(cell*3.1));
+        totalEmissiveRadiance += shopLit * vec3(1.0, 0.86, 0.6) * 1.2 + isShop * vec3(0.9, 0.8, 0.6) * 0.06;
+        totalEmissiveRadiance += signB * max(uNight, uLights) * awnC * 1.4 * step(0.4, h21(vec2(sid, sd + 1.0)));`);
   };
-  m.customProgramCacheKey = () => 'bld';
+  m.customProgramCacheKey = () => 'bld2';
+  return m;
+}
+
+
+/** city ground: world-space UVs, asphalt patches & cracks, sidewalk tiles, curb faces, rain puddles, street-lamp light pools */
+export function cityGroundMaterial(U) {
+  const m = new THREE.MeshStandardMaterial({ map: TEX.city(), roughness: 0.9, metalness: 0 });
+  m.onBeforeCompile = sh => {
+    Object.assign(sh.uniforms, U);
+    sh.vertexShader = 'varying vec3 vCW;\nvarying vec3 vCN;\n' + sh.vertexShader.replace('#include <uv_vertex>', `#include <uv_vertex>
+      vec4 _cw = vec4(position, 1.0); vec3 _cn = normal;
+      #ifdef USE_INSTANCING
+        _cw = instanceMatrix * _cw; _cn = mat3(instanceMatrix) * _cn;
+      #endif
+      _cw = modelMatrix * _cw; vCW = _cw.xyz; vCN = normalize(mat3(modelMatrix) * _cn);
+      #ifdef USE_MAP
+        vMapUv = vec2(_cw.x / 100.0, -_cw.z / 100.0);
+      #endif`);
+    sh.fragmentShader = `uniform float uNight; uniform float uWet; uniform float uLights; varying vec3 vCW; varying vec3 vCN;
+float h21(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7))) * 43758.5453); }
+float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f); return mix(mix(h21(i), h21(i+vec2(1,0)), f.x), mix(h21(i+vec2(0,1)), h21(i+vec2(1,1)), f.x), f.y); }
+const vec2 LAMPO[6] = vec2[6](vec2(10.0,10.0), vec2(-10.0,10.0), vec2(10.0,-10.0), vec2(-10.0,-10.0), vec2(50.0,10.0), vec2(10.0,50.0));
+` + sh.fragmentShader
+      .replace('#include <map_fragment>', `#include <map_fragment>
+        vec2 L = mod(vCW.xz, 100.0);
+        float inB = step(8.0,L.x)*step(L.x,92.0)*step(8.0,L.y)*step(L.y,92.0), lot = step(12.0,L.x)*step(L.x,88.0)*step(12.0,L.y)*step(L.y,88.0);
+        float walk = inB * (1.0 - lot), road = 1.0 - inB, vert = 1.0 - step(0.5, vCN.y);
+        float fwc = length(fwidth(vCW)); float fine = 1.0 - smoothstep(0.008, 0.05, fwc);
+        float patchN = vn(vCW.xz * 0.06) * 0.6 + vn(vCW.xz * 0.23) * 0.4, grain = vn(vCW.xz * 9.0);
+        float paint = step(0.62, dot(diffuseColor.rgb, vec3(0.33)));
+        vec3 cc = diffuseColor.rgb;
+        cc *= mix(1.0, 0.84 + patchN * 0.3, road * (1.0 - paint));
+        cc *= mix(1.0, 0.9 + grain * 0.2, fine);
+        float crack = road * (1.0 - smoothstep(0.0, 0.025, abs(vn(vCW.xz * 0.45 + 3.0) - 0.5))) * 0.4 * fine;
+        cc *= 1.0 - crack;
+        vec2 tf = abs(fract(vCW.xz) - 0.5); float groove = smoothstep(0.46, 0.49, max(tf.x, tf.y)) * walk;
+        cc *= 1.0 - groove * 0.2 * fine; cc *= mix(1.0, 0.93 + h21(floor(vCW.xz)) * 0.14, walk);
+        cc = mix(cc, vec3(0.6, 0.59, 0.56) * (0.88 + grain * 0.24), vert);
+        float pud = smoothstep(0.55, 0.66, vn(vCW.xz * 0.045) * 0.7 + vn(vCW.xz * 0.21) * 0.3) * uWet * (1.0 - vert);
+        float wetAll = uWet * (1.0 - vert);
+        cc *= 1.0 - wetAll * 0.3 - pud * 0.15;
+        diffuseColor.rgb = cc;
+        float _cb = (road * grain * 0.35 - groove * 0.7 - crack * 2.0) * fine * (1.0 - pud);`)
+      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+        roughnessFactor = mix(mix(0.93, 0.82, walk), 0.55, paint * road); roughnessFactor = mix(roughnessFactor, 0.35, wetAll); roughnessFactor = mix(roughnessFactor, 0.04, pud);`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+        { vec3 sX = dFdx(-vViewPosition), sY = dFdy(-vViewPosition); float dBx = dFdx(_cb * 0.02), dBy = dFdy(_cb * 0.02);
+          vec3 R1 = cross(sY, normal), R2 = cross(normal, sX); float fDet = dot(sX, R1) * faceDirection;
+          vec3 vGrad = sign(fDet) * (dBx * R1 + dBy * R2); normal = normalize(mix(normal, normalize(abs(fDet) * normal - vGrad), fine)); }`)
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+        float lampOn = max(uNight, uLights * 0.35);
+        if (lampOn > 0.01) { vec2 c0 = floor(vCW.xz / 100.0) * 100.0; float acc = 0.0;
+          for (int gi = 0; gi < 4; gi++) { vec2 gp = c0 + vec2(float(gi - (gi / 2) * 2), float(gi / 2)) * 100.0;
+            for (int k = 0; k < 6; k++) { vec2 dd = vCW.xz - gp - LAMPO[k]; acc += exp(-dot(dd, dd) / 70.0); } }
+          totalEmissiveRadiance += diffuseColor.rgb * vec3(1.0, 0.74, 0.45) * min(acc, 1.6) * 2.4 * lampOn; }`);
+  };
+  m.customProgramCacheKey = () => 'cityG';
+  return m;
+}
+
+
+/** terrain: vertex-colour biome + procedural detail (dirt patches, slope rock with strata, snow line, sand ripples, wet shore) */
+export function terrainMaterial(U) {
+  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0 });
+  m.onBeforeCompile = sh => {
+    Object.assign(sh.uniforms, U);
+    sh.vertexShader = 'varying vec3 vTW;\nvarying vec3 vTN;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+      vTW = (modelMatrix * vec4(position, 1.0)).xyz; vTN = normalize(mat3(modelMatrix) * normal);`);
+    sh.fragmentShader = `uniform float uWet; varying vec3 vTW; varying vec3 vTN;
+float h21(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7))) * 43758.5453); }
+float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f); return mix(mix(h21(i), h21(i+vec2(1,0)), f.x), mix(h21(i+vec2(0,1)), h21(i+vec2(1,1)), f.x), f.y); }
+` + sh.fragmentShader
+      .replace('#include <color_fragment>', `#include <color_fragment>
+        vec3 c = diffuseColor.rgb; float fw = length(fwidth(vTW)); float fine = 1.0 - smoothstep(0.02, 0.12, fw), midF = 1.0 - smoothstep(0.15, 0.8, fw);
+        float n1 = vn(vTW.xz * 0.07) * 0.65 + vn(vTW.xz * 0.31) * 0.35, n2 = vn(vTW.xz * 1.9), n3 = vn(vTW.xz * 8.0);
+        float green = smoothstep(0.02, 0.12, c.g - c.r), sand = smoothstep(0.08, 0.2, c.r - c.b) * (1.0 - green);
+        float slope = 1.0 - vTN.y;
+        // grass: hue drift + dirt patches
+        vec3 g2 = c * vec3(1.0 + (n1 - 0.5) * 0.35, 1.0 + (n2 - 0.5) * 0.18, 0.9);
+        g2 = mix(g2, vec3(0.11, 0.07, 0.035), smoothstep(0.32, 0.18, n1) * 0.65);
+        c = mix(c, g2, green);
+        // sand ripples
+        float rip = sin(vTW.x * 0.9 + vTW.z * 0.35 + n1 * 9.0) * 0.5 + 0.5; c *= mix(1.0, 0.93 + rip * 0.1, sand * midF);
+        // rock on slopes with strata
+        float rock = smoothstep(0.26, 0.42, slope + (n2 - 0.5) * 0.12);
+        vec3 rc = vec3(0.19, 0.17, 0.145) * (0.75 + n2 * 0.35) * (0.92 + 0.08 * sin(vTW.y * 2.2 + n1 * 5.0));
+        c = mix(c, rc, rock);
+        // snow line
+        float snow = smoothstep(215.0, 245.0, vTW.y + (n1 - 0.5) * 60.0) * (1.0 - smoothstep(0.45, 0.6, slope));
+        c = mix(c, vec3(0.93, 0.95, 1.0) * (0.95 + n3 * 0.05), snow);
+        // wet shore
+        float shore = 1.0 - smoothstep(-0.2, 0.9, vTW.y);
+        #ifdef PARK
+          shore = 0.0;
+        #endif
+        c *= 1.0 - shore * 0.35;
+        c *= mix(1.0, 0.86 + n3 * 0.28, fine);
+        diffuseColor.rgb = c;
+        float _tb = ((n3 - 0.5) * 0.6 * fine + (n2 - 0.5) * 0.8 * midF) * (1.0 + rock * 2.0) * (1.0 - snow * 0.7);
+        float _rough = mix(mix(0.96, 0.88, rock), 0.55, snow); _rough = mix(_rough, 0.35, shore);`)
+      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+        roughnessFactor = mix(_rough, 0.3, uWet * 0.6);`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+        { vec3 sX = dFdx(-vViewPosition), sY = dFdy(-vViewPosition); float dBx = dFdx(_tb * 0.06), dBy = dFdy(_tb * 0.06);
+          vec3 R1 = cross(sY, normal), R2 = cross(normal, sX); float fDet = dot(sX, R1) * faceDirection;
+          vec3 vGrad = sign(fDet) * (dBx * R1 + dBy * R2); normal = normalize(mix(normal, normalize(abs(fDet) * normal - vGrad), midF)); }`);
+  };
+  m.customProgramCacheKey = () => 'terr2';
   return m;
 }
 
@@ -122,7 +308,7 @@ export class Overworld extends Dimension {
     super('earth', 'زمین');
     this.gravity = 22; this.music = 'city'; this.waterLevel = -0.3; this.crowdType = 'auto';
     this.spawn.set(-38, 0, 28); this.spawnYaw = Math.PI;
-    this.U = { uNight: G.sky.uNight, uStyle: { value: G.S.world.cityStyle || 0 }, uTime: { value: 0 }, uLights: { value: G.S.world.lightsAll ? 1 : 0 } };
+    this.U = { uWind: { value: 1 }, uWet: { value: 0 }, uNight: G.sky.uNight, uStyle: { value: G.S.world.cityStyle || 0 }, uTime: { value: 0 }, uLights: { value: G.S.world.lightsAll ? 1 : 0 } };
     this.bmat = buildingMaterial(this.U);
     this.chunks = new Map(); this.buildings = []; this.byChunk = new Map(); this.parks = []; this.reservedSet = new Set();
   }
@@ -132,7 +318,16 @@ export class Overworld extends Dimension {
     buildLandmarks(this);
     this.makeWater();
     this.makeTrash();
+    this.grass = new Grass(this);
     this.update(0, true);
+  }
+  grassAt(x, z) {
+    const t = regionTypeAt(x, z);
+    if (REGIONS[t].city) { const k = this.chunkKey(Math.floor(x / CH), Math.floor(z / CH)); for (const it of (this.byChunk.get(k) || [])) if (it.park && Math.abs(x - it.park.x) < 35 && Math.abs(z - it.park.z) < 35) return G.S.world.candyLand ? 0 : 0.9; return 0; }
+    if (t === 'desert' || t === 'sea' || G.S.world.candyLand) return 0;
+    const h = this.heightAt(x, z); if (h < 1.6) return 0;
+    if (t === 'mount') return h > 150 ? 0 : 0.8 * (1 - smooth(70, 150, h));
+    return t === 'forest' ? 0.85 : 0.95;
   }
   // ---------------- terrain
   rawHeight(t, x, z) {
@@ -190,7 +385,7 @@ export class Overworld extends Dimension {
   chunkKey(ci, cj) { return ci * 1000 + cj; }
   // ---------------- chunk streaming
   update(dt, force) {
-    this.U.uTime.value += dt;
+    this.U.uTime.value += dt; this.grass?.update(dt);
     const p = G.player ? G.player.pos : this.spawn; const sc = G.player ? Math.max(1, G.player.scale) : 1;
     const R = G.Q.view * Math.min(4, Math.sqrt(sc)) + CH, RD = G.Q.detail * Math.min(3, Math.sqrt(sc));
     const ci0 = Math.floor((p.x - R) / CH), ci1 = Math.floor((p.x + R) / CH), cj0 = Math.floor((p.z - R) / CH), cj1 = Math.floor((p.z + R) / CH);
@@ -210,6 +405,7 @@ export class Overworld extends Dimension {
       const wantDetail = d < RD + CH * 0.7;
       if (wantDetail && !c.detail && budget-- > 0) this.makeDetail(c);
       else if (!wantDetail && c.detail && d > RD + CH * 1.2) this.dropDetail(c);
+      if (c.detail && c.lodHD) { const ex = Math.max(ci * CH - p.x, 0, p.x - (ci + 1) * CH), ez = Math.max(cj * CH - p.z, 0, p.z - (cj + 1) * CH); const near = G.Q.level >= 2 && Math.hypot(ex, ez) < LOD_NEAR + G.Q.level * 8; if (c.lodNear !== near) { c.lodNear = near; c.lodHD.forEach((m, k) => { m.visible = near; const l = c.lodLD[k]; if (l) l.visible = !near; }); } }
     }
     for (const [k, c] of this.chunks) if (!want.has(k)) { const cx = (c.ci + 0.5) * CH, cz = (c.cj + 0.5) * CH; if (Math.hypot(cx - p.x, cz - p.z) > R + CH * 1.5) { this.dropDetail(c); disposeTree(c.group); this.chunks.delete(k); } }
     }
@@ -223,9 +419,20 @@ export class Overworld extends Dimension {
     if (this.trash) this.trash.visible = !(G.S.world.cleanCity && G.S.world.cleanSea);
     this.trashCity.visible = !G.S.world.cleanCity; this.trashSea.visible = !G.S.world.cleanSea;
     this.landmarksUpdate?.(dt);
+    // wet roads while raining, glowing lamp heads and real lights at the two nearest street lamps after dark
+    const w = G.S.world.weather; this.U.uWind.value = damp1(this.U.uWind.value, w === 'storm' ? 3.2 : w === 'rain' ? 1.8 : 1, 0.05, dt); this.U.uWet.value = damp1(this.U.uWet.value, w === 'rain' || w === 'storm' ? 1 : 0, w === 'rain' || w === 'storm' ? 0.12 : 0.03, dt);
+    const night = Math.max(G.sky.night, this.U.uLights.value ? 0.35 : 0); mat('lamp').emissiveIntensity = night * 6; mat('lamp').emissive.setHex(0xffc878);
+    if (!this.lampLights) { this.lampLights = [0, 1].map(() => { const l = new THREE.PointLight(0xffc27a, 0, 26, 1.6); l.castShadow = false; this.root.add(l); return l; }); this.lampT = 0; }
+    this.lampT -= dt;
+    if (this.lampT < 0) { this.lampT = 0.3; const pp = G.player ? G.player.pos : this.spawn; const cand = [];
+      if (night > 0.02 && this.isCity(pp.x, pp.z) && pp.y < 60) { const gx = Math.floor(pp.x / 100) * 100, gz = Math.floor(pp.z / 100) * 100;
+        for (let a = 0; a <= 1; a++) for (let b = 0; b <= 1; b++) for (const [dx, dz] of LAMP_OFS) { const x = gx + a * 100 + dx, z = gz + b * 100 + dz; cand.push([Math.hypot(x - pp.x, z - pp.z), x, z]); }
+        cand.sort((p, q) => p[0] - q[0]); }
+      this.lampLights.forEach((l, k) => { const c = cand[k]; if (c && c[0] < 45) { l.position.set(c[1], 6.6, c[2]); l.intensity = 60 * night; } else l.intensity = 0; });
+    }
   }
   rebuildChunks() { for (const c of this.chunks.values()) { this.dropDetail(c); disposeTree(c.group); } this.chunks.clear(); if (this.giantG) { disposeTree(this.giantG); this.giantG = null; this.giantB = null; if (this.giantOn) this.setGiant(true); } this.update(0, true); }
-  onQuality() { for (const c of this.chunks.values()) { this.dropDetail(c); disposeTree(c.group); } this.chunks.clear(); this.makeWater(); this.update(0, true); }
+  onQuality() { for (const c of this.chunks.values()) { this.dropDetail(c); disposeTree(c.group); } this.chunks.clear(); this.makeWater(); this.grass?.rebuild(); this.update(0, true); }
   makeChunk(ci, cj) {
     const g = new THREE.Group(); this.root.add(g);
     const c = { ci, cj, group: g, detail: false, boxes: [] };
@@ -233,8 +440,12 @@ export class Overworld extends Dimension {
     if (REGIONS[t].city) {
       const geo = new THREE.PlaneGeometry(CH, CH).rotateX(-Math.PI / 2); const uv = geo.attributes.uv, pos = geo.attributes.position;
       for (let k = 0; k < uv.count; k++) uv.setXY(k, (pos.getX(k) + x0 + CH / 2) / 100, -(pos.getZ(k) + z0 + CH / 2) / 100);
-      const ground = new THREE.Mesh(geo, this.cityGroundMat ||= (() => { const m = new THREE.MeshLambertMaterial({ map: TEX.city() }); m.userData.shared = true; const t2 = TEX.city(); t2.wrapS = t2.wrapT = THREE.RepeatWrapping; return m; })());
+      const ground = new THREE.Mesh(geo, this.cityGroundMat ||= (() => { const t2 = TEX.city(); t2.wrapS = t2.wrapT = THREE.RepeatWrapping; return mkSharedMat(cityGroundMaterial(this.U)); })());
       ground.position.set(x0 + CH / 2, 0, z0 + CH / 2); ground.receiveShadow = true; g.add(ground);
+      c.walks = this.sidewalkBlocks(ci, cj);
+      if (c.walks.length) { const sw = new THREE.InstancedMesh(BOXB(), this.cityGroundMat, c.walks.length * 4); const mt = new THREE.Matrix4(); let k = 0;
+        for (const [bx, bz] of c.walks) for (const [a0, b0, a1, b1] of WALK_RING) { mt.makeScale(a1 - a0, WALK_H, b1 - b0).setPosition(bx + (a0 + a1) / 2, 0, bz + (b0 + b1) / 2); sw.setMatrixAt(k++, mt); }
+        sw.receiveShadow = true; sw.computeBoundingSphere(); g.add(sw); }
       const list = (this.byChunk.get(this.chunkKey(ci, cj)) || []).filter(b => !b.park);
       if (list.length) {
         c.geoInst = BOXB().clone(); c.geoInst.userData = {};
@@ -260,10 +471,19 @@ export class Overworld extends Dimension {
         cols[k * 3] = col.r; cols[k * 3 + 1] = col.g; cols[k * 3 + 2] = col.b;
       }
       geo.setAttribute('color', new THREE.BufferAttribute(cols, 3)); geo.computeBoundingSphere();
-      const ground = new THREE.Mesh(geo, this.terrMat ||= mkSharedMat(new THREE.MeshLambertMaterial({ vertexColors: true, map: TEX.detail() })));
+      const ground = new THREE.Mesh(geo, this.terrMat ||= mkSharedMat(terrainMaterial(this.U)));
       ground.position.set(x0 + CH / 2, 0, z0 + CH / 2); ground.receiveShadow = true; g.add(ground);
     }
     return c;
+  }
+  sidewalkBlocks(ci, cj) {
+    const out = [], x0 = ci * CH, z0 = cj * CH;
+    for (let bx = Math.ceil(x0 / 100) * 100; bx < x0 + CH; bx += 100) for (let bz = Math.ceil(z0 / 100) * 100; bz < z0 + CH; bz += 100) {
+      if (!this.isCity(bx + 50, bz + 50)) continue; const [i, j] = cellOf(bx + 50, bz + 50);
+      const bi = Math.round((bx - (i * CELL - 500)) / 100), bj = Math.round((bz - (j * CELL - 500)) / 100);
+      if (bi < 0 || bi > 9 || bj < 0 || bj > 9 || this.reservedSet.has(`${i},${j},${bi},${bj}`)) continue; out.push([bx, bz]);
+    }
+    return out;
   }
   terrColor(x, z, h, slope, col) {
     const n = vnoise2(x / 30, z / 30, 1) * 0.06; const rt = regionTypeAt(x, z);
@@ -275,7 +495,7 @@ export class Overworld extends Dimension {
     else if (rt === 'forest') col.setRGB(0.22 + n, 0.45 + n * 2, 0.18);
     else col.setRGB(0.35 + n, 0.55 + n, 0.3);
     if (G.S.world.candyLand && !REGIONS[rt].city) col.setRGB(0.95, 0.6 + n * 2, 0.8);
-    return col;
+    return col.convertSRGBToLinear(); // palette above is authored in sRGB
   }
   // ---------------- giant-scale LOD: whole world as one terrain mesh + one instanced city (chunks unloaded)
   setGiant(on) {
@@ -314,10 +534,11 @@ export class Overworld extends Dimension {
     if (REGIONS[t].city) {
       // parks
       for (const it of (this.byChunk.get(this.chunkKey(c.ci, c.cj)) || [])) if (it.park) {
-        const p = it.park; const gm = new THREE.Mesh(this.parkGeo ||= mkShared(new THREE.PlaneGeometry(76, 76).rotateX(-Math.PI / 2)), this.parkMat ||= mkSharedMat(new THREE.MeshLambertMaterial({ color: 0x4f9a3f, map: TEX.detail() })));
+        const p = it.park; const gm = new THREE.Mesh(this.parkGeo ||= mkShared(new THREE.PlaneGeometry(76, 76).rotateX(-Math.PI / 2)), this.parkMat ||= mkSharedMat((() => { const pm = terrainMaterial(this.U); pm.vertexColors = false; pm.color.set(0x3f7a2c); pm.defines = { PARK: 1 }; pm.customProgramCacheKey = () => 'terr2park'; return pm; })()));
         gm.position.set(p.x, 0.05, p.z); gm.receiveShadow = true; dg.add(gm);
-        const pr = mulberry(p.seed | 0); for (let k = 0; k < 14 * Q; k++) trees.push({ x: p.x + (pr() - 0.5) * 66, z: p.z + (pr() - 0.5) * 66, s: 0.8 + pr() * 0.7, kind: 'round' });
+        const pr = mulberry(p.seed | 0); for (let k = 0; k < 14 * Q; k++) trees.push({ x: p.x + (pr() - 0.5) * 66, z: p.z + (pr() - 0.5) * 66, s: 0.8 + pr() * 0.7, kind: 'round' }); for (let k = 0; k < 18 * Q; k++) trees.push({ x: p.x + (pr() - 0.5) * 70, z: p.z + (pr() - 0.5) * 70, s: 0.6 + pr() * 0.6, kind: 'bush', noCol: true });
       }
+      for (const [bx, bz] of (c.walks || [])) for (const [a0, b0, a1, b1] of WALK_RING) c.boxes.push(this.addBox(bx + a0, 0, bz + b0, bx + a1, WALK_H, bz + b1, { noCam: true, tag: 'walk' }));
       // lamps at block corners
       const lamps = [];
       for (let x = Math.ceil(x0 / 100) * 100; x < x0 + CH; x += 100) for (let z = Math.ceil(z0 / 100) * 100; z < z0 + CH; z += 100) for (const [dx, dz] of [[10, 10], [-10, 10], [10, -10], [-10, -10], [50, 10], [10, 50]]) lamps.push([x + dx, z + dz]);
@@ -327,6 +548,7 @@ export class Overworld extends Dimension {
         lamps.forEach(([x, z], k) => { mt.makeTranslation(x, 0, z); pole.setMatrixAt(k, mt); mt.makeTranslation(x, 7, z); head.setMatrixAt(k, mt); c.boxes.push(this.addBox(x - 0.2, 0, z - 0.2, x + 0.2, 7, z + 0.2, { noCam: true })); });
         pole.computeBoundingSphere(); head.computeBoundingSphere(); pole.castShadow = true; dg.add(pole, head);
       }
+      if (G.Q.props > 0) this.addProps(c, dg);
       // street trees along luxury/party/golden boulevards
       if (t === 'luxury' || t === 'party' || t === 'golden' || t === 'main') for (let x = Math.ceil(x0 / 100) * 100; x < x0 + CH; x += 100) for (let k = 0; k < 8 * Q; k++) { const z = z0 + r() * CH; if (Math.abs(((z % 100) + 100) % 100 - 50) < 30) trees.push({ x: x + (r() < 0.5 ? 10.5 : -10.5), z, s: 0.7, kind: t === 'luxury' ? 'palm' : 'round', noCol: true }); }
     } else {
@@ -336,47 +558,78 @@ export class Overworld extends Dimension {
         if (h < 1.5) { if (h > -0.2 && h < 1.5 && r() < 0.3 && t !== 'mount') trees.push({ x, z, s: 1, kind: 'palm' }); continue; }
         if (t === 'mount' && h > 200) continue;
         trees.push({ x, z, y: h, s: 0.7 + r() * 0.9, kind: t === 'desert' ? (r() < 0.6 ? 'cactus' : 'rock') : t === 'mount' ? (r() < 0.75 ? 'pine' : 'rock') : (r() < 0.35 ? 'pine' : 'round') });
+        if (t === 'forest' && r() < 0.6) { const bx = x + (r() - 0.5) * 8, bz = z + (r() - 0.5) * 8; trees.push({ x: bx, z: bz, s: 0.5 + r() * 0.7, kind: r() < 0.15 ? 'rock' : 'bush', noCol: true }); }
       }
     }
     if (trees.length) this.addTrees(c, dg, trees);
   }
+  addProps(c, dg) {
+    const PG = propGeos(), PM = propMaterial(this.U), Q = G.Q.props, L = { bench: [], bin: [], hydrant: [], planter: [], bus: [], light: [], ac: [], tank: [], mast: [] }, cars = [];
+    for (const [bx, bz] of (c.walks || [])) {
+      for (const [x, z, yaw, side, t] of blockSlots(bx, bz)) {
+        if (propHash(x, z) > Q) continue; const k = propHash(x, z, 1);
+        const kind = side === 'N' && t === 36 && k < 0.35 ? 'bus' : k < 0.38 ? 'bench' : k < 0.6 ? 'bin' : k < 0.75 ? 'planter' : k < 0.85 ? 'hydrant' : null;
+        if (kind) L[kind].push([x, WALK_H, z, yaw]);
+      }
+      L.light.push([bx + 9.4, WALK_H, bz + 9.4, Math.PI]); L.light.push([bx + 90.6, WALK_H, bz + 90.6, 0]);
+      for (const [side, yaw] of [['N', Math.PI / 2], ['S', -Math.PI / 2], ['W', 0], ['E', Math.PI]]) for (const t of [26, 44, 58, 74]) {
+        if (propHash(bx + t, bz + 3, side.charCodeAt(0)) > 0.45 * Q) continue;
+        const x = side === 'N' || side === 'S' ? bx + t : side === 'W' ? bx + 6.9 : bx + 93.1, z = side === 'W' || side === 'E' ? bz + t : side === 'N' ? bz + 6.9 : bz + 93.1;
+        cars.push([x, z, yaw + (propHash(x, z, 3) < 0.5 ? Math.PI : 0)]);
+      }
+    }
+    for (const b of (this.byChunk.get(this.chunkKey(c.ci, c.cj)) || [])) {
+      if (b.park || b.roof > 0.6 || this.isDamaged(b) || b.w < 8 || b.d < 8) continue; const n = 1 + Math.floor(b.seed * 3);
+      for (let i = 0; i < n; i++) L.ac.push([b.x + (propHash(b.x, b.z, i + 5) - 0.5) * (b.w - 5), b.h, b.z + (propHash(b.z, b.x, i + 9) - 0.5) * (b.d - 5), Math.round(propHash(b.x, i, 2) * 4) * Math.PI / 2]);
+      if ((b.region === 'main' || b.region === 'cars' || b.region === 'factory') && b.seed > 0.45) L.tank.push([b.x - b.w * 0.22, b.h, b.z + b.d * 0.2, 0]);
+      if (b.h > 70) L.mast.push([b.x + b.w * 0.2, b.h, b.z - b.d * 0.2, 0]);
+    }
+    const mt = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1);
+    for (const k in L) { const list = L[k]; if (!list.length) continue; const m = new THREE.InstancedMesh(PG[k], PM, list.length);
+      list.forEach(([x, y, z, yaw], i) => { e.set(0, yaw, 0); q.setFromEuler(e); v.set(x, y, z); mt.compose(v, q, one); m.setMatrixAt(i, mt); });
+      m.castShadow = G.Q.level >= 3 && (k === 'bus' || k === 'light' || k === 'tank' || k === 'bench'); m.receiveShadow = true; m.computeBoundingSphere(); dg.add(m);
+      if (k === 'bin' || k === 'planter' || k === 'hydrant' || k === 'light') for (const [x, y, z] of list) { const r = k === 'planter' ? 0.65 : k === 'light' ? 0.16 : 0.28; c.boxes.push(this.addBox(x - r, y, z - r, x + r, y + (k === 'light' ? 5.6 : 0.9), z + r, { noCam: true })); }
+      if (k === 'bus') for (const [x, y, z, yaw] of list) { const ax = Math.abs(Math.sin(yaw)) > 0.5; c.boxes.push(this.addBox(x - (ax ? 0.75 : 1.8), y, z - (ax ? 1.8 : 0.75), x + (ax ? 0.75 : 1.8), y + 2.5, z + (ax ? 1.8 : 0.75), { noCam: true })); }
+    }
+    if (cars.length) { const cm = new THREE.InstancedMesh(simpleCarGeo(false), simpleMat(), cars.length); const col = new THREE.Color(); const pal = [0xb71c1c, 0x0d47a1, 0xeeeeee, 0x212121, 0x9e9e9e, 0x1b5e20, 0xf9a825, 0x4e342e, 0x546e7a, 0x880e4f];
+      cars.forEach(([x, z, yaw], i) => { e.set(0, yaw, 0); q.setFromEuler(e); v.set(x, 0, z); mt.compose(v, q, one); cm.setMatrixAt(i, mt); cm.setColorAt(i, col.set(pal[Math.floor(propHash(x, z, 4) * pal.length)])); const ax = Math.abs(Math.sin(yaw)) > 0.5; c.boxes.push(this.addBox(x - (ax ? 2.2 : 0.95), 0, z - (ax ? 0.95 : 2.2), x + (ax ? 2.2 : 0.95), 1.45, z + (ax ? 0.95 : 2.2), { tag: 'car', noCam: true })); });
+      cm.castShadow = G.Q.level >= 3; cm.receiveShadow = true; cm.computeBoundingSphere(); dg.add(cm); }
+  }
   addTrees(c, dg, trees) {
     const kinds = {};
     for (const t of trees) { (kinds[t.kind] ||= []).push(t); if (t.y === undefined) t.y = this.heightAt(t.x, t.z); }
-    const mt = new THREE.Matrix4(), col = new THREE.Color(), cand = G.S.world.candyLand;
-    const G2 = this.treeGeos ||= {
-      trunk: mkShared(new THREE.CylinderGeometry(0.25, 0.4, 1, 6).translate(0, 0.5, 0)), round: mkShared(new THREE.IcosahedronGeometry(1, 1)),
-      pine: mkShared(new THREE.ConeGeometry(1, 1, 7).translate(0, 0.5, 0)), cactus: mkShared(new THREE.CapsuleGeometry(0.5, 3, 3, 8).translate(0, 2, 0)),
-      rock: mkShared(new THREE.DodecahedronGeometry(1, 0)), palmLeaf: mkShared(new THREE.ConeGeometry(2.6, 1.2, 6).translate(0, 0.2, 0)),
-    };
-    const lam = this.treeMats ||= { trunk: mat('trunk'), leaf: mkSharedMat(new THREE.MeshLambertMaterial({ color: 0xffffff })), cactus: mkSharedMat(new THREE.MeshLambertMaterial({ color: 0x5a8f3c })), rock: mkSharedMat(new THREE.MeshLambertMaterial({ color: 0x8a8580, flatShading: true })) };
-    const allTrunks = trees.filter(t => t.kind === 'round' || t.kind === 'pine' || t.kind === 'palm');
-    if (allTrunks.length) {
-      const tm = new THREE.InstancedMesh(G2.trunk, lam.trunk, allTrunks.length);
-      allTrunks.forEach((t, k) => { const h = t.kind === 'palm' ? 9 : t.kind === 'pine' ? 3 : 4; mt.makeScale(t.s, h * t.s, t.s).setPosition(t.x, t.y, t.z); tm.setMatrixAt(k, mt); if (!t.noCol) c.boxes.push(this.addBox(t.x - 0.4 * t.s, t.y, t.z - 0.4 * t.s, t.x + 0.4 * t.s, t.y + h * t.s, t.z + 0.4 * t.s, { noCam: true })); });
-      tm.castShadow = true; tm.computeBoundingSphere(); dg.add(tm);
-    }
-    const crown = (list, geo, sx, sy, oy, colorFn) => {
-      if (!list?.length) return; const m = new THREE.InstancedMesh(geo, lam.leaf, list.length);
-      list.forEach((t, k) => { mt.makeScale(sx * t.s, sy * t.s, sx * t.s).setPosition(t.x, t.y + oy * t.s, t.z); m.setMatrixAt(k, mt); m.setColorAt(k, colorFn(t)); });
-      m.castShadow = true; m.computeBoundingSphere(); dg.add(m);
-    };
-    crown(kinds.round, G2.round, 3, 3.2, 5.5, t => cand ? col.setHSL((t.x * 0.01) % 1, 0.7, 0.7) : col.setHSL(0.27 + hash2(t.x | 0, t.z | 0) * 0.08, 0.55, 0.3 + hash2(t.z | 0, 3) * 0.12));
-    crown(kinds.pine, G2.pine, 2.4, 7, 2, t => cand ? col.set(0xff88cc) : col.setHSL(0.33, 0.45, 0.22 + hash2(t.x | 0, 1) * 0.08));
-    crown(kinds.palm, G2.palmLeaf, 1, 1, 9, () => col.set(cand ? 0xffaacc : 0x3f9a3a));
-    if (kinds.cactus) { const m = new THREE.InstancedMesh(G2.cactus, lam.cactus, kinds.cactus.length); kinds.cactus.forEach((t, k) => { mt.makeScale(t.s, t.s, t.s).setPosition(t.x, t.y, t.z); m.setMatrixAt(k, mt); c.boxes.push(this.addBox(t.x - 0.5, t.y, t.z - 0.5, t.x + 0.5, t.y + 4, t.z + 0.5, { noCam: true })); }); m.castShadow = true; m.computeBoundingSphere(); dg.add(m); }
-    if (kinds.rock) { const m = new THREE.InstancedMesh(G2.rock, lam.rock, kinds.rock.length); kinds.rock.forEach((t, k) => { const s = t.s * 2.2; mt.makeScale(s, s * 0.7, s * 1.2).setPosition(t.x, t.y, t.z); m.setMatrixAt(k, mt); }); m.castShadow = true; m.computeBoundingSphere(); dg.add(m); }
+    const mt = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3(), sc = new THREE.Vector3(), col = new THREE.Color(), cand = G.S.world.candyLand;
+    const FG = floraGeos(), U = this.U;
+    const M = this.floraMats ||= { trunk: floraMaterial(U, { sway: 0.012 }), round: floraMaterial(U, { sway: 0.035, pivot: '1.0', rough: 0.8 }), pine: floraMaterial(U, { sway: 0.05, rough: 0.85 }), palm: floraMaterial(U, { sway: 0.0016, side: THREE.DoubleSide, rough: 0.7 }), cactus: floraMaterial(U, { sway: 0, rough: 0.7 }), rock: floraMaterial(U, { sway: 0, rough: 0.92 }), bush: floraMaterial(U, { sway: 0.06, rough: 0.85 }) };
+    const place = (t, sx, sy, sz, oy, yaw = hash2(t.x | 0, t.z | 0) * 6.28) => { e.set(0, yaw, 0); q.setFromEuler(e); v.set(t.x, t.y + oy, t.z); sc.set(sx, sy, sz); mt.compose(v, q, sc); return mt; };
+    const LO = floraLow(); c.lodHD = []; c.lodLD = [];
+    const inst = (list, geo, matr, fn, colorFn, shadow = true) => {
+      if (!list?.length) return null; const m = new THREE.InstancedMesh(geo, matr, list.length); list.forEach((t, k) => { m.setMatrixAt(k, fn(t)); if (colorFn) m.setColorAt(k, colorFn(t)); }); m.castShadow = shadow; m.receiveShadow = true; m.computeBoundingSphere(); dg.add(m);
+      const kind = Object.keys(FG).find(k => FG[k] === geo); const lg = kind && LO[kind];
+      if (lg && kind !== 'palm') { const l = new THREE.InstancedMesh(lg, matr, list.length); l.instanceMatrix.copy(m.instanceMatrix); if (m.instanceColor) l.instanceColor = m.instanceColor; l.castShadow = false; l.receiveShadow = true; l.boundingSphere = m.boundingSphere; l.visible = false; dg.add(l); c.lodHD.push(m); c.lodLD.push(l); }
+      else if (kind === 'bush') c.lodHD.push(m), c.lodLD.push(null);
+      return m; };
+    const trunks = trees.filter(t => t.kind === 'round' || t.kind === 'pine');
+    inst(trunks, FG.trunk, M.trunk, t => { const h = t.kind === 'pine' ? 3 : 4.6; if (!t.noCol) c.boxes.push(this.addBox(t.x - 0.4 * t.s, t.y, t.z - 0.4 * t.s, t.x + 0.4 * t.s, t.y + h * t.s, t.z + 0.4 * t.s, { noCam: true })); return place(t, t.s, h * t.s, t.s, -0.05); });
+    inst(kinds.round, FG.round, M.round, t => place(t, 3 * t.s, 2.7 * t.s, 3 * t.s, 5.6 * t.s), t => cand ? col.setHSL((t.x * 0.01) % 1, 0.7, 0.7) : col.setHSL(0.24 + hash2(t.x | 0, t.z | 0) * 0.1, 0.55, 0.36 + hash2(t.z | 0, 3) * 0.1, THREE.SRGBColorSpace));
+    inst(kinds.pine, FG.pine, M.pine, t => place(t, 2.6 * t.s, 7.5 * t.s, 2.6 * t.s, 1.6 * t.s), t => cand ? col.set(0xff88cc) : col.setHSL(0.31 + hash2(t.x | 0, 5) * 0.04, 0.45, 0.3 + hash2(t.x | 0, 1) * 0.07, THREE.SRGBColorSpace));
+    inst(kinds.palm, FG.palm, M.palm, t => { if (!t.noCol) c.boxes.push(this.addBox(t.x - 0.35, t.y, t.z - 0.35, t.x + 0.35, t.y + 5, t.z + 0.35, { noCam: true })); return place(t, t.s, t.s, t.s, 0); }, () => col.set(cand ? 0xffaacc : 0xffffff));
+    inst(kinds.cactus, FG.cactus, M.cactus, t => { c.boxes.push(this.addBox(t.x - 0.5, t.y, t.z - 0.5, t.x + 0.5, t.y + 4, t.z + 0.5, { noCam: true })); return place(t, t.s, t.s, t.s, 0); }, () => col.set(0xffffff));
+    inst(kinds.rock, FG.rock, M.rock, t => { const s = t.s * 2.2; return place(t, s, s * 0.62, s * 1.15, s * 0.15); }, t => col.setHSL(0.08, 0.08, 0.6 + hash2(t.x | 0, 9) * 0.25, THREE.SRGBColorSpace));
+    inst(kinds.bush, FG.bush, M.bush, t => place(t, t.s * 1.6, t.s * 1.3, t.s * 1.6, 0), t => cand ? col.set(0xff99dd) : col.setHSL(0.25 + hash2(t.x | 0, 2) * 0.08, 0.5, 0.34 + hash2(t.z | 0, 7) * 0.08, THREE.SRGBColorSpace), false);
   }
   dropDetail(c) { if (!c.detail) return; c.detail = false; for (const b of c.boxes) this.col.remove(b); c.boxes.length = 0; disposeTree(c.dgroup); c.dgroup = null; }
   makeWater() {
     if (this.water) { disposeTree(this.water); this.water = null; }
     const size = 16000;
     if (G.Q.water) {
-      const w = new Water(new THREE.PlaneGeometry(size, size), { textureWidth: 512, textureHeight: 512, waterNormals: TEX.waterNormals(), sunDirection: new THREE.Vector3(0.5, 0.8, 0.2), sunColor: 0xffffff, waterColor: 0x0d4a70, distortionScale: 2.5, fog: true });
+      const w = new Water(new THREE.PlaneGeometry(size, size, 64, 64), { textureWidth: 512, textureHeight: 512, waterNormals: TEX.waterNormals(), sunDirection: new THREE.Vector3(0.5, 0.8, 0.2), sunColor: 0xffffff, waterColor: 0x0d4a70, distortionScale: 2.5, fog: true });
       w.material.uniforms.size.value = 6;
       w.rotation.x = -Math.PI / 2; this.water = w;
-    } else { this.water = new THREE.Mesh(new THREE.PlaneGeometry(size, size, 1, 1).rotateX(-Math.PI / 2), simpleWaterMaterial()); }
-    this.water.position.y = this.waterLevel; this.water.renderOrder = 1; this.root.add(this.water);
+      // render the mirror before the main pass (switching render targets mid-pass drops the MSAA depth buffer)
+      const orig = w.onBeforeRender; w.onBeforeRender = () => { }; w.userData.prerender = (r, sc, cam) => orig.call(w, r, sc, cam);
+    } else { this.water = new THREE.Mesh(new THREE.PlaneGeometry(size, size, 64, 64).rotateX(-Math.PI / 2), simpleWaterMaterial()); }
+    this.water.position.y = this.waterLevel - (G.Q.water ? 0.12 : 0); this.water.renderOrder = 1; this.root.add(this.water);
   }
   makeTrash() {
     const r = mulberry(99), mt = new THREE.Matrix4(), col = new THREE.Color();
@@ -403,5 +656,8 @@ export class Overworld extends Dimension {
     return null;
   }
 }
+const LOD_NEAR = 35;
+const LAMP_OFS = [[10, 10], [-10, 10], [10, -10], [-10, -10], [50, 10], [10, 50]];
+const damp1 = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt * 10));
 const mkShared = g => { g.userData.shared = true; return g; };
 const mkSharedMat = m => { m.userData.shared = true; return m; };

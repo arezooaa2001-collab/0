@@ -140,7 +140,14 @@ button.card{display:block;width:100%;margin:0}
 .mapbox canvas{width:100%;height:auto;border-radius:12px;display:block;touch-action:none}
 .legend{display:flex;flex-wrap:wrap;gap:6px;font-size:.82em;margin-top:6px}
 .legend span{padding:2px 6px;border-radius:6px;background:rgba(255,255,255,.08)}
-.eplist{max-height:46vh;overflow:auto}
+.eplist{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:6px;margin:6px 0 12px}
+.eplist button.ep{text-align:right;padding:7px 9px;border-radius:10px;border:1px solid var(--line);background:rgba(255,255,255,.06);color:#fff;font:inherit;font-size:.9em;cursor:pointer}
+.eplist button.ep:hover{background:rgba(179,136,255,.25)}
+.eplist button.ep.done{background:rgba(76,175,80,.18);border-color:rgba(76,175,80,.5)}
+.eplist button.ep.cur{background:rgba(255,194,58,.22);border-color:var(--acc);font-weight:bold}
+.chap>b{display:block;color:var(--acc);margin-top:8px}
+#title .eppick{max-height:62vh;overflow:auto;width:min(92vw,760px)}
+#title .eppick .eplist button.ep{font-size:.85em}
 .eplist>div{padding:5px 8px;border-bottom:1px solid rgba(255,255,255,.08)}
 .help p{line-height:1.9}
 .scrollbox{max-height:40vh;overflow:auto}

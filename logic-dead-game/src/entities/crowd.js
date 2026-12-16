@@ -18,21 +18,53 @@ const ARCH = {
   horror: { skins: [0xb39ddb, 0x9fa8da, 0xc5e1a5], hair: [0x311b92, 0x1b5e20], voice: { pitch: 200, wave: 'triangle', speed: 0.1, vib: 6 } },
 };
 
-function headGeo() {
-  const h = new THREE.SphereGeometry(0.17, 12, 9).translate(0, 0.17, 0); const n = h.attributes.position.count; h.setAttribute('color', new THREE.BufferAttribute(new Float32Array(n * 3).fill(1), 3));
-  const eyes = []; for (const s of [-1, 1]) { const e = new THREE.SphereGeometry(0.035, 6, 5).translate(s * 0.065, 0.2, 0.15); e.setAttribute('color', new THREE.BufferAttribute(new Float32Array(e.attributes.position.count * 3).fill(0.02), 3)); eyes.push(e); }
-  const nose = new THREE.SphereGeometry(0.03, 6, 5).translate(0, 0.15, 0.17); nose.setAttribute('color', new THREE.BufferAttribute(new Float32Array(nose.attributes.position.count * 3).fill(0.85), 3));
-  return mergeGeometries([h, ...eyes, nose].map(g => g.toNonIndexed()));
+// ---------- detailed instanced body parts (vertex colour = shading/secondary colour, instance colour = cloth/skin)
+const vc = (g, fn) => { g = g.index ? g.toNonIndexed() : g; for (const k of Object.keys(g.attributes)) if (k !== 'position' && k !== 'normal') g.deleteAttribute(k); const p = g.attributes.position, a = new Float32Array(p.count * 3); for (let i = 0; i < p.count; i++) { const c = fn(p.getX(i), p.getY(i), p.getZ(i)); a[i * 3] = c[0]; a[i * 3 + 1] = c[1]; a[i * 3 + 2] = c[2]; } g.setAttribute('color', new THREE.BufferAttribute(a, 3)); return g; };
+const W = () => [1, 1, 1];
+const lathe = (pts, seg, sz) => { const g = new THREE.LatheGeometry(pts.map(([r, y]) => new THREE.Vector2(r, y)), seg); g.scale(1, 1, sz); g.computeVertexNormals(); return g; };
+const taper = (r0, r1, len, seg = 10) => new THREE.CylinderGeometry(r1, r0, len, seg, 2).translate(0, -len / 2, 0); // top r0 at y=0 -> r1 at -len
+function bodyGeos() {
+  const torso = mergeGeometries([
+    vc(lathe([[0.0, 0.0], [0.15, 0.0], [0.162, 0.08], [0.148, 0.2], [0.158, 0.32], [0.188, 0.44], [0.198, 0.5], [0.17, 0.57], [0.1, 0.61], [0.065, 0.625], [0.0, 0.625]], 14, 0.62), (x, y) => { const v = 0.82 + 0.18 * Math.min(1, y / 0.45); return [v, v, v]; }),
+    ...[-1, 1].map(s => vc(new THREE.SphereGeometry(0.072, 8, 6).translate(s * 0.2, 0.52, 0), W)),
+    vc(new THREE.TorusGeometry(0.068, 0.014, 6, 14).rotateX(Math.PI / 2).translate(0, 0.615, 0.005), () => [0.85, 0.85, 0.85]),
+  ]);
+  const pelvis = vc(lathe([[0.0, -0.13], [0.15, -0.13], [0.162, -0.05], [0.155, 0.02], [0.15, 0.03], [0.0, 0.03]], 16, 0.68), (x, y) => y > -0.005 ? [0.35, 0.3, 0.25] : [1, 1, 1]);
+  const head = mergeGeometries([
+    vc(new THREE.CylinderGeometry(0.052, 0.058, 0.12, 10).translate(0, 0.05, -0.005), () => [0.92, 0.92, 0.92]),
+    vc(new THREE.SphereGeometry(0.112, 14, 10).scale(0.9, 1.08, 1.0).translate(0, 0.215, 0), W),
+    vc(new THREE.SphereGeometry(0.085, 10, 7).scale(1.0, 0.82, 1.0).translate(0, 0.162, 0.03), W),
+    vc(new THREE.ConeGeometry(0.018, 0.045, 8).rotateX(Math.PI / 2 + 0.35).translate(0, 0.195, 0.118), () => [0.95, 0.9, 0.88]),
+    vc(new THREE.SphereGeometry(0.022, 8, 6).scale(0.6, 1.0, 0.4).translate(0.1, 0.205, -0.005), () => [0.92, 0.85, 0.82]),
+    vc(new THREE.SphereGeometry(0.022, 8, 6).scale(0.6, 1.0, 0.4).translate(-0.1, 0.205, -0.005), () => [0.92, 0.85, 0.82]),
+    vc(new THREE.CapsuleGeometry(0.009, 0.03, 3, 8).rotateZ(Math.PI / 2).translate(0, 0.148, 0.103), () => [0.85, 0.55, 0.52]),
+  ]);
+  const eyes = mergeGeometries([-1, 1].flatMap(s => [
+    vc(new THREE.SphereGeometry(0.019, 10, 8).scale(1, 0.8, 0.6).translate(s * 0.04, 0.222, 0.094), () => [0.92, 0.92, 0.9]),
+    vc(new THREE.SphereGeometry(0.0105, 8, 6).scale(1, 1, 0.5).translate(s * 0.04, 0.222, 0.104), () => [0.12, 0.08, 0.05]),
+    vc(new THREE.BoxGeometry(0.042, 0.009, 0.012).rotateZ(-s * 0.12).translate(s * 0.042, 0.252, 0.098), () => [0.16, 0.11, 0.07]),
+  ]));
+  const cap = (phi) => new THREE.SphereGeometry(0.122, 12, 8, 0, Math.PI * 2, 0, phi);
+  const hairShort = mergeGeometries([vc(cap(Math.PI * 0.52).scale(0.95, 1.0, 1.06).translate(0, 0.222, -0.012), W), ...[-1, 1].map(s => vc(new THREE.BoxGeometry(0.02, 0.06, 0.04).translate(s * 0.1, 0.19, 0.0), W))]);
+  const hairLong = mergeGeometries([vc(cap(Math.PI * 0.58).scale(0.98, 1.04, 1.1).translate(0, 0.218, -0.012), W), vc(new THREE.CapsuleGeometry(0.1, 0.16, 4, 12).scale(1.05, 1, 0.55).translate(0, 0.1, -0.075), W)]);
+  const uArm = mergeGeometries([vc(taper(0.058, 0.046, 0.29, 8), W), vc(new THREE.SphereGeometry(0.058, 8, 6), W)]);
+  const fArm = mergeGeometries([vc(taper(0.044, 0.034, 0.25, 7), W), vc(new THREE.SphereGeometry(0.044, 6, 5), W),
+    vc(new THREE.BoxGeometry(0.05, 0.085, 0.028).translate(0, -0.29, 0.005), W), vc(new THREE.CapsuleGeometry(0.011, 0.03, 3, 6).rotateX(0.6).translate(0, -0.27, 0.03), W)]);
+  const thigh = mergeGeometries([vc(taper(0.082, 0.06, 0.43, 9), W), vc(new THREE.SphereGeometry(0.08, 8, 6).scale(1, 0.7, 1), W)]);
+  const shin = mergeGeometries([vc(taper(0.058, 0.045, 0.4, 9), W), vc(new THREE.SphereGeometry(0.058, 8, 6), W),
+    vc(new THREE.CapsuleGeometry(0.045, 0.14, 3, 8).rotateX(Math.PI / 2).scale(1.05, 0.75, 1).translate(0, -0.425, 0.045), () => [0.11, 0.11, 0.12]),
+    vc(new THREE.BoxGeometry(0.094, 0.018, 0.25).translate(0, -0.452, 0.045), () => [0.75, 0.75, 0.75])]);
+  const hat = vc(new THREE.ConeGeometry(0.16, 0.4, 12).translate(0, 0.52, 0).rotateX(-0.12), W);
+  const phone = vc(new THREE.BoxGeometry(0.07, 0.13, 0.012).translate(0, -0.33, 0.04), () => [0.15, 0.15, 0.17]);
+  return { torso, pelvis, head, eyes, hairShort, hairLong, uArmL: uArm, uArmR: uArm, fArmL: fArm, fArmR: fArm, thighL: thigh, thighR: thigh, shinL: shin, shinR: shin, hat, phone };
 }
 export class Crowd {
   constructor() {
     this.npcs = []; this.root = new THREE.Group(); this.m4 = new THREE.Matrix4(); this.base = new THREE.Matrix4(); this.loc = new THREE.Matrix4(); this.q = new THREE.Quaternion(); this.e = new THREE.Euler(); this.v = new THREE.Vector3(); this.s = new THREE.Vector3(); this.zero = new THREE.Matrix4().makeScale(0, 0, 0);
-    const lam = new THREE.MeshLambertMaterial({ color: 0xffffff }); const lamV = new THREE.MeshLambertMaterial({ color: 0xffffff, vertexColors: true });
-    const P = this.parts = {
-      torso: [new THREE.BoxGeometry(0.44, 0.62, 0.26).translate(0, 0.31, 0), lam], head: [headGeo(), lamV], hair: [new THREE.SphereGeometry(0.18, 10, 6, 0, Math.PI * 2, 0, Math.PI * 0.5).translate(0, 0.18, -0.01), lam],
-      hat: [new THREE.ConeGeometry(0.2, 0.45, 8).translate(0, 0.55, 0), lam], armL: [new THREE.CapsuleGeometry(0.06, 0.44, 3, 6).translate(0, -0.28, 0), lam], armR: [new THREE.CapsuleGeometry(0.06, 0.44, 3, 6).translate(0, -0.28, 0), lam],
-      legL: [new THREE.CapsuleGeometry(0.085, 0.74, 3, 6).translate(0, -0.46, 0), lam], legR: [new THREE.CapsuleGeometry(0.085, 0.74, 3, 6).translate(0, -0.46, 0), lam], phone: [new THREE.BoxGeometry(0.08, 0.14, 0.02).translate(0, -0.58, 0.06), new THREE.MeshLambertMaterial({ color: 0x222222, emissive: 0x3399ff, emissiveIntensity: 0.3 })],
-    };
+    const body = new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.78, metalness: 0 });
+    const glossy = new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.25, metalness: 0 });
+    const BG = bodyGeos(); const P = this.parts = {};
+    for (const k in BG) P[k] = [BG[k], k === 'eyes' || k === 'phone' ? glossy : body];
     this.meshes = {};
     for (const k in P) { const m = new THREE.InstancedMesh(P[k][0], P[k][1], MAX); m.frustumCulled = false; m.count = 0; m.castShadow = true; m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(MAX * 3).fill(1), 3); this.meshes[k] = m; this.root.add(m); }
     for (let i = 0; i < MAX; i++) this.npcs.push({ i, active: false });
@@ -63,8 +95,12 @@ export class Crowd {
   wizardRatio() { const w = B(G.S.stats.wizards || 0), pop = B(G.S.stats.population || 1); if (w <= 0n) return 0; return clamp(Number(w * 1000n / (pop > 0n ? pop : 1n)) / 1000, 0.02, 0.9); }
   paint(n) {
     const c = new THREE.Color(), M = this.meshes, i = n.i, C = n.colors;
-    M.torso.setColorAt(i, c.set(C.shirt)); M.armL.setColorAt(i, c); M.armR.setColorAt(i, c); M.head.setColorAt(i, c.set(C.skin)); M.legL.setColorAt(i, c.set(C.pants)); M.legR.setColorAt(i, c);
-    M.hair.setColorAt(i, c.set(C.hair < 0 ? 0 : C.hair)); M.hat.setColorAt(i, c.set(C.hat < 0 ? 0 : C.hat));
+    c.set(C.shirt); M.torso.setColorAt(i, c); M.uArmL.setColorAt(i, c); M.uArmR.setColorAt(i, c);
+    c.set(C.skin); M.head.setColorAt(i, c); M.fArmL.setColorAt(i, c); M.fArmR.setColorAt(i, c);
+    c.set(C.pants); M.pelvis.setColorAt(i, c); M.thighL.setColorAt(i, c); M.thighR.setColorAt(i, c); M.shinL.setColorAt(i, c); M.shinR.setColorAt(i, c);
+    c.set(C.hair < 0 ? 0 : C.hair); M.hairShort.setColorAt(i, c); M.hairLong.setColorAt(i, c); M.hat.setColorAt(i, c.set(C.hat < 0 ? 0 : C.hat));
+    M.eyes.setColorAt(i, c.set(0xffffff)); M.phone.setColorAt(i, c);
+    n.longHair = C.hair >= 0 && (n.i * 7919) % 5 < 2;
     for (const k in M) M[k].instanceColor.needsUpdate = true;
   }
   // ----- reactions
@@ -177,29 +213,46 @@ export class Crowd {
   blocked(x, y, z) { const out = this._b ||= []; G.dim.queryBoxes(x - 0.25, y + 0.3, z - 0.25, x + 0.25, y + 1.6, z + 0.25, out); return out.some(b => !b.trigger && b.max[1] > y + 0.6); }
   groundY(n) { let g = G.dim.heightAt(n.x, n.z); if (n.zone) { const z = G.dim.zones.find(z => z.id === n.zone); if (z) g = Math.max(g, z.min[1] + 0.15); } else { const out = this._b2 ||= []; G.dim.queryBoxes(n.x - 0.1, n.y - 1, n.z - 0.1, n.x + 0.1, n.y + 0.6, n.z + 0.1, out); for (const b of out) if (b.max[1] <= n.y + 0.6 && b.max[1] > g) g = b.max[1]; } return g; }
   compose(n, dt) {
-    const M = this.meshes, i = n.i, s = n.scale; n.phase += dt * (n.state === 'walk' || n.state === 'venue' || n.state === 'request' ? 7 * (n.speed / 1.4) : 1);
-    const T = G.time + i * 0.37, ph = n.phase, sin = Math.sin;
-    let legL = 0, legR = 0, armLx = 0, armRx = 0, armLz = 0.08, armRz = -0.08, bob = 0, pitch = 0, spin = 0, hip = 0.95, headY = 0, phone = false, legSpread = 0;
+    const M = this.meshes, i = n.i, s = n.scale; const moving = n.state === 'walk' || n.state === 'venue' || n.state === 'request';
+    const run = moving && n.speed > 2.2; n.phase += dt * (moving ? (run ? 9 : 6.2) * (n.speed / 1.4) : 1);
+    const T = G.time + i * 0.37, ph = n.phase, sin = Math.sin, cos = Math.cos;
+    // pose channels (radians): thighs/knees, upper arms (x swing, z spread), elbows, spine, head
+    let thL = 0, thR = 0, knL = 0.05, knR = 0.05, aLx = 0, aRx = 0, aLz = 0.1, aRz = -0.1, elL = -0.18, elR = -0.18, spX = 0, spY = 0, pvY = 0, nkX = 0, nkY = 0, bob = 0, pitch = 0, spin = 0, phone = false;
     switch (n.state) {
-      case 'walk': case 'venue': case 'request': legL = -sin(ph) * 0.55; legR = sin(ph) * 0.55; armLx = sin(ph) * 0.45; armRx = -sin(ph) * 0.45; bob = Math.abs(Math.cos(ph)) * 0.04; if (n.backwards) { legL = -legL; legR = -legR; } break;
-      case 'talk': armRx = -0.6 + sin(T * 3) * 0.3; armLx = -0.3 + sin(T * 2.2) * 0.2; headY = sin(T) * 0.2; break;
-      case 'dance': { const b = T * 7.5; const st = n.dance % 4; bob = Math.abs(sin(b)) * 0.1; if (st === 0) { armLx = -2.3 - sin(b) * 0.7; armRx = -2.3 + sin(b) * 0.7; } else if (st === 1) { armLz = 1.4 + sin(b) * 0.5; armRz = -1.4 + sin(b) * 0.5; spin = sin(b / 2) * 0.4; } else if (st === 2) { armRx = sin(b / 2) > 0 ? -2.8 : -0.2; armLz = 0.5; legL = sin(b) * 0.3; } else { spin = (T * 3) % 6.28; armLz = 1.5; armRz = -1.5; } break; }
-      case 'surprised': armLx = armRx = -2.7; armLz = 0.5; armRz = -0.5; bob = Math.abs(sin(T * 9)) * 0.05; break;
-      case 'cheer': armLz = 2.6 + sin(T * 12) * 0.3; armRz = -2.6 - sin(T * 12) * 0.3; bob = Math.abs(sin(T * 7)) * 0.12; break;
-      case 'film': armRx = -1.5; phone = true; break;
-      case 'wizard': armLx = armRx = -1.7 + sin(T * 20) * 0.08; break;
-      case 'swim': pitch = 1.3; armLx = sin(T * 4) * 2.4 - 1.3; armRx = -sin(T * 4) * 2.4 - 1.3; legL = sin(T * 8) * 0.3; legR = -legL; break;
-      default: armLz = 0.08 + sin(T * 1.8) * 0.02; armRz = -armLz;
+      case 'walk': case 'venue': case 'request': {
+        const A = run ? 0.75 : 0.42, f = sin(ph), v = cos(ph);
+        thL = -f * A; thR = f * A; knL = 0.08 + Math.max(0, v) * A * 2.1; knR = 0.08 + Math.max(0, -v) * A * 2.1;
+        aLx = f * A * 1.1; aRx = -f * A * 1.1; elL = -0.25 - Math.max(0, -f) * 0.5 - (run ? 0.9 : 0); elR = -0.25 - Math.max(0, f) * 0.5 - (run ? 0.9 : 0);
+        spY = f * 0.07; pvY = -f * 0.08; nkY = -f * 0.05; spX = run ? 0.16 : 0.035; bob = Math.abs(v) * (run ? 0.06 : 0.032) - 0.015;
+        if (n.backwards) { thL = -thL; thR = -thR; }
+        break; }
+      case 'talk': aRx = -0.6 + sin(T * 3) * 0.3; elR = -0.9 + sin(T * 2) * 0.2; aLx = -0.3 + sin(T * 2.2) * 0.2; elL = -0.7; nkY = sin(T) * 0.2; nkX = sin(T * 1.7) * 0.05; break;
+      case 'dance': { const b = T * 7.5, st = n.dance % 4; bob = Math.abs(sin(b)) * 0.1; knL = knR = Math.abs(sin(b)) * 0.4; thL = thR = -Math.abs(sin(b)) * 0.25;
+        if (st === 0) { aLx = -2.3 - sin(b) * 0.7; aRx = -2.3 + sin(b) * 0.7; elL = elR = -0.4; } else if (st === 1) { aLz = 1.4 + sin(b) * 0.5; aRz = -1.4 + sin(b) * 0.5; elL = sin(b) * 0.6 - 0.5; elR = -sin(b) * 0.6 - 0.5; spin = sin(b / 2) * 0.4; } else if (st === 2) { aRx = sin(b / 2) > 0 ? -2.8 : -0.2; aLz = 0.5; thL = sin(b) * 0.3; spY = sin(b / 2) * 0.3; } else { spin = (T * 3) % 6.28; aLz = 1.5; aRz = -1.5; } break; }
+      case 'surprised': aLx = aRx = -2.6; aLz = 0.5; aRz = -0.5; elL = elR = -1.2; bob = Math.abs(sin(T * 9)) * 0.05; spX = -0.12; nkX = -0.15; break;
+      case 'cheer': aLz = 2.6 + sin(T * 12) * 0.3; aRz = -2.6 - sin(T * 12) * 0.3; elL = elR = -0.3; bob = Math.abs(sin(T * 7)) * 0.12; knL = knR = Math.abs(sin(T * 7)) * 0.5; thL = thR = -Math.abs(sin(T * 7)) * 0.3; break;
+      case 'film': aRx = -1.25; elR = -1.1; aRz = 0.15; phone = true; nkX = 0.1; break;
+      case 'wizard': aLx = aRx = -1.6 + sin(T * 20) * 0.08; elL = elR = -0.1; spX = -0.08; break;
+      case 'swim': pitch = 1.3; aLx = sin(T * 4) * 2.4 - 1.3; aRx = -sin(T * 4) * 2.4 - 1.3; thL = sin(T * 8) * 0.3; thR = -thL; nkX = -0.9; break;
+      default: { const br = sin(T * 1.8); aLz = 0.09 + br * 0.015; aRz = -aLz; spX = br * 0.012; nkY = sin(T * 0.4) * 0.3; nkX = sin(T * 0.23) * 0.06; elL = elR = -0.15; knL = 0.04; knR = 0.1 + sin(T * 0.3) * 0.05; thR = -0.05; }
     }
-    if (n.req) { armRz = -2.5 + sin(T * 10) * 0.3; }
-    this.e.set(pitch, n.yaw + spin, 0, 'YXZ'); this.q.setFromEuler(this.e); this.v.set(n.x, n.y + bob * s, n.z); this.s.set(s, s, s); this.base.compose(this.v, this.q, this.s);
-    const put = (mesh, x, y, z, rx, rz, ry = 0) => { this.e.set(rx, ry, rz, 'XYZ'); this.loc.makeRotationFromEuler(this.e); this.loc.setPosition(x, y, z); this.m4.multiplyMatrices(this.base, this.loc); mesh.setMatrixAt(i, this.m4); };
-    put(M.torso, 0, hip, 0, 0, 0); put(M.head, 0, hip + 0.64, 0, 0, 0, headY); put(M.hair, 0, hip + 0.64, 0, 0, 0, headY);
-    if (n.colors.hair < 0) M.hair.setMatrixAt(i, this.zero);
-    if (n.colors.hat >= 0) put(M.hat, 0, hip + 0.64, 0, 0, -0.1, headY); else M.hat.setMatrixAt(i, this.zero);
-    put(M.armL, 0.29, hip + 0.56, 0, armLx, armLz); put(M.armR, -0.29, hip + 0.56, 0, armRx, armRz);
-    if (phone) put(M.phone, -0.29, hip + 0.56, 0, armRx, armRz); else M.phone.setMatrixAt(i, this.zero);
-    put(M.legL, 0.11, hip, 0, legL, 0); put(M.legR, -0.11, hip, 0, legR, 0);
+    if (n.req) { aRz = -2.5 + sin(T * 10) * 0.3; elR = -0.2; }
+    const e = this.e, base = this.base, tmp = this.loc, mm = this._mm ||= { pel: new THREE.Matrix4(), tor: new THREE.Matrix4(), hd: new THREE.Matrix4(), ua: new THREE.Matrix4(), th: new THREE.Matrix4(), out: new THREE.Matrix4() };
+    e.set(pitch, n.yaw + spin, 0, 'YXZ'); this.q.setFromEuler(e); this.v.set(n.x, n.y + bob * s, n.z); this.s.set(s, s, s); base.compose(this.v, this.q, this.s);
+    const loc = (x, y, z, rx, ry, rz) => { e.set(rx, ry, rz, 'XYZ'); tmp.makeRotationFromEuler(e); tmp.setPosition(x, y, z); return tmp; };
+    const set = (mesh, parent, x, y, z, rx, ry, rz, keep) => { const o = keep || mm.out; o.multiplyMatrices(parent, loc(x, y, z, rx, ry, rz)); mesh.setMatrixAt(i, o); return o; };
+    set(M.pelvis, base, 0, 0.95, 0, 0, pvY, 0, mm.pel);
+    set(M.torso, mm.pel, 0, 0, 0, spX, spY, 0, mm.tor);
+    set(M.head, mm.tor, 0, 0.6, 0, nkX - spX * 0.5, nkY - spY, 0, mm.hd); M.eyes.setMatrixAt(i, mm.hd);
+    if (n.colors.hair < 0) { M.hairShort.setMatrixAt(i, this.zero); M.hairLong.setMatrixAt(i, this.zero); } else { M.hairShort.setMatrixAt(i, n.longHair ? this.zero : mm.hd); M.hairLong.setMatrixAt(i, n.longHair ? mm.hd : this.zero); }
+    M.hat.setMatrixAt(i, n.colors.hat >= 0 ? mm.hd : this.zero);
+    for (const sd of [1, -1]) {
+      const L = sd > 0; set(L ? M.uArmL : M.uArmR, mm.tor, sd * 0.205, 0.53, 0, L ? aLx : aRx, 0, L ? aLz : aRz, mm.ua);
+      const fa = set(L ? M.fArmL : M.fArmR, mm.ua, 0, -0.29, 0, L ? elL : elR, 0, 0);
+      if (!L) M.phone.setMatrixAt(i, phone ? fa : this.zero);
+      set(L ? M.thighL : M.thighR, mm.pel, sd * 0.088, -0.065, 0, L ? thL : thR, 0, 0, mm.th);
+      set(L ? M.shinL : M.shinR, mm.th, 0, -0.43, 0, L ? knL : knR, 0, 0);
+    }
     if (n.magic && Math.random() < 0.02) G.particles.emit(this.v.clone().setY(n.y + 2 * s), 1, { color: 0xd1a3ff, speed: 0.5, life: 1, size: 0.3 });
   }
   updateBubbles(dt, pp) {

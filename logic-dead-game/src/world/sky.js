@@ -9,7 +9,7 @@ import { TEX } from './textures.js';
 export const WEATHER = { clear: 'آفتابی', cloudy: 'ابری', rain: 'بارانی', snow: 'برفی', storm: 'طوفانی', fog: 'مه‌آلود', sandwich: 'باران ساندویچ', money: 'باران پول' };
 
 /** the physical sky shader outputs large HDR values (sun disk ~10^4); scale + clamp so tone mapping, bloom and the env map stay sane */
-function tameSky(sky) { const m = sky.material; const before = m.fragmentShader; m.fragmentShader = before.replace('gl_FragColor = vec4( texColor, 1.0 );', 'gl_FragColor = vec4( min( texColor * 0.55, vec3( 2.5 ) ), 1.0 );'); if (m.fragmentShader === before) console.warn('sky shader patch not applied'); m.needsUpdate = true; }
+function tameSky(sky) { const m = sky.material; const before = m.fragmentShader; m.uniforms.skyMul = { value: 1 }; m.fragmentShader = 'uniform float skyMul;\n' + before.replace('gl_FragColor = vec4( texColor, 1.0 );', 'gl_FragColor = vec4( min( texColor * 0.55 * skyMul, vec3( 2.5 ) ), 1.0 );'); if (m.fragmentShader === before) console.warn('sky shader patch not applied'); m.needsUpdate = true; }
 export class SkySystem {
   constructor() {
     const s = G.scene;
@@ -37,7 +37,23 @@ export class SkySystem {
     this.moon = new THREE.Mesh(new THREE.SphereGeometry(90, 24, 16), new THREE.MeshBasicMaterial({ color: 0xf2f0e0, fog: false })); s.add(this.moon);
     // clouds (instanced puffs)
     this.cloudMax = 64 * 6;
-    this.clouds = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 1), new THREE.MeshLambertMaterial({ color: 0xffffff, transparent: true, opacity: 0.92, fog: true }), this.cloudMax);
+    // soft lit billboard puffs (procedural cloud texture, sun-side highlight, darker bellies)
+    const ctex = (() => { const N = 128, c = document.createElement('canvas'); c.width = c.height = N; const x = c.getContext('2d'), img = x.createImageData(N, N), r = mulberry(3);
+      const blobs = []; for (let i = 0; i < 14; i++) blobs.push([0.25 + r() * 0.5, 0.3 + r() * 0.45, 0.12 + r() * 0.2]);
+      for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const u = i / N, v = j / N; let d = 0; for (const [bx, by, br] of blobs) d = Math.max(d, 1 - Math.hypot(u - bx, (v - by) * 1.3) / br); const n = 0.75 + 0.25 * Math.sin(u * 31 + Math.sin(v * 23) * 2) * Math.sin(v * 27 + u * 9); const a = Math.max(0, Math.min(1, d * 1.6 * n)); const k = (j * N + i) * 4; img.data[k] = img.data[k + 1] = img.data[k + 2] = 255; img.data[k + 3] = a * 255; }
+      x.putImageData(img, 0, 0); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; })();
+    const cmat = new THREE.MeshBasicMaterial({ color: 0xffffff, map: ctex, transparent: true, depthWrite: false, fog: true });
+    cmat.onBeforeCompile = sh => {
+      sh.uniforms.sunDir = this.cloudSun = { value: new THREE.Vector3(0, 1, 0) };
+      sh.vertexShader = 'uniform vec3 sunDir; varying float vShade;\n' + sh.vertexShader.replace('#include <project_vertex>', `
+        vec3 cc = (modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz; float sx = length(instanceMatrix[0].xyz), sy = length(instanceMatrix[1].xyz);
+        vec3 right = vec3(viewMatrix[0][0], viewMatrix[1][0], viewMatrix[2][0]), up = vec3(viewMatrix[0][1], viewMatrix[1][1], viewMatrix[2][1]);
+        vec3 wp = cc + right * position.x * sx * 2.2 + up * position.y * sy * 2.6;
+        vShade = 0.55 + 0.45 * (position.y + 0.5) + 0.25 * max(dot(normalize(right * position.x + vec3(0.0, position.y, 0.0)), normalize(sunDir)), 0.0);
+        vec4 mvPosition = viewMatrix * vec4(wp, 1.0); gl_Position = projectionMatrix * mvPosition;`);
+      sh.fragmentShader = 'varying float vShade;\n' + sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n diffuseColor.rgb *= vShade; diffuseColor.a *= 0.9;');
+    };
+    this.clouds = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1), cmat, this.cloudMax);
     this.clouds.frustumCulled = false; s.add(this.clouds); this.cloudData = [];
     const cr = mulberry(11);
     for (let i = 0; i < 64; i++) { const c = { x: (cr() - 0.5) * 3000, z: (cr() - 0.5) * 3000, y: 260 + cr() * 140, puffs: [] }; for (let k = 0; k < 6; k++) c.puffs.push([(cr() - 0.5) * 60, (cr() - 0.3) * 14, (cr() - 0.5) * 30, 14 + cr() * 22]); this.cloudData.push(c); }
@@ -51,13 +67,14 @@ export class SkySystem {
     this.bolt = new THREE.Mesh(new THREE.CylinderGeometry(1.5, 0.5, 1, 4, 12), new THREE.MeshBasicMaterial({ color: 0xddeeff, fog: false })); this.bolt.visible = false; s.add(this.bolt);
     this.flash = 0; this.nextBolt = 5; this.envTimer = 0; this.mode = 'earth'; this.fogMul = 1; this.uNight = { value: 0 };
     this.pmrem = new THREE.PMREMGenerator(G.renderer); this.envScene = new THREE.Scene(); this.envSky = new Sky(); tameSky(this.envSky); this.envSky.scale.setScalar(1000); this.envScene.add(this.envSky);
+    this.envGround = new THREE.Mesh(new THREE.CircleGeometry(900, 32).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x5d5850, fog: false })); this.envGround.position.y = -12; this.envScene.add(this.envGround);
     this.applyQuality();
   }
   applyQuality() {
     const Q = G.Q; this.sun.castShadow = Q.shadow > 0;
     if (Q.shadow) {
       const sh = this.sun.shadow; if (sh.mapSize.x !== Q.shadowSize) { sh.mapSize.set(Q.shadowSize, Q.shadowSize); sh.map?.dispose(); sh.map = null; }
-      const d = Q.shadowDist; Object.assign(sh.camera, { left: -d, right: d, top: d, bottom: -d, near: 1, far: d * 6 }); sh.camera.updateProjectionMatrix(); sh.bias = -0.0004; sh.normalBias = 0.04;
+      const d = Q.shadowDist; Object.assign(sh.camera, { left: -d, right: d, top: d, bottom: -d, near: 1, far: d * 6 + 800 }); sh.camera.updateProjectionMatrix(); sh.bias = -0.0003; sh.normalBias = 0.03; sh.radius = Q.shadow >= 3 ? 3 : Q.shadow === 2 ? 2.2 : 1.4; sh.blurSamples = 12;
     }
     this.envTimer = 999;
   }
@@ -82,8 +99,13 @@ export class SkySystem {
     const sunUp = sunDir.y; const day = smooth(-0.12, 0.25, sunUp);
     this.uNight.value = 1 - smooth(-0.05, 0.18, sunUp);
     const sc = G.player ? Math.max(1, G.player.scale) : 1;
-    this.sun.position.copy(cam).addScaledVector(sunUp > -0.05 ? sunDir : sunDir.clone().negate().setY(Math.abs(sunDir.y) + 0.3).normalize(), 400 + G.Q.shadowDist * 2);
-    this.sun.target.position.copy(G.player ? G.player.pos : cam);
+    this.sun.position.copy(G.player ? G.player.pos : cam).addScaledVector(sunUp > -0.05 ? sunDir : sunDir.clone().negate().setY(Math.abs(sunDir.y) + 0.3).normalize(), 400 + G.Q.shadowDist * 2);
+    { const tgt = G.player ? G.player.pos : cam; const sh = this.sun.shadow; const texel = (2 * G.Q.shadowDist) / (sh.mapSize.x || 1024);
+      // snap the light-space position of the target to whole shadow-map texels
+      const lz = this._lz ||= new THREE.Vector3(), lx = this._lx ||= new THREE.Vector3(), ly = this._ly ||= new THREE.Vector3();
+      lz.copy(this.sun.position).sub(tgt).normalize(); lx.set(0, 1, 0).cross(lz); if (lx.lengthSq() < 1e-6) lx.set(1, 0, 0); lx.normalize(); ly.copy(lz).cross(lx);
+      const px = tgt.dot(lx), py = tgt.dot(ly), sx = Math.round(px / texel) * texel - px, sy = Math.round(py / texel) * texel - py;
+      this.sun.target.position.copy(tgt).addScaledVector(lx, sx).addScaledVector(ly, sy); this.sun.position.addScaledVector(lx, sx).addScaledVector(ly, sy); }
     const warm = 1 - smooth(0.05, 0.4, sunUp);
     this.sun.color.setRGB(1, lerp(0.97, 0.62, warm), lerp(0.92, 0.38, warm));
     let sunI = day * 2.7 + (1 - day) * 0.32, hemiI = 0.22 + day * 0.82;
@@ -92,6 +114,7 @@ export class SkySystem {
       const w = S.world.weather; const stormy = w === 'storm' || w === 'rain';
       u.turbidity.value = stormy ? 12 : 2.5; u.rayleigh.value = stormy ? 2.5 : 1.2 + warm; u.cloudCoverage.value = stormy ? 0.85 : w === 'cloudy' ? 0.7 : 0.3;
       if (stormy) { sunI *= 0.35; hemiI *= 0.6; }
+      u.skyMul.value = lerp(u.skyMul.value, stormy ? 0.42 : w === 'cloudy' ? 0.8 : 1, 1 - Math.exp(-dt * 0.8));
       this.hemi.color.setRGB(lerp(0.12, 0.8, day), lerp(0.15, 0.88, day), lerp(0.3, 1, day)); this.hemi.groundColor.setRGB(lerp(0.05, 0.4, day), lerp(0.05, 0.33, day), lerp(0.08, 0.25, day));
       const fogC = new THREE.Color().setRGB(lerp(0.05, 0.75, day) * (stormy ? 0.6 : 1), lerp(0.06, 0.83, day) * (stormy ? 0.65 : 1), lerp(0.12, 0.95, day) * (stormy ? 0.7 : 1));
       if (warm > 0.3 && day > 0.2) fogC.lerp(new THREE.Color(1, 0.6, 0.4), (warm - 0.3) * 0.6);
@@ -116,6 +139,7 @@ export class SkySystem {
     G.scene.fog.near = lerp(G.scene.fog.near, fogNear, 1 - Math.exp(-dt * 2)); G.scene.fog.far = lerp(G.scene.fog.far, fogFar, 1 - Math.exp(-dt * 2));
     G.camera.far = Math.max(fogFar * 1.1, 600) + 6000; G.camera.updateProjectionMatrix();
     // ---- clouds
+    if (this.cloudSun) this.cloudSun.value.copy(sunDir);
     if (this.clouds.visible) {
       const n = Math.min(64, G.Q.clouds), m = new THREE.Matrix4(), wind = (S.world.weather === 'storm' ? 25 : 6) * (S.sim?.time ?? 1) * dt;
       let k = 0;
@@ -154,8 +178,8 @@ export class SkySystem {
     if (this.boltT > 0) { this.boltT -= dt; this.bolt.visible = this.boltT > 0 && Math.random() > 0.2; }
     // ---- environment map refresh
     this.envTimer += dt;
-    if (this.envTimer > (G.Q.level >= 4 ? 8 : 30) && (mode === 'earth' || mode === 'voxel' || mode === 'sky')) {
-      this.envTimer = 0; const u = this.envSky.material.uniforms; u.sunPosition.value.copy(sunDir); u.turbidity.value = 3; u.rayleigh.value = 1.5; u.cloudCoverage.value = 0;
+    if ((this.envTimer > (G.Q.level >= 4 ? 8 : 30) || Math.abs(day - (this.envDay ?? -1)) > 0.06) && (mode === 'earth' || mode === 'voxel' || mode === 'sky')) {
+      this.envTimer = 0; this.envDay = day; const u = this.envSky.material.uniforms; u.sunPosition.value.copy(sunDir); u.turbidity.value = 3; u.rayleigh.value = 1.5; u.cloudCoverage.value = 0; this.envGround.material.color.setRGB(lerp(0.26, 0.36, day), lerp(0.16, 0.34, day), lerp(0.09, 0.31, day)).multiplyScalar(0.5 + 0.5 * day); this.envGround.visible = mode !== 'sky';
       const old = this.envRT; this.envRT = this.pmrem.fromScene(this.envScene, 0, 1, 2000); G.scene.environment = this.envRT.texture; old?.dispose();
     } else if (this.envTimer > 30 && !(mode === 'earth' || mode === 'voxel' || mode === 'sky')) {
       // other worlds: environment from a simple LDR gradient of that world's own sky colours
@@ -164,7 +188,7 @@ export class SkySystem {
       const old = this.envRT; this.envRT = this.pmrem.fromScene(this.gEnvScene, 0, 1, 500); G.scene.environment = this.envRT.texture; old?.dispose();
     }
     // the Sky shader is HDR (values well above 1): keep its reflection contribution small, otherwise everything washes out
-    G.scene.environmentIntensity = (mode === 'earth' || mode === 'voxel' || mode === 'sky') ? 0.08 + day * 0.22 : 0.55 + day * 0.35;
+    G.scene.environmentIntensity = (mode === 'earth' || mode === 'voxel' || mode === 'sky') ? 0.3 + (1 - day) * 0.6 : 0.55 + day * 0.35;
   }
   strike(pos) {
     const cam = G.camera.position; const p = pos || new THREE.Vector3(cam.x + rand(-300, 300), 0, cam.z + rand(-300, 300));

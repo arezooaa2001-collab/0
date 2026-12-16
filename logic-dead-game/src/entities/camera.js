@@ -52,5 +52,11 @@ export class CameraCtl {
     this.applyShake(dt);
   }
   camOff(dt) { return 0; }
-  applyShake(dt) { if (this.shakeA > 0.001) { const c = G.camera; c.position.x += rand(-1, 1) * this.shakeA; c.position.y += rand(-1, 1) * this.shakeA; this.shakeA = damp(this.shakeA, 0, 5, dt); } }
+  dip(a, d = 0.3) { this.dipA = a; this.dipD = d; this.dipT = d; }
+  applyShake(dt) {
+    const c0 = G.camera, P = G.player;
+    // landing dip and (first person) head bob
+    if (this.dipT > 0) { this.dipT = Math.max(0, this.dipT - dt); c0.position.y -= Math.sin(this.dipT / (this.dipD || 0.3) * Math.PI) * (this.dipA || 0); }
+    if (this.mode === 'first' && P && !P.car && P.state === 'ground') { const hs = Math.hypot(P.vel.x, P.vel.z) / Math.max(1, P.scale); this.bobP = (this.bobP || 0) + dt * hs * 1.9; const a = Math.min(1, hs / 5) * 0.045 * Math.max(1, P.scale); c0.position.y += Math.abs(Math.sin(this.bobP)) * a; c0.position.addScaledVector(this.side ||= new THREE.Vector3(), 0); }
+    if (this.shakeA > 0.001) { const c = G.camera; c.position.x += rand(-1, 1) * this.shakeA; c.position.y += rand(-1, 1) * this.shakeA; this.shakeA = damp(this.shakeA, 0, 5, dt); } }
 }
