@@ -297,6 +297,109 @@ check('fun: touch "mastJump" glides off the mast (ship waits at anchor)', await 
 await tapBtn('fold'); await frames(3); await sim(4); await closeAll();
 check('fun: market sells each gadget only once', await F(() => { const g = window.__game; g.state.gold += 500; const r = g.actions.buy('spyglass', 1); return r.ok === false; }));
 
+// ================================================================ 11c. fun pack 2 (balloon, horses, pearls, campfire, shanty, wakeboard, whales, storm hazards)
+await ev(() => { const g = window.__game; g.save(2); g.sky.hour = 10; g.weather.set('sunny', true); if (g.mode === 'glide') g.sys.fun.glider.land(false); });
+await ev(() => { const g = window.__game; if (g.mode === 'ship') { const P = g.sys.fun.balloon.pad; g.leaveShipTo(P.x - 6, g.terrain.heightAt(P.x - 6, P.z), P.z, 0, true); } }); await sim(0.5); await closeAll();
+// hot-air balloon: board on the pad, hold the burner, collect a sky star, land on another island
+await ev(() => { const g = window.__game; const P = g.sys.fun.balloon.pad; g.player.setPos(P.x - 0.8, P.y + 0.25, P.z, 0); }); await sim(0.4); await closeAll();
+check('fun2: on the balloon pad the ✋ button offers a flight', await vis('interact') && await F(() => (document.querySelector('.prompt')?.textContent || '').includes('بالن')));
+await tapBtn('interact'); await frames(3); await sim(1);
+check('fun2: touch "interact" boards the hot-air balloon (balloon buttons)', await F(() => window.__game.mode === 'balloon' && window.__game.touch.mode === 'balloon') && await vis('burner') && await vis('vent') && await vis('bLand'));
+const y0b = await F(() => window.__game.sys.fun.balloon.pos.y);
+{ const c = await center('.abtn[data-id="burner"]'); await tDown(7, c.x, c.y); await frames(24); await tUp(7); await frames(2); }
+check('fun2: holding the 🔥 burner (touch) heats the balloon and lifts it', await F(() => window.__game.sys.fun.balloon.heat > 0.55) && (await F(() => window.__game.sys.fun.balloon.pos.y)) > y0b + 0.2 && await F(() => !window.__game.sys.fun.pill.classList.contains('hidden')), await F(() => ({ y: window.__game.sys.fun.balloon.pos.y, heat: window.__game.sys.fun.balloon.heat })));
+await ev(() => { const g = window.__game; const b = g.sys.fun.balloon; const s = b.stars[0]; b.pos.set(s.x, s.h - 1.2, s.z); }); await sim(0.9); // (the star shrinks away for half a second)
+check('fun2: flying through a sky star collects it', await F(() => window.__game.state.fun.more.balloon.stars[0] === 1 && !window.__game.sys.fun.balloon.stars[0].m.visible));
+await shot('e-fun2-balloon');
+await ev(() => { const g = window.__game; const b = g.sys.fun.balloon; b.pos.set(-480, 12, -200); b.vel.set(0, 0, 0); b.heat = 0.1; g.input.press('vent'); }); await sim(5); await ev(() => window.__game.input.release('vent')); await sim(0.4); await closeAll();
+check('fun2: the balloon touches down on dry land (🏝️ glows)', await F(() => window.__game.sys.fun.balloon.grounded && !window.__game.sys.fun.balloon.water) && await F(() => document.querySelector('.abtn[data-id="bLand"]').classList.contains('glow')));
+await tapBtn('bLand'); await frames(3); await sim(0.3);
+check('fun2: touch "bLand" steps out; the balloon waits there', await F(() => window.__game.mode === 'foot' && window.__game.sys.fun.balloon.state === 'parked' && window.__game.state.ach.balloon1 && window.__game.state.ach.balloonLand));
+// horse riding: mount at the palm stable, gallop, jump, clear the lane
+await ev(() => { const g = window.__game; const S = g.sys.fun.horses.list.find((q) => q.def.id === 'palm'); window.__S = S; g.player.setPos(S.h.x + 1.1, g.terrain.heightAt(S.h.x + 1.1, S.h.z), S.h.z, 0); }); await sim(0.4); await closeAll();
+check('fun2: next to a horse the ✋ button offers a ride', await vis('interact') && await F(() => (document.querySelector('.prompt')?.textContent || '').includes('سوار')));
+await tapBtn('interact'); await frames(3); await sim(1);
+check('fun2: touch "interact" mounts the horse (horse buttons)', await F(() => window.__game.mode === 'horse' && window.__game.touch.mode === 'horse') && await vis('hJump') && await vis('gallop') && await vis('hOff'));
+await tapBtn('gallop'); await frames(2);
+check('fun2: touch "gallop" switches the gallop on', await F(() => window.__game.sys.fun.horses.gallop && document.querySelector('.abtn[data-id="gallop"]').classList.contains('on')));
+await tapBtn('hJump'); await frames(2);
+check('fun2: touch "hJump" makes the horse jump', await F(() => window.__game.sys.fun.horses.ride.h.air || window.__game.sys.fun.horses.ride.h.yOff > 0.1));
+await sim(1.2);
+const lane = await ev(() => { const g = window.__game; const S = window.__S; const h = S.h; h.x = S.x + Math.sin(S.yaw) * 2; h.z = S.z + Math.cos(S.yaw) * 2; h.y = g.terrain.heightAt(h.x, h.z); h.yaw = S.yaw; h.along = undefined; g.input.press('up'); g.noRender = true; let jumps = 0;
+  for (let i = 0; i < 700 && !g.state.ach.horseCourse; i++) { g.cameraCtl.yaw = S.yaw; h.yaw = S.yaw; const along = (h.x - S.x) * Math.sin(S.yaw) + (h.z - S.z) * Math.cos(S.yaw); const nb = S.bars.find((b) => b.d > along); if (nb && !h.air && nb.d - along < 4.4 && nb.d - along > 2) { g.input.press('hJump'); g.update(0.02); g.input.release('hJump'); jumps++; continue; } g.update(0.02); }
+  g.input.release('up'); g.noRender = false; g.update(0.016); return { jumps, courses: g.state.fun.more.horse.courses }; });
+check('fun2: jumping all five bars completes the show-jumping lane', await F(() => window.__game.state.ach.horseCourse && window.__game.state.fun.more.horse.courses.palm === 1), lane);
+await sim(1); await closeAll(); await shot('e-fun2-horse');
+await tapBtn('hOff'); await frames(3); await sim(0.3);
+check('fun2: touch "hOff" dismounts; the horse stays', await F(() => window.__game.mode === 'foot' && window.__game.sys.fun.horses.list.find((q) => q.def.id === 'palm').h.state === 'free'));
+// pearl diving at Shell Island
+await ev(() => { const g = window.__game; const b = g.sys.fun.pearls.beds[0]; const o = b.list[1]; window.__oy = o; g.player.setPos(o.x - 1.1, o.y + 0.7, o.z, Math.PI / 2); g.player.state = 'dive'; g.player.air = 1; }); await sim(0.3); await closeAll();
+check('fun2: diving next to an oyster shows ✋ "open the oyster"', await vis('interact') && await F(() => (document.querySelector('.prompt')?.textContent || '').includes('صدف')));
+await tapBtn('interact'); await frames(3); await sim(0.6);
+check('fun2: touch "interact" pries the oyster open: a pearl', await F(() => window.__game.state.fun.more.pearl.count === 1 && window.__game.state.ach.pearl1 && !window.__game.sys.fun.pearls.ready(window.__oy)));
+// beach campfire at night: light it, grill a fish, a tale, a shanty by the fire, sleep till morning
+await ev(() => { const g = window.__game; const palm = g.world.islandById('palm'); g.sky.hour = 20.5; let l = null; for (let a = 0; a < 6.28 && !l; a += 0.3) { const q = g.world.landingSpot(palm, palm.x + Math.sin(a) * 400, palm.z + Math.cos(a) * 400); if (g.world.surfaceAt(q.x, q.z, q.y) === 'sand' && q.y > 0.4 && q.y < 3) l = q; } g.player.setPos(l.x, l.y, l.z, Math.atan2(l.dx, l.dz)); g.state.inv.sardine = (g.state.inv.sardine || 0) + 1; }); await sim(1); await closeAll();
+check('fun2: at night on a sandy beach the 🔥 button shows up', await vis('camp'));
+await tapBtn('camp'); await frames(3); await sim(0.6);
+check('fun2: touch "camp" lights a campfire, the crew sits round it', await F(() => window.__game.mode === 'camp' && window.__game.touch.mode === 'camp' && window.__game.sys.fun.camp.crew.length >= 2 && window.__game.state.ach.campfire1) && await vis('campOff') && await vis('sleep'));
+await tapBtn('cook'); await frames(3);
+check('fun2: touch "cook" grills a fish', await F(() => (window.__game.state.inv.grilledFish || 0) >= 1));
+await tapBtn('story'); await frames(3);
+check('fun2: touch "story": a crew mate tells a tale', await F(() => !document.querySelector('.camp-story').classList.contains('hidden') && document.querySelector('.camp-story').textContent.length > 20));
+await shot('e-fun2-camp');
+await tapBtn('sing'); await frames(3);
+check('fun2: touch "sing" starts the shanty rhythm game by the fire', await F(() => window.__game.mode === 'shanty' && !document.querySelector('.shanty').classList.contains('hidden') && window.__game.sys.fun.camp.on));
+await sim(3.2); await tapSel('.sh-lane', 5, 40); await frames(2); // (the first lane)
+check('fun2: tapping a lane is judged (touch)', await F(() => window.__game.sys.fun.shanty.lanes[0].pad.classList.contains('go') && document.querySelector('.sh-judge').textContent.length > 0));
+await ev(() => { const g = window.__game; const sh = g.sys.fun.shanty; g.noRender = true; for (let i = 0; i < 4000 && sh.active; i++) { for (const q of sh.notes) if (!q.hit && !q.miss && Math.abs(q.time - sh.t) < 0.03) { sh.wall = performance.now(); sh.tap(q.lane); } g.update(0.02); } g.noRender = false; g.update(0.016); });
+check('fun2: a finished shanty pays out and returns to the campfire', await F(() => window.__game.mode === 'camp' && window.__game.state.ach.shanty1 && window.__game.state.fun.more.shanty.plays === 1 && window.__game.state.fun.more.shanty.buffUntil > window.__game.state.playTime));
+await tapBtn('sleep'); await wait(1500); await frames(3); await wait(1400); await frames(3);
+check('fun2: touch "sleep" fades to the next morning, fire out', await F(() => { const g = window.__game; return g.mode === 'foot' && g.sky.hour > 6 && g.sky.hour < 8 && g.state.ach.sleepStars && !g.sys.fun.camp.on && g.locks === 0 && !document.querySelector('.fade-black').classList.contains('on'); }), await F(() => ({ h: window.__game.sky.hour, mode: window.__game.mode, locks: window.__game.locks })));
+// sea shanty on deck; Android back closes it
+await ev(() => { const g = window.__game; g.boardShip(true); }); await wait(1500); await sim(0.3); await closeAll();
+await ev(() => { const g = window.__game; const s = g.ship; s.pos.set(600, 0, 150); s.speed = 0; s.anchored = true; }); await sim(1); await closeAll();
+check('fun2: on deck the 🎵 shanty button shows', await vis('shanty'));
+await tapBtn('shanty'); await frames(3);
+check('fun2: touch "shanty" starts singing on deck (joystick hidden)', await F(() => window.__game.mode === 'shanty' && window.__game.uiRoot.classList.contains('shanty-on') && getComputedStyle(document.querySelector('.joy')).display === 'none'));
+check('fun2: Android back stops the shanty and returns to the helm', await F(() => { const r = window.onAndroidBack(); window.__game.update(0.05); return r === true && window.__game.mode === 'ship' && window.__game.touch.mode === 'ship' && !window.__game.uiRoot.classList.contains('shanty-on'); }));
+// wakeboarding behind the ship
+await ev(() => { const g = window.__game; const s = g.ship; s.heading = 0.2; s.anchored = false; s.sailTarget = 1; s.sailLevel = 1; s.speed = 11; }); await sim(1); await closeAll();
+check('fun2: sailing fast, the 🏄 wakeboard button shows', await vis('wakeboard'), await F(() => ({ speed: window.__game.ship.speed, can: window.__game.sys.fun.wakeboard.can() })));
+await tapBtn('wakeboard'); await frames(3); await sim(0.5);
+check('fun2: touch "wakeboard" puts the hero on a board behind the ship', await F(() => window.__game.mode === 'board' && window.__game.touch.mode === 'board' && window.__game.player.group.parent === window.__game.scene && window.__game.state.ach.wake1) && await vis('bJump') && await vis('boardOff'));
+await tapBtn('bJump'); await frames(2);
+check('fun2: touch "bJump" jumps the wakeboard', await F(() => window.__game.sys.fun.wakeboard.air || window.__game.sys.fun.wakeboard.y > 0.05));
+await sim(1.5);
+await ev(() => { const g = window.__game; const w = g.sys.fun.wakeboard; const r = w.rings[0]; const s = g.ship; r.x = w.pos.x + Math.sin(s.heading) * 5; r.z = w.pos.z + Math.cos(s.heading) * 5; r.hy = 1.1; r.on = true; r.m.visible = true; r.t = 1; }); await sim(0.8);
+check('fun2: riding through a golden ring scores', await F(() => window.__game.sys.fun.wakeboard.score >= 25));
+await shot('e-fun2-wake');
+await tapBtn('boardOff'); await frames(3); await sim(0.3);
+check('fun2: touch "boardOff" hauls the hero back to the helm', await F(() => window.__game.mode === 'ship' && window.__game.touch.mode === 'ship' && window.__game.player.state === 'ship' && window.__game.state.fun.more.wake.best >= 25));
+await ev(() => { const g = window.__game; const s = g.ship; s.pos.set(600, 0, 150); s.speed = 0; s.anchored = true; s.sailTarget = 0; }); await sim(0.5);
+// whale watching
+await ev(() => { const g = window.__game; const w = g.sys.fun.whales; w.spawn(true); const p = w.pod; p.x = g.ship.pos.x + 70; p.z = g.ship.pos.z + 20; }); await sim(1);
+check('fun2: a whale pod surfaces beside the ship (🐋 on the map)', await F(() => !!window.__game.sys.fun.whales.pod && window.__game.mapMarkers().some((m) => m.icon === '🐋')));
+await ev(() => { const w = window.__game.sys.fun.whales; w.next(w.pod, 'breach'); }); await sim(2.2);
+check('fun2: a whale breach close by is seen', await F(() => window.__game.state.ach.whaleSeen));
+await ev(() => { const g = window.__game; const w = g.sys.fun.whales; g.noRender = true; for (let i = 0; i < 45 * 20; i++) { const p = w.pod; if (p) { p.x = g.ship.pos.x + 50; p.z = g.ship.pos.z + 20; } g.update(0.05); } g.noRender = false; g.update(0.016); }); await closeAll();
+check('fun2: sailing alongside the whales: a song and a gift', await F(() => window.__game.state.ach.whaleFriend && (window.__game.state.inv.ambergris || 0) >= 1));
+// storm hazards
+await ev(() => { const g = window.__game; g.weather.set('storm', true); const h = g.sys.fun.hazards; h.spoutT = h.whirlT = 999; window.__hp = g.ship.hp; const s = h.spawnSpout(g.ship.pos.x + 3, g.ship.pos.z + 2); s.fade = 1; }); await sim(0.4);
+check('fun2: a waterspout hitting the ship spins it and costs planks', await F(() => window.__game.ship.hp < window.__hp));
+await ev(() => { const g = window.__game; const h = g.sys.fun.hazards; for (const q of h.spouts) { q.on = false; q.m.visible = false; } h.spawnWhirl(g.ship.pos.x + 20, g.ship.pos.z + 8); h.whirl.fade = 1; }); await sim(2);
+check('fun2: a whirlpool catches the ship (🌀 warning pill)', await F(() => window.__game.sys.fun.hazards.whirl?.caught && window.__game.sys.fun.pill.textContent.includes('گرداب')));
+await ev(() => { const g = window.__game; const s = g.ship; s.sailTarget = 1; s.anchored = false; g.noRender = true; for (let i = 0; i < 500; i++) { const W = g.sys.fun.hazards.whirl; if (W) s.heading = Math.atan2(s.pos.x - W.x, s.pos.z - W.z); g.update(0.05); } g.noRender = false; g.update(0.016); g.weather.set('sunny', true); s.sailTarget = 0; s.anchored = true; }); await closeAll();
+check('fun2: full sail outward escapes the whirlpool (reward)', await F(() => window.__game.state.ach.whirlEscape));
+// lifecycle: a load mid-flight / mid-song leaves nothing behind
+await ev(() => { const g = window.__game; g.boardShip(true); }); await sim(0.2);
+await ev(() => { const g = window.__game; g.sys.fun.shanty.start('ship'); }); await sim(0.5);
+await ev(() => { const g = window.__game; g.actions.load(2); }); await sim(1); await closeAll();
+check('fun2: loading a save mid-shanty closes the overlay and the buff ends', await F(() => { const g = window.__game; return ['foot', 'ship'].includes(g.mode) && !g.sys.fun.shanty.active && !g.uiRoot.classList.contains('shanty-on') && g.locks === 0 && !g.sys.fun.custom; }));
+await ev(() => { const g = window.__game; if (g.mode === 'ship') g.leaveShipTo(g.sys.fun.balloon.pad.x - 3, g.sys.fun.balloon.pad.y, g.sys.fun.balloon.pad.z, 0, true); }); await sim(0.3);
+await ev(() => { const g = window.__game; const b = g.sys.fun.balloon; const P = b.pad; g.player.setPos(P.x, P.y + 0.3, P.z, 0); b.board(); }); await sim(1.5); await ev(() => window.__game.input.press('burner')); await sim(3); await ev(() => window.__game.input.release('burner'));
+await ev(() => { const g = window.__game; g.actions.load(2); }); await sim(1); await closeAll();
+check('fun2: loading a save mid-flight puts the balloon back on its pad', await F(() => { const g = window.__game; const b = g.sys.fun.balloon; return ['foot', 'ship'].includes(g.mode) && b.state === 'idle' && Math.hypot(b.pos.x - b.pad.x, b.pos.z - b.pad.z) < 1 && !g.sys.fun.custom && g.locks === 0 && Math.abs(g.cameraCtl.zoom - 1) < 0.01; }));
+
 // ================================================================ 12. save / load (localStorage)
 await ev(() => { const g = window.__game; g.boardShip(true); }); await sim(1.5); await closeAll();
 const before = await ev(() => { const g = window.__game; g.state.gold = 4321; const r = g.actions.save(1); return { r, gold: g.state.gold, ship: g.ship.pos.toArray(), key: Object.keys(localStorage).filter((k) => k.startsWith("stormy-sea-treasures:")) }; });

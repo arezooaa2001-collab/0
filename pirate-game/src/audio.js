@@ -721,7 +721,7 @@ function droplets(v, t, n, span, vol) {
 }
 
 // Per-sound reverb send (default 0.1) and sounds routed to the UI bus.
-const REV = { chestOpen: 0.35, magic: 0.4, achievement: 0.35, bell: 0.35, ghost: 0.45, whale: 0.45, thunder: 0.25, hornBoss: 0.3, levelUp: 0.2, questComplete: 0.2, wave: 0.2, cheer: 0.15, dolphin: 0.3 };
+const REV = { funWhaleSong: 0.5, funStar: 0.25, chestOpen: 0.35, magic: 0.4, achievement: 0.35, bell: 0.35, ghost: 0.45, whale: 0.45, thunder: 0.25, hornBoss: 0.3, levelUp: 0.2, questComplete: 0.2, wave: 0.2, cheer: 0.15, dolphin: 0.3 };
 const UI_SFX = new Set(['click', 'open', 'close', 'error', 'buy', 'sell', 'levelUp', 'questComplete', 'achievement', 'unlock', 'photo']);
 
 // ---------------------------------------------------------------------------
@@ -1222,6 +1222,52 @@ const SFX = {
     v.burst(t, 1.0, 0.45, { type: 'bandpass', f: 900, Q: 5, a: 0.15, path: [[1.0, 1300]] });
     v.tone('sawtooth', 160, t, 1.0, 0.06, { sus: true, a: 0.15, r: 0.2, fm: [38, 30], filter: ['lowpass', 900, 2] });
   },
+  // --- fun pack 2 (balloon, horses, whales, storm hazards, pearls, campfire, sea shanty) ---
+  funBurner(v, t) { // propane burner roar
+    v.burst(t, 0.6, 0.55, { kind: 'brown', type: 'lowpass', f: 700, Q: 0.7, a: 0.05, sus: true, r: 0.15 });
+    v.burst(t, 0.6, 0.22, { type: 'bandpass', f: 1800, Q: 0.8, a: 0.05, sus: true, r: 0.15 });
+    v.tone('sawtooth', 70, t, 0.6, 0.05, { sus: true, a: 0.05, r: 0.15, filter: ['lowpass', 300, 1], fm: [23, 8] });
+  },
+  funStar(v, t) { // bright two-note chime
+    [88, 95].forEach((m, i) => { v.tone('sine', mtof(m), t + i * 0.09, 0.7, 0.2); v.tone('triangle', mtof(m + 12), t + i * 0.09, 0.3, 0.05); });
+  },
+  funNeigh(v, t) { // horse whinny: a wobbly high call sliding down, then a breath
+    v.formant(t, 0.9, 900, 420, 'i', 'a', 0.5, { a: 0.02, r: 0.2, vib: [11, 140] });
+    v.burst(t + 0.75, 0.25, 0.25, { kind: 'pink', type: 'bandpass', f: 700, Q: 1 });
+  },
+  funSnort(v, t) { v.burst(t, 0.22, 0.5, { kind: 'pink', type: 'bandpass', f: 500, Q: 1.2, path: [[0.22, 300]] }); v.burst(t + 0.05, 0.1, 0.2, { type: 'highpass', f: 2500 }); },
+  funHoof(v, t) { // clip-clop
+    for (const k of [0, 0.11]) { v.tone('sine', 520 + rnd(-40, 40), t + k, 0.06, 0.35, { path: [[0.05, 300]] }); v.burst(t + k, 0.03, 0.25, { type: 'bandpass', f: 1600, Q: 2 }); }
+  },
+  funKnock(v, t) { // a show-jumping bar knocked down: wooden clatter
+    for (let i = 0; i < 5; i++) { const k = i * rnd(0.07, 0.12); v.tone('triangle', rnd(300, 520), t + k, 0.08, 0.3 - i * 0.04, { path: [[0.07, 200]] }); v.burst(t + k, 0.04, 0.2, { type: 'bandpass', f: 1200, Q: 2 }); }
+  },
+  funWhaleSong(v, t) { // slow, eerie whale calls
+    for (const [k, a, b, d] of [[0, 180, 320, 1.8], [1.6, 260, 150, 2.0], [3.4, 140, 240, 1.6], [4.8, 300, 420, 1.4]]) {
+      v.tone('sine', a, t + k, d, 0.28, { sus: true, a: 0.35, r: 0.5, path: [[d * 0.6, b], [d, a * 0.9]], vib: [3, 25] });
+      v.tone('triangle', a * 2, t + k, d, 0.06, { sus: true, a: 0.4, r: 0.5, path: [[d * 0.6, b * 2], [d, a * 1.8]] });
+    }
+  },
+  funSpout(v, t) { // twisting wind roar of a waterspout
+    v.burst(t, 1.4, 0.7, { kind: 'brown', type: 'bandpass', f: 400, Q: 0.8, a: 0.3, sus: true, r: 0.5, path: [[0.7, 900], [1.4, 500]] });
+    v.burst(t, 1.4, 0.25, { kind: 'pink', type: 'bandpass', f: 2200, Q: 1.5, a: 0.3, sus: true, r: 0.5, path: [[0.7, 3200], [1.4, 1800]] });
+  },
+  funIgnite(v, t) { v.burst(t, 0.5, 0.6, { kind: 'pink', type: 'bandpass', f: 600, Q: 0.8, path: [[0.4, 1600]], a: 0.04 }); for (let i = 0; i < 6; i++) v.burst(t + 0.2 + rnd(0, 0.5), 0.015, 0.3, { type: 'bandpass', f: rnd(2000, 4500), Q: 2 }); },
+  funCampCrackle(v, t) { v.burst(t, 1.2, 0.08, { kind: 'brown', type: 'lowpass', f: 400, sus: true, a: 0.2, r: 0.3 }); for (let i = 0; i < 7; i++) v.burst(t + rnd(0, 1.1), 0.012, rnd(0.08, 0.25), { type: 'bandpass', f: rnd(1500, 5000), Q: 1.5 }); },
+  funSizzle(v, t) { v.burst(t, 1.2, 0.22, { type: 'highpass', f: 4000, a: 0.05, sus: true, r: 0.4 }); for (let i = 0; i < 8; i++) v.burst(t + rnd(0, 1.0), 0.01, 0.15, { type: 'bandpass', f: rnd(3000, 6000), Q: 2 }); },
+  funStoryHum(v, t) { v.formant(t, 0.5, 140, 120, 'o', 'u', 0.35, { a: 0.05, r: 0.1 }); v.formant(t + 0.55, 0.4, 150, 130, 'a', 'o', 0.3, { a: 0.04, r: 0.1 }); },
+  funLullaby(v, t) { [72, 76, 79, 76, 74, 72].forEach((m, i) => v.tone('sine', mtof(m), t + i * 0.32, 0.5, 0.14, { a: 0.03 })); },
+  funMorning(v, t) { [67, 72, 76, 79].forEach((m, i) => v.tone('triangle', mtof(m), t + i * 0.12, 0.35, 0.16)); for (let i = 0; i < 3; i++) v.tone('sine', 3000, t + 0.6 + i * 0.1, 0.07, 0.1, { path: [[0.03, 4200], [0.07, 2800]] }); },
+  funBonk(v, t) { v.tone('square', 180, t, 0.12, 0.12, { path: [[0.1, 120]], filter: ['lowpass', 900, 1] }); },
+  shantyNote(v, t) { // the hero's sung melody note: concertina squeeze + an "oh-ah" voice (pitch = ratio over D4)
+    const f = mtof(62);
+    v.tone('square', f, t, 0.32, 0.08, { a: 0.02, sus: true, r: 0.1, filter: ['lowpass', 2200, 1], vib: [5.5, 10] });
+    v.tone('sawtooth', f * 1.005, t, 0.32, 0.05, { a: 0.02, sus: true, r: 0.1, filter: ['lowpass', 1800, 1] });
+    v.formant(t, 0.3, f, f, 'o', 'a', 0.25, { a: 0.02, r: 0.08 });
+  },
+  shantyStomp(v, t) { v.tone('sine', 95, t, 0.18, 0.5, { path: [[0.15, 55]] }); v.burst(t, 0.06, 0.3, { kind: 'pink', type: 'lowpass', f: 900 }); },
+  shantyClap(v, t) { for (let i = 0; i < 4; i++) v.burst(t + i * 0.008 + rnd(0, 0.006), 0.035, 0.3, { type: 'bandpass', f: rnd(1300, 2100), Q: 1.2 }); },
+  shantyBass(v, t) { const f = mtof(38); v.tone('triangle', f, t, 0.55, 0.35, { a: 0.01 }); v.tone('sine', f * 2, t, 0.3, 0.1); },
 };
 
 // ---------------------------------------------------------------------------
@@ -1548,7 +1594,7 @@ export class AudioSystem {
 
   _step(tr, t) {
     const d = tr.def, spb = d.spb, s = tr.step % spb, bis = Math.floor(tr.step / spb) % 4, out = tr.fade, sd = tr.sd;
-    if (s === 0 && bis === 0) this._section(tr, t);
+    if ((s === 0 && bis === 0) || !tr.ph) this._section(tr, t); // (a track that fell behind before its first step has no phrase yet)
     const c = tr.ph.c[bis];
     // drums (fill pattern on the last bar of a section)
     const dr = bis === 3 && tr.fill && d.fill ? d.fill : tr.drums;
