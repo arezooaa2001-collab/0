@@ -108,7 +108,7 @@ export class Weather {
     this.timer = 160 + Math.random() * 120; this.locked = null;
     this.windAngle = Math.random() * Math.PI * 2; this.windTarget = this.windAngle; this.wind = { x: 0, z: 1, strength: 0.7 };
     this.rainbowT = 0; this.wasRaining = false; this.boltT = 3; this.thunderQueue = [];
-    this.snowZone = 0;
+    this.snowZone = 0; this.wet = 0; // surface wetness: follows the rain slowly (soaks in ~8 s, dries in ~30 s), read by fx/envlight.js
     // rain streaks
     const N = 2600; const g = new THREE.BufferGeometry();
     const seed = new Float32Array(N * 4 * 4), corner = new Float32Array(N * 4 * 2), idx = new Uint32Array(N * 6);
@@ -130,7 +130,7 @@ export class Weather {
   set(type, instant = false) {
     if (!PRESETS[type]) type = 'sunny';
     this.type = type; this.target = { ...PRESETS[type] }; this.timer = 150 + Math.random() * 200;
-    if (instant) { Object.assign(this.cur, this.target); }
+    if (instant) { Object.assign(this.cur, this.target); this.wet = this.target.rain; }
   }
   lock(type) { this.locked = type; if (type) this.set(type); }
 
@@ -146,6 +146,7 @@ export class Weather {
     this.cloud = Math.max(this.cur.cloud, regionStorm); this.storm = Math.max(this.cur.storm, regionStorm); this.fog = Math.max(this.cur.fog, this.snowZone * 0.25 * (1 - regionStorm));
     this.rain = Math.max(this.cur.rain, regionStorm * 0.9);
     if (g.inInterior) { this.rain = 0; }
+    { const wt = this.rain * (1 - this.snowZone); this.wet += (wt - this.wet) * Math.min(1, dt * (wt > this.wet ? 0.12 : 0.035)); }
     sky.weather.cloud = this.cloud; sky.weather.storm = this.storm; sky.weather.fog = this.fog; sky.weather.rain = this.rain;
     // wind wanders
     if (Math.random() < dt * 0.01) this.windTarget = this.windAngle + (Math.random() - 0.5) * 1.6;

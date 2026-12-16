@@ -6,6 +6,7 @@ import { clamp, damp, wrapAngle, lerp } from '../core/util.js';
 import { setAnisotropy } from '../core/textures.js';
 import { shaderTime, windUniform } from '../core/materials.js';
 import { Renderer, QUALITY_PRESETS } from '../fx/post.js';
+import { EnvLight } from '../fx/envlight.js';
 import { Sky } from '../env/sky.js';
 import { Ocean } from '../env/ocean.js';
 import { Weather } from '../env/weather.js';
@@ -60,6 +61,7 @@ export class Game {
     await step(0.36, 'رنگ‌آمیزی آسمان...');
     this.sky = new Sky(this.scene); this.sky.hour = 9;
     this.ocean = new Ocean(this.scene, this.terrain, this.quality.ocean);
+    this.renderer.attachEnv(new EnvLight(this)); // sky lighting & reflections (medium+), rain wetness
     this.particles = new Particles(this.scene);
     this.applyQualityPreset(this.quality); // sun shadow size, ocean grid, particle budget for the chosen preset
     await step(0.46, 'ساختن خشکی‌ها...');

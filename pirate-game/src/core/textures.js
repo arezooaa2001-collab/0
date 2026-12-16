@@ -623,3 +623,19 @@ export function snowTexture() {
     ctx.putImageData(img, 0, 0); return toTex(canvas);
   });
 }
+
+// ---------------- Sky cloud noise ----------------
+// Tileable fbm in two channels (r: broad billows, g: finer detail), contrast-stretched to 0..1, mipmapped so shaders can
+// blur it with a lod bias (the sky's cloud deck, its reflection in the environment map and on the sea).
+export function skyNoiseTexture() {
+  return cached('skyNoise', () => {
+    const S = 256; const a = tileNoise(S, 4, 5, 201), b = tileNoise(S, 8, 4, 202);
+    const stretch = (n) => { let lo = 1, hi = 0; for (let i = 0; i < n.length; i++) { if (n[i] < lo) lo = n[i]; if (n[i] > hi) hi = n[i]; } const k = 1 / Math.max(1e-3, hi - lo); for (let i = 0; i < n.length; i++) n[i] = (n[i] - lo) * k; };
+    stretch(a); stretch(b);
+    const d = new Uint8Array(S * S * 4);
+    for (let i = 0; i < S * S; i++) { d[i * 4] = a[i] * 255; d[i * 4 + 1] = b[i] * 255; d[i * 4 + 2] = (1 - Math.abs(a[i] * 2 - 1)) * 255; d[i * 4 + 3] = 255; }
+    const t = new THREE.DataTexture(d, S, S, THREE.RGBAFormat);
+    t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true;
+    t.needsUpdate = true; return t;
+  });
+}
