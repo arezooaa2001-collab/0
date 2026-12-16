@@ -9,13 +9,15 @@ import { FXAAPass } from 'three/addons/postprocessing/FXAAPass.js';
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 
 export const QUALITY_PRESETS = {
-  veryLow: { name: 'خیلی کم', pixelRatio: 0.55, shadows: 0, bloom: false, post: false, aa: 'none', ocean: 96, density: 0.3, viewDist: 750, particles: 0.35, lights: 1, clouds: 0.4, maxDpr: 1, life: 0, fx: 0 },
-  low: { name: 'کم', pixelRatio: 0.7, shadows: 0, bloom: false, post: true, aa: 'none', ocean: 128, density: 0.5, viewDist: 950, particles: 0.55, lights: 2, clouds: 0.6, maxDpr: 1.25, life: 0.5, fx: 0 },
-  medium: { name: 'متوسط', pixelRatio: 0.85, shadows: 1024, bloom: true, post: true, aa: 'fxaa', ocean: 176, density: 0.75, viewDist: 1250, particles: 0.8, lights: 3, clouds: 0.8, maxDpr: 1.5, life: 1, fx: 1 },
-  high: { name: 'زیاد', pixelRatio: 1.0, shadows: 2048, bloom: true, post: true, aa: 'fxaa', ocean: 224, density: 1.0, viewDist: 1600, particles: 1, lights: 4, clouds: 1, maxDpr: 1.75, life: 1.5, fx: 2 },
-  veryHigh: { name: 'خیلی زیاد', pixelRatio: 1.0, shadows: 2048, bloom: true, post: true, aa: 'msaa', ocean: 272, density: 1.25, viewDist: 2000, particles: 1.2, lights: 4, clouds: 1, maxDpr: 2, life: 1.8, fx: 2 },
-  ultra: { name: 'فوق‌العاده', pixelRatio: 1.0, shadows: 4096, bloom: true, post: true, aa: 'msaa', ocean: 320, density: 1.5, viewDist: 2400, particles: 1.4, lights: 4, clouds: 1, maxDpr: 2.5, life: 2.2, fx: 2 },
+  veryLow: { name: 'خیلی کم', pixelRatio: 0.55, shadows: 0, bloom: false, post: false, aa: 'none', ocean: 96, density: 0.3, viewDist: 750, particles: 0.35, lights: 1, clouds: 0.4, maxDpr: 1, life: 0, fx: 0, env: 0 },
+  low: { name: 'کم', pixelRatio: 0.7, shadows: 0, bloom: false, post: true, aa: 'none', ocean: 128, density: 0.5, viewDist: 950, particles: 0.55, lights: 2, clouds: 0.6, maxDpr: 1.25, life: 0.5, fx: 0, env: 0 },
+  medium: { name: 'متوسط', pixelRatio: 0.85, shadows: 1024, bloom: true, post: true, aa: 'fxaa', ocean: 176, density: 0.75, viewDist: 1250, particles: 0.8, lights: 3, clouds: 0.8, maxDpr: 1.5, life: 1, fx: 1, env: 1 },
+  high: { name: 'زیاد', pixelRatio: 1.0, shadows: 2048, bloom: true, post: true, aa: 'fxaa', ocean: 224, density: 1.0, viewDist: 1600, particles: 1, lights: 4, clouds: 1, maxDpr: 1.75, life: 1.5, fx: 2, env: 1 },
+  veryHigh: { name: 'خیلی زیاد', pixelRatio: 1.0, shadows: 2048, bloom: true, post: true, aa: 'msaa', ocean: 272, density: 1.25, viewDist: 2000, particles: 1.2, lights: 4, clouds: 1, maxDpr: 2, life: 1.8, fx: 2, env: 1 },
+  ultra: { name: 'فوق‌العاده', pixelRatio: 1.0, shadows: 4096, bloom: true, post: true, aa: 'msaa', ocean: 320, density: 1.5, viewDist: 2400, particles: 1.4, lights: 4, clouds: 1, maxDpr: 2.5, life: 2.2, fx: 2, env: 1 },
 };
+// env: sky environment lighting & reflections (fx/envlight.js); like shadows and post it is part of the shader pipeline,
+// so only a quality picked by hand turns it on or off (auto steps keep it)
 export const QUALITY_ORDER = ['veryLow', 'low', 'medium', 'high', 'veryHigh', 'ultra'];
 
 const GradeShader = {
@@ -57,7 +59,13 @@ const GradeShader = {
       }
     }
     if (uUnder > 0.0) {
-      col = mix(col, col * vec3(0.35, 0.85, 0.95) + vec3(0.0, 0.06, 0.1), uUnder * 0.85);
+      col = mix(col, col * vec3(0.32, 0.82, 0.93) + vec3(0.0, 0.05, 0.09), uUnder * 0.85);
+      // light shafts slanting down from the surface (drifting slowly), and the water getting darker with depth / distance
+      float sx = vUv.x * uAspect + vUv.y * 0.32;
+      float sh = sin(sx * 7.0 + uTime * 0.3) * 0.5 + sin(sx * 17.0 - uTime * 0.55) * 0.3 + sin(sx * 31.0 + uTime * 0.8) * 0.2;
+      sh = smoothstep(0.25, 0.95, sh) * smoothstep(0.1, 1.0, vUv.y);
+      col += vec3(0.3, 0.7, 0.75) * sh * 0.2 * uUnder;
+      col *= 1.0 - (1.0 - vUv.y) * 0.38 * uUnder;
     }
     vec2 d = (vUv - 0.5) * vec2(uAspect, 1.0) / uAspect * 1.6;
     float vig = smoothstep(0.5, 1.35, length(d));
@@ -112,11 +120,11 @@ export class Renderer {
   applyQuality(key, force = false, keepPipeline = false) {
     if (!force && key === this.qualityKey) return;
     const cur = this.q; let q = QUALITY_PRESETS[key];
-    if (keepPipeline) { q = { ...q, shadows: cur.shadows > 0 ? Math.max(512, Math.min(cur.shadows, q.shadows || 512)) : 0, post: cur.post }; if (!q.post) q.bloom = false; }
+    if (keepPipeline) { q = { ...q, shadows: cur.shadows > 0 ? Math.max(512, Math.min(cur.shadows, q.shadows || 512)) : 0, post: cur.post, env: cur.env }; if (!q.post) q.bloom = false; }
     this.qualityKey = key; this.q = q;
     const r = this.renderer;
     r.setPixelRatio(Math.max(0.3, this.basePixelRatio() * this.dynScale));
-    if (!keepPipeline) r.shadowMap.enabled = q.shadows > 0;
+    if (!keepPipeline) { r.shadowMap.enabled = q.shadows > 0; this.env?.setEnabled(!!q.env); }
     if (this.onQuality) this.onQuality(q);
     this.buildComposer();
     this.resize();
@@ -136,6 +144,8 @@ export class Renderer {
     this.composer = comp;
   }
   setScene(scene) { this.scene = scene; if (this.renderPass) this.renderPass.scene = scene; }
+  // sky environment lighting (EnvLight): on/off follows the preset's env flag
+  attachEnv(env) { this.env = env; env.setEnabled(!!this.q.env); env.renderAll(this.renderer); }
   resize() {
     const w = window.innerWidth, h = window.innerHeight;
     this.renderer.setSize(w, h, false);
@@ -144,6 +154,7 @@ export class Renderer {
     if (this.grade) this.grade.uniforms.uAspect.value = w / h;
   }
   render(dt) {
+    this.env?.frame(this.renderer, dt, this.scene);
     if (this.composer) { this.grade.uniforms.uTime.value += dt; this.composer.render(dt); }
     else this.renderer.render(this.scene, this.camera);
   }
@@ -187,6 +198,7 @@ export class Renderer {
   // sun glare, lens ghosts and (fx >= 2) low-sun shafts in the grade pass: uniforms only, no extra pass
   setSun(sky, camera) {
     const U = this.grade?.uniforms; if (!U?.uSun) return;
+    this.timeGrade(U, sky);
     if (!sky || !camera) { U.uSun.value.z = 0; return; }
     const d = sky.sunDir; camera.getWorldDirection(_sunV); const facing = _sunV.dot(d);
     const vis = (sky.uniforms.uSunVis.value || 0) * (1 - sky.night) * (1 - clamp01(sky.uniforms.uStorm.value * 1.4));
@@ -198,5 +210,17 @@ export class Renderer {
     U.uRays.value = (this.q.fx ?? 0) >= 2 ? clamp01(1 - (d.y - 0.05) / 0.3) : 0;
   }
 }
+// colour grade that follows the light: golden hour warmer and richer, night a little cooler and softer (moonlight),
+// storms greyer and harder; interiors / underwater use the neutral grade. Uniforms only.
+Renderer.prototype.timeGrade = function (U, sky) {
+  let sat = 1.12, con = 1.06, warm = 0.03, tr = 0, tg = 0, tb = 0;
+  if (sky) {
+    const n = sky.night, st = clamp01(sky.uniforms.uStorm.value * 1.2), e = sky.sunDir.y;
+    const gold = clamp01(1 - Math.abs(e - 0.08) / 0.22) * (1 - n) * (1 - st);
+    sat += gold * 0.08 - n * 0.14 - st * 0.18; con += gold * 0.03 - n * 0.03 + st * 0.04; warm += gold * 0.045 - n * 0.015;
+    tr = -0.006 * n; tg = -0.002 * n; tb = 0.014 * n + st * 0.006;
+  }
+  U.uSat.value = sat; U.uContrast.value = con; U.uWarm.value = warm; U.uTint.value.set(tr, tg, tb);
+};
 const _sunV = new THREE.Vector3(); const _white = new THREE.Color(1, 1, 1);
 const clamp01 = (v) => Math.min(1, Math.max(0, v));

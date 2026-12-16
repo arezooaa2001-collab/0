@@ -194,10 +194,10 @@ export class Ambient {
     const life = g.quality?.life ?? 1; const indoor = !!g.inInterior;
     const night = g.sky?.night ?? 0; const day = 1 - night * 0.72;
     this.leaves.uniforms.uDay.value = this.flies.uniforms.uDay.value = this.birds.uniforms.uDay.value = day;
-    // shader detail switches are uniforms (no recompiles when quality changes): sea sparkles medium+, caustics high+
+    // shader detail switches are uniforms (no recompiles when quality changes): sea sparkles & seabed caustics medium+
     const fx = g.quality?.fx ?? 1; if (g.ocean?.uniforms?.uFx) g.ocean.uniforms.uFx.value = fx >= 1 ? 1 : 0;
     terrainFx.uDetail.value = fx >= 1 ? 1 : 0;
-    terrainFx.uCaus.value = fx >= 2 && g.sky ? g.sky.uniforms.uSunVis.value * (1 - night) * (1 - Math.min(1, (g.weather?.storm || 0) * 1.5)) * 0.85 : 0;
+    terrainFx.uCaus.value = fx >= 1 && g.sky ? g.sky.uniforms.uSunVis.value * (1 - night) * (1 - Math.min(1, (g.weather?.storm || 0) * 1.5)) * (fx >= 2 ? 0.85 : 0.7) : 0;
     this.glow.uniforms.uNight.value = Math.min(1, Math.max(0, (night - 0.35) * 2.5));
     // gulls: always there (count by quality), hidden indoors and in very bad weather
     const bn = indoor ? 0 : Math.min(this.birds.count, Math.round(this.birds.count * Math.min(1, life * 0.6)) * (g.weather?.storm > 0.6 ? 0 : 1));

@@ -234,6 +234,8 @@ export function place(game, res, x, y, z, yaw = 0, tag = null, parent = null) {
   const spots = {}; for (const [k, p] of Object.entries(res.spots || {})) spots[k] = Array.isArray(p) ? p.map(tf) : tf(p);
   const doors = (res.doors || []).map((d) => ({ ...tf(d), target: d.target, label: d.label }));
   for (const m of res.group.userData.nightMats || []) game.nightMats.push(m);
+  // lamp positions the builder marked (k.light): night halos & ground light pools (fx/nightglow.js)
+  if (res.lights?.length) { const L = game.lightSpots || (game.lightSpots = []); for (const l of res.lights) L.push({ ...tf(l), base: y, col: l.color, k: l.intensity, g: res.group }); }
   return { ...res, spots, doors, x, y, z, yaw };
 }
 export function addDoor(game, d, opts = {}) {

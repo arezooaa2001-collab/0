@@ -1,7 +1,8 @@
 // Sky dome (gradient, sun, moon, stars, aurora), time of day, lights and volumetric-looking clouds.
 import * as THREE from 'three';
 import { clamp, lerp, smoothstep, rng } from '../core/util.js';
-import { cloudTexture } from '../core/textures.js';
+import { cloudTexture, skyNoiseTexture } from '../core/textures.js';
+import { CLOUD_DECK_GLSL } from '../fx/envlight.js';
 const _sx = new THREE.Vector3(), _sy = new THREE.Vector3(), _sz = new THREE.Vector3(), _sc = new THREE.Vector3();
 
 const _c1 = new THREE.Color(), _lit = new THREE.Color(); // scratch (no per-frame allocations)
@@ -31,9 +32,10 @@ void main(){
   gl_Position = p.xyww;
 }`;
 const skyFrag = /* glsl */`
-uniform vec3 uZenith, uHorizon, uSunDir, uSunColor, uMoonDir, uStormTint;
-uniform float uTime, uNight, uAurora, uStorm, uFlash, uSunVis, uMoonVis;
+uniform vec3 uZenith, uHorizon, uSunDir, uSunColor, uMoonDir, uStormTint, uCloudLit, uCloudShade;
+uniform float uTime, uNight, uAurora, uStorm, uFlash, uSunVis, uMoonVis, uCloudFx;
 varying vec3 vDir;
+${CLOUD_DECK_GLSL}
 float hash(vec3 p){ p = fract(p*0.3183099+.1); p *= 17.0; return fract(p.x*p.y*p.z*(p.x+p.y+p.z)); }
 float hash2(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7)))*43758.5453); }
 float vnoise(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f);
@@ -105,6 +107,19 @@ void main(){
     vec3 ac = mix(vec3(0.1, 1.0, 0.55), vec3(0.55, 0.25, 1.0), smoothstep(0.3, 0.6, h));
     col += ac * a * 0.35 * uAurora * uNight;
   }
+  // high cloud deck (medium quality and up; a uniform switch, no recompiles): lit tops, shaded cores, silver lining
+  // near the sun, hazy toward the horizon. The same deck is in the environment map, so the sea and metal reflect it.
+  if (uCloudFx > 0.0 && h > 0.0) {
+    vec2 cd = cloudDeck(d, uSunDir, 0.0);
+    if (cd.x > 0.003) {
+      vec3 cc = mix(uCloudShade, uCloudLit, cd.y);
+      float sdc = max(dot(d, uSunDir), 0.0);
+      cc += uSunColor * (pow(sdc, 5.0) * (1.0 - cd.x) * 1.3 + pow(sdc, 28.0) * 0.5) * uSunVis * (1.0 - uNight);
+      cc += vec3(0.6, 0.65, 0.8) * pow(max(dot(d, uMoonDir), 0.0), 12.0) * (1.0 - cd.x) * 0.25 * uMoonVis;
+      cc = mix(cc, uHorizon, (1.0 - smoothstep(0.0, 0.3, h)) * 0.6);
+      col = mix(col, cc, cd.x * 0.9 * uCloudFx);
+    }
+  }
   // storm overcast
   col = mix(col, uStormTint * (0.6 + 0.4 * t), uStorm * 0.85);
   col += vec3(0.7, 0.75, 1.0) * uFlash * 1.5;
@@ -159,7 +174,10 @@ export class Sky {
       uZenith: { value: this.zenith }, uHorizon: { value: this.horizon }, uSunDir: { value: this.sunDir }, uSunColor: { value: this.sunColor },
       uMoonDir: { value: this.moonDir }, uTime: { value: 0 }, uNight: { value: 0 }, uAurora: { value: 0.6 }, uStorm: { value: 0 }, uFlash: { value: 0 },
       uSunVis: { value: 1 }, uMoonVis: { value: 0 }, uStormTint: { value: new THREE.Color(0x3a4450) },
+      uCloudFx: { value: 0 }, uSkyNoise: { value: skyNoiseTexture() }, uCloudDrift: { value: new THREE.Vector2() }, uCloudCover: { value: 0.3 },
+      uCloudLit: { value: new THREE.Color(1, 1, 1) }, uCloudShade: { value: new THREE.Color(0.6, 0.65, 0.75) },
     };
+    this.hemiScale = 1; this.hemiI = 1; // hemisphere fill = hemiI * hemiScale (lower when the sky environment map lights the scene)
     const geo = new THREE.SphereGeometry(1, 48, 24);
     this.dome = new THREE.Mesh(geo, new THREE.ShaderMaterial({ vertexShader: skyVert, fragmentShader: skyFrag, uniforms: this.uniforms, side: THREE.BackSide, depthWrite: false, depthTest: true }));
     this.dome.frustumCulled = false; this.dome.renderOrder = -10; this.dome.scale.setScalar(4000);
@@ -245,7 +263,8 @@ export class Sky {
     U.uFlash.value = this.flash;
     this.hemi.color.copy(this.zenith).lerp(this.horizon, 0.5).lerp(_c1.setRGB(0.75, 0.82, 0.95), 0.45);
     this.hemi.groundColor.setRGB(0.32, 0.36, 0.3).multiplyScalar(0.5 + 0.5 * (1 - this.night));
-    this.hemi.intensity = this.ambI * (1.45 - over * 0.3) + this.flash * 3;
+    this.hemiI = this.ambI * (1.45 - over * 0.3) + this.flash * 3;
+    this.hemi.intensity = this.hemiI * this.hemiScale + this.flash * 3 * (1 - this.hemiScale);
     this.ambient.color.copy(this.ambColor); this.ambient.intensity = 0.28 + this.night * 0.15 + this.flash * 2;
     // fog
     const fogC = (this._fogC || (this._fogC = new THREE.Color())).copy(this.fogColor).lerp(U.uStormTint.value, clamp(storm + W.fog * 0.8 + W.rain * 0.3, 0, 1));
@@ -288,5 +307,9 @@ export class Sky {
     CU.uShadow.value.copy(this.zenith).lerp(this.horizon, 0.4).multiplyScalar(0.7).lerp(_c1.setRGB(0.2, 0.22, 0.25).multiplyScalar(1 - this.night * 0.7), storm);
     CU.uSunCol.value.copy(this.sunColor); CU.uSunAmt.value = U.uSunVis.value * (1 - this.night) * (1 - storm) * 0.9;
     CU.uOpacity.value = 0.78 + storm * 0.2; CU.uFogColor.value.copy(fogC); CU.uFlash.value = this.flash * 0.8; CU.uFar.value = viewFar * 1.6;
+    // cloud deck on the dome (and in the environment map): same colours as the puffs, coverage from the weather
+    U.uCloudLit.value.copy(CU.uLit.value); U.uCloudShade.value.copy(CU.uShadow.value);
+    U.uCloudCover.value = clamp(0.3 + cover * 0.55, 0, 0.88); U.uCloudDrift.value.set((this.cloudDrift.x * 0.00006) % 10, (this.cloudDrift.y * 0.00006) % 10); // wraps where both noise layers repeat
+    U.uCloudFx.value = quality && (quality.fx ?? 0) >= 1 ? 1 : 0;
   }
 }

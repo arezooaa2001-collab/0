@@ -347,8 +347,26 @@ export function terrainMaterial() {
       float wet = (1.0 - smoothstep(wl, wl + 0.3, vTW.y)) * smoothstep(-1.2, -0.3, vTW.y);
       float wsat = max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b)) - min(diffuseColor.r, min(diffuseColor.g, diffuseColor.b));
       wet *= 0.35 + 0.65 * smoothstep(0.05, 0.3, wsat); // wet sand turns deeper and warmer; snow barely changes
-      diffuseColor.rgb *= mix(vec3(1.0), diffuseColor.rgb * 0.5 + 0.42, wet);`)
+      diffuseColor.rgb *= mix(vec3(1.0), diffuseColor.rgb * 0.5 + 0.42, wet);
+      // under water the light loses red first, then green: sand turns turquoise, then teal, with depth
+      if (vTW.y < 0.0) diffuseColor.rgb *= exp(vec3(0.3, 0.06, 0.045) * vTW.y);`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n      roughnessFactor = mix(roughnessFactor, 0.45, wet * 0.75);')
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+      if (uDetail > 0.5) { // relief up close (medium+): grain & pebbles from the detail texture, wind ripples on dry beaches
+        float fd = 1.0 - smoothstep(18.0, 45.0, length(vViewPosition));
+        if (fd > 0.0) {
+          float e = 1.0 / 512.0; float h0 = texture2D(map, vMapUv).r;
+          vec3 gW = vec3(texture2D(map, vMapUv + vec2(e, 0.0)).r - h0, 0.0, texture2D(map, vMapUv + vec2(0.0, e)).r - h0) * 5.0;
+          float flt = smoothstep(0.88, 0.97, vNY);
+          float sandy = flt * smoothstep(0.35, 0.9, vTW.y) * (1.0 - smoothstep(2.5, 4.5, vTW.y)) * clamp((diffuseColor.r - diffuseColor.b) * 4.0 - 0.2, 0.0, 1.0) * (1.0 - wet);
+          if (sandy > 0.01) {
+            vec2 rp = vTW.xz + vec2(sin(vTW.z * 0.31), sin(vTW.x * 0.27)) * 1.3;
+            float ph = dot(rp, vec2(0.83, 0.55)) * 2.6; float c = cos(ph);
+            gW.xz += vec2(0.83, 0.55) * c * (0.5 + 0.5 * c) * 0.32 * sandy;
+          }
+          normal = normalize(normal - mat3(viewMatrix) * gW * fd);
+        }
+      }`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
       if (uCaus > 0.001 && vTW.y < 0.1) {
         float dz = -vTW.y; float ck = smoothstep(0.05, 0.7, dz) * (1.0 - smoothstep(2.5, 8.0, dz));

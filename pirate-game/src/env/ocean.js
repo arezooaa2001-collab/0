@@ -43,7 +43,8 @@ void main(){
 }`;
 
 const frag = /* glsl */`
-uniform float uTime, uWaveScale, uWorldSize, uRain, uStorm, uSunInt, uMoonInt, uUnder, uFx;
+uniform float uTime, uWaveScale, uWorldSize, uRain, uStorm, uSunInt, uMoonInt, uUnder, uFx, uEnvAmt;
+uniform samplerCube uEnv; // the sky environment map (medium+): reflected clouds and sun glow
 uniform vec4 uClear[2]; // crystal-clear water zones (x, z, radius, strength): sunken ruins / lagoons seen from above
 uniform vec3 uSunDir, uSunColor, uMoonDir, uSkyZenith, uSkyHorizon, uShallow, uDeep, uAmbient;
 uniform sampler2D uDepthTex, uNormalTex, uFoamTex;
@@ -80,14 +81,20 @@ void main(){
   water = mix(water, uDeep, smoothstep(5.0, 24.0, depth));
   float diff = max(dot(N, uSunDir), 0.0);
   vec3 light = uAmbient + uSunColor * uSunInt * (0.25 + 0.5 * diff);
-  vec3 body = water * light;
+  // shallow water scatters less light back (most of it reaches the sand): clearer, less milky lagoons
+  vec3 body = water * light * mix(0.62, 1.0, smoothstep(0.4, 6.0, depth));
+  // broad slow patches of darker / lighter sea (wind-roughened vs calm water) so open water is never one flat blue
+  if (uFx > 0.5) { vec2 pw = texture2D(uNormalTex, uv * 0.0045 + vec2(uTime * 0.002, 0.0)).xy - 0.5; body *= 1.0 + (pw.x + pw.y) * 0.55; }
   // subsurface scattering on crests facing the sun
   float crestN = clamp(vCrest / (1.1 * uWaveScale + 0.05), 0.0, 1.0);
   float sss = crestN * pow(max(dot(-V, uSunDir) * 0.5 + 0.5, 0.0), 2.0);
   body += vec3(0.1, 0.55, 0.5) * sss * 0.45 * uSunInt;
   // reflection of the sky
   vec3 R = reflect(-V, N); R.y = abs(R.y);
+  // far away the facets that face the eye tilt up and reflect higher, bluer sky: deeper blue toward the horizon
+  R.y = max(R.y, 0.05 + 0.16 * smoothstep(60.0, 700.0, vDist) * (1.0 - uStorm * 0.5)); R = normalize(R);
   vec3 sky = mix(uSkyHorizon, uSkyZenith, pow(R.y, 0.35));
+  if (uEnvAmt > 0.0) sky = mix(sky, min(textureLod(uEnv, vec3(R.x, max(R.y, 0.03), R.z), 0.5 + smoothstep(25.0, 500.0, vDist) * 1.6 + uStorm * 0.8).rgb, uSkyHorizon * 1.25 + 0.05), uEnvAmt);
   float sd = max(dot(R, uSunDir), 0.0);
   float spec = pow(sd, 900.0) * 40.0 + pow(sd, 120.0) * 0.9 + pow(sd, 12.0) * 0.06;
   vec3 col = mix(body, sky, fres * 0.72 * mix(0.45, 1.0, smoothstep(0.4, 4.0, depth))) + uSunColor * spec * uSunInt * (1.0 - uStorm * 0.85);
@@ -114,7 +121,7 @@ void main(){
   float foam = clamp(shore * (0.3 + smoothstep(0.3, 0.75, ft) * 0.7) + bands * ft * 0.7 + crest * ft2 * ft, 0.0, 1.0);
   vec3 foamCol = vec3(0.95, 0.98, 1.0) * (uAmbient * 0.85 + uSunColor * uSunInt * 0.45 + vec3(0.04));
   col = mix(col, foamCol, foam * 0.92);
-  float alpha = mix(0.42, 0.97, smoothstep(0.0, 6.0, depth));
+  float alpha = mix(0.34, 0.97, smoothstep(0.15, 6.5, depth));
   for (int i = 0; i < 2; i++) { float ck = uClear[i].w * (1.0 - smoothstep(uClear[i].z * 0.75, uClear[i].z, length(vWorld.xz - uClear[i].xy))); alpha = mix(alpha, min(alpha, mix(0.42, 0.85, smoothstep(2.0, 14.0, depth))), ck); }
   alpha = max(alpha, foam * 0.95);
   alpha = mix(alpha, 1.0, fres * 0.6);
@@ -156,6 +163,7 @@ export class Ocean {
       uClear: { value: [new THREE.Vector4(0, 0, 1, 0), new THREE.Vector4(0, 0, 1, 0)] },
       uSunDir: { value: new THREE.Vector3(0, 1, 0) }, uSunColor: { value: new THREE.Color(1, 1, 1) }, uMoonDir: { value: new THREE.Vector3(0, 1, 0) },
       uSkyZenith: { value: new THREE.Color() }, uSkyHorizon: { value: new THREE.Color() },
+      uEnv: { value: null }, uEnvAmt: { value: 0 },
       uShallow: { value: new THREE.Color(0x2fe0cf) }, uDeep: { value: new THREE.Color(0x0a3f86) }, uAmbient: { value: new THREE.Color(0.4, 0.45, 0.5) },
     }]);
     this.uniforms.uWaves.value = wv;
@@ -201,7 +209,7 @@ export class Ocean {
     U.uMoonDir.value.copy(sky.moonDir); U.uMoonInt.value = sky.uniforms.uMoonVis.value * (1 - weather.storm);
     U.uSkyZenith.value.copy(sky.zenith).lerp(sky.uniforms.uStormTint.value, sky.uniforms.uStorm.value);
     U.uSkyHorizon.value.copy(sky.horizon).lerp(sky.uniforms.uStormTint.value, sky.uniforms.uStorm.value);
-    const amb = U.uAmbient.value.copy(sky.hemi.color).multiplyScalar(sky.hemi.intensity * 0.42);
+    const amb = U.uAmbient.value.copy(sky.hemi.color).multiplyScalar(sky.hemiI * 0.42);
     amb.addScalar(sky.flash * 0.6);
     U.uRain.value = weather.rain; U.uStorm.value = weather.storm;
     const st = weather.storm;
