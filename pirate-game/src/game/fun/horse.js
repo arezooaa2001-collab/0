@@ -128,6 +128,12 @@ export class Horses {
     g.toast(`🐴 ${S.def.name} همین‌جا منتظرت می‌مونه.`, 'green');
   }
 
+  swimOff(S) {
+    const g = this.g; const p = g.player; const h = S.h; const w = g.ocean.heightAt(h.x, h.z);
+    this.dropRider(); p.setPos(h.x, w - 1.12, h.z, h.yaw); p.enterSwim(); this.fun.exitMode('foot'); this.home(S);
+    g.particles.splash(_v.set(h.x, w, h.z), 1.2); g.audio.play('bigSplash'); g.toast(`🐴 شالاپ! ${S.def.name} شناکنان برگشت اصطبل.`, 'info');
+  }
+
   // ---------- update ----------
   update(dt, blocked) {
     const g = this.g; if (!this.list.length) return; const cam = g.camera.position; const p = g.player;
@@ -191,6 +197,8 @@ export class Horses {
     } else if (gr < h.y - 0.6) { h.air = true; h.vy = 0; h.yOff = 0; } // ran off a ledge
     else h.y = damp(h.y, gr, 14, dt);
     if (h.air && h.yOff < -30) { h.air = false; h.yOff = 0; h.y = gr; }
+    // jumped off a cliff into deep water: the rider swims, the horse paddles home
+    if (!h.air && g.ocean.heightAt(h.x, h.z) - h.y > 1.7) { this.swimOff(S); return; }
     // wading splashes, hoof beats, dust at a gallop
     const wd = g.ocean.heightAt(h.x, h.z) - h.y;
     this.clopT -= dt * Math.max(0.5, h.speed / 3);

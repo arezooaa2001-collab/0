@@ -7,6 +7,7 @@ import { fa } from './util.js';
 import { moreOf } from './more-data.js';
 
 const FOLLOW_NEED = 40; // seconds of sailing alongside for the song
+const SURF = -1.3; // body pivot below the water line while cruising at the surface (the back shows ~0.6 m)
 const NEAR = 90;
 const _v = new THREE.Vector3(), _w = new THREE.Vector3();
 const ease = (t) => t * t * (3 - 2 * t);
@@ -20,7 +21,7 @@ export class Whales {
   init() {
     const A = this.g.opts.animals; if (!A?.Whale) return;
     const mk = (s) => { const w = new A.Whale(); w.group.scale.setScalar(s); w.group.visible = false; this.g.scene.add(w.group); return w; };
-    this.mother = mk(0.72); this.calf = mk(0.36);
+    this.mother = mk(0.9); this.calf = mk(0.42);
   }
   reset() { this.clear(); this.wait = 70; }
   load() { this.clear(); this.wait = 70; }
@@ -107,16 +108,16 @@ export class Whales {
     const g = this.g; w._tick(dt); const T = p.pt; const t = w.t;
     const ox = calf ? Math.cos(p.heading) * -8 + Math.sin(p.heading) * -2 : 0, oz = calf ? -Math.sin(p.heading) * -8 + Math.cos(p.heading) * -2 : 0;
     const x = p.x + ox, z = p.z + oz; const wl = g.ocean.heightAt(x, z);
-    let y = -0.95 + Math.sin(t * 0.5) * 0.1, pitch = Math.sin(t * 0.37) * 0.02, roll = 0, t1 = Math.sin(t * 0.8) * 0.08, t2 = Math.sin(t * 0.8 - 0.8) * 0.11, fk = Math.sin(t * 0.8 - 1.5) * 0.12, vis = true;
-    if (p.phase === 'rise') { const d = clamp(T / 3, 0, 1); const e = 1 - (1 - d) ** 2; y = lerp(-9, -0.95, e); pitch = lerp(-0.4, 0, ease(d)); vis = d > 0.35; }
+    let y = SURF + Math.sin(t * 0.5) * 0.1, pitch = Math.sin(t * 0.37) * 0.02, roll = 0, t1 = Math.sin(t * 0.8) * 0.08, t2 = Math.sin(t * 0.8 - 0.8) * 0.11, fk = Math.sin(t * 0.8 - 1.5) * 0.12, vis = true;
+    if (p.phase === 'rise') { const d = clamp(T / 3, 0, 1); const e = 1 - (1 - d) ** 2; y = lerp(-9, SURF, e); pitch = lerp(-0.4, 0, ease(d)); vis = d > 0.35; }
     else if (p.phase === 'breach') {
-      if (calf) { const d = clamp(T / 1.4, 0, 1); y = -0.95 + Math.sin(d * Math.PI) * 2.4; pitch = -Math.cos(d * Math.PI) * 0.5; }
-      else if (T < 0.35) { y = lerp(-0.95, -7, T / 0.35); pitch = lerp(0, -0.5, T / 0.35); }
+      if (calf) { const d = clamp(T / 1.4, 0, 1); y = SURF + Math.sin(d * Math.PI) * 2.4; pitch = -Math.cos(d * Math.PI) * 0.5; }
+      else if (T < 0.35) { y = lerp(SURF, -7, T / 0.35); pitch = lerp(0, -0.5, T / 0.35); }
       else if (T < 1.2) { const d = (T - 0.35) / 0.85; y = lerp(-7, 4.2, 1 - (1 - d) ** 2); pitch = lerp(-0.5, -1.15, d); roll = d * 0.6; t1 = -0.2; t2 = -0.15; fk = -0.2; }
       else if (T < 1.75) { const d = (T - 1.2) / 0.55; y = lerp(4.2, 0.5, d * d); pitch = lerp(-1.15, -0.35, d); roll = lerp(0.6, 1.6, d); }
       else { const d = clamp((T - 1.75) / 1.6, 0, 1); y = lerp(0.5, -8, d); pitch = lerp(-0.35, 0.2, d); roll = 1.6; vis = d < 0.8; }
     } else if (p.phase === 'dive') {
-      const d = clamp(T / 5.5, 0, 1); pitch = 1.05 * ease(d); y = -0.95 - 10 * Math.pow(d, 1.6);
+      const d = clamp(T / 5.5, 0, 1); pitch = 1.05 * ease(d); y = SURF - 10 * Math.pow(d, 1.6);
       const arch = Math.sin(Math.PI * Math.min(1, d * 1.15)); t1 = 0.34 * arch; t2 = 0.3 * arch; fk = 0.4 * Math.sin(Math.PI * Math.min(1, d * 1.05)); vis = d < 0.88;
       if (!calf && d > 0.55 && !p.slap) { p.slap = true; w.flukes?.getWorldPosition(_w); if (_w.y > wl - 1) { g.particles.splash(_w.setY(wl), 1.4); g.audio.play('splash', { pos: _w, vol: 0.8 }); } }
     } else if (p.phase === 'deep') { y = -12; vis = false; p.slap = false; }

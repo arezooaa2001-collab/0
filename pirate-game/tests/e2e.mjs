@@ -308,7 +308,7 @@ check('fun2: touch "interact" boards the hot-air balloon (balloon buttons)', awa
 const y0b = await F(() => window.__game.sys.fun.balloon.pos.y);
 { const c = await center('.abtn[data-id="burner"]'); await tDown(7, c.x, c.y); await frames(24); await tUp(7); await frames(2); }
 check('fun2: holding the 🔥 burner (touch) heats the balloon and lifts it', await F(() => window.__game.sys.fun.balloon.heat > 0.55) && (await F(() => window.__game.sys.fun.balloon.pos.y)) > y0b + 0.2 && await F(() => !window.__game.sys.fun.pill.classList.contains('hidden')), await F(() => ({ y: window.__game.sys.fun.balloon.pos.y, heat: window.__game.sys.fun.balloon.heat })));
-await ev(() => { const g = window.__game; const b = g.sys.fun.balloon; const s = b.stars[0]; b.pos.set(s.x, s.h - 1.2, s.z); }); await sim(0.4);
+await ev(() => { const g = window.__game; const b = g.sys.fun.balloon; const s = b.stars[0]; b.pos.set(s.x, s.h - 1.2, s.z); }); await sim(0.9); // (the star shrinks away for half a second)
 check('fun2: flying through a sky star collects it', await F(() => window.__game.state.fun.more.balloon.stars[0] === 1 && !window.__game.sys.fun.balloon.stars[0].m.visible));
 await shot('e-fun2-balloon');
 await ev(() => { const g = window.__game; const b = g.sys.fun.balloon; b.pos.set(-480, 12, -200); b.vel.set(0, 0, 0); b.heat = 0.1; g.input.press('vent'); }); await sim(5); await ev(() => window.__game.input.release('vent')); await sim(0.4); await closeAll();
@@ -349,7 +349,7 @@ check('fun2: touch "story": a crew mate tells a tale', await F(() => !document.q
 await shot('e-fun2-camp');
 await tapBtn('sing'); await frames(3);
 check('fun2: touch "sing" starts the shanty rhythm game by the fire', await F(() => window.__game.mode === 'shanty' && !document.querySelector('.shanty').classList.contains('hidden') && window.__game.sys.fun.camp.on));
-await sim(3.2); await tapSel('.sh-lane:nth-of-type(1)', 5, 40); await frames(2);
+await sim(3.2); await tapSel('.sh-lane', 5, 40); await frames(2); // (the first lane)
 check('fun2: tapping a lane is judged (touch)', await F(() => window.__game.sys.fun.shanty.lanes[0].pad.classList.contains('go') && document.querySelector('.sh-judge').textContent.length > 0));
 await ev(() => { const g = window.__game; const sh = g.sys.fun.shanty; g.noRender = true; for (let i = 0; i < 4000 && sh.active; i++) { for (const q of sh.notes) if (!q.hit && !q.miss && Math.abs(q.time - sh.t) < 0.03) { sh.wall = performance.now(); sh.tap(q.lane); } g.update(0.02); } g.noRender = false; g.update(0.016); });
 check('fun2: a finished shanty pays out and returns to the campfire', await F(() => window.__game.mode === 'camp' && window.__game.state.ach.shanty1 && window.__game.state.fun.more.shanty.plays === 1 && window.__game.state.fun.more.shanty.buffUntil > window.__game.state.playTime));

@@ -188,3 +188,10 @@ Each entry says what went wrong for the player and what changed.
 - Photo mode now always ends when its panel is left with "back", and the photo key does nothing over a menu or
   during a cutscene. Before, pressing it there could leave the free photo camera on under the pause menu. This
   needs a keyboard (desktop, or a phone or Chromebook with a keyboard), so it is not counted as a fixed bug.
+
+## Found while adding the second fun pack
+
+49. **The music could go silent after a stall that came right as the mood changed.** A new music track that fell
+    behind before its first note skipped its section start, so it had no phrase yet, and every following step threw
+    ("Cannot read properties of undefined (reading 'c')"). It showed up after sleeping by a campfire (a save and a
+    mood change in the same frame). A track now picks its phrase on the first step it plays.

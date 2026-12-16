@@ -31,7 +31,7 @@ export class Hazards {
     for (let i = 0; i < 2; i++) {
       const geo = new THREE.CylinderGeometry(SPOUT_R, 3.2, SPOUT_H, 16, 10, true); geo.translate(0, SPOUT_H / 2, 0);
       const base = Float32Array.from(geo.attributes.position.array);
-      const mat = new THREE.MeshBasicMaterial({ map: tex, color: 0xaebcc8, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide });
+      const mat = new THREE.MeshBasicMaterial({ map: tex, color: 0x93a1ad, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide });
       const m = new THREE.Mesh(geo, mat); m.visible = false; m.frustumCulled = false; m.renderOrder = 4; g.scene.add(m);
       this.spouts.push({ m, base, on: false, x: 0, z: 0, vx: 0, vz: 0, t: 0, life: 0, fade: 0, hitCd: 0, min: 1e9, dodged: false, seed: i * 3.1, warned: false });
     }
