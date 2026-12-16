@@ -26,6 +26,7 @@ import { newState, defaultShipData, readSlot, writeSlot, readPrefs, writePrefs, 
 
 const tick = () => new Promise((r) => setTimeout(r, 0));
 const _v = new THREE.Vector3(), _v2 = new THREE.Vector3();
+const SHORE_R_LAND = [6, 14, 26, 40, 56, 72], SHORE_R_SEA = [15, 30, 50, 80]; // beaches are wide and gentle: the waterline can be 50 m off
 export const HERO_LOOK = { skin: 0xeab38f, hair: 0x4a2a14, hairStyle: 'messy', hat: 'tricorn', shirt: 0xf6f1e4, stripes: 0xd1442f, coat: 0x2f5fa8, pants: 0x6b4a2a, belt: 0x5a3820, scarf: 0xf2c230, boots: 0x3a2414 };
 
 export class Game {
@@ -551,6 +552,30 @@ export class Game {
   }
 
   // ---------- audio ambience ----------
+  // the sounds of where you are: breakers where land meets sea, water along a moving hull, crickets on land at night,
+  // sails flapping when the ship points into the wind (levels 0..1, sampled with updateAudio twice a second)
+  shoreAudio(inside, p, port) {
+    const out = this._shoreOut || (this._shoreOut = { hull: 0, surf: 0, night: 0, luff: 0, creak: 0 }); out.hull = out.surf = out.night = out.luff = 0;
+    const w = this.weather; const ship = this.mode === 'ship'; const s = this.ship; out.creak = ship ? clamp(0.3 + Math.abs(s.speed) * 0.035 + w.storm * 0.4, 0, 1) : 0;
+    if (inside) return out;
+    const T = this.terrain; const px = p.x, pz = p.z; const h0 = T.heightAt(px, pz);
+    // breakers: how far the nearest waterline is (on land: nearest sea; at sea: nearest land), probed on rings
+    let surf = 0; const onLand = !ship && h0 > 0.2; const R = ship ? SHORE_R_SEA : SHORE_R_LAND;
+    for (let j = 0; j < R.length && !surf; j++) {
+      const r = R[j]; let hit = false;
+      for (let i = 0; i < 8 && !hit; i++) { const a = i * 0.785398 + j * 0.39; const h = T.heightAt(px + Math.cos(a) * r, pz + Math.sin(a) * r); hit = onLand ? h < 0.1 : h > 0.5; }
+      if (hit) surf = 1 - r / (R[R.length - 1] * 1.25);
+    }
+    if (ship) surf *= 0.8; else if (h0 > 6) surf *= 0.45; // up on a hill the breakers are further off
+    if (port) surf *= 0.5; // the harbour is sheltered: quays, not breakers
+    out.surf = clamp(surf * (1 + w.storm * 0.4), 0, 1);
+    if (ship) {
+      out.hull = clamp(Math.abs(s.speed) / 10, 0, 1);
+      const wd = Math.atan2(w.wind.x, w.wind.z); const rel = Math.abs(wrapAngle(wd - s.heading)); const into = clamp((rel - 2.45) / 0.5, 0, 1);
+      out.luff = clamp(s.sailLevel * into * (0.6 + w.wind.strength * 0.5) + (Math.abs(s.sailLevel - s.sailTarget) > 0.12 ? 0.35 : 0), 0, 1);
+    } else if (h0 > 0.4 && w.snowZone < 0.5) out.night = clamp((this.sky.night - 0.45) * 3, 0, 1) * (port ? 0.35 : 1) * (1 - w.rain * 0.8);
+    return out;
+  }
   updateAudio(dt) {
     const a = this.audio; a.update?.(dt); this._ambT = (this._ambT || 0) - dt; if (this._ambT > 0) return; this._ambT = 0.5;
     const w = this.weather; const inside = this.inInterior; const p = this.focusPoint();
@@ -559,8 +584,9 @@ export class Game {
     a.setAmbience({
       wind: inside ? 0.05 : clamp(0.25 + w.wind.strength * 0.4 + w.storm * 0.4, 0, 1), waves: inside ? 0 : clamp(0.5 + w.storm * 0.4 - (this.mode === 'foot' && landD < -30 ? 0.35 : 0), 0, 1),
       rain: inside ? 0 : w.rain * (w.snowZone > 0.5 ? 0 : 1), storm: inside ? 0 : w.storm, seagulls: inside ? 0 : clamp(1 - Math.max(0, landD) / 200, 0, 0.8) * (1 - this.sky.night),
-      crowd: port && !inside && this.sky.night < 0.7 ? 0.5 : inside && this.interior?.id === 'tavern' ? 0.7 : 0, creak: this.mode === 'ship' ? 0.5 + w.storm * 0.4 : 0,
+      crowd: port && !inside && this.sky.night < 0.7 ? 0.5 : inside && this.interior?.id === 'tavern' ? 0.7 : 0,
       fire: inside && (this.interior?.id === 'tavern' || this.interior?.id === 'captain') ? 0.6 : 0, jungle: !inside && isl && (isl.type === 'jungle' || isl.type === 'monkey') && landD < 40 ? 0.7 : 0,
+      ...this.shoreAudio(inside, p, port),
     });
     this.pickMusic(0.5);
   }

@@ -1106,6 +1106,20 @@ const SFX = {
   _pop(v, t) {
     v.burst(t, 0.02, 2.0, { type: 'bandpass', f: rnd(1500, 4000), Q: 1 });
   },
+  _slap(v, t) { // a wave slapping the bow, then a little spray
+    v.burst(t, 0.35, 0.9, { kind: 'brown', type: 'lowpass', f: 500, a: 0.02, path: [[0.3, 180]] });
+    v.burst(t + 0.05, 0.5, 0.22, { type: 'highpass', f: 2500, a: 0.06 });
+  },
+  _owl(v, t) { // hoo… hoo-hoo
+    for (const [d, len] of [[0, 0.32], [0.55, 0.16], [0.75, 0.34]]) v.tone('sine', 400, t + d, len, 0.22, { a: 0.05, r: 0.12, path: [[len * 0.4, 430], [len, 360]] });
+  },
+  _frog(v, t) { // a throaty croak or two
+    const n = Math.random() < 0.5 ? 1 : 2;
+    for (let i = 0; i < n; i++) v.tone('square', 140, t + i * 0.32, 0.22, 0.12, { fm: [38, 60], a: 0.02, r: 0.06, path: [[0.2, 115]] });
+  },
+  _flap(v, t) { // slack canvas snapping in the wind
+    for (let i = 0; i < 3; i++) v.burst(t + i * rnd(0.07, 0.12), 0.07, 0.7, { kind: 'pink', type: 'bandpass', f: rnd(600, 1100), Q: 0.8, a: 0.005 });
+  },
   // --- regions pack B ------------------------------------------------------------
   boing(v, t) { // jelly trampoline / hay bounce: springy wobble
     v.tone('sine', 140, t, 0.5, 0.55, { path: [[0.12, 520], [0.5, 380]], vib: [18, 90] });
@@ -1213,9 +1227,11 @@ const SFX = {
 // ---------------------------------------------------------------------------
 // Ambience
 // ---------------------------------------------------------------------------
-const AMB_KEYS = ['wind', 'waves', 'rain', 'storm', 'seagulls', 'crowd', 'creak', 'fire', 'jungle', 'underwater'];
+const AMB_KEYS = ['wind', 'waves', 'rain', 'storm', 'seagulls', 'crowd', 'creak', 'fire', 'jungle', 'underwater', 'hull', 'surf', 'night', 'luff'];
 // output level per continuous bed (seagulls / creak are event-only)
-const BED_GAIN = { wind: 0.65, waves: 0.6, rain: 0.65, storm: 0.5, crowd: 1.0, fire: 0.45, jungle: 1.2, underwater: 0.35 };
+// hull: water rushing along the moving ship · surf: breakers near the shore · night: crickets on land after dark ·
+// luff (event-only): sails flapping when the ship points into the wind
+const BED_GAIN = { wind: 0.65, waves: 0.6, rain: 0.65, storm: 0.5, crowd: 1.0, fire: 0.45, jungle: 1.2, underwater: 0.35, hull: 0.5, surf: 0.45, night: 0.8 };
 
 // ---------------------------------------------------------------------------
 // Public API
@@ -1656,6 +1672,22 @@ export class AudioSystem {
       case 'underwater':
         g = G(1); wire(loop('brown'), F('lowpass', 180, 1), g, b.out); lfo(0.15, 0.3, g.gain);
         break;
+      case 'hull': // water hissing past the planks, with a slow slosh as the bow rises and falls
+        f = F('bandpass', 900, 0.6); g = G(0.7); wire(loop('pink', 1.1), f, g, b.out); lfo(0.21, 260, f.frequency); lfo(0.33, 0.3, g.gain);
+        g = G(0.6); wire(loop('brown'), F('lowpass', 240, 0.8), g, b.out); lfo(0.27, 0.35, g.gain);
+        break;
+      case 'surf': // the low roar of breakers further along the beach
+        g = G(0.9); wire(loop('brown', 0.9), F('lowpass', 260, 0.7), g, b.out); lfo(0.06, 0.4, g.gain);
+        g = G(0.25); wire(loop('pink'), F('bandpass', 1400, 0.5), g, b.out); lfo(0.09, 0.2, g.gain);
+        break;
+      case 'night': // crickets: two chirping in their own rhythm, plus a faint high hiss of insects far off
+        for (const [fr, am, gate, lv] of [[4300, 19, 1.3, 0.03], [3800, 23, 0.85, 0.025], [5200, 29, 2.1, 0.012]]) {
+          const o = S(osc(c, 'sine', fr)), gg = G(lv), gt = G(0.5);
+          wire(o, gg, gt, b.out); o.start();
+          lfo(am, lv, gg.gain, 'square'); lfo(gate, 0.5, gt.gain, 'square');
+        }
+        wire(loop('pink'), F('highpass', 5000), G(0.06), b.out);
+        break;
     }
     return b;
   }
@@ -1672,6 +1704,11 @@ export class AudioSystem {
       if (hit(A.jungle * 0.6)) this._play('_bird', { volume: 0.5 * A.jungle, pan: rnd(-1, 1), distance: rnd(5, 40), pitch: rnd(0.85, 1.2) }, amb);
       if (hit(A.storm * 0.07)) this._play('thunder', { volume: 0.5 + 0.5 * A.storm, pan: rnd(-0.6, 0.6), distance: rnd(20, 110) }, amb);
       if (A.underwater && hit(0.8)) this._play('bubble', { volume: 0.3, pan: rnd(-0.8, 0.8), pitch: rnd(0.6, 1.5) }, amb);
+      if (hit(A.hull * 0.7)) this._play('_slap', { volume: 0.25 + 0.45 * A.hull, pan: rnd(-0.5, 0.5), pitch: rnd(0.8, 1.2) }, amb);
+      if (hit(A.surf * 0.16)) this._play('wave', { volume: 0.3 + 0.5 * A.surf, pan: rnd(-0.8, 0.8), distance: 40 - 30 * A.surf, pitch: rnd(0.85, 1.1) }, amb);
+      if (hit(A.night * 0.025)) this._play('_owl', { volume: 0.45 * A.night, pan: rnd(-0.9, 0.9), distance: rnd(15, 60), pitch: rnd(0.92, 1.08) }, amb);
+      if (hit(A.night * A.jungle * 0.12)) this._play('_frog', { volume: 0.4, pan: rnd(-0.9, 0.9), distance: rnd(5, 30), pitch: rnd(0.8, 1.25) }, amb);
+      if (hit(A.luff * 2.2)) this._play('_flap', { volume: 0.3 + 0.5 * A.luff, pan: rnd(-0.4, 0.4), pitch: rnd(0.85, 1.15) }, amb);
     }
     // periodic wash swells on the waves bed
     const w = this._beds.waves;
