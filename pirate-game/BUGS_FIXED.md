@@ -198,7 +198,12 @@ Each entry says what went wrong for the player and what changed.
 
 ## Found while adding the second fun pack
 
-49. **The music could go silent after a stall that came right as the mood changed.** A new music track that fell
+50. **The music could go silent after a stall that came right as the mood changed.** A new music track that fell
     behind before its first note skipped its section start, so it had no phrase yet, and every following step threw
     ("Cannot read properties of undefined (reading 'c')"). It showed up after sleeping by a campfire (a save and a
     mood change in the same frame). A track now picks its phrase on the first step it plays.
+
+## Found during the animation pass
+
+51. **Townsfolk who had strolled more than 220 m from their home spot walked on the spot forever.** They were no
+    longer updated, so when the camera came near them they marched in place without moving. They now walk normally.
