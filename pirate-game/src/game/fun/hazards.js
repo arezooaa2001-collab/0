@@ -57,7 +57,7 @@ export class Hazards {
     const out = []; for (const s of this.spouts) if (s.on && s.fade > 0.2) out.push({ x: s.x, z: s.z, icon: '🌪️', label: 'گردباد دریایی' });
     if (this.whirl) out.push({ x: this.whirl.x, z: this.whirl.z, icon: '🌀', label: 'گرداب' }); return out;
   }
-  sailing() { const g = this.g; return (g.mode === 'ship' || g.mode === 'spy') && !g.inInterior; }
+  sailing() { const g = this.g; return (g.mode === 'ship' || g.mode === 'spy' || g.mode === 'board') && !g.inInterior; } // (not while singing: nobody steers)
   openSea(x, z, r = 90) { const g = this.g; const n = g.terrain.nearestIsland(x, z); const sw = g.world.stormWall; if (sw?.active && Math.hypot(x - sw.x, z - sw.z) < sw.r + 200) return false; return n.dist > r && g.ocean.heightAt(x, z) - g.terrain.heightAt(x, z) > 12; }
 
   spawnSpout(x, z) {

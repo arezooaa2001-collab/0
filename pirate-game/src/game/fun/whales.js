@@ -30,8 +30,10 @@ export class Whales {
   markers() { const p = this.pod; return p && !p.leaving ? [{ x: p.x, z: p.z, icon: '🐋', label: 'نهنگ‌ها' }] : []; }
 
   // open deep water around the ship, calm enough, no battle
+  // on (or towed behind) the ship
+  atSea() { const m = this.g.mode; return m === 'ship' || m === 'spy' || m === 'shanty' || m === 'board'; }
   ok() {
-    const g = this.g; if (g.mode !== 'ship' && g.mode !== 'spy' && g.mode !== 'shanty') return false; if (g.inInterior || g.sys.combat?.inBattle?.()) return false;
+    const g = this.g; if (!this.atSea()) return false; if (g.inInterior || g.sys.combat?.inBattle?.()) return false;
     if (g.weather.storm > 0.5) return false; const s = g.ship.pos; const near = g.terrain.nearestIsland(s.x, s.z); if (near.dist < 160) return false;
     return g.ocean.heightAt(s.x, s.z) - g.terrain.heightAt(s.x, s.z) > 20;
   }
@@ -69,15 +71,15 @@ export class Whales {
     p.heading = wrapAngle(p.heading + p.turn * dt);
     const sp = p.phase === 'deep' ? p.speed * 1.25 : p.speed; p.x += Math.sin(p.heading) * sp * dt; p.z += Math.cos(p.heading) * sp * dt;
     const dShip = Math.hypot(s.pos.x - p.x, s.pos.z - p.z);
-    if (!p.leaving && (dShip > 430 || p.t > 170 || p.cycles >= 5 || g.weather.storm > 0.6 || g.sys.combat?.inBattle?.() || (g.mode !== 'ship' && g.mode !== 'spy' && g.mode !== 'shanty'))) p.leaving = true;
+    if (!p.leaving && (dShip > 430 || p.t > 170 || p.cycles >= 5 || g.weather.storm > 0.6 || g.sys.combat?.inBattle?.() || !this.atSea())) p.leaving = true;
     this.phases(dt, p, dShip);
     if (!this.pod) return;
     this.pose(this.mother, p, 0, dt); this.pose(this.calf, p, 1, dt);
     // sailing alongside
-    const along = (g.mode === 'ship' || g.mode === 'spy' || g.mode === 'shanty') && dShip < NEAR && !p.leaving;
+    const along = this.atSea() && dShip < NEAR && !p.leaving;
     if (along && !p.gift) { p.follow += dt; if (p.follow >= FOLLOW_NEED) this.song(p); }
     const pct = Math.min(100, Math.round((p.follow / FOLLOW_NEED) * 100));
-    const show = dShip < 220 && !p.leaving && !p.gift && g.mode === 'ship';
+    const show = dShip < 220 && !p.leaving && !p.gift && g.mode === 'ship'; // (the wakeboard shows its score instead)
     const key = show ? pct * 10 + (along ? 1 : 0) : -1;
     if (key !== this.pillKey) { this.pillKey = key; this.fun.setPill('whale', show ? `🐋 همراهی با نهنگ‌ها <span class="det-bar"><i style="width:${pct}%"></i></span> ${fa(pct)}٪${along ? '' : ' — نزدیک‌تر برو!'}` : null, 'fp-whale'); }
   }
