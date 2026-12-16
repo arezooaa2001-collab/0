@@ -190,17 +190,14 @@ export class Player {
     if (this.state !== 'ground' && this.state !== 'air') { ch.lookAt = null; this.lookHas = false; return; }
     this.lookCD = (this.lookCD || 0) - dt;
     if (this.lookCD <= 0) {
-      this.lookCD = 0.3; const p = this.pos; const fx = Math.sin(this.heading), fz = Math.cos(this.heading);
-      let best = 36, tx = 0, ty = 0, tz = 0, hit = false;
-      const consider = (x, y, z, w) => { const dx = x - p.x, dz = z - p.z, d2 = dx * dx + dz * dz; if (d2 > 0.3 && d2 * w < best && dx * fx + dz * fz > -0.25 * Math.sqrt(d2)) { best = d2 * w; tx = x; ty = y; tz = z; hit = true; } };
-      const it = g.nearInteract; if (it && Number.isFinite(it.x)) consider(it.x, (it.y ?? p.y) + 0.9, it.z, 0.45);
+      this.lookCD = 0.3; const p = this.pos; this._lb = 36; this.lookHas = false;
+      const it = g.nearInteract; if (it && Number.isFinite(it.x)) this.lookConsider(it.x, (it.y ?? p.y) + 0.9, it.z, 0.45);
       const inside = g.inInterior ? g.interior?.id : null;
-      for (const n of g.sys?.npcs?.list || []) { if ((inside ? n.where !== inside : n.where !== 'outdoor') || !n.group.visible) continue; const P = n.group.position; consider(P.x, P.y + 1.45, P.z, 0.8); }
+      const npcs = g.sys?.npcs?.list; if (npcs) for (const n of npcs) { if ((inside ? n.where !== inside : n.where !== 'outdoor') || !n.group.visible) continue; const P = n.group.position; this.lookConsider(P.x, P.y + 1.45, P.z, 0.8); }
       if (!inside) {
-        for (const P of g.sys?.townlife?.all || []) { if (P.hidden || P.ch._lod !== 0) continue; consider(P.x, P.y + P.yOff + (P.kid ? 1.0 : 1.45), P.z, 1); }
-        for (const n of g.sys?.people?.list || []) { if (n.char._lod !== 0) continue; consider(n.x, n.y + 1.4, n.z, 0.8); }
+        const tl = g.sys?.townlife?.all; if (tl) for (const P of tl) { if (P.hidden || P.ch._lod !== 0) continue; this.lookConsider(P.x, P.y + P.yOff + (P.kid ? 1.0 : 1.45), P.z, 1); }
+        const pp = g.sys?.people?.list; if (pp) for (const n of pp) { if (n.char._lod !== 0) continue; this.lookConsider(n.x, n.y + 1.4, n.z, 0.8); }
       }
-      this.lookHas = hit; if (hit) (this.lookGoal || (this.lookGoal = new THREE.Vector3())).set(tx, ty, tz);
     }
     const pt = this.lookPt || (this.lookPt = new THREE.Vector3()); let goal = this.lookHas ? this.lookGoal : null;
     if (!goal && g.camera && a === 'idle') {
@@ -210,6 +207,12 @@ export class Player {
     if (!goal) { ch.lookAt = null; return; }
     if (!ch.lookAt) pt.copy(goal); else pt.lerp(goal, Math.min(1, dt * 5));
     ch.lookAt = pt; ch.lookAtW = this.lookHas ? 1 : 0.6;
+  }
+
+  // nearest look candidate in front of the hero (weighted squared distance)
+  lookConsider(x, y, z, w) {
+    const p = this.pos; const dx = x - p.x, dz = z - p.z, d2 = dx * dx + dz * dz;
+    if (d2 > 0.3 && d2 * w < this._lb && dx * Math.sin(this.heading) + dz * Math.cos(this.heading) > -0.25 * Math.sqrt(d2)) { this._lb = d2 * w; (this.lookGoal || (this.lookGoal = new THREE.Vector3())).set(x, y, z); this.lookHas = true; }
   }
 
   animate(dt, sp, running) {
