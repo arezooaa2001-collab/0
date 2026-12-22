@@ -55,7 +55,7 @@ svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.2;stro
 #zoneProg{width:100%;padding:8px 12px;font-size:12px;color:var(--muted)}
 #zoneProg .bar>i{background:linear-gradient(90deg,var(--cyan),var(--green))}
 /* top left */
-#topL{position:absolute;top:max(10px,env(safe-area-inset-top));left:12px;display:flex;flex-direction:column;gap:8px;align-items:flex-start}
+#topL{position:absolute;top:max(10px,env(safe-area-inset-top));left:12px;display:flex;flex-direction:column;gap:8px;align-items:flex-end}
 #mapWrap{width:150px;height:150px;border-radius:50%;overflow:hidden;position:relative;border:3px solid rgba(255,255,255,.18);box-shadow:0 8px 24px rgba(0,0,0,.4);background:#1b2129}
 #minimap{width:100%;height:100%;display:block}
 .clock{padding:4px 12px;font-weight:800;font-size:14px;display:flex;gap:8px;align-items:center;direction:ltr}
@@ -98,6 +98,8 @@ svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2.2;stro
 #joyBase{position:absolute;width:130px;height:130px;border-radius:50%;border:2px solid rgba(255,255,255,.25);background:radial-gradient(circle,rgba(255,255,255,.08),rgba(0,0,0,.25));left:40px;bottom:calc(40px + env(safe-area-inset-bottom));pointer-events:none;transition:opacity .2s}
 #joyKnob{position:absolute;width:58px;height:58px;border-radius:50%;left:36px;top:36px;background:radial-gradient(circle at 35% 30%,#fff,#c9cfd8);box-shadow:0 4px 12px rgba(0,0,0,.4)}
 #keys{position:absolute;bottom:14px;left:50%;transform:translateX(-50%);font-size:12px;color:var(--muted);padding:6px 12px;white-space:nowrap;direction:rtl}
+@media (min-width:761px){#hud #keys,#hud #bKeys{max-width:calc(100vw - 580px);white-space:normal;line-height:1.75;left:12px;right:auto;transform:none}}
+@media (max-width:1100px){#hud #keys,#hud #bKeys{display:none!important}}
 #keys kbd{font:700 11px Vazirmatn,sans-serif;background:rgba(255,255,255,.14);border-radius:5px;padding:0 5px;margin:0 2px;direction:ltr;display:inline-block}
 #emotes{position:absolute;right:max(14px,env(safe-area-inset-right));bottom:calc(250px + env(safe-area-inset-bottom));display:flex;gap:8px;padding:8px}
 #emotes button{padding:8px 12px;border-radius:12px;background:rgba(255,255,255,.08);font-size:13px;min-height:44px}
@@ -388,7 +390,7 @@ body.slowmo #slowFx{opacity:1}
   #keys{display:none}
 }
 @media (max-height:520px){#emotes{bottom:auto;top:max(104px,env(safe-area-inset-top));right:auto;left:50%;transform:translateX(-50%);flex-wrap:wrap;justify-content:center;width:min(440px,62vw)}#emotes button{min-height:38px;padding:6px 10px}#side,#zoneProg{display:none}#mapWrap{width:96px;height:96px}.tools .tbtn{width:42px;height:42px;border-radius:12px}#mission p{display:none}
-  #topR{width:min(260px,calc(100vw - 150px))}#mission{padding:8px 11px}#mission h3{font-size:14px}
+  #topR{width:min(260px,calc(100vw - 150px))}#topRow{flex-wrap:nowrap;width:max-content}.tools{display:grid;grid-template-columns:repeat(5,auto)}#mission{padding:8px 11px}#mission h3{font-size:14px}
   #toasts{top:auto;bottom:max(10px,env(safe-area-inset-bottom));width:min(360px,calc(100vw - 500px));min-width:220px}
   .toast{font-size:12.5px;padding:6px 10px}
   .cbtn{width:54px;height:54px}.cbtn.big{width:70px;height:70px}#emoteBtn{width:46px;height:46px}
@@ -490,6 +492,13 @@ body.slowmo #slowFx{opacity:1}
 #bsNote{color:var(--yellow);font-size:13px;margin:0 0 10px}
 .code{display:flex;gap:8px;align-items:center}
 #codeIn{width:110px;min-height:44px;border-radius:12px;border:1px solid var(--line);background:rgba(255,255,255,.08);color:var(--ink);font:800 18px Vazirmatn,sans-serif;text-align:center;letter-spacing:3px;user-select:text;-webkit-user-select:text;touch-action:manipulation}
+/* in a vehicle only slow motion works, so the other abilities make room */
+#hud.drive .ab:not(#ab_slowmo){display:none}
+@media (max-height:520px){#flyHud{left:38%}#hud.drive #toasts{bottom:calc(86px + env(safe-area-inset-bottom))}}
+@media (max-width:760px) and (min-height:521px){#hud #abBar{bottom:calc(286px + env(safe-area-inset-bottom))}#hud.abil #toasts,#hud.drive #toasts{bottom:calc(356px + env(safe-area-inset-bottom))}#hud.drive #abBar{left:14px;transform:none}#hud #flyHud{top:auto;bottom:calc(286px + env(safe-area-inset-bottom))}}
+/* upright phone: the buttons keep to the left edge, clear of the job and build panels, and the ones not needed for building step aside */
+@media (max-height:380px){.zoneTag{display:none}}
+@media (max-width:760px) and (min-height:521px){.tools{grid-template-columns:repeat(2,auto)}.tbtn{width:44px;height:44px}#hud.build #jobsBtn,#hud.build #callBtn,#hud.build #achBtn,#hud.build #dailyBtn,#hud.build #camBtn{display:none}}
 @media (max-width:760px){.bcard{min-height:118px}.bcard img{width:60px;height:60px}#bQuick .bq{width:34px;height:34px}#bQuick img{width:30px;height:30px}#bKeys{display:none!important}}
 @media (max-height:520px){#bQuick{display:none}.bsel .thumb{width:46px;height:46px}.bsel img{width:42px;height:42px}#bHint{font-size:11.5px;min-height:0}#bKeys{display:none!important}#hud.build #pad{grid-template-columns:repeat(6,auto);gap:8px}#bPanel.sz .btools,#bPanel.sz #bHint{display:none}#hud.build .zoneTag{display:none}.btools button{min-height:38px}.btools button span{font-size:9.5px}.szr button,.szr input,.szr b{height:29px}#bPanel.sz .bsel{display:none}#hud.build #toasts{left:max(12px,env(safe-area-inset-left));transform:none;width:min(330px,calc(100vw - 520px));min-width:200px}}
 </style>

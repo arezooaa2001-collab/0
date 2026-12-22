@@ -64,7 +64,13 @@ export class Progress {
   }
   start() {
     const fresh = this.roll();
-    if (!this.D.claimed) setTimeout(() => { if (G.state === 'play' && !this.D.claimed && !this.UI.anyOpen() && !G.game.riding) this.UI.open('daily'); }, fresh ? 2500 : 1200);
+    // not in the middle of something: wait until the player is on foot with nothing else open
+    const show = () => {
+      if (this.D.claimed) return;
+      const g = G.game, p = G.player, busy = G.state !== 'play' || this.UI.anyOpen() || g.riding || document.body.classList.contains('photo') || (G.builder && G.builder.active) || (p && (p.drive || p.seated || p.seq));
+      if (busy) setTimeout(show, 3000); else this.UI.open('daily');
+    };
+    if (!this.D.claimed) setTimeout(show, fresh ? 2500 : 1200);
     this.badge();
   }
   bump(key, n = 1) {
