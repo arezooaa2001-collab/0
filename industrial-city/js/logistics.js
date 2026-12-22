@@ -254,7 +254,7 @@ export class DeliveryTruck {
     const g = this.g = new THREE.Group(); K.add(g);
     const white = paint(0xeef0f2, 0.4, 0.25), stripe = paint(o.stripe || 0xff6a00, 0.45, 0.3), inner = paint(0xc9ccd0, 0.8, 0.2), dark = M.black;
     const k = new Kit();
-    const cab = truckCabKit(k, o.color || 0x1d4ea8, 2.05, 4.35, { hw: 1.25 });
+    const cab = truckCabKit(k, o.color || 0x1d4ea8, 2.05, 4.35, { hw: 1.25, wz: 3.55 });
     // chassis rails, fuel tank, steps
     k.box(M.darkSteel, 0.95, 0.32, 9.8, 0, 0.78, -0.6);
     k.cyl(M.chrome, 0.28, 1.0, -0.95, 0.72, 1.2, PI / 2, 0, 0, 14);

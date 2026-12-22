@@ -7,7 +7,7 @@ import { Humanoid, randomLook } from './character.js';
 import { Audio } from './audio.js';
 import { emit } from './particles.js';
 import { MovingCar } from './cars.js';
-import { Kit, truckCabKit, steeringWheel } from './kit.js';
+import { Kit, truckCabKit, steeringWheel, wheelMesh } from './kit.js';
 
 // ---------------------------------------------------------------------------------------------
 // Transport vehicles: a big city bus (2+2 seats, front door) or a worker truck (side benches,
@@ -42,16 +42,24 @@ export class Transport {
     const body = paint(0xf4f2ec, 0.32, 0.45), stripe = paint(0xff6a00, 0.35, 0.4), stripe2 = paint(0x1d4ea8, 0.35, 0.4), dark = M.black;
     const doorZ0 = 4.15, doorZ1 = 5.25;
     // floor and underbody
-    box(B, M.darkSteel, W - 0.1, floor - 0.22, L - 0.2, 0, 0.22, 0);
-    box(B, M.rubber, W - 0.14, 0.02, L - 0.3, 0, floor - 0.01, 0, 0, { cast: false });
+    const WZ = [3.2, -3.6], RA = 0.57, cut = (z0, z1, h) => { let out = [[z0, z1]]; for (const c of WZ) out = out.flatMap(([p, q]) => (c + h <= p || c - h >= q ? [[p, q]] : [[p, c - h], [c + h, q]].filter(([m, n]) => n - m > 0.02))); return out; };
+    box(B, M.darkSteel, W - 0.9, floor - 0.22, L - 0.2, 0, 0.22, 0); box(B, M.rubber, W - 0.88, 0.02, L - 0.3, 0, floor - 0.01, 0, 0, { cast: false });
+    for (const [p, q] of cut(-hl + 0.1, hl - 0.1, RA)) for (const sx of [1, -1]) { box(B, M.darkSteel, 0.4, floor - 0.22, q - p, sx * (hw - 0.25), 0.22, (p + q) / 2); box(B, M.rubber, 0.38, 0.02, q - p, sx * (hw - 0.26), floor - 0.01, (p + q) / 2, 0, { cast: false }); }
     box(B, M.lineYellow, 1.1, 0.025, 0.08, -0.6, floor + 0.005, doorZ0 - 0.1, 0, { cast: false });
     // lower walls
-    box(B, body, 0.06, 0.82, L, hw - 0.03, 0.28, 0);
-    box(B, body, 0.06, 0.82, doorZ0 + hl, -hw + 0.03, 0.28, (doorZ0 - hl) / 2);
-    box(B, body, 0.06, 0.82, hl - doorZ1, -hw + 0.03, 0.28, (doorZ1 + hl) / 2);
+    // the skirts are cut out round the wheels
+    const skirt = (z0, z1, sx) => {
+      const S = new THREE.Shape(); S.moveTo(z0, 1.1); S.lineTo(z0, 0.28); const y0 = 0.28 - 0.5, hx = Math.sqrt(RA * RA - y0 * y0), a0 = Math.atan2(y0, hx);
+      for (const c of [...WZ].sort((m, n) => m - n)) if (c - RA > z0 && c + RA < z1) { S.lineTo(c - hx, 0.28); S.absarc(c, 0.5, RA, PI - a0, a0, true); }
+      S.lineTo(z1, 0.28); S.lineTo(z1, 1.1); S.closePath();
+      const g = new THREE.ExtrudeGeometry(S, { depth: 0.06, bevelEnabled: false, curveSegments: 18 }); g.rotateY(-PI / 2); g.translate(sx > 0 ? hw : -hw + 0.06, 0, 0); B.addGeo(g, body);
+    };
+    skirt(-hl, hl, 1); skirt(-hl, doorZ0, -1); skirt(doorZ1, hl, -1);
     for (const sx of [1, -1]) {
-      box(B, stripe, 0.07, 0.12, L, sx * (hw - 0.03), 0.95, 0);
-      box(B, stripe2, 0.07, 0.05, L, sx * (hw - 0.03), 0.86, 0);
+      for (const [p, q] of cut(-hl, hl, 0.35)) box(B, stripe, 0.07, 0.12, q - p, sx * (hw - 0.03), 0.95, (p + q) / 2);
+      for (const [p, q] of cut(-hl, hl, 0.45)) box(B, stripe2, 0.07, 0.05, q - p, sx * (hw - 0.03), 0.86, (p + q) / 2);
+      // a black lip round each arch and darkness behind the wheel
+      for (const c of WZ) { const lip = new THREE.TorusGeometry(RA, 0.03, 6, 24, PI * 1.24); lip.rotateZ(-PI * 0.12); lip.rotateY(PI / 2); lip.translate(sx * (hw - 0.005), 0.5, c); B.addGeo(lip, dark); const ring = new THREE.CylinderGeometry(RA + 0.02, RA + 0.02, 0.02, 24, 1); ring.rotateZ(PI / 2); ring.translate(sx * (hw - 0.36), 0.5, c); B.addGeo(ring, dark); }
     }
     // window band: pillars + glass
     for (const sx of [1, -1]) {
@@ -79,8 +87,6 @@ export class Transport {
     box(B, paint(0x30353c, 0.6, 0.3), 1.4, 0.6, 0.03, 0, 0.6, -hl - 0.02);
     // mirrors
     for (const sx of [1, -1]) { pipe(B, dark, sx * hw, 2.3, hl - 0.3, sx * (hw + 0.35), 2.2, hl + 0.2, 0.025, 5); box(B, dark, 0.08, 0.45, 0.25, sx * (hw + 0.38), 1.75, hl + 0.2); }
-    // wheel arches
-    for (const z of [3.2, -3.6]) for (const sx of [1, -1]) box(B, dark, 0.08, 0.25, 1.3, sx * (hw + 0.01), 0.98, z);
     // interior: seats
     const seatX = [0.515, 0.945, -0.515, -0.945], rows = [3.0, 2.1, 1.2, 0.3, -0.6, -1.5, -2.4, -3.3, -4.2, -5.1];
     const frame = M.steel, pole = paint(0xf2b705, 0.4, 0.5);
@@ -134,7 +140,7 @@ export class Transport {
       piv.userData.dir = dir; this.doors.push(piv);
     }
     // wheels
-    for (const z of [3.2, -3.6]) for (const sx of [1, -1]) this.addWheel(sx * (hw - 0.18), 0.5, z, 0.5, 0.32);
+    for (const z of WZ) for (const sx of [1, -1]) this.addWheel(sx * (hw - 0.17), 0.5, z, 0.5, 0.3);
     // colliders
     this.lc(0, 0, hw, hl, 0, floor);
     this.lc(hw - 0.03, 0, 0.09, hl, 0, 3.2);
@@ -193,7 +199,7 @@ export class Transport {
     hoop.dispose();
     box(R, M.tarp, 2.5, 0.08, 0.6, 0, floor + 2.6, zb0 + 0.3, 0);
     // cab: glazed cab-over with seats, dashboard, steering wheel, gear lever and pedals
-    const ck = new Kit(), cab = truckCabKit(ck, 0x2c6e49, 1.95, 4.75, { hw });
+    const ck = new Kit(), cab = truckCabKit(ck, 0x2c6e49, 1.95, 4.75, { hw, wz: 3.4, wr: 0.55 });
     ck.toBatch(B, 0, 0, 0, 0);
     B.add(GEO.cyl(14), M.chrome, 1.05, 0.75, 1.0, PI / 2, 0, 0, 0.3, 1.1, 0.3);
     pipe(B, M.chrome, -hw - 0.12, 1.2, 1.85, -hw - 0.12, 3.6, 1.85, 0.07, 8);
@@ -226,11 +232,7 @@ export class Transport {
   }
 
   addWheel(x, y, z, r, w) {
-    const g = new THREE.Group(); g.position.set(x, y, z);
-    const tire = new THREE.Mesh(GEO.cyl(20), M.rubberBlack); tire.scale.set(r, w, r); tire.rotation.z = PI / 2; g.add(tire);
-    const rim = new THREE.Mesh(GEO.cyl(12), M.chrome); rim.scale.set(r * 0.62, w + 0.02, r * 0.62); rim.rotation.z = PI / 2; g.add(rim);
-    const hub = new THREE.Mesh(GEO.cyl(8), M.darkSteel); hub.scale.set(r * 0.22, w + 0.06, r * 0.22); hub.rotation.z = PI / 2; g.add(hub);
-    for (let i = 0; i < 5; i++) { const n = new THREE.Mesh(GEO.box, M.darkSteel); n.scale.set(w + 0.05, 0.05, 0.05); const a = (i / 5) * PI * 2; n.position.set(0, Math.cos(a) * r * 0.4, Math.sin(a) * r * 0.4); g.add(n); }
+    const g = wheelMesh(r, w); g.position.set(x, y, z);
     this.body.add(g); this.wheels.push({ g, r });
   }
 

@@ -171,6 +171,14 @@ void main(){
     float k = smoothstep(r - 0.12, r + 0.04, c2); vec3 q = min(texture2D(t, u).rgb, vec3(14.0));
     k *= 1.0 + 0.35 * dot(q, vec3(0.33)); s += q * k; w += k;
   }
+  gl_FragColor = vec4(s / w, c);
+}`;
+// the grain the spiral leaves behind is one pattern per 3 x 3 pixels: average it away, only where the picture is soft
+const DOF2_FS = `
+varying vec2 vUv; uniform sampler2D t; uniform vec2 uPx;
+void main(){
+  vec4 m = texture2D(t, vUv); vec3 s = m.rgb; float w = 1.0;
+  for (int i = 0; i < 24; i++) { int j = i < 12 ? i : i + 1; vec2 o = vec2(float(j % 5) - 2.0, float(j / 5) - 2.0); vec4 q = texture2D(t, vUv + o * uPx); float k = smoothstep(0.02, 0.2, min(q.a, m.a)) * (max(abs(o.x), abs(o.y)) > 1.5 ? 0.5 : 1.0); s += min(q.rgb, vec3(14.0)) * k; w += k; }
   gl_FragColor = vec4(s / w, 1.0);
 }`;
 
@@ -278,11 +286,11 @@ export class Gfx {
   }
   dispose() {
     if (!this.rt) return;
-    for (const t of [this.rt, this.ao, this.ao2, this.ssr, this.ray, ...this.mips, ...this.ups, this.dof]) if (t) t.dispose();
+    for (const t of [this.rt, this.ao, this.ao2, this.ssr, this.ray, ...this.mips, ...this.ups, this.dof, this.dof2]) if (t) t.dispose();
     this.rt.depthTexture.dispose();
     for (const m of this.mats) m.dispose();
-    if (this.mDof) { this.mDof.dispose(); this.mDof = null; }
-    this.rt = null; this.dof = null; this.dofOn = null;
+    if (this.mDof) { this.mDof.dispose(); this.mDof2.dispose(); this.mDof = null; }
+    this.rt = null; this.dof = null; this.dof2 = null; this.dofOn = null;
   }
   // depth of field for photo mode: { focus, aperture }, or null
   setDof(o) {
@@ -290,6 +298,7 @@ export class Gfx {
     this.dofOn = o || null;
     if (o && !this.dof) {
       this.dof = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, depthBuffer: false });
+      this.dof2 = this.dof.clone(); this.mDof2 = mk(DOF2_FS, { uPx: { value: new THREE.Vector2() }, t: { value: this.dof.texture } });
       this.mDof = mk(DOF_FS, Object.assign({ uPx: { value: new THREE.Vector2() }, t: { value: this.rt.texture }, uFocus: { value: 8 }, uAp: { value: 1 } }, this.dU));
       this.resize();
     }
@@ -297,7 +306,7 @@ export class Gfx {
   resize() {
     if (!this.rt) return;
     const s = this.renderer.getDrawingBufferSize(new THREE.Vector2()), w = Math.max(4, s.x), h = Math.max(4, s.y);
-    this.rt.setSize(w, h); if (this.dof) this.dof.setSize(w, h);
+    this.rt.setSize(w, h); if (this.dof) { this.dof.setSize(w, h); this.dof2.setSize(w, h); this.mDof2.uniforms.uPx.value.set(1 / w, 1 / h); }
     const w2 = Math.ceil(w / 2), h2 = Math.ceil(h / 2);
     this.ao.setSize(w2, h2); this.ao2.setSize(w2, h2); this.ssr.setSize(w2, h2);
     this.ray.setSize(Math.ceil(w / 4), Math.ceil(h / 4));
@@ -347,7 +356,7 @@ export class Gfx {
     if (F.uRay.value) { this.mRay.uniforms.uAsp.value = cam.aspect; this.quad(this.mRay, this.ray); }
     // ---- depth of field
     let src = rt.texture;
-    if (this.dofOn && this.dof) { const u = this.mDof.uniforms; u.uFocus.value = this.dofOn.focus; u.uAp.value = this.dofOn.aperture * 3400; u.t.value = src; this.quad(this.mDof, this.dof); src = this.dof.texture; }
+    if (this.dofOn && this.dof) { const u = this.mDof.uniforms; u.uFocus.value = this.dofOn.focus; u.uAp.value = this.dofOn.aperture * 3400; u.t.value = src; this.quad(this.mDof, this.dof); this.quad(this.mDof2, this.dof2); src = this.dof2.texture; }
     // ---- bloom: takes only what is brighter than a sunlit white wall (lamps, hot metal, sparks)
     const M = this.mips, D = this.mDown.uniforms, P = this.mUp.uniforms;
     D.uT.value = lerp(1.75, 0.62, n) - wet * 0.2;

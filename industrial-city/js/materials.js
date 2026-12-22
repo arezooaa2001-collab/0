@@ -27,11 +27,13 @@ export function initMaterials() {
   M.wood = std({ map: T.wood, normalMap: T.woodN, roughness: 0.8, tile: [1.6, 1.6] });
   M.plate = std({ map: T.plate, normalMap: T.plateN, roughness: 0.45, metalness: 0.7, color: 0xb8bcc2, tile: [1.2, 1.2] });
   M.rubber = std({ map: T.rubber, normalMap: T.rubberN, roughness: 0.85, tile: [1.2, 1.2] });
+  T.sheet.userData.waves = 1;
   M.sheetGrey = std({ map: T.sheet, normalMap: T.sheetN, color: 0xc9ccd0, roughness: 0.5, metalness: 0.55, tile: [3, 3] });
   M.sheetBlue = std({ map: T.sheet, normalMap: T.sheetN, color: 0x3f6f9e, roughness: 0.5, metalness: 0.45, tile: [3, 3] });
   M.sheetRed = std({ map: T.sheet, normalMap: T.sheetN, color: 0xa8402f, roughness: 0.55, metalness: 0.4, tile: [3, 3] });
   M.sheetGreen = std({ map: T.sheet, normalMap: T.sheetN, color: 0x4e7d57, roughness: 0.55, metalness: 0.4, tile: [3, 3] });
   M.sheetCream = std({ map: T.sheet, normalMap: T.sheetN, color: 0xe6dcc6, roughness: 0.55, metalness: 0.35, tile: [3, 3] });
+  for (const k of ['sheetGrey', 'sheetBlue', 'sheetRed', 'sheetGreen', 'sheetCream']) M[k].defines = Object.assign(M[k].defines || {}, { SRF_WAVES: '' });
   M.hazard = std({ map: T.hazard, roughness: 0.6, tile: [1, 1] });
   M.steel = new THREE.MeshStandardMaterial({ color: 0x9aa1a8, roughness: 0.35, metalness: 0.85 });
   M.darkSteel = new THREE.MeshStandardMaterial({ color: 0x4a5058, roughness: 0.45, metalness: 0.8 });

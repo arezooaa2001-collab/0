@@ -372,7 +372,7 @@ export function signTexture(lines, opts = {}) {
 // building facade with windows: colour, relief, and a sheet with where the glass is (red), how
 // rough (green) and how metallic (blue) things are. The rooms behind the glass are drawn by the
 // surface shader; the light level gets a map of lit windows instead.
-export function facadeTextures(seed, wall = '#b9b3a8', glass = '#33475b', cols = 4, rows = 4, style = 0) {
+export function facadeTextures(seed, wall = '#b9b3a8', glass = '#33475b', cols = 4, rows = 4, style = 0, colourOnly = false) {
   const rnd = seeded(seed), lq = G.quality === 'low', S = lq ? 256 : 512, q = S / 256;
   const mk = (bg) => { const c = cv(S, S), x = c.getContext('2d'); x.fillStyle = bg; x.fillRect(0, 0, S, S); return [c, x]; };
   const [c, x] = mk(wall), [hc, hx] = mk('#a0a0a0'), [oc, ox] = mk('rgb(0,205,0)'), [e, ex] = mk('#000');
@@ -397,6 +397,7 @@ export function facadeTextures(seed, wall = '#b9b3a8', glass = '#33475b', cols =
     for (const s of [0.04, 0.95]) { const X = wx + ww * s, Y = wy + wh + f + 4 * q, l = rh * (0.1 + rnd() * 0.2), k = x.createLinearGradient(0, Y, 0, Y + l); k.addColorStop(0, 'rgba(46,38,30,0.26)'); k.addColorStop(1, 'rgba(46,38,30,0)'); x.fillStyle = k; x.fillRect(X - 2 * q, Y, (3 + rnd() * 3) * q, l); }
     if (lq && rnd() < 0.55) { const L = ex.createLinearGradient(0, wy, 0, wy + wh), k = rnd() < 0.7; L.addColorStop(0, k ? '#c9944c' : '#a9b4bc'); L.addColorStop(0.5, k ? '#94683a' : '#77838c'); L.addColorStop(1, k ? '#5e4024' : '#4a545c'); ex.fillStyle = L; ex.fillRect(wx, wy, ww, wh); ex.fillStyle = 'rgba(0,0,0,0.45)'; for (const s of [0, 0.84]) ex.fillRect(wx + ww * s, wy, ww * 0.16, wh); ex.fillStyle = '#000'; for (let k2 = 1; k2 < n; k2++) ex.fillRect(wx + (ww * k2) / n - 1.1 * q, wy, 2.2 * q, wh); }
   }
+  if (colourOnly) return { map: tex(c) };
   if (lq) return { map: tex(c), emissive: tex(e) };
   const d = hx.getImageData(0, 0, S, S).data, H = new Float32Array(S * S); for (let i = 0; i < H.length; i++) H[i] = d[i * 4] / 255;
   return { map: tex(c), normal: tex(normalFromHeight(H, S, 2.6), false), rough: tex(oc, false) };

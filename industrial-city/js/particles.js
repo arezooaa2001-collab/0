@@ -12,7 +12,7 @@ uniform float uScale, uAdd; uniform vec3 uSun;
 void main(){
   vec4 mv = modelViewMatrix * vec4(position,1.0);
   vec3 dv = (viewMatrix * vec4(aV.xyz, 0.0)).xyz; vec2 d = dv.xy - mv.xy * (dv.z / min(mv.z, -0.1));
-  float sp = length(d), w = smoothstep(0.34, 0.12, size) * smoothstep(0.6, 2.0, sp); // only small quick ones
+  float sp = length(d), w = smoothstep(0.13, 0.08, size) * smoothstep(0.6, 2.0, sp); // only small quick ones
   float st = 1.0 + w * min(sp * 0.026 / max(size, 0.02), 9.0);
   vSt = vec3(sp > 0.001 ? d / sp : vec2(1.0, 0.0), st); if (st < 1.05) { float r = aV.w; vSt = vec3(cos(r), sin(r), 1.0); }
   gl_PointSize = min(size * st * uScale / max(0.1,-mv.z), 512.0);

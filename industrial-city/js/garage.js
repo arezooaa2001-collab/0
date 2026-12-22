@@ -1,4 +1,5 @@
 import { THREE, G, PI, clamp, damp, faNum } from './core.js';
+import { T } from './textures.js';
 import { Drivable, NOCTL } from './drive.js';
 import { placeColliders, syncColliders } from './cars.js';
 import { Audio } from './audio.js';
@@ -70,9 +71,9 @@ export class Garage {
     // neon: two glow sheets under the body, the outer one wide and faint
     if (S.neon) {
       if (!V.neon) {
-        const mk = (sx, sz, o) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: o, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); m.rotation.x = -PI / 2; m.scale.set(sx, sz, 1); m.position.y = 0.06; m.renderOrder = 2; m.material.userData.own = true; return m; };
+        const mk = (sx, sz, o) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshBasicMaterial({ color: 0xffffff, map: T.soft, transparent: true, opacity: o, blending: THREE.AdditiveBlending, depthWrite: false, fog: false })); m.rotation.x = -PI / 2; m.scale.set(sx, sz, 1); m.position.y = 0.06; m.renderOrder = 2; m.material.userData.own = true; return m; };
         const w = V.kind === 'bike' ? 0.7 : 2.0, l = V.kind === 'bike' ? 2.0 : 4.6;
-        V.neon = new THREE.Group(); V.neon.add(mk(w, l, 0.75), mk(w * 2.1, l * 1.4, 0.3));
+        V.neon = new THREE.Group(); V.neon.add(mk(w * 1.75, l * 1.35, 0.75), mk(w * 3.4, l * 1.9, 0.3));
         V.g.add(V.neon);
       }
       V.neon.visible = true; V.neonC = S.neon;

@@ -13,7 +13,7 @@ import { box, cyl, pipe, railing, stairs, colBox, colCyl, GEO } from './build.js
 import { ownMat, pave, signBoard } from './zonekit.js';
 import { hall } from './halls.js';
 import { signTexture } from './textures.js';
-import { Kit, truckCabKit } from './kit.js';
+import { Kit, truckCabKit, wheelMesh } from './kit.js';
 import { Humanoid, randomLook } from './character.js';
 import { aheadOf, someoneAhead, Route } from './cars.js';
 import { emit } from './particles.js';
@@ -105,7 +105,7 @@ class GarbageTruck {
     this.K = K; this.W = W;
     const g = this.g = new THREE.Group(); K.add(g);
     const k = new Kit(), green = paint(0x2c7a43, 0.45, 0.35), greenD = paint(0x1f5c31, 0.5, 0.35);
-    const cab = truckCabKit(k, 0xf2f2ee, 2.4, 4.9, {});
+    const cab = truckCabKit(k, 0xf2f2ee, 2.4, 4.9, { wz: 3.55 });
     k.box(M.darkSteel, 1.0, 0.3, 8.6, 0, 0.95, 0.1);
     k.box(M.darkSteel, 2.36, 0.28, 0.34, 0, 0.75, 4.85);
     // compactor body: ribs, a white band with the city services name
@@ -129,8 +129,7 @@ class GarbageTruck {
     // wheels that turn
     this.wheels = [];
     for (const z of [3.55, -1.35, -2.55]) for (const x of [-1.08, 1.08]) {
-      const w = new THREE.Group(); w.position.set(x, 0.5, z); g.add(w);
-      const wk = new Kit(); wk.cyl(M.rubberBlack, 0.5, 0.38, 0, 0, 0, 0, 0, PI / 2, 16); wk.cyl(M.chrome, 0.28, 0.4, 0, 0, 0, 0, 0, PI / 2, 10); wk.box(M.darkSteel, 0.42, 0.06, 0.12, 0, 0, 0); wk.toGroup(w);
+      const w = wheelMesh(0.5, 0.36); w.position.set(x, 0.5, z); g.add(w);
       this.wheels.push(w);
     }
     // amber beacons on the cab roof, reversing lights at the back

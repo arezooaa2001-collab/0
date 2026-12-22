@@ -88,15 +88,12 @@ export class Wardrobe {
     }
     if (S.wings) {
       const g = new THREE.Group();
-      const sh = new THREE.Shape();
-      if (S.wings === 'bat') { sh.moveTo(0, 0); sh.lineTo(0.25, 0.32); sh.lineTo(0.95, 0.42); sh.quadraticCurveTo(0.8, 0.12, 0.9, -0.12); sh.quadraticCurveTo(0.65, -0.02, 0.6, -0.3); sh.quadraticCurveTo(0.4, -0.1, 0.3, -0.35); sh.quadraticCurveTo(0.2, -0.1, 0, 0); }
-      else { sh.moveTo(0, 0); sh.quadraticCurveTo(0.3, 0.45, 0.95, 0.5); sh.quadraticCurveTo(0.9, 0.25, 0.78, 0.15); sh.quadraticCurveTo(0.85, 0.0, 0.66, -0.12); sh.quadraticCurveTo(0.7, -0.3, 0.45, -0.34); sh.quadraticCurveTo(0.35, -0.45, 0.22, -0.3); sh.quadraticCurveTo(0.1, -0.15, 0, 0); }
-      const geo = new THREE.ShapeGeometry(sh, 10);
-      const wm = S.wings === 'neon' ? glow(0x38e1ff, 0.8) : S.wings === 'bat' ? mat({ color: 0x5a0f14, roughness: 0.7, side: THREE.DoubleSide, emissive: 0x200000 }) : mat({ color: 0xfafafa, roughness: 0.8, side: THREE.DoubleSide });
+      const geo = S.wings === 'bat' ? batWing() : featherWing();
+      const wm = S.wings === 'neon' ? glow(0x38e1ff, 0.8) : S.wings === 'bat' ? mat({ color: 0xffffff, vertexColors: true, roughness: 0.7, side: THREE.DoubleSide, emissive: 0x200000 }) : mat({ color: 0xffffff, vertexColors: true, roughness: 0.8, side: THREE.DoubleSide });
       this.wingL = new THREE.Group(); this.wingR = new THREE.Group();
       const mL = new THREE.Mesh(geo, wm), mR = new THREE.Mesh(geo, wm); mR.scale.x = -1;
       mL.castShadow = mR.castShadow = S.wings !== 'neon';
-      if (S.wings === 'neon') { const edge = new THREE.LineSegments(new THREE.EdgesGeometry(geo), new THREE.LineBasicMaterial({ color: 0xffffff })); edge.material.userData.own = true; mL.add(edge); const e2 = edge.clone(); mR.add(e2); }
+      if (S.wings === 'neon') { const edge = new THREE.LineSegments(new THREE.EdgesGeometry(geo, 50), new THREE.LineBasicMaterial({ color: 0xffffff })); edge.material.userData.own = true; mL.add(edge); const e2 = edge.clone(); mR.add(e2); }
       this.wingL.add(mL); this.wingR.add(mR);
       this.wingL.position.set(0.06, 0.24, -0.15); this.wingR.position.set(-0.06, 0.24, -0.15);
       g.add(this.wingL, this.wingR); B.chest.add(g); this.parts.wings = g;
@@ -139,8 +136,30 @@ export class Wardrobe {
   }
 }
 
+// ---------------------------------------------------------------- wings: rows of feathers, or skin between long fingers
+function sheet(list) { const g = new THREE.BufferGeometry(), P = [], C = [], I = []; for (const f of list) f(P, C, I); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); g.setIndex(I); g.computeVertexNormals(); return g; }
+function featherWing() {
+  const feather = (x, y, ang, len, w, z, shade) => (P, C, I) => {
+    const dx = Math.cos(ang), dy = Math.sin(ang), n = 7, s = P.length / 3;
+    for (let i = 0; i <= n; i++) {
+      const t = i / n, hw = w * Math.pow(Math.max(0, Math.sin(PI * (0.1 + 0.88 * t))), 0.55), bow = Math.sin(t * PI * 0.6) * len * 0.07, cx = x + dx * t * len + dy * bow, cy = y + dy * t * len - dx * bow, cz = z - t * t * len * 0.12;
+      for (const k of [-1, 0, 1]) { P.push(cx - dy * hw * k, cy + dx * hw * k, cz + (k ? 0 : 0.009)); const c = shade * (k ? 0.84 : 1) * (0.78 + 0.22 * Math.min(1, t * 2.2)); C.push(c, c * 0.992, c * 0.965); }
+      if (i < n) for (const k of [0, 1]) { const q = s + i * 3 + k; I.push(q, q + 3, q + 1, q + 1, q + 3, q + 4); }
+    }
+  }, arm = (t) => [0.02 + t * 0.62, Math.sin(t * PI * 0.62) * 0.36 - 0.02], L = [];
+  for (let r = 0; r < 3; r++) { const n = [13, 12, 11][r]; for (let i = 0; i < n; i++) { const t = i / (n - 1), [x, y] = arm(t), ang = -1.75 + Math.pow(t, 0.8) * 2.1, len = [0.44 + 0.2 * t, 0.27 + 0.13 * t, 0.15 + 0.06 * t][r]; L.push(feather(x, y + r * 0.012, ang, len, [0.052, 0.045, 0.036][r], r * 0.014 + i * 0.0009, [0.9, 0.96, 1][r])); } }
+  return sheet(L);
+}
+function batWing() {
+  const W = [0.27, 0.34], tips = [[0.97, 0.44], [0.93, -0.1], [0.62, -0.32], [0.29, -0.38], [0.02, -0.2]], skin = (P, C, I) => {
+    // between two fingers the skin hangs in a curve and sags a little backwards
+    for (let f = 0; f < 4; f++) { const a = tips[f], b = tips[f + 1], s = P.length / 3, n = 8, m = 5; for (let i = 0; i <= n; i++) { const t = i / n, sag = Math.sin(t * PI), ex = a[0] + (b[0] - a[0]) * t, ey = a[1] + (b[1] - a[1]) * t, k = 1 - sag * 0.24; for (let j = 0; j <= m; j++) { const u = j / m; P.push(W[0] + (ex - W[0]) * u * k, W[1] + (ey - W[1]) * u * k, -sag * u * 0.05); const c = 0.55 + 0.45 * (1 - sag) + u * 0.12; C.push(0.2 * c, 0.02 * c, 0.03 * c); } } for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) { const q = s + i * (m + 1) + j; I.push(q, q + m + 1, q + 1, q + 1, q + m + 1, q + m + 2); } }
+  }, bone = (a, b, r0, r1) => (P, C, I) => { const s = P.length / 3, dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy), nx = -dy / l, ny = dx / l; for (const [p, r] of [[a, r0], [b, r1]]) for (let k = 0; k < 6; k++) { const t = (k / 6) * PI * 2; P.push(p[0] + nx * Math.cos(t) * r, p[1] + ny * Math.cos(t) * r, Math.sin(t) * r); C.push(0.05, 0.012, 0.014); } for (let k = 0; k < 6; k++) { const q = s + k, w = s + (k + 1) % 6; I.push(q, w, q + 6, w, w + 6, q + 6); } };
+  return sheet([skin, bone([0, 0], W, 0.026, 0.02), ...tips.slice(0, 4).map((t) => bone(W, t, 0.017, 0.004)), bone(W, [0.24, 0.45], 0.014, 0.002)]);
+}
+
 // ---------------------------------------------------------------- the cape: a small verlet cloth
-const CW = 6, CH = 9, DX = 0.072, DY = 0.11;
+const CW = 11, CH = 9, DX = 0.0385, DY = 0.11;
 function makeCape(scene, hex) {
   const geo = new THREE.PlaneGeometry(1, 1, CW - 1, CH - 1);
   const mat = new THREE.MeshStandardMaterial({ color: hex, roughness: 0.62, side: THREE.DoubleSide, metalness: hex === '#d4a017' ? 0.6 : 0.05 });
@@ -149,7 +168,7 @@ function makeCape(scene, hex) {
   return { mesh, p: new Float32Array(n * 3), o: new Float32Array(n * 3), init: false };
 }
 // the pinned row at the shoulders, in the chest's space
-const pin = (i) => _v.set((i / (CW - 1) - 0.5) * 0.36, 0.28, -0.14);
+const pin = (i) => _v.set((i / (CW - 1) - 0.5) * 0.35, 0.28 - Math.pow(Math.abs(i / (CW - 1) - 0.5) * 2, 3) * 0.02, -0.142 - (i % 2) * 0.022); // gathered in pleats
 function stepCape(C, p, dt) {
   const B = p.hum.B; B.chest.updateWorldMatrix(true, false);
   const M = B.chest.matrixWorld, P = C.p, O = C.o;
@@ -174,13 +193,13 @@ function stepCape(C, p, dt) {
   for (let it = 0; it < 3; it++) {
     for (let j = 0; j < CH; j++) for (let i = 0; i < CW; i++) {
       const k = (j * CW + i) * 3;
-      if (i < CW - 1 && j > 0) link(P, k, k + 3, DX, false);
+      if (i < CW - 1 && j > 0) link(P, k, k + 3, DX * (1 + j * 0.055), false); // wider towards the hem
       if (j < CH - 1) link(P, k, k + CW * 3, DY, j === 0);
     }
     // behind the back: never through the body
     for (let j = 1; j < CH; j++) for (let i = 0; i < CW; i++) {
       const k = (j * CW + i) * 3; _v.set(P[k], P[k + 1], P[k + 2]).applyMatrix4(inv);
-      const lim = -0.15 - (_v.y < 0 ? 0.04 : 0);
+      const lim = -0.15 - (_v.y < 0 ? 0.04 : 0) - (i % 2) * 0.016;
       if (_v.z > lim && _v.y > -0.75) { _v.z = lim; _v.applyMatrix4(M); P[k] = _v.x; P[k + 1] = _v.y; P[k + 2] = _v.z; }
     }
   }

@@ -215,6 +215,7 @@ export function buildTex() { makeTextures(); return BT; }
 // [id, name, price per unit, make]
 function std(map, rep, normal, o = {}) {
   const m = new THREE.MeshStandardMaterial({ roughness: o.r ?? 0.85, metalness: o.m ?? 0, color: o.c ?? 0xffffff });
+  if (map === T.sheet) m.defines = Object.assign(m.defines || {}, { SRF_WAVES: '' });
   if (map) { m.map = map.clone(); m.map.repeat.set(rep, rep); m.map.needsUpdate = true; }
   if (normal) { m.normalMap = normal.clone(); m.normalMap.repeat.set(rep, rep); m.normalMap.needsUpdate = true; m.normalScale = new THREE.Vector2(o.n ?? 0.8, o.n ?? 0.8); }
   return m;

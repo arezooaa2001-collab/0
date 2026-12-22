@@ -135,16 +135,29 @@ vec2 rainRing(vec2 p, float t){
 #endif`;
 const F_MAP = `
 #ifdef USE_MAP
+  #ifdef SRF_WAVES
+  // ribs finer than the pixels melt into a plain sheet instead of shimmering
+  float ribB = smoothstep(0.1, 0.24, length(vec2(dFdx(vMapUv.x), dFdy(vMapUv.x))) * 16.0);
+  vec4 sampledDiffuseColor = mix(texture2D( map, vMapUv ), textureLod( map, vMapUv, 6.5 ), ribB);
+  #else
   vec4 sampledDiffuseColor = texture2D( map, vMapUv );
+  #endif
   #ifdef DECODE_VIDEO_TEXTURE
     sampledDiffuseColor = vec4( mix( pow( sampledDiffuseColor.rgb * 0.9478672986 + vec3( 0.0521327014 ), vec3( 2.4 ) ), sampledDiffuseColor.rgb * 0.0773993808, vec3( lessThanEqual( sampledDiffuseColor.rgb, vec3( 0.04045 ) ) ) ), sampledDiffuseColor.w );
   #endif
-  #ifndef SRF_LQ
+  #if defined(SRF_LQ) && defined(SRF_GROUND)
+  { vec2 px = max(abs(dFdx(vMapUv)), abs(dFdy(vMapUv)));
+    vec3 big = texture2D( map, vec2(vMapUv.x * 0.171 + vMapUv.y * 0.122, vMapUv.y * 0.171 - vMapUv.x * 0.122) + 0.61 ).rgb;
+    sampledDiffuseColor.rgb = mix(sampledDiffuseColor.rgb, big, 0.2 + 0.55 * smoothstep(0.004, 0.022, max(px.x, px.y))); }
+  #elif !defined(SRF_LQ) && !defined(SRF_WAVES)
   if (uSurf.z > 0.0) {
     // a second, larger and turned copy of the texture shows through in patches
     float pk = smoothstep(0.38, 0.62, texture2D(uNoiT, vWP.xz * 0.017).b) * 0.75 * uSurf.z;
     vec2 u2 = vec2(vMapUv.x * 0.31 - vMapUv.y * 0.22, vMapUv.x * 0.22 + vMapUv.y * 0.31) + 0.37;
-    sampledDiffuseColor.rgb = mix(sampledDiffuseColor.rgb, texture2D( map, u2 ).rgb, pk);
+    // from far off the copies would line up like tiles: bigger and bigger ones take over
+    vec2 px = max(abs(dFdx(vMapUv)), abs(dFdy(vMapUv))); float far1 = smoothstep(0.006, 0.03, max(px.x, px.y)) * uSurf.z;
+    sampledDiffuseColor.rgb = mix(sampledDiffuseColor.rgb, texture2D( map, u2 ).rgb, max(pk, far1 * 0.7));
+    if (far1 > 0.0) sampledDiffuseColor.rgb = mix(sampledDiffuseColor.rgb, texture2D( map, vec2(vMapUv.x * 0.071 + vMapUv.y * 0.052, vMapUv.y * 0.071 - vMapUv.x * 0.052) + 0.61 ).rgb, far1 * 0.6);
   }
   #endif
   diffuseColor *= sampledDiffuseColor;
@@ -190,12 +203,14 @@ const F_SURF = `
     float sc = uMt[9]; vec3 aw = wn0 * wn0; aw *= aw; aw /= aw.x + aw.y + aw.z;
     #define RTN(s) (texture2D(uNoiT, vWP.zy * (s)) * aw.x + texture2D(uNoiT, vWP.xz * (s)) * aw.y + texture2D(uNoiT, vWP.xy * (s)) * aw.z)
     vec4 r1 = RTN(0.0085 * sc), r2 = RTN(0.041 * sc);
+    // a turned copy at another size hides where the pattern starts again
+    r2 = clamp((r2 + texture2D(uNoiT, (vec2(vWP.x * 0.83 - vWP.z * 0.56, vWP.x * 0.56 + vWP.z * 0.83) + vWP.y * vec2(0.37, 0.61)) * 0.0267 * sc) - 1.0) * 0.72 + 0.5, 0.0, 1.0);
     #ifndef SRF_LQ
     vec4 r3 = RTN(0.21 * sc);
     float hh = (r1.r * 9.0 + r2.r * 3.2 + r2.g * 1.1 + r3.g * 0.35) / sc;
     vec3 dpx = dFdx(vWP), dpy = dFdy(vWP), rc1 = cross(dpy, wn0), rc2 = cross(wn0, dpx); float dt = dot(dpx, rc1);
     vec3 gd = sign(dt) * (dFdx(hh) * rc1 + dFdy(hh) * rc2);
-    wn = normalize(abs(dt) * wn0 - gd * 0.8 * smoothstep(620.0, 40.0, length(vViewPosition)));
+    wn = normalize(abs(dt) * wn0 - gd * 0.8 * smoothstep(620.0, 40.0, length(vViewPosition) * sc));
     normal = normalize((viewMatrix * vec4(wn, 0.0)).xyz);
     #else
     vec4 r3 = r2;
@@ -210,6 +225,11 @@ const F_SURF = `
     vec3 foot = vec3(uMt[0], uMt[1], uMt[2]) * (0.62 + 0.5 * r2.b + 0.25 * r3.g);
     // woods: dark dots that thicken in the hollows
     float wd = uMt[7] * smoothstep(0.5, 0.62, r3.b * 0.55 + r2.r * 0.5 + cv * 0.25) * low;
+    #ifndef SRF_LQ
+    // what looks like woods from afar is grass, moss and grit under your feet
+    float vd = length(vViewPosition), nk = smoothstep(26.0, 3.0, vd); wd *= smoothstep(5.0, 45.0, vd);
+    if (nk > 0.0) { vec4 r4 = RTN(0.62 * sc), r5 = RTN(2.3 * sc); float gr = r4.g * 0.55 + r5.g * 0.6; foot *= mix(vec3(1.0), mix(vec3(0.5, 0.56, 0.44), vec3(1.3, 1.24, 1.05), smoothstep(0.32, 0.8, gr)), nk); rock *= mix(1.0, 0.62 + 0.7 * gr, nk); }
+    #endif
     foot = mix(foot, foot * vec3(0.32, 0.42, 0.3), wd);
     diffuseColor.rgb = mix(rock, foot, soil);
     float sn = smoothstep(-6.0, 16.0, vWP.y - uMt[8] + (r1.r - 0.5) * 60.0 + (r2.g - 0.5) * 26.0) * smoothstep(0.38, 0.62, wn0.y + (r2.r - 0.5) * 0.35 + cv * 0.25);
@@ -315,7 +335,8 @@ const ROOM = `
     vec3 Tt = (dpx * duy.y - dpy * dux.y) / det, Bt = (dpy * dux.x - dpx * duy.x) / det, V = normalize(vWP - cameraPosition), Ng = normalize(cross(dpx, dpy)); Ng *= -sign(dot(Ng, V));
     vec3 sd = vec3(floor(vWP * 0.02 + 0.5)); vec2 rid = id + floor(Ng.xz * 3.0 + 0.5) * 17.0 + uRoom.z; float r0 = h2(rid), r1 = h2(rid + 31.7), r2 = h2(rid + 71.3);
     vec3 dr = vec3(dot(V, Tt) / max(dot(Tt, Tt), 1e-6) * uRoom.x, dot(V, Bt) / max(dot(Bt, Bt), 1e-6) * uRoom.y, max(-dot(V, Ng), 0.02) / 5.0);
-    vec3 tt = vec3((step(0.0, dr.x) - f.x) / (abs(dr.x) < 1e-4 ? 1e-4 : dr.x), (step(0.0, dr.y) - f.y) / (abs(dr.y) < 1e-4 ? 1e-4 : dr.y), 1.0 / dr.z);
+    if (abs(dr.x) < 1e-4) dr.x = 1e-4; if (abs(dr.y) < 1e-4) dr.y = 1e-4; // a ray exactly level meets no floor
+    vec3 tt = vec3((step(0.0, dr.x) - f.x) / dr.x, (step(0.0, dr.y) - f.y) / dr.y, 1.0 / dr.z);
     float t = min(tt.x, min(tt.y, tt.z)); vec3 p = vec3(f, 0.0) + dr * t;
     vec3 wall = mix(mix(vec3(0.62, 0.55, 0.44), vec3(0.5, 0.56, 0.58), step(0.5, r1)), vec3(0.66, 0.62, 0.58), step(0.8, r1)), col = wall;
     if (t == tt.y) { col = dr.y < 0.0 ? vec3(0.2, 0.15, 0.11) * (0.8 + 0.4 * step(0.5, fract(p.x * 6.0))) : vec3(0.74); }
@@ -336,6 +357,7 @@ const ROOM = `
   } else totalEmissiveRadiance = vec3(0.0);
 }`;
 
+const NFM = '#ifdef SRF_WAVES\n' + C.normal_fragment_maps.replace('mapN.xy *= normalScale;', 'mapN.xy *= normalScale * (1.0 - 0.95 * ribB);') + '\n#else\n#include <normal_fragment_maps>\n#endif';
 export function enhance(sh) {
   if (this.userData.room) { sh.uniforms.uRoom = { value: this.userData.room }; sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>' + ROOM_PARS).replace('#include <emissivemap_fragment>', ROOM); }
   const m = this, s = m.userData.srf;
@@ -347,7 +369,7 @@ export function enhance(sh) {
     .replace('#include <begin_vertex>', '#include <begin_vertex>' + V_SWAY)
     .replace('#include <project_vertex>', V_MAIN + '\n#include <project_vertex>');
   sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>' + F_PARS)
-    .replace('#include <map_fragment>', F_MAP)
+    .replace('#include <map_fragment>', F_MAP).replace('#include <normal_fragment_maps>', NFM)
     .replace('#include <alphatest_fragment>', LEAF_A + '\n#include <alphatest_fragment>')
     .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' + F_SURF)
     .replace('#include <lights_fragment_begin>', LFB)

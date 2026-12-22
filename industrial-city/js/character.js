@@ -164,7 +164,7 @@ export class Humanoid {
   build() {
     const B = {};
     const mk = (name, parent, x, y, z) => { const g = new THREE.Bone(); g.position.set(x, y, z); parent.add(g); B[name] = g; this.bones[BI[name]] = g; return g; };
-    const hips = mk('hips', this.pivot, 0, 0, 0), spine = mk('spine', hips, 0, 0.06, 0), chest = mk('chest', spine, 0, 0.16, 0), neck = mk('neck', chest, 0, 0.33, 0), head = mk('head', neck, 0, 0.065, 0);
+    const hips = mk('hips', this.pivot, 0, 0, 0), spine = mk('spine', hips, 0, 0.06, 0), chest = mk('chest', spine, 0, 0.16, 0), neck = mk('neck', chest, 0, 0.33, 0), head = mk('head', neck, 0, 0.043, 0);
     for (const [S, s] of [['L', 1], ['R', -1]]) {
       const u = mk('uArm' + S, chest, s * 0.188, 0.247, 0), f = mk('fArm' + S, u, 0, -0.257, 0), h = mk('hand' + S, f, 0, -0.25, 0);
       const g = mk('fing' + S, h, 0, -0.084, 0); mk('tip' + S, g, 0, -0.036, 0); mk('thumb' + S, h, -s * 0.004, -0.022, 0.028);

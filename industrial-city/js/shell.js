@@ -107,3 +107,14 @@ export function rimGeo(w, big) {
 }
 // brake disc and the dark back of the wheel
 export function discGeo(w) { return keep('disc' + w.toFixed(2), () => { const L = [new THREE.CylinderGeometry(0.44, 0.44, w * 0.12, 14).rotateZ(PI / 2)]; return join(L); }); }
+// a flat side panel standing in the y-z plane, z0..z1 by y0..y1, with a round wheel arch of radius R cut round the origin
+export function archPanel(z0, z1, y0, y1, R, d) {
+  return keep('arch' + [z0, z1, y0, y1, R, d].map((v) => v.toFixed(2)).join('_'), () => {
+    const S = new THREE.Shape(), b = Math.abs(y0) < R ? Math.asin(y0 / R) : 0, hx = Math.cos(b) * R;
+    S.moveTo(z0, y1); S.lineTo(z0, y0);
+    if (-hx > z0) S.lineTo(-hx, y0);
+    S.absarc(0, 0, R, PI - b, b, true);
+    S.lineTo(z1, y0); S.lineTo(z1, y1); S.closePath();
+    const g = new THREE.ExtrudeGeometry(S, { depth: d, bevelEnabled: false, curveSegments: 14 }); g.translate(0, 0, -d / 2); g.rotateY(-PI / 2); return g;
+  });
+}

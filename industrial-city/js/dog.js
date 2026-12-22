@@ -3,13 +3,14 @@ import { moveBody, groundHeight, isFree } from './physics.js';
 import { flat } from './materials.js';
 import { Audio } from './audio.js';
 import { FX, emit } from './particles.js';
+import { Shape } from './beasts.js';
 
 // ---------------------------------------------------------------------------------------------
 // Papi, a golden dog bought in the tool shop. He trots after you, sits and then lies down when you
 // stand still, wags his tail, barks, fetches a thrown ball, loves being petted, rides next to you
 // in the helicopter, waits outside cars and catches up through tunnels and across zones.
 // ---------------------------------------------------------------------------------------------
-const GOLD = 0xd59a45, CREAM = 0xf1d6a6, DARK = 0x1b1410;
+const GOLD = 0xb98a52, CREAM = 0xe9d8b8, DARK = 0x1b1410;
 const BODY_Y = 0.47;
 
 function part(geo, mat, x, y, z, parent, cast = true) {
@@ -17,51 +18,41 @@ function part(geo, mat, x, y, z, parent, cast = true) {
 }
 
 function buildDog() {
-  const gold = flat(GOLD, 0.85), cream = flat(CREAM, 0.9), dark = flat(DARK, 0.45), pink = flat(0xe86a7a, 0.6);
-  const red = flat(0xd0262a, 0.5), tagM = flat(0xffc21a, 0.3, 0.8), eyeM = flat(0x0c0806, 0.15);
-  const root = new THREE.Group(); root.name = 'dog';
-  const sph = new THREE.SphereGeometry(1, 18, 12), cyl = new THREE.CylinderGeometry(1, 1, 1, 10);
+  // one soft coat: every joint carries a smooth piece that slides into its neighbour
+  const fur = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.88 }), pink = flat(0xe86a7a, 0.6), red = flat(0xd0262a, 0.5), tagM = flat(0xffc21a, 0.3, 0.8);
+  const GOLD2 = 0x94683a, root = new THREE.Group(); root.name = 'dog';
+  const put = (sh, p) => part(sh.geo(), fur, 0, 0, 0, p);
   // the body pivots around the hind hips, so sitting tips it back on them
   const body = new THREE.Group(); body.position.set(0, BODY_Y, -0.24); root.add(body);
-  const S = (m, sx, sy, sz, x, y, z, p = body) => { const o = part(sph, m, x, y, z, p); o.scale.set(sx, sy, sz); return o; };
-  S(gold, 0.17, 0.18, 0.34, 0, 0.05, 0.25);           // torso
-  S(gold, 0.16, 0.17, 0.17, 0, 0.06, 0.05);           // hips
-  S(cream, 0.15, 0.17, 0.16, 0, 0.02, 0.47);          // chest
-  S(cream, 0.13, 0.08, 0.25, 0, -0.07, 0.3);          // belly
+  put(new Shape().loft([[0.08, -0.12, 0.07, 0.085], [0.055, -0.01, 0.13, 0.145], [0.05, 0.14, 0.128, 0.132], [0.025, 0.32, 0.142, 0.17], [0.03, 0.45, 0.138, 0.175], [0.09, 0.57, 0.085, 0.12]], (x, y, z) => (y < 0 ? [GOLD, CREAM, -y * 14] : y > 0.13 ? [GOLD, GOLD2, (y - 0.13) * 9] : z > 0.5 ? CREAM : GOLD), { seg: 18, sub: 5, lump: 0.12 }), body);
   // neck and head
   const neck = new THREE.Group(); neck.position.set(0, 0.14, 0.52); body.add(neck);
-  S(gold, 0.1, 0.15, 0.1, 0, 0.06, 0.04, neck).rotation.x = 0.5;
-  const collar = part(new THREE.TorusGeometry(0.095, 0.022, 6, 16), red, 0, 0.04, 0.05, neck); collar.rotation.x = PI / 2 + 0.5;
-  part(new THREE.CylinderGeometry(0.025, 0.025, 0.01, 10), tagM, 0, -0.06, 0.12, neck).rotation.x = PI / 2;
+  put(new Shape().loft([[-0.03, -0.09, 0.105, 0.14], [0.07, 0.01, 0.088, 0.108], [0.17, 0.075, 0.074, 0.085]], (x, y, z) => (z - y * 0.6 > 0.02 ? CREAM : GOLD), { seg: 14, lump: 0.1 }), neck);
+  const collar = part(new THREE.TorusGeometry(0.09, 0.018, 8, 22), red, 0, 0.055, 0.03, neck); collar.rotation.x = PI / 2 + 0.6; collar.scale.set(1, 1.12, 1);
+  part(new THREE.CylinderGeometry(0.025, 0.025, 0.01, 14), tagM, 0, -0.02, 0.125, neck).rotation.x = PI / 2 - 0.3;
   const head = new THREE.Group(); head.position.set(0, 0.17, 0.09); neck.add(head);
-  S(gold, 0.12, 0.115, 0.13, 0, 0.02, 0, head);
-  S(gold, 0.072, 0.065, 0.11, 0, -0.025, 0.12, head);  // muzzle
-  S(cream, 0.06, 0.04, 0.09, 0, -0.06, 0.13, head);    // chin
-  S(dark, 0.028, 0.022, 0.022, 0, -0.005, 0.225, head); // nose
-  for (const sx of [-1, 1]) {
-    S(eyeM, 0.019, 0.019, 0.012, sx * 0.055, 0.045, 0.1, head);
-    S(gold, 0.03, 0.012, 0.02, sx * 0.055, 0.075, 0.095, head).rotation.z = sx * 0.3;   // brow
-  }
+  const H = new Shape().loft([[0.02, -0.1, 0.062, 0.065], [0.045, -0.03, 0.1, 0.092], [0.035, 0.045, 0.093, 0.082], [0.002, 0.11, 0.058, 0.055], [-0.012, 0.18, 0.05, 0.044], [-0.012, 0.225, 0.034, 0.03]], (x, y, z) => (z > 0.07 && y < 0.01 ? CREAM : Math.abs(x) < 0.018 && z > 0.02 && y > 0.05 ? CREAM : GOLD), { seg: 18, sub: 5 });
+  H.loft([[-0.045, 0.06, 0.04, 0.018], [-0.055, 0.14, 0.036, 0.016], [-0.052, 0.2, 0.024, 0.012]], CREAM, { seg: 10 }); H.both((k) => H.ball(k * 0.05, 0.088, 0.066, 0.02, GOLD2, 1.2, 0.5, 0.8)); put(H, head);
+  const wetS = new Shape().ball(0, 0.012, 0.236, 0.024, DARK, 1.15, 0.85, 0.75); wetS.both((k) => { wetS.ball(k * 0.058, 0.058, 0.083, 0.0185, 0x2a1408, 0.9, 1, 0.75); wetS.ball(k * 0.062, 0.066, 0.098, 0.005, 0xffffff, 1, 1, 0.6, 6); }); part(wetS.geo(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.16 }), 0, 0, 0, head);
   const ears = [];
   for (const sx of [-1, 1]) {
-    const e = new THREE.Group(); e.position.set(sx * 0.095, 0.08, -0.01); head.add(e);
-    const m = S(flat(0xbf8436, 0.9), 0.022, 0.1, 0.06, sx * 0.012, -0.075, 0, e); m.rotation.z = sx * 0.12;
-    e.rotation.z = sx * 0.25; ears.push(e);
+    const e = new THREE.Group(); e.position.set(sx * 0.082, 0.095, -0.015); head.add(e);
+    put(new Shape().tube([new THREE.Vector3(-sx * 0.02, 0.0, 0), new THREE.Vector3(sx * 0.014, -0.03, 0.004), new THREE.Vector3(sx * 0.022, -0.1, 0.014), new THREE.Vector3(sx * 0.014, -0.165, 0.022)], [0.03, 0.044, 0.05, 0.016], [GOLD2, 0x70481f, 0.4], { seg: 10, flat: 0.3 }), e); e.rotation.z = sx * 0.25; ears.push(e);
   }
-  const tongue = S(pink, 0.03, 0.008, 0.05, 0, -0.08, 0.17, head); tongue.visible = false;
-  // tail in two pieces
+  const tongue = part(new THREE.SphereGeometry(1, 12, 8), pink, 0, -0.066, 0.18, head); tongue.scale.set(0.024, 0.007, 0.05); tongue.visible = false;
+  // tail in two pieces, feathered below
   const tail = new THREE.Group(); tail.position.set(0, 0.14, -0.1); body.add(tail);
-  const t1 = part(cyl, gold, 0, 0, -0.1, tail); t1.scale.set(0.035, 0.22, 0.035); t1.rotation.x = PI / 2;
+  put(new Shape().loft([[-0.02, 0.05, 0.045, 0.045], [0, -0.06, 0.036, 0.04], [-0.005, -0.2, 0.036, 0.048]], GOLD, { seg: 10 }), tail);
   const tail2 = new THREE.Group(); tail2.position.set(0, 0, -0.2); tail.add(tail2);
-  const t2 = S(flat(0xe7b870, 0.95), 0.045, 0.045, 0.13, 0, 0, -0.1, tail2);
+  put(new Shape().loft([[-0.004, 0.02, 0.035, 0.046], [-0.018, -0.1, 0.038, 0.066], [-0.01, -0.2, 0.026, 0.05], [0.01, -0.28, 0.008, 0.012]], (x, y) => (y < -0.02 ? CREAM : 0xc79a62), { seg: 10, lump: 0.25 }), tail2);
   // legs: hip, then a lower piece that folds at the knee or wrist
-  const legs = [];
+  const legs = [], v3 = (x, y, z) => new THREE.Vector3(x, y, z);
   for (const [x, z, front] of [[-0.085, 0.42, 1], [0.085, 0.42, 1], [-0.09, 0.02, 0], [0.09, 0.02, 0]]) {
-    const hip = new THREE.Group(); hip.position.set(x, -0.02, z); body.add(hip);
-    const up = part(cyl, front ? gold : gold, 0, -0.11, 0, hip); up.scale.set(front ? 0.042 : 0.058, 0.24, front ? 0.042 : 0.06);
-    const knee = new THREE.Group(); knee.position.set(0, -0.22, front ? 0 : -0.02); hip.add(knee);
-    const lo = part(cyl, front ? cream : gold, 0, -0.1, 0, knee); lo.scale.set(0.034, 0.21, 0.034);
-    const paw = S(cream, 0.045, 0.03, 0.06, 0, -0.215, 0.02, knee);
+    const hip = new THREE.Group(); hip.position.set(x, -0.02, z); body.add(hip); const kz = front ? 0 : -0.02;
+    put(new Shape().tube([v3(0, 0.07, front ? -0.01 : 0.01), v3(0, 0, 0.005), v3(0, -0.12, front ? 0 : 0.015), v3(0, -0.22, kz)], front ? [0.05, 0.056, 0.043, 0.035] : [0.07, 0.082, 0.062, 0.036], GOLD, { seg: 12, sub: 3 }), hip);
+    const knee = new THREE.Group(); knee.position.set(0, -0.22, kz); hip.add(knee);
+    const Lo = new Shape().tube([v3(0, 0.012, 0), v3(0, -0.05, front ? 0 : -0.008), v3(0, -0.14, 0), v3(0, -0.2, 0.002)], [0.036, 0.034, 0.027, 0.032], front ? (x, y) => [GOLD, CREAM, -y * 9] : GOLD, { seg: 10 });
+    Lo.loft([[-0.205, -0.03, 0.034, 0.026], [-0.21, 0.03, 0.043, 0.027], [-0.218, 0.072, 0.036, 0.02]], CREAM, { seg: 12 }); for (const q of [-0.024, 0, 0.024]) Lo.ball(q, -0.224, 0.086 - Math.abs(q) * 0.25, 0.013, 0x3a2a20, 0.6, 0.7, 1, 6); put(Lo, knee);
     legs.push({ hip, knee, front, ph: 0 });
   }
   root.traverse((o) => { if (o.geometry) o.geometry.userData.shared = true; });   // never freed with a zone it rides through
@@ -307,6 +298,6 @@ export class Dog {
     // ears flop with each stride; tongue out panting
     for (let k = 0; k < 2; k++) { const sx = k ? 1 : -1; m.ears[k].rotation.z = sx * (0.22 + Math.sin(ph * 2 + k) * 0.18 * amp); m.ears[k].rotation.x = -gallop * 0.5 * amp; }
     m.tongue.visible = this.pant > 0.35;
-    if (m.tongue.visible) m.tongue.position.y = -0.08 - Math.abs(Math.sin(G.t * 9)) * 0.012;
+    if (m.tongue.visible) m.tongue.position.y = -0.062 - Math.abs(Math.sin(G.t * 9)) * 0.012;
   }
 }

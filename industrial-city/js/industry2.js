@@ -5,7 +5,7 @@ import { ownMat, road, pave, signBoard, tunnel, facadeBuilding } from './zonekit
 import { signTexture } from './textures.js';
 import { hall } from './halls.js';
 import { wasteSystem } from './waste.js';
-import { Kit, truckCabKit } from './kit.js';
+import { Kit, truckCabKit, kitWheel } from './kit.js';
 import { Humanoid, randomLook, carryItemMesh } from './character.js';
 import { staticSteer, aheadOf, someoneAhead, Route } from './cars.js';
 import { addEmitter, emit, FX } from './particles.js';
@@ -810,9 +810,9 @@ function foundry(K) {
   for (let i = 0; i < 14; i++) { const a = rand(0, 6.28), r = rand(1, 5); box(B, pick([C.rust(), C.scrap(), M.darkSteel]), rand(0.4, 1.4), rand(0.05, 0.2), rand(0.3, 1.0), sx + Math.cos(a) * r, rand(0.2, 2.0), sz + Math.sin(a) * r, rand(0, 3)); }
   const flat = { x: -106, z: 40 };
   {
-    const k = new Kit(), cab = truckCabKit(k, 0x2c7a43, 4.5, 7.2); staticSteer(k, cab.steer);
+    const k = new Kit(), cab = truckCabKit(k, 0x2c7a43, 4.5, 7.2, { wz: 5.4 }); staticSteer(k, cab.steer);
     k.box(M.darkSteel, 2.4, 0.3, 11, 0, 1.0, -1); k.box(M.wood, 2.5, 0.12, 8.6, 0, 1.2, -1.8);
-    for (const lz of [-5.6, -4.2, 2.3, 5.4]) for (const lx of [-1.05, 1.05]) { k.cyl(M.rubberBlack, 0.5, 0.35, lx, 0.5, lz, 0, 0, PI / 2, 14); k.cyl(M.chrome, 0.3, 0.36, lx, 0.5, lz, 0, 0, PI / 2, 12); }
+    for (const lz of [-5.6, -4.2, 2.3, 5.4]) for (const lx of [-1.05, 1.05]) kitWheel(k, lx, 0.5, lz, 0.5, 0.35);
     k.toBatch(B, flat.x, 0, flat.z, PI / 2);
     colBox(flat.x - 1.8, flat.z, 4.4, 1.3, 0, 1.4); colBox(flat.x + 5.9, flat.z, 1.3, 1.3, 0, 3.1);
   }
@@ -978,8 +978,8 @@ function reefer(K, x, z) {
   k.box(M.black, 1.2, 0.8, 0.02, 0, 3.0, -0.49, 0, 0, 0, false);
   k.box(M.darkSteel, 2.2, 0.3, 9.6, 0, 1.0, -5.8);
   k.box(M.darkSteel, 2.0, 0.3, 6.2, 0, 0.95, 2.2);
-  for (const lz of [-9.6, -8.4, 0.2, 1.4, 4.6]) for (const lx of [-1.05, 1.05]) { k.cyl(M.rubberBlack, 0.5, 0.35, lx, 0.5, lz, 0, 0, PI / 2, 14); k.cyl(M.chrome, 0.3, 0.36, lx, 0.5, lz, 0, 0, PI / 2, 12); }
-  const cab = truckCabKit(k, pick([0xd2261f, 0x2a5ea8, 0xf2f2ee, 0x2c7a43]), 2.9, 5.6, {});
+  for (const lz of [-9.6, -8.4, 0.2, 1.4, 4.6]) for (const lx of [-1.05, 1.05]) kitWheel(k, lx, 0.5, lz, 0.5, 0.35);
+  const cab = truckCabKit(k, pick([0xd2261f, 0x2a5ea8, 0xf2f2ee, 0x2c7a43]), 2.9, 5.6, { wz: 4.6 });
   staticSteer(k, cab.steer);
   k.toBatch(K.B, x, 0, z, 0);
   colBox(x, z - 5.8, 1.3, 4.8, 0, 4.0); colBox(x, z + 4.25, 1.3, 1.45, 0, 3.0);
@@ -1082,10 +1082,10 @@ class Mixer {
     this.K = K; this.route = route; this.stops = stops; this.d = d0; this.speed = 0; this.vmax = 7.5; this.stop = null; this.wait = 0;
     const g = this.g = new THREE.Group(); K.add(g);
     const k = new Kit();
-    const cab = truckCabKit(k, color, 2.6, 5.2, {});
+    const cab = truckCabKit(k, color, 2.6, 5.2, { wz: 4.0 });
     k.box(M.darkSteel, 2.2, 0.35, 9.6, 0, 0.95, 0.2);
     k.box(M.darkSteel, 2.3, 0.3, 0.4, 0, 1.0, 2.3);
-    for (const lz of [-3.6, -2.2, 4.0]) for (const lx of [-1.05, 1.05]) { k.cyl(M.rubberBlack, 0.5, 0.35, lx, 0.5, lz, 0, 0, PI / 2, 14); k.cyl(M.chrome, 0.3, 0.36, lx, 0.5, lz, 0, 0, PI / 2, 12); }
+    for (const lz of [-3.6, -2.2, 4.0]) for (const lx of [-1.05, 1.05]) kitWheel(k, lx, 0.5, lz, 0.5, 0.35);
     for (const s of [-1, 1]) k.box(M.darkSteel, 0.1, 0.25, 6.4, s * 1.12, 1.25, -1.2);
     k.box(M.darkSteel, 1.2, 1.8, 0.8, 0, 2.0, 1.7);                     // drum drive
     k.box(M.darkSteel, 0.8, 1.6, 0.6, 0, 2.0, -4.6);                    // drum support
@@ -1323,8 +1323,8 @@ function semi(K, x, z, color) {
   k.box(paint(color, 0.5, 0.3), 2.5, 2.7, 7.8, 0, 2.55, -4.7);
   k.box(M.darkSteel, 2.2, 0.3, 7.8, 0, 1.0, -4.7);
   k.box(M.darkSteel, 2.0, 0.3, 6.2, 0, 0.95, 2.2);
-  for (const lz of [-6.6, -7.8, 0.2, 1.4, 4.6]) for (const lx of [-1.05, 1.05]) { k.cyl(M.rubberBlack, 0.5, 0.35, lx, 0.5, lz, 0, 0, PI / 2, 14); k.cyl(M.chrome, 0.3, 0.36, lx, 0.5, lz, 0, 0, PI / 2, 12); }
-  const cab = truckCabKit(k, pick([0x2a5ea8, 0xd2261f, 0xf2f2ee]), 2.9, 5.6, {});
+  for (const lz of [-6.6, -7.8, 0.2, 1.4, 4.6]) for (const lx of [-1.05, 1.05]) kitWheel(k, lx, 0.5, lz, 0.5, 0.35);
+  const cab = truckCabKit(k, pick([0x2a5ea8, 0xd2261f, 0xf2f2ee]), 2.9, 5.6, { wz: 4.6 });
   staticSteer(k, cab.steer);
   k.toBatch(K.B, x, 0, z, PI);
   colBox(x, z + 4.7, 1.3, 3.9, 0, 3.9); colBox(x, z - 4.25, 1.3, 1.45, 0, 3.0);

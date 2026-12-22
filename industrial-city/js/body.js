@@ -81,7 +81,7 @@ class Skin {
 const between = (P, ys) => ys.map((y) => [y, ...prof(P, y)]);
 const steps = (a, b, n) => Array.from({ length: n + 1 }, (_, i) => a + ((b - a) * i) / n);
 
-export const HEADY = 1.615, EYE = [0.0315, 0.127, 0.0665];
+export const HEADY = 1.593, EYE = [0.0315, 0.127, 0.0665];
 // lie of the face over the plain head: how far each spot comes forward
 function face(x, y, fem) {
   const ax = Math.abs(x);
@@ -385,5 +385,5 @@ export function bodyMats(k, big) {
 }
 export function dropMats(e) {
   if (!e) return; e.n--;
-  if (looks.size > 60) for (const [k2, q] of looks) if (q.n <= 0 && looks.size > 40) { q.a.dispose(); q.s.dispose(); q.map.dispose(); looks.delete(k2); }
+  if (looks.size > 40) for (const [k2, q] of looks) if (q.n <= 0 && looks.size > 28) { q.a.dispose(); q.s.dispose(); q.map.dispose(); looks.delete(k2); }
 }

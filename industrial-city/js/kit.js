@@ -1,6 +1,6 @@
 import { THREE, G, PI } from './core.js';
 import { M, paint, carPaint } from './materials.js';
-import { rbox, carShell, carUnder, carRoof, carScreen, tyreGeo, rimGeo, discGeo } from './shell.js';
+import { rbox, archPanel, carShell, carUnder, carRoof, carScreen, tyreGeo, rimGeo, discGeo } from './shell.js';
 import { Batch, GEO } from './build.js';
 
 // ---------------------------------------------------------------------------------------------
@@ -195,12 +195,18 @@ export function wheelMesh(r, w) {
 // Cab-over truck cab: hollow, glazed, with seats, dashboard, big steering wheel, gear lever and
 // pedals. Spans z from zB (back wall) to zF (front face). Returns driver seat and wheel placement.
 // ---------------------------------------------------------------------------------------------
+const archLip = (R) => { const k = 'lip' + R.toFixed(2); if (!shapeCache.has(k)) { const g = new THREE.TorusGeometry(R, 0.028, 6, 20, PI).rotateY(PI / 2); g.userData.shared = true; shapeCache.set(k, g); } return shapeCache.get(k); };
 export function truckCabKit(K, color, zB, zF, o = {}) {
   const body = carPaint(color), trim = M.black, inner = paint(0x2d3136, 0.85, 0.05), glass = M.carGlass;
   const hw = o.hw || 1.25, fl = 1.07, top = 2.86, low = 0.5, win = 1.55, L = zF - zB, zc = (zF + zB) / 2;
   // lower shell
   K.rbox(body, 2 * hw, win - low, 0.1, 0, (win + low) / 2, zF - 0.05);
-  for (const sx of [1, -1]) K.rbox(body, 0.08, win - low, L, sx * (hw - 0.04), (win + low) / 2, zc);
+  // the sides are cut out round the front wheels: a black lip, and darkness behind the wheel
+  const wz = o.wz === undefined ? zF - 1.05 : o.wz, wr = o.wr || 0.5, RA = wr + 0.07;
+  for (const sx of [1, -1]) {
+    K.geo(archPanel(zB - wz, zF - wz, low - wr, win - wr, RA, 0.08), body, sx * (hw - 0.04), wr, wz);
+    K.geo(archLip(RA), trim, sx * (hw - 0.005), wr, wz); K.put(GEO.cyl(18), trim, sx * (hw - 0.42), wr, wz, 0, 0, PI / 2, RA + 0.02, 0.02, RA + 0.02);
+  }
   K.rbox(body, 2 * hw, top - low, 0.1, 0, (top + low) / 2, zB + 0.05);
   K.box(M.plate, 2 * hw - 0.14, 0.08, L - 0.15, 0, fl - 0.04, zc);
   K.box(M.darkSteel, 1.0, 0.55, L, 0, 0.75, zc);
@@ -220,7 +226,7 @@ export function truckCabKit(K, color, zB, zF, o = {}) {
   for (const sx of [1, -1]) {
     K.rbox(M.lamp, 0.34, 0.2, 0.04, sx * 0.9, 0.95, zF + 0.01, 0, 0, 0, false);
     K.box(M.amberLight, 0.12, 0.08, 0.04, sx * 1.12, 0.82, zF + 0.01, 0, 0, 0, false);
-    K.box(M.plate, 0.32, 0.05, 0.42, sx * (hw - 0.1), 0.42, zF - 1.0);
+    K.box(M.plate, 0.32, 0.05, 0.42, sx * (hw - 0.1), 0.42, Math.max(zB + 0.22, wz - RA - 0.24));
     K.rod(M.chrome, sx * (hw + 0.02), 1.5, zF - 0.62, sx * (hw + 0.02), 2.4, zF - 0.62, 0.02, 6); // grab handle
     K.beam(trim, sx * hw, 2.4, zF - 0.3, sx * (hw + 0.32), 2.35, zF - 0.1, 0.04, 0.04);
     K.rbox(trim, 0.1, 0.42, 0.22, sx * (hw + 0.36), 2.1, zF - 0.1);

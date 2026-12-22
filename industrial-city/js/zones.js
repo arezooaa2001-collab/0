@@ -6,7 +6,7 @@ import { box, boxR, cyl, cone, sphere, pipe, pipeLine, railing, stairs, platform
 import { tree } from './nature.js';
 import { ZoneCtx, ownMat, road, pave, signBoard, baseZone, labelledTank, treeRow, flagPole, outerTrees, facadeBuilding, HALF } from './zonekit.js';
 import { parkedCar, trafficCar, Route, staticSteer } from './cars.js';
-import { Kit, truckCabKit } from './kit.js';
+import { Kit, truckCabKit, kitWheel } from './kit.js';
 import { Humanoid, randomLook } from './character.js';
 import { addEmitter, emit } from './particles.js';
 import { factory, BELT } from './factory.js';
@@ -191,8 +191,8 @@ function seatedDriver(K, x, y, z, ry, look) {
 }
 // glazed truck cab (seats, dashboard, steering wheel, gear lever, pedals) baked into the zone;
 // kz0..kz1 run along the cab's own forward axis, (x, z, ry) place the cab's origin in the world
-function parkedCab(K, x, z, ry, color, kz0, kz1, driver = true) {
-  const k = new Kit(), cab = truckCabKit(k, color, kz0, kz1);
+function parkedCab(K, x, z, ry, color, kz0, kz1, driver = true, wz) {
+  const k = new Kit(), cab = truckCabKit(k, color, kz0, kz1, { wz });
   staticSteer(k, cab.steer);
   k.toBatch(K.B, x, 0, z, ry);
   if (driver) {
@@ -209,9 +209,9 @@ function truck(K, x, z, ry, color) {
   box(B, M.darkSteel, 2.2, 0.3, 11, ...[P(0, -1)[0]], 0.8, P(0, -1)[1], ry);
   p = P(0, 4.55); box(B, M.darkSteel, 2.52, 2.72, 0.05, p[0], 1.19, p[1], ry);
   // cab at the -Z end, facing away from the open back
-  parkedCab(K, x, z, ry + PI, 0x2a5ea8, 4.85, 7.4);
+  parkedCab(K, x, z, ry + PI, 0x2a5ea8, 4.85, 7.4, true, 6.2);
   p = P(0, -6.12); colBox(p[0], p[1], 1.25, 1.27, 0, 3.15, ry);
-  for (const lz of [-6.2, -2.6, 2.4, 3.8]) for (const lx of [-1.05, 1.05]) { const q = P(lx, lz); B.add(GEO.cyl(14), M.rubberBlack, q[0], 0.5, q[1], 0, ry, PI / 2, 0.5, 0.35, 0.5); B.add(GEO.cyl(12), M.chrome, q[0], 0.5, q[1], 0, ry, PI / 2, 0.3, 0.36, 0.3); }
+  const wk = new Kit(); for (const lz of [-6.2, -2.6, 2.4, 3.8]) for (const lx of [-1.05, 1.05]) kitWheel(wk, lx, 0.5, lz, 0.5, 0.35); wk.toBatch(B, x, 0, z, ry);
   // open back: pallets inside, as the drop zone
   p = P(0, 4.6);
   K.truckBack = p;
@@ -671,11 +671,11 @@ function fuel(K) {
 // tanker truck lying along +X (cab at +X)
 function tanker(K, x, z, color, driver = true) {
   const B = K.B;
-  parkedCab(K, x, z, PI / 2, 0xe8e8e8, 3.75, 6.25, driver);
+  parkedCab(K, x, z, PI / 2, 0xe8e8e8, 3.75, 6.25, driver, 4.95);
   box(B, M.darkSteel, 11, 0.3, 1.8, x, 0.7, z);
   B.add(GEO.cyl(24), paint(0xdfe3e6, 0.25, 0.7), x - 1, 2.2, z, 0, 0, PI / 2, 1.25, 8, 1.25);
   B.add(GEO.cyl(24), paint(color, 0.4, 0.3), x - 1, 2.2, z, 0, 0, PI / 2, 1.27, 1.2, 1.27);
-  for (const lx of [4.6, -2.5, -4.0]) for (const lz of [-1.05, 1.05]) { B.add(GEO.cyl(14), M.rubberBlack, x + lx, 0.5, z + lz, PI / 2, 0, 0, 0.5, 0.35, 0.5); B.add(GEO.cyl(12), M.chrome, x + lx, 0.5, z + lz, PI / 2, 0, 0, 0.3, 0.36, 0.3); }
+  const wk = new Kit(); for (const lz of [4.95, -2.5, -4.0]) for (const lx of [-1.05, 1.05]) kitWheel(wk, lx, 0.5, lz, 0.5, 0.35); wk.toBatch(B, x, 0, z, PI / 2);
   colBox(x + 0.5, z, 5.8, 1.3, 0, 3.4);
 }
 

@@ -3,7 +3,7 @@ import { M, paint, flat, nightEmissive } from './materials.js';
 import { T, signTexture, facadeTextures, tankLabel } from './textures.js';
 import { Batch, box, cyl, pipe, fence, lamp, addGlow, colBox, colCyl, sphere, GEO, cone } from './build.js';
 import { isFree } from './physics.js';
-import { addCone, addDome, addBore, WORLD } from './terrain.js';
+import { addCone, addDome, addBore, terrainAt, WORLD } from './terrain.js';
 import { enhance } from './surface.js';
 import { mountains } from './nature.js';
 
@@ -61,13 +61,15 @@ export class ZoneCtx {
   dispose() {
     for (const f of this.disposers || []) f();
     this.disposers = null;
+    for (const d of this.disposables || []) d && d.dispose && d.dispose();
+    this.disposables = [];
     this.group.traverse((o) => {
       if (o.isSkinnedMesh && o.skeleton) o.skeleton.dispose();
       if (o.isInstancedMesh) o.dispose();
       if (o.isMesh || o.isSprite) {
         if (o.geometry && !o.geometry.userData.shared) o.geometry.dispose();
         const mats = Array.isArray(o.material) ? o.material : [o.material];
-        for (const m of mats) if (m && m.userData.own) { if (m.map && m.userData.ownMap) m.map.dispose(); m.dispose(); }
+        for (const m of mats) if (m && m.userData.own) { nightEmissive.delete(m); if (m.userData.free) { m.userData.free(); m.userData.free = null; } else if (m.userData.ownMap) { if (m.map) m.map.dispose(); if (m.emissiveMap && m.emissiveMap !== m.map) m.emissiveMap.dispose(); } m.dispose(); }
       }
     });
     if (this.group.parent) this.group.parent.remove(this.group);
@@ -254,6 +256,8 @@ export function backdrop(K, kind, ridge) {
     while (placed < 26 && tries++ < 400) {
       const x = rand(-240, 240), z = rand(zz[0], zz[1]), w = rand(14, 30), d = rand(14, 30), h = rand(ridge ? 45 : 20, ridge ? 110 : 85);
       if (Math.abs(x) - w / 2 < 16) continue;
+      // not inside a mountain: only a corner of the roof would stick out of the slope
+      if (tries < 340 && Math.max(terrainAt(x, z), terrainAt(x - w / 2, z - d / 2), terrainAt(x + w / 2, z - d / 2)) > (tries < 200 ? 9 : 18)) continue;
       if (taken.some((t) => Math.abs(t[0] - x) < (t[2] + w) / 2 + 3 && Math.abs(t[1] - z) < (t[3] + d) / 2 + 3)) continue;
       taken.push([x, z, w, d]);
       // a few kinds of wall shared by all towers; some step back on their way up, with plant and masts on top
@@ -384,12 +388,18 @@ export function boxUV(w, h, d, tu, tv) {
   for (let f = 0; f < 6; f++) for (let k = 0; k < 4; k++) { const i = f * 4 + k; uv.setXY(i, uv.getX(i) * sizes[f][0] / tu, uv.getY(i) * sizes[f][1] / tv); }
   return g;
 }
+// painted fronts are shared by the buildings of a zone and freed with the last one that shows them
+const fronts = new Map();
+const take = (key, make) => { let e = fronts.get(key); if (!e) fronts.set(key, e = { t: make(), n: 0 }); e.n++; return e.t; };
+const give = (key) => { const e = fronts.get(key); if (e && --e.n <= 0) { for (const k in e.t) e.t[k] && e.t[k].dispose && e.t[k].dispose(); fronts.delete(key); } };
 export function facadeMat(seed, wall, cols = 2, rows = 2, glass = '#2e4457', style = 0) {
-  const f = facadeTextures(seed, wall, glass, cols, rows, style);
+  const s3 = seed % 3 + 1, kr = [G.quality, s3, cols, rows, style].join('|'), kc = kr + '|' + wall + '|' + glass, low = G.quality === 'low'; let made = null;
+  const rel = low ? null : take(kr, () => { made = facadeTextures(s3, wall, glass, cols, rows, style); return { normal: made.normal, rough: made.rough }; });
+  const f = Object.assign({}, rel, take(kc, () => { const q = made || facadeTextures(s3, wall, glass, cols, rows, style, !low); return { map: q.map, emissive: q.emissive }; }));
   const m = ownMat(f.rough ? new THREE.MeshStandardMaterial({ map: f.map, normalMap: f.normal, normalScale: new THREE.Vector2(0.8, 0.8), roughnessMap: f.rough, metalnessMap: f.rough, roughness: 1, metalness: 1, emissive: 0xffffff, emissiveIntensity: 0 })
     : new THREE.MeshStandardMaterial({ map: f.map, emissiveMap: f.emissive, emissive: 0xffffff, emissiveIntensity: 0, roughness: 0.82 }), true);
   if (f.rough) { m.userData.room = new THREE.Vector4(cols, rows, seed % 97, 0); m.defines.SRF_ROOM = ''; }
-  m.userData.night = 1.1; nightEmissive.add(m);
+  m.userData.night = 1.1; nightEmissive.add(m); m.userData.free = () => { give(kc); if (!low) give(kr); };
   return m;
 }
 // building with real windows; bay = metres per window column, floor = metres per storey
