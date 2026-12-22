@@ -105,6 +105,21 @@ export function rimGeo(w, big) {
     return toCreasedNormals(join(L), 0.6);
   });
 }
+// the wheels of a truck that stays where it is: fewer facets, and a rim only on the side that shows (s = 1 or -1)
+export function truckTyreGeo(w, low) {
+  return keep('ttyre' + w.toFixed(2) + (low ? 'l' : ''), () => {
+    const h = w / 2, P = (low ? [[0.6, -h * 0.9], [0.96, -h], [1, -h * 0.5], [1, h * 0.5], [0.96, h], [0.6, h * 0.9]] : [[0.6, -h * 0.86], [0.78, -h * 1.04], [0.95, -h * 0.94], [1, -h * 0.6], [1, h * 0.6], [0.95, h * 0.94], [0.78, h * 1.04], [0.6, h * 0.86]]).map(([r, y]) => new THREE.Vector2(r, y));
+    return toCreasedNormals(new THREE.LatheGeometry(P, low ? 14 : 18).rotateZ(-PI / 2), 0.7);
+  });
+}
+export function truckRimGeo(w, s, low) {
+  return keep('trim' + w.toFixed(2) + s + (low ? 'l' : ''), () => {
+    const h = w / 2, L = [], P = [[0.62, 0.86], [0.55, 0.9], [0.52, 0.34], [0.4, 0.62], [0.26, 0.66], [0.23, 0.98], [0, 1.02]].map(([r, y]) => new THREE.Vector2(r, y * h * s)); if (s > 0) P.reverse();
+    L.push(new THREE.LatheGeometry(P, low ? 12 : 16).rotateZ(-PI / 2));
+    if (!low) for (let i = 0; i < 8; i++) { const a = (i / 8) * 2 * PI, c = new THREE.CylinderGeometry(0.03, 0.03, h * 0.16, 5).rotateZ(PI / 2); c.translate(h * 0.7 * s, Math.cos(a) * 0.33, Math.sin(a) * 0.33); L.push(c); }
+    return toCreasedNormals(join(L), 0.6);
+  });
+}
 // brake disc and the dark back of the wheel
 export function discGeo(w) { return keep('disc' + w.toFixed(2), () => { const L = [new THREE.CylinderGeometry(0.44, 0.44, w * 0.12, 14).rotateZ(PI / 2)]; return join(L); }); }
 // a flat side panel standing in the y-z plane, z0..z1 by y0..y1, with a round wheel arch of radius R cut round the origin

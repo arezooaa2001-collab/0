@@ -1,6 +1,6 @@
 import { THREE, G, PI } from './core.js';
 import { M, paint, carPaint } from './materials.js';
-import { rbox, archPanel, carShell, carUnder, carRoof, carScreen, tyreGeo, rimGeo, discGeo } from './shell.js';
+import { rbox, archPanel, carShell, carUnder, carRoof, carScreen, tyreGeo, rimGeo, discGeo, truckTyreGeo, truckRimGeo } from './shell.js';
 import { Batch, GEO } from './build.js';
 
 // ---------------------------------------------------------------------------------------------
@@ -182,7 +182,12 @@ export function carKit(color, o = {}) {
 
 // wheels as kit parts (static vehicles)
 export function kitWheel(K, x, y, z, r, w) {
-  K.geo(tyreGeo(w / r), M.rubberBlack, x, y, z, 0.3, 0, 0, r); K.geo(rimGeo(w / r, r > 0.42), M.chrome, x, y, z, 0.3, 0, 0, r); K.geo(discGeo(w / r), M.darkSteel, x, y, z, 0, 0, 0, r, false);
+  if (r > 0.42) { // a truck: seen from its own side only
+    const low = G.quality === 'low', q = w / r;
+    K.geo(truckTyreGeo(q, low), M.rubberBlack, x, y, z, 0.3, 0, 0, r); K.geo(truckRimGeo(q, x < 0 ? -1 : 1, low), M.chrome, x, y, z, 0.3, 0, 0, r, false);
+    return;
+  }
+  K.geo(tyreGeo(w / r), M.rubberBlack, x, y, z, 0.3, 0, 0, r); K.geo(rimGeo(w / r, r > 0.42), M.chrome, x, y, z, 0.3, 0, 0, r, false); K.geo(discGeo(w / r), M.darkSteel, x, y, z, 0, 0, 0, r, false);
 }
 // a spinning wheel (dynamic vehicles): returns the group, spin it on rotation.x
 export function wheelMesh(r, w) {
