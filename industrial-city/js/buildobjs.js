@@ -4,6 +4,7 @@ import { Kit, carKit, kitWheel } from './kit.js';
 import { GEO, worldUV } from './build.js';
 import { bmat, buildTex } from './buildparts.js';
 import { Audio } from './audio.js';
+import { plantParts } from './nature.js';
 import { emit, FX } from './particles.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
@@ -216,7 +217,7 @@ export function mergeKit(k) {
     if (!p.mat || !p.geo) { console.warn('build: a part without material in', curDef); continue; }
     let g = p.geo.index ? p.geo.toNonIndexed() : p.geo.clone();
     g.applyMatrix4(p.m);
-    for (const a of Object.keys(g.attributes)) if (a !== 'position' && a !== 'normal' && a !== 'uv') g.deleteAttribute(a);
+    for (const a of Object.keys(g.attributes)) if (a !== 'position' && a !== 'normal' && a !== 'uv' && !(a === 'color' && p.mat.vertexColors)) g.deleteAttribute(a);
     if (!g.attributes.uv) g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2));
     if (p.mat.userData.tile) worldUV(g, p.mat.userData.tile);
     (by.get(p.mat) || by.set(p.mat, []).get(p.mat)).push(g);
@@ -629,17 +630,10 @@ O('scaffold', 'داربست', 'industry', 80, [2.0, 2.0, 1.0], (k, X) => {
 O('pipes', 'دسته لوله', 'industry', 40, [3.0, 0.75, 1.0], (k, X) => { for (const x of [-1, 1]) bx(k, X.wood, 0.12, 0.1, 1.0, x, 0, 0); let i = 0; for (let r = 0; r < 3; r++) for (let c = 0; c < 4 - r; c++) { cyx(k, i++ % 2 ? X.steel : X.sheet, 0.11, 3.0, 0, 0.21 + r * 0.19, -0.33 + c * 0.22 + r * 0.11, 14); } }, { col: [[0, 0, 1.5, 0.48, 0, 0.7]] });
 
 // ================================================================== OUTDOOR
-O('tree', 'درخت چنار', 'outdoor', 40, [3.0, 6.0, 3.0], (k, X) => {
-  k.geo(trunkGeo(), X.bark, 0, 0, 0); const r = seeded(31), ico = new THREE.IcosahedronGeometry(1, 1);
-  for (let i = 0; i < 8; i++) { const a = i * 0.8, rr = i ? 0.6 + r() * 0.6 : 0; k.geo(ico, i % 3 ? X.leaf : X.leaf2, Math.cos(a) * rr, 3.6 + r() * 1.6, Math.sin(a) * rr, r(), r(), 0, 0.9 + r() * 0.5); }
-}, { cyl: [[0, 0, 0.25, 0, 3]] });
-O('pine', 'درخت کاج', 'outdoor', 40, [2.4, 6.5, 2.4], (k, X) => { cy(k, X.bark, 0.14, 1.4, 0, 0, 0, 8); for (let i = 0; i < 5; i++) k.geo(new THREE.ConeGeometry(1.2 - i * 0.2, 1.6, 10), C(0x2f5f3a, 0.9), 0, 1.6 + i * 0.95, 0, 0, i * 0.4, 0); }, { cyl: [[0, 0, 0.2, 0, 3]] });
-O('palm', 'درخت نخل', 'outdoor', 50, [3.0, 6.0, 3.0], (k, X) => {
-  for (let i = 0; i < 12; i++) { const y = i * 0.42; k.cyl(X.bark, 0.17 - i * 0.004, 0.44, Math.sin(y * 0.25) * 0.25, y + 0.22, 0, 0, 0, Math.cos(y * 0.25) * 0.06, 9); k.geo(new THREE.TorusGeometry(0.16 - i * 0.004, 0.02, 4, 10), X.bark, Math.sin(y * 0.25) * 0.25, y + 0.4, 0, PI / 2, 0, 0); }
-  const tx = Math.sin(5 * 0.25) * 0.25; for (let i = 0; i < 9; i++) { const a = (i / 9) * PI * 2; k.geo(frondGeo(), X.leaf2, tx, 5.1, 0, 0, a, 0); }
-  for (let i = 0; i < 5; i++) k.sph(C(0x8a5a2a, 0.7), 0.08, tx + Math.cos(i * 1.3) * 0.15, 4.95, Math.sin(i * 1.3) * 0.15);
-}, { cyl: [[0, 0, 0.22, 0, 3]] });
-O('bush', 'بوته گل', 'outdoor', 15, [1.0, 0.8, 1.0], (k, X) => { const r = seeded(13), ico = new THREE.IcosahedronGeometry(1, 1); for (let i = 0; i < 6; i++) k.geo(ico, i % 2 ? X.leaf : X.leaf2, (r() - 0.5) * 0.5, 0.3 + r() * 0.2, (r() - 0.5) * 0.5, r(), r(), 0, 0.3 + r() * 0.12); for (let i = 0; i < 14; i++) { const a = r() * 6.3, b = r() * 1.2; k.sph(C([0xe83a5a, 0xffd43a, 0xf29cc0, 0xffffff][i % 4], 0.6), 0.05, Math.cos(a) * Math.sin(b) * 0.48, 0.35 + Math.cos(b) * 0.4, Math.sin(a) * Math.sin(b) * 0.48); } }, { col: [[0, 0, 0.4, 0.4, 0, 0.7]] });
+O('tree', 'درخت چنار', 'outdoor', 40, [3.0, 6.0, 3.0], (k) => { for (const [g, m] of plantParts('broad', 1)) k.geo(g, m, 0, 0, 0); }, { cyl: [[0, 0, 0.25, 0, 3]] });
+O('pine', 'درخت کاج', 'outdoor', 40, [2.4, 6.5, 2.4], (k) => { for (const [g, m] of plantParts('pine', 0)) k.geo(g, m, 0, 0, 0); }, { cyl: [[0, 0, 0.2, 0, 3]] });
+O('palm', 'درخت نخل', 'outdoor', 50, [3.0, 6.0, 3.0], (k) => { for (const [g, m] of plantParts('palm', 0)) k.geo(g, m, 0, 0, 0); }, { cyl: [[0, 0, 0.22, 0, 3]] });
+O('bush', 'بوته گل', 'outdoor', 15, [1.0, 0.8, 1.0], (k, X) => { const r = seeded(13), parts = plantParts('bush', 0); for (const [g, m] of parts) k.geo(g, m, 0, -0.08, 0, 0, 0, 0, 0.62); for (let i = 0; i < 14; i++) { const a = r() * 6.3, b = r() * 1.2; k.sph(C([0xe83a5a, 0xffd43a, 0xf29cc0, 0xffffff][i % 4], 0.6), 0.05, Math.cos(a) * Math.sin(b) * 0.48, 0.35 + Math.cos(b) * 0.4, Math.sin(a) * Math.sin(b) * 0.48); } }, { col: [[0, 0, 0.4, 0.4, 0, 0.7]] });
 O('bench', 'نیمکت پارک', 'outdoor', 40, [1.8, 0.85, 0.65], (k, X) => {
   const ir = C(0x2a2c30, 0.5, 0.6); for (const x of [-0.75, 0.75]) { bx(k, ir, 0.06, 0.42, 0.5, x, 0, 0.02); k.box(ir, 0.06, 0.45, 0.06, x, 0.62, -0.25, -0.2, 0, 0); bx(k, ir, 0.06, 0.05, 0.45, x, 0.6, 0.02); }
   for (let i = 0; i < 4; i++) bx(k, X.wood, 1.8, 0.04, 0.1, 0, 0.42, -0.17 + i * 0.12); for (let i = 0; i < 3; i++) k.box(X.wood, 1.8, 0.1, 0.03, 0, 0.58 + i * 0.12, -0.25 - i * 0.025, -0.2, 0, 0);

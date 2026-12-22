@@ -1,7 +1,8 @@
-import { THREE, PI, seeded } from './core.js';
+import { THREE, G, PI, seeded } from './core.js';
 import { M, flat, paint, nightEmissive } from './materials.js';
 import { T, tex } from './textures.js';
 import { worldUV } from './build.js';
+import { enhance } from './surface.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 // =============================================================================================
@@ -307,6 +308,7 @@ export function matInfo(id) {
 // turned any way, tile without a seam: each face takes the two axes across it
 function worldMapped(m) {
   m.onBeforeCompile = (sh) => {
+    enhance.call(m, sh);
     sh.vertexShader = sh.vertexShader.replace('#include <uv_vertex>', `#include <uv_vertex>
       {
         vec4 bwp = vec4(position, 1.0);
@@ -324,7 +326,7 @@ function worldMapped(m) {
         #endif
       }`);
   };
-  m.customProgramCacheKey = () => 'bworld';
+  m.customProgramCacheKey = () => 'bworld' + G.quality;
   m.userData.worldMapped = true;
 }
 // fixed materials some pieces have besides the main one

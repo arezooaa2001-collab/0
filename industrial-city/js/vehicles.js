@@ -1,7 +1,8 @@
 import { THREE, G, PI, rand, clamp, damp, dampAngle, angDiff, easeInOut, smooth, lerp } from './core.js';
 import { M, paint, flat } from './materials.js';
 import { T, ledTexture, plateTexture, signTexture } from './textures.js';
-import { Batch, box, boxR, cyl, pipe, GEO, colBox, addGlow, tree } from './build.js';
+import { Batch, box, boxR, cyl, pipe, GEO, colBox, addGlow } from './build.js';
+import { tree, mountains } from './nature.js';
 import { Humanoid, randomLook } from './character.js';
 import { Audio } from './audio.js';
 import { emit } from './particles.js';
@@ -374,7 +375,8 @@ export class Highway {
     this.group = new THREE.Group(); this.group.visible = false; scene.add(this.group);
     const B = new Batch();
     B.add(GEO.plane || (GEO.plane = new THREE.PlaneGeometry(1, 1)), M.grass, 0, -0.03, 0, -PI / 2, 0, 0, 900, 900, 1, { cast: false });
-    for (let i = 0; i < 30; i++) { const a = (i / 30) * PI * 2, r = rand(320, 450), h = rand(60, 150), w = rand(80, 140); const g = new THREE.ConeGeometry(1, 1, 6); B.add(g, i % 2 ? M.mountain : M.rock, Math.cos(a) * r, h / 2 - 2, Math.sin(a) * r, 0, rand(0, 3), 0, w, h, w, { cast: false }); g.dispose(); }
+    mountains({ group: this.group }, Array.from({ length: 30 }, (_, i) => { const a = (i / 30) * PI * 2, r = rand(320, 450); return [Math.cos(a) * r, Math.sin(a) * r, rand(80, 140), rand(70, 170), rand(0.7, 1), rand(0, 3)]; }),
+      (x) => { const t = Math.max(0, Math.min(1, (Math.abs(x) - 60) / 90)); return t * t * (3 - 2 * t); }, M.mountain, 600, false);
     B.build(this.group);
     this.scroll = new THREE.Group(); this.group.add(this.scroll);
     const S = new Batch(), SEG = 100;
@@ -413,7 +415,7 @@ export class Highway {
     this.grassTex = M.grass;
   }
   show(on, destName) {
-    this.group.visible = on;
+    this.group.visible = on; if (G.env) G.env.map.mute(on);
     if (on && destName) { this.sign.material.map.dispose(); this.sign.material.map = signTexture([destName, '۲ کیلومتر'], { bg: '#0b6a3a', w: 512, h: 160 }); this.sign.material.needsUpdate = true; this.signG.position.z = 240; this.signG.visible = true; }
   }
   update(dt, speed) {

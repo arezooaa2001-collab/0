@@ -134,7 +134,6 @@ export class Weather {
     scene.add(this.lines);
     this.drops = new Float32Array(N * 3);
     for (let i = 0; i < N; i++) { this.drops[i * 3] = rand(-22, 22); this.drops[i * 3 + 1] = rand(0, 24); this.drops[i * 3 + 2] = rand(-22, 22); }
-    this.wetMats = null;
   }
   // set the weather now (also used by tests): 0 clear, 1 rain, 2 storm
   set(kind, quiet) {
@@ -160,18 +159,10 @@ export class Weather {
     this.rain = damp(this.rain, this.want, 0.35, dt);
     const R = this.rain, vis = R > 0.02;
     this.lines.visible = vis;
-    this.env.wet = R;
-    // shiny wet ground
-    // (darker and smoother: water fills the grain, so the bump map fades instead of sparkling)
-    if (!this.wetMats) this.wetMats = [M.asphalt, M.concrete, M.concreteDark].filter(Boolean).map((m) => ({ m, r: m.roughness, c: m.color.clone(), n: m.normalScale ? m.normalScale.x : 0 }));
-    if (Math.abs(R - (this.wetR ?? -1)) > 0.004) {
-      this.wetR = R;
-      for (const w of this.wetMats) {
-        w.m.roughness = w.r * (1 - 0.38 * R);
-        w.m.color.copy(w.c).multiplyScalar(1 - 0.3 * R);
-        if (w.m.normalScale) w.m.normalScale.setScalar(w.n * (1 - 0.75 * R));
-      }
-    }
+    // the ground gets wet a little after the rain starts and dries slowly after it ends
+    this.env.rainNow = R;
+    this.soak = R > (this.soak || 0) ? damp(this.soak || 0, R, 0.5, dt) : Math.max(0, (this.soak || 0) - dt * 0.012);
+    this.env.wet = Math.max(R, this.soak * 0.85);
     Audio.rain(R);
     if (!vis) return;
     this.mat.opacity = 0.42 * R;

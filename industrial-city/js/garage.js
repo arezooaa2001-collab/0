@@ -3,7 +3,7 @@ import { Drivable, NOCTL } from './drive.js';
 import { placeColliders, syncColliders } from './cars.js';
 import { Audio } from './audio.js';
 import { emit, FX } from './particles.js';
-import { M, paint } from './materials.js';
+import { M, paint, carPaint } from './materials.js';
 
 // ---------------------------------------------------------------------------------------------
 // The garage: paint, neon under-glow, a spoiler, gold rims, a turbo and fun horns for the car and
@@ -94,7 +94,7 @@ export class Garage {
 export function carParts(PC) {
   PC.prototype.repaint = function (hex) {
     const from = this.curPaint ?? this.base.color; if (from === hex) return;
-    const a = paint(from, 0.28, 0.6), b = paint(hex, 0.28, 0.6);
+    const b = carPaint(hex), a = this.coat || carPaint(from); this.coat = b;
     this.car.group.traverse((o) => { if (o.isMesh && o.material === a) o.material = b; });
     this.curPaint = hex;
   };

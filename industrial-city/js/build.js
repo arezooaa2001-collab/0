@@ -10,6 +10,7 @@ export const GEO = {
   box: shared(new THREE.BoxGeometry(1, 1, 1)),
   cyl: (seg = 16) => cylCache[seg] || (cylCache[seg] = shared(new THREE.CylinderGeometry(1, 1, 1, seg, 1))),
   sph: shared(new THREE.SphereGeometry(1, 16, 12)),
+  pea: shared(new THREE.SphereGeometry(1, 10, 7)), // for small things
   plane: shared(new THREE.PlaneGeometry(1, 1)),
 };
 
@@ -47,7 +48,7 @@ export class Batch {
     let e = this.groups.get(key);
     if (!e) { e = { mat, cast, geos: [] }; this.groups.set(key, e); }
     // drop any extra attributes so merges stay compatible
-    for (const k of Object.keys(g.attributes)) if (k !== 'position' && k !== 'normal' && k !== 'uv') g.deleteAttribute(k);
+    for (const k of Object.keys(g.attributes)) if (k !== 'position' && k !== 'normal' && k !== 'uv' && !(k === 'color' && mat.vertexColors)) g.deleteAttribute(k);
     if (!g.attributes.uv) g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2));
     e.geos.push(g);
   }
@@ -211,17 +212,6 @@ export function cable(B, a, b, sag = 2, mat = M.black, r = 0.025) {
     pipe(B, mat, ...prev, ...p, r, 4, { cast: false });
     prev = p;
   }
-}
-
-// low poly tree
-export function tree(B, x, z, s = 1) {
-  cyl(B, M.bark, 0.14 * s, 2.2 * s, x, 0, z, 7);
-  const g = new THREE.IcosahedronGeometry(1, 1);
-  B.add(g, M.leaf, x, 2.8 * s, z, 0, Math.random() * 6, 0, 1.5 * s, 1.3 * s, 1.5 * s);
-  B.add(g, M.leaf2, x + 0.5 * s, 3.5 * s, z - 0.3 * s, 0, Math.random() * 6, 0, 1.0 * s, 0.9 * s, 1.0 * s);
-  B.add(g, M.leaf, x - 0.4 * s, 3.9 * s, z + 0.3 * s, 0, 0, 0, 0.8 * s, 0.8 * s, 0.8 * s);
-  g.dispose();
-  colCyl(x, z, 0.25 * s, 0, 3);
 }
 
 export function crate(B, x, y, z, s = 0.6, ry = 0) {

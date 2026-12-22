@@ -1,11 +1,13 @@
 import { THREE, G, PI, clamp } from './core.js';
 import { M, paint, flat, nightEmissive } from './materials.js';
 import { T } from './textures.js';
-import { box, cyl, cone, sphere, pipe, pipeLine, railing, stairs, platform, crate, barrel, container, colBox, colCyl, GEO, addGlow, tree, lamp } from './build.js';
+import { box, cyl, cone, sphere, pipe, pipeLine, railing, stairs, platform, crate, barrel, container, colBox, colCyl, GEO, addGlow, lamp } from './build.js';
 import { ownMat, road, pave, signBoard, baseZone, labelledTank, outerTrees, facadeBuilding, flagPole, HALF } from './zonekit.js';
 import { addCone, addDome, terrainAt } from './terrain.js';
 import { addEmitter, emit } from './particles.js';
 import { isFree } from './physics.js';
+import { ground, rangeMat } from './surface.js';
+import { tree, pine, palm, bush, cactus, deadTree, boulder, crown, plantMesh } from './nature.js';
 import { cityAction } from './city.js';
 import { PlayerCar } from './drive.js';
 import { Audio } from './audio.js';
@@ -24,46 +26,36 @@ function gmat(kind, hex, rough = 1, tile = 6) {
   const key = kind + hex + rough;
   if (!GM.has(key)) {
     const m = new THREE.MeshStandardMaterial({ map: T[kind], normalMap: T[kind + 'N'], color: hex, roughness: rough });
-    m.userData.tile = [tile, tile]; GM.set(key, m);
+    m.userData.tile = [tile, tile]; if (kind === 'grass') m.userData.grass = true;
+    ground(m, kind === 'grass' ? { puddle: 0.12, macro: 1.1, soak: 0.6 } : { puddle: kind === 'concrete' ? 0.7 : 0.6 }); GM.set(key, m);
   }
   return GM.get(key);
 }
-const rockM = (hex) => { const k = 'r' + hex; if (!GM.has(k)) GM.set(k, new THREE.MeshStandardMaterial({ color: hex, roughness: 1, flatShading: true })); return GM.get(k); };
+const shade = (hex, k) => new THREE.Color(hex).multiplyScalar(k).getHex();
+const rockM = (hex) => { const k = 'r' + hex; if (!GM.has(k)) GM.set(k, rangeMat({ rock: hex, rock2: shade(hex, 0.72), footTop: -99, scale: 9, flat: true })); return GM.get(k); };
+// hills and mountain ranges of a theme: its rock, what lies at the feet, woods and snow
+function landM(t, hill) {
+  const k = (hill ? 'h' : 'm') + t.k; if (GM.has(k)) return GM.get(k);
+  const green = t.outer[0] === 'grass', foot = green ? shade(t.hill, 0.95) : t.hill;
+  const m = rangeMat(hill ? { rock: green ? t.rock : t.hill, rock2: shade(green ? t.rock : t.hill, 0.75), foot, footTop: 90, woods: green ? 0.6 : 0, scale: 3 }
+    : { rock: t.mount, rock2: shade(t.rock, 0.9), foot, footTop: green ? 62 : 30, woods: green ? 1 : 0, snow: t.snowCaps ? 40 : green ? 120 : 9999 });
+  if (hill && green) m.userData.grass = true;
+  GM.set(k, m); return m;
+}
 
 // ---------------------------------------------------------------- vegetation
 const ico = () => GEO._ico || (GEO._ico = Object.assign(new THREE.IcosahedronGeometry(1, 1), { userData: { shared: true } }));
 const cone6 = () => GEO._c8 || (GEO._c8 = Object.assign(new THREE.ConeGeometry(1, 1, 8, 1), { userData: { shared: true } }));
 const VEG = {
   tree: (B, x, z, s) => tree(B, x, z, s),
-  cactus: (B, x, z, s) => {
-    const g = paint(0x4f8a3a, 0.8, 0); cyl(B, g, 0.32 * s, 3.4 * s, x, 0, z, 10); sphere(B, g, 0.32 * s, x, 3.4 * s, z);
-    for (const k of [-1, 1]) { const h = (1.4 + (k > 0 ? 0.5 : 0)) * s; pipe(B, g, x, h, z, x + k * 0.8 * s, h, z, 0.2 * s, 8); pipe(B, g, x + k * 0.8 * s, h, z, x + k * 0.8 * s, h + 1.1 * s, z, 0.2 * s, 8); sphere(B, g, 0.2 * s, x + k * 0.8 * s, h + 1.1 * s, z); }
-    colCyl(x, z, 0.36 * s, 0, 3.4 * s);
-  },
-  pine: (B, x, z, s, snow) => {
-    cyl(B, M.bark, 0.2 * s, 2 * s, x, 0, z, 7);
-    const leaf = paint(0x2e5a32, 0.9, 0);
-    for (let i = 0; i < 3; i++) B.add(cone6(), leaf, x, (1.8 + i * 1.5) * s + 1.2 * s, z, 0, i, 0, (2.2 - i * 0.55) * s, 2.6 * s, (2.2 - i * 0.55) * s);
-    if (snow) for (let i = 0; i < 3; i++) B.add(cone6(), flat(0xf4f8ff, 0.8), x, (2.2 + i * 1.5) * s + 1.2 * s, z, 0, i, 0, (1.4 - i * 0.35) * s, 1.4 * s, (1.4 - i * 0.35) * s);
-    colCyl(x, z, 0.3 * s, 0, 4 * s);
-  },
-  snowPine: (B, x, z, s) => VEG.pine(B, x, z, s, true),
-  palm: (B, x, z, s) => {
-    const bark = paint(0x8a6a48, 0.9, 0); let px = x, py = 0, pz = z; const lean = Math.random() * 6;
-    for (let i = 0; i < 6; i++) { const nx = px + Math.cos(lean) * 0.18 * s * i * 0.3, nz = pz + Math.sin(lean) * 0.18 * s * i * 0.3, ny = py + 1.05 * s; pipe(B, bark, px, py, pz, nx, ny, nz, (0.22 - i * 0.015) * s, 8); px = nx; py = ny; pz = nz; }
-    const leaf = paint(0x3f8f3a, 0.8, 0);
-    for (let i = 0; i < 7; i++) { const a = (i / 7) * PI * 2; seg3(B, leaf, px, py, pz, px + Math.cos(a) * 2.6 * s, py - 1.0 * s, pz + Math.sin(a) * 2.6 * s, 0.9 * s, 0.06); }
-    sphere(B, paint(0x5a3d22, 0.8, 0), 0.3 * s, px, py - 0.2, pz);
-    colCyl(x, z, 0.25 * s, 0, 4);
-  },
-  dead: (B, x, z, s) => {
-    const b = paint(0x3a2e26, 1, 0); pipe(B, b, x, 0, z, x + 0.2, 3.2 * s, z, 0.18 * s, 7);
-    for (let i = 0; i < 4; i++) { const a = i * 1.7, h = (1.6 + i * 0.4) * s; pipe(B, b, x + 0.05 * i, h, z, x + Math.cos(a) * 1.3 * s, h + 0.9 * s, z + Math.sin(a) * 1.3 * s, 0.07 * s, 5); }
-    colCyl(x, z, 0.22 * s, 0, 3);
-  },
-  bush: (B, x, z, s) => { B.add(ico(), M.leaf2, x, 0.5 * s, z, 0, Math.random() * 6, 0, 1.1 * s, 0.75 * s, 1.1 * s); B.add(ico(), M.leaf, x + 0.5 * s, 0.4 * s, z + 0.3 * s, 0, 0, 0, 0.7 * s, 0.6 * s, 0.7 * s); },
+  cactus: (B, x, z, s) => cactus(B, x, z, s),
+  pine: (B, x, z, s) => pine(B, x, z, s),
+  snowPine: (B, x, z, s) => pine(B, x, z, s, true),
+  palm: (B, x, z, s) => palm(B, x, z, s),
+  dead: (B, x, z, s) => deadTree(B, x, z, s),
+  bush: (B, x, z, s) => { bush(B, x, z, 1.1 * s); bush(B, x + 0.7 * s, z + 0.4 * s, 0.75 * s); },
   crystal: (B, x, z, s) => crystalCluster(B, x, z, s * 0.8, 0x7af0ff),
-  rocks: (B, x, z, s) => { for (let i = 0; i < 3; i++) B.add(ico(), M.rock, x + (i - 1) * 0.8 * s, 0.3 * s, z + (i % 2) * 0.5 * s, 0, i, 0, (0.9 - i * 0.2) * s, 0.6 * s, 0.8 * s); colCyl(x, z, 1.0 * s, 0, 0.8 * s); },
+  rocks: (B, x, z, s) => { for (let i = 0; i < 3; i++) boulder(B, M.rock, x + (i - 1) * 0.85 * s, 0.24 * s, z + (i % 2) * 0.5 * s, (0.95 - i * 0.2) * s, 0.75 * s, 0.85 * s); colCyl(x, z, 1.0 * s, 0, 0.8 * s); },
   lamp: (B, x, z) => { pipe(B, M.darkSteel, x, 0, z, x, 4.5, z, 0.08, 6); box(B, glow(0x38e1ff, 1.4), 0.4, 0.3, 0.4, x, 4.5, z); colCyl(x, z, 0.15, 0, 4.5); },
 };
 function crystalCluster(B, x, z, s, color, col = true) {
@@ -431,7 +423,9 @@ LM.solarTower = (K, R) => {
 LM.giantTree = (K, R) => {
   const [x0, z0, x1, z1] = R, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, B = K.B;
   cyl(B, M.bark, 3, 20, cx, 0, cz, 14, { col: true });
-  for (let i = 0; i < 6; i++) B.add(ico(), i % 2 ? M.leaf : M.leaf2, cx + Math.cos(i) * 5, 22 + (i % 3) * 2, cz + Math.sin(i) * 5, 0, i, 0, 7, 5, 7, { cast: true });
+  // roots, great boughs, and a crown of many trees
+  for (let i = 0; i < 9; i++) { const a = i * 0.7 + 0.2; seg3(B, M.bark, cx + Math.cos(a) * 1.8, 3.2, cz + Math.sin(a) * 1.8, cx + Math.cos(a) * 5.2, -0.4, cz + Math.sin(a) * 5.2, 0.9, 0.9); }
+  for (let i = 0; i < 9; i++) { const a = i * 0.7, r = i % 3 === 2 ? 2 : 6.5, y = 17 + (i % 3) * 2.4; seg3(B, M.bark, cx, 15, cz, cx + Math.cos(a) * r, y + 6, cz + Math.sin(a) * r, 0.7, 0.7); crown(B, cx + Math.cos(a) * r, y - 2.5, cz + Math.sin(a) * r, 3, 2.7); }
   // a spiral of planks up the trunk to a tree house
   for (let i = 0; i < 44; i++) { const a = i * 0.36, y = 0.4 + i * 0.4; const px = cx + Math.cos(a) * 4.1, pz = cz + Math.sin(a) * 4.1; box(B, M.wood, 1.6, 0.14, 1.0, px, y - 0.14, pz, -a, { cast: false }); colBox(px, pz, 0.8, 0.5, y - 0.3, y, -a); }
   box(B, M.wood, 9, 0.3, 9, cx, 18, cz, 0, { col: true }); railing(B, cx - 4.5, cz - 4.5, cx + 4.5, cz - 4.5, 18.3, 1, M.wood); railing(B, cx - 4.5, cz + 4.5, cx + 4.5, cz + 4.5, 18.3, 1, M.wood);
@@ -784,9 +778,9 @@ function node(kind) {
     } else if (kind === 'crystal') {
       crystalClusterMesh(g, 0xb388ff);
     } else if (kind === 'log') {
-      add(GEO.cyl(10), M.bark, 0, 1.6, 0, 0.45, 3.2, 0.45); add(GEO._ico || ico(), M.leaf, 0, 4.2, 0, 2, 2, 2);
+      plantMesh(g, 'broad', i, 1.05);
     } else if (kind === 'fruit') {
-      add(GEO.cyl(8), M.bark, 0, 0.8, 0, 0.18, 1.6, 0.18); add(ico(), M.leaf2, 0, 2.2, 0, 1.5, 1.2, 1.5);
+      plantMesh(g, 'broad', i + 1, 0.62);
       for (let k = 0; k < 6; k++) add(GEO.sph, paint(0xe8332a, 0.5, 0), Math.cos(k) * 1.2, 2 + (k % 2) * 0.4, Math.sin(k) * 1.2, 0.16, 0.16, 0.16);
     } else if (kind === 'salt') {
       add(new THREE.ConeGeometry(1, 1, 7), flat(0xfbfaf6, 0.9), 0, 0.5, 0, 1.2, 1, 1.2, i);
@@ -808,8 +802,7 @@ export function buildRegion(K, def) {
   const t = TH[def.ti], v = def.v, R = rng(def.seed);
   K.uses = []; K.findUse = (p) => cityAction(K, p);
   K.theme = t; K.highSpots = [];
-  K.hillMat = rockM(t.hill); K.mountMat = rockM(t.mount); K.rockMat = rockM(t.rock);
-  if (t.snowCaps) K.snowCaps = flat(0xf8fbff, 0.8);
+  K.hillMat = landM(t, true); K.mountMat = landM(t, false); K.rockMat = rockM(t.rock);
   baseZone(K, { title: def.name, sub: t.desc.split('،')[0], ground: gmat(t.ground[0], t.ground[1], t.ground[2] || 1), outer: gmat(t.outer[0], t.outer[1], t.outer[2] || 1, 8), signBg: t.signBg, backdrop: 'mountains' });
   road(K, -66, 18, 66, 18, 7, { yellow: true });
   K.noSpots = [];

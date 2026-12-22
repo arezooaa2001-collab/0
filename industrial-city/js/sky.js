@@ -6,7 +6,7 @@ import { GEO } from './build.js';
 
 // ---------------------------------------------------------------------------------------------
 // The sky of the themed regions: falling snow, sand, ash or leaves around the camera; sand storms
-// and blizzards; the northern lights; shooting stars and meteor showers; airliners passing over;
+// and blizzards; shooting stars and meteor showers; airliners passing over;
 // the Earth over the Moon; and the volcano that erupts now and then, throwing glowing rocks.
 // ---------------------------------------------------------------------------------------------
 const FALL = {
@@ -32,17 +32,6 @@ export class Sky {
     this.pmat = new THREE.PointsMaterial({ color: 0xffffff, size: 0.2, map: T.glow, transparent: true, depthWrite: false, opacity: 0.9, sizeAttenuation: true });
     this.points = new THREE.Points(g, this.pmat); this.points.frustumCulled = false; this.points.visible = false; this.points.renderOrder = 2;
     scene.add(this.points);
-    // the northern lights: two curtains far away in the north
-    this.auroraMat = new THREE.ShaderMaterial({
-      uniforms: { uT: { value: 0 }, uA: { value: 0 } }, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, fog: false,
-      vertexShader: 'varying vec2 vUv; uniform float uT; void main(){ vUv = uv; vec3 p = position; p.z += sin(uv.x*9.0 + uT*0.25)*30.0 + sin(uv.x*23.0 - uT*0.4)*8.0; gl_Position = projectionMatrix * modelViewMatrix * vec4(p,1.0); }',
-      fragmentShader: 'varying vec2 vUv; uniform float uT, uA; void main(){ float b = 0.55 + 0.45*sin(vUv.x*40.0 + uT*0.9) * sin(vUv.x*13.0 - uT*0.5); float v = smoothstep(0.0, 0.18, vUv.y) * pow(1.0 - vUv.y, 1.6); vec3 c = mix(vec3(0.1,1.0,0.55), vec3(0.65,0.25,1.0), smoothstep(0.35,1.0,vUv.y)); float e = smoothstep(0.0,0.12,vUv.x)*smoothstep(1.0,0.88,vUv.x); gl_FragColor = vec4(c * b * v * e * uA * 1.6, 1.0); }',
-    });
-    this.aurora = new THREE.Group();
-    for (const [z, y, w, r] of [[-520, 170, 900, 0.15], [-470, 210, 700, -0.25]]) {
-      const m = new THREE.Mesh(new THREE.PlaneGeometry(w, 120, 96, 1), this.auroraMat); m.position.set(0, y, z); m.rotation.y = r; m.frustumCulled = false; this.aurora.add(m);
-    }
-    this.aurora.visible = false; scene.add(this.aurora);
     // shooting stars
     this.metMat = new THREE.MeshBasicMaterial({ color: 0xfff4d0, transparent: true, opacity: 1, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
     this.mets = [];
@@ -86,12 +75,11 @@ export class Sky {
   setZone(K) {
     const A = K && K.atmo;
     this.A = A || null;
-    this.env.setAtmo(A ? A.atmo && Object.assign({}, A.atmo, { dust: A.fall === 'sand' ? 0xc89a5a : A.fall === 'snow' ? 0xe8eef6 : A.fall === 'ash' ? 0x5a4a44 : null }) : null);
+    this.env.setAtmo(A ? A.atmo && Object.assign({}, A.atmo, { aurora: A.aurora, dust: A.fall === 'sand' ? 0xc89a5a : A.fall === 'snow' ? 0xe8eef6 : A.fall === 'ash' ? 0x5a4a44 : null }) : null);
     const F = A && FALL[A.fall];
     this.kind = A ? A.fall || null : null;
     this.points.visible = !!F;
     if (F) { this.pmat.color.setHex(F.col); this.pmat.size = F.size; this.pmat.opacity = F.op; this.F = F; }
-    this.aurora.visible = !!(A && A.aurora);
     this.earth.visible = !!(A && A.atmo && A.atmo.space);
     this.storm = this.stormWant = 0; this.stormLeft = 0; this.stormT = rand(70, 140); this.env.dust = 0;
     this.shower = 0; this.showerT = rand(90, 200);
@@ -132,11 +120,6 @@ export class Sky {
     } else this.stormWant = 0;
     const s0 = this.storm; this.storm = damp(this.storm, this.stormWant, 0.5, dt);
     if (Math.abs(this.storm - s0) > 1e-4 || (this.storm > 0.001) !== ((this.env.dust || 0) > 0.001)) { this.env.dust = this.storm < 0.002 ? 0 : this.storm; }
-    // ---- northern lights at night
-    if (this.aurora.visible) {
-      this.auroraMat.uniforms.uT.value += dt; this.auroraMat.uniforms.uA.value = clamp((night - 0.3) / 0.5, 0, 1);
-      this.aurora.position.set(cam.x, 0, cam.z);
-    }
     // ---- shooting stars: at night (always on the Moon); now and then a whole shower
     const space = !!(A && A.atmo && A.atmo.space), dark = space ? 1 : night;
     if (A && (A.meteors || A.aurora || space || A.fall === 'snow') && G.state === 'play') {

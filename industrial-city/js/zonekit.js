@@ -4,6 +4,8 @@ import { T, signTexture, facadeTextures, tankLabel } from './textures.js';
 import { Batch, box, cyl, pipe, fence, lamp, addGlow, colBox, colCyl, sphere, GEO, cone } from './build.js';
 import { isFree } from './physics.js';
 import { addCone, addDome, addBore, WORLD } from './terrain.js';
+import { enhance } from './surface.js';
+import { mountains } from './nature.js';
 
 export const HALF = 70, ROAD_Z = -55, LANE_Z = -52.8;
 // the transit road leaves the site between the gate posts at z -61 and -47; the north gate is 11 m wide
@@ -141,7 +143,16 @@ export function baseZone(K, cfg) {
   const W = b.x1 - b.x0, CX = (b.x0 + b.x1) / 2;
   // outer ground
   const plane = GEO.plane || (GEO.plane = new THREE.PlaneGeometry(1, 1));
-  B.add(plane, cfg.outer || M.grass, 0, -0.02, 0, -PI / 2, 0, 0, WORLD * 2 + 200, WORLD * 2 + 200, 1, { cast: false });
+  // (in pieces round the site, not one giant sheet under it: exact depth, and nothing drawn twice)
+  {
+    const E = WORLD + 100, mat = cfg.outer || M.grass, cuts = (a, c) => { const n = Math.max(1, Math.ceil((c - a) / 110)); return Array.from({ length: n + 1 }, (_, i) => a + ((c - a) * i) / n); };
+    const xs = [...cuts(-E, b.x0), ...cuts(b.x0, b.x1).slice(1), ...cuts(b.x1, E).slice(1)], zs = [...cuts(-E, -HALF), ...cuts(-HALF, b.z1).slice(1), ...cuts(b.z1, E).slice(1)];
+    for (let i = 0; i < xs.length - 1; i++) for (let j = 0; j < zs.length - 1; j++) {
+      const cx = (xs[i] + xs[i + 1]) / 2, cz = (zs[j] + zs[j + 1]) / 2;
+      if (cx > b.x0 && cx < b.x1 && cz > -HALF && cz < b.z1) continue;
+      B.add(plane, mat, cx, -0.02, cz, -PI / 2, 0, 0, xs[i + 1] - xs[i], zs[j + 1] - zs[j], 1, { cast: false });
+    }
+  }
   // inner site surface
   pave(K, cfg.ground || M.concrete, b.x0, -48, b.x1, b.z1, 0.01);
   pave(K, M.gravel, b.x0, -HALF, b.x1, -48, 0.005);
@@ -216,20 +227,25 @@ export function baseZone(K, cfg) {
 
 export function backdrop(K, kind, ridge) {
   const B = K.B;
-  const g = new THREE.ConeGeometry(1, 1, 6, 1);
-  // mountains all round, kept clear of the tunnels so none cuts through a bore
-  const bores = [[-TUNNEL_X - 23, ROAD_Z], [TUNNEL_X + 23, ROAD_Z]];
+  // mountains all round, kept clear of the roads and of the tunnels so none cuts through a bore
+  const bores = [[-TUNNEL_X - 23, ROAD_Z], [TUNNEL_X + 23, ROAD_Z]], bd = K.bounds || { x0: -HALF, x1: HALF, z1: HALF };
   if (ridge) bores.push([0, NORTH_TUNNEL_Z + 23]);
+  const peaks = [];
   for (let i = 0; i < 28; i++) {
-    const a = (i / 28) * PI * 2 + rand(-0.05, 0.05), h = rand(70, 160), w = rand(90, 150);
+    const a = (i / 28) * PI * 2 + rand(-0.05, 0.05), h = rand(80, 190), w = rand(90, 150);
     let r = rand(380, 480);
     while (bores.some(([bx, bz]) => Math.hypot(Math.cos(a) * r - bx, Math.sin(a) * r - bz) < w * 0.5 + 40)) r += 10;
-    const ry = rand(0, 3), k = rand(0.7, 1), mx = Math.cos(a) * r, mz = Math.sin(a) * r;
-    B.add(g, i % 3 ? (K.mountMat || M.mountain) : (K.rockMat || M.rock), mx, h / 2 - 2, mz, 0, ry, 0, w, h, w * k, { cast: false });
-    if (K.snowCaps && h > 95) B.add(g, K.snowCaps, mx, h * 0.78 - 2, mz, 0, ry, 0, w * 0.44 * 1.02, h * 0.44, w * k * 0.44 * 1.02, { cast: false });
-    addCone(mx, mz, ry, w, h, w * k, -2);
+    peaks.push([Math.cos(a) * r, Math.sin(a) * r, w, h, rand(0.7, 1), rand(0, 3)]);
   }
-  g.dispose();
+  const st = (e0, e1, v) => { const t = Math.max(0, Math.min(1, (v - e0) / (e1 - e0))); return t * t * (3 - 2 * t); };
+  const clear = (x, z) => {
+    let k = 1;
+    for (const [bx, bz] of bores) k = Math.min(k, st(34, 92, Math.hypot(x - bx, z - bz)));
+    if (Math.abs(x) < TUNNEL_X + 40) k = Math.min(k, st(18, 70, Math.abs(z - ROAD_Z)));
+    if (ridge && z > 0 && z < NORTH_TUNNEL_Z + 40) k = Math.min(k, st(18, 70, Math.abs(x)));
+    return Math.min(k, st(16, 90, Math.max(bd.x0 - x, x - bd.x1, -HALF - z, z - bd.z1)));
+  };
+  mountains(K, peaks, clear, K.mountMat || M.range, WORLD + 50);
   if (kind === 'city' || kind === 'both') {
     // a distant skyline: never on a road, and behind the ridge where the city road has its tunnel
     const zz = ridge ? [NORTH_TUNNEL_Z + 70, NORTH_TUNNEL_Z + 170] : [150, 260];
@@ -240,11 +256,12 @@ export function backdrop(K, kind, ridge) {
       if (Math.abs(x) - w / 2 < 16) continue;
       if (taken.some((t) => Math.abs(t[0] - x) < (t[2] + w) / 2 + 3 && Math.abs(t[1] - z) < (t[3] + d) / 2 + 3)) continue;
       taken.push([x, z, w, d]);
-      const f = facadeTextures(100 + placed, ['#c9c2b6', '#9aa3ad', '#d7cfc0', '#7f8a96'][placed % 4], '#2c3e50', 4, 4);
-      f.map.repeat.set(w / 12, h / 12); f.emissive.repeat.copy(f.map.repeat);
-      const mat = ownMat(new THREE.MeshStandardMaterial({ map: f.map, emissiveMap: f.emissive, emissive: 0xffffff, emissiveIntensity: 0, roughness: 0.8 }), true);
-      mat.userData.night = 1.2; nightEmissive.add(mat);
-      const m = K.mesh(new THREE.BoxGeometry(w, h, d), mat, x, h / 2, z, 0, 0, 0, false); m.receiveShadow = false;
+      // a few kinds of wall shared by all towers; some step back on their way up, with plant and masts on top
+      const kinds = K.towers || (K.towers = [['#c9c2b6', '#2c3e50', 0], ['#9aa3ad', '#24405c', 1], ['#d7cfc0', '#2c3e50', 0], ['#5d6874', '#1d3a58', 2], ['#b59a82', '#2f3f4c', 1]].map(([c, g, st], i) => facadeMat(100 + i, c, 4, 4, g, st)));
+      const mat = kinds[placed % kinds.length], far = { cast: false }, part = (pw, ph, pd, y0, m2 = mat) => { const g = m2 === mat ? boxUV(pw, ph, pd, 13, 13.6) : new THREE.BoxGeometry(pw, ph, pd); g.translate(x, y0 + ph / 2, z); B.addGeo(g, m2, far); };
+      const tiers = h > 48 ? 1 + (placed % 3) : 1; let y0 = 0, tw = w, td = d;
+      for (let i = 0; i < tiers; i++) { const ph = i === tiers - 1 ? h - y0 : h * (i ? 0.22 : 0.6); part(tw, ph, td, y0); part(tw + 0.5, 0.9, td + 0.5, y0 + ph - 0.2, M.concrete); y0 += ph; tw *= 0.78; td *= 0.78; }
+      tw /= 0.78; td /= 0.78; part(tw * 0.42, 3.2, td * 0.36, h, M.concreteDark); if (placed % 2) part(0.35, 9 + (placed % 4) * 3, 0.35, h + 3, M.darkSteel);
       colBox(x, z, w / 2, d / 2, -5, h);
       placed++;
     }
@@ -275,7 +292,7 @@ export function tunnel(K, x, z, yaw, label, wide = 90, depth = 46, cfg = {}) {
   for (let i = 0; i < Math.floor((depth - 4) / 6); i++) { const [px, pz] = W(0, 3 + i * 6); box(B, M.amberLight, 0.5, 0.08, 1.2, px, h - 0.1, pz, yaw, { cast: false }); }
   // the hill over it
   // (it starts just behind the headwall so it never covers the opening)
-  const hill = new THREE.SphereGeometry(1, 32, 14, 0, PI * 2, 0, PI / 2);
+  const hill = new THREE.SphereGeometry(1, 48, 20, 0, PI * 2, 0, PI / 2);
   const rv = cfg.rv || 36 + wide * 0.2, [hx, hz] = W(0, rv + 1.5);
   const m = K.mesh(hill, boredHill(x, z, yaw, w / 2 + 0.25, h + 0.2, depth + 0.5, K.hillMat), hx, -3, hz, 0, yaw, 0, false);
   m.scale.set(wide, cfg.hh || 36, rv); m.receiveShadow = false;
@@ -287,16 +304,18 @@ export function tunnel(K, x, z, yaw, label, wide = 90, depth = 46, cfg = {}) {
 }
 // hill material with the tunnel bore cut out of it (fragments inside the bore are dropped)
 function boredHill(x, z, yaw, hw, h, depth, base) {
-  const m = ownMat((base || M.hillGrass).clone());
+  const src = base || M.hillGrass, m = ownMat(src.clone());
+  m.defines = Object.assign({}, src.defines);
   const bore = new THREE.Vector4(x, z, Math.cos(yaw), Math.sin(yaw)), size = new THREE.Vector3(hw, h, depth);
   m.onBeforeCompile = (sh) => {
+    enhance.call(m, sh);
     sh.uniforms.uBore = { value: bore }; sh.uniforms.uBoreSize = { value: size };
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vBoreW;')
       .replace('#include <project_vertex>', '#include <project_vertex>\nvBoreW = (modelMatrix * vec4(transformed, 1.0)).xyz;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vBoreW;\nuniform vec4 uBore;\nuniform vec3 uBoreSize;')
       .replace('void main() {', 'void main() {\n  vec2 bd = vBoreW.xz - uBore.xy;\n  float bu = bd.x * uBore.z - bd.y * uBore.w, bv = bd.x * uBore.w + bd.y * uBore.z;\n  if (abs(bu) < uBoreSize.x && vBoreW.y < uBoreSize.y && bv > -2.0 && bv < uBoreSize.z) discard;');
   };
-  m.customProgramCacheKey = () => 'boredHill';
+  m.customProgramCacheKey = () => 'boredHill' + G.quality;
   return m;
 }
 function tunnelMat() { return GEO._tunnelMat || (GEO._tunnelMat = new THREE.MeshStandardMaterial({ color: 0x15171a, roughness: 0.95 })); }
@@ -367,7 +386,9 @@ export function boxUV(w, h, d, tu, tv) {
 }
 export function facadeMat(seed, wall, cols = 2, rows = 2, glass = '#2e4457', style = 0) {
   const f = facadeTextures(seed, wall, glass, cols, rows, style);
-  const m = ownMat(new THREE.MeshStandardMaterial({ map: f.map, emissiveMap: f.emissive, emissive: 0xffffff, emissiveIntensity: 0, roughness: 0.82 }), true);
+  const m = ownMat(f.rough ? new THREE.MeshStandardMaterial({ map: f.map, normalMap: f.normal, normalScale: new THREE.Vector2(0.8, 0.8), roughnessMap: f.rough, metalnessMap: f.rough, roughness: 1, metalness: 1, emissive: 0xffffff, emissiveIntensity: 0 })
+    : new THREE.MeshStandardMaterial({ map: f.map, emissiveMap: f.emissive, emissive: 0xffffff, emissiveIntensity: 0, roughness: 0.82 }), true);
+  if (f.rough) { m.userData.room = new THREE.Vector4(cols, rows, seed % 97, 0); m.defines.SRF_ROOM = ''; }
   m.userData.night = 1.1; nightEmissive.add(m);
   return m;
 }
@@ -378,6 +399,11 @@ export function facadeBuilding(K, x, z, w, d, h, seed, wall, o = {}) {
   const m = K.mesh(boxUV(w, h, d, cols * bay, rows * floor), mat, x, h / 2, z, 0, o.ry || 0, 0);
   box(K.B, o.roof || M.concreteDark, w + 0.4, 0.4, d + 0.4, x, h, z, o.ry || 0);
   colBox(x, z, w / 2, d / 2, 0, h + 0.4, o.ry || 0);
-  if (o.ac) for (let i = 0; i < o.ac; i++) box(K.B, M.sheetGrey, 1.6, 1.0, 1.2, x + rand(-w / 3, w / 3), h + 0.4, z + rand(-d / 3, d / 3));
+  if (o.ac) for (let i = 0; i < o.ac; i++) { const ax = x + rand(-w / 3, w / 3), az = z + rand(-d / 3, d / 3); box(K.B, M.sheetGrey, 1.6, 1.0, 1.2, ax, h + 0.4, az); cyl(K.B, M.darkSteel, 0.42, 0.06, ax, h + 1.4, az, 16); box(K.B, M.black, 1.3, 0.5, 0.02, ax, h + 0.65, az + 0.61); }
+  // plinth, a band under the roof, a parapet and downpipes at two corners
+  const ry = o.ry || 0, cs = Math.cos(ry), sn = Math.sin(ry), at = (u, v) => [x + u * cs + v * sn, z - u * sn + v * cs];
+  box(K.B, M.concrete, w + 0.12, 0.45, d + 0.12, x, 0, z, ry); box(K.B, M.concrete, w + 0.24, 0.22, d + 0.24, x, h - 0.32, z, ry);
+  for (const [u, v, a, b] of [[0, d / 2 + 0.1, w + 0.4, 0.2], [0, -d / 2 - 0.1, w + 0.4, 0.2], [w / 2 + 0.1, 0, 0.2, d + 0.4], [-w / 2 - 0.1, 0, 0.2, d + 0.4]]) { const [px, pz] = at(u, v); box(K.B, M.concrete, a, 0.5, b, px, h + 0.4, pz, ry); }
+  for (const s of [-1, 1]) { const [px, pz] = at(s * (w / 2 - 0.25), d / 2 + 0.08); cyl(K.B, M.sheetGrey, 0.055, h - 0.3, px, 0.1, pz, 8); }
   return m;
 }

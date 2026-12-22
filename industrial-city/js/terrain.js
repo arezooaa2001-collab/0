@@ -19,6 +19,8 @@ export function addDome(x, z, ry, sx, h, sz, y0) {
   TERRAIN.list.push({ k: 1, x, z, c: Math.cos(ry), s: Math.sin(ry), sx, sz, h, y0, br: Math.max(sx, sz) });
   TERRAIN.ver++;
 }
+// a mountain range as a square grid of heights H (n x n points, c metres apart, from x0, z0)
+export function addField(f) { TERRAIN.list.push(Object.assign({ k: 2, x: 0, z: 0, br: f.r }, f)); TERRAIN.ver++; }
 // a tunnel bore: portal at (x, z), running along yaw, half width hw, height h, from v0 to v1 metres in
 export function addBore(x, z, yaw, hw, h, v0, v1) {
   TERRAIN.bores.push({ x, z, c: Math.cos(yaw), s: Math.sin(yaw), hw, h, v0, v1 });
@@ -40,6 +42,15 @@ export function terrainAt(x, z, y = 1e9) {
   for (let i = 0; i < L.length; i++) {
     const t = L[i], dx = x - t.x, dz = z - t.z;
     if (dx > t.br || dx < -t.br || dz > t.br || dz < -t.br) continue;
+    if (t.k === 2) {
+      // the same two triangles per square that are drawn
+      const gx = (x - t.x0) / t.c, gz = (z - t.z0) / t.c, i = gx | 0, j = gz | 0;
+      if (i < 0 || j < 0 || i >= t.n - 1 || j >= t.n - 1) continue;
+      const u = gx - i, v = gz - j, q = j * t.n + i, a = t.H[q], b = t.H[q + 1], c = t.H[q + t.n], d = t.H[q + t.n + 1];
+      const h2 = u + v < 1 ? a + (b - a) * u + (c - a) * v : d + (c - d) * (1 - u) + (b - d) * (1 - v);
+      if (h2 > -1.9 && h2 > best) best = h2;
+      continue;
+    }
     const lx = (dx * t.c - dz * t.s) / t.sx, lz = (dx * t.s + dz * t.c) / t.sz;
     let hgt;
     if (t.k === 0) {

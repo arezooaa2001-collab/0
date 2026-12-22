@@ -17,7 +17,7 @@ const R_REACH = (type) => (type === 'flip' ? 0.8 : 0.66);
 
 export class Player {
   constructor(look) {
-    this.hum = new Humanoid(look); this.root = this.hum.root;
+    this.hum = new Humanoid(Object.assign({}, look, { big: true })); this.root = this.hum.root; this.hum.onStep = this.onStep = (s, sp, run) => this.footfall(s, sp, run);
     this.pos = new THREE.Vector3(); this.vel = new THREE.Vector3();
     this.r = 0.28; this.h = 1.8; this.grounded = true; this.groundY = 0;
     // a person scrambles up a steep grassy bank (slowly); only a near-vertical face stops them
@@ -34,7 +34,7 @@ export class Player {
   }
   setLook(look) {
     const old = this.hum, parent = old.root.parent;
-    const h = new Humanoid(look);
+    const h = new Humanoid(Object.assign({}, look, { big: true })); h.onStep = this.onStep;
     h.root.position.copy(old.root.position); h.root.rotation.copy(old.root.rotation);
     if (parent) parent.add(h.root);
     old.dispose();
@@ -141,6 +141,14 @@ export class Player {
     }
     // blasting the ground close below
     if (this.pos.y - (this.groundY || 0) < 3 && Math.random() < 0.5) emit.dust(this.pos.x, this.groundY || 0, this.pos.z, 2, 1.4);
+  }
+  // a boot comes down: sound and dust just when it does
+  footfall(side, speed, run) {
+    if (!this.grounded || this.action || this.hover || this.seated || this.seq || this.perch || this.wallrun) return;
+    Audio.play(this.groundY > 0.3 ? 'stepMetal' : 'step', lerp(0.6, 1, run));
+    if (G.quality === 'low') return;
+    const s = Math.sin(this.facing), c = Math.cos(this.facing), x = this.pos.x + c * side * 0.09 + s * 0.3, z = this.pos.z - s * side * 0.09 + c * 0.3, y = Math.max(this.pos.y, 0);
+    G.steps && G.steps.add(x, y, z, this.facing, side, speed, run);
   }
   doEmote(name) { if (this.busy || this.action || this.work) return; this.emote = name; this.emoteT = name === 'dance' ? 6 : 3; }
 
@@ -328,17 +336,7 @@ export class Player {
       if (W.anim === 'drill' && Math.random() < 0.3) emit.sparks(_w.x, _w.y, _w.z, 1);
       if (W.t >= W.dur) { W.target.busyWork = false; this.work = null; Audio.work(null); onWorkDone && onWorkDone(W.target); }
     }
-    // ---------- footsteps ----------
     const hs = Math.hypot(this.vel.x, this.vel.z);
-    if (this.grounded && hs > 0.6 && !this.action && !this.hover) {
-      this.stepAcc += hs * dt;
-      const stride = this.running ? 1.3 : 0.78;
-      if (this.stepAcc > stride) {
-        this.stepAcc = 0;
-        Audio.play(this.groundY > 0.3 ? 'stepMetal' : 'step', this.running ? 1 : 0.7);
-        if (this.running && G.quality !== 'low') emit.dust(this.pos.x, this.pos.y, this.pos.z, 2, 0.5);
-      }
-    }
     const runBlend = clamp((hs - WALK * m.speed) / ((RUN - WALK) * m.speed), 0, 1);
     const wr = !!this.wallrun, still = this.hover || this.glide || this.grap || this.slide || this.dash;
     const pose = this.glide ? 'glide' : this.grap ? 'hang' : this.slide ? 'slide' : this.dash ? 'dash' : this.spin ? 'spin' : this.hover && !A ? 'surf' : this.fling ? 'flail' : this.emote;

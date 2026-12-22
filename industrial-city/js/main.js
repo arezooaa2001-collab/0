@@ -1,6 +1,6 @@
 import { THREE, G, PI, rand, randi, pick, clamp, damp, dampAngle, angDiff, shuffle, PERSIAN_NAMES, faNum } from './core.js';
 import { makeTextures } from './textures.js';
-import { initMaterials } from './materials.js';
+import { M, initMaterials } from './materials.js';
 import { Environment } from './env.js';
 import { initFX, FX, fxScale, updateEmitters } from './particles.js';
 import { Audio } from './audio.js';
@@ -20,6 +20,10 @@ import { rayCast, ceilingAbove } from './physics.js';
 import { terrainAt, WORLD } from './terrain.js';
 import { Fires, Weather } from './events.js';
 import { Builder, BuildUI } from './builder.js';
+import { initSurface } from './surface.js';
+import { Grass } from './nature.js';
+import { Steps } from './steps.js';
+import { T } from './textures.js';
 import { Gfx, QL, LEVELS, LEVEL_FA, detectLevel } from './gfx.js';
 import { Achievements } from './achieve.js';
 import { PhotoMode } from './photo.js';
@@ -71,7 +75,7 @@ G.npcNames = shuffle(PERSIAN_NAMES.slice());
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance', stencil: false });
 renderer.setSize(innerWidth, innerHeight);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
-renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.0;
+renderer.toneMapping = THREE.CustomToneMapping; // the film curve in surface.js renderer.toneMappingExposure = 1.0;
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 $('view').appendChild(renderer.domElement);
 G.renderer = renderer; renderer.info.autoReset = false; // the composer renders several passes a frame
@@ -152,6 +156,10 @@ game.leaveZone = () => {
   FX.smoke.clear(); FX.add.clear();
   UI.edge(null); UI.ring(null); UI.action(null);
 };
+const grass = new Grass(scene);
+G.steps = new Steps(scene);
+const feet = [];
+const isGrass = (m) => m === M.grass || !!m.userData.grass;
 game.enterZone = (index, opts = {}) => {
   if (player && player.drive) player.drive.finishExit(true);
   if (player && player.perch) player.unperch();
@@ -169,6 +177,9 @@ game.enterZone = (index, opts = {}) => {
   if (!G.save.visited.includes(index)) G.save.visited.push(index);
   if (G.save.nextDest === index) G.save.nextDest = null;
   const K = buildZone(index); G.zone = K; scene.add(K.group);
+  env.setZone(K, isGrass);
+  { let lawn = null; K.group.traverse((o) => { if (o.isMesh && !lawn && isGrass(o.material) && !o.material.userData.mt) lawn = o.material; }); grass.setZone(K, lawn); }
+  G.steps.clear();
   if (game.sky) game.sky.setZone(K);
   if (game.abil) game.abil.reset(player);
   if (G.state === 'play' && game.prog) { game.prog.bump('travel'); if (K.def.region && game.newZoneFlag) { game.prog.bump('newzone'); UI.big(K.def.name, 'منطقهٔ تازه کشف شد!', 4200); } }
@@ -822,7 +833,7 @@ async function boot() {
   loadMsg.textContent = 'ساخت بافت‌ها و مواد...';
   try { await Promise.race([document.fonts.load('800 40px Vazirmatn'), new Promise((r) => setTimeout(r, 2500))]); } catch (e) { /* fallback font */ }
   await new Promise((r) => setTimeout(r, 0));
-  makeTextures(); initMaterials();
+  makeTextures(); initMaterials(); initSurface(T.noise);
   env = new Environment(scene, renderer); G.env = env;
   env.setShadowQuality(G.quality);
   initFX(scene);
@@ -907,6 +918,11 @@ function frame(now) {
   if (!G.paused && (game.inT = (game.inT || 0) + dt) > 0.2) { game.inT = 0; const pp = player.pos; env.indoor = !p_trav() && (underRoof(pp.x, pp.y, pp.z) || ceilingAbove(pp.x, pp.y + 1.9, pp.z) < pp.y + 17); }
   env.update(frozen ? 0 : dt, tgt, camera.position);
   renderer.info.reset();
+  // who stands in the grass: the player (or what they drive) and the nearest workers
+  feet.length = 0;
+  { const p = player.pos; feet.push([p.x, p.y, p.z, player.drive ? 1.7 : 0.62]); for (const w of G.npcs) { if (feet.length > 3) break; if (Math.abs(w.pos.x - p.x) < 12 && Math.abs(w.pos.z - p.z) < 12) feet.push([w.pos.x, w.pos.y, w.pos.z, 0.55]); } }
+  G.steps.update(dt);
+  grass.update(camera, feet);
   gfx.render(dt, env.wet || 0);
   // frame pacing: adapt resolution so motion stays smooth
   fpsAcc += rawDt; fpsN++;

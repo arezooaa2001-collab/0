@@ -1,5 +1,6 @@
-import { THREE, PI } from './core.js';
-import { M, paint } from './materials.js';
+import { THREE, G, PI } from './core.js';
+import { M, paint, carPaint } from './materials.js';
+import { rbox, carShell, carUnder, carRoof, carScreen, tyreGeo, rimGeo, discGeo } from './shell.js';
 import { Batch, GEO } from './build.js';
 
 // ---------------------------------------------------------------------------------------------
@@ -18,7 +19,13 @@ export class Kit {
     return this;
   }
   // centred box
-  box(mat, w, h, d, x, y, z, rx = 0, ry = 0, rz = 0, cast) { return this.put(GEO.box, mat, x, y, z, rx, ry, rz, w, h, d, cast); }
+  // painted panels get softened edges on the levels that can afford it
+  box(mat, w, h, d, x, y, z, rx = 0, ry = 0, rz = 0, cast) {
+    const m = Math.min(w, h, d); if (m >= 0.07 && mat.userData.paint && (G.quality === 'high' || G.quality === 'ultra')) return this.rbox(mat, w, h, d, x, y, z, rx, ry, rz, cast, Math.min(0.03, m * 0.2));
+    return this.put(GEO.box, mat, x, y, z, rx, ry, rz, w, h, d, cast);
+  }
+  // the same with softened edges
+  rbox(mat, w, h, d, x, y, z, rx = 0, ry = 0, rz = 0, cast, r) { return this.put(rbox(w, h, d, r), mat, x, y, z, rx, ry, rz, 1, 1, 1, cast); }
   cyl(mat, r, h, x, y, z, rx = 0, ry = 0, rz = 0, seg = 14, cast) { return this.put(GEO.cyl(seg), mat, x, y, z, rx, ry, rz, r, h, r, cast); }
   sph(mat, r, x, y, z, cast) { return this.put(GEO.sph, mat, x, y, z, 0, 0, 0, r, r, r, cast); }
   geo(g, mat, x, y, z, rx = 0, ry = 0, rz = 0, s = 1, cast) { return this.put(g, mat, x, y, z, rx, ry, rz, s, s, s, cast); }
@@ -73,54 +80,42 @@ export function steeringWheel(r = 0.18, tube = 0.022) {
 // gear stick, pedals, sloping bonnet. Returns where the driver sits and where the wheel goes.
 // ---------------------------------------------------------------------------------------------
 export function carKit(color, o = {}) {
-  const K = new Kit(), body = paint(color, 0.28, 0.6), trim = M.black, inner = paint(0x2b2e33, 0.85, 0.05);
-  const seatM = o.seat || M.seatDark, glass = M.carGlass;
-  const W = 0.93, zF = 2.2, zB = o.van ? -2.45 : -2.2, zW = 0.8, zR = o.van ? -0.36 : -1.2, belt = 0.86, roofY = 1.6, bot = 0.22;
-  // engine bay with a bonnet sloping down to the front
-  K.box(body, 2 * W, 0.56 - bot + 0.22, zF - zW, 0, (bot + 0.78) / 2, (zF + zW) / 2);
-  K.box(body, 1.84, 0.06, zF - zW - 0.04, 0, 0.8, (zF + zW) / 2 - 0.02, 0.055, 0, 0);
-  K.box(trim, 1.5, 0.012, 0.04, 0, 0.83, zW + 0.06); // bonnet shut line
-  // cabin tub: door skins and floor, open on top so the inside shows through the glass
+  const K = new Kit(), body = carPaint(color), trim = M.black, inner = paint(0x2b2e33, 0.85, 0.05);
+  const seatM = o.seat || M.seatDark, glass = M.carGlass, van = !!o.van;
+  const W = 0.93, zF = 2.2, zB = van ? -2.45 : -2.2, zW = 0.8, zR = van ? -0.36 : -1.2, belt = 0.86, roofY = 1.6, bot = 0.22;
+  K.geo(carShell(van), body, 0, 0, 0); K.geo(carUnder(van), M.rubberBlack, 0, 0, 0);
+  K.box(trim, 1.44, 0.02, 0.1, 0, 0.868, zW + 0.05, 0.1, 0, 0);                    // scuttle under the wipers
+  for (const wx of [0.36, -0.26]) K.rod(trim, wx, 0.885, zW + 0.06, wx - 0.5, 0.92, zW + 0.015, 0.008, 5, false);
   for (const sx of [1, -1]) {
-    K.box(body, 0.06, belt - bot, zW - zR, sx * (W - 0.03), (belt + bot) / 2, (zW + zR) / 2);
-    K.box(trim, 0.03, 0.05, zW - zR, sx * (W - 0.02), belt + 0.01, (zW + zR) / 2); // window sill
+    K.box(inner, 0.02, belt - bot - 0.04, zW - zR - 0.04, sx * (W - 0.09), (belt + bot) / 2, (zW + zR) / 2); // door cards
+    K.rbox(trim, 0.05, 0.035, zW - zR, sx * (W - 0.045), belt + 0.008, (zW + zR) / 2);                       // window sill
+    K.rbox(trim, 0.05, 0.09, 1.82, sx * (W - 0.03), 0.25, 0);                                             // sill skirt
   }
-  K.box(M.rubberBlack, 2 * W - 0.1, 0.04, zW - zR, 0, 0.2, (zW + zR) / 2);
-  if (o.van) {
-    // tall cargo body behind the front seats
-    K.box(body, 2 * W, 2.12 - bot, zR - zB, 0, (2.12 + bot) / 2, (zR + zB) / 2);
-    K.box(body, 2 * W - 0.1, 0.08, zW - zR + 0.4, 0, roofY + 0.04, (zW + zR) / 2 - 0.2);
-    for (const sx of [1, -1]) K.box(trim, 0.012, 1.7, 0.012, sx * 0.02, 1.1, zB - 0.005);
-    K.box(trim, 0.012, 1.7, 0.012, 0, 1.1, zB - 0.006);
-    K.box(M.chrome, 0.04, 0.12, 0.02, 0.08, 1.05, zB - 0.012); K.box(M.chrome, 0.04, 0.12, 0.02, -0.08, 1.05, zB - 0.012);
-  } else {
-    // boot
-    K.box(body, 2 * W, belt - bot - 0.02, zR - zB, 0, (belt - 0.02 + bot) / 2, (zR + zB) / 2);
-    K.box(trim, 1.4, 0.012, 0.04, 0, belt - 0.01, zR - 0.08);
-  }
-  // greenhouse: roof, pillars, glass
-  const roofZ0 = o.van ? zR : -1.0, roofZ1 = 0.46;
-  K.box(body, 1.66, 0.06, roofZ1 - roofZ0, 0, roofY + 0.03, (roofZ0 + roofZ1) / 2);
+  if (van) {
+    for (const sx of [1, -1]) { K.box(trim, 0.008, 1.55, 0.008, sx * 0.02, 1.2, zB - 0.021); K.rbox(M.chrome, 0.04, 0.12, 0.02, sx * 0.08, 1.05, zB - 0.026); K.rbox(trim, 0.02, 0.03, 1.5, sx * (W - 0.032), 1.25, (zR + zB) / 2 - 0.05); }
+  } else K.box(trim, 1.36, 0.008, 0.02, 0, belt + 0.021, zR - 0.1);
+  // greenhouse: curved roof, pillars, screens
+  const roofZ0 = van ? zR : -1.0, roofZ1 = 0.46;
+  K.geo(carRoof(roofZ0, roofZ1, van), body, 0, 0, 0);
   for (const sx of [1, -1]) {
-    K.beam(body, sx * 0.86, belt, zW, sx * 0.8, roofY, roofZ1, 0.07, 0.07);
-    if (!o.van) K.beam(body, sx * 0.86, belt, zR, sx * 0.8, roofY, roofZ0, 0.07, 0.14);
-    K.beam(trim, sx * 0.875, belt, o.van ? zR + 0.04 : -0.3, sx * 0.82, roofY, o.van ? zR + 0.04 : -0.3, 0.06, 0.09);
+    K.beam(body, sx * 0.862, belt - 0.02, zW - 0.01, sx * 0.795, roofY, roofZ1 + 0.01, 0.05, 0.075);
+    if (!van) K.beam(body, sx * 0.862, belt - 0.02, zR + 0.05, sx * 0.795, roofY, roofZ0 + 0.05, 0.05, 0.2);
+    K.beam(trim, sx * 0.872, belt, van ? zR + 0.04 : -0.3, sx * 0.812, roofY - 0.02, van ? zR + 0.04 : -0.3, 0.045, 0.09);
   }
-  K.beam(glass, 0, belt + 0.02, zW - 0.02, 0, roofY - 0.01, roofZ1 + 0.02, 1.64, 0.012, false);
-  if (!o.van) K.beam(glass, 0, belt + 0.02, zR + 0.02, 0, roofY - 0.01, roofZ0 - 0.02, 1.64, 0.012, false);
-  const fwd = sideGlass('carF' + (o.van ? 'v' : ''), o.van
+  K.geo(carScreen(zW, roofZ1 + 0.03, 0.075), glass, 0, 0, 0, 0, 0, 0, 1, false);
+  if (!van) K.geo(carScreen(zR, roofZ0 - 0.02, -0.06), glass, 0, 0, 0, 0, 0, 0, 1, false);
+  const fwd = sideGlass('carF' + (van ? 'v' : ''), van
     ? [[zR + 0.06, belt + 0.02], [zW - 0.03, belt + 0.02], [roofZ1 + 0.01, roofY - 0.02], [zR + 0.06, roofY - 0.02]]
     : [[-0.27, belt + 0.02], [zW - 0.03, belt + 0.02], [roofZ1 + 0.01, roofY - 0.02], [-0.27, roofY - 0.02]]);
-  for (const sx of [1, -1]) K.geo(fwd, glass, sx * 0.85, 0, 0, 0, -PI / 2, 0, 1, false);
-  if (!o.van) {
-    const rear = sideGlass('carR', [[zR + 0.03, belt + 0.02], [-0.33, belt + 0.02], [-0.33, roofY - 0.02], [roofZ0 - 0.01, roofY - 0.02]]);
-    for (const sx of [1, -1]) K.geo(rear, glass, sx * 0.85, 0, 0, 0, -PI / 2, 0, 1, false);
-  }
+  // the panes lean in with the pillars
+  const pane = (g) => { for (const sx of [1, -1]) K.put(g, glass, sx * 0.945, 0, 0, 0, -PI / 2, 0, 1, 1, 1, false); const L = K.parts; for (const [q, sx] of [[L[L.length - 2], 1], [L[L.length - 1], -1]]) q.m.premultiply(_W.makeShear(0, 0, -sx * 0.093, 0, 0, 0)); };
+  pane(fwd);
+  if (!van) pane(sideGlass('carR', [[zR + 0.13, belt + 0.02], [-0.33, belt + 0.02], [-0.33, roofY - 0.02], [roofZ0 + 0.13, roofY - 0.02]]));
   // ---- inside ----
   const dx = 0.4; // driver on the left (+x)
   K.box(inner, 1.72, 0.24, 0.24, 0, 0.86, 0.64);                       // dashboard
-  K.box(trim, 1.72, 0.03, 0.26, 0, 0.995, 0.63);                        // dash top
-  K.box(trim, 0.42, 0.09, 0.12, dx, 1.04, 0.6);                         // instrument hood
+  K.rbox(trim, 1.72, 0.05, 0.28, 0, 0.995, 0.63);                        // dash top
+  K.rbox(trim, 0.42, 0.09, 0.14, dx, 1.04, 0.6);                         // instrument hood
   K.box(M.screen, 0.3, 0.09, 0.01, dx, 0.98, 0.535, -0.2, 0, 0, false); // gauges
   K.box(M.screen, 0.22, 0.13, 0.01, 0, 0.9, 0.515, -0.25, 0, 0, false); // centre screen
   K.box(inner, 0.24, 0.32, 0.86, 0, 0.36, 0.08);                         // centre console
@@ -138,36 +133,42 @@ export function carKit(color, o = {}) {
     K.box(inner, 0.46, 0.02, 0.18, sx * 0.42, roofY - 0.035, 0.36);      // sun visors
     // front seats
     K.box(inner, 0.42, 0.3, 0.4, sx * 0.4, 0.39, -0.05);
-    K.box(seatM, 0.5, 0.12, 0.5, sx * 0.4, 0.6, -0.05);
-    K.box(seatM, 0.5, 0.64, 0.12, sx * 0.4, 0.98, -0.36, -0.16, 0, 0);
-    K.box(seatM, 0.28, 0.16, 0.09, sx * 0.4, 1.42, -0.43);
+    K.rbox(seatM, 0.5, 0.12, 0.5, sx * 0.4, 0.6, -0.05);
+    K.rbox(seatM, 0.5, 0.64, 0.12, sx * 0.4, 0.98, -0.36, -0.16, 0, 0);
+    K.rbox(seatM, 0.28, 0.16, 0.09, sx * 0.4, 1.42, -0.43);
     K.box(trim, 0.03, 0.4, 0.04, sx * 0.975 * W, 0.7, -0.05);             // arm rest on the door
   }
   if (!o.van) {
     K.box(inner, 1.5, 0.28, 0.44, 0, 0.36, -0.8);
-    K.box(seatM, 1.5, 0.12, 0.48, 0, 0.56, -0.8);
-    K.box(seatM, 1.5, 0.6, 0.12, 0, 0.92, -1.08, -0.18, 0, 0);
-    for (const sx of [1, -1]) K.box(seatM, 0.26, 0.14, 0.08, sx * 0.45, 1.3, -1.15);
+    K.rbox(seatM, 1.5, 0.12, 0.48, 0, 0.56, -0.8);
+    K.rbox(seatM, 1.5, 0.6, 0.12, 0, 0.92, -1.08, -0.18, 0, 0);
+    for (const sx of [1, -1]) K.rbox(seatM, 0.26, 0.14, 0.08, sx * 0.45, 1.3, -1.15);
   } else K.box(inner, 2 * W - 0.1, roofY - 0.3, 0.04, 0, 0.95, zR + 0.03);   // bulkhead behind the seats
   // ---- outside details ----
-  K.box(trim, 1.92, 0.2, 0.16, 0, 0.33, zF + 0.02);
-  K.box(trim, 0.9, 0.16, 0.02, 0, 0.6, zF + 0.005);
+  K.rbox(trim, 1.62, 0.17, 0.12, 0, 0.345, zF + 0.0, 0, 0, 0, true, 0.05);                  // lower intake and lip
+  K.rbox(trim, 1.0, 0.13, 0.05, 0, 0.555, zF + 0.028, 0, 0, 0, true, 0.03);
+  for (let i = 0; i < 3; i++) K.rbox(M.chrome, 0.94, 0.012, 0.012, 0, 0.52 + i * 0.036, zF + 0.054);
+  K.cyl(M.chrome, 0.045, 0.012, 0, 0.64, zF + 0.044, PI / 2, 0, 0, 18);
   for (const sx of [1, -1]) {
-    K.box(M.lamp, 0.34, 0.12, 0.03, sx * 0.62, 0.64, zF + 0.005, 0, 0, 0, false);
-    K.box(M.amberLight, 0.1, 0.06, 0.03, sx * 0.84, 0.55, zF + 0.005, 0, 0, 0, false);
-    K.box(M.redLight, 0.32, 0.12, 0.03, sx * 0.68, o.van ? 0.95 : 0.7, zB - 0.005, 0, 0, 0, false);
+    // headlamps wrap round the corner behind a dark bezel
+    K.put(GEO.pea, trim, sx * 0.63, 0.615, zF - 0.075, 0.08, sx * 0.42, 0, 0.2, 0.068, 0.12, false);
+    K.put(GEO.pea, M.lamp, sx * 0.62, 0.618, zF - 0.052, 0.08, sx * 0.4, 0, 0.165, 0.048, 0.11, false);
+    K.put(GEO.pea, M.amberLight, sx * 0.785, 0.612, zF - 0.115, 0, sx * 0.8, 0, 0.055, 0.032, 0.06, false);
+    K.put(GEO.pea, M.lamp, sx * 0.62, 0.36, zF + 0.055, 0, 0, 0, 0.05, 0.04, 0.02, false);
+    if (van) { K.rbox(M.redLight, 0.09, 0.34, 0.05, sx * 0.83, 1.02, zB + 0.005, 0, 0, 0, false, 0.02); K.rbox(M.amberLight, 0.09, 0.1, 0.05, sx * 0.83, 1.26, zB + 0.005, 0, 0, 0, false, 0.02); }
+    else { K.put(GEO.pea, trim, sx * 0.62, 0.69, zB + 0.055, 0, -sx * 0.32, 0, 0.215, 0.062, 0.11, false); K.put(GEO.pea, M.redLight, sx * 0.62, 0.69, zB + 0.035, 0, -sx * 0.32, 0, 0.19, 0.046, 0.105, false); }
     // mirrors
-    K.beam(trim, sx * W, 0.92, 0.66, sx * (W + 0.1), 0.96, 0.62, 0.03, 0.03);
-    K.box(body, 0.06, 0.12, 0.17, sx * (W + 0.13), 0.98, 0.62);
+    K.beam(trim, sx * (W - 0.05), 0.9, 0.64, sx * (W + 0.1), 0.95, 0.62, 0.03, 0.05);
+    K.put(GEO.pea, body, sx * (W + 0.13), 0.98, 0.625, 0, 0, 0, 0.055, 0.075, 0.1); K.rbox(M.mirror || M.chrome, 0.01 + 0.06, 0.1, 0.01, sx * (W + 0.128), 0.98, 0.548, 0, 0, 0, false, 0.004);
     // door seams and handles
-    for (const z of o.van ? [zW - 0.02, zR + 0.03] : [zW - 0.02, -0.3, zR + 0.02]) K.box(trim, 0.012, belt - bot - 0.04, 0.012, sx * (W + 0.002), (belt + bot) / 2, z);
-    for (const z of o.van ? [0.05] : [0.05, -0.8]) K.box(M.chrome, 0.02, 0.03, 0.13, sx * (W + 0.008), 0.74, z);
-    // wheel wells
-    for (const wz of [-1.38, 1.38]) K.box(M.black, 0.012, 0.3, 0.92, sx * (W + 0.002), 0.53, wz);
+    for (const z of van ? [zW - 0.02, zR + 0.03] : [zW - 0.02, -0.3]) K.box(trim, 0.012, belt - bot - 0.1, 0.008, sx * (W - 0.004), (belt + bot) / 2 + 0.01, z);
+    for (const z of van ? [0.05] : [0.0, -0.78]) K.rbox(M.chrome, 0.028, 0.026, 0.15, sx * (W + 0.008), 0.775, z);
+    K.cyl(M.chrome, 0.035, 0.12, sx * 0.55, 0.24, zB + 0.03, PI / 2, 0, 0, 12);
   }
-  K.box(trim, 1.92, 0.2, 0.16, 0, 0.33, zB - 0.02);
-  K.box(M.white, 0.4, 0.1, 0.012, 0, 0.36, zF + 0.106, 0, 0, 0, false);
-  K.box(M.white, 0.4, 0.1, 0.012, 0, 0.5, zB - 0.012, 0, 0, 0, false);
+  K.rbox(trim, 1.6, 0.16, 0.12, 0, 0.35, zB + 0.01, 0, 0, 0, true, 0.05);
+  if (!van) K.rbox(M.chrome, 0.8, 0.02, 0.014, 0, 0.705, zB - 0.036);
+  K.rbox(M.white, 0.46, 0.11, 0.012, 0, 0.4, zF + 0.066, 0, 0, 0, false, 0.004);
+  K.rbox(M.white, 0.46, 0.11, 0.012, 0, 0.55, zB - 0.04, 0, 0, 0, false, 0.004);
   return {
     kit: K,
     wheels: [[0.83, 1.38], [-0.83, 1.38], [0.83, -1.38], [-0.83, -1.38]].map(([x, z]) => ({ x, y: 0.34, z, r: 0.34, w: 0.24 })),
@@ -181,17 +182,12 @@ export function carKit(color, o = {}) {
 
 // wheels as kit parts (static vehicles)
 export function kitWheel(K, x, y, z, r, w) {
-  K.cyl(M.rubberBlack, r, w, x, y, z, 0, 0, PI / 2, 18);
-  K.cyl(M.chrome, r * 0.6, w + 0.01, x, y, z, 0, 0, PI / 2, 12);
-  K.cyl(M.darkSteel, r * 0.2, w + 0.04, x, y, z, 0, 0, PI / 2, 8);
+  K.geo(tyreGeo(w / r), M.rubberBlack, x, y, z, 0.3, 0, 0, r); K.geo(rimGeo(w / r, r > 0.42), M.chrome, x, y, z, 0.3, 0, 0, r); K.geo(discGeo(w / r), M.darkSteel, x, y, z, 0, 0, 0, r, false);
 }
 // a spinning wheel (dynamic vehicles): returns the group, spin it on rotation.x
 export function wheelMesh(r, w) {
   const g = new THREE.Group();
-  const tire = new THREE.Mesh(GEO.cyl(18), M.rubberBlack); tire.scale.set(r, w, r); tire.rotation.z = PI / 2; g.add(tire);
-  const rim = new THREE.Mesh(GEO.cyl(12), M.chrome); rim.scale.set(r * 0.6, w + 0.01, r * 0.6); rim.rotation.z = PI / 2; g.add(rim);
-  for (let i = 0; i < 5; i++) { const n = new THREE.Mesh(GEO.box, M.darkSteel); n.scale.set(w + 0.03, 0.04, 0.04); const a = (i / 5) * PI * 2; n.position.set(0, Math.cos(a) * r * 0.36, Math.sin(a) * r * 0.36); g.add(n); }
-  g.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+  for (const [q, m] of [[tyreGeo(w / r), M.rubberBlack], [rimGeo(w / r, r > 0.42), M.chrome], [discGeo(w / r), M.darkSteel]]) { const o = new THREE.Mesh(q, m); o.scale.setScalar(r); o.castShadow = m === M.rubberBlack; g.add(o); }
   return g;
 }
 
@@ -200,20 +196,20 @@ export function wheelMesh(r, w) {
 // pedals. Spans z from zB (back wall) to zF (front face). Returns driver seat and wheel placement.
 // ---------------------------------------------------------------------------------------------
 export function truckCabKit(K, color, zB, zF, o = {}) {
-  const body = paint(color, 0.32, 0.5), trim = M.black, inner = paint(0x2d3136, 0.85, 0.05), glass = M.carGlass;
+  const body = carPaint(color), trim = M.black, inner = paint(0x2d3136, 0.85, 0.05), glass = M.carGlass;
   const hw = o.hw || 1.25, fl = 1.07, top = 2.86, low = 0.5, win = 1.55, L = zF - zB, zc = (zF + zB) / 2;
   // lower shell
-  K.box(body, 2 * hw, win - low, 0.1, 0, (win + low) / 2, zF - 0.05);
-  for (const sx of [1, -1]) K.box(body, 0.08, win - low, L, sx * (hw - 0.04), (win + low) / 2, zc);
-  K.box(body, 2 * hw, top - low, 0.1, 0, (top + low) / 2, zB + 0.05);
+  K.rbox(body, 2 * hw, win - low, 0.1, 0, (win + low) / 2, zF - 0.05);
+  for (const sx of [1, -1]) K.rbox(body, 0.08, win - low, L, sx * (hw - 0.04), (win + low) / 2, zc);
+  K.rbox(body, 2 * hw, top - low, 0.1, 0, (top + low) / 2, zB + 0.05);
   K.box(M.plate, 2 * hw - 0.14, 0.08, L - 0.15, 0, fl - 0.04, zc);
   K.box(M.darkSteel, 1.0, 0.55, L, 0, 0.75, zc);
   // roof, pillars, glass
-  K.box(body, 2 * hw + 0.02, 0.12, L, 0, top + 0.06, zc);
-  K.box(body, 2 * hw - 0.3, 0.3, L * 0.6, 0, top + 0.27, zc - L * 0.15); // roof deflector
+  K.rbox(body, 2 * hw + 0.02, 0.12, L, 0, top + 0.06, zc);
+  K.rbox(body, 2 * hw - 0.3, 0.3, L * 0.6, 0, top + 0.27, zc - L * 0.15); // roof deflector
   for (const sx of [1, -1]) {
-    K.box(body, 0.1, top - win, 0.12, sx * (hw - 0.05), (top + win) / 2, zF - 0.06);
-    K.box(body, 0.1, top - win, 0.14, sx * (hw - 0.05), (top + win) / 2, zB + 0.32);
+    K.rbox(body, 0.1, top - win, 0.12, sx * (hw - 0.05), (top + win) / 2, zF - 0.06);
+    K.rbox(body, 0.1, top - win, 0.14, sx * (hw - 0.05), (top + win) / 2, zB + 0.32);
     K.box(glass, 0.015, top - win - 0.1, L - 0.5, sx * (hw - 0.03), (top + win) / 2, zc + 0.08, 0, 0, 0, false);
   }
   K.box(glass, 2 * hw - 0.2, top - win - 0.08, 0.015, 0, (top + win) / 2, zF - 0.07, 0, 0, 0, false);
@@ -222,15 +218,15 @@ export function truckCabKit(K, color, zB, zF, o = {}) {
   K.box(trim, 1.8, 0.5, 0.02, 0, 0.98, zF + 0.005);
   for (let i = 0; i < 4; i++) K.box(M.chrome, 1.7, 0.03, 0.015, 0, 0.82 + i * 0.11, zF + 0.016);
   for (const sx of [1, -1]) {
-    K.box(M.lamp, 0.34, 0.2, 0.04, sx * 0.9, 0.95, zF + 0.01, 0, 0, 0, false);
+    K.rbox(M.lamp, 0.34, 0.2, 0.04, sx * 0.9, 0.95, zF + 0.01, 0, 0, 0, false);
     K.box(M.amberLight, 0.12, 0.08, 0.04, sx * 1.12, 0.82, zF + 0.01, 0, 0, 0, false);
     K.box(M.plate, 0.32, 0.05, 0.42, sx * (hw - 0.1), 0.42, zF - 1.0);
     K.rod(M.chrome, sx * (hw + 0.02), 1.5, zF - 0.62, sx * (hw + 0.02), 2.4, zF - 0.62, 0.02, 6); // grab handle
     K.beam(trim, sx * hw, 2.4, zF - 0.3, sx * (hw + 0.32), 2.35, zF - 0.1, 0.04, 0.04);
-    K.box(trim, 0.08, 0.42, 0.22, sx * (hw + 0.36), 2.1, zF - 0.1);
+    K.rbox(trim, 0.1, 0.42, 0.22, sx * (hw + 0.36), 2.1, zF - 0.1);
     K.box(M.amberLight, 0.12, 0.06, 0.06, sx * 0.85, top + 0.15, zF - 0.1, 0, 0, 0, false);
   }
-  K.box(trim, 2 * hw + 0.1, 0.32, 0.26, 0, 0.56, zF + 0.08);
+  K.rbox(trim, 2 * hw + 0.1, 0.32, 0.26, 0, 0.56, zF + 0.08);
   K.box(M.white, 0.5, 0.12, 0.012, 0, 0.56, zF + 0.215, 0, 0, 0, false);
   // ---- inside ----
   const zs = zF - 1.25, dx = 0.55;
@@ -245,9 +241,9 @@ export function truckCabKit(K, color, zB, zF, o = {}) {
   for (const [px, w, h] of [[dx + 0.16, 0.08, 0.11], [dx + 0.03, 0.1, 0.11], [dx - 0.13, 0.06, 0.17]]) K.box(M.darkSteel, w, h, 0.025, px, fl + 0.1, zs + 0.66, -0.6, 0, 0);
   for (const sx of [1, -1]) {
     K.box(inner, 0.46, 0.33, 0.46, sx * dx, fl + 0.165, zs);
-    K.box(o.seat || M.seatDark, 0.56, 0.14, 0.56, sx * dx, fl + 0.4, zs);
-    K.box(o.seat || M.seatDark, 0.56, 0.72, 0.13, sx * dx, fl + 0.83, zs - 0.33, -0.12, 0, 0);
-    K.box(o.seat || M.seatDark, 0.3, 0.2, 0.1, sx * dx, fl + 1.3, zs - 0.38);
+    K.rbox(o.seat || M.seatDark, 0.56, 0.14, 0.56, sx * dx, fl + 0.4, zs);
+    K.rbox(o.seat || M.seatDark, 0.56, 0.72, 0.13, sx * dx, fl + 0.83, zs - 0.33, -0.12, 0, 0);
+    K.rbox(o.seat || M.seatDark, 0.3, 0.2, 0.1, sx * dx, fl + 1.3, zs - 0.38);
     K.box(inner, 0.5, 0.025, 0.2, sx * 0.55, top - 0.05, zF - 0.32);   // visors
   }
   K.box(inner, 2 * hw - 0.2, 0.55, 0.6, 0, fl + 0.28, zB + 0.4);  // bunk behind the seats
