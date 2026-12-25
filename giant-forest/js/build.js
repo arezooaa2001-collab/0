@@ -74,14 +74,30 @@ const Build = (() => {
     let t = null; World.eachTree(x, z, d.r + 1.1, q => { if (!q.cut) t = q; }); if (t) return 'یک درخت سر راه است، اول ببُرش'; for (const s of list) { const q = Math.hypot(s.x - x, s.z - z); if (d.snap && s.d.snap) { if (d.snap === s.d.snap && q < .6 && (d.id === s.id || d.snap === 'edge') && (d.snap === 'cell' || Math.abs(Math.cos(s.r - r)) > .7)) return 'این‌جا قبلاً ساخته شده'; } else if (q < (d.r + s.d.r) * (d.snap || s.d.snap ? .62 : .85)) return 'این‌جا جا نیست'; } return '';
   }
   function snapTo(d, x, z, r) { if (!d.snap) return [x, z, r]; r = Math.round(r / (Math.PI / 2)) * (Math.PI / 2); const cell = v => Math.floor(v / 3) * 3 + 1.5, edge = v => Math.round(v / 3) * 3; if (d.snap === 'cell') return [cell(x), cell(z), r]; return Math.abs(Math.cos(r)) > .5 ? [cell(x), edge(z), r] : [edge(x), cell(z), r]; }
+  /* ----- picking things up again: they go back to the bag whole, and can be put down again for free, for ever ----- */
+  const stock = id => (G.store[id] || []).length; let lit = null, litM = []; const hi = new THREE.MeshBasicMaterial({ color: '#ffd84a', transparent: true, opacity: .34, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
+  function glow(s) { if (lit === s) return; for (const m of litM) m.parent?.remove(m); litM = []; lit = s; if (!s) return; const ms = []; s.g.traverse(m => { if (m.isMesh) ms.push(m); }); for (const m of ms) { const h = new THREE.Mesh(m.geometry, hi); m.add(h); litM.push(h); } }
+  /** the building the player means: in front of them, or the one they stand in */
+  function aimed(p, yaw, pitch) {
+    let best = 2.5, hit = null; for (const s of list) {
+      const dx = s.x - p.x, dz = s.z - p.z, d = Math.hypot(dx, dz); if (d - s.d.r > 2.7) continue; const inside = d < s.d.r * .8, a = d < .5 ? 0 : Math.abs(angDiff(yaw, Math.atan2(dx, dz))); if (!inside && a > 1.1) continue;
+      let k = (inside ? Math.min(a, .9) : a) + Math.max(0, d - s.d.r) * .5; if (s.id === 'floor') k += pitch < -.3 ? -1 : 1.1; if (s.id === 'roof') k += pitch > .2 ? -1 : 1.1; if (k < best) { best = k; hit = s; }
+    } return hit;
+  }
+  function pick(s) {
+    if (!s || !list.includes(s)) return false; const holds = s.id === 'cage' && G.won && Math.hypot(Giant.pos.x - s.x, Giant.pos.z - s.z) < 2.5;
+    if (holds) { if (s.g.userData.drop.position.y > .15) return false; if (!(s.sure > G.t)) { s.sure = G.t + 5; UI.toast('غول توی این قفس است! اگر یک بار دیگر برداری، آزاد می‌شود', 'no'); Snd.no(); return false; } }
+    glow(null); (G.store[s.id] ||= []).push(s.hp); remove(s); Snd.wood(s); UI.toast(`${s.d.name} به کیفت برگشت`, 'bag'); if (holds) G.freeGiant(); G.save?.(); return true;
+  }
   const api = {
+    stock, pick, aimed, glow,
     DEFS, list, add, remove, collide, blocked, cover, camo, owned, afford, why, cageMesh, flame, crate, planks: { W1, W2, W3, THATCH }, box, post, logH, awning, flag, grp,
     get ghost() { return ghost; },
-    start(id) { api.cancel(); const d = DEFS[id], g = d.make(); g.traverse(m => { if (m.isMesh) { m.material = ok; m.castShadow = m.receiveShadow = false; } }); scene.add(g); ghost = { d, g, turn: 0, why: '' }; },
+    start(id, bag = false) { api.cancel(); const d = DEFS[id], g = d.make(); g.traverse(m => { if (m.isMesh) { m.material = ok; m.castShadow = m.receiveShadow = false; } }); scene.add(g); ghost = { d, g, turn: 0, why: '', bag }; },
     cancel() { if (ghost) { scene.remove(ghost.g); ghost = null; } },
     turn() { if (ghost) { ghost.turn += ghost.d.snap ? Math.PI / 2 : Math.PI / 8; Snd.ui(); } },
-    aim(p, yaw) { if (!ghost) return; const d = ghost.d, k = d.r + (d.snap ? 1.6 : 1.7); let [x, z, r] = snapTo(d, p.x + Math.sin(yaw) * k, p.z + Math.cos(yaw) * k, (d.snap ? yaw : yaw + Math.PI) + ghost.turn); Object.assign(ghost, { x, z, r }); ghost.g.position.set(x, baseY(d, x, z, r) + .02, z); ghost.g.rotation.y = r; ghost.why = !afford(d) ? 'چوب یا سکه‌ات کم است' : why(d, x, z, r); const m = ghost.why ? bad : ok; ghost.g.traverse(q => { if (q.isMesh) q.material = m; }); },
-    place() { if (!ghost) return false; const { d, x, z, r } = ghost; if (ghost.why) { UI.toast(ghost.why, 'no'); Snd.no(); return false; } G.wood -= d.w; G.addCoins(-d.c); add(d.id, x, z, r); G.onBuilt?.(d); if (!d.snap || !afford(d)) api.cancel(); return true; },
+    aim(p, yaw) { if (!ghost) return; const d = ghost.d, k = d.r + (d.snap ? 1.6 : 1.7); let [x, z, r] = snapTo(d, p.x + Math.sin(yaw) * k, p.z + Math.cos(yaw) * k, (d.snap ? yaw : yaw + Math.PI) + ghost.turn); Object.assign(ghost, { x, z, r }); ghost.g.position.set(x, baseY(d, x, z, r) + .02, z); ghost.g.rotation.y = r; ghost.why = !stock(d.id) && !afford(d) ? 'چوب یا سکه‌ات کم است' : why(d, x, z, r); const m = ghost.why ? bad : ok; ghost.g.traverse(q => { if (q.isMesh) q.material = m; }); },
+    place() { if (!ghost) return false; const { d, x, z, r } = ghost; if (ghost.why) { UI.toast(ghost.why, 'no'); Snd.no(); return false; } const had = stock(d.id); if (had) { const s = add(d.id, x, z, r, { hp: G.store[d.id].pop() }); s.t = 0; } else { G.wood -= d.w; G.addCoins(-d.c); add(d.id, x, z, r); } G.onBuilt?.(d, had); if (!d.snap || !(stock(d.id) || !ghost.bag && afford(d))) api.cancel(); return true; },
     /** free spot near a point for a helper to build on */
     spot(id, x, z) { const d = DEFS[id]; for (let i = 0; i < 90; i++) { const a = i * 2.4, q = 3 + i * .42, r = Math.atan2(-Math.cos(a), -Math.sin(a)); const [sx, sz, sr] = snapTo(d, x + Math.cos(a) * q, z + Math.sin(a) * q, d.snap ? 0 : Math.atan2(-Math.cos(a), -Math.sin(a))); if (!why(d, sx, sz, sr)) return { x: sx, z: sz, r: sr }; } return null; },
     income() { let c = 0, w = 0; for (const s of list) { c += s.d.ic || 0; w += s.d.iw || 0; } return { c, w }; },
@@ -92,7 +108,7 @@ const Build = (() => {
         if (s.d.ic && G.mode === 'play') { s.t += dt; if (s.t > 10) { s.t -= 10; G.addCoins(s.d.ic); if (s.d.iw) G.addWood(s.d.iw, true); if (near < 40) { const p = { x: s.x, y: s.y + 2.2, z: s.z }; Fx.coins(p, Math.min(9, 2 + s.d.ic / 12)); UI.float(p, `+${fa(s.d.ic)}`, 'coin'); if (near < 16) Snd.coin(); } } }
       }
     },
-    clear() { api.cancel(); while (list.length) { const s = list.pop(); scene.remove(s.g); } }
+    clear() { api.cancel(); glow(null); while (list.length) { const s = list.pop(); scene.remove(s.g); } }
   };
   return api;
 })();
