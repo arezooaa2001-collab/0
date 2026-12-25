@@ -17,8 +17,10 @@
   const SW = '<circle cx="24" cy="24" r="6"/>' + [0, 1, 2, 3, 4, 5, 6, 7].map(i => { const a = i * TAU / 8, r = i % 2 ? 19 : 14; return `<circle cx="${24 + Math.cos(a) * r}" cy="${24 + Math.sin(a) * r}" r="${i % 2 ? 2.6 : 3.8}"/>`; }).join(''), HORN = '<path d="M8 19h8l14-10v30L16 29H8zM36 16q5 8 0 16l3 2q7-10 0-20z"/>';
   UI.carMode = v => { B.classList.toggle('car', v); $('bSwarm').firstElementChild.innerHTML = v ? HORN : SW; $('bSwarm').lastElementChild.textContent = v ? 'بوق' : 'پخش شو'; $('bJump').lastElementChild.textContent = v ? 'ترمز' : 'پرش'; keys(v); };
   const kb = l => l.map(([k, t]) => `<span><kbd>${k}</kbd> ${t}</span>`).join('');
-  const keys = v => { $('keys').innerHTML = v ? kb([['W A S D', 'رانندگی'], ['Space', 'ترمز'], ['Q', 'بوق'], ['V', 'دید']]) : kb([['W A S D', 'حرکت'], ['Shift', 'دویدن'], ['Space', 'پرش'], ['Q', 'پخش‌شدن و پرواز'], ['V', 'دید']]); };
-  const help = () => { const l = UI.touch ? [['دایره‌ی چپ', 'راه‌رفتن؛ تا ته بکشی می‌دوی'], ['کشیدن روی صفحه', 'چرخاندن دید'], ['پخش شو', 'تبدیل به ابر نقطه، پرواز و رد شدن از دیوار'], ['چشم', 'دیدن از چشم خودت']] : [['W A S D', 'حرکت'], ['ماوس', 'چرخاندن دید'], ['E', 'سوار شدن، کمک، سلام'], ['Q', 'تبدیل به ابر نقطه، پرواز و رد شدن از دیوار'], ['V', 'دیدن از چشم خودت']]; $('help').innerHTML = l.map(([a, b]) => `<b>${a}</b><span>${b}</span>`).join(''); };
+  const keys = v => { const r = Park.on?.r; $('keys').innerHTML = kb(r ? [...(r.drive ? [['W A S D', 'رانندگی']] : r.spin ? [['A D', 'چرخاندن فنجون']] : []), ['ماوس', r.game ? 'نشانه‌گیری' : 'نگاه کردن'], ['E', 'تعامل'], ...(r.game ? [['S', 'ول کردن']] : [['V', 'دید']])] : v ? [['W A S D', 'رانندگی'], ['E', 'تعامل'], ['Space', 'ترمز'], ['Q', 'بوق'], ['V', 'دید']] : [['W A S D', 'حرکت'], ['E', 'تعامل'], ['Shift', 'دویدن'], ['Space', 'پرش'], ['Q', 'پرواز'], ['V', 'دید']]); };
+  UI.rideMode = r => { B.classList.toggle('ride', !!r); B.classList.toggle('joy', !!(r && (r.drive || r.spin))); B.classList.toggle('aim', !!r?.game); input.jx = input.jy = 0; keys(false); mapT = 0; };
+  UI.stamps = () => { const N = Park.ALL.length, nm = {}; for (const q of [...Park.rides, ...Park.shop]) nm[q.id] = q.name; $('card').firstElementChild.textContent = `کارت شهربازی: ${fa(Park.done.size)} مهر از ${fa(N)}`; $('card').lastElementChild.innerHTML = Park.ALL.map(i => `<li class="${Park.done.has(i) ? 'on' : ''}">${nm[i]}</li>`).join(''); };
+  const help = () => { const l = UI.touch ? [['دایره‌ی چپ', 'راه‌رفتن؛ تا ته بکشی می‌دوی'], ['کشیدن روی صفحه', 'چرخاندن دید'], ['پخش شو', 'تبدیل به ابر نقطه، پرواز و رد شدن از دیوار'], ['چشم', 'دیدن از چشم خودت'], ['تعامل', 'همه‌ی دستگاه‌های شهربازی، ماشین، نیمکت، مغازه و آدم‌ها']] : [['W A S D', 'حرکت'], ['ماوس', 'چرخاندن دید'], ['E', 'تعامل: همه‌ی دستگاه‌های شهربازی، ماشین، نیمکت، مغازه و آدم‌ها'], ['Q', 'تبدیل به ابر نقطه، پرواز و رد شدن از دیوار'], ['V', 'دیدن از چشم خودت']]; $('help').innerHTML = l.map(([a, b]) => `<b>${a}</b><span>${b}</span>`).join(''); };
 
   // ── نقشه: خودش هم نقطه‌ای است
   const mc = $('map').getContext('2d'); let mapT = 0;
@@ -26,7 +28,7 @@
     const S = 224, n = 13, sp = S / 2 / n, R = 5.2; mc.clearRect(0, 0, S, S); const s = Math.sin(cam.yaw), c = Math.cos(cam.yaw), px = World.gpix;
     for (let i = -n; i <= n; i++) for (let k = -n; k <= n; k++) { if (i * i + k * k > (n - .5) ** 2) continue; const x = player.x - c * i * R - s * k * R, z = player.z + s * i * R - c * k * R; const g = groundPx(x, z); let col = `rgb(${px[g]},${px[g + 1]},${px[g + 2]})`; if (hitsNear(x, z).some(b => b[4] > 2.8 && b[3] - b[0] > .8 && b[5] - b[2] > .8 && x > b[0] - 1 && x < b[3] + 1 && z > b[2] - 1 && z < b[5] + 1)) col = '#f3cdb6'; mc.fillStyle = col; mc.beginPath(); mc.arc(S / 2 + i * sp, S / 2 + k * sp, sp * .4, 0, TAU); mc.fill(); }
     const mark = (x, z, col, r, clip) => { const dx = x - player.x, dz = z - player.z; let u = (-dx * c + dz * s) / R * sp, v = -(dx * s + dz * c) / R * sp; const d = Math.hypot(u, v), M = S / 2 - 14; if (d > M) { if (!clip) return; u *= M / d; v *= M / d; } mc.fillStyle = '#2b1a40'; mc.beginPath(); mc.arc(S / 2 + u, S / 2 + v, r + 4, 0, TAU); mc.fill(); mc.fillStyle = col; mc.beginPath(); mc.arc(S / 2 + u, S / 2 + v, r, 0, TAU); mc.fill(); };
-    for (const o of orbs) if (o.w <= 0) mark(o.x, o.z, '#ffd75e', 4.5);
+    for (const q of Park.rides) mark(q.x, q.z, Park.done.has(q.id) ? '#8fe0d8' : '#1fc9bb', 6); for (const o of orbs) if (o.w <= 0) mark(o.x, o.z, '#ffd75e', 4.5);
     if (!mission) for (const o of offers) mark(o.p.x, o.p.z, '#ff4a78', 8, true);
     else if (mission.type === 'cat' && !mission.on) { mark(mission.cx, mission.cz, '#ffffff33', 1, true); const dx = mission.cx - player.x, dz = mission.cz - player.z; mc.fillStyle = '#ff4a7866'; mc.save(); mc.beginPath(); mc.arc(S / 2, S / 2, S / 2, 0, TAU); mc.clip(); mc.beginPath(); mc.arc(S / 2 + (-dx * c + dz * s) / R * sp, S / 2 - (dx * s + dz * c) / R * sp, 16 / R * sp, 0, TAU); mc.fill(); mc.restore(); mark(mission.cx, mission.cz, '#ff4a78', 6, true); }
     else if (mission.type === 'taxi' && !mission.on) mark(mission.p.x, mission.p.z, '#ff4a78', 8, true); else mark(mission.x, mission.z, '#ff4a78', 9, true);
@@ -40,8 +42,8 @@
   };
 
   // ── ورودی
-  const act = () => { ctx = context(); if (ctx) { ctx.f(); mapT = 0; } }, view = () => { cam.fp = !cam.fp; B.classList.toggle('fp', cam.fp); if (cam.fp) { cam.pitch = -.1; if (!player.car) cam.yaw = player.yaw; } else cam.pitch = -.16; };
-  const pause = v => { if (G0.mode !== 'play' && G0.mode !== 'pause') return; G0.mode = v ? 'pause' : 'play'; $('pause').hidden = !v; input.k.clear(); input.jx = input.jy = 0; Sound.sleep(v); if (v) { document.exitPointerLock?.(); $('sSize').value = G0.size; $('sSens').value = G0.sens; $('sSnd').textContent = Sound.on ? 'صدا روشن است' : 'صدا خاموش است'; $('back').focus({ preventScroll: true }); } else save(); };
+  const act = () => { ctx = context(); if (ctx) { ctx.f(); mapT = 0; } }, view = () => { cam.fp = !cam.fp; cam.oy = cam.op = 0; B.classList.toggle('fp', cam.fp); if (cam.fp) { cam.pitch = -.1; if (!player.car) cam.yaw = player.yaw; } else cam.pitch = -.16; };
+  const pause = v => { if (G0.mode !== 'play' && G0.mode !== 'pause') return; G0.mode = v ? 'pause' : 'play'; $('pause').hidden = !v; input.k.clear(); input.jx = input.jy = 0; Sound.sleep(v); if (v) { document.exitPointerLock?.(); $('sSize').value = G0.size; $('sSens').value = G0.sens; $('sSnd').textContent = Sound.on ? 'صدا روشن است' : 'صدا خاموش است'; wxT(); UI.stamps(); $('back').focus({ preventScroll: true }); } else save(); };
   addEventListener('keydown', e => {
     if (G0.mode === 'pause') { if (e.code === 'Escape' || e.code === 'KeyP') pause(false); return; } if (G0.mode !== 'play') return;
     if (/^(Arrow|Space)/.test(e.code)) e.preventDefault(); if (UI.touch) setTouch(false); if (e.repeat) return; input.k.add(e.code);
@@ -66,6 +68,7 @@
   $('act').onclick = act; $('bSwarm').onclick = toggleSwarm; $('bView').onclick = view; $('bMenu').onclick = () => pause(true); $('back').onclick = () => pause(false); $('drop').onclick = () => mission && endTask(false, 'باشه، یه وقت دیگه.');
   const bj = $('bJump'); bj.onpointerdown = e => { input.jump = true; try { bj.setPointerCapture(e.pointerId); } catch { } }; bj.onpointerup = bj.onpointercancel = () => input.jump = false;
   $('sSize').oninput = e => G0.size = +e.target.value; $('sSens').oninput = e => G0.sens = +e.target.value; $('sSnd').onclick = () => { Sound.set(!Sound.on); $('sSnd').textContent = Sound.on ? 'صدا روشن است' : 'صدا خاموش است'; }; $('sTime').onclick = () => { G0.hour = (G0.hour + 3) % 24; UI.toast(`ساعت ${fa(Math.floor(G0.hour))}`); drawFrame(0); };
+  const wxT = () => $('sWx').textContent = `هوا: ${WX[G0.wx.k]}`; $('sWx').onclick = () => { const k = (G0.wx.k + 1) % 4, W = G0.wx; setWx(k); W.t = 240; Object.assign(W, { cloud: k ? (k === 1 ? .75 : 1) : 0, fall: k > 1 ? 1 : 0, wet: k === 2 ? 1 : 0, snow: k === 3 ? 1 : 0 }); wxT(); drawFrame(0); };
   document.addEventListener('visibilitychange', () => { if (document.hidden && G0.mode === 'play') pause(true); });
 
   // ── صفحه‌ی شروع
@@ -73,28 +76,28 @@
   $('kinds').onclick = e => { const b = e.target.closest('button'); if (b) { player.kind = +b.id.slice(1); pickers(); boom(player); $(b.id).focus(); } }; $('shirts').onclick = e => { const b = e.target.closest('button'); if (b) { player.pal = [SHIRT[+b.id.slice(1)], ...player.pal.slice(1)]; pickers(); boom(player); $(b.id).focus(); } };
   UI.title = l => { // اسم بازی هم ابر نقطه است و جلوی دوربین می‌ایستد
     if (G0.mode === 'play' || G0.mode === 'pause' || !Render.basis) return; const r = $('title').getBoundingClientRect(), { fw, f, asp } = Render.basis, D = 5, W = Render.S.w, H = Render.S.h, u = ((r.x + r.width / 2) / W * 2 - 1) * D / f * asp, v = (1 - (r.y + r.height / 2) / H * 2) * D / f, w = Math.min(r.width, r.height * World.P.title.w * .95) / W * 2 * D / f * asp, s = w / World.P.title.w, rt = [-Math.cos(cam.yaw), 0, Math.sin(cam.yaw)], up = [rt[1] * fw[2] - rt[2] * fw[1], rt[2] * fw[0] - rt[0] * fw[2], rt[0] * fw[1] - rt[1] * fw[0]];
-    l.push({ p: World.P.title, x: cam.p[0] + fw[0] * D + rt[0] * u + up[0] * v, y: cam.p[1] + fw[1] * D + up[1] * v, z: cam.p[2] + fw[2] * D + rt[2] * u + up[2] * v, yaw: cam.yaw + PI, s, flat: 1, form: G0.form * 1.4, det: 1.7 });
+    l.push({ p: World.P.title, x: cam.p[0] + fw[0] * D + rt[0] * u + up[0] * v, y: cam.p[1] + fw[1] * D + up[1] * v, z: cam.p[2] + fw[2] * D + rt[2] * u + up[2] * v, yaw: cam.yaw + PI, s, flat: 1, form: G0.form * 1.4, det: 1.2 });
   };
   // پیش از شروع، بازیکن لبه‌ی پشت‌بام ایستاده و کل شهر پیداست
   const menuCam = () => {
     const [x, y, z] = World.roof, side = innerWidth >= 1000 && innerHeight > 560 || innerHeight <= 560, low = innerHeight <= 560, a = calm ? 0 : Math.sin(G0.t * .16) * .05, d = low ? 5.4 : 4.4; Object.assign(player, { x: x - 4.2, y, z: z - 5.7, yaw: PI + .12 });
     cam.yaw = PI + .1 + a + (low ? .1 : side ? -.17 : 0); cam.pitch = low ? -.12 : side ? 0 : -.13; cam.p = [player.x - Math.sin(PI + .1 + a) * d, y + (side ? 1.75 : 1.5), player.z - Math.cos(PI + .1 + a) * d];
   };
-  $('go').onclick = () => { Sound.start(); Sound.fx('form'); G0.mode = 'play'; B.className = 'play' + (UI.touch ? ' touch' : ''); Object.assign(player, { x: 0, y: 0, z: 23.8, yaw: PI, bt: -1, burst: 0 }); cam.yaw = PI; cam.pitch = -.06; cam.sy = undefined; if (!calm) { G0.form = 6; } else G0.form = 999; paintScore(); $('go').blur(); keys(false); setTimeout(() => mission || UI.toast(UI.touch ? 'اون خانم کنار میدان دست تکون می‌ده؛ برو کمکش کن.' : 'اون خانم کنار میدان دست تکون می‌ده؛ برو پیشش و E رو بزن.', 6), 3200); };
+  $('go').onclick = () => { Sound.start(); Sound.fx('form'); G0.mode = 'play'; B.className = 'play' + (UI.touch ? ' touch' : ''); Object.assign(player, { x: 0, y: 0, z: 91.4, yaw: PI, bt: -1, burst: 0 }); cam.yaw = PI; cam.pitch = -.06; cam.sy = undefined; if (!calm) { G0.form = 6; } else G0.form = 999; paintScore(); $('go').blur(); keys(false); setTimeout(() => mission || UI.toast(UI.touch ? 'شهربازی روبه‌روته! کنار هر دستگاه دکمه‌ی «تعامل» رو بزن.' : 'شهربازی روبه‌روته! کنار هر دستگاه E (تعامل) رو بزن.', 6), 3200); };
 
   // ── حلقه‌ی اصلی؛ اگر دستگاه کند بود، وضوح تصویر را کم می‌کند
   let last = 0, avg = 16, chk = 0, dead = false;
   const loop = now => {
     if (dead) return; requestAnimationFrame(loop); const raw = now - last; last = now; const dt = Math.min(raw / 1000, .05); if (G0.mode === 'load') return;
-    if (raw < 200) avg += (raw - avg) * .04; if (now - chk > 1500 && G0.mode === 'play') { chk = now; const S = Render.S; if (avg > 27 && S.scale > .55) S.scale = Math.max(.55, S.scale - .12); else if (avg < 17.4 && S.scale < 1) S.scale = Math.min(1, S.scale + .04); }
-    if (G0.mode !== 'pause') { step(dt); if (G0.mode === 'menu') { menuCam(); tickBoom(player, 0); walkPose(player.ang, 0, 0); player.ang[2] = player.ang[4] = .06; tickMenuPlayer(dt); } else { tickSays(dt); tickHud(dt); } }
-    drawFrame(G0.mode === 'pause' ? 0 : dt); Sound.tick(player.car && G0.mode === 'play' ? player.car.v : null, G0.hour > 19 || G0.hour < 6);
+    if (raw < 200) avg += (raw - avg) * .04; if (now - chk > 1500 && G0.mode === 'play') { chk = now; const S = Render.S; if (avg > 26 && S.scale > .4) S.scale = Math.max(.4, S.scale - (avg > 45 ? .2 : .1)); else if (avg < 17.4 && S.scale < 1) S.scale = Math.min(1, S.scale + .04); }
+    if (G0.mode !== 'pause') { step(dt); if (G0.mode === 'menu') { menuCam(); tickBoom(player, 0); walkPose(player.ang, 0, 0); player.item = null; player.ang[2] = player.ang[4] = .06; tickMenuPlayer(dt); } else { tickSays(dt); tickHud(dt); } }
+    drawFrame(G0.mode === 'pause' ? 0 : dt); Sound.tick(player.car && G0.mode === 'play' ? player.car.v : null, G0.hour > 19 || G0.hour < 6, G0.mode === 'play' ? Math.max(Park.wind(), player.sw ? 6 : 0) : 0, G0.wx.kind < .5 ? G0.wx.fall : 0, G0.mode === 'play' ? clamp(1.25 - Math.hypot(player.x, Math.max(0, Math.abs(player.z - 34) - 40)) / 62) ** 2 : 0);
   };
   const tickMenuPlayer = dt => { if (player.bt >= 0) tickBoom(player, dt); };
   canvas.addEventListener('webglcontextlost', e => { e.preventDefault(); dead = true; fail('کارت گرافیک ارتباطش را از دست داد. صفحه را دوباره باز کن.'); });
 
   (async () => {
-    setTouch(UI.touch); keys(false); load(); pickers(); UI.carMode(false); paintScore();
+    setTouch(UI.touch); keys(false); load(); pickers(); UI.carMode(false); paintScore(); UI.stamps();
     try { if (!Render.init(canvas)) return fail('این مرورگر WebGL2 ندارد. با نسخه‌ی تازه‌ی کروم، سافاری یا فایرفاکس امتحان کن.'); } catch (e) { console.error(e); return fail('گرافیک این دستگاه نتوانست بازی را اجرا کند.'); }
     const nap = () => new Promise(r => setTimeout(r)); await Promise.race([Promise.all([document.fonts.load('60px Lalezar', 'نقطه'), document.fonts.load('700 16px Vazirmatn', 'نقطه')]).catch(() => { }), new Promise(r => setTimeout(r, 3500))]);
     try {

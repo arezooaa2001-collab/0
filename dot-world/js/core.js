@@ -41,10 +41,10 @@ const M4 = {
 };
 
 // جنس هر نقطه
-const MAT = { T1: 1, T2: 2, T3: 3, T4: 4, WIN: 5, LAMP: 6, LEAF: 8, GLOW: 9, RISE: 10 };
+const MAT = { T1: 1, T2: 2, T3: 3, T4: 4, WIN: 5, LAMP: 6, LEAF: 8, GLOW: 9, RISE: 10, BULB: 11, TBULB: 12 }; // BULB: لامپ چشمک‌زن؛ نوبتش در نرمال x است
 const G = 128;                       // خاکستری خنثی برای نقطه‌هایی که رنگشان از پالت می‌آید
 const TINT = [G, G, G];
-const COV = .72;                     // نقطه‌ها چه سهمی از سطح را می‌پوشانند
+const COV = .82;                     // نقطه‌ها چه سهمی از سطح را می‌پوشانند
 const A1 = .7548776662466927, A2 = .5698402909980532; // دنباله‌ی R2: هر پیشوندش یکنواخت پخش است
 
 // هر مدل = نقطه‌های روی سطح + مثلث‌های نامرئی که فقط جلوی دیده‌شدن پشت جسم را می‌گیرند + جعبه‌های برخورد
@@ -72,7 +72,7 @@ class Cloud {
     const area = Math.hypot(nx, ny, nz); if (area < 1e-6) return;
     nx /= area; ny /= area; nz /= area;
     const N = Math.max(1, Math.round(area * this.den * d)), s0 = rnd(), t0 = rnd();
-    const jt = .35 / Math.sqrt(N), f = typeof col === 'function';
+    const jt = .9 / Math.sqrt(N), f = typeof col === 'function';
     for (let i = 0; i < N; i++) {
       const s = clamp((s0 + i * A1) % 1 + (rnd() - .5) * jt), t = clamp((t0 + i * A2) % 1 + (rnd() - .5) * jt);
       const x = o[0] + u[0] * s + v[0] * t, y = o[1] + u[1] * s + v[1] * t, z = o[2] + u[2] * s + v[2] * t;
@@ -125,7 +125,7 @@ class Cloud {
       for (let i = 0; i < S; i++) for (let l = 0; l < seg; l++) this.occQ(at(i, l), at(i + 1, l), at(i + 1, l + 1), at(i, l + 1));
     }
   }
-  cyl(x, y, z, r0, r1, h, col, { m = 0, occ = 1, d = 1, cap = 0, seg = 7, k = .84, sx = 1, sz = 1 } = {}) {
+  cyl(x, y, z, r0, r1, h, col, { m = 0, occ = 1, d = 1, cap = 0, under = 0, seg = 7, k = .84, sx = 1, sz = 1 } = {}) {
     const N = Math.max(3, Math.round(PI * (r0 + r1) * Math.hypot(h, r0 - r1) * this.den * d)), s0 = rnd(), t0 = rnd();
     const ny = (r0 - r1) / h, l = Math.hypot(1, ny), f = typeof col === 'function';
     for (let i = 0; i < N; i++) {
@@ -136,6 +136,7 @@ class Cloud {
       const K = Math.round(PI * r1 * r1 * this.den * d);
       for (let i = 0; i < K; i++) { const p = TAU * ((i * A1) % 1), q = Math.sqrt((i * A2) % 1), c = f ? col(p, 1) : col; if (c) this.add(x + Math.cos(p) * r1 * q * sx, y + h, z + Math.sin(p) * r1 * q * sz, 0, 1, 0, c, c[3] ?? m, (i + rnd()) / K); }
     }
+    if (under) { const K = Math.round(PI * r0 * r0 * this.den * d), f2 = typeof under === 'function' ? under : col; for (let i = 0; i < K; i++) { const p = TAU * ((i * A1) % 1), q = Math.sqrt((i * A2) % 1), c = typeof f2 === 'function' ? f2(p, .1, q) : f2; if (c) this.add(x + Math.cos(p) * r0 * q * sx, y + .01, z + Math.sin(p) * r0 * q * sz, 0, -1, 0, c, c[3] ?? m, (i + rnd()) / K); } }
     if (occ) {
       const at = (i, r, yy) => [x + Math.cos(TAU * i / seg) * r * k * sx, yy, z + Math.sin(TAU * i / seg) * r * k * sz];
       for (let i = 0; i < seg; i++) {
@@ -144,6 +145,17 @@ class Cloud {
       }
     }
   }
+  // لوله‌ی کج بین دو نقطه‌ی دلخواه
+  tube(a, b, r, col, { m = 0, occ = 1, d = 1, r1 = r } = {}) {
+    const v = [b[0] - a[0], b[1] - a[1], b[2] - a[2]], L = Math.hypot(...v); if (L < 1e-4) return; const w = v.map(q => q / L), t = Math.abs(w[1]) < .9 ? [0, 1, 0] : [1, 0, 0];
+    let e = [t[1] * w[2] - t[2] * w[1], t[2] * w[0] - t[0] * w[2], t[0] * w[1] - t[1] * w[0]]; const l = Math.hypot(...e); e = e.map(q => q / l); const g = [w[1] * e[2] - w[2] * e[1], w[2] * e[0] - w[0] * e[2], w[0] * e[1] - w[1] * e[0]];
+    const N = Math.max(3, Math.round(PI * (r + r1) * L * this.den * d)), s0 = rnd(), t0 = rnd(), f = typeof col === 'function';
+    for (let i = 0; i < N; i++) { const p = TAU * ((s0 + i * A1) % 1), k = (t0 + i * A2) % 1, q = lerp(r, r1, k), c = Math.cos(p), s = Math.sin(p), n = [0, 1, 2].map(j => e[j] * c + g[j] * s), cc = f ? col(p, k) : col; if (cc) this.add(a[0] + v[0] * k + n[0] * q, a[1] + v[1] * k + n[1] * q, a[2] + v[2] * k + n[2] * q, n[0], n[1], n[2], cc, cc[3] ?? m, (i + rnd()) / N, .6); }
+    if (occ) for (const q of [e, g]) { const k = r * .75, k1 = r1 * .75; this.occQ(a.map((o, j) => o - q[j] * k), b.map((o, j) => o - q[j] * k1), b.map((o, j) => o + q[j] * k1), a.map((o, j) => o + q[j] * k)); }
+  }
+  // لامپ رنگی؛ ph نوبت چشمک است (۰ تا ۱)
+  bulb(x, y, z, ph, col, { r = .075, n = 12, m = MAT.BULB } = {}) { for (let i = 0; i < n; i++) { const v = 1 - 2 * (i + .5) / n, p = i * 2.39996, q = Math.sqrt(1 - v * v); this.add(x + Math.cos(p) * q * r, y + v * r, z + Math.sin(p) * q * r, ((ph % 1 + 1) % 1) * 2 - 1, 0, 0, col, m, (i + rnd()) / n, .15); } }
+  bulbs(a, b, k, col, o = {}) { for (let i = 0; i <= k; i++) { const t = i / k; this.bulb(lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t), (o.p0 || 0) + t * (o.turns ?? 1), Array.isArray(col[0]) ? col[i % col.length] : col, o); } }
   // چرخ: استوانه‌ی خوابیده روی محور x
   wheel(x, y, z, r, hw, bone) {
     const keep = this.bone; this.bone = bone; this.piv.set([x, y, z], bone * 3);
@@ -162,16 +174,16 @@ class Cloud {
   extrude(prof, hw, col, { d = 1, occ = 1, sides = 1, taper = 0 } = {}) {
     const cz = prof.reduce((a, p) => a + p[0], 0) / prof.length, cy = prof.reduce((a, p) => a + p[1], 0) / prof.length;
     const ys = prof.map(p => p[1]), y0 = Math.min(...ys), y1 = Math.max(...ys), wd = y => hw - taper * (y - y0) / (y1 - y0);
+    const inside = (z, y) => { let c = false; for (let i = 0, k = prof.length - 1; i < prof.length; k = i++) { const [a, b] = prof[i], [e, f] = prof[k]; if (b > y !== f > y && z < (e - a) * (y - b) / (f - b) + a) c = !c; } return c; };
     prof.forEach((p, i) => {
       const q = prof[(i + 1) % prof.length], a = [-wd(p[1]), p[1], p[0]], b = [wd(p[1]), p[1], p[0]], e = [wd(q[1]), q[1], q[0]];
       let u = [2 * wd(p[1]), 0, 0], v = [0, q[1] - p[1], q[0] - p[0]], o = a;
       const ny = -u[0] * v[2], nz = u[0] * v[1];
-      if (ny * ((p[1] + q[1]) / 2 - cy) + nz * ((p[0] + q[0]) / 2 - cz) < 0) { o = b; u = [-u[0], 0, 0]; }
+      const nl = Math.hypot(ny, nz) || 1; if (inside((p[0] + q[0]) / 2 + nz / nl * .02, (p[1] + q[1]) / 2 + ny / nl * .02)) { o = b; u = [-u[0], 0, 0]; }
       this.quad(o, u, v, col, { pc: 1, d, occ });
     });
     if (!sides) return;
     const zs = prof.map(p => p[0]), z0 = Math.min(...zs), z1 = Math.max(...zs), N = Math.round((y1 - y0) * (z1 - z0) * this.den * d);
-    const inside = (z, y) => { let c = false; for (let i = 0, k = prof.length - 1; i < prof.length; k = i++) { const [a, b] = prof[i], [e, f] = prof[k]; if (b > y !== f > y && z < (e - a) * (y - b) / (f - b) + a) c = !c; } return c; };
     for (const sd of [-1, 1]) for (let i = 0; i < N; i++) {
       const z = z0 + (z1 - z0) * ((i * A1) % 1), y = y0 + (y1 - y0) * ((i * A2) % 1); if (!inside(z, y)) continue;
       const c = col(sd * hw, y, z); if (c) this.add(sd * wd(y), y, z, sd, 0, 0, c, c[3] ?? 0, (i + rnd()) / N);
@@ -192,21 +204,32 @@ class Cloud {
     return w * k;
   }
   // مرتب‌سازی سطلی بر اساس کلید تا «n نقطه‌ی اول» همیشه نمونه‌ی یکنواخت کل جسم باشد
-  finish() {
+  finish(cell = 0, split = 1) {
     const N = this.n, a = this.a, cnt = new Uint32Array(N + 2), idx = new Uint32Array(N);
     for (let i = 0; i < N; i++) cnt[(clamp(a[i * 12 + 11], 0, .999999) * N | 0) + 1]++;
     for (let i = 0; i < N; i++) cnt[i + 1] += cnt[i];
     for (let i = 0; i < N; i++) idx[cnt[clamp(a[i * 12 + 11], 0, .999999) * N | 0]++] = i;
     const buf = new ArrayBuffer(N * 20), f = new Float32Array(buf), s8 = new Int8Array(buf), u8 = new Uint8Array(buf);
-    let r = 0, top = 0;
+    let r = 0, top = 0, R = 0;
     for (let k = 0; k < N; k++) {
       const i = idx[k] * 12, b = k * 20;
       f[k * 5] = a[i]; f[k * 5 + 1] = a[i + 1]; f[k * 5 + 2] = a[i + 2];
       s8[b + 12] = a[i + 3] * 127; s8[b + 13] = a[i + 4] * 127; s8[b + 14] = a[i + 5] * 127; u8[b + 15] = a[i + 10];
       u8[b + 16] = a[i + 6]; u8[b + 17] = a[i + 7]; u8[b + 18] = a[i + 8]; u8[b + 19] = a[i + 9];
-      r = Math.max(r, a[i] * a[i] + a[i + 2] * a[i + 2]); top = Math.max(top, a[i + 1]);
+      r = Math.max(r, a[i] * a[i] + a[i + 2] * a[i + 2]); top = Math.max(top, a[i + 1]); R = Math.max(R, a[i] ** 2 + a[i + 1] ** 2 + a[i + 2] ** 2);
     }
-    const out = { n: N, buf, occ: new Float32Array(this.o), col: this.col, piv: this.piv, D: Math.sqrt(COV * 4 / PI / this.den), r: Math.hypot(Math.sqrt(r), top / 2), h: top };
+    const out = { n: N, buf, occ: new Float32Array(this.o), col: this.col, piv: this.piv, den: this.den, r: Math.hypot(Math.sqrt(r), top / 2), h: top, R: Math.sqrt(R) };
+    // خوشه‌بندی مکانی: برای جسم‌های بزرگ، هر تکه جدا سنجیده می‌شود تا فقط تکه‌ی نزدیک پرنقطه شود
+    if (cell) {
+      const m = new Map(); for (let k = 0; k < N; k++) {
+        const nx = s8[k * 20 + 12], ny = s8[k * 20 + 13], nz = s8[k * 20 + 14], ax = Math.abs(nx), ay = Math.abs(ny), az = Math.abs(nz), dir = !split ? 0 : ay > ax && ay > az ? (ny > 0 ? 0 : 1) : ax > az ? (nx > 0 ? 2 : 3) : nz > 0 ? 4 : 5; // هر خوشه رو به یک سمت است (لوله‌ها نه)
+        const q = Math.floor(f[k * 5] / cell) + ',' + Math.floor(f[k * 5 + 1] / cell) + ',' + Math.floor(f[k * 5 + 2] / cell) + ',' + dir; let c = m.get(q); if (!c) m.set(q, c = { l: [], a: [1e9, 1e9, 1e9], b: [-1e9, -1e9, -1e9], N: [0, 0, 0] }); c.l.push(k); c.N[0] += nx; c.N[1] += ny; c.N[2] += nz; for (let j = 0; j < 3; j++) { const v = f[k * 5 + j]; if (v < c.a[j]) c.a[j] = v; if (v > c.b[j]) c.b[j] = v; }
+      }
+      const ix = new Uint32Array(N); let o = 0; out.cl = []; for (const c of m.values()) {
+        ix.set(c.l, o); const l = Math.hypot(...c.N) || 1, nn = c.N.map(v => v / l), x = (c.a[0] + c.b[0]) / 2, y = (c.a[1] + c.b[1]) / 2, z = (c.a[2] + c.b[2]) / 2; let th = 0, sp = 1; for (const k of c.l) { th = Math.max(th, Math.abs((f[k * 5] - x) * nn[0] + (f[k * 5 + 1] - y) * nn[1] + (f[k * 5 + 2] - z) * nn[2])); sp = Math.min(sp, (s8[k * 20 + 12] * nn[0] + s8[k * 20 + 13] * nn[1] + s8[k * 20 + 14] * nn[2]) / 127); }
+        out.cl.push({ o, n: c.l.length, x, y, z, r: Math.hypot(c.b[0] - c.a[0], c.b[1] - c.a[1], c.b[2] - c.a[2]) / 2, N: nn, th: th + .1, sp: sp > .5 ? Math.sqrt(1 - Math.min(sp, 1) ** 2) + .03 : 9 }); o += c.l.length;
+      } out.ix = ix;
+    }
     this.a = this.o = null;
     return out;
   }

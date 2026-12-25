@@ -1,6 +1,6 @@
 'use strict';
 // مدل‌های نقطه‌ای: خانه، مغازه، برج، درخت، ماشین، آدم …
-const PALE = [240, 232, 220], WOOD = [150, 98, 66], DARK = [62, 52, 76], GLASS = [120, 176, 206, MAT.WIN];
+const C_BUCKLE = [240, 206, 110], PALE = [240, 232, 220], WOOD = [150, 98, 66], DARK = [62, 52, 76], GLASS = [120, 176, 206, MAT.WIN];
 const isIn = (a, y, ops) => ops.some(o => a > o[0] && a < o[1] && y > o[2] && y < o[3]);
 
 // دیوار نازک با در و پنجره. ax='x' یعنی دیوار در راستای x و در z=c است. op = [از, تا, کف, سقف, نوع]
@@ -139,7 +139,7 @@ function houseModel(k) {
   const leaf = (s, t) => rnd() < .06 ? [236, 110, 140, MAT.LEAF] : [96 + 40 * t, 158 + 30 * t, 74, MAT.LEAF];
   for (const s of [-1, 1]) E.box(Math.min(s * 1.3, s * 8.2), 0, 12, Math.max(s * 1.3, s * 8.2), .8, 12.5, leaf, { hit: 1, d: .9 });
   for (const s of [-1, 1]) E.box(s * 8.35 - .14, 0, -12, s * 8.35 + .14, 1.1, 12.5, (a, t) => (a * 40 % 1) < .16 ? [170, 130, 100] : [226, 206, 180], { hit: 1, d: .4 });
-  return { ext: E.finish(), int: I.finish(), door: [0, z1 + 1], X, z0, z1 };
+  return { ext: E.finish(3), int: I.finish(2.6), door: [0, z1 + 1], X, z0, z1, chim: k ? null : [X * .4 + .4, top + 3.4, (z0 + z1) / 2 - 1.6] };
 }
 
 const SHOPS = [
@@ -176,7 +176,7 @@ function shopModel(k) {
     for (let q = 0; q < 12; q++) E.ell(x - .36 + (q % 4) * .24, .7 + rnd() * .06, z - .22 + (q / 4 | 0) * .22, .12, k === 4 ? .2 : .11, .12, k === 4 ? it() : c, { occ: 0, d: 2.2 });
   }
   if (k === 3) for (const x of [-3.3, 3.3]) table(E, x, 0, z1 + 1.9);
-  return { ext: E.finish(), int: I.finish(), door: [0, z1 + 1.2], X, z0, z1 };
+  return { ext: E.finish(3), int: I.finish(2.6), door: [0, z1 + 1.2], X, z0, z1 };
 }
 function table(C, x, y, z) {
   C.cyl(x, y + .7, z, .5, .5, .05, [226, 96, 104], { cap: 1, d: 2 }); C.cyl(x, y, z, .05, .05, .7, DARK, { occ: 0, d: 3 }); C.solid(x - .4, y, z - .4, x + .4, y + .75, z + .4);
@@ -208,7 +208,7 @@ function towerModel(k) {
   for (const [a, b, c, d] of [[-X, -X, X, -X + .22], [-X, X - .22, X, X], [-X, -X, -X + .22, X], [X - .22, -X, X, X]]) C.box(a - .06, h - .05, b - .06, c + .06, h + .75, d + .06, [G, G, G, MAT.T3], { hit: 1, d: .9 }); C.box(-2, h, -2, 2, h + 2.4, 2, [220, 206, 196], { hit: 1 });
   for (const x of [-4.4, 4.4]) { C.cyl(x, h, -3.5, 1, 1, 1.8, [196, 206, 216], { cap: 1 }); C.solid(x - .8, h, -4.3, x + .8, h + 1.8, -2.7); }
   C.cyl(0, h + 2.4, 0, .06, .03, 5, [220, 70, 70], { d: 6, occ: 0 }); C.ell(0, h + 7.5, 0, .2, .2, .2, [255, 60, 60, MAT.GLOW], { d: 8, occ: 0 });
-  const o = C.finish(); o.occH = h; return o;
+  const o = C.finish(7); o.occH = h; return o;
 }
 
 // پشت‌بامی که بازی از آن شروع می‌شود: کف ریزنقش، فرش، متکا، گلدان
@@ -219,7 +219,7 @@ function deckModel() {
   C.quad([-5.6, .05, -2.9], [3, 0, 0], [0, 0, -2.3], rugAt, { occ: 0, d: 2, j: .4 });
   for (const [x, z, c] of [[-5.7, -3.4, [214, 60, 84]], [-5.7, -4.6, [240, 170, 60]]]) C.ell(x, .26, z, .2, .22, .5, c, { d: 1.6 });
   for (const [x, z] of [[-1.6, -5.7], [-.8, -5.75], [3.4, -5.7], [4.2, -5.7]]) { C.cyl(x, 0, z, .17, .25, .42, [200, 104, 72], { d: 2 }); C.ell(x, .72, z, .34, .36, .32, () => rnd() < .35 ? [240, 84, 120, MAT.LEAF] : [92, 160, 78, MAT.LEAF], { d: 1.6, sh: .3 }); }
-  return C.finish();
+  return C.finish(3);
 }
 
 // یادمان وسط میدان: چهار پایه که با طاق به هم می‌رسند
@@ -255,7 +255,7 @@ function monument() {
   C.quad([-Wd(H), H, Dp(H)], [2 * Wd(H), 0, 0], [0, 0, -2 * Dp(H)], MB, {});
   for (const [y0, y1] of [[0, 2], [2, 4.5], [4.5, 7], [7, 9.5], [9.5, 12.5]]) for (const sx of [-1, 1]) for (const sz of [-1, 1]) { const y = y0 + .4, a = [sx * aF(y), sx * Wd(y1)].sort((p, q) => p - q), b = [sz * aS(y), sz * Dp(y1)].sort((p, q) => p - q); C.solid(a[0], y0, b[0], a[1], y1, b[1]); }
   C.solid(-4.8, 12.5, -3.4, 4.8, H, 3.4);
-  return C.finish();
+  return C.finish(7);
 }
 
 function treeModel(k) {
@@ -320,7 +320,7 @@ function personModel(k) {
   V.forEach((v, i) => C.piv.set(v, i * 3));
   const top = (x, y, z) => k === 0 && Math.abs(y * 7 % 1) < .22 ? [G * 1.35, G * 1.35, G * 1.35, 1] : k === 3 && z > .8 && Math.abs(x) < .3 ? [246, 240, 230] : T(1);
   C.bone = 0;
-  C.ell(0, 1.24, 0, wm ? .175 : .195, .27, .12, top, { k: .85 }); C.ell(0, .97, 0, wm ? .17 : .165, .12, .12, k === 2 ? T(1) : T(2)); C.cyl(0, 1.44, 0, .055, .05, .1, sk, { d: 1.2, occ: 0 });
+  C.ell(0, 1.3, .004, wm ? .165 : .188, .175, .116, top, { k: .85 }); C.ell(0, 1.12, 0, wm ? .148 : .166, .2, .106, top, { k: .85 }); C.ell(0, 1.425, 0, .19, .05, .07, top, { occ: 0 }); if (!wm && !kid) { C.cyl(0, .985, 0, .172, .17, .045, [70, 48, 44], { sz: .68, occ: 0, d: 1.4 }); C.ell(0, 1.005, .118, .026, .02, .008, C_BUCKLE, { occ: 0, d: 3 }); C.cyl(0, 1.44, .005, .078, .062, .045, [246, 240, 232], { occ: 0, d: 1.4 }); } C.ell(0, .97, 0, wm ? .17 : .165, .12, .12, k === 2 ? T(1) : T(2)); C.cyl(0, 1.44, 0, .055, .05, .1, sk, { d: 1.2, occ: 0 });
   if (k === 1) C.cyl(0, .56, 0, .27, .16, .42, (p, t) => t < .08 ? [250, 240, 230] : T(1), { sz: .85 });
   if (k === 2) C.cyl(0, .5, 0, .24, .165, .52, (p, t) => Math.abs(Math.sin(p) - 1) < .02 ? [G * .7, G * .7, G * .7, 1] : T(1), { sz: .85 });
   if (kid) { C.box(-.13, 1.08, -.24, .13, 1.4, -.1, (s, t) => t < .45 && t > .4 ? [250, 220, 90] : [66, 150, 160], { d: .9 }); }
@@ -346,7 +346,7 @@ function personModel(k) {
     if (kid) C.ell(0, 1.71, 0, .125, .11, .13, (x, y, z) => Math.abs(x) < .1 ? [255, 244, 220] : [230, 80, 80], { cut: 0, d: 1.4 });
   }
   for (const [s, b] of [[1, 2], [-1, 4]]) {
-    C.bone = b; C.cyl(s * .222, 1.12, 0, .046, .058, .27, T(1)); C.ell(s * .205, 1.39, 0, .078, .066, .072, T(1)); C.bone = b + 1; C.cyl(s * .24, .9, 0, .034, .045, .24, k === 0 || kid ? sk : T(1)); C.ell(s * .242, .85, .008, .034, .062, .042, sk, { d: 1.4 });
+    C.bone = b; C.cyl(s * .222, 1.12, 0, .046, .058, .27, T(1)); C.ell(s * .206, 1.385, 0, .061, .064, .062, T(1)); C.bone = b + 1; C.cyl(s * .24, .9, 0, .034, .045, .24, k === 0 || kid ? sk : T(1)); C.ell(s * .242, .85, .008, .03, .055, .04, sk, { d: 1.4 }); C.ell(s * .225, .8, .012, .02, .045, .03, sk, { d: 1.6, occ: 0 }); C.ell(s * .222, .86, .046, .013, .032, .015, sk, { d: 1.8, occ: 0 });
   }
   for (const [s, b] of [[1, 6], [-1, 8]]) {
     C.bone = b; C.cyl(s * .097, .5, 0, .066, .09, .44, k === 1 ? sk : T(2)); C.bone = b + 1; C.cyl(s * .1, .09, 0, .046, .066, .42, k === 1 ? sk : T(2)); C.ell(s * .1, .055, .045, .05, .055, .125, shoe, { d: 1.2 });
@@ -372,10 +372,17 @@ function smallModels() {
   mk('goal', 260, C => { const w = [250, 250, 250]; for (const s of [-3, 3]) C.cyl(s, 0, 0, .07, .07, 2.3, w); C.box(-3, 2.24, -.06, 3, 2.36, .06, w); C.quad([-3, 0, -1.4], [6, 0, 0], [0, 2.3, 1.2], (s, t) => (s * 30 % 1) < .16 || (t * 12 % 1) < .16 ? [236, 236, 240] : null, { occ: 0, d: 1 }); C.quad([3, 0, -1.4], [-6, 0, 0], [0, 2.3, 1.2], (s, t) => (s * 30 % 1) < .16 || (t * 12 % 1) < .16 ? [206, 206, 214] : null, { occ: 0, d: 1 }); });
   mk('ball', 1500, C => C.ell(0, 0, 0, .24, .24, .24, (x, y, z) => { const q = Math.sin(x * 6) * Math.sin(y * 6 + 1) * Math.sin(z * 6 + 2); return q > .22 ? [40, 34, 50] : [252, 250, 246]; }, { j: .3, seg: 8 }));
   mk('box', 900, C => C.box(-.22, 0, -.17, .22, .32, .17, (s, t, f) => Math.abs(s - .5) < .08 || (f === 'Y' && Math.abs(t - .5) < .1) ? [226, 64, 92] : [222, 176, 118]));
+  mk('bread', 700, C => C.ell(0, .1, 0, .15, .34, .025, (x, y) => Math.sin(x * 9 + y * 14) * Math.sin(y * 21) > .45 ? [158, 98, 52] : [226, 172, 104], { d: 1.4, k: .7 }));
+  mk('tea', 1800, C => { C.cyl(0, 0, 0, .03, .024, .06, [196, 84, 40], { d: 1.4 }); C.cyl(0, .06, 0, .024, .038, .06, (p, t) => t > .7 ? [246, 240, 236] : [214, 98, 44], { d: 1.4 }); C.cyl(0, -.02, 0, .07, .08, .015, [250, 246, 240], { cap: 1, occ: 0 }); });
+  mk('book', 900, C => C.box(-.12, -.02, -.02, .12, .3, .03, (s, t, f) => f === 'X' || f === 'Y' ? [250, 244, 230] : Math.abs(t - .7) < .06 ? [255, 214, 100] : [44, 120, 150]));
+  mk('flower', 900, C => { C.cyl(0, -.12, 0, .03, .1, .28, (p, t) => t > .6 ? [96, 160, 80] : [250, 226, 236]); for (let i = 0; i < 11; i++) { const a = i * 2.4, r = .045 * Math.sqrt(i); C.ell(Math.cos(a) * r, .22 + (i % 3) * .02, Math.sin(a) * r, .05, .045, .05, [[240, 80, 116], [255, 204, 80], [255, 250, 244], [190, 110, 214]][i % 4], { occ: 0, d: 1.4 }); } });
+  mk('fruit', 900, C => { C.cyl(0, -.06, 0, .11, .15, .14, (p, t) => (p * 16 / TAU | 0) + (t * 4 | 0) & 1 ? [196, 144, 84] : [160, 108, 60]); for (let i = 0; i < 7; i++) { const a = i * 2.4, r = .035 * Math.sqrt(i); C.ell(Math.cos(a) * r, .1, Math.sin(a) * r, .055, .055, .055, [[226, 60, 60], [250, 160, 40], [150, 200, 70]][i % 3], { occ: 0, d: 1.4 }); } });
+  mk('phone', 1500, C => C.box(-.035, 0, -.008, .035, .13, .008, (s, t, f) => f === 'z' ? [160, 220, 255, MAT.GLOW] : [40, 34, 54]));
+  mk('umbrella', 260, C => { C.cyl(0, .62, 0, .62, .04, .24, (p, t) => (p * 8 / TAU | 0) % 2 ? [G, G, G, MAT.T1] : [G * 1.3, G * 1.3, G * 1.3, MAT.T1], { seg: 8, k: .96 }); C.cyl(0, 0, 0, .012, .012, .86, [70, 60, 84], { occ: 0, d: 2 }); });
   mk('orb', 420, C => { C.ell(0, 0, 0, .24, .24, .24, (x, y, z) => [...[[255, 92, 122], [255, 206, 84], [64, 206, 196], [255, 255, 250]][Math.floor((Math.atan2(z, x) / TAU + .5) * 8 + y * 3 + 8) % 4], MAT.GLOW], { occ: 0, j: .4 }); for (let i = 0; i < 90; i++) { const p = i * 2.39996, r = .46 + .03 * Math.sin(i); C.add(Math.cos(p) * r, Math.sin(p * 2) * .06, Math.sin(p) * r, 0, 1, 0, [255, 240, 190], MAT.GLOW, i / 90, .3); } });
   mk('beam', 24, C => { for (let i = 0; i < 1500; i++) { const p = i * 2.39996; C.add(Math.cos(p) * .75, ((i * A1) % 1) * 40, Math.sin(p) * .75, Math.cos(p), 0, Math.sin(p), i % 5 ? [255, 74, 112] : [255, 240, 220], MAT.RISE, i / 1500, .4); } });
   SHOPS.forEach((s, i) => mk('sign' + i, 1, C => C.text(s.name, 0, 0, 0, 1.75, [255, 250, 236], { n: 3600, own: 1 })));
-  mk('title', 1, C => { titleW = C.text('نقطه‌آباد', 0, 0, 0, 1, [52, 26, 74], { n: 9000, own: 1 }); }); m.title.w = titleW;
+  mk('title', 1, C => { titleW = C.text('نقطه‌آباد', 0, 0, 0, 1, [255, 240, 200], { n: 9000, own: 1 }); }); m.title.w = titleW;
   mk('mark', 1, C => C.text('؟', 0, 0, 0, 1.5, [255, 60, 104], { n: 900, own: 1 }));
   for (let i = 0; i < 10; i++) mk('d' + i, 1, C => { C.text(fa(i), 0, 0, 0, .66, [255, 252, 244], { n: 420, own: 1 }); });
   return m;
@@ -384,14 +391,14 @@ function smallModels() {
 function mountains() {
   const C = new Cloud(1), nz = (a, r) => .5 + .5 * Math.sin(a * 7 + r * .013) * Math.cos(a * 3.3 + 1.7) + .28 * Math.sin(a * 19 + r * .03) + .14 * Math.sin(a * 43 + r * .07);
   const ht = (a, r) => { const x = Math.sin(a) * r, z = Math.cos(a) * r; let h = ss(240, 430, r) * (16 + 44 * nz(a, r)) * (1 - .5 * ss(520, 700, r)); const d = Math.hypot(x - 60, z + 600), pk = clamp(1 - d / 330); h += pk * pk * 330 * (1 + .1 * Math.sin(Math.atan2(z + 600, x - 60) * 9)); return h; };
-  const N = 52000;
+  const N = 220000;
   for (let i = 0; i < N; i++) {
-    const a = TAU * ((i * A1) % 1), r = 236 * Math.pow(2.95, (i * A2) % 1), h = ht(a, r), e = 5, hr = (ht(a, r + e) - h) / e, ha = (ht(a + e / r, r) - h) / e;
+    const a = TAU * ((i * A1) % 1 + (rnd() - .5) * .005), r = 236 * Math.pow(2.95, clamp((i * A2) % 1 + (rnd() - .5) * .006)), h = ht(a, r), e = 5, hr = (ht(a, r + e) - h) / e, ha = (ht(a + e / r, r) - h) / e;
     const sn = Math.sin(a), cs = Math.cos(a), gx = hr * sn + ha * cs, gz = hr * cs - ha * sn, l = Math.hypot(1, gx, gz), st = Math.hypot(gx, gz);
     const c = h > 150 + 22 * Math.sin(a * 60) ? [252, 250, 255] : h > 62 ? [152, 128, 168] : h > 26 ? (st > .5 ? [172, 136, 140] : [184, 160, 124]) : rnd() < .3 ? [214, 190, 110] : [132, 168, 92];
     C.add(sn * r, h, cs * r, -gx / l, 1 / l, -gz / l, c, 0, (i + rnd()) / N, .9);
   }
   const at = (i, k) => { const a = TAU * i / 110, r = 236 * Math.pow(2.95, k / 13); return [Math.sin(a) * r, ht(a, r) - 1.5 - k * .15, Math.cos(a) * r]; };
   for (let i = 0; i < 110; i++) for (let k = 0; k < 13; k++) C.occQ(at(i, k), at(i + 1, k), at(i + 1, k + 1), at(i, k + 1));
-  return C.finish();
+  return C.finish(150);
 }

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>نقطه‌آباد</title>
-<meta name="claude:search" content="A Persian open-world 3D game where the whole world is made of dots: your own body, people, cars, houses, trees, sky and mountains. Walk, drive any car, enter houses, burst into a flying cloud of dots, collect glowing dots and do small tasks for neighbours. Pointillist point-cloud city sandbox, dot world, نقطه‌آباد، بازی جهان‌باز نقطه‌ای.">
+<meta name="claude:search" content="A Persian open-world 3D game where the whole world is made of dots: your own body, people, cars, houses, trees, sky and mountains. Walk, drive any car, enter houses, burst into a flying cloud of dots, collect glowing dots and do small tasks for neighbours. A big amusement park in the middle of the city: Ferris wheel, roller coaster with a loop, carousel, swing ride, pirate ship, drop tower, bumper cars, teacups, trampoline, shooting gallery, fireworks and a dancing fountain, all used with one interact button. Rain, snow, day and night. Pointillist point-cloud city sandbox, dot world, نقطه‌آباد، بازی جهان‌باز نقطه‌ای، شهربازی، ترن هوایی، چرخ‌وفلک.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lalezar&family=Vazirmatn:wght@500;700;900&display=swap">
 <link rel="stylesheet" href="style.css">
@@ -13,7 +13,7 @@
 <div id="bubbles" aria-hidden="true"></div>
 
 <main id="menu">
-  <div id="head"><h1 id="title">نقطه‌آباد</h1><p>شهری که همه‌چیزش نقطه است؛ حتی خودت.</p></div>
+  <div id="head"><h1 id="title">نقطه‌آباد</h1><p>شهری که همه‌چیزش نقطه است؛ حتی خودت. شهربازی هم وسطشه!</p></div>
   <section id="start">
     <div id="prog" role="progressbar" aria-label="ساختن شهر"><i></i></div>
     <p id="progT">شهر دارد نقطه به نقطه ساخته می‌شود…</p>
@@ -30,7 +30,7 @@
   <div id="task" hidden><b></b><span></span><button id="drop" aria-label="انصراف از ماموریت">✕</button></div>
   <div id="mapw"><canvas id="map" width="224" height="224" aria-label="نقشه"></canvas><small id="clock"></small></div>
   <div id="toast" role="status"></div>
-  <button id="act" hidden><kbd>E</kbd><span></span></button>
+  <button id="act" hidden><kbd>E</kbd><b>تعامل</b><span></span></button>
   <div id="keys"></div>
   <div id="joy"><i></i></div>
   <div id="pad">
@@ -49,7 +49,8 @@
   <label for="sSize">درشتی نقطه‌ها</label><input id="sSize" type="range" min="0.6" max="1.8" step="0.05">
   <label for="sSens">سرعت چرخش دید</label><input id="sSens" type="range" min="0.4" max="2.2" step="0.1">
   <button id="sSnd" class="line"></button>
-  <button id="sTime" class="line">چند ساعت بگذرد</button>
+  <div class="two"><button id="sTime" class="line">چند ساعت بگذرد</button><button id="sWx" class="line"></button></div>
+  <div id="card"><b></b><ul></ul></div>
   <div id="help"></div>
   <button id="back" class="main">ادامه</button>
 </section></div>
@@ -57,10 +58,12 @@
 
 <script src="js/core.js"></script>
 <script src="js/models.js"></script>
+<script src="js/park-models.js"></script>
 <script src="js/world.js"></script>
 <script src="js/render.js"></script>
 <script src="js/audio.js"></script>
 <script src="js/game.js"></script>
+<script src="js/park.js"></script>
 <script src="js/ui.js"></script>
 </body>
 </html>
