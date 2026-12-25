@@ -99,7 +99,7 @@ const Chars = (() => {
 
   /* ----- cuddly cartoon monster; the giant and every little helper share it ----- */
   function monster(o) {
-    o = { body: '#7a55d6', dark: '#4b2f9c', belly: '#d9c8ff', horn: '#ffcf4a', h: 1, eyes: 2, spots: '#9d7bf0', nose: '#ff8fb0', det: 1, ...o };
+    o = { body: '#7a55d6', dark: '#4b2f9c', belly: '#d9c8ff', horn: '#ffcf4a', h: 1, eyes: 2, spots: '#9d7bf0', nose: '#ff8fb0', det: 1, ...o }; if (G.scary) return Dread.make(o, joint, add);
     const root = new THREE.Group(), rig = joint(root, 0, 0, 0), hips = joint(rig, 0, .26, 0), torso = joint(hips, 0, 0, 0), head = joint(torso, 0, .42, .02), W = o.det;
     const fur = (list, cx, cy, cz, rx, ry, rz, n, sz, y0 = -1, skip = () => false) => { for (let i = 0; i < n; i++) { const v = 1 - 2 * (i + .5) / n, a = i * 2.39996, r = Math.sqrt(1 - v * v), x = Math.cos(a) * r, z = Math.sin(a) * r; if (v < y0 || skip(x, v, z)) continue; _q.setFromUnitVectors(UP, _v.set(x, v * .5 - .55, z).normalize()); _e.setFromQuaternion(_q); list.push(paint(Cone(sz, sz * 2.6, 4), [o.body, o.dark], { r: [_e.x, _e.y, _e.z], p: [cx + x * rx * .97, cy + v * ry * .97, cz + z * rz * .97] })); } };
     const B = [paint(Ball(.27, 22, 16), [o.dark, o.body], { p: [0, .16, 0], s: [1.05, 1.02, .95] }), paint(Ball(.2, 18, 12), [o.belly, '#ffffff'], { p: [0, .135, .095], s: [1, 1.08, .95] })];
@@ -134,10 +134,11 @@ const Chars = (() => {
       case 'sleep': p.y = -.13; p.l1 = p.l2 = -1.3; p.hx = .45; p.lid = .3; p.mo = .3 + .2 * Math.sin(T); p.Lx = p.Rx = -.4; break;
       case 'talk': p.mo = .7 + Math.abs(Math.sin(T * 9)) * .7; p.Lx = -.9 + Math.sin(T * 3) * .3; p.Le = -.9; break;
     }
+    if (c.dread) { p.tx += .2; p.hx -= .2; p.Le -= .12; p.Re -= .12; if (p.lid > -1.4) p.lid = lerp(-1.5, p.lid, .55); } // hunched, eyes never sleepy
     if (st.air) { p.Lz = 1.1; p.Rz = -1.1; p.l1 = -.5; p.l2 = .3; } if (st.lookY !== undefined) p.hy = clamp(st.lookY, -1, 1); if (st.lookX !== undefined) p.hx += clamp(st.lookX, -.4, .75);
     const k = st.act === 'claw' ? 34 : st.act === 'shake' ? 40 : 11, d = (o, a, v) => o[a] = damp(o[a], v, k, dt);
     d(c.torso.rotation, 'y', p.ty); d(c.torso.rotation, 'x', p.tx); d(c.head.rotation, 'x', p.hx); d(c.head.rotation, 'y', p.hy); d(c.head.rotation, 'z', p.hz); d(c.L.sh.rotation, 'x', p.Lx); d(c.L.sh.rotation, 'z', p.Lz); d(c.L.el.rotation, 'x', p.Le); d(c.R.sh.rotation, 'x', p.Rx); d(c.R.sh.rotation, 'z', p.Rz); d(c.R.el.rotation, 'x', p.Re);
-    d(c.LL.hp.rotation, 'x', p.l1); d(c.LL.kn.rotation, 'x', p.k1); d(c.RL.hp.rotation, 'x', p.l2); d(c.RL.kn.rotation, 'x', p.k2); d(c.hips.position, 'y', .26 + p.y); d(c.rig.rotation, 'z', p.roll); c.rig.position.x = p.x; d(c.mouth.scale, 'y', p.mo);
+    d(c.LL.hp.rotation, 'x', p.l1); d(c.LL.kn.rotation, 'x', p.k1); d(c.RL.hp.rotation, 'x', p.l2); d(c.RL.kn.rotation, 'x', p.k2); d(c.hips.position, 'y', (c.dread ? .33 : .26) + p.y); if (c.jaw) { c.jaw.rotation.x = clamp((c.mouth.scale.y - .3) * .4, .03, .8); const f = .5 + .12 * Math.sin(G.t * 3.1) + (st.act === 'chase' || st.act === 'roar' ? .3 : 0); for (const h of c.halos) h.material.opacity = f * (c.blink < .13 ? .2 : 1); } d(c.rig.rotation, 'z', p.roll); c.rig.position.x = p.x; d(c.mouth.scale, 'y', p.mo);
     if ((c.blink -= dt) < 0) c.blink = rnd(1.2, 4); const bl = c.blink < .13 ? .35 : p.lid; c.lx = damp(c.lx, st.eyeX || 0, 8, dt); c.ly = damp(c.ly, st.eyeY || 0, 8, dt); for (const e of c.eyes) { e.lid.rotation.x = damp(e.lid.rotation.x, bl, 26, dt); e.pu.rotation.set(c.ly * .5, c.lx * .6, 0); }
   }
   const anim = (c, dt, st) => c.kind === 'human' ? animHuman(c, dt, st) : animMonster(c, dt, st);

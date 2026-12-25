@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>غول جنگل</title>
-<meta name="claude:search" content="A 3D cartoon forest survival game in Persian. The player chops realistically falling trees, builds shelters and coin-making machines, hides from a huge friendly-looking purple giant, and hires talking villagers whose answers come from Claude. If caught, the player becomes a small helper monster and hunts with claws and a jelly gun. Bright low-poly toon look; a lumberjack, crafting and hide-and-seek game.">
+<meta name="claude:search" content="A 3D cartoon forest survival game in Persian. The player chops realistically falling trees, builds shelters and coin-making machines, hides from a huge friendly-looking purple giant, and hires talking villagers whose answers come from Claude. If caught, the player becomes a small helper monster and hunts with claws and a jelly gun. The monsters can be switched between a cartoon and a frightening look. Bright low-poly toon style; a lumberjack, crafting and hide-and-seek game.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lalezar&family=Vazirmatn:wght@400;500;700;900&display=swap">
@@ -45,6 +45,8 @@
     <nav id="menu" hidden>
       <button id="btnContinue" class="big sun" hidden>ادامه‌ی بازی</button>
       <button id="btnStart" class="big sun">شروع بازی</button>
+      <div class="look" role="group" aria-label="ظاهر هیولاها"><span>هیولاها:</span><div class="seg"><button data-look="0">کارتونی</button><button data-look="1">ترسناک</button></div></div>
+      <p id="lookNote" hidden>برای بچه‌های کوچک مناسب نیست</p>
       <div class="row"><button id="btnHelp" class="wood">راهنما</button><button id="btnSound" class="wood" aria-pressed="true">صدا: روشن</button></div>
     </nav>
     <div class="share"><claude-share></claude-share></div>
@@ -95,6 +97,7 @@
 <script src="js/world.js"></script>
 <script src="js/fell.js"></script>
 <script src="js/chars.js"></script>
+<script src="js/dread.js"></script>
 <script src="js/build.js"></script>
 <script src="js/npc.js"></script>
 <script src="js/giant.js"></script>

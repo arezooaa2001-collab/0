@@ -72,7 +72,9 @@ const People = (() => {
       if (d < 17 && this.fT <= 0) { this.fT = rnd(3.5, 6.5); this.run = 1; Snd.squeak(this.pos); this.talk(pick(['کمک!', 'فرااار!', 'نه نه نه!', 'منو نگیر!', 'اومد اومد!']), 2.5); }
       if (this.fT > 0 && this.run) { const a = Math.atan2(this.pos.x - m.x, this.pos.z - m.z) + Math.sin(G.t * .9 + this.idleT) * .7; this.act = 'panic'; this.go(this.pos.x + Math.sin(a) * 9, this.pos.z + Math.cos(a) * 9, lerp(4, 6.1, clamp(this.fT / 2.5)), dt); } else { this.run = 0; if (!this.tgt || this.go(this.tgt.x, this.tgt.z, 2.6, dt, 1)) { if (d > 30 && Math.random() < dt * .25) this.tgt = { x: this.pos.x + rnd(-14, 14), z: this.pos.z + rnd(-14, 14) }; else { this.tgt = null; this.act = 'scared'; this.speed = damp(this.speed, 0, 9, dt); } } else this.act = null; }
     }
-    transform() { this.form = 'monster'; this.act = 'cheer'; this.idleT = 3; if (this.bub) this.bub.visible = false; Fx.poof({ x: this.pos.x, y: this.pos.y + 1, z: this.pos.z }); Snd.poof(this.pos); this.body.root.visible = false; this.mon = Chars.monster({ ...pick(Chars.CUTE), h: 1.35 }); scene.add(this.mon.root); this.talk(pick(['عه! من هم هیولا شدم؟!', 'چه بامزه‌ام!', 'بووو! ترسیدی؟', 'دُم دارم!']), 4); }
+    transform() { this.form = 'monster'; this.act = 'cheer'; this.idleT = 3; if (this.bub) this.bub.visible = false; Fx.poof({ x: this.pos.x, y: this.pos.y + 1, z: this.pos.z }); Snd.poof(this.pos); this.body.root.visible = false; this.breed = pick(Chars.CUTE); this.dress(); this.talk(pick(['عه! من هم هیولا شدم؟!', 'چه بامزه‌ام!', 'بووو! ترسیدی؟', 'دُم دارم!']), 4); }
+    /** put on the monster body, in whichever look is chosen */
+    dress() { if (this.mon) Chars.free(this.mon); this.mon = Chars.monster({ ...this.breed, h: 1.35 }); scene.add(this.mon.root); }
     restore() { if (this.mon) { Chars.free(this.mon); this.mon = null; } if (this.bub) this.bub.visible = false; this.form = 'human'; this.body.root.visible = true; this.hearts = 2; this.jelly = 0; this.act = null; this.tgt = null; this.step = null; this.queue = []; this.pos.set(this.home.x, 0, this.home.z); this.say = ''; }
 
     update(dt) {

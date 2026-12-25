@@ -4,7 +4,7 @@ const Giant = (() => {
   const pos = new THREE.Vector3(BASE.x + 60, 0, BASE.z - 40), g = { pos, yaw: 0, state: 'roam', meter: 0, speed: 0, act: null, u: 0, reveal: 0, seen: 99, t: 0, body: null };
   let tgt = null, cool = 0, topple = 0, smash = 0, senseT = 0, vis = 0, last = new THREE.Vector3(), lureT = 0, roarT = 0, dust = 0;
   const speedNow = () => (G.night > .6 ? 6.5 : 5.9) + Math.min(.6, G.day * .06);
-  function init() { g.body = Chars.monster(Chars.GIANT); scene.add(g.body.root); }
+  function init() { if (g.body) Chars.free(g.body); g.body = Chars.monster(Chars.GIANT); scene.add(g.body.root); }
   function far(min = 230) { const P = G.player.pos, a = rnd(TAU); pos.set(clamp(P.x + Math.sin(a) * min, -1850, 1850), 0, clamp(P.z + Math.cos(a) * min, -1850, 1850)); g.state = 'roam'; g.meter = 0; tgt = null; g.act = null; g.seen = 99; }
   function look() {
     const P = G.player, d = dist2(pos, P.pos); let range = (G.night > .6 ? 46 : 52) * (P.crouch ? .6 : 1) * (G.gear.has('cloak') ? .7 : 1) * (G.lantern && G.night > .5 ? 1.3 : 1) * (P.speed > 5 ? 1.15 : 1);

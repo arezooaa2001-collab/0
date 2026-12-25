@@ -57,14 +57,15 @@ const Snd = (() => {
     step(p, wet) { hiss(bus(p, 22), 'lowpass', wet ? 1400 : 700, 240, .7, .09, .16); },
     giantStep(p) { const b = bus(p, 210); tone(b, 'sine', 62, 26, .5, 1.3); hiss(b, 'lowpass', 300, 60, .6, .35, .7); },
     roar(p, k = 1) {
+      const z = G.scary ? .6 : 1; // the frightening beast roars deeper and rougher
       const b = bus(p, 220), t = ctx.currentTime, f = ctx.createBiquadFilter(), g = ctx.createGain(); f.type = 'bandpass'; f.Q.value = 1.1;
       f.frequency.setValueAtTime(300, t); f.frequency.linearRampToValueAtTime(900, t + .45); f.frequency.linearRampToValueAtTime(260, t + 1.5);
       g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(1.2 * k, t + .15); g.gain.setValueAtTime(1.1 * k, t + .9); g.gain.exponentialRampToValueAtTime(.001, t + 1.7);
       f.connect(g).connect(b);
-      for (const m of [1, 1.51, 2.02]) {
+      for (const m of G.scary ? [z, z * 1.06, z * 1.51, z * 2.9] : [1, 1.51, 2.02]) {
         const o = ctx.createOscillator(), l = ctx.createOscillator(), lg = ctx.createGain(); o.type = 'sawtooth';
         o.frequency.setValueAtTime(80 * m, t); o.frequency.linearRampToValueAtTime(165 * m, t + .5); o.frequency.linearRampToValueAtTime(62 * m, t + 1.7);
-        l.frequency.value = 23; lg.gain.value = 14; l.connect(lg).connect(o.frequency); o.connect(f); o.start(t); l.start(t); o.stop(t + 1.8); l.stop(t + 1.8);
+        l.frequency.value = G.scary ? 31 : 23; lg.gain.value = G.scary ? 26 : 14; l.connect(lg).connect(o.frequency); o.connect(f); o.start(t); l.start(t); o.stop(t + 1.8); l.stop(t + 1.8);
       }
       hiss(b, 'lowpass', 1200, 300, .5, 1.4, .5 * k, 0, .2);
     },

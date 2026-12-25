@@ -5,9 +5,10 @@ const Player = (() => {
   const P = { pos: new THREE.Vector3(START.x, 0, START.z), vel: new THREE.Vector3(), yaw: 2.4, face: 2.4, pitch: -.04, speed: 0, stam: 1, tired: false, air: false, vy: 0, crouch: false, hidden: false, cover: 0, swing: 0, first: false, dist: 4.2, form: 'human', weapon: 'claw', cd: 0, target: null, near: null };
   const vm = new THREE.Group(); let vmTool, vmKind, holdKind, stepT = 0, hideT = 0;
   G.player = P;
+  function dress() { if (P.mon) { Chars.hold(P.mon, null); Chars.free(P.mon); } P.mon = Chars.monster({ ...Chars.CUTE[0], h: 1.7, det: 1.2 }); P.mon.root.visible = P.form === 'monster'; scene.add(P.mon.root); holdKind = ''; }
   function init() {
     P.body = Chars.human({ style: 'short', hair: '#5a321a', skin: '#f2c39b', shirt: '#2f9ad8', shirt2: '#1f78b0', pants: '#4a5a78', scarf: '#ffcf4a', shoes: '#7a4a26' }); scene.add(P.body.root);
-    P.mon = Chars.monster({ ...Chars.CUTE[0], h: 1.7, det: 1.2 }); P.mon.root.visible = false; scene.add(P.mon.root);
+    P.dress();
     const arm = mesh([paint(Caps(.055, .34, 10), '#2f9ad8', { r: [Math.PI / 2, 0, 0], p: [0, 0, .24] }), paint(Ball(.07, 12, 9), '#f2c39b', { p: [0, 0, 0] })], toonMat, false); vm.add(arm); vm.visible = false; G.cam.add(vm); scene.add(G.cam);
   }
   const tool = k => k === 'axe' ? Tools.axe(G.axe) : k === 'hammer' ? Tools.hammer() : k === 'lantern' ? Tools.lantern() : k === 'gun' ? Tools.blaster() : null;
@@ -64,14 +65,14 @@ const Player = (() => {
     }
     if (G.shake > .003 && !calmMotion) { const k = G.shake * .22; c.position.x += rnd(-k, k); c.position.y += rnd(-k, k); c.rotation.z += rnd(-k, k) * .08; } G.shake = damp(G.shake, 0, 5, dt);
   }
-  Object.assign(P, { init, update, camera, show, equip, look: (yaw, pitch) => { P.yaw = P.face = yaw; P.pitch = pitch; }, refresh: () => { holdKind = ''; } }); return P;
+  Object.assign(P, { init, dress, update, camera, show, equip, look: (yaw, pitch) => { P.yaw = P.face = yaw; P.pitch = pitch; }, refresh: () => { holdKind = ''; } }); return P;
 })();
 
 /* ---------- caught by the giant, and life as his little helper ---------- */
 const Hunt = (() => {
   const shots = []; const H = { t: 0, left: 0, total: 0, got: 0, time: 0 }; let geo, mat;
   G.caught = () => {
-    if (G.mode !== 'play') return; if (document.pointerLockElement) document.exitPointerLock(); UI.close(true); Build.cancel(); G.mode = 'caught'; H.t = 0; H.pop = false; Player.act = 'held'; Player.swing = 0; Snd.squeak(Player.pos); UI.title('هیولا گرفتت!', 'نترس، فقط قلقلک می‌دهد...', 2.6, true); UI.hud(false); let bn = 99; H.a = .4; for (const a of [.4, -.4, .75, -.75, .1, 1.1, -1.1]) { let n = Math.abs(a) * .5; for (const r of [4, 7, 10, 12.5]) { const y = Giant.yaw + a; World.eachTree(Giant.pos.x + Math.sin(y) * r, Giant.pos.z + Math.cos(y) * r, 3.4, t => { if (!t.cut) n++; }); } if (n < bn) { bn = n; H.a = a; } }
+    if (G.mode !== 'play') return; if (document.pointerLockElement) document.exitPointerLock(); UI.close(true); Build.cancel(); G.mode = 'caught'; H.t = 0; H.pop = false; Player.act = 'held'; Player.swing = 0; Snd.squeak(Player.pos); UI.title('هیولا گرفتت!', G.scary ? 'چنگالش از تاریکی بیرون آمد...' : 'نترس، فقط قلقلک می‌دهد...', 2.6, true); UI.hud(false); let bn = 99; H.a = .4; for (const a of [.4, -.4, .75, -.75, .1, 1.1, -1.1]) { let n = Math.abs(a) * .5; for (const r of [4, 7, 10, 12.5]) { const y = Giant.yaw + a; World.eachTree(Giant.pos.x + Math.sin(y) * r, Giant.pos.z + Math.cos(y) * r, 3.4, t => { if (!t.cut) n++; }); } if (n < bn) { bn = n; H.a = a; } }
   };
   const hand = new THREE.Vector3();
   function caughtStep(dt) {

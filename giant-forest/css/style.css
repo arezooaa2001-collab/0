@@ -21,6 +21,7 @@ h1,h2{font-family:var(--disp);font-weight:400;margin:0;line-height:1.1}
 .bar{width:220px;height:16px;border:3px solid var(--ink);border-radius:10px;background:#fff3;overflow:hidden}.bar i{display:block;height:100%;width:8%;background:var(--sun);transition:width .3s}
 .share{color:#fff;--claude-color:#fff;--claude-background:transparent}
 @media(max-aspect-ratio:11/10){#title{align-items:end;justify-items:center;background:linear-gradient(0deg,#12261bf0,#12261b80 45%,#12261b00 70%)}}
+.set p.note{font-size:14px;font-weight:700;color:#b3341d;margin-top:-6px}.look{display:flex;align-items:center;gap:10px;font-weight:900;color:#fff;-webkit-text-stroke:4px var(--ink);paint-order:stroke fill}#lookNote{margin:-8px 0 -4px;font-size:14px;font-weight:700;text-align:center;color:#ffd0c4}.look .seg{flex:1}.look .seg button{color:var(--ink);-webkit-text-stroke:0}.look .seg button.on{background:var(--sun)}
 @media(max-height:460px){#title h1{font-size:64px}.logo{gap:8px}.big{min-height:52px;font-size:23px;padding:9px 26px}#menu{gap:9px}}
 
 /* film */

@@ -36,6 +36,12 @@
   G.onBuilt = d => { if (d.cat === 'money') UI.toast(`${d.name} هر ده ثانیه ${fa(d.ic)} سکه می‌آورد`, 'coin'); G.save(); }; G.onHired = () => { };
 
   G.setQuality = (q, byHand) => { if (byHand) auto = false; World.setQuality(q); R.shadowMap.enabled = q > 0; pr = Math.min(devicePixelRatio || 1, q === 0 ? .8 : q === 1 ? 1.35 : 2); size(); R.shadowMap.needsUpdate = true; scene.traverse(o => { if (o.material) o.material.needsUpdate = true; }); };
+  /* cartoon monsters (the default) or frightening ones; remembered on this device */
+  const LOOK = 'giant-forest-look';
+  G.setScary = (v, byHand) => {
+    v = !!v; $('lookNote').hidden = !v; const change = v !== !!G.scary; G.scary = v; document.querySelectorAll('.look [data-look]').forEach(b => { const on = (b.dataset.look === '1') === v; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }); if (byHand) { Snd.init(); Snd.ui(); try { localStorage.setItem(LOOK, v ? 'scary' : 'cartoon'); } catch { } }
+    if (!change || !Giant.body) return; Giant.init(); Player.dress(); for (const p of People.list) if (p.mon) p.dress(); if (byHand) { Snd.roar(Giant.pos, .8); }
+  };
   G.command = c => {
     Snd.ui(); if (c === 'resume') UI.close(); if (c === 'help') UI.open('help'); if (c === 'sound') { Snd.mute(!G.sound); UI.pause(); } if (c === 'full') { const e = document.documentElement; try { (document.fullscreenElement ? document.exitFullscreen() : e.requestFullscreen()).catch(() => UI.toast('این‌جا تمام‌صفحه نمی‌شود')); } catch { UI.toast('این‌جا تمام‌صفحه نمی‌شود'); } }
     if (c === 'film') { if (G.mode !== 'play') return UI.toast('اول دوباره آدم شو'); G.save(); UI.close(true); const at = Player.pos.clone(), time = G.time; Intro.start(() => { Player.pos.copy(at); G.time = time; G.mode = 'play'; UI.hud(true); World.setTime(time); if (G.won) cageAt(); else Giant.far(230); }); }
@@ -89,11 +95,12 @@
 
   /* ----- boot in small slices so the bar moves ----- */
   async function boot() {
+    try { G.scary = localStorage.getItem(LOOK) === 'scary'; } catch { }
     if (G.touch) document.body.classList.add('touch'); const bar = $('loadbar').firstElementChild, tick = p => { bar.style.width = p + '%'; return new Promise(r => setTimeout(r, 16)); };
     try { R = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }); } catch { $('loadmsg').textContent = 'مرورگرت گرافیک سه‌بعدی را روشن نکرده است. با مرورگر دیگری امتحان کن.'; return; }
     G.renderer = R; R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFSoftShadowMap; G.cam = new THREE.PerspectiveCamera(60, 1, .08, 1100); await tick(20); World.init(); await tick(50); Fx.init(); Player.init(); await tick(62); People.init(); await tick(76); Giant.init(); await document.fonts?.load?.('40px Lalezar', 'خطر').catch(() => { }); Intro.build(); await tick(90);
     lamps = [0, 1, 2].map(() => { const l = new THREE.PointLight('#ffb45a', 0, 26, 1.4); scene.add(l); return l; }); pr = Math.min(devicePixelRatio || 1, G.touch ? 1.35 : 1.6); G.setQuality(1); addEventListener('resize', size); World.setTime(.655); UI.init(); step(.016); R.compile(scene, G.cam); await tick(100);
-    $('loadmsg').textContent = `${fa(World.count() / 1000)} هزار درخت، یک غول، و تو با یک تبر!`; $('loadbar').hidden = true; $('menu').hidden = false; try { consider(JSON.parse(localStorage.getItem(KEY))); } catch { }
+    $('loadmsg').textContent = `${fa(World.count() / 1000)} هزار درخت، یک غول، و تو با یک تبر!`; $('loadbar').hidden = true; $('menu').hidden = false; G.setScary(G.scary); try { consider(JSON.parse(localStorage.getItem(KEY))); } catch { }
     $('btnStart').onclick = () => begin(true); $('btnContinue').onclick = () => { Snd.init(); $('title').hidden = true; Intro.wreck(); load(best); enter(false); G.relock(); }; $('btnHelp').onclick = () => { Snd.init(); UI.open('help'); }; $('btnSound').onclick = e => { Snd.init(); Snd.mute(!G.sound); e.currentTarget.textContent = 'صدا: ' + (G.sound ? 'روشن' : 'خاموش'); e.currentTarget.setAttribute('aria-pressed', G.sound); }; $('btnSkip').onclick = () => Intro.end(); addEventListener('pointerdown', () => Snd.init(), { once: true });
     AI.init(); cloud(); const hot = window.claude?.hot; hot?.snapshot?.(() => started ? { save: state() } : {}); const back = d => { if (!started) consider(d?.save); }; hot?.ready ? hot.ready(back) : back(hot?.data); last = performance.now(); requestAnimationFrame(loop);
   }
