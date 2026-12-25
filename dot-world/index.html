@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>نقطه‌آباد</title>
+<meta name="claude:search" content="A Persian open-world 3D game where the whole world is made of dots: your own body, people, cars, houses, trees, sky and mountains. Walk, drive any car, enter houses, burst into a flying cloud of dots, collect glowing dots and do small tasks for neighbours. Pointillist point-cloud city sandbox, dot world, نقطه‌آباد، بازی جهان‌باز نقطه‌ای.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lalezar&family=Vazirmatn:wght@500;700;900&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body class="load">
+<canvas id="c" aria-label="دنیای نقطه‌ای بازی"></canvas>
+<div id="bubbles" aria-hidden="true"></div>
+
+<main id="menu">
+  <div id="head"><h1 id="title">نقطه‌آباد</h1><p>شهری که همه‌چیزش نقطه است؛ حتی خودت.</p></div>
+  <section id="start">
+    <div id="prog" role="progressbar" aria-label="ساختن شهر"><i></i></div>
+    <p id="progT">شهر دارد نقطه به نقطه ساخته می‌شود…</p>
+    <div id="pickers">
+      <div><span id="l1">خودت را بساز</span><div id="kinds" class="seg" role="group" aria-labelledby="l1"></div></div>
+      <div><span id="l2">رنگ لباس</span><div id="shirts" role="group" aria-labelledby="l2"></div></div>
+    </div>
+    <button id="go" class="main">برو تو شهر</button>
+  </section>
+</main>
+
+<div id="hud">
+  <div id="stat"><b id="score">۰</b><span>نقطه</span><div id="bar" role="img" aria-label="وضوح دنیا"></div><small id="barT"></small></div>
+  <div id="task" hidden><b></b><span></span><button id="drop" aria-label="انصراف از ماموریت">✕</button></div>
+  <div id="mapw"><canvas id="map" width="224" height="224" aria-label="نقشه"></canvas><small id="clock"></small></div>
+  <div id="toast" role="status"></div>
+  <button id="act" hidden><kbd>E</kbd><span></span></button>
+  <div id="keys"></div>
+  <div id="joy"><i></i></div>
+  <div id="pad">
+    <button id="bSwarm" class="rnd big"><svg viewBox="0 0 48 48" aria-hidden="true"></svg><span>پخش شو</span></button>
+    <button id="bJump" class="rnd"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 38V12M13 22l11-11 11 11"/></svg><span>پرش</span></button>
+  </div>
+  <div id="top">
+    <button id="bView" class="rnd sm" aria-label="تغییر زاویه‌ی دید"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M5 24s7-12 19-12 19 12 19 12-7 12-19 12S5 24 5 24z"/><circle cx="24" cy="24" r="5"/></svg></button>
+    <button id="bMenu" class="rnd sm" aria-label="توقف و تنظیمات"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M17 12v24M31 12v24"/></svg></button>
+  </div>
+  <i id="dot" aria-hidden="true"></i>
+</div>
+
+<div id="pause" hidden><section>
+  <h2>استراحت</h2>
+  <label for="sSize">درشتی نقطه‌ها</label><input id="sSize" type="range" min="0.6" max="1.8" step="0.05">
+  <label for="sSens">سرعت چرخش دید</label><input id="sSens" type="range" min="0.4" max="2.2" step="0.1">
+  <button id="sSnd" class="line"></button>
+  <button id="sTime" class="line">چند ساعت بگذرد</button>
+  <div id="help"></div>
+  <button id="back" class="main">ادامه</button>
+</section></div>
+<div id="err" hidden><p></p></div>
+
+<script src="js/core.js"></script>
+<script src="js/models.js"></script>
+<script src="js/world.js"></script>
+<script src="js/render.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/game.js"></script>
+<script src="js/ui.js"></script>
+</body>
+</html>
