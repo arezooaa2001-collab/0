@@ -24,7 +24,7 @@
 
   /* ----- into the game ----- */
   function enter(fresh) {
-    G.mode = 'play'; G.playT = fresh ? 0 : 30; started = true; $('title').hidden = true; UI.hud(true); UI.hotbar(); Giant.lookX = Giant.lookY = Giant.eyeX = Giant.eyeY = undefined; if (G.won) { cageAt(); } else { Giant.setState('roam'); Giant.far(260); } Player.look(fresh ? 2.15 : Player.yaw, -.03); Player.camD = undefined; World.setTime(G.time); if (fresh) { UI.title('صبح روز بعد...', 'تبرت را بردار؛ غول آزاد است!', 3.4); setTimeout(() => { if (G.mode === 'play') G.save(); }, 4000); } else UI.toast('خوش برگشتی!', 'ok');
+    G.mode = 'play'; G.playT = fresh ? 0 : 30; Giant.plan(); started = true; $('title').hidden = true; UI.hud(true); UI.hotbar(); Giant.lookX = Giant.lookY = Giant.eyeX = Giant.eyeY = undefined; if (G.won) { cageAt(); } else { Giant.setState('roam'); Giant.far(260); } Player.look(fresh ? 2.15 : Player.yaw, -.03); Player.camD = undefined; World.setTime(G.time); if (fresh) { UI.title('صبح روز بعد...', 'تبرت را بردار؛ غول آزاد است!', 3.4); setTimeout(() => { if (G.mode === 'play') G.save(); }, 4000); } else UI.toast('خوش برگشتی!', 'ok');
   }
   function begin(film) { Snd.init(); reset(); $('title').hidden = true; if (film) Intro.start(() => enter(true)); else enter(true); }
   G.relock = () => { if (!G.touch && G.mode !== 'title' && G.mode !== 'intro') try { const q = canvas.requestPointerLock?.(); q?.catch?.(() => { }); } catch { } };
@@ -42,6 +42,12 @@
     v = !!v; $('lookNote').hidden = !v; const change = v !== !!G.scary; G.scary = v; document.querySelectorAll('.look [data-look]').forEach(b => { const on = (b.dataset.look === '1') === v; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }); if (byHand) { Snd.init(); Snd.ui(); try { localStorage.setItem(LOOK, v ? 'scary' : 'cartoon'); } catch { } }
     if (!change || !Giant.body) return; Giant.init(); Player.dress(); for (const p of People.list) if (p.mon) p.dress(); if (byHand) { Snd.roar(Giant.pos, .8); }
   };
+  /* when the giant comes: any hour, only at night, only at noon */
+  const WHEN = 'giant-forest-when';
+  G.setWhen = (v, byHand) => {
+    if (!['any', 'night', 'noon'].includes(v)) v = 'any'; const change = v !== G.when; G.when = v; document.querySelectorAll('#menu [data-when]').forEach(b => { const on = b.dataset.when === v; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); });
+    if (byHand) { Snd.init(); Snd.ui(); try { localStorage.setItem(WHEN, v); } catch { } } if (change) Giant.plan();
+  };
   G.freeGiant = () => { G.won = false; G.quest = GOALS.length - 1; Giant.setState('roam'); Giant.act = null; Giant.far(200); Snd.roar(Giant.pos); UI.toast('غول دوباره آزاد شد!', 'no'); };
   G.command = c => {
     Snd.ui(); if (c === 'resume') UI.close(); if (c === 'help') UI.open('help'); if (c === 'sound') { Snd.mute(!G.sound); UI.pause(); } if (c === 'full') { const e = document.documentElement; try { (document.fullscreenElement ? document.exitFullscreen() : e.requestFullscreen()).catch(() => UI.toast('این‌جا تمام‌صفحه نمی‌شود')); } catch { UI.toast('این‌جا تمام‌صفحه نمی‌شود'); } }
@@ -55,7 +61,7 @@
   addEventListener('keydown', e => {
     if (e.target.tagName === 'INPUT') { if (e.key === 'Escape') UI.close(); return; } if (e.repeat) { if (e.code === 'Space') e.preventDefault(); return; } down.add(e.code); axis(); if (G.mode === 'intro' && (e.code === 'Space' || e.code === 'Escape' || e.code === 'Enter')) return Intro.end(); if (!['play', 'monster'].includes(G.mode)) return;
     const c = e.code; if (c === 'Escape' || c === 'KeyP') { if (Build.ghost) Build.cancel(); else if (G.menu) UI.close(); else UI.open('pause'); return; } if (G.menu && !['KeyB', 'KeyI', 'Tab'].includes(c)) return; if (c === 'Space') { In.jump = true; e.preventDefault(); } if (c === 'KeyC' || c === 'ControlLeft') In.crouch = !In.crouch; if (c === 'KeyF') In.fire = true;
-    if (G.mode === 'play') { if (c === 'KeyE' && Player.near) { e.preventDefault(); UI.chat(Player.near); } if (c === 'KeyB') UI.open('build'); if (c === 'KeyI' || c === 'Tab') { e.preventDefault(); UI.open('bag'); } if (c === 'KeyR') Build.turn(); if (c === 'KeyX' && !Build.ghost) { if (Player.thing) Build.pick(Player.thing); else UI.toast('نزدیک چیزی که ساخته‌ای بایست تا برداری‌اش'); } if (c === 'KeyV') Player.first = !Player.first; if (c === 'KeyH') UI.open('help'); if (c === 'Digit1') UI.select('axe'); if (c === 'Digit2') UI.select('hammer'); if (c === 'Digit3') UI.select('lantern'); } else { if (c === 'Digit1') UI.select('claw'); if (c === 'Digit2') UI.select('gun'); }
+    if (G.mode === 'play') { if (c === 'KeyE' && Player.near) { e.preventDefault(); UI.chat(Player.near); } if (c === 'KeyB') UI.open('build'); if (c === 'KeyI' || c === 'Tab') { e.preventDefault(); UI.open('bag'); } if (c === 'KeyR') Build.turn(); if (c === 'KeyX' && !Build.ghost) { if (Player.thing) Build.pick(Player.thing); else UI.toast('نزدیک چیزی که ساخته‌ای بایست تا برداری‌اش'); } if (c === 'KeyM' && !Build.ghost && Player.thing) Build.move(Player.thing); if (c === 'KeyV') Player.first = !Player.first; if (c === 'KeyH') UI.open('help'); if (c === 'Digit1') UI.select('axe'); if (c === 'Digit2') UI.select('hammer'); if (c === 'Digit3') UI.select('lantern'); } else { if (c === 'Digit1') UI.select('claw'); if (c === 'Digit2') UI.select('gun'); }
   });
   addEventListener('keyup', e => { down.delete(e.code); axis(); if (e.code === 'KeyF') In.fire = false; }); addEventListener('blur', () => { down.clear(); axis(); In.fire = false; });
   let drag = null, stickId = null, lookId = null, lx = 0, ly = 0; const sens = () => 1 / Math.min(innerWidth, innerHeight) * 1.05;
@@ -96,12 +102,12 @@
 
   /* ----- boot in small slices so the bar moves ----- */
   async function boot() {
-    try { G.scary = localStorage.getItem(LOOK) === 'scary'; } catch { }
+    try { G.scary = localStorage.getItem(LOOK) === 'scary'; G.when = localStorage.getItem(WHEN) || 'any'; } catch { }
     if (G.touch) document.body.classList.add('touch'); const bar = $('loadbar').firstElementChild, tick = p => { bar.style.width = p + '%'; return new Promise(r => setTimeout(r, 16)); };
     try { R = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }); } catch { $('loadmsg').textContent = 'مرورگرت گرافیک سه‌بعدی را روشن نکرده است. با مرورگر دیگری امتحان کن.'; return; }
     G.renderer = R; R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFSoftShadowMap; G.cam = new THREE.PerspectiveCamera(60, 1, .08, 1100); await tick(20); World.init(); await tick(50); Fx.init(); Player.init(); await tick(62); People.init(); await tick(76); Giant.init(); await document.fonts?.load?.('40px Lalezar', 'خطر').catch(() => { }); Intro.build(); await tick(90);
     lamps = [0, 1, 2].map(() => { const l = new THREE.PointLight('#ffb45a', 0, 26, 1.4); scene.add(l); return l; }); pr = Math.min(devicePixelRatio || 1, G.touch ? 1.35 : 1.6); G.setQuality(1); addEventListener('resize', size); World.setTime(.655); UI.init(); step(.016); R.compile(scene, G.cam); await tick(100);
-    $('loadmsg').textContent = `${fa(World.count() / 1000)} هزار درخت، یک غول، و تو با یک تبر!`; $('loadbar').hidden = true; $('menu').hidden = false; G.setScary(G.scary); try { consider(JSON.parse(localStorage.getItem(KEY))); } catch { }
+    $('loadmsg').textContent = `${fa(World.count() / 1000)} هزار درخت، یک غول، و تو با یک تبر!`; $('loadbar').hidden = true; $('menu').hidden = false; G.setScary(G.scary); G.setWhen(G.when); try { consider(JSON.parse(localStorage.getItem(KEY))); } catch { }
     $('btnStart').onclick = () => begin(true); $('btnContinue').onclick = () => { Snd.init(); $('title').hidden = true; Intro.wreck(); load(best); enter(false); G.relock(); }; $('btnHelp').onclick = () => { Snd.init(); UI.open('help'); }; $('btnSound').onclick = e => { Snd.init(); Snd.mute(!G.sound); e.currentTarget.textContent = 'صدا: ' + (G.sound ? 'روشن' : 'خاموش'); e.currentTarget.setAttribute('aria-pressed', G.sound); }; $('btnSkip').onclick = () => Intro.end(); addEventListener('pointerdown', () => Snd.init(), { once: true });
     AI.init(); cloud(); const hot = window.claude?.hot; hot?.snapshot?.(() => started ? { save: state() } : {}); const back = d => { if (!started) consider(d?.save); }; hot?.ready ? hot.ready(back) : back(hot?.data); last = performance.now(); requestAnimationFrame(loop);
   }

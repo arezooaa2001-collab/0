@@ -36,6 +36,7 @@ const G = {
   dt: 0, t: 0,              // real seconds since start
   day: 1, time: 0.06,       // fraction of the current day
   wood: 0, coins: 10, axe: 0,
+  when: 'any',              // when the giant comes: any | night | noon
   store: {},                // buildings carried in the bag: id -> [hp, ...]
   slot: 'axe', lantern: false,
   shake: 0, quality: 1, sound: true,

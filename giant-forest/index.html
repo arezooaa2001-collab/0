@@ -47,6 +47,7 @@
       <button id="btnStart" class="big sun">شروع بازی</button>
       <div class="look" role="group" aria-label="ظاهر هیولاها"><span>هیولاها:</span><div class="seg"><button data-look="0">کارتونی</button><button data-look="1">ترسناک</button></div></div>
       <p id="lookNote" hidden>برای بچه‌های کوچک مناسب نیست</p>
+      <div class="look" role="group" aria-label="زمان آمدن غول"><span>غول بیاید:</span><div class="seg"><button data-when="any">هر وقت</button><button data-when="night">فقط شب</button><button data-when="noon">فقط ظهر</button></div></div>
       <div class="row"><button id="btnHelp" class="wood">راهنما</button><button id="btnSound" class="wood" aria-pressed="true">صدا: روشن</button></div>
     </nav>
     <div class="share"><claude-share></claude-share></div>
@@ -70,6 +71,7 @@
   <div class="danger" id="danger"><svg class="i"><use href="#i-eye"/></svg><div class="meter"><i></i></div><span></span></div>
   <div id="cross"></div>
   <button id="prompt" hidden></button>
+  <div id="own" hidden><span></span><button id="ownMove">جابه‌جا<kbd>M</kbd></button><button id="ownTake">بردار<kbd>X</kbd></button></div>
   <div id="ghostbar" hidden><span></span><button id="gTurn" class="round" aria-label="چرخاندن"><svg class="i"><use href="#i-turn"/></svg></button><button id="gOk" class="round go" aria-label="ساختن"><svg class="i"><use href="#i-ok"/></svg></button><button id="gNo" class="round no" aria-label="انصراف"><svg class="i"><use href="#i-x"/></svg></button></div>
   <div class="stam" id="stam"><i></i></div>
   <div id="hotbar" role="toolbar" aria-label="وسایل"></div>

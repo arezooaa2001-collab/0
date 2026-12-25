@@ -84,20 +84,22 @@ const Build = (() => {
       let k = (inside ? Math.min(a, .9) : a) + Math.max(0, d - s.d.r) * .5; if (s.id === 'floor') k += pitch < -.3 ? -1 : 1.1; if (s.id === 'roof') k += pitch > .2 ? -1 : 1.1; if (k < best) { best = k; hit = s; }
     } return hit;
   }
-  function pick(s) {
+  /** take it up and hold it ready to put down somewhere else */
+  function move(s) { if (pick(s, true)) { api.start(s.id, true); ghost.once = true; Snd.ui(); } }
+  function pick(s, quiet) {
     if (!s || !list.includes(s)) return false; const holds = s.id === 'cage' && G.won && Math.hypot(Giant.pos.x - s.x, Giant.pos.z - s.z) < 2.5;
     if (holds) { if (s.g.userData.drop.position.y > .15) return false; if (!(s.sure > G.t)) { s.sure = G.t + 5; UI.toast('غول توی این قفس است! اگر یک بار دیگر برداری، آزاد می‌شود', 'no'); Snd.no(); return false; } }
-    glow(null); (G.store[s.id] ||= []).push(s.hp); remove(s); Snd.wood(s); UI.toast(`${s.d.name} به کیفت برگشت`, 'bag'); if (holds) G.freeGiant(); G.save?.(); return true;
+    glow(null); (G.store[s.id] ||= []).push(s.hp); remove(s); Snd.wood(s); if (!quiet) UI.toast(`${s.d.name} به کیفت برگشت`, 'bag'); if (holds) G.freeGiant(); G.save?.(); return true;
   }
   const api = {
-    stock, pick, aimed, glow,
+    stock, pick, move, aimed, glow,
     DEFS, list, add, remove, collide, blocked, cover, camo, owned, afford, why, cageMesh, flame, crate, planks: { W1, W2, W3, THATCH }, box, post, logH, awning, flag, grp,
     get ghost() { return ghost; },
     start(id, bag = false) { api.cancel(); const d = DEFS[id], g = d.make(); g.traverse(m => { if (m.isMesh) { m.material = ok; m.castShadow = m.receiveShadow = false; } }); scene.add(g); ghost = { d, g, turn: 0, why: '', bag }; },
     cancel() { if (ghost) { scene.remove(ghost.g); ghost = null; } },
     turn() { if (ghost) { ghost.turn += ghost.d.snap ? Math.PI / 2 : Math.PI / 8; Snd.ui(); } },
     aim(p, yaw) { if (!ghost) return; const d = ghost.d, k = d.r + (d.snap ? 1.6 : 1.7); let [x, z, r] = snapTo(d, p.x + Math.sin(yaw) * k, p.z + Math.cos(yaw) * k, (d.snap ? yaw : yaw + Math.PI) + ghost.turn); Object.assign(ghost, { x, z, r }); ghost.g.position.set(x, baseY(d, x, z, r) + .02, z); ghost.g.rotation.y = r; ghost.why = !stock(d.id) && !afford(d) ? 'چوب یا سکه‌ات کم است' : why(d, x, z, r); const m = ghost.why ? bad : ok; ghost.g.traverse(q => { if (q.isMesh) q.material = m; }); },
-    place() { if (!ghost) return false; const { d, x, z, r } = ghost; if (ghost.why) { UI.toast(ghost.why, 'no'); Snd.no(); return false; } const had = stock(d.id); if (had) { const s = add(d.id, x, z, r, { hp: G.store[d.id].pop() }); s.t = 0; } else { G.wood -= d.w; G.addCoins(-d.c); add(d.id, x, z, r); } G.onBuilt?.(d, had); if (!d.snap || !(stock(d.id) || !ghost.bag && afford(d))) api.cancel(); return true; },
+    place() { if (!ghost) return false; const { d, x, z, r } = ghost; if (ghost.why) { UI.toast(ghost.why, 'no'); Snd.no(); return false; } const had = stock(d.id); if (had) { const s = add(d.id, x, z, r, { hp: G.store[d.id].pop() }); s.t = 0; } else { G.wood -= d.w; G.addCoins(-d.c); add(d.id, x, z, r); } G.onBuilt?.(d, had); if (ghost.once || !d.snap || !(stock(d.id) || !ghost.bag && afford(d))) api.cancel(); return true; },
     /** free spot near a point for a helper to build on */
     spot(id, x, z) { const d = DEFS[id]; for (let i = 0; i < 90; i++) { const a = i * 2.4, q = 3 + i * .42, r = Math.atan2(-Math.cos(a), -Math.sin(a)); const [sx, sz, sr] = snapTo(d, x + Math.cos(a) * q, z + Math.sin(a) * q, d.snap ? 0 : Math.atan2(-Math.cos(a), -Math.sin(a))); if (!why(d, sx, sz, sr)) return { x: sx, z: sz, r: sr }; } return null; },
     income() { let c = 0, w = 0; for (const s of list) { c += s.d.ic || 0; w += s.d.iw || 0; } return { c, w }; },
