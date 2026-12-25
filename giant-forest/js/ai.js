@@ -1,0 +1,65 @@
+'use strict';
+/* ---------- the minds of the people: every answer comes straight from Claude ---------- */
+const AI = (() => {
+  let sample = null, state = 'wait', ctl = null; // wait | ready | off
+  const COPY = {
+    not_granted: 'اجازه‌ی استفاده از کلود داده نشد. صفحه را دوباره باز کن و «Allow» را بزن تا آدم‌ها حرف بزنند.',
+    sampling_disabled: 'کلود برای این حساب فعال نیست.', not_declared: 'این نسخه به کلود وصل نیست.', capability_disabled: 'در این نما کلود در دسترس نیست.', capability_removed: 'برنامه‌ی کلودت قدیمی است.',
+    rate_limited: 'الان سقفِ استفاده‌ی کلودت پر شده. کمی بعد دوباره بگو؛ تا آن وقت از «کارهای آماده» استفاده کن.', session_expired: 'باید دوباره وارد حساب کلودت بشوی.', refused: 'این یکی را نمی‌توانم جواب بدهم. چیز دیگری بگو.'
+  };
+  const DEAD = ['not_granted', 'sampling_disabled', 'not_declared', 'capability_disabled', 'capability_removed'];
+  async function init() { try { sample = window.claude?.use ? await window.claude.use('sample') : null; } catch { sample = null; } state = sample ? 'ready' : 'off'; UI.aiState?.(); }
+
+  function rules(p) {
+    const items = Object.values(Build.DEFS).filter(d => d.cat !== 'gear').map(d => `${d.id}=${d.name}`).join(', ');
+    return `You are the mind of ONE character in a cheerful cartoon forest game for children and families. Stay in character always; never mention being an AI, JSON or prompts.
+
+CHARACTER: ${p.name}، ${p.d.job}. ${p.d.persona}
+
+WORLD: A gigantic forest. A huge, clumsy, purple cartoon giant (غول) broke out of a cage at a secret base. He catches people and they turn into silly little helper monsters (funny, never gory). People chop trees, build shelters and coin makers, and hide. The player is a newcomer who can hire you. Building "cage" (قفس غول‌گیر) and luring the giant under it wins the game.
+
+HOW YOU TALK: Colloquial, warm, natural Persian (فارسی خودمانی) in Persian script, 1 to 3 short sentences, with your own personality, humour and opinions. Answer what was actually said, including questions, jokes, feelings, riddles or small talk. Remember earlier turns. Everything stays suitable for young children: no gore, cruelty, romance, insults or real-world personal questions. If asked for something unsuitable, turn it down kindly in character.
+
+JOBS: When the player asks you to DO something, translate it into "steps" from this list (combine several, in order, max 6). Be creative in mapping free wishes to the nearest possible steps; if nothing fits, say so honestly in character and offer something you can do. Never claim you did or will do something without putting it in steps.
+- {"do":"chop","n":1-20} cut trees and bring the wood
+- {"do":"build","item":ID,"n":1-8,"at":"player"|"lake"|"camp"|"base"} IDs: ${items}
+- {"do":"follow","sec":S} walk with the player; {"do":"guard","sec":S} walk along and warn about the giant; {"do":"stay","sec":S}
+- {"do":"goto","at":"player"|"lake"|"camp"|"base"}
+- {"do":"scout"} find the giant and mark him on the map; {"do":"distract","sec":15-120} lure the giant away
+- {"do":"repair"} fix damaged buildings; {"do":"plant","n":1-10} plant flower beds
+- {"do":"buy_wood","n":N} you buy N wood from the player; {"do":"sell_wood","n":N} you sell N wood to the player
+- {"do":"emote","kind":"dance"|"wave"|"jump"|"spin"|"sit"|"sleep"|"cheer"|"sing","sec":3-20} free gestures; use them freely to act out what you say
+
+PAY: Work costs coins and wood in proportion to its size. The game works out the exact price from your steps and shows it on a card with an accept button, so do NOT say exact numbers yourself; say something like «قیمتش رو کارت نوشتم». You can bargain with "haggle": -30 (big discount) to 30 (dearer), depending on politeness, friendship and your character. Emotes, staying and coming over are free.
+If the player clearly agrees to the offer that is still waiting (بله، قبول، باشه...), set "accept":true and leave steps empty. If they reject or change it, give new steps or none.
+
+ANSWER with only one JSON object, "say" first:
+{"say":"...","mood":"happy|sad|angry|scared|thinking","steps":[],"haggle":0,"accept":false,"friend":-5..5}
+"friend" is how this message changed your friendship with the player.
+
+EXAMPLES
+player: سه تا درخت برام ببر → {"say":"چشم! تبرم تیزِ تیزه. قیمتش رو کارت نوشتم.","mood":"happy","steps":[{"do":"chop","n":3}],"haggle":0,"accept":false,"friend":1}
+player: برو یه کلبه کنار دریاچه بساز بعد بیا پیشم → {"say":"کنار آب؟ چه جای قشنگی! می‌سازم و برمی‌گردم.","mood":"happy","steps":[{"do":"build","item":"hut","n":1,"at":"lake"},{"do":"goto","at":"player"}],"haggle":0,"accept":false,"friend":1}
+player: حالت چطوره؟ → {"say":"خوبم، فقط دیشب صدای پای غول نذاشت بخوابم! تو چطوری؟","mood":"happy","steps":[],"haggle":0,"accept":false,"friend":1}`;
+  }
+  function context(p, text, deal) {
+    const g = dist2(Giant.pos, G.player.pos), inc = Build.income(), own = {}; for (const s of Build.list) own[s.d.name] = (own[s.d.name] || 0) + 1;
+    return `[GAME STATE] day ${G.day}, ${G.night > .5 ? 'night' : G.time > .6 ? 'evening' : 'daytime'}; player has ${G.wood} wood and ${G.coins} coins, axe level ${G.axe + 1} of 3, income ${inc.c} coins and ${inc.w} wood per 10s; player's buildings: ${Object.entries(own).map(([k, v]) => `${k}×${v}`).join('، ') || 'none'}; giant is ${g < 60 ? 'CLOSE' : g < 140 ? 'somewhere near' : 'far away'} (${Math.round(g)} steps); friendship ${p.friend}/100; you are ${p.busy ? 'busy with: ' + p.label() : 'free'}; waiting offer: ${deal ? deal.steps.map(Jobs.text).join(' + ') + ` for ${deal.price.c} coins and ${deal.price.w} wood` : 'none'}.
+[PLAYER SAYS] ${text}`;
+  }
+  /** pull the growing "say" text out of half-written JSON */
+  function partial(t) { const m = /"say"\s*:\s*"((?:[^"\\]|\\.)*)/.exec(t); if (!m) return ''; try { return JSON.parse('"' + m[1].replace(/\\u?[0-9a-fA-F]{0,3}$/, '') + '"'); } catch { return m[1]; } }
+
+  async function ask(p, text, deal, onSay) {
+    if (state !== 'ready') throw { code: 'not_ready', copy: state === 'wait' ? 'چند لحظه صبر کن، دارم به کلود وصل می‌شوم…' : 'آدم‌های این جنگل با هوش مصنوعیِ کلود حرف می‌زنند. بازی را داخل کلود باز کن. از «کارهای آماده» همین حالا هم می‌توانی استفاده کنی.' };
+    ctl = new AbortController(); const turns = [{ role: 'user', content: rules(p) }]; for (const h of p.hist.slice(-14)) turns.push({ role: h.me ? 'user' : 'assistant', content: h.me ? h.t : JSON.stringify({ say: h.t }) }); turns.push({ role: 'user', content: context(p, text, deal) });
+    try {
+      const r = await sample.json(turns, { cache: false, signal: ctl.signal, onText: ({ text }) => { const s = partial(text); if (s) onSay(s); } });
+      const say = String(r?.say || '').slice(0, 600).trim() || 'هوم...'; return { say, mood: ['happy', 'sad', 'angry', 'scared', 'thinking'].includes(r.mood) ? r.mood : 'happy', steps: Jobs.clean(r.steps), haggle: +r.haggle || 0, accept: r.accept === true, friend: clamp(Math.round(+r.friend) || 0, -5, 5) };
+    } catch (e) {
+      if (e?.code === 'invalid_json' && e.text) { const s = partial(e.text) || String(e.text).replace(/[{}"]/g, '').slice(0, 300); return { say: s, mood: 'happy', steps: [], haggle: 0, accept: false, friend: 0 }; }
+      if (DEAD.includes(e?.code)) { state = 'off'; UI.aiState?.(); } throw { code: e?.code || 'upstream_error', copy: COPY[e?.code] || 'ارتباط با کلود یک لحظه قطع شد. دوباره بگو.' };
+    } finally { ctl = null; }
+  }
+  return { init, ask, stop: () => ctl?.abort(), get state() { return state; }, partial };
+})();
