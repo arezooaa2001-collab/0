@@ -55,30 +55,30 @@ const Fell = (() => {
       for (let i = 0; i <= S; i++) {
         const a = i / S * TAU, r = World.trunkR(T, y) * World.lobes(T, a, y); let x = Math.cos(a) * r, z = Math.sin(a) * r, cut = 0; const p = x * nx + z * nz;
         if (p > lim) { x -= (p - lim) * nx; z -= (p - lim) * nz; cut = 1; }
-        World.barkColor(T, a, y, _c, lo, hi); V.push({ x, y, z, cut, r: _c.r, g: _c.g, b: _c.b, nx: Math.cos(a), nz: Math.sin(a) });
+        World.barkColor(T, a, y, _c, lo, hi); V.push({ u: 2 + i / S * .999, v: y, x, y, z, cut, r: _c.r, g: _c.g, b: _c.b, nx: Math.cos(a), nz: Math.sin(a) });
       }
     });
     // each face is either bark (soft shading) or freshly cut wood (flat, bright): the edge stays crisp
-    const P = [], N = [], C = [], A = new THREE.Vector3(), B = new THREE.Vector3(), D = new THREE.Vector3();
+    const P = [], N = [], C = [], X = [], A = new THREE.Vector3(), B = new THREE.Vector3(), D = new THREE.Vector3();
     const tri = (a, b, c) => {
       const fresh = a.cut + b.cut + c.cut > 1; if (fresh) { A.set(b.x - a.x, b.y - a.y, b.z - a.z); B.set(c.x - a.x, c.y - a.y, c.z - a.z); D.crossVectors(A, B).normalize(); const m = .78 + .3 * vnoise(a.x * 13 + 50, a.y * 26 + a.z * 13 + 50, 3); _c.copy(wood).lerp(wood2, m < .92 ? .55 : 0).multiplyScalar(m + .12); }
-      for (const v of [a, b, c]) { P.push(v.x, v.y, v.z); if (fresh) { N.push(D.x, D.y, D.z); C.push(_c.r, _c.g, _c.b); } else { N.push(v.nx, .1, v.nz); const k = v.cut ? .45 : 1; C.push(v.r * k, v.g * k, v.b * k); } }
+      for (const v of [a, b, c]) { P.push(v.x, v.y, v.z); fresh || v.cut ? X.push(-1, -1) : X.push(v.u, v.v); if (fresh) { N.push(D.x, D.y, D.z); C.push(_c.r, _c.g, _c.b); } else { N.push(v.nx, .1, v.nz); const k = v.cut ? .45 : 1; C.push(v.r * k, v.g * k, v.b * k); } }
     };
     for (let j = 0; j < Y.length - 1; j++) for (let i = 0; i < S; i++) { const k = j * W + i; tri(V[k], V[k + W], V[k + 1]); tri(V[k + 1], V[k + W], V[k + W + 1]); }
     // growth rings on the cut face
     const ring = V.slice(capRing * W, capRing * W + W), cx = ring.reduce((q, v) => q + v.x, 0) / W, cz = ring.reduce((q, v) => q + v.z, 0) / W, R = [1, .9, .74, .58, .42, .26, .12, 0], sg = up ? 1 : -1;
-    for (let q = 0; q < R.length - 1; q++) { const c = q === 0 ? lo : q % 2 ? wood : wood2; for (let i = 0; i < S; i++) { const g = (v, f) => [cx + (v.x - cx) * f, capY, cz + (v.z - cz) * f], a = g(ring[i], R[q]), b = g(ring[i + 1], R[q]), d = g(ring[i], R[q + 1]), e = g(ring[i + 1], R[q + 1]); for (const t of up ? [a, d, b, b, d, e] : [a, b, d, b, e, d]) { P.push(...t); N.push(0, sg, 0); C.push(c.r, c.g, c.b); } } }
-    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); return g;
+    for (let q = 0; q < R.length - 1; q++) { const c = q === 0 ? lo : q % 2 ? wood : wood2; for (let i = 0; i < S; i++) { const g = (v, f) => [cx + (v.x - cx) * f, capY, cz + (v.z - cz) * f], a = g(ring[i], R[q]), b = g(ring[i + 1], R[q]), d = g(ring[i], R[q + 1]), e = g(ring[i + 1], R[q + 1]); for (const t of up ? [a, d, b, b, d, e] : [a, b, d, b, e, d]) { P.push(...t); N.push(0, sg, 0); C.push(c.r, c.g, c.b); X.push(-1, -1); } } }
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(X, 2)); return g;
   }
   const splinter = merge(Array.from({ length: 9 }, (_, i) => paint(Cone(.035, .16 + .05 * (i % 4), 4), ['#d9a765', '#fbe6bd'], { p: [Math.cos(i * 2.4) * .11 * (i % 3 + .4), .08, Math.sin(i * 2.4) * .11 * (i % 3 + .4)], r: [.2 * Math.sin(i * 3), 0, .2 * Math.cos(i * 5)] })));
-  const logGeo = (() => { const g = [paint(Cyl(1, 1, 1, 14, true), (c, x, y, z) => c.set(vnoise(x * 4 + 9, z * 4 + 9, 4) > .5 ? '#6b4527' : '#8a5c36'))]; for (const s of [-1, 1])[1, .8, .58, .36, .16].forEach((f, i) => g.push(paint(new THREE.CircleGeometry(f, 14).rotateX(-s * Math.PI / 2), i % 2 ? '#f0cf96' : '#cf9f5e', { p: [0, s * (.5 + i * .002), 0] }))); return merge(g); })();
+  const logGeo = (() => { const q = Cyl(1, 1, 1, 18, true), u = q.attributes.uv; for (let i = 0; i < u.count; i++) u.setXY(i, 2 + u.getX(i) * .999, u.getY(i) * 2); const g = [paint(q, (c, x, y, z) => c.set(vnoise(x * 4 + 9, z * 4 + 9, 4) > .5 ? '#7a5030' : '#96663e'), { uv: 1 })]; for (const s of [-1, 1])[1, .8, .58, .36, .16].forEach((f, i) => g.push(paint(new THREE.CircleGeometry(f, 14).rotateX(-s * Math.PI / 2), i % 2 ? '#f0cf96' : '#cf9f5e', { p: [0, s * (.5 + i * .002), 0] }))); return merge(g); })();
 
   class Cutting {
     constructor(t) {
       this.t = t; t.live = this; this.T = World.SPECIES[t.type]; this.phase = 'stand'; this.wob = 0; this.wt = 9; this.depth = 0; this.a = null; this.lag = new THREE.Vector3(); this.lv = new THREE.Vector3();
       const g = this.g = new THREE.Group(); g.position.set(t.x, t.y, t.z); g.rotation.y = t.rot; g.scale.setScalar(t.s); this.L = { value: this.lag };
-      this.stump = new THREE.Mesh(undefined, solidMat); this.up = new THREE.Group(); this.inner = new THREE.Group(); this.log = new THREE.Mesh(undefined, solidMat);
-      this.leafMat = leafMaterial({}, this.L); this.leafMat.color.setScalar(t.tint); this.leaves = new THREE.Mesh(this.T.canopy, this.leafMat);
+      this.bark = leafMaterial(); this.bark.color.setScalar(t.tint); this.stump = new THREE.Mesh(undefined, this.bark); this.up = new THREE.Group(); this.inner = new THREE.Group(); this.log = new THREE.Mesh(undefined, this.bark);
+      this.leafMat = leafMaterial({}, this.L); this.leafMat.color.setScalar(t.tint); this.leaves = new THREE.Mesh(this.T.canopy, this.leafMat); this.leaves.customDepthMaterial = leafDepth; this.hits = [];
       for (const m of [this.stump, this.log, this.leaves]) { m.castShadow = m.receiveShadow = true; } this.leaves.receiveShadow = false; this.inner.add(this.log, this.leaves); this.up.add(this.inner); g.add(this.stump, this.up); scene.add(g); this.shape({ a: 0, depth: 0 }); active.push(this); World.touch();
     }
     shape(n) { for (const [m, y0, y1, up] of [[this.stump, 0, CUT, true], [this.log, CUT, this.T.H, false]]) { m.geometry.dispose(); m.geometry = piece(this.T, y0, y1, n, CUT, up); } }
@@ -96,7 +96,7 @@ const Fell = (() => {
       if (this.a === null) { this.a = Math.atan2(-dir.z, -dir.x) + t.rot; this.depth = World.trunkR(this.T, CUT) * 1.4; this.shape({ a: this.a, depth: this.depth }); }
       // hinge on the far edge of the cut, in the tree's own space
       const r = World.trunkR(this.T, CUT) * .62, c = Math.cos(t.rot), s = Math.sin(t.rot), d = this.dir; this.ld = new THREE.Vector3(d.x * c - d.z * s, 0, d.x * s + d.z * c); this.hinge = new THREE.Vector3(this.ld.x * r, CUT, this.ld.z * r); this.up.position.copy(this.hinge); this.inner.position.copy(this.hinge).negate(); this.axis = new THREE.Vector3(this.ld.z, 0, -this.ld.x);
-      const sp = new THREE.Mesh(splinter, solidMat); sp.position.copy(this.hinge); sp.position.y -= .02; this.g.add(sp); this.rest = this.angle(t.y + CUT * t.s); Snd.snap(t); Snd.creak(t, 1.7); this.swoosh = false; t.hp = 0; World.cut.add(t.key); t.cut = true;
+      const sp = new THREE.Mesh(splinter, solidMat); sp.position.copy(this.hinge); sp.position.y -= .02; this.g.add(sp); this.rest = this.angle(t.y + CUT * t.s); Snd.snap(t); Snd.creak(t, 1.7); G.onFall?.(t); this.swoosh = false; t.hp = 0; World.cut.add(t.key); t.cut = true;
       if (this.who === 'player') G.stats.trees++;
     }
     /** the lean at which the trunk (or its branches) meets the ground */
@@ -108,6 +108,7 @@ const Fell = (() => {
       this.lv.addScaledVector(this.lag, -60 * dt); this.lv.multiplyScalar(Math.exp(-3.2 * dt)); this.lag.addScaledVector(this.lv, dt); this.lag.clampLength(0, 2.6);
       if (this.phase === 'stand') { const a = this.wob * Math.exp(-this.wt * 4.5) * Math.sin(this.wt * 24); if (this.dir) { const c = Math.cos(t.rot), s = Math.sin(t.rot), d = this.dir; this.up.position.set(0, CUT, 0); this.inner.position.set(0, -CUT, 0); this.up.quaternion.setFromAxisAngle(_v.set(d.x * s + d.z * c, 0, -(d.x * c - d.z * s)), a); } return true; }
       if (this.phase === 'fall') {
+        this.domino();
         this.ft += dt; const g = 9.8 * 1.5 / H * 1.75; this.w += g * Math.sin(this.th) * dt; if (this.th < .16 && this.n === 0) this.w = Math.min(this.w, .07 + this.th * 2.6); this.w -= this.w * Math.abs(this.w) * .045 * H * .3 * dt; this.th += this.w * dt;
         const l = _v.copy(this.ld).multiplyScalar(-this.w * dt * 16); this.lv.add(l);
         if (!this.swoosh && this.th > .45) { this.swoosh = true; Snd.whoosh(t, .9); } if (Math.random() < dt * 14 * Math.min(1, this.w)) Fx.leaves(this.at(H * .85), this.T.rad * t.s, 2, this.leafCols());
@@ -120,32 +121,42 @@ const Fell = (() => {
       else if ((this.ft += dt) > 40 || dist2(t, G.focus) > 60) { this.dispose(); return false; }
       if (this.up.visible) this.up.quaternion.setFromAxisAngle(this.axis, this.th); return true;
     }
+    /** the falling trunk meets its neighbours: some hold it back for a moment, some go down with it */
+    domino() {
+      if (this.th < .22 || this.n > 0 || G.mode === 'intro') return; const t = this.t, L = this.T.H * t.s, d = this.dir, tan = Math.tan(Math.min(this.th, 1.5));
+      World.eachTree(t.x + d.x * L / 2, t.z + d.z * L / 2, L / 2 + 1, o => {
+        if (o === t || o.cut || this.hits.includes(o)) return; const ex = o.x - t.x, ez = o.z - t.z, f = ex * d.x + ez * d.z, s = Math.abs(ex * d.z - ez * d.x), O = World.SPECIES[o.type], h = O.H * o.s; if (f < 1 || f > L || s > o.r + this.T.rad * t.s * .32 || f / tan > h * .92) return;
+        this.hits.push(o); const k = this.T.H * this.T.r * t.s * t.s / (O.H * O.r * o.s * o.s), at = { x: o.x, y: o.y + Math.min(h * .8, f / tan), z: o.z }; Snd.snap(at); Snd.leaves(at); Fx.leaves(at, 1.6, 16, this.leafCols(), 1); this.lv.add(_v.copy(this.ld).multiplyScalar(-9));
+        if ((this.chain || 0) < 3 && Math.random() < .5 * k) { const a = Math.atan2(d.x, d.z) + rnd(-.35, .35), c = o.live || new Cutting(o); if (c.phase === 'stand') { c.who = this.who; c.chain = (this.chain || 0) + 1; c.fall({ x: Math.sin(a), z: Math.cos(a) }, .32); if (c.chain === 1 && this.who === 'player') UI.toast('دومینو! درخت‌ها همدیگر را انداختند', 'ok'); } this.w *= .8; } else this.w *= .45;
+      });
+    }
     /** after the first crash the butt slides off the stump and drops */
     slip(dt) { if (this.off === undefined) { this.off = 0; this.offv = 0; this.by = this.t.r / this.t.s * .8; } const drop = CUT - this.by; if (this.off < 1) { this.offv += 9 * dt; this.off = Math.min(1, this.off + this.offv * dt); if (this.off === 1) { Snd.thud(this.t, .35); Fx.dust(this.t, .6, 5); } } const k = this.off; this.up.position.set(this.hinge.x + this.ld.x * .75 * k, CUT - drop * k * k, this.hinge.z + this.ld.z * .75 * k); this.rest = this.angle(this.t.y + this.up.position.y * this.t.s); if (this.phase === 'rest') this.th = damp(this.th, this.rest, 14, dt); }
     impact(v) {
       const t = this.t, H = this.T.H * t.s, first = this.n === 1, k = clamp(v / 1.6); this.lv.add(_v.copy(this.ld).multiplyScalar(26 * k)); Snd.thud(this.at(H * .6), .5 + k * .7);
       for (let i = 1; i < 7; i++) { const p = this.at(H * i / 6); p.y = groundY(p.x, p.z); Fx.dust(p, .9, first ? 4 : 1, '#d8c79c', .9 + k * .7, 4); }
       if (!first) return; const p = this.at(H * .85); p.y = groundY(p.x, p.z) + 1; Fx.leaves(p, this.T.rad * t.s, 60, this.leafCols(), 3); G.shake = Math.max(G.shake, .55 * k * clamp(1.4 - dist2(p, G.focus) / 40));
+      const P = G.player.pos, f = (P.x - t.x) * this.dir.x + (P.z - t.z) * this.dir.z, q = (P.x - t.x) * this.dir.z - (P.z - t.z) * this.dir.x; if (f > .5 && f < H && Math.abs(q) < 1.1) G.knock?.({ x: this.dir.z * Math.sign(q || 1), z: -this.dir.x * Math.sign(q || 1) }, 7);
       G.noise?.(t, 85); G.onTreeDown?.(this);
     }
     makeLogs() { const t = this.t, H = this.T.H * t.s, n = clamp(Math.round(H / 2.1), 3, 7), len = H * .86 / n, total = Math.round(this.T.wood * t.s * (1 + G.axe * .25)); this.log.visible = false; Snd.snap(t);
       for (let i = 0; i < n; i++) { const p = this.at(len * (i + .5)), r = Math.max(.14, World.trunkR(this.T, len * (i + .5)) * t.s); addLog(p, this.dir, this.th, len * .93, r, Math.floor(total / n) + (i < total % n ? 1 : 0), this.who); } }
-    dispose() { scene.remove(this.g); this.stump.geometry.dispose(); this.log.geometry.dispose(); this.leafMat.dispose(); this.t.live = null; World.touch(); }
+    dispose() { scene.remove(this.g); this.stump.geometry.dispose(); this.log.geometry.dispose(); this.leafMat.dispose(); this.bark.dispose(); this.t.live = null; World.touch(); }
   }
   function addLog(p, dir, th, len, r, n, who) {
-    const m = new THREE.Mesh(logGeo, solidMat); m.castShadow = true; m.scale.set(r, len, r); m.position.set(p.x, p.y, p.z); const ax = new THREE.Vector3(dir.z, 0, -dir.x); m.quaternion.setFromAxisAngle(ax, th); scene.add(m);
+    const m = new THREE.Mesh(logGeo, leafMat); m.castShadow = true; m.scale.set(r, len, r); m.position.set(p.x, p.y, p.z); const ax = new THREE.Vector3(dir.z, 0, -dir.x); m.quaternion.setFromAxisAngle(ax, th); scene.add(m);
     if (logs.length > 70) { const o = logs.shift(); scene.remove(o.m); if (typeof o.who !== 'object') G.addWood?.(o.n); }
     logs.push({ m, v: new THREE.Vector3(rnd(-.8, .8) + dir.z * rnd(-1, 1), rnd(1.6, 3.2), rnd(-.8, .8) - dir.x * rnd(-1, 1)), ax, sp: rnd(-1.5, 1.5), r, n, who, age: 0, fly: 0, q: new THREE.Quaternion().setFromAxisAngle(ax, Math.PI / 2) });
   }
   function updateLogs(dt) {
     for (let i = logs.length - 1; i >= 0; i--) {
-      const l = logs[i], p = l.m.position; l.age += dt; const o = typeof l.who === 'object' ? l.who : null, tgt = o ? o.pos : G.player.pos, reach = o ? 30 : 3.1;
+      const l = logs[i], p = l.m.position; l.age += dt; const o = typeof l.who === 'object' ? l.who : null, tgt = o ? o.pos : G.player.pos, reach = o ? 30 : G.gear?.has('magnet') ? 13 : 3.1;
       if (l.fly) {
         l.fly += dt; const k = Math.min(1, l.fly / .42); p.lerpVectors(l.from, _v.set(tgt.x, tgt.y + 1.1, tgt.z), k * k); p.y += Math.sin(k * Math.PI) * 1.1; l.m.rotateX(dt * 9); l.m.scale.multiplyScalar(Math.exp(-3.2 * dt));
         if (k >= 1) { scene.remove(l.m); logs.splice(i, 1); if (o) o.gather?.(l.n); else { G.addWood(l.n); Snd.wood(); } } continue;
       }
-      l.v.y -= 12 * dt; p.addScaledVector(l.v, dt); const f = groundY(p.x, p.z) + l.r; if (p.y < f) { p.y = f; if (l.v.y < -1.4) l.v.y *= -.32; else l.v.y = 0; l.v.x *= Math.exp(-5 * dt); l.v.z *= Math.exp(-5 * dt); } l.m.quaternion.slerp(l.q, 1 - Math.exp(-9 * dt));
-      if (l.age > .7 && (o || G.mode === 'play') && Math.hypot(p.x - tgt.x, p.z - tgt.z) < reach) { l.fly = .001; l.from = p.clone(); }
+      l.v.y -= 12 * dt; p.addScaledVector(l.v, dt); const f = groundY(p.x, p.z) + l.r; if (p.y < f) { p.y = f; if (l.v.y < -1.4) l.v.y *= -.32; else l.v.y = 0; const gx = groundY(p.x - .6, p.z) - groundY(p.x + .6, p.z), gz = groundY(p.x, p.z - .6) - groundY(p.x, p.z + .6), roll = Math.abs(l.ax.x * gz + l.ax.z * gx) > .02 ? 7 : 2; l.v.x += gx * roll * dt; l.v.z += gz * roll * dt; const fr = Math.exp(-(l.age < 2.5 ? 1.3 : 4) * dt); l.v.x *= fr; l.v.z *= fr; const sp = Math.hypot(l.v.x, l.v.z); if (sp > .2) { l.m.rotateY(sp * dt / l.r * .6); World.eachTree(p.x, p.z, 1.4, t => { const dx = p.x - t.x, dz = p.z - t.z, d = Math.hypot(dx, dz) || .1, R = t.r + l.r; if (d < R && !t.live) { p.x += dx / d * (R - d); p.z += dz / d * (R - d); l.v.x += dx / d * sp * .8; l.v.z += dz / d * sp * .8; } }); } } l.m.quaternion.slerp(l.q, 1 - Math.exp(-9 * dt));
+      if (l.age > 1.05 && (o || G.mode === 'play') && Math.hypot(p.x - tgt.x, p.z - tgt.z) < reach) { l.fly = .001; l.from = p.clone(); }
       else if (l.age > 240) { scene.remove(l.m); logs.splice(i, 1); }
     }
   }

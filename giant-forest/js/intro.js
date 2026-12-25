@@ -16,7 +16,7 @@ const Intro = (() => {
   }
   function burst(dir = 0) {
     broken = true; const c = cage.userData; c.rings.visible = false; for (const [list, up] of [[c.bars, 0], [c.dome, 1]]) for (const m of list) { const p = new THREE.Vector3(); m.updateWorldMatrix(true, false); m.getWorldPosition(p); const q = new THREE.Quaternion(); m.getWorldQuaternion(q); scene.attach(m); const a = Math.atan2(p.x - B.x, p.z - B.z), v = rnd(5, 14); debris.push({ m, v: new THREE.Vector3(Math.sin(a) * v, rnd(4, 13) + up * 4, Math.cos(a) * v), w: new THREE.Vector3(rnd(-5, 5), rnd(-4, 4), rnd(-5, 5)), n: 0 }); }
-    Fx.dust({ x: B.x, y: y0 + 1, z: B.z }, 6, 60, '#d8d2c4', 2.6, 13); for (let i = 0; i < 30; i++) Fx.pools.star.add({ x: B.x, y: y0 + 5, z: B.z, vx: rnd(-15, 15), vy: rnd(2, 14), vz: rnd(-15, 15), life: rnd(.8, 1.8), s: rnd(.2, .5), c: pick(['#ffd23f', '#fff', '#ff9a4a']) });
+    Fx.dust({ x: B.x, y: y0 + 1, z: B.z }, 6, 60, '#d8d2c4', 2.6, 13); for (let i = 0; i < (G.scary ? 0 : 30); i++) Fx.pools.star.add({ x: B.x, y: y0 + 5, z: B.z, vx: rnd(-15, 15), vy: rnd(2, 14), vz: rnd(-15, 15), life: rnd(.8, 1.8), s: rnd(.2, .5), c: pick(['#ffd23f', '#fff', '#ff9a4a']) });
   }
   function wreck() { if (!broken) burst(); for (let i = 0; i < 260 && debris.length; i++) fly(1 / 60); for (const d of debris) settle(d); debris = []; lights(false); }
   const settle = d => { d.m.rotation.set(rnd(1.35, 1.6), rnd(TAU), 0); d.m.position.y = groundY(d.m.position.x, d.m.position.z) + .3; };
@@ -26,7 +26,7 @@ const Intro = (() => {
   const SHOTS = [
     { d: 5.6, sub: 'وسطِ یک جنگلِ خیلی خیلی بزرگ، یک پایگاهِ مخفی بود...', up(u) { cam(mix(-70, -26, u), mix(46, 17, u), mix(118, 38, u), 0, mix(12, 6, u), 0, 52); Giant.act = 'caged'; } },
     { d: 5, sub: 'آن‌ها یک غولِ خیلی خیلی بزرگ را توی قفس انداخته بودند.', up(u) { cam(mix(7, 4, u), 1.7, mix(19, 15.5, u), mix(1, 0, u), mix(4.5, 6.4, u), 0, 58); Giant.act = 'caged'; } },
-    { d: 4, sub: 'ولی غول دیگر از آن قفس خسته شده بود...', up(u) { cam(mix(1.8, .9, u), mix(6.4, 6.9, u), mix(10.6, 8.6, u), 0, 6.9, 0, 44); Giant.act = u < .55 ? 'caged' : null; Giant.eyeX = Math.sin(u * 9) * .9 * (1 - u); Giant.eyeY = 0; if (u > .75) G.shake = .15; } },
+    { d: 4, sub: 'ولی غول دیگر از آن قفس خسته شده بود...', up(u) { const h = G.scary ? 1.5 : 0; cam(mix(1.8, .9, u), mix(6.4, 6.9, u) + h * .6, mix(10.6, 8.6, u) + h * .5, 0, 6.9 + h, 0, 44); Giant.act = u < .55 ? 'caged' : null; Giant.eyeX = Math.sin(u * 9) * .9 * (1 - u); Giant.eyeY = 0; if (u > .75) G.shake = .15; } },
     { d: 2.6, sub: '', in() { Snd.roar(Giant.pos, .6); }, up(u, dt) { cam(-9, 2.4, 16, 0, 5.4, 0, 52); Giant.act = 'shake'; G.shake = .25 + u * .5; cage.rotation.z = Math.sin(t * 38) * .012 * (1 + u * 3); cage.rotation.x = Math.sin(t * 31) * .012 * (1 + u * 3); if (Math.random() < dt * 9) { Snd.metal(Giant.pos); Fx.dust({ x: B.x, y: y0 + .4, z: B.z }, 7, 5); } for (const g of guards) g.act = 'scared'; } },
     { d: 4.2, slow: .42, sub: '', in() { cage.rotation.set(0, 0, 0); burst(); Snd.boom(Giant.pos); Snd.roar(Giant.pos, 1.3); G.shake = 1.6; UI.flash(); for (const g of guards) { g.act = 'panic'; g.run = 1; } Snd.siren(15); }, up(u) { cam(mix(15, 20, u), mix(2.2, 4, u), mix(17, 23, u), 0, mix(6, 5.4, u), 0, 56); Giant.act = 'roar'; G.shake = Math.max(G.shake, .3 * (1 - u)); } },
     { d: 3.6, sub: 'هشدار! هشدار! غول فرار کرد!', in() { lights(true); }, up(u) { cam(12, mix(7, 7.8, u), 20.5, mix(8, 2, u), 7.2, mix(6, 0, u), 52); Giant.act = u < .5 ? 'roar' : null; } },

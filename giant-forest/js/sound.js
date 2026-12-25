@@ -1,7 +1,7 @@
 'use strict';
 /* ---------- every sound is synthesised here, there are no audio files ---------- */
 const Snd = (() => {
-  let ctx, out, noise, wind, beat = 0, nextBeat = 0, nextBird = 2, nextNote = 4, sirens = [];
+  let ctx, out, noise, wind, rainG, padG, padO = [], heartT = 0, whisT = 6, howlT = 9, beat = 0, nextBeat = 0, nextBird = 2, nextNote = 4, sirens = [];
   function init() {
     if (ctx) { if (ctx.state === 'suspended') ctx.resume(); return; }
     const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
@@ -13,6 +13,9 @@ const Snd = (() => {
     const s = ctx.createBufferSource(); s.buffer = noise; s.loop = true;
     const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 420;
     wind = ctx.createGain(); wind.gain.value = .035; s.connect(f).connect(wind).connect(out); s.start();
+    const r = ctx.createBufferSource(), rf = ctx.createBiquadFilter(); r.buffer = noise; r.loop = true; rf.type = 'highpass'; rf.frequency.value = 1500; rainG = ctx.createGain(); rainG.gain.value = 0; r.connect(rf).connect(rainG).connect(out); r.start();
+    // a low chord that swells when things get dangerous
+    padG = ctx.createGain(); padG.gain.value = 0; const pf = ctx.createBiquadFilter(); pf.type = 'lowpass'; pf.frequency.value = 260; pf.connect(padG).connect(out); for (const q of [55, 58.3, 82.4, 110.6]) { const o = ctx.createOscillator(); o.type = 'sawtooth'; o.frequency.value = q; o.connect(pf); o.start(); padO.push(o); }
   }
   const mute = on => { G.sound = on; if (out) out.gain.setTargetAtTime(on ? .8 : 0, ctx.currentTime, .05); };
   /** volume and pan for a world position */
@@ -51,6 +54,23 @@ const Snd = (() => {
     coin() { const b = bus(); tone(b, 'square', 988, 988, .06, .07); tone(b, 'square', 1319, 1319, .2, .07, .06); },
     ui() { if (ctx) tone(bus(), 'triangle', 520, 700, .06, .16); },
     no() { const b = bus(); tone(b, 'triangle', 240, 180, .12, .25); tone(b, 'triangle', 190, 140, .16, .25, .12); },
+    clink(p, k = 1) { const b = bus(p, 80); for (const f of [1320, 2110, 3170]) tone(b, 'triangle', f * k * rnd(.97, 1.03), f * k * .98, rnd(.12, .34), .2); hiss(b, 'highpass', 4200, 3000, .7, .04, .5); },
+    rock(p, k = 1) { const b = bus(p, 100); tone(b, 'sine', 130, 48, .2, .8 * k); for (let i = 0; i < 6 * k + 2; i++) hiss(b, 'bandpass', rnd(500, 1700), 320, 1.4, .09, .55 * k, i * rnd(.02, .06)); },
+    thunder(k = 1) { const b = bus(), g = ctx.createGain(); g.gain.value = k; g.connect(b); hiss(g, 'lowpass', 2600, 60, .5, .5, 1.1); for (let i = 0; i < 6; i++) hiss(g, 'lowpass', rnd(260, 620), 45, .6, rnd(.9, 2.2), rnd(.4, .9), .1 + i * rnd(.2, .42), .08); tone(g, 'sine', 58, 24, 2.4, 1, .05); },
+    bite(p) { const b = bus(p, 90); hiss(b, 'bandpass', 2600, 700, 2, .06, 1); tone(b, 'square', 170, 60, .1, .5); tone(b, 'sine', 95, 34, .5, 1); hiss(b, 'lowpass', 900, 200, 1, .22, .6, .05); },
+    heart(k = 1) { const b = bus(); tone(b, 'sine', 64, 38, .16, .85 * k); tone(b, 'sine', 54, 32, .2, .6 * k, .2); },
+    /** air drawn through a wet throat, right behind you */
+    breath(p, k = 1) { const b = bus(p, 60); hiss(b, 'bandpass', 520, 1500, 3, 1, .32 * k, 0, .7); hiss(b, 'bandpass', 1100, 330, 2.5, 1.5, .4 * k, 1.15, .3); for (let i = 0; i < 9; i++) tone(b, 'sawtooth', rnd(52, 74), 44, .05, .12 * k, 1.2 + i * .11); },
+    click(p) { const b = bus(p, 70); for (let i = 0, t = 0; i < 13; i++) { hiss(b, 'bandpass', rnd(1500, 2600), 900, 9, .025, 1, t); t += rnd(.03, .1); } },
+    growl(p, k = 1) { const b = bus(p, 80); for (const f of [47, 63]) { const o = tone(b, 'sawtooth', f, f * .8, 1.1, .3 * k, 0, .2); void o; } hiss(b, 'lowpass', 500, 180, 2, 1, .35 * k, 0, .2); },
+    scream(p, k = 1) { const b = bus(p, 230); for (const [f, d] of [[620, 1.5], [933, 1.4], [1408, 1.2]]) { tone(b, 'sawtooth', f, f * 1.7, d * .35, .16 * k, 0, .05); tone(b, 'sawtooth', f * 1.7, f * .55, d * .7, .16 * k, d * .33, .02); } hiss(b, 'bandpass', 2400, 900, .8, 1.5, .8 * k, 0, .12); tone(b, 'sawtooth', 74, 40, 1.6, .5 * k, 0, .1); },
+    bell(p) { const b = bus(p, 240); for (let i = 0; i < 4; i++) for (const [f, v] of [[880, .3], [1318, .16], [2093, .1]]) tone(b, 'sine', f, f * .995, .9, v, i * .42); },
+    bark(p) { const b = bus(p, 120); for (const t of [0, .24]) { tone(b, 'sawtooth', 420, 170, .13, .4, t); hiss(b, 'bandpass', 1200, 500, 1.5, .11, .5, t); } },
+    twang(p) { const b = bus(p, 120); tone(b, 'triangle', 190, 70, .5, .8); hiss(b, 'bandpass', 700, 1800, 1, .4, .6, .04, .1); },
+    tune(p) { const b = bus(p, 90); [659, 784, 880, 784, 659, 587, 659, 523, 587, 659, 784, 659].forEach((f, i) => { tone(b, 'triangle', f, f, .7, .2, i * .36); tone(b, 'sine', f * 2, f * 2, .5, .07, i * .36); }); },
+    slip(p) { const b = bus(p, 160); tone(b, 'sine', 300, 1500, .35, .5); tone(b, 'sine', 1500, 200, .5, .4, .35); },
+    fizz(p) { hiss(bus(p, 90), 'highpass', 2200, 5200, .6, 1.4, .5, 0, .1); },
+    chirp(p) { const b = bus(p, 60); for (let i = 0; i < 5; i++) tone(b, 'sine', rnd(2400, 3600), rnd(2200, 3900), .07, .12, i * .08); },
     pop(p) { tone(bus(p), 'sine', 300, 900, .09, .35); },
     poof(p) { const b = bus(p, 90); hiss(b, 'lowpass', 2600, 300, .6, .45, .8); [523, 659, 784, 1047, 1319].forEach((f, i) => tone(b, 'triangle', f, f, .25, .16, i * .05)); },
     hammer(p) { const b = bus(p); tone(b, 'square', 900, 500, .04, .15); tone(b, 'sine', 260, 120, .09, .5); },
@@ -88,7 +108,9 @@ const Snd = (() => {
     sad() { const b = bus();[440, 415, 370, 311].forEach((f, i) => tone(b, 'triangle', f, f * .97, .34, .28, i * .24)); },
     /** birds, crickets, a sparse melody and the chase drum */
     ambient(dt, night, danger) {
-      if (!ctx || !G.sound) return;
+      if (!ctx || !G.sound) return; const t = ctx.currentTime, X = World.WX, sc = G.scary ? 1 : 0, live = G.mode === 'play';
+      wind.gain.setTargetAtTime(.035 + X.wind * .16 + sc * .025, t, .8); rainG.gain.setTargetAtTime(X.rain * .17, t, .6); padG.gain.setTargetAtTime(live ? danger * (.05 + sc * .07) + sc * night * .022 : 0, t, .7); padO[1].frequency.setTargetAtTime(danger > .6 ? 58.3 : 65.4, t, 1);
+      if (live && danger > .05 && (heartT -= dt) < 0) { heartT = lerp(1.15, .42, danger); S.heart(.3 + danger * .8); } if (live && sc) { if ((whisT -= dt) < 0) { whisT = rnd(10, 26) * (night ? .7 : 1.3); const a = G.player.yaw + Math.PI + rnd(-1, 1), P = G.player.pos; pick([S.breath, S.click, S.growl])({ x: P.x + Math.sin(a) * 9, z: P.z + Math.cos(a) * 9 }, .55); } } if (night && (howlT -= dt) < 0) { howlT = rnd(18, 40); const b = bus({ x: G.cam.position.x + rnd(-60, 60), z: G.cam.position.z + rnd(-60, 60) }, 150); tone(b, 'sine', 300, 560, .9, .2, 0, .3); tone(b, 'sine', 560, 330, 1.5, .2, .85, .1); }
       if ((nextBird -= dt) < 0) {
         nextBird = night ? rnd(.5, 1.6) : rnd(1.2, 5);
         const g = ctx.createGain(); g.gain.value = rnd(.15, .6); const s = ctx.createStereoPanner ? ctx.createStereoPanner() : ctx.createGain(); if (s.pan) s.pan.value = rnd(-.9, .9); g.connect(s).connect(out);
@@ -98,7 +120,7 @@ const Snd = (() => {
       if (danger > .5) {
         if ((nextBeat -= dt) < 0) { nextBeat = danger > .9 ? .24 : .46; beat++; const b = bus(); tone(b, 'sine', beat % 4 ? 88 : 122, 45, .17, .5); if (beat % 2) hiss(b, 'highpass', 5000, 4000, .5, .03, .09); if (beat % 8 === 0) tone(b, 'sawtooth', 110, 116, .4, .07); }
       } else if ((nextNote -= dt) < 0) {
-        nextNote = rnd(.45, 2.6); const scale = night ? [220, 262, 294, 330, 392] : [392, 440, 523, 587, 659, 784];
+        nextNote = rnd(.45, 2.6) * (sc ? 1.8 : 1); const scale = sc ? [131, 139, 156, 185, 196, 233] : night ? [220, 262, 294, 330, 392] : [392, 440, 523, 587, 659, 784];
         const f = pick(scale), b = bus(); tone(b, 'sine', f, f, 1.5, .07); tone(b, 'triangle', f * 2, f * 2, .5, .025);
       }
     }

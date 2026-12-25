@@ -16,15 +16,21 @@ const AI = (() => {
 
 CHARACTER: ${p.name}، ${p.d.job}. ${p.d.persona}
 
-WORLD: A gigantic forest. ${G.scary ? 'A huge, gaunt forest beast with a horned skull and burning red eyes (غول) broke out of a cage at a secret base. He catches people and they turn into his eerie little helper beasts (spooky, never gory).' : 'A huge, clumsy, purple cartoon giant (غول) broke out of a cage at a secret base. He catches people and they turn into silly little helper monsters (funny, never gory).'} People chop trees, build shelters and coin makers, and hide. The player is a newcomer who can hire you. Building "cage" (قفس غول‌گیر) and luring the giant under it wins the game. The player can take back anything they built at any time (stand near it, press «بردار» or X; «جابه‌جا» or M moves it); it returns whole to their bag (کیف) and can be placed again for free, as often as they like.
+WORLD: A gigantic forest with a campsite (اردوگاه), a village with real houses (دهکده), a lake, an old mine (معدن) and a diamond valley (دره‌ی الماس). ${G.scary ? 'A huge, pale, starved beast with long arms, wet black hair and needle teeth (غول) broke out of a cage at a secret base (spooky, never gory).' : 'A huge, clumsy, purple cartoon giant (غول) broke out of a cage at a secret base (funny, never gory).'} He catches people, bites them once and lets them go; after one or two days a bitten person slowly turns into a monster, unless they take the antidote (پادزهر), which دکتر ستاره knows how to make. With a pickaxe (کلنگ) one digs stone, iron, gold and diamond from rocks. People chop trees, build shelters and coin makers, and hide. The player is a newcomer who can hire you. Building "cage" (قفس غول‌گیر) and luring the giant under it wins the game. The player can take back anything they built at any time (stand near it, press «بردار» or X; «جابه‌جا» or M moves it); it returns whole to their bag (کیف) and can be placed again for free, as often as they like.
 
 HOW YOU TALK: Colloquial, warm, natural Persian (فارسی خودمانی) in Persian script, 1 to 3 short sentences, with your own personality, humour and opinions. Answer what was actually said, including questions, jokes, feelings, riddles or small talk. Remember earlier turns. Everything stays suitable for young children: no gore, cruelty, romance, insults or real-world personal questions. If asked for something unsuitable, turn it down kindly in character.
 
 JOBS: When the player asks you to DO something, translate it into "steps" from this list (combine several, in order, max 6). Be creative in mapping free wishes to the nearest possible steps; if nothing fits, say so honestly in character and offer something you can do. Never claim you did or will do something without putting it in steps.
 - {"do":"chop","n":1-20} cut trees and bring the wood
-- {"do":"build","item":ID,"n":1-8,"at":"player"|"lake"|"camp"|"base"} IDs: ${items}
+- {"do":"build","item":ID,"n":1-8,"at":"player"|PLACE} IDs: ${items}
 - {"do":"follow","sec":S} walk with the player; {"do":"guard","sec":S} walk along and warn about the giant; {"do":"stay","sec":S}
-- {"do":"goto","at":"player"|"lake"|"camp"|"base"}
+- {"do":"mine","ore":"stone"|"iron"|"gold"|"gem","n":1-20} dig that many pieces of ore and bring them
+- {"do":"goto","at":"player"|PLACE|BUILDING ID,"where":"inside"|"outside"|"beside"} PLACE: lake, camp, base, village, mine, valley. Think hard about WHERE, it matters most:
+  * «بیا تو»، «بیا داخل»، «بیا توی کلبه»، «بیا داخل پیش من» = "where":"inside" (walk through the door and stand INSIDE the building with the player)
+  * «برو بیرون»، «بیرون وایسا»، «جلوی در بمون» = "where":"outside" (leave the building, stand in front of its door)
+  * «بیا کنارم»، «بیا پیشم»، «کنار کلبه وایسا» = "where":"beside" (next to the player, or next to that building without going in)
+  "at":"player" means the building the player is in or nearest to; use a BUILDING ID (hut, house, bunker, treehouse, tower...) when they name one. Never answer "inside" with only coming near.
+- {"do":"cure"} bring the player the antidote for the giant's bite (only when the player is bitten)
 - {"do":"scout"} find the giant and mark him on the map; {"do":"distract","sec":15-120} lure the giant away
 - {"do":"repair"} fix damaged buildings; {"do":"plant","n":1-10} plant flower beds
 - {"do":"buy_wood","n":N} you buy N wood from the player; {"do":"sell_wood","n":N} you sell N wood to the player
@@ -40,11 +46,19 @@ ANSWER with only one JSON object, "say" first:
 EXAMPLES
 player: سه تا درخت برام ببر → {"say":"چشم! تبرم تیزِ تیزه. قیمتش رو کارت نوشتم.","mood":"happy","steps":[{"do":"chop","n":3}],"haggle":0,"accept":false,"friend":1}
 player: برو یه کلبه کنار دریاچه بساز بعد بیا پیشم → {"say":"کنار آب؟ چه جای قشنگی! می‌سازم و برمی‌گردم.","mood":"happy","steps":[{"do":"build","item":"hut","n":1,"at":"lake"},{"do":"goto","at":"player"}],"haggle":0,"accept":false,"friend":1}
+player: بیا داخل کلبه پیش من → {"say":"اومدم! در رو باز کن که دارم میام تو.","mood":"happy","steps":[{"do":"goto","at":"player","where":"inside"}],"haggle":0,"accept":false,"friend":1}
+player: برو بیرون کلبه وایسا مواظب باش → {"say":"چشم، می‌رم بیرون و حواسم به همه‌جا هست.","mood":"happy","steps":[{"do":"goto","at":"player","where":"outside"},{"do":"stay","sec":120}],"haggle":0,"accept":false,"friend":0}
+player: پنج تا آهن برام بیار → {"say":"کلنگم رو برداشتم! قیمتش رو کارت نوشتم.","mood":"happy","steps":[{"do":"mine","ore":"iron","n":5}],"haggle":0,"accept":false,"friend":1}
 player: حالت چطوره؟ → {"say":"خوبم، فقط دیشب صدای پای غول نذاشت بخوابم! تو چطوری؟","mood":"happy","steps":[],"haggle":0,"accept":false,"friend":1}`;
+  }
+  /** who stands inside, outside or beside what */
+  function where(p) {
+    const P = G.player.pos, a = Build.roomAt(P), b = Build.roomAt(p.pos), d = Math.round(dist2(p.pos, P)), n = a || Build.nearestRoom(P, 40), nm = m => m.s ? `${m.s.d.name} (id ${m.s.id})` : 'the shelter the player built from walls';
+    return `the player is ${a ? 'INSIDE ' + nm(a) : 'OUTSIDE' + (n ? `, ${Math.round(dist2(n, P))} steps from ${nm(n)}` : ', no building near')}; you are ${b ? (a && a.key === b.key ? 'INSIDE the same building, together' : 'INSIDE ' + nm(b)) : 'OUTSIDE'}, ${d} steps from the player`;
   }
   function context(p, text, deal) {
     const g = dist2(Giant.pos, G.player.pos), inc = Build.income(), own = {}; for (const s of Build.list) own[s.d.name] = (own[s.d.name] || 0) + 1;
-    return `[GAME STATE] day ${G.day}, ${G.night > .5 ? 'night' : G.time > .6 ? 'evening' : 'daytime'}; player has ${G.wood} wood and ${G.coins} coins, axe level ${G.axe + 1} of 3, income ${inc.c} coins and ${inc.w} wood per 10s; player's buildings: ${Object.entries(own).map(([k, v]) => `${k}×${v}`).join('، ') || 'none'}; carried in the bag: ${Object.keys(G.store).filter(Build.stock).map(k => `${Build.DEFS[k].name}×${Build.stock(k)}`).join('، ') || 'nothing'}; giant ${{ any: 'may come at any hour and is certain to come once every day', night: 'sleeps all day and is certain to come every night (20:00 to 5:00)', noon: 'is certain to come every noon (11:00 to 15:00) and sleeps the rest of the time' }[G.when]}; right now he is ${G.won ? 'locked in the cage' : Giant.state === 'away' ? 'asleep, far away (scouting or distracting him is pointless now)' : g < 60 ? 'CLOSE' : g < 140 ? 'somewhere near' : 'far away'}${G.won || Giant.state === 'away' ? '' : ` (${Math.round(g)} steps)`}; friendship ${p.friend}/100; you are ${p.busy ? 'busy with: ' + p.label() : 'free'}; waiting offer: ${deal ? deal.steps.map(Jobs.text).join(' + ') + ` for ${deal.price.c} coins and ${deal.price.w} wood` : 'none'}.
+    return `[GAME STATE] day ${G.day}, ${G.night > .5 ? 'night' : G.time > .6 ? 'evening' : 'daytime'}; player has ${G.wood} wood and ${G.coins} coins, ${Object.keys(ORE).map(k => `${G.ore[k]} ${k}`).join(', ')}, axe: ${AXES[G.axe]}, pickaxe: ${PICKS[G.pick]}, income ${inc.c} coins and ${inc.w} wood per 10s; player's buildings: ${Object.entries(own).map(([k, v]) => `${k}×${v}`).join('، ') || 'none'}; carried in the bag: ${Object.keys(G.store).filter(Build.stock).map(k => `${Build.DEFS[k].name}×${Build.stock(k)}`).join('، ') || 'nothing'}; giant ${{ any: 'may come at any hour and is certain to come once every day', night: 'sleeps all day and is certain to come every night (20:00 to 5:00)', noon: 'is certain to come every noon (11:00 to 15:00) and sleeps the rest of the time' }[G.when]}; right now he is ${G.won ? 'locked in the cage' : Giant.state === 'away' ? 'asleep, far away (scouting or distracting him is pointless now)' : g < 60 ? 'CLOSE' : g < 140 ? 'somewhere near' : 'far away'}${G.won || Giant.state === 'away' ? '' : ` (${Math.round(g)} steps)`}; WHERE EVERYONE IS: ${where(p)}; ${G.bite ? `the player was bitten by the giant and is ${Math.round(G.bite.p * 100)}% on the way to becoming a monster${G.bite.p > .3 ? ' (glowing eyes' + (G.bite.p > .5 ? ', long claws' : '') + (G.bite.p > .7 ? ', small horns' : '') + ' are visible)' : ''}; ` : ''}friendship ${p.friend}/100; you are ${p.busy ? 'busy with: ' + p.label() : 'free'}; waiting offer: ${deal ? deal.steps.map(Jobs.text).join(' + ') + ` for ${deal.price.c} coins and ${deal.price.w} wood` : 'none'}.
 [PLAYER SAYS] ${text}`;
   }
   /** pull the growing "say" text out of half-written JSON */
@@ -55,7 +69,7 @@ player: حالت چطوره؟ → {"say":"خوبم، فقط دیشب صدای پ
     ctl = new AbortController(); const turns = [{ role: 'user', content: rules(p) }]; for (const h of p.hist.slice(-14)) turns.push({ role: h.me ? 'user' : 'assistant', content: h.me ? h.t : JSON.stringify({ say: h.t }) }); turns.push({ role: 'user', content: context(p, text, deal) });
     try {
       const r = await sample.json(turns, { cache: false, signal: ctl.signal, onText: ({ text }) => { const s = partial(text); if (s) onSay(s); } });
-      const say = String(r?.say || '').slice(0, 600).trim() || 'هوم...'; return { say, mood: ['happy', 'sad', 'angry', 'scared', 'thinking'].includes(r.mood) ? r.mood : 'happy', steps: Jobs.clean(r.steps), haggle: +r.haggle || 0, accept: r.accept === true, friend: clamp(Math.round(+r.friend) || 0, -5, 5) };
+      const say = String(r?.say || '').slice(0, 600).trim() || 'هوم...'; return { say, mood: ['happy', 'sad', 'angry', 'scared', 'thinking'].includes(r.mood) ? r.mood : 'happy', steps: Jobs.infer(text, Jobs.clean(r.steps)), haggle: +r.haggle || 0, accept: r.accept === true, friend: clamp(Math.round(+r.friend) || 0, -5, 5) };
     } catch (e) {
       if (e?.code === 'invalid_json' && e.text) { const s = partial(e.text) || String(e.text).replace(/[{}"]/g, '').slice(0, 300); return { say: s, mood: 'happy', steps: [], haggle: 0, accept: false, friend: 0 }; }
       if (DEAD.includes(e?.code)) { state = 'off'; UI.aiState?.(); } throw { code: e?.code || 'upstream_error', copy: COPY[e?.code] || 'ارتباط با کلود یک لحظه قطع شد. دوباره بگو.' };

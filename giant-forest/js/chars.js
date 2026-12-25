@@ -1,15 +1,21 @@
 'use strict';
 /* ---------- people, monsters and the things they hold ---------- */
 const Tools = (() => {
-  const steel = [['#8d97a3', '#e3e9ee'], ['#5f7fa6', '#cfe6ff'], ['#e09b1a', '#ffe58a']];
+  const steel = [['#6d7780', '#b9c4cc'], ['#8fa6bd', '#f4faff'], ['#d98a10', '#ffd457'], ['#2fb8e8', '#c8f6ff']];
   const handle = (l, c = ['#7a4a26', '#b57a45']) => paint(Cyl(.028, .036, l, 8), c, { p: [0, l / 2 - .12, 0] });
   /** tools point up (+y) from the grip, the working side faces +z */
   return {
     axe(lv = 0) {
-      const blade = new THREE.Shape(); blade.moveTo(0, .1); blade.quadraticCurveTo(.16, .11, .27, .2); blade.quadraticCurveTo(.35, .0, .27, -.2); blade.quadraticCurveTo(.16, -.09, 0, -.08);
-      const b = new THREE.ExtrudeGeometry(blade, { depth: .035, bevelEnabled: true, bevelSize: .014, bevelThickness: .02, bevelSegments: 1, curveSegments: 6 }); b.translate(0, 0, -.0175); b.rotateY(-Math.PI / 2);
-      const c = steel[lv];
-      return mesh([handle(.86), paint(b, (q, x, y, z) => q.set(z > .2 ? '#ffffff' : c[0]).lerp(_moon.set(c[1]), clamp(z * 3.4)), { p: [0, .64, 0] }), paint(Box(.085, .19, .15), c[0], { p: [0, .65, -.04] }), paint(Cyl(.042, .042, .05, 8), '#c94f3a', { p: [0, .5, 0] }), paint(Ball(.045, 8, 6), '#c94f3a', { p: [0, -.13, 0] })]);
+      const blade = new THREE.Shape(), w = .27 + lv * .018, t = .2 + lv * .016; blade.moveTo(0, .1); blade.quadraticCurveTo(.16, .11, w, t); blade.quadraticCurveTo(w + .08, .0, w, -t); blade.quadraticCurveTo(.16, -.09, 0, -.08);
+      const b = new THREE.ExtrudeGeometry(blade, { depth: .035, bevelEnabled: true, bevelSize: .014, bevelThickness: .02, bevelSegments: 2, curveSegments: 10 }); b.translate(0, 0, -.0175); b.rotateY(-Math.PI / 2);
+      const c = steel[lv], grip = ['#c94f3a', '#2f6fb0', '#b0322a', '#e9f6ff'][lv], m = mesh([handle(.86, lv > 2 ? ['#2f4a7a', '#7fa8e0'] : lv > 1 ? ['#5a2f1a', '#96592f'] : undefined), paint(Cyl(.042, .042, .05, 8), grip, { p: [0, .5, 0] }), paint(Cyl(.041, .041, .16, 8), grip, { p: [0, .06, 0] }), paint(Ball(.045, 8, 6), grip, { p: [0, -.13, 0] })]);
+      const hd = [paint(b, (q, x, y, z) => q.set(c[0]).lerp(_moon.set(c[1]), clamp(z * 3.4)), { p: [0, .64, 0] }), paint(Box(.085, .19, .15), c[0], { p: [0, .65, -.04] })]; if (lv > 1) hd.push(paint(Cone(.05, .16, 8), c[1], { r: [-Math.PI / 2, 0, 0], p: [0, .66, -.19] }));
+      m.add(mesh(hd, lv > 2 ? gemMat : lv ? metalMat : rockMat)); if (lv > 1) m.add(mesh([paint(new THREE.OctahedronGeometry(.032), lv > 2 ? '#ffe58a' : '#ff5a6a', { p: [.05, .65, -.03] }), paint(new THREE.OctahedronGeometry(.032), lv > 2 ? '#ffe58a' : '#ff5a6a', { p: [-.05, .65, -.03] })], gemMat, false)); return m;
+    },
+    /** pickaxe: stone, iron, diamond */
+    pick(lv = 0) {
+      const c = [steel[0], steel[1], steel[3]][lv], m = mesh([handle(.86), paint(Cyl(.041, .041, .16, 8), ['#7a8a3a', '#2f6fb0', '#e9f6ff'][lv], { p: [0, .06, 0] })]), P = []; for (const s of [-1, 1]) { let y = .67, z = 0; for (let i = 0; i < 4; i++) { const a = s * (1.42 + i * .2), l = .125, r = .048 - i * .011, y1 = y + Math.cos(a) * l, z1 = z + Math.sin(a) * l; P.push(paint(Cyl(Math.max(.004, r - .011), r, l * 1.12, 6), i > 2 ? c[1] : c[0], { r: [a, 0, 0], p: [0, (y + y1) / 2, (z + z1) / 2] })); y = y1; z = z1; } }
+      P.push(paint(Box(.1, .13, .12), c[0], { p: [0, .67, 0] })); m.add(mesh(P, lv > 1 ? gemMat : lv ? metalMat : rockMat)); return m;
     },
     hammer() { return mesh([handle(.62), paint(Box(.13, .15, .34), ['#8d6a42', '#d6a868'], { p: [0, .5, 0] }), paint(Box(.145, .165, .06), '#8d97a3', { p: [0, .5, .15] }), paint(Box(.145, .165, .06), '#8d97a3', { p: [0, .5, -.15] })]); },
     lantern() { const m = mesh([paint(Cyl(.11, .13, .05, 10), '#5b3a22', { p: [0, -.36, 0] }), paint(Cyl(.03, .12, .07, 10), '#5b3a22', { p: [0, -.08, 0] }), paint(new THREE.TorusGeometry(.07, .012, 6, 12), '#8d97a3', { p: [0, -.02, 0] }), ...[0, 1, 2, 3].map(i => paint(Cyl(.01, .01, .24, 5), '#5b3a22', { p: [Math.cos(i * 1.57) * .1, -.22, Math.sin(i * 1.57) * .1] }))]); m.add(new THREE.Mesh(paint(Ball(.085, 10, 8), ['#ffd35a', '#fff6c8'], { p: [0, -.23, 0] }), glowMat)); return m; },
@@ -86,8 +92,12 @@ const Chars = (() => {
       case 'point': p.Rx = -1.55; p.Re = 0; p.Rz = -.05; break;
       case 'think': p.Rx = -1.15; p.Re = -2.1; p.Rz = .3; p.Lx = -.75; p.Le = -1.5; p.Lz = -.5; p.hz = .13; p.hx = -.12; break;
       case 'held': p.Lx = p.Rx = -2.5; p.Le = p.Re = -.3; p.l1 = Math.sin(T * 14) * .7; p.l2 = -p.l1; p.k1 = p.k2 = .5; p.roll = Math.sin(T * 5) * .15; break;
+      case 'climb': { const q = Math.sin(u); p.Lx = -2.35 - q * .45; p.Rx = -2.35 + q * .45; p.Le = p.Re = -.55; p.l1 = -.75 + q * .5; p.l2 = -.75 - q * .5; p.k1 = p.k2 = 1.1; p.tx = .05; p.hx = -.3; break; }
+      case 'glide': p.Lx = p.Rx = -2.75; p.Lz = .45; p.Rz = -.45; p.Le = p.Re = -.1; p.tx = .35; p.l1 = .35 + Math.sin(T * 2) * .15; p.l2 = .5 - Math.sin(T * 2) * .15; p.k1 = p.k2 = .5; break;
+      case 'pain': p.tx = .75 + Math.sin(T * 23) * .05; p.Lx = p.Rx = -1.2; p.Lz = -.5; p.Rz = .5; p.Le = p.Re = -1.5; p.hx = .35; p.l1 = -.6; p.k1 = 1; p.l2 = -.2; p.k2 = .7; p.y = -.12; p.x = Math.sin(T * 38) * .02; break;
       case 'cheer': p.Lx = p.Rx = -2.8; p.Le = p.Re = -.2; p.y = Math.abs(Math.sin(T * 7)) * .2; break;
     }
+    if (st.hunch) { const h = st.hunch; p.tx += .42 * h; p.hx -= .34 * h; p.Lz += .22 * h; p.Rz -= .22 * h; p.Lx -= .22 * h; p.Rx -= .1 * h; p.l1 -= .2 * h; p.l2 -= .2 * h; p.k1 += .35 * h; p.k2 += .35 * h; p.y -= .06 * h; p.hz += Math.sin(T * 1.7) * .1 * h; }
     if (st.lookY !== undefined) p.hy = clamp(st.lookY, -.9, .9); if (st.lookX !== undefined) p.hx += clamp(st.lookX, -.5, .6);
     const k = st.act === 'chop' || st.act === 'claw' ? 38 : 15, d = (o, a, v) => o[a] = damp(o[a], v, k, dt);
     d(c.torso.rotation, 'y', p.ty); d(c.torso.rotation, 'x', p.tx); d(c.head.rotation, 'x', p.hx - p.tx * .4); d(c.head.rotation, 'y', p.hy - p.ty * .7); d(c.head.rotation, 'z', p.hz);
@@ -98,8 +108,8 @@ const Chars = (() => {
   }
 
   /* ----- cuddly cartoon monster; the giant and every little helper share it ----- */
-  function monster(o) {
-    o = { body: '#7a55d6', dark: '#4b2f9c', belly: '#d9c8ff', horn: '#ffcf4a', h: 1, eyes: 2, spots: '#9d7bf0', nose: '#ff8fb0', det: 1, ...o }; if (G.scary) return Dread.make(o, joint, add);
+  function monster(o, scary = G.scary) {
+    o = { body: '#7a55d6', dark: '#4b2f9c', belly: '#d9c8ff', horn: '#ffcf4a', h: 1, eyes: 2, spots: '#9d7bf0', nose: '#ff8fb0', det: 1, ...o }; if (scary) return Beast.make(o);
     const root = new THREE.Group(), rig = joint(root, 0, 0, 0), hips = joint(rig, 0, .26, 0), torso = joint(hips, 0, 0, 0), head = joint(torso, 0, .42, .02), W = o.det;
     const fur = (list, cx, cy, cz, rx, ry, rz, n, sz, y0 = -1, skip = () => false) => { for (let i = 0; i < n; i++) { const v = 1 - 2 * (i + .5) / n, a = i * 2.39996, r = Math.sqrt(1 - v * v), x = Math.cos(a) * r, z = Math.sin(a) * r; if (v < y0 || skip(x, v, z)) continue; _q.setFromUnitVectors(UP, _v.set(x, v * .5 - .55, z).normalize()); _e.setFromQuaternion(_q); list.push(paint(Cone(sz, sz * 2.6, 4), [o.body, o.dark], { r: [_e.x, _e.y, _e.z], p: [cx + x * rx * .97, cy + v * ry * .97, cz + z * rz * .97] })); } };
     const B = [paint(Ball(.27, 22, 16), [o.dark, o.body], { p: [0, .16, 0], s: [1.05, 1.02, .95] }), paint(Ball(.2, 18, 12), [o.belly, '#ffffff'], { p: [0, .135, .095], s: [1, 1.08, .95] })];
@@ -127,6 +137,8 @@ const Chars = (() => {
       case 'chase': p.Lx = -1.45 + s * .22; p.Rx = -1.45 - s * .22; p.Lz = .1; p.Rz = -.1; p.Le = p.Re = -.3; p.mo = 1.3; p.tx = .22; p.lid = -.95; break;
       case 'look': p.hy = Math.sin(T * 1.4) * .8; p.ty = Math.sin(T * 1.4) * .3; p.Rx = -2.3; p.Re = -1.35; p.Rz = .25; p.mo = .4; break;
       case 'grab': p.tx = .75 * (1 - u); p.Rx = lerp(-1.1, -2.3, smooth(u)); p.Re = lerp(-.1, -.5, u); p.Rz = 0; p.hx = lerp(.35, -.12, u); p.mo = 1.2; break;
+      case 'bite': { const q = u < .45 ? 0 : u < .62 ? (u - .45) / .17 : u < .8 ? 1 : 1 - (u - .8) / .2; p.tx = q * .35; p.hx = lerp(-.25, .3, q); p.Rx = -2.1; p.Re = -.75 - q * .3; p.Rz = .1; p.mo = u < .56 ? lerp(1, 2.6, clamp(u / .4)) : .35; p.lid = -1.2; break; }
+      case 'slip': p.y = -.14; p.tx = -1; p.l1 = -1.5; p.l2 = -1.3; p.Lx = p.Rx = -.6; p.Lz = 1.3; p.Rz = -1.3; p.mo = 2; p.lid = -1.3; break;
       case 'dizzy': p.hz = Math.sin(T * 5) * .35; p.hx = Math.cos(T * 5) * .2; p.roll = Math.sin(T * 2.5) * .12; p.y = -.09; p.l1 = -.9; p.l2 = -.9; p.k1 = p.k2 = .5; p.lid = -.45; p.mo = .8; p.Lx = p.Rx = -.2; p.Lz = .7; p.Rz = -.7; break;
       case 'claw': { const k = swingK(u); p.ty = lerp(-1, 1, (k + 1) / 2); p.Lx = -2 + k * .7; p.Lz = lerp(1.2, -.6, (k + 1) / 2); p.Le = -.2; p.Rx = -1.3; p.mo = 1.6; break; }
       case 'aim': p.Rx = -1.5 - (st.pitch || 0); p.Re = -.05; p.Rz = .05; p.Lx = -1.2; p.Le = -.7; p.Lz = -.35; break;
@@ -134,15 +146,14 @@ const Chars = (() => {
       case 'sleep': p.y = -.13; p.l1 = p.l2 = -1.3; p.hx = .45; p.lid = .3; p.mo = .3 + .2 * Math.sin(T); p.Lx = p.Rx = -.4; break;
       case 'talk': p.mo = .7 + Math.abs(Math.sin(T * 9)) * .7; p.Lx = -.9 + Math.sin(T * 3) * .3; p.Le = -.9; break;
     }
-    if (c.dread) { p.tx += .2; p.hx -= .2; p.Le -= .12; p.Re -= .12; if (p.lid > -1.4) p.lid = lerp(-1.5, p.lid, .55); } // hunched, eyes never sleepy
     if (st.air) { p.Lz = 1.1; p.Rz = -1.1; p.l1 = -.5; p.l2 = .3; } if (st.lookY !== undefined) p.hy = clamp(st.lookY, -1, 1); if (st.lookX !== undefined) p.hx += clamp(st.lookX, -.4, .75);
     const k = st.act === 'claw' ? 34 : st.act === 'shake' ? 40 : 11, d = (o, a, v) => o[a] = damp(o[a], v, k, dt);
     d(c.torso.rotation, 'y', p.ty); d(c.torso.rotation, 'x', p.tx); d(c.head.rotation, 'x', p.hx); d(c.head.rotation, 'y', p.hy); d(c.head.rotation, 'z', p.hz); d(c.L.sh.rotation, 'x', p.Lx); d(c.L.sh.rotation, 'z', p.Lz); d(c.L.el.rotation, 'x', p.Le); d(c.R.sh.rotation, 'x', p.Rx); d(c.R.sh.rotation, 'z', p.Rz); d(c.R.el.rotation, 'x', p.Re);
-    d(c.LL.hp.rotation, 'x', p.l1); d(c.LL.kn.rotation, 'x', p.k1); d(c.RL.hp.rotation, 'x', p.l2); d(c.RL.kn.rotation, 'x', p.k2); d(c.hips.position, 'y', (c.dread ? .33 : .26) + p.y); if (c.jaw) { c.jaw.rotation.x = clamp((c.mouth.scale.y - .3) * .4, .03, .8); const f = .5 + .12 * Math.sin(G.t * 3.1) + (st.act === 'chase' || st.act === 'roar' ? .3 : 0); for (const h of c.halos) h.material.opacity = f * (c.blink < .13 ? .2 : 1); } d(c.rig.rotation, 'z', p.roll); c.rig.position.x = p.x; d(c.mouth.scale, 'y', p.mo);
+    d(c.LL.hp.rotation, 'x', p.l1); d(c.LL.kn.rotation, 'x', p.k1); d(c.RL.hp.rotation, 'x', p.l2); d(c.RL.kn.rotation, 'x', p.k2); d(c.hips.position, 'y', .26 + p.y); d(c.rig.rotation, 'z', p.roll); c.rig.position.x = p.x; d(c.mouth.scale, 'y', p.mo);
     if ((c.blink -= dt) < 0) c.blink = rnd(1.2, 4); const bl = c.blink < .13 ? .35 : p.lid; c.lx = damp(c.lx, st.eyeX || 0, 8, dt); c.ly = damp(c.ly, st.eyeY || 0, 8, dt); for (const e of c.eyes) { e.lid.rotation.x = damp(e.lid.rotation.x, bl, 26, dt); e.pu.rotation.set(c.ly * .5, c.lx * .6, 0); }
   }
-  const anim = (c, dt, st) => c.kind === 'human' ? animHuman(c, dt, st) : animMonster(c, dt, st);
-  const free = c => { scene.remove(c.root); c.root.traverse(m => m.geometry?.dispose()); };
+  const anim = (c, dt, st) => c.kind === 'human' ? animHuman(c, dt, st) : c.kind === 'beast' ? Beast.anim(c, dt, st) : animMonster(c, dt, st);
+  const free = c => { scene.remove(c.root); if (c.kind === 'beast') { c.mat.dispose(); return; } c.root.traverse(m => m.geometry?.dispose()); };
   const GIANT = { h: 9.2, det: 1.5 };
   const CUTE = [{ body: '#ff8a3d', dark: '#d65a1c', belly: '#ffe3bd', horn: '#7ee0c0', spots: '#ffb27a', eyes: 2 }, { body: '#3fbfae', dark: '#1f8a80', belly: '#d8fff2', horn: '#ffcf4a', spots: '#7ae6d2', eyes: 1 }, { body: '#f06aa8', dark: '#bf3d7c', belly: '#ffe0ef', horn: '#ffffff', spots: '#ff9fc9', eyes: 3 }, { body: '#5aa7f0', dark: '#2f72bd', belly: '#e0f1ff', horn: '#ff9a4a', spots: '#8ac6ff', eyes: 2 }, { body: '#a6d13c', dark: '#6f9a1e', belly: '#f6ffd0', horn: '#ff7fb0', spots: '#c7ea6a', eyes: 1 }];
   return { human, monster, anim, hold, free, swingK, GIANT, CUTE };

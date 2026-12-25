@@ -1,0 +1,43 @@
+'use strict';
+/* ---------- the finishing touch: glow, sun rays, colour grading, grain. Off on the light quality. ---------- */
+const Post = (() => {
+  let R, ok = false, scn, chain = [], quad, cam, q = 1, W = 0, H = 0, noRays = false; const V = new THREE.Vector3();
+  const VS = 'varying vec2 v;void main(){v=uv;gl_Position=vec4(position.xy,0.,1.);}', mats = {};
+  const S = { danger: 0, bite: 0, hit: 0, grim: 0, lift: 0 }; // moods other files may set
+  const mat = (fs, u) => new THREE.ShaderMaterial({ vertexShader: VS, fragmentShader: 'varying vec2 v;' + fs, uniforms: u, depthTest: false, depthWrite: false });
+  function init(r) {
+    R = r; ok = !!R.capabilities.isWebGL2 && !!(R.extensions.get('EXT_color_buffer_float') || R.extensions.get('EXT_color_buffer_half_float')); if (!ok) return;
+    cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1); quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2)); quad.frustumCulled = false;
+    mats.bright = mat('uniform sampler2D t;uniform vec2 p;void main(){vec3 c=vec3(0.);for(int i=0;i<4;i++){vec2 o=vec2(i<2?-1.:1.,mod(float(i),2.)<1.?-1.:1.);c+=min(texture2D(t,v+o*p).rgb,vec3(6.));}c*=.25;float l=max(c.r,max(c.g,c.b));gl_FragColor=vec4(c*smoothstep(.82,1.5,l),1.);}', { t: { value: null }, p: { value: new THREE.Vector2() } });
+    mats.down = mat('uniform sampler2D t;uniform vec2 p;void main(){vec3 c=texture2D(t,v).rgb*4.;c+=texture2D(t,v+p).rgb+texture2D(t,v-p).rgb+texture2D(t,v+vec2(p.x,-p.y)).rgb+texture2D(t,v+vec2(-p.x,p.y)).rgb;gl_FragColor=vec4(c/8.,1.);}', { t: { value: null }, p: { value: new THREE.Vector2() } });
+    mats.up = mat('uniform sampler2D t,b;uniform vec2 p;void main(){vec3 c=texture2D(t,v+vec2(-2.*p.x,0.)).rgb+texture2D(t,v+vec2(2.*p.x,0.)).rgb+texture2D(t,v+vec2(0.,2.*p.y)).rgb+texture2D(t,v+vec2(0.,-2.*p.y)).rgb+2.*(texture2D(t,v+p).rgb+texture2D(t,v-p).rgb+texture2D(t,v+vec2(p.x,-p.y)).rgb+texture2D(t,v+vec2(-p.x,p.y)).rgb);gl_FragColor=vec4(c/12.+texture2D(b,v).rgb,1.);}', { t: { value: null }, b: { value: null }, p: { value: new THREE.Vector2() } });
+    mats.rays = mat('uniform sampler2D t;uniform vec2 s;uniform float k;float h(vec2 p){return fract(sin(dot(p,vec2(12.98,78.23)))*43758.5);}void main(){vec2 d=(s-v)/26.;vec2 q=v+d*h(gl_FragCoord.xy);vec3 c=vec3(0.);float w=1.;for(int i=0;i<24;i++){c+=min(texture2D(t,q).rgb,vec3(1.6))*w;w*=.95;q+=d;}gl_FragColor=vec4(c/24.*k,1.);}', { t: { value: null }, s: { value: new THREE.Vector2() }, k: { value: 0 } });
+    mats.end = mat(`uniform sampler2D t,b,r;uniform float time,danger,bite,hit,grim,night,ray,asp;
+      float h(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233))+time)*43758.5453);}
+      vec3 roll(vec3 c){vec3 x=max(c-.74,0.);return min(c,.74)+.27*(1.-exp(-x/.36));}
+      void main(){vec2 q=v-.5;float e=dot(q*vec2(min(asp,1.4)/1.2,1.),q*vec2(min(asp,1.4)/1.2,1.));vec2 u=v;
+        u+=q*sin(time*5.)*e*.05*bite; float ab=(.0012+.007*danger*grim+.012*hit+.006*bite)*e*4.;
+        vec3 c=vec3(texture2D(t,u+q*ab).r,texture2D(t,u).g,texture2D(t,u-q*ab).b);
+        c+=texture2D(b,v).rgb*mix(.12,.17,night); if(ray>0.)c+=texture2D(r,v).rgb;
+        c=roll(c*1.04); float l=dot(c,vec3(.3,.59,.11)); c=mix(vec3(l),c,mix(1.1,.66,grim)); c=mix(c,c*c*(3.-2.*c),mix(.2,.42,grim)); c=mix(c,c*vec3(.86,1.,1.06),grim*.8);
+        c*=1.-smoothstep(.1,.62,e)*mix(.34,.8,grim); c=mix(c,vec3(.5,.02,.03)*l*1.4+c*.35,smoothstep(.12,.5,e)*danger*mix(.4,.75,grim)*(.75+.25*sin(time*7.))); c=mix(c,vec3(.42,.12,.8)*(l*1.2+.05),smoothstep(.12,.6,e)*bite*.8);
+        c+=(h(v)-.5)*mix(.01,.026,grim); c+=hit*mix(vec3(.16,.09,.2),vec3(.14,.012,.012),grim)*(.35+.65*smoothstep(0.,.5,e)); gl_FragColor=vec4(max(c,0.),1.);
+        #include <colorspace_fragment>
+      }`, { t: { value: null }, b: { value: null }, r: { value: null }, time: { value: 0 }, danger: { value: 0 }, bite: { value: 0 }, hit: { value: 0 }, grim: { value: 0 }, night: { value: 0 }, ray: { value: 0 }, asp: { value: 1 } });
+  }
+  function size() {
+    if (!ok) return; const c = R.domElement, w = c.width, h = c.height; if (w === W && h === H && scn && scn.samples === (q > 1 ? 4 : 2)) return; W = w; H = h; scn?.dispose(); for (const x of chain) { x.d.dispose(); x.u?.dispose(); } chain = [];
+    const o = { type: THREE.HalfFloatType, depthBuffer: false, magFilter: THREE.LinearFilter, minFilter: THREE.LinearFilter }; scn = new THREE.WebGLRenderTarget(w, h, { ...o, depthBuffer: true, samples: q > 1 ? 4 : 2 }); let a = w >> 1, b = h >> 1; const n = q > 1 ? 6 : 5; for (let i = 0; i < n && a > 7 && b > 7; i++, a >>= 1, b >>= 1) chain.push({ w: a, h: b, d: new THREE.WebGLRenderTarget(a, b, o), u: new THREE.WebGLRenderTarget(a, b, o) });
+  }
+  function pass(m, to) { quad.material = m; R.setRenderTarget(to); R.render(quad, cam); }
+  function render(scene, camera) {
+    if (!ok || q < 1) { R.setRenderTarget(null); R.render(scene, camera); return; } size(); const old = R.info.autoReset; R.setRenderTarget(scn); R.render(scene, camera);
+    const sh = R.shadowMap.autoUpdate; R.shadowMap.autoUpdate = false; let src = scn.texture, w = W, h = H;
+    chain.forEach((c, i) => { const m = i ? mats.down : mats.bright; m.uniforms.t.value = src; m.uniforms.p.value.set((i ? .5 : 1) / w, (i ? .5 : 1) / h); pass(m, c.d); src = c.d.texture; w = c.w; h = c.h; });
+    for (let i = chain.length - 2; i >= 0; i--) { const a = i === chain.length - 2 ? chain[i + 1].d : chain[i + 1].u, m = mats.up; m.uniforms.t.value = a.texture; m.uniforms.b.value = chain[i].d.texture; m.uniforms.p.value.set(.5 / chain[i + 1].w, .5 / chain[i + 1].h); pass(m, chain[i].u); }
+    const E = mats.end.uniforms; let ray = 0; if (!noRays) { V.copy(camera.position).addScaledVector(World.sunDir, 500).project(camera); const f = camera.getWorldDirection(_v).dot(World.sunDir); ray = f > 0 ? smooth(f * 1.5) * (1 - smooth((Math.max(Math.abs(V.x), Math.abs(V.y)) - .8) * 1.4)) * (1 - World.WX.dark * .85) * lerp(.95, .5, G.night) : 0; if (ray > .02) { const m = mats.rays.uniforms; m.t.value = chain[1].d.texture; m.s.value.set(V.x * .5 + .5, V.y * .5 + .5); m.k.value = ray * .8; pass(mats.rays, chain[1].u); E.r.value = chain[1].u.texture; } else ray = 0; }
+    // the rays borrow a buffer the glow no longer needs
+    E.t.value = scn.texture; E.b.value = chain[0].u.texture; E.ray.value = ray; E.time.value = G.t % 60; E.danger.value = S.danger; E.bite.value = S.bite; E.hit.value = S.hit; E.grim.value = damp(E.grim.value, G.scary ? 1 : 0, 2, .016); E.night.value = G.night || 0; E.asp.value = W / H; pass(mats.end, null); R.shadowMap.autoUpdate = sh; R.info.autoReset = old;
+  }
+  return { init, render, S, quality(v) { q = v; noRays = v < 2 && G.touch; W = 0; }, get on() { return ok && q > 0; } };
+})();
