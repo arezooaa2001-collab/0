@@ -1,7 +1,7 @@
 'use strict';
 /* ---------- start-up, input, the main loop, goals and saving ---------- */
 {
-  const canvas = $('view'), KEY = 'giant-forest-save-v1'; let R, last = 0, pr = 1, slow = 0, fast = 0, auto = true, lamps = [], saveT = 0, started = false;
+  const canvas = $('view'), KEY = 'giant-forest-save-v1'; let R, last = 0, pr = 1, slow = 0, fast = 0, ups = 0, auto = true, steps = [], lamps = [], saveT = 0, started = false;
   G.touch = matchMedia('(pointer:coarse)').matches; G.gear = new Set(); G.playT = 0; G.focus = { x: BASE.x, z: BASE.z };
   G.addWood = (n, quiet) => { G.wood += n; G.stats.wood += n; if (!quiet) UI.float({ x: Player.pos.x, y: Player.pos.y + 2.1, z: Player.pos.z }, `+${fa(n)}`, 'wood'); };
   G.addCoins = n => { G.coins = Math.max(0, G.coins + n); if (n > 0) G.stats.coins += n; };
@@ -42,7 +42,9 @@
   G.onTreeDown = c => { const L = c.T.H * c.t.s, dx = Giant.pos.x - c.t.x, dz = Giant.pos.z - c.t.z, f = dx * c.dir.x + dz * c.dir.z, q = Math.abs(dx * c.dir.z - dz * c.dir.x); if (c.who !== 'giant' && f > 0 && f < L + 1 && q < 2.8 && G.mode === 'play') { Giant.stun(8, 'درخت افتاد روی سر غول!'); } if (c.who === 'player') G.xpAdd(3); }; G.onFall = t => { if (Math.random() < .5) Nature.scatter(t); };
   G.onBuilt = (d, had) => { if (!had) { G.xpAdd(4); G.stats.built = (G.stats.built || 0) + 1; } if (d.cat === 'money' && !had) UI.toast(`${d.name} هر ده ثانیه ${fa(d.ic)} سکه می‌آورد`, 'coin'); G.save(); }; G.onHired = () => { };
 
-  G.setQuality = (q, byHand) => { if (byHand) { auto = false; try { localStorage.setItem('giant-forest-quality', q); } catch { } } World.setQuality(q); Post.quality(q); R.shadowMap.enabled = q > 0; pr = Math.min(devicePixelRatio || 1, q === 0 ? .8 : q === 1 ? 1.35 : 2); size(); R.shadowMap.needsUpdate = true; scene.traverse(o => { if (o.material) o.material.needsUpdate = true; }); };
+  /* pr: how finely the scene is drawn. The canvas itself stays at the screen's own fineness, so a slower device gets a softer picture, never big squares */
+  const roomFor = m => Math.sqrt(m / (innerWidth * innerHeight)), fine = q => Math.min(devicePixelRatio || 1, q > 1 ? 2 : q === 1 ? (G.touch ? 1.35 : 1.6) : 1, Math.max(.8, roomFor(q > 1 ? 5e6 : 3.2e6)));
+  G.setQuality = (q, byHand) => { if (byHand) { auto = false; try { localStorage.setItem('giant-forest-quality', q); } catch { } } World.setQuality(q); Post.quality(q); R.shadowMap.enabled = q > 0; pr = fine(q); size(); R.shadowMap.needsUpdate = true; scene.traverse(o => { if (o.material) o.material.needsUpdate = true; }); };
   /* cartoon monsters (the default) or frightening ones; remembered on this device */
   const LOOK = 'giant-forest-look';
   G.setScary = (v, byHand) => {
@@ -94,10 +96,12 @@
   document.addEventListener('visibilitychange', () => { if (document.hidden) { G.save(); if (live()) UI.open('pause'); } }); addEventListener('pagehide', () => G.save());
 
   /* ----- drawing ----- */
-  function size() { R.setPixelRatio(pr); R.setSize(innerWidth, innerHeight, false); G.cam.aspect = innerWidth / innerHeight; G.cam.updateProjectionMatrix(); }
+  function size() { const full = Post.on ? Math.max(pr, Math.min(devicePixelRatio || 1, G.quality > 1 ? 2 : G.quality < .5 ? 1 : G.touch ? 1.6 : 2, Math.max(1, roomFor(5e6)))) : pr; Post.part(pr / full); R.setPixelRatio(full); R.setSize(innerWidth, innerHeight, false); G.cam.aspect = innerWidth / innerHeight; G.cam.updateProjectionMatrix(); }
   /** two spare point lights go to whatever glows closest */
   function lights() { const P = G.mode === 'intro' || G.mode === 'title' ? G.cam.position : Player.pos, k = G.night, src = [{ x: CAMP.x, y: groundY(0, 0) + 1.6, z: CAMP.z, p: 60 }]; for (const l of Mine.lamps || []) src.push(l); for (const s of Build.all) if (s.d.light) src.push({ x: s.x, y: s.y + (s.d.lh || 1.1), z: s.z, p: s.d.lit || 36 }); else if (s.id === 'house') src.push({ x: s.x, y: s.y + 2.3, z: s.z, p: 26 }); else if (s.id === 'hut' || s.id === 'market') src.push({ x: s.x, y: s.y + 2.2, z: s.z, p: s.id === 'hut' ? 5 : 22 }); src.sort((a, b) => Math.hypot(a.x - P.x, a.z - P.z) - Math.hypot(b.x - P.x, b.z - P.z)); lamps.forEach((l, i) => { if (i === 0) { const on = G.slot === 'lantern' && G.lantern && G.mode === 'play'; l.intensity = on ? 34 * (.25 + k) : 0; l.position.set(P.x + Math.sin(Player.yaw) * .6, P.y + 1.5, P.z + Math.cos(Player.yaw) * .6); return; } const s = src[i - 1]; l.intensity = s ? s.p * (.1 + .66 * k) * (1 + Math.sin(G.t * 12 + i) * .08) : 0; if (s) { l.position.set(s.x, s.y, s.z); l.color.set(s.c || '#ffb45a'); } }); }
-  function adapt(dt) { if (!auto || G.t < 6 || G.mode === 'fade') return; if (dt > .03) { slow += dt; fast = 0; } else { slow = Math.max(0, slow - dt * .7); fast += dt; } if (slow > 2.2) { slow = 0; if (pr > .75) { pr = Math.max(.7, pr * .82); size(); } else if (G.quality > 0) { G.setQuality(G.quality - 1); } } }
+  function adapt(dt) { if (!auto || G.t < 6 || G.mode === 'fade') return; if (dt > .036) { slow += dt; fast = 0; } else { slow = Math.max(0, slow - dt * .7); fast += dt; } if (slow > 2.2) { slow = 0; const q = G.quality, was = [q, pr]; if (pr > 1.02) { pr = Math.max(1, pr * .84); size(); } else if (q > 0) G.setQuality(q > 1 ? 1 : q > .5 ? .5 : 0); else if (pr > .86) { pr = .85; size(); } else return; steps.push(was); }
+    // things got quick again (a loading hiccup, a cooler device): give the picture back, but do not go back and forth
+    if (fast > 25 && steps.length && ups < 2) { fast = 0; ups++; const [q, p] = steps.pop(); if (q !== G.quality) G.setQuality(q); pr = p; size(); } }
 
   function step(dt) {
     G.t += dt; U.time.value = G.t; U.cut.value = U.duck.value = 0; { const p = G.player.pos; U.me.value.set(p.x, p.y, p.z, Player.big && G.mode === 'monster' || G.mode === 'caught' && Bite.big ? 5 : G.mode === 'play' ? .5 : 0); } const m = G.mode, frozen = G.menu && G.menu !== 'chat'; 
@@ -113,7 +117,7 @@
     lights(); UI.frame(dt); Snd.ambient(dt, G.night > .5, m === 'play' ? (Giant.state === 'chase' ? 1 : Giant.state === 'away' ? 0 : Math.max(Giant.meter > .05 ? .25 + Giant.meter * .6 : 0, clamp(1 - dist2(Giant.pos, Player.pos) / 80) * .5)) : 0);
   }
   function loop(now) { requestAnimationFrame(loop); const raw = (now - last) / 1000; last = now; const dt = clamp(raw, .001, .05); adapt(raw); step(dt); Post.render(scene, G.cam); }
-  G.step = step; G.draw = () => Post.render(scene, G.cam);
+  G.step = step; G.adapt = adapt; G.draw = () => Post.render(scene, G.cam);
 
   /* ----- boot in small slices so the bar moves ----- */
   async function boot() {
@@ -121,7 +125,7 @@
     if (G.touch) document.body.classList.add('touch'); const bar = $('loadbar').firstElementChild, tick = p => { bar.style.width = p + '%'; return new Promise(r => setTimeout(r, 16)); };
     try { R = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' }); } catch { $('loadmsg').textContent = 'مرورگرت گرافیک سه‌بعدی را روشن نکرده است. با مرورگر دیگری امتحان کن.'; return; }
     G.renderer = R; R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFSoftShadowMap; makeEnv(R); Post.init(R); G.cam = new THREE.PerspectiveCamera(60, 1, .08, 1100); await tick(20); World.init(); await tick(50); Fx.init(); Nature.init(); Mine.init(); await tick(56); Player.init(); await tick(62); People.init(); await tick(76); Giant.init(); await document.fonts?.load?.('40px Lalezar', 'خطر').catch(() => { }); Intro.build(); await tick(90);
-    lamps = [0, 1, 2].map(() => { const l = new THREE.PointLight('#ffb45a', 0, 26, 1.4); scene.add(l); return l; }); pr = Math.min(devicePixelRatio || 1, G.touch ? 1.35 : 1.6); G.setQuality(1); try { const q = localStorage.getItem('giant-forest-quality'); if (/^[012]$/.test(q)) G.setQuality(+q, true); } catch { } addEventListener('resize', size); World.setTime(.655); UI.init(); step(.016); R.compile(scene, G.cam); await tick(100);
+    lamps = [0, 1, 2].map(() => { const l = new THREE.PointLight('#ffb45a', 0, 26, 1.4); scene.add(l); return l; }); G.setQuality(1); try { const q = localStorage.getItem('giant-forest-quality'); if (/^[012]$/.test(q)) G.setQuality(+q, true); } catch { } addEventListener('resize', size); World.setTime(.655); UI.init(); step(.016); R.compile(scene, G.cam); await tick(100);
     $('loadmsg').textContent = `${fa(World.count() / 1000)} هزار درخت، یک غول، و تو با یک تبر!`; $('loadbar').hidden = true; $('menu').hidden = false; G.setScary(G.scary); G.setWhen(G.when); G.setOwn(G.mineScary, G.mineBig); G.setCheap(G.cheap); try { consider(JSON.parse(localStorage.getItem(KEY))); } catch { }
     $('btnStart').onclick = () => begin(true); $('btnContinue').onclick = () => { Snd.init(); $('title').hidden = true; Intro.wreck(); load(best); enter(false); G.relock(); }; $('btnHelp').onclick = () => { Snd.init(); UI.open('help'); }; $('btnSet').onclick = () => { Snd.init(); UI.open('set'); }; $('btnSkip').onclick = () => Intro.end(); addEventListener('pointerdown', () => Snd.init(), { once: true });
     AI.init(); cloud(); const hot = window.claude?.hot; hot?.snapshot?.(() => started ? { save: state() } : {}); const back = d => { if (!started) consider(d?.save); }; hot?.ready ? hot.ready(back) : back(hot?.data); last = performance.now(); requestAnimationFrame(loop);

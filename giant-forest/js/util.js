@@ -132,7 +132,7 @@ function blob(r, detail, seed, lump = .16) {
 }
 
 /* ---------- shared materials ---------- */
-const U = { time: { value: 0 }, wind: { value: 1 }, giant: { value: new THREE.Vector4(0, 0, 0, 0) }, fade: { value: 0 }, cut: { value: 0 }, duck: { value: 0 }, me: { value: new THREE.Vector4(0, 0, 0, 0) }, wet: { value: 0 }, flash: { value: 0 }, nite: { value: 0 }, rim: { value: new THREE.Color('#9fd0ff') } };
+const U = { time: { value: 0 }, wind: { value: 1 }, giant: { value: new THREE.Vector4(0, 0, 0, 0) }, fade: { value: 0 }, cut: { value: 0 }, aa: { value: .5 }, duck: { value: 0 }, me: { value: new THREE.Vector4(0, 0, 0, 0) }, wet: { value: 0 }, flash: { value: 0 }, nite: { value: 0 }, rim: { value: new THREE.Color('#9fd0ff') } };
 
 /* one small picture: broad leaves on the left half, pine needles on the right */
 const leafTex = (() => {
@@ -158,14 +158,17 @@ float vn(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(h2(i)
 float vnw(vec2 p,float w){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);float a=mod(i.x,w),b=mod(i.x+1.,w);return mix(mix(h2(vec2(a,i.y)),h2(vec2(b,i.y)),f.x),mix(h2(vec2(a,i.y+1.)),h2(vec2(b,i.y+1.)),f.x),f.y);}
 `;
 
+/* colours are read inside the triangle, never past its edge (else dotted lines run along trunks) */
+const CEN = 'WebGL2RenderingContext' in window ? 'centroid ' : '';
+for (const k of ['color_pars_vertex', 'color_pars_fragment', 'normal_pars_vertex', 'normal_pars_fragment']) THREE.ShaderChunk[k] = THREE.ShaderChunk[k].replace(/varying/g, CEN + 'varying');
 /** foliage material: wind sway, bends away from the giant, melts away in front of the camera */
 function leafMaterial(opt = {}, lag = null, kind = 0) { // kind 1: tree, 2: bush (these shrink out of the camera's way)
   const m = new THREE.MeshLambertMaterial({ vertexColors: true, ...opt });
   const L = lag || { value: new THREE.Vector3() };
-  m.userData.lag = L;
+  m.userData.lag = L; m.alphaToCoverage = true; // with several samples per pixel this is smooth see-through
   m.onBeforeCompile = s => {
     s.uniforms.uTime = U.time; s.uniforms.uWind = U.wind; s.uniforms.uGiant = U.giant; s.uniforms.uFade = U.fade; s.uniforms.uCut = U.cut; s.uniforms.uDuck = U.duck; s.uniforms.uLag = L; s.uniforms.uMe = U.me; s.uniforms.uLeaf = LEAFTEX; s.uniforms.uWet = U.wet;
-    s.vertexShader = 'attribute float flex;uniform float uTime,uWind,uCut,uDuck;uniform vec4 uGiant,uMe;uniform vec3 uLag;varying vec2 vLf;\n' + s.vertexShader.replace('#include <begin_vertex>', `
+    s.vertexShader = 'attribute float flex;uniform float uTime,uWind,uCut,uDuck;uniform vec4 uGiant,uMe;uniform vec3 uLag;' + CEN + 'varying vec2 vLf;\n' + s.vertexShader.replace('#include <begin_vertex>', `
       vec3 transformed = vec3(position); vLf = uv;
       #ifdef USE_INSTANCING
         mat4 mI = instanceMatrix; vec3 ip = mI[3].xyz; float isc = length(mI[1].xyz);
@@ -187,13 +190,15 @@ function leafMaterial(opt = {}, lag = null, kind = 0) { // kind 1: tree, 2: bush
       ${kind ? `#ifdef USE_INSTANCING
         float cd = distance(ip.xz, cameraPosition.xz); if(uCut>0.) transformed *= smoothstep(uCut*.88,uCut,cd);${kind === 2 ? ' else if(uDuck>0.) transformed *= smoothstep(1.5,3.1,cd);' : ''}
       #endif` : ''}`);
-    s.fragmentShader = 'uniform vec4 uMe;uniform float uFade,uWet;uniform sampler2D uLeaf;varying vec2 vLf;\n' + NOISE + s.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+    s.uniforms.uAA = U.aa;
+    s.fragmentShader = 'uniform vec4 uMe;uniform float uFade,uWet,uAA;uniform sampler2D uLeaf;' + CEN + 'varying vec2 vLf;float cov=1.;\n' + NOISE + s.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
       if(vLf.x>1.5){ float bx=fract(vLf.x); float n=vnw(vec2(bx*18.,vLf.y*1.9),18.), m=vnw(vec2(bx*46.,vLf.y*8.),46.); diffuseColor.rgb*=(.5+.66*smoothstep(.12,.62,n)+.3*(m-.5))*(1.-.3*uWet); }
-      else if(vLf.x>=0.){ vec4 lt=texture2D(uLeaf,vLf); if(lt.a<.42) discard; diffuseColor.rgb*=.5+.72*lt.r; }`).replace('#include <clipping_planes_fragment>', `
+      else if(vLf.x>=0.){ vec4 lt=texture2D(uLeaf,vLf); cov*=clamp((lt.a-.42)/max(fwidth(lt.a),.02)+.5,0.,1.); if(cov<uAA) discard; diffuseColor.rgb*=.5+.72*lt.r; }
+      else if(vLf.x<-5.){ vec2 wp=vec2(vLf.x+20.,vLf.y); float wr=length(wp), wf=fwidth(wr)*140., g=.5+.5*sin((wr+.03*vn(wp*7.+31.))*140.), k=1.-smoothstep(.5,2.4,wf); diffuseColor.rgb*=mix(vec3(1.),vec3(.7,.5,.32),mix(.25,g*g*g,k)*.62)*mix(vec3(.88,.74,.58),vec3(1.),smoothstep(0.,.32,wr))*(.93+.14*vn(wp*vec2(38.,9.))); }`).replace('#include <clipping_planes_fragment>', `
       #include <clipping_planes_fragment>
-      if(uMe.w>1.){ vec3 mp=(viewMatrix*vec4(uMe.x,uMe.y+4.8,uMe.z,1.)).xyz, fp=-vViewPosition; float ch=dot(fp,mp)/dot(mp,mp); if(ch<.97){ vec2 q=floor(mod(gl_FragCoord.xy,4.)); float b=fract((q.x*5.+q.y*11.+mod(q.x*q.y,3.)*3.)/16.); if(length(fp-mp*ch)<(5.4*ch+.6)*(.72+.4*b)) discard; } }
-      if(uFade>0.){ float d=length(vViewPosition); vec2 q=floor(mod(gl_FragCoord.xy,4.)); float b=fract((q.x*5.+q.y*11.+mod(q.x*q.y,3.)*3.)/16.);
-        if(d<uFade && d/uFade<b*.8+.2) discard; }`);
+      if(uMe.w>1.){ vec3 mp=(viewMatrix*vec4(uMe.x,uMe.y+4.8,uMe.z,1.)).xyz, fp=-vViewPosition; float ch=dot(fp,mp)/dot(mp,mp); if(ch<.97) cov*=smoothstep(.72,1.12,length(fp-mp*ch)/(5.4*ch+.6)); }
+      if(uFade>0.) cov*=smoothstep(.25,1.,length(vViewPosition)/uFade);
+      if(cov<uAA) discard;`).replace('#include <opaque_fragment>', 'gl_FragColor=vec4(outgoingLight,cov);');
   };
   m.customProgramCacheKey = () => 'leaf' + (opt.side || 0) + kind;
   return m;
@@ -205,8 +210,9 @@ const treeMat = leafMaterial({}, null, 1), bushMat = leafMaterial({}, null, 2);
 const leafMat2 = leafMaterial({ side: THREE.DoubleSide });
 const solidMat = new THREE.MeshLambertMaterial({ vertexColors: true });
 const toonMat = (() => {
-  const d = new Uint8Array([120, 175, 226, 255]);
-  const t = new THREE.DataTexture(d, 4, 1, THREE.RedFormat); t.minFilter = t.magFilter = THREE.NearestFilter; t.needsUpdate = true;
+  // four tones with a short soft step between them: a hard step draws little stairs on round shapes
+  const v = [120, 175, 226, 255], d = Uint8Array.from({ length: 128 }, (_, i) => { const x = i / 32, k = Math.min(3, Math.floor(x + .5)), f = clamp((x + .5 - k - .5) / .24 + .5); return k < 1 ? v[0] : lerp(v[k - 1], v[k], f * f * (3 - 2 * f)); });
+  const t = new THREE.DataTexture(d, 128, 1, THREE.RedFormat); t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true;
   return toonMaterial(t);
 })();
 /** soft cartoon shading with a rim of sky light around every silhouette */

@@ -45,33 +45,30 @@ const Fx = (() => {
 const Fell = (() => {
   const active = [], logs = [], CUT = .95, HH = .42;
   const wood = new THREE.Color('#ffdfa6'), wood2 = new THREE.Color('#e0a860');
-  /** part of a trunk between two heights with the wedge pressed into it; a = wedge angle, depth = how deep */
+  /** part of a trunk between two heights with the wedge cut out of it; a = wedge angle, depth = how deep. Wood is marked with uv.x < -5 */
   function piece(T, y0, y1, notch, capY, up) {
-    const S = 34, ys = new Set([y0, y1]); for (let k = -8; k <= 8; k++) { const y = CUT + k / 8 * HH; if (y > y0 && y < y1) ys.add(y); }
-    const n = y1 - y0 > 3 ? 9 : 4; for (let i = 1; i < n; i++) ys.add(y0 + (y1 - y0) * i / n); const Y = [...ys].sort((a, b) => a - b), W = S + 1;
-    const V = [], lo = new THREE.Color(T.bark[0]), hi = new THREE.Color(T.bark[1]), nx = Math.cos(notch.a), nz = Math.sin(notch.a), rc = World.trunkR(T, CUT); let capRing = 0;
+    const S = 38, M = 10, W = S + M + 2, na = ((notch.a % TAU) + TAU) % TAU, nx = Math.cos(na), nz = Math.sin(na), rc = World.trunkR(T, CUT), rad = (a, y) => World.trunkR(T, y) * World.lobes(T, a, y);
+    const lim = y => rc - notch.depth * (1 - Math.abs(y - CUT) / HH), wedge = new Map();
+    // where the wedge's plane enters and leaves the trunk at this height (angles from the middle of the cut), or null
+    const cutAt = y => { if (notch.depth <= 0 || Math.abs(y - CUT) >= HH) return null; if (wedge.has(y)) return wedge.get(y); const l = lim(y), f = w => rad(na + w, y) * Math.cos(w) - l, d = Math.PI / 80; let a = 9, b = -9; for (let i = -80; i <= 80; i++) if (f(i * d) > 0) { a = Math.min(a, i * d); b = Math.max(b, i * d); } let r = null; if (b >= a) { const fine = (w, s) => { let p = w, q = w + s * d; for (let i = 0; i < 12; i++) { const m = (p + q) / 2; if (f(m) > 0) p = m; else q = m; } return p; }; r = [fine(a, -1), fine(b, 1)]; } wedge.set(y, r); return r; }, open = y => !!cutAt(y);
+    const ys = new Set([y0, y1]), n = y1 - y0 > 3 ? 9 : 4; for (let i = 1; i < n; i++) ys.add(y0 + (y1 - y0) * i / n);
+    if (open(CUT)) for (const s of [-1, 1]) { if (s < 0 ? !up : up) continue; let a = 0, b = HH; for (let i = 0; i < 22; i++) { const m = (a + b) / 2; if (open(CUT + s * m)) a = m; else b = m; } for (let k = 1; k <= 12; k++) ys.add(CUT + s * a * Math.sin(k / 12 * Math.PI / 2)); ys.add(CUT + s * (a + .012)); }
+    const Y = [...ys].filter(y => y >= y0 && y <= y1).sort((a, b) => a - b), V = [], lo = new THREE.Color(T.bark[0]), hi = new THREE.Color(T.bark[1]); let capRow = 0;
     Y.forEach((y, j) => {
-      if (y === capY) capRing = j; const dy = Math.abs(y - CUT) / HH, lim = dy < 1 && notch.depth > 0 ? rc - notch.depth * (1 - dy) : 99;
-      for (let i = 0; i <= S; i++) {
-        const a = i / S * TAU, r = World.trunkR(T, y) * World.lobes(T, a, y); let x = Math.cos(a) * r, z = Math.sin(a) * r, cut = 0; const p = x * nx + z * nz;
-        if (p > lim) { x -= (p - lim) * nx; z -= (p - lim) * nz; cut = 1; }
-        World.barkColor(T, a, y, _c, lo, hi); V.push({ u: 2 + i / S * .999, v: y, x, y, z, cut, r: _c.r, g: _c.g, b: _c.b, nx: Math.cos(a), nz: Math.sin(a) });
-      }
+      if (y === capY) capRow = j; const o = cutAt(y), w1 = o ? -o[0] : 0, w2 = o ? o[1] : 0;
+      for (let i = 0; i <= S; i++) { const a = na + w2 + (TAU - w1 - w2) * i / S, r = rad(a, y); World.barkColor(T, a % TAU, y, _c, lo, hi); V.push({ x: Math.cos(a) * r, y, z: Math.sin(a) * r, u: 2 + a / TAU, v: y, r: _c.r, g: _c.g, b: _c.b, nx: Math.cos(a), nz: Math.sin(a) }); }
+      const p = V[V.length - 1], q = V[V.length - 1 - S]; for (let i = 0; i <= M; i++) { const x = lerp(p.x, q.x, i / M), z = lerp(p.z, q.z, i / M); V.push({ x, y, z, u: -20 - x * nz + z * nx, v: x * nx + z * nz }); }
     });
-    // each face is either bark (soft shading) or freshly cut wood (flat, bright): the edge stays crisp
-    const P = [], N = [], C = [], X = [], A = new THREE.Vector3(), B = new THREE.Vector3(), D = new THREE.Vector3();
-    const tri = (a, b, c) => {
-      const fresh = a.cut + b.cut + c.cut > 1; if (fresh) { A.set(b.x - a.x, b.y - a.y, b.z - a.z); B.set(c.x - a.x, c.y - a.y, c.z - a.z); D.crossVectors(A, B).normalize(); const m = .78 + .3 * vnoise(a.x * 13 + 50, a.y * 26 + a.z * 13 + 50, 3); _c.copy(wood).lerp(wood2, m < .92 ? .55 : 0).multiplyScalar(m + .12); }
-      for (const v of [a, b, c]) { P.push(v.x, v.y, v.z); fresh || v.cut ? X.push(-1, -1) : X.push(v.u, v.v); if (fresh) { N.push(D.x, D.y, D.z); C.push(_c.r, _c.g, _c.b); } else { N.push(v.nx, .1, v.nz); const k = v.cut ? .45 : 1; C.push(v.r * k, v.g * k, v.b * k); } }
-    };
-    for (let j = 0; j < Y.length - 1; j++) for (let i = 0; i < S; i++) { const k = j * W + i; tri(V[k], V[k + W], V[k + 1]); tri(V[k + 1], V[k + W], V[k + W + 1]); }
-    // growth rings on the cut face
-    const ring = V.slice(capRing * W, capRing * W + W), cx = ring.reduce((q, v) => q + v.x, 0) / W, cz = ring.reduce((q, v) => q + v.z, 0) / W, R = [1, .9, .74, .58, .42, .26, .12, 0], sg = up ? 1 : -1;
-    for (let q = 0; q < R.length - 1; q++) { const c = q === 0 ? lo : q % 2 ? wood : wood2; for (let i = 0; i < S; i++) { const g = (v, f) => [cx + (v.x - cx) * f, capY, cz + (v.z - cz) * f], a = g(ring[i], R[q]), b = g(ring[i + 1], R[q]), d = g(ring[i], R[q + 1]), e = g(ring[i + 1], R[q + 1]); for (const t of up ? [a, d, b, b, d, e] : [a, b, d, b, e, d]) { P.push(...t); N.push(0, sg, 0); C.push(c.r, c.g, c.b); X.push(-1, -1); } } }
+    const P = [], N = [], C = [], X = [], sl = notch.depth / HH, nl = Math.hypot(1, sl), wn = [nx / nl, (up ? 1 : -.3) * sl / nl, nz / nl]; // (the upper face looks a little less at the green ground, so it stays the colour of wood)
+    const tri = (a, b, c, fresh) => { for (const v of [a, b, c]) { P.push(v.x, v.y, v.z); X.push(v.u, v.v); if (fresh) { N.push(...wn); C.push(wood.r, wood.g, wood.b); } else { N.push(v.nx, .1, v.nz); C.push(v.r, v.g, v.b); } } };
+    for (let j = 0; j < Y.length - 1; j++) for (let i = 0; i < W - 1; i++) { if (i === S) continue; const k = j * W + i, f = i > S; if (f && !open(Y[j]) && !open(Y[j + 1])) continue; tri(V[k], V[k + W], V[k + 1], f); tri(V[k + 1], V[k + W], V[k + W + 1], f); }
+    // the flat end: a rim of bark, then wood
+    const ring = V.slice(capRow * W, capRow * W + W), cx = ring.reduce((q, v) => q + v.x, 0) / W, cz = ring.reduce((q, v) => q + v.z, 0) / W, sg = up ? 1 : -1, R = [1, .95, 0];
+    for (let q = 0; q < 2; q++) { const c = q ? wood : lo; for (let i = 0; i < W - 1; i++) { const g = (v, f) => [cx + (v.x - cx) * f, capY, cz + (v.z - cz) * f], a = g(ring[i], R[q]), b = g(ring[i + 1], R[q]), d = g(ring[i], R[q + 1]), e = g(ring[i + 1], R[q + 1]); for (const t of up ? [a, d, b, b, d, e] : [a, b, d, b, e, d]) { P.push(...t); N.push(0, sg, 0); C.push(c.r, c.g, c.b); q ? X.push(-20 + t[0], t[2]) : X.push(-1, -1); } } }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(X, 2)); return g;
   }
   const splinter = merge(Array.from({ length: 9 }, (_, i) => paint(Cone(.035, .16 + .05 * (i % 4), 4), ['#d9a765', '#fbe6bd'], { p: [Math.cos(i * 2.4) * .11 * (i % 3 + .4), .08, Math.sin(i * 2.4) * .11 * (i % 3 + .4)], r: [.2 * Math.sin(i * 3), 0, .2 * Math.cos(i * 5)] })));
-  const logGeo = (() => { const q = Cyl(1, 1, 1, 18, true), u = q.attributes.uv; for (let i = 0; i < u.count; i++) u.setXY(i, 2 + u.getX(i) * .999, u.getY(i) * 2); const g = [paint(q, (c, x, y, z) => c.set(vnoise(x * 4 + 9, z * 4 + 9, 4) > .5 ? '#7a5030' : '#96663e'), { uv: 1 })]; for (const s of [-1, 1])[1, .8, .58, .36, .16].forEach((f, i) => g.push(paint(new THREE.CircleGeometry(f, 14).rotateX(-s * Math.PI / 2), i % 2 ? '#f0cf96' : '#cf9f5e', { p: [0, s * (.5 + i * .002), 0] }))); return merge(g); })();
+  const logGeo = (() => { const q = Cyl(1, 1, 1, 18, true), u = q.attributes.uv; for (let i = 0; i < u.count; i++) u.setXY(i, 2 + u.getX(i) * .999, u.getY(i) * 2); const g = [paint(q, (c, x, y, z) => c.set(vnoise(x * 4 + 9, z * 4 + 9, 4) > .5 ? '#7a5030' : '#96663e'), { uv: 1 })]; for (const s of [-1, 1]) [1, .92].forEach((f, i) => { const c = new THREE.CircleGeometry(f, 24).rotateX(-s * Math.PI / 2), o = c.attributes.position, w = c.attributes.uv; if (i) for (let k = 0; k < w.count; k++) w.setXY(k, -20 + o.getX(k) * .38, o.getZ(k) * .38); g.push(paint(c, i ? '#ffdfa6' : '#7a5030', { p: [0, s * (.5 + i * .003), 0], uv: i })); }); return merge(g); })();
 
   class Cutting {
     constructor(t) {

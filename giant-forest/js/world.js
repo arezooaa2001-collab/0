@@ -286,7 +286,7 @@ const World = (() => {
       else if (h < .47) for (let q = 0; q < 3; q++) put(decor.shroom, x + hash(i, j, 40 + q) - .5, ground(x, z), z + hash(i, j, 50 + q) - .5, .7 + hash(i, j, 60 + q), r);
       else if (h < .66) { const f = decor['f' + (1 + Math.floor(hash(i, j, 37) * 3))]; for (let q = 0; q < 5; q++) { const px = x + (hash(i, j, 40 + q) - .5) * 2.6, pz = z + (hash(i, j, 50 + q) - .5) * 2.6; put(f, px, ground(px, pz), pz, .9 + .6 * hash(i, j, 60 + q), q); } }
     }
-    const GC = G.quality > 1 ? .64 : G.quality ? (G.touch ? 1.05 : .82) : 1.3, GR = G.quality > 1 ? 34 : G.quality ? 28 : 21, ga = Math.floor((fx - GR) / GC), gb = Math.floor((fx + GR) / GC), gc2 = Math.floor((fz - GR) / GC), gd = Math.floor((fz + GR) / GC);
+    const GC = G.quality > 1 ? .64 : G.quality >= 1 ? (G.touch ? 1.05 : .82) : 1.3, GR = G.quality > 1 ? 34 : G.quality >= 1 ? 28 : 21, ga = Math.floor((fx - GR) / GC), gb = Math.floor((fx + GR) / GC), gc2 = Math.floor((fz - GR) / GC), gd = Math.floor((fz + GR) / GC);
     for (let i = ga; i <= gb; i++) for (let j = gc2; j <= gd; j++) { const x = (i + hash(i, j, 41)) * GC, z = (j + hash(i, j, 42)) * GC, q = Math.hypot(x - fx, z - fz); if (q > GR || vnoise(x / 6, z / 6, 43) < .33) continue; if (Math.hypot(x, z) < 13 || Math.hypot(x - BASE.x, z - BASE.z) < 30 || Math.hypot(x - VALLEY.x, z - VALLEY.z) < 34 || Math.hypot(x - MINE.x, z - MINE.z) < 13 || pathD(x, z) < 1.7) continue; if (G.taken?.(x, z, 0)) continue; const y = ground(x, z); if (y < .9) continue; groundColor(x, z, y, 0, _g); _g.multiplyScalar(1.02 + .3 * hash(i, j, 46)); put(decor.grass, x, y - .02, z, (.75 + .6 * hash(i, j, 44)) * smooth((GR - q) / 6 + .1), hash(i, j, 45) * TAU, _g); }
     for (const k in decor) flush(decor[k]);
   }
@@ -321,7 +321,7 @@ const World = (() => {
     const sx = Math.round(fx / 2) * 2, sz = Math.round(fz / 2) * 2, y = ground(sx, sz); sun.target.position.set(sx, y, sz); sun.position.set(sx, y, sz).addScaledVector(sunDir, 90);
     flies.position.set(fx, ground(fx, fz) + 2, fz); const p = flies.geometry.attributes.position; for (let i = 0; i < p.count; i++) { p.setY(i, Math.sin(G.t * .5 + i * 1.7) * 1.8 + 1); p.setX(i, p.getX(i) + Math.sin(G.t * .7 + i) * dt * .5); } p.needsUpdate = true;
   }
-  function setQuality(q) { G.quality = q; R_TREE = q > 1 ? 185 : q === 1 ? 145 : 100; sun.castShadow = q > 0; dirty = true; last.gx = 1e9; }
+  function setQuality(q) { G.quality = q; R_TREE = q > 1 ? 185 : q === 1 ? 145 : q > 0 ? 118 : 100; sun.castShadow = q > 0; dirty = true; last.gx = 1e9; }
   function count() { if (total) return total; let n = 0; for (let i = 0; i < 40; i++) for (let j = 0; j < 40; j++) { const cx = -270 + i * 13, cz = -270 + j * 13; const x = (cx + .5) * CELL, z = (cz + .5) * CELL; if (rawH(x, z) > .7 && hash(cx, cz, 14) < .5 + .68 * vnoise(x / 46, z / 46, 13)) n++; } return total = Math.round(n / 1600 * (HALF * 2 / CELL) ** 2 / 1000) * 1000; }
   return { WX, pathD, get sky() { return sky; }, get hemi() { return hemi; }, scene, init, update, setTime, setQuality, ground, treeAt, eachTree, nearestTree, trunkR, lobes, barkColor, SPECIES, cut, trees, bushes, count, sunDir, touch: () => { dirty = true; }, touchDecor: () => { last.gx = 1e9; }, get sun() { return sun; }, get radius() { return R_TREE; } };
 })();
