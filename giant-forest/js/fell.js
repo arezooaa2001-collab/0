@@ -26,6 +26,7 @@ const Fx = (() => {
     pools.chip = new Pool(Box(.13, .035, .07), L, 260); pools.leaf = new Pool(new THREE.CircleGeometry(.13, 5).scale(1, .6, 1), D, 420, { g: 1.6, drag: 1.6, flutter: true, bounce: 0 });
     pools.puff = new Pool(weld(new THREE.IcosahedronGeometry(.5, 1)), new THREE.MeshLambertMaterial({ color: '#fff', transparent: true, opacity: .82, depthWrite: false }), 150, { g: -.5, drag: 2.4, grow: true, free: true });
     pools.star = new Pool(star(), new THREE.MeshBasicMaterial({ color: '#fff' }), 110, { g: 3, drag: 1 }); pools.coin = new Pool(Cyl(.2, .2, .06, 14), new THREE.MeshBasicMaterial({ color: '#ffc928' }), 60, { g: 7 });
+    pools.ember = new Pool(Ball(.5, 6, 5), new THREE.MeshBasicMaterial({ color: new THREE.Color(1.8, 1.8, 1.8), fog: false, transparent: true, opacity: .75, depthWrite: false }), 120, { g: 0, drag: 0, free: true });
     pools.jelly = new Pool(Ball(.2, 8, 6), new THREE.MeshLambertMaterial({ color: '#fff', emissive: '#334', transparent: true, opacity: .9 }), 90, { g: 12, bounce: .1 });
   }
   const p3 = (p, r) => ({ x: p.x + rnd(-r, r), y: p.y + rnd(-r, r) * .6, z: p.z + rnd(-r, r) });

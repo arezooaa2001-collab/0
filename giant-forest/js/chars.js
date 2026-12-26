@@ -134,6 +134,9 @@ const Chars = (() => {
       case 'caged': p.Lx = p.Rx = -1.5 + Math.sin(T * 1.3) * .08; p.Lz = .25; p.Rz = -.25; p.Le = p.Re = -.35; p.hz = Math.sin(T * .9) * .12; p.mo = .28; p.lid = -.55; p.hx = .12; break;
       case 'shake': p.Lx = p.Rx = -1.5; p.Le = p.Re = -.35 + Math.sin(T * 26) * .3; p.x = Math.sin(T * 24) * .02; p.lid = -.7; p.mo = .9; p.tx = Math.sin(T * 26) * .12; break;
       case 'roar': p.Lx = p.Rx = -2.35; p.Lz = .75; p.Rz = -.75; p.Le = p.Re = -.55; p.mo = 2.3 + Math.sin(T * 30) * .16; p.hx = -.3; p.tx = -.18; p.lid = -1.3; p.x = Math.sin(T * 40) * .008; break;
+      case 'stare': p.Rx = -2.5; p.Re = -.3; p.Rz = -.35 + Math.sin(T * 7) * .35 * u; p.hz = u * .45; p.mo = .4 + u * .8; break; // he waves, caught in the act
+      case 'peek': p.y = -.12; p.l1 = p.l2 = -1.2; p.k1 = p.k2 = 1.1; p.Lx = p.Rx = -.9; p.Le = p.Re = -.5; p.hz = u * .4; p.hx = -.15; p.mo = .35; p.lid = -1.3; break;
+      case 'creep': p.Lx = -1.2 + s * .3; p.Rx = -1.2 - s * .3; p.Le = p.Re = -1.1; p.tx = .3; p.y -= .03; p.mo = .3; p.hz = Math.sin(T * 3) * .1; break;
       case 'chase': p.Lx = -1.45 + s * .22; p.Rx = -1.45 - s * .22; p.Lz = .1; p.Rz = -.1; p.Le = p.Re = -.3; p.mo = 1.3; p.tx = .22; p.lid = -.95; break;
       case 'look': p.hy = Math.sin(T * 1.4) * .8; p.ty = Math.sin(T * 1.4) * .3; p.Rx = -2.3; p.Re = -1.35; p.Rz = .25; p.mo = .4; break;
       case 'grab': p.tx = .75 * (1 - u); p.Rx = lerp(-1.1, -2.3, smooth(u)); p.Re = lerp(-.1, -.5, u); p.Rz = 0; p.hx = lerp(.35, -.12, u); p.mo = 1.2; break;

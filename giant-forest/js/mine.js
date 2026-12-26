@@ -13,7 +13,7 @@ const Mine = (() => {
   /** the rock of one cell of the forest, always the same one */
   const cells = new Map(); function at(i, j) {
     const k = i + ',' + j; if (cells.has(k)) return cells.get(k); let r = null; const x = (i + .15 + .7 * hash(i, j, 202)) * C, z = (j + .15 + .7 * hash(i, j, 203)) * C;
-    if (hash(i, j, 201) < .5 && Math.max(Math.abs(x), Math.abs(z)) < HALF - 90 && !(Math.hypot(x - CAMP.x, z - CAMP.z) < 21 || Math.hypot(x - BASE.x, z - BASE.z) < 33 || Math.hypot(x - MINE.x, z - MINE.z) < 17 || Math.hypot(x - VILLAGE.x, z - VILLAGE.z) < 31 || Math.hypot(x - VALLEY.x, z - VALLEY.z) < 30 || Math.hypot(x - START.x, z - START.z) < 6) && World.pathD(x, z) > 3 && groundY(x, z) > .8) {
+    if (hash(i, j, 201) < .5 && Math.max(Math.abs(x), Math.abs(z)) < HALF - 90 && !(Math.hypot(x - CAMP.x, z - CAMP.z) < 21 || Math.hypot(x - BASE.x, z - BASE.z) < 33 || Math.hypot(x - MINE.x, z - MINE.z) < 17 || Math.hypot(x - VILLAGE.x, z - VILLAGE.z) < 31 || Math.hypot(x - VALLEY.x, z - VALLEY.z) < 30 || Math.hypot(x - START.x, z - START.z) < 6 || SHARDS.some(s => Math.abs(x - s.x) < 7 && Math.abs(z - s.z) < 7)) && World.pathD(x, z) > 3 && groundY(x, z) > .8) {
       let clear = true; World.eachTree(x, z, 2, () => { clear = false; }); const d = Math.hypot(x, z), q = hash(i, j, 204); if (clear) r = rock(k, d < 70 ? (q < .55 ? 'stone' : 'iron') : d < 210 ? (q < .36 ? 'stone' : q < .82 ? 'iron' : 'gold') : q < .24 ? 'stone' : q < .58 ? 'iron' : q < .83 ? 'gold' : 'gem', x, z, .85 + .4 * hash(i, j, 205));
     } cells.set(k, r); if (cells.size > 6000) cells.clear(); return r;
   }

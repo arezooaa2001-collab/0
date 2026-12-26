@@ -3,6 +3,8 @@
 const HALF = 2000, LAT = 4, LN = HALF * 2 / LAT + 1, CELL = 7;
 const CAMP = { x: 0, z: 0 }, BASE = { x: 40, z: -330 }, LAKE = { x: 105, z: 62, r: 40 };
 const MINE = { x: -112, z: 58 }, VILLAGE = { x: 150, z: -130 }, VALLEY = { x: -235, z: -165 };
+/* where the seven pieces of the talisman lie, and what stands there */
+const SHARDS = [{ x: -70, z: -62, k: 'swing' }, { x: 83, z: 165, k: 'candles' }, { x: -250, z: 20, k: 'well' }, { x: 236, z: 44, k: 'stones' }, { x: -87, z: -239, k: 'eyes' }, { x: 253, z: -269, k: 'straw' }, { x: -268, z: -338, k: 'den' }];
 const START = { x: -21, z: 26 };
 
 const World = (() => {
@@ -109,7 +111,7 @@ const World = (() => {
 
   /* ----- which trees stand where ----- */
   const trees = new Map(), cut = new Set();
-  function clearing(x, z) { return Math.hypot(x - CAMP.x, z - CAMP.z) < 17 || Math.hypot(x - BASE.x, z - BASE.z) < 33 || Math.hypot(x - START.x, z - START.z) < 4 || Math.hypot(x - MINE.x, z - MINE.z) < 14 || Math.hypot(x - VILLAGE.x, z - VILLAGE.z) < 29 || Math.hypot(x - VALLEY.x, z - VALLEY.z) < 27; }
+  function clearing(x, z) { return Math.hypot(x - CAMP.x, z - CAMP.z) < 17 || Math.hypot(x - BASE.x, z - BASE.z) < 33 || Math.hypot(x - START.x, z - START.z) < 4 || Math.hypot(x - MINE.x, z - MINE.z) < 14 || Math.hypot(x - VILLAGE.x, z - VILLAGE.z) < 29 || Math.hypot(x - VALLEY.x, z - VALLEY.z) < 27 || SHARDS.some(s => Math.abs(x - s.x) < 7.5 && Math.abs(z - s.z) < 7.5); }
   function treeAt(cx, cz) {
     const key = (cx + 400) * 1000 + cz + 400; let t = trees.get(key); if (t !== undefined) return t;
     const x = (cx + .16 + .68 * hash(cx, cz, 11)) * CELL, z = (cz + .16 + .68 * hash(cx, cz, 12)) * CELL;
@@ -247,6 +249,7 @@ const World = (() => {
     const e = Math.hypot(x - BASE.x, z - BASE.z) + (vnoise(x / 5, z / 5, 23) - .5) * 9; if (e < 34) c.lerp(gc.dirt, smooth((34 - e) / 8) * .8);
     const w = pathD(x, z); if (w < 3.4) c.lerp(gc.path, smooth((3.4 - w) / 2.2) * .85);
     const m = Math.hypot(x - MINE.x, z - MINE.z); if (m < 17) c.lerp(gc.pad, smooth((17 - m) / 7) * .85); const v = Math.hypot(x - VILLAGE.x, z - VILLAGE.z) + (vnoise(x / 5, z / 5, 23) - .5) * 9; if (v < 24) c.lerp(gc.path, smooth((24 - v) / 12) * .7);
+    for (const s of SHARDS) if (Math.abs(x - s.x) < 8 && Math.abs(z - s.z) < 8) { const q = Math.hypot(x - s.x, z - s.z) + (vnoise(x / 2.5, z / 2.5, 23) - .5) * 3; c.lerp(gc.slate, smooth((6.5 - q) / 3.5) * .72); }
     const u = Math.hypot(x - VALLEY.x, z - VALLEY.z); if (u < 50) c.lerp(gc.slate, smooth((50 - u) / 14) * .9);
   }
   function streamGround(fx, fz) {
@@ -286,8 +289,8 @@ const World = (() => {
       else if (h < .47) for (let q = 0; q < 3; q++) put(decor.shroom, x + hash(i, j, 40 + q) - .5, ground(x, z), z + hash(i, j, 50 + q) - .5, .7 + hash(i, j, 60 + q), r);
       else if (h < .66) { const f = decor['f' + (1 + Math.floor(hash(i, j, 37) * 3))]; for (let q = 0; q < 5; q++) { const px = x + (hash(i, j, 40 + q) - .5) * 2.6, pz = z + (hash(i, j, 50 + q) - .5) * 2.6; put(f, px, ground(px, pz), pz, .9 + .6 * hash(i, j, 60 + q), q); } }
     }
-    const GC = G.quality > 1 ? .64 : G.quality >= 1 ? (G.touch ? 1.05 : .82) : 1.3, GR = G.quality > 1 ? 34 : G.quality >= 1 ? 28 : 21, ga = Math.floor((fx - GR) / GC), gb = Math.floor((fx + GR) / GC), gc2 = Math.floor((fz - GR) / GC), gd = Math.floor((fz + GR) / GC);
-    for (let i = ga; i <= gb; i++) for (let j = gc2; j <= gd; j++) { const x = (i + hash(i, j, 41)) * GC, z = (j + hash(i, j, 42)) * GC, q = Math.hypot(x - fx, z - fz); if (q > GR || vnoise(x / 6, z / 6, 43) < .33) continue; if (Math.hypot(x, z) < 13 || Math.hypot(x - BASE.x, z - BASE.z) < 30 || Math.hypot(x - VALLEY.x, z - VALLEY.z) < 34 || Math.hypot(x - MINE.x, z - MINE.z) < 13 || pathD(x, z) < 1.7) continue; if (G.taken?.(x, z, 0)) continue; const y = ground(x, z); if (y < .9) continue; groundColor(x, z, y, 0, _g); _g.multiplyScalar(1.02 + .3 * hash(i, j, 46)); put(decor.grass, x, y - .02, z, (.75 + .6 * hash(i, j, 44)) * smooth((GR - q) / 6 + .1), hash(i, j, 45) * TAU, _g); }
+    const GC = G.quality > 1 ? .64 : G.quality >= 1 ? (G.touch ? 1.05 : .82) : 1.3, GR = G.quality > 1 ? 34 : G.quality >= 1 ? 28 : 21, ga = Math.floor((fx - GR) / GC), gb = Math.floor((fx + GR) / GC), gc2 = Math.floor((fz - GR) / GC), gd = Math.floor((fz + GR) / GC), bare = SHARDS.filter(s => Math.abs(s.x - fx) < 42 && Math.abs(s.z - fz) < 42);
+    for (let i = ga; i <= gb; i++) for (let j = gc2; j <= gd; j++) { const x = (i + hash(i, j, 41)) * GC, z = (j + hash(i, j, 42)) * GC, q = Math.hypot(x - fx, z - fz); if (q > GR || vnoise(x / 6, z / 6, 43) < .33) continue; if (Math.hypot(x, z) < 13 || Math.hypot(x - BASE.x, z - BASE.z) < 30 || Math.hypot(x - VALLEY.x, z - VALLEY.z) < 34 || Math.hypot(x - MINE.x, z - MINE.z) < 13 || pathD(x, z) < 1.7) continue; if (G.taken?.(x, z, 0) || bare.some(s => Math.hypot(x - s.x, z - s.z) < 4.3 + vnoise(x, z, 5))) continue; const y = ground(x, z); if (y < .9) continue; groundColor(x, z, y, 0, _g); _g.multiplyScalar(1.02 + .3 * hash(i, j, 46)); put(decor.grass, x, y - .02, z, (.75 + .6 * hash(i, j, 44)) * smooth((GR - q) / 6 + .1), hash(i, j, 45) * TAU, _g); }
     for (const k in decor) flush(decor[k]);
   }
 
@@ -305,7 +308,7 @@ const World = (() => {
     if (dk > .01) { for (const v of [u.a.value, u.b.value]) v.lerp(grey(v).multiplyScalar(.62), dk * .85); sun.intensity *= 1 - .72 * dk; hemi.intensity *= 1 - .22 * dk; }
     if (gr) { u.a.value.lerp(grey(u.a.value).multiplyScalar(.55), .62); u.b.value.lerp(grey(u.b.value).multiplyScalar(.72), .55); sun.intensity *= .68; hemi.intensity *= lerp(.78, .68, ni); hemi.color.lerp(_a.set('#8fa6b5'), .5); }
     const ey = G.nightEyes || 0; if (ey > .01) { hemi.intensity += ey * ni * 1.5; hemi.color.lerp(_a.set('#b9c6ff'), ey * ni * .5); u.b.value.lerp(_a.set('#6a78b8'), ey * ni * .3); }
-    const fl = U.flash.value; hemi.intensity += fl * 2.6; u.storm.value = dk; u.au.value = (G.day % 3 === 2 ? 1 : 0) * smooth((ni - .7) * 3.3) * (1 - dk) * (1 - gr); u.red.value = G.scary && G.day % 2 === 0 ? 1 : 0;
+    const fl = U.flash.value; hemi.intensity += fl * 2.6; u.storm.value = dk; u.au.value = (G.day % 3 === 1 ? 1 : 0) * smooth((ni - .7) * 3.3) * (1 - dk) * (1 - gr); u.red.value = G.red || 0; if (G.red > .01) { u.a.value.lerp(_a.set('#2a0510'), G.red * .75); u.b.value.lerp(_a.set('#7a1a1c'), G.red * .7); sun.color.lerp(_a.set('#ff6a4a'), G.red * .7); hemi.color.lerp(_a.set('#ff9a86'), G.red * .4); }
     U.rim.value.copy(u.b.value).multiplyScalar(.9); U.wind.value = 1 + WX.wind * 1.9 + gr * .2;
     const near = lerp(R_TREE * .2, 5, clamp(WX.mist + gr * .28)), farF = lerp(R_TREE * .97, 46, clamp(WX.mist * .9 + gr * .2)); scene.fog.near = near; scene.fog.far = farF;
     const day = t < .7, p = day ? (t + .06) / .76 : (t - .7) / .32, a = lerp(.32, 2.8, clamp(p)); sunDir.set(Math.cos(a) * .85, Math.max(.28, Math.sin(a)), .42).normalize(); u.s.value.copy(sunDir);

@@ -1,7 +1,7 @@
 'use strict';
 /* ---------- every sound is synthesised here, there are no audio files ---------- */
 const Snd = (() => {
-  let ctx, out, noise, wind, rainG, padG, padO = [], heartT = 0, whisT = 6, howlT = 9, beat = 0, nextBeat = 0, nextBird = 2, nextNote = 4, sirens = [];
+  let ctx, out, noise, wind, rainG, padG, padO = [], whisT = 6, howlT = 9, beat = 0, nextBeat = 0, nextBird = 2, nextNote = 4, sirens = [];
   function init() {
     if (ctx) { if (ctx.state === 'suspended') ctx.resume(); return; }
     const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
@@ -63,6 +63,12 @@ const Snd = (() => {
     breath(p, k = 1) { const b = bus(p, 60); hiss(b, 'bandpass', 520, 1500, 3, 1, .32 * k, 0, .7); hiss(b, 'bandpass', 1100, 330, 2.5, 1.5, .4 * k, 1.15, .3); for (let i = 0; i < 9; i++) tone(b, 'sawtooth', rnd(52, 74), 44, .05, .12 * k, 1.2 + i * .11); },
     click(p) { const b = bus(p, 70); for (let i = 0, t = 0; i < 13; i++) { hiss(b, 'bandpass', rnd(1500, 2600), 900, 9, .025, 1, t); t += rnd(.03, .1); } },
     growl(p, k = 1) { const b = bus(p, 80); for (const f of [47, 63]) { const o = tone(b, 'sawtooth', f, f * .8, 1.1, .3 * k, 0, .2); void o; } hiss(b, 'lowpass', 500, 180, 2, 1, .35 * k, 0, .2); },
+    /** something has been standing there all the time */
+    sting(k = 1) { const b = bus(), f = ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = 1500; f.Q.value = .5; f.connect(b); for (const q of [932, 988, 1109, 1175, 1397]) { tone(f, 'sawtooth', q, q * 1.03, 1.9, .085 * k, 0, .03); } tone(b, 'sine', 52, 30, 1.7, .9 * k, 0, .02); hiss(b, 'highpass', 5200, 2600, .7, .9, .1 * k, 0, .02); },
+    /** a voice from the dark that is almost a person's */
+    mimic(p, n = 5) { const b = bus(p, 190), f0 = rnd(150, 235); let t = ctx.currentTime + .02; for (let i = 0; i < n; i++) { const du = rnd(.15, .3), end = i === n - 1, f = f0 * (end ? .5 : rnd(.88, 1.16)), [A, B] = pick([[730, 1090], [530, 1840], [390, 1990], [570, 840], [440, 1020]]), o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'sawtooth'; o.frequency.setValueAtTime(f * 1.06, t); o.frequency.linearRampToValueAtTime(f * (end ? .55 : .94), t + du * (end ? 2.4 : 1)); const L = du * (end ? 2.4 : 1); g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(.55, t + .04); g.gain.setValueAtTime(.5, t + L * .6); g.gain.exponentialRampToValueAtTime(.001, t + L); for (const [F, v] of [[A, 1], [B, .5]]) { const q = ctx.createBiquadFilter(), v2 = ctx.createGain(); q.type = 'bandpass'; q.frequency.value = F; q.Q.value = 7; v2.gain.value = v; o.connect(q).connect(v2).connect(g); } g.connect(b); o.start(t); o.stop(t + L + .05); t += L + rnd(.03, .09); } hiss(b, 'bandpass', 900, 500, 2, 1.4, .12, 0, .3); },
+    rune(p, n = 1) { const b = bus(p, 90); [392, 466, 587, 784, 932, 1175, 1568].slice(0, 2 + n).forEach((f, i) => { tone(b, 'sine', f, f, 1.6, .26, i * .11); tone(b, 'triangle', f * 2.01, f * 2, .9, .07, i * .11); }); hiss(b, 'highpass', 6000, 3000, .7, 1.2, .09, 0, .3); },
+    wave(p) { const b = bus(p, 260); tone(b, 'sine', 70, 240, .5, .9, 0, .3); tone(b, 'sine', 240, 40, 1.5, 1.2, .45, .02); hiss(b, 'bandpass', 500, 5200, .7, 1.1, .8, .1, .5); [523, 784, 1047, 1568].forEach(f => tone(b, 'triangle', f, f * .99, 1.9, .13, .45, .02)); },
     scream(p, k = 1) { const b = bus(p, 230); for (const [f, d] of [[620, 1.5], [933, 1.4], [1408, 1.2]]) { tone(b, 'sawtooth', f, f * 1.7, d * .35, .16 * k, 0, .05); tone(b, 'sawtooth', f * 1.7, f * .55, d * .7, .16 * k, d * .33, .02); } hiss(b, 'bandpass', 2400, 900, .8, 1.5, .8 * k, 0, .12); tone(b, 'sawtooth', 74, 40, 1.6, .5 * k, 0, .1); },
     bell(p) { const b = bus(p, 240); for (let i = 0; i < 4; i++) for (const [f, v] of [[880, .3], [1318, .16], [2093, .1]]) tone(b, 'sine', f, f * .995, .9, v, i * .42); },
     bark(p) { const b = bus(p, 120); for (const t of [0, .24]) { tone(b, 'sawtooth', 420, 170, .13, .4, t); hiss(b, 'bandpass', 1200, 500, 1.5, .11, .5, t); } },
@@ -107,11 +113,12 @@ const Snd = (() => {
     win() { const b = bus();[523, 659, 784, 1047, 784, 1047, 1319].forEach((f, i) => { tone(b, 'triangle', f, f, .32, .3, i * .13); tone(b, 'sine', f / 2, f / 2, .32, .25, i * .13); }); },
     sad() { const b = bus();[440, 415, 370, 311].forEach((f, i) => tone(b, 'triangle', f, f * .97, .34, .28, i * .24)); },
     /** birds, crickets, a sparse melody and the chase drum */
-    ambient(dt, night, danger) {
+    ambient(dt, night, danger, near = 0) {
       if (!ctx || !G.sound) return; const t = ctx.currentTime, X = World.WX, sc = G.scary ? 1 : 0, live = G.mode === 'play';
       wind.gain.setTargetAtTime(.035 + X.wind * .16 + sc * .025, t, .8); rainG.gain.setTargetAtTime(X.rain * .17, t, .6); padG.gain.setTargetAtTime(live ? danger * (.05 + sc * .07) + sc * night * .022 : 0, t, .7); padO[1].frequency.setTargetAtTime(danger > .6 ? 58.3 : 65.4, t, 1);
-      if (live && danger > .05 && (heartT -= dt) < 0) { heartT = lerp(1.15, .42, danger); S.heart(.3 + danger * .8); } if (live && sc) { if ((whisT -= dt) < 0) { whisT = rnd(10, 26) * (night ? .7 : 1.3); const a = G.player.yaw + Math.PI + rnd(-1, 1), P = G.player.pos; pick([S.breath, S.click, S.growl])({ x: P.x + Math.sin(a) * 9, z: P.z + Math.cos(a) * 9 }, .55); } } if (night && (howlT -= dt) < 0) { howlT = rnd(18, 40); const b = bus({ x: G.cam.position.x + rnd(-60, 60), z: G.cam.position.z + rnd(-60, 60) }, 150); tone(b, 'sine', 300, 560, .9, .2, 0, .3); tone(b, 'sine', 560, 330, 1.5, .2, .85, .1); }
-      if ((nextBird -= dt) < 0) {
+      if (live && sc) { if ((whisT -= dt) < 0) { whisT = rnd(10, 26) * (night ? .7 : 1.3); const a = G.player.yaw + Math.PI + rnd(-1, 1), P = G.player.pos; pick([S.breath, S.click, S.growl])({ x: P.x + Math.sin(a) * 9, z: P.z + Math.cos(a) * 9 }, .55); } } if (night && (howlT -= dt) < 0) { howlT = rnd(18, 40); const b = bus({ x: G.cam.position.x + rnd(-60, 60), z: G.cam.position.z + rnd(-60, 60) }, 150); tone(b, 'sine', 300, 560, .9, .2, 0, .3); tone(b, 'sine', 560, 330, 1.5, .2, .85, .1); }
+      if (near > .14) nextBird = rnd(1.5, 3); // the forest holds its breath when he is close
+      else if ((nextBird -= dt) < 0) {
         nextBird = night ? rnd(.5, 1.6) : rnd(1.2, 5);
         const g = ctx.createGain(); g.gain.value = rnd(.15, .6); const s = ctx.createStereoPanner ? ctx.createStereoPanner() : ctx.createGain(); if (s.pan) s.pan.value = rnd(-.9, .9); g.connect(s).connect(out);
         if (night) for (let i = 0; i < 4; i++) tone(g, 'sine', 4300, 4250, .035, .07, i * .06);

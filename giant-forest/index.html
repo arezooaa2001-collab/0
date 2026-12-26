@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>غول جنگل</title>
-<meta name="claude:search" content="A 3D forest survival adventure in Persian. Chop realistically falling trees, mine stone, iron, gold and diamond, craft axes, over fifty shelter items, traps and coin machines, and hide from a giant that hunts you. Villagers answer through Claude and do paid jobs. A bite slowly turns the player into a monster unless cured. Weather, animals, treasure events, a village and a mine. Monsters can look cartoon or very scary. Lumberjack, crafting, hide-and-seek, monster game.">
+<meta name="claude:search" content="A 3D forest survival adventure in Persian. Chop realistically falling trees, mine stone, iron, gold and diamond, craft axes, over fifty shelter items, traps and coin machines, and hide from a giant that hunts you. It stalks you while you look away. Find seven talisman pieces. Villagers answer through Claude and do paid jobs. A bite slowly turns the player into a monster unless cured. Weather, animals, a village and a mine. Monsters can look cartoon or very scary. Lumberjack, crafting, hide-and-seek, monster game.">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Lalezar&family=Vazirmatn:wght@400;500;700;900&display=swap">
@@ -38,6 +38,7 @@
   <symbol id="i-gem" viewBox="0 0 32 32"><path d="M9 6h14l6 8-13 14L3 14z" fill="#6fe8ff" stroke="#14708f" stroke-width="1.8" stroke-linejoin="round"/><path d="M3 14h26M9 6l3 8 4 14 4-14 3-8M12 14l4-8 4 8" fill="none" stroke="#14708f" stroke-width="1.2"/><path d="m9 8-3 5h4z" fill="#e6fbff"/></symbol>
   <symbol id="i-cure" viewBox="0 0 32 32"><path d="M13 5h6v7l6 10a4 4 0 0 1-3 6H10a4 4 0 0 1-3-6l6-10z" fill="#e8fff2" stroke="#1d5b3a" stroke-width="1.8" stroke-linejoin="round"/><path d="m10 19-2 4a3 3 0 0 0 3 4h10a3 3 0 0 0 3-4l-2-4z" fill="#3fd07f"/><path d="M12 5h8M16 20v5M13.500 22.500h5" stroke="#fff" stroke-width="2" stroke-linecap="round"/><path d="M12 4.500h8" stroke="#9a6236" stroke-width="3.400" stroke-linecap="round"/></symbol>
   <symbol id="i-smoke" viewBox="0 0 32 32"><circle cx="13" cy="20" r="9" fill="#3a3f4b" stroke="#16181e" stroke-width="1.8"/><path d="M17 11l3-3" stroke="#e6cf90" stroke-width="2.400" stroke-linecap="round"/><circle cx="22" cy="7" r="3.500" fill="#e6e9ee"/><circle cx="27" cy="9" r="3" fill="#cfd4dc"/><path d="M8 17c1-2 3-3 5-3" fill="none" stroke="#9aa1ae" stroke-width="2" stroke-linecap="round"/></symbol>
+  <symbol id="i-rune" viewBox="0 0 32 32"><path d="M16 3 27 9.500v13L16 29 5 22.500v-13z" fill="#0f4a40" stroke="#04211c" stroke-width="1.800" stroke-linejoin="round"/><path d="M16 7v18M16 11l6 4M16 16l-6 4M16 20l5 3" fill="none" stroke="#5dffd2" stroke-width="2.600" stroke-linecap="round"/></symbol>
   <symbol id="i-fang" viewBox="0 0 32 32"><path d="M3 8c8 5 18 5 26 0 0 10-6 15-13 15S3 18 3 8z" fill="#7a2fd6" stroke="#2b1a10" stroke-width="1.8" stroke-linejoin="round"/><path d="m8 11 2 9 3-8zM24 11l-2 9-3-8z" fill="#fff" stroke="#2b1a10" stroke-width="1.2" stroke-linejoin="round"/></symbol>
 </svg>
 
@@ -76,7 +77,7 @@
     <div class="tools"><button id="btnView" class="round" aria-label="عوض کردن دوربین"><svg class="i"><use href="#i-cam"/></svg></button><button id="btnPause" class="round" aria-label="توقف"><svg class="i"><use href="#i-pause"/></svg></button></div>
   </div>
   <div class="map"><canvas id="map" width="220" height="220"></canvas><span id="clock"></span><div class="lv" id="lv" aria-label="سطح"><b id="nLv">۱</b></div></div>
-  <div class="side"><div class="danger" id="danger"><svg class="i"><use href="#i-eye"/></svg><div class="meter"><i></i></div><span></span></div><div class="danger bitten" id="bite" hidden><svg class="i"><use href="#i-fang"/></svg><div class="meter"><i></i></div><span></span><button id="btnCure" data-do="cure" hidden>پادزهر</button></div><div class="chip ores" id="ores" hidden></div></div>
+  <div class="side"><div class="danger" id="danger"><svg class="i"><use href="#i-eye"/></svg><div class="meter"><i></i></div><span></span></div><div class="danger bitten" id="bite" hidden><svg class="i"><use href="#i-fang"/></svg><div class="meter"><i></i></div><span></span><button id="btnCure" data-do="cure" hidden>پادزهر</button></div><div class="chip rune" id="rune" hidden><svg class="i"><use href="#i-rune"/></svg><span></span></div><div class="chip ores" id="ores" hidden></div></div>
   <div id="cross"></div>
   <button id="prompt" hidden></button>
   <div id="own" hidden><span></span><button id="ownUse" hidden>استفاده<kbd>E</kbd></button><button id="ownMove">جابه‌جا<kbd>M</kbd></button><button id="ownTake">بردار<kbd>X</kbd></button></div>
@@ -86,7 +87,9 @@
   <div id="stick"><i></i></div>
   <div class="pads"><button id="pFire" class="pad main" aria-label="زدن"></button><button id="pJump" class="pad" aria-label="پریدن"><svg class="i"><use href="#i-jump"/></svg></button><button id="pCrouch" class="pad" aria-label="نشستن"><svg class="i"><use href="#i-crouch"/></svg></button></div>
   <button id="pSmoke" class="pad" hidden aria-label="بمب دودزا"><svg class="i"><use href="#i-smoke"/></svg><b></b></button>
+  <button id="pRune" class="pad" hidden aria-label="موج نور"><svg class="i"><use href="#i-rune"/></svg><kbd>Q</kbd></button>
 </main>
+<div id="whisper" aria-live="polite"><small></small><q></q></div>
 <div id="toasts" aria-live="polite"></div>
 
 <section id="panel" class="sheet" hidden role="dialog" aria-modal="true"><header><h2 id="pTitle"></h2><button class="round no" id="pClose" aria-label="بستن"><svg class="i"><use href="#i-x"/></svg></button></header><div id="pBody"></div></section>
@@ -115,6 +118,7 @@
 <script src="js/items.js"></script>
 <script src="js/nature.js"></script>
 <script src="js/npc.js"></script>
+<script src="js/quest.js"></script>
 <script src="js/giant.js"></script>
 <script src="js/player.js"></script>
 <script src="js/bite.js"></script>
