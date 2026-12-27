@@ -227,6 +227,14 @@ svg { width: 24px; height: 24px; fill: currentColor; }
 .blackout.dim p { opacity: 0; }
 
 /* landscape phones: compact controls on the side */
+/* Narrow phones (e.g. Galaxy A71, 412 px): every top-bar button fits on one row. */
+@media (max-width: 460px) {
+  .topbar { gap: 6px; padding-left: calc(8px + var(--safe-l)); padding-right: calc(8px + var(--safe-r)); }
+  .topbar .icon-btn { width: 38px; height: 38px; }
+  .topbar .chip { padding: 0 8px; }
+  .no-flexgap .topbar > * { margin: 0 3px; }
+}
+
 @media (orientation: landscape) and (max-height: 560px) {
   .bottom {
     top: 0; right: auto; left: 0; width: 270px;

@@ -12,6 +12,8 @@ import android.hardware.camera2.CameraCharacteristics;
 import android.hardware.camera2.CameraDevice;
 import android.hardware.camera2.CameraManager;
 import android.hardware.camera2.CaptureRequest;
+import android.hardware.camera2.CaptureResult;
+import android.hardware.camera2.TotalCaptureResult;
 import android.hardware.camera2.params.StreamConfigurationMap;
 import android.media.Image;
 import android.media.ImageReader;
@@ -38,7 +40,8 @@ final class UltraWideStream {
 
     private final Activity activity;
     private final Events events;
-    private UltraWide.Info info;
+    private Lenses.Lens info;
+    private boolean realtimeClock;
     private CameraDevice device;
     private CameraCaptureSession session;
     private CameraCharacteristics chars;
@@ -53,6 +56,7 @@ final class UltraWideStream {
     private final Object lock = new Object();
     private byte[] frame;
     private long seq;
+    private long frameTime; // sensor timestamp (ns), same clock as the gyroscope when realtimeClock
     private byte[] still;
     private long stillSeq;
 
@@ -76,15 +80,17 @@ final class UltraWideStream {
     }
 
     // ------------------------------------------------------------------ control
-    synchronized void start(boolean nightMode) {
+    /** Streams the given lens (ultra-wide or macro); switching lens restarts the stream. */
+    synchronized void start(Lenses.Lens lens, boolean nightMode) {
         night = nightMode;
-        if (wanted) {
+        if (wanted && info == lens) {
             updateRepeating();
             return;
         }
-        info = UltraWide.detect(activity);
+        if (wanted) stop();
+        info = lens;
         if (info == null) {
-            events.onEvent("error", "این دستگاه لنز اولترا واید ندارد");
+            events.onEvent("error", "این لنز روی این دستگاه نیست");
             return;
         }
         wanted = true;
@@ -125,6 +131,11 @@ final class UltraWideStream {
 
     // ------------------------------------------------------------------ frames for the page
     /** Blocks until a frame newer than `after` exists (or the timeout); returns {seq, jpeg} or null. */
+    /** "x-timestamp" header value: the frame's sensor time in ns, when it shares the gyroscope's clock. */
+    String frameTimeHeader(long time) {
+        return realtimeClock ? String.valueOf(time) : "";
+    }
+
     Object[] waitFrame(long after, long timeoutMs) {
         long end = System.currentTimeMillis() + timeoutMs;
         synchronized (lock) {
@@ -133,7 +144,7 @@ final class UltraWideStream {
                 if (left <= 0) return null;
                 try { lock.wait(left); } catch (InterruptedException e) { return null; }
             }
-            return frame == null ? null : new Object[]{seq, frame};
+            return frame == null ? null : new Object[]{seq, frame, frameTime};
         }
     }
 
@@ -170,6 +181,8 @@ final class UltraWideStream {
             StreamConfigurationMap map = chars.get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP);
             Integer so = chars.get(CameraCharacteristics.SENSOR_ORIENTATION);
             sensorOrientation = so == null ? 90 : so;
+            Integer src = chars.get(CameraCharacteristics.SENSOR_INFO_TIMESTAMP_SOURCE);
+            realtimeClock = src != null && src == CameraCharacteristics.SENSOR_INFO_TIMESTAMP_SOURCE_REALTIME;
             Size jpeg = largest(map.getOutputSizes(ImageFormat.JPEG));
             // Stream frames with the same aspect as the full sensor, so stills line up with them.
             Size yuv = pick(map.getOutputSizes(ImageFormat.YUV_420_888), 1600, (float) jpeg.getWidth() / jpeg.getHeight());
@@ -218,11 +231,11 @@ final class UltraWideStream {
                 public void onError(CameraDevice d, int error) {
                     d.close();
                     device = null;
-                    fail("اولترا واید این دستگاه برای برنامه‌ها باز نشد (خطای " + error + ")");
+                    fail("این لنز برای برنامه‌ها باز نشد (خطای " + error + ")");
                 }
             }, bg);
         } catch (Exception e) {
-            fail("اولترا واید این دستگاه برای برنامه‌ها باز نشد");
+            fail("این لنز برای برنامه‌ها باز نشد");
         }
     }
 
@@ -238,21 +251,23 @@ final class UltraWideStream {
 
                 @Override
                 public void onConfigureFailed(CameraCaptureSession s) {
-                    fail("پیش‌نمایش اولترا واید شروع نشد");
+                    fail("پیش‌نمایش این لنز شروع نشد");
                 }
             }, bg);
         } catch (Exception e) {
-            fail("اولترا واید این دستگاه برای برنامه‌ها باز نشد");
+            fail("این لنز برای برنامه‌ها باز نشد");
         }
     }
 
     private void configure(CaptureRequest.Builder b) {
-        b.set(CaptureRequest.CONTROL_AF_MODE, CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_PICTURE);
+        if (hasMode(CameraCharacteristics.CONTROL_AF_AVAILABLE_MODES, CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_PICTURE)) {
+            b.set(CaptureRequest.CONTROL_AF_MODE, CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_PICTURE);
+        }
         // The lens's optical stabilizer, if it has one (the page adds its own stabilization).
         if (hasMode(CameraCharacteristics.LENS_INFO_AVAILABLE_OPTICAL_STABILIZATION, CaptureRequest.LENS_OPTICAL_STABILIZATION_MODE_ON)) {
             b.set(CaptureRequest.LENS_OPTICAL_STABILIZATION_MODE, CaptureRequest.LENS_OPTICAL_STABILIZATION_MODE_ON);
         }
-        if (info.zoomRatio) setZoomRatio(b, info.minZoom);
+        if (info.zoomRatio) setZoomRatio(b, info.zoom);
         if (night) {
             // Night: brighter exposure and a lower frame rate so each frame can expose longer.
             Range<Integer> ec = chars.get(CameraCharacteristics.CONTROL_AE_COMPENSATION_RANGE);
@@ -272,11 +287,31 @@ final class UltraWideStream {
             CaptureRequest.Builder b = device.createCaptureRequest(CameraDevice.TEMPLATE_PREVIEW);
             b.addTarget(yuvReader.getSurface());
             configure(b);
-            session.setRepeatingRequest(b.build(), null, bg);
+            session.setRepeatingRequest(b.build(), info.verify ? verifyMacro : null, bg);
         } catch (Exception ignored) {
             // closing
         }
     }
+
+    // A macro lens found from its build alone: its fixed focus distance, as the camera reports it
+    // once running, must be close (a far-focused fixed lens would be a depth or other camera).
+    private final CameraCaptureSession.CaptureCallback verifyMacro = new CameraCaptureSession.CaptureCallback() {
+        private int seen;
+
+        @Override
+        public void onCaptureCompleted(CameraCaptureSession s, CaptureRequest request, TotalCaptureResult result) {
+            if (++seen != 5) return;
+            Float d = result.get(CaptureResult.LENS_FOCUS_DISTANCE);
+            if (d != null && d > 0 && d < 6f) {
+                info.verify = false;
+                Lenses.Lens wrong = info;
+                fail("لنز ماکروی واقعی روی این گوشی پیدا نشد");
+                Lenses.dropMacro(wrong);
+            } else if (d != null && d > 0) {
+                info.focusCm = 100.0 / d;
+            }
+        }
+    };
 
     private synchronized void captureStill() {
         if (session == null || device == null || bg == null) return;
@@ -301,8 +336,10 @@ final class UltraWideStream {
             byte[] nv21 = toNv21(img);
             ByteArrayOutputStream out = new ByteArrayOutputStream(w * h / 4);
             new YuvImage(nv21, ImageFormat.NV21, w, h, null).compressToJpeg(new Rect(0, 0, w, h), 85, out);
+            long ts = img.getTimestamp();
             synchronized (lock) {
                 frame = out.toByteArray();
+                frameTime = ts;
                 seq++;
                 lock.notifyAll();
             }

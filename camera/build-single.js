@@ -23,7 +23,7 @@ const dir = __dirname;
 const read = (p) => fs.readFileSync(path.join(dir, p), 'utf8');
 
 // Module order matters: each module may only import from modules listed before it.
-const MODULES = ['ui', 'renderer', 'storage', 'encoder', 'stabilizer', 'ai', 'enhancer', 'app'];
+const MODULES = ['ui', 'renderer', 'storage', 'encoder', 'stabilizer', 'still', 'ai', 'enhancer', 'app'];
 
 function bundleModule(name) {
   let src = read(`js/${name}.js`);

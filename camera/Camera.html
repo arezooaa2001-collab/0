@@ -241,6 +241,14 @@ svg { width: 24px; height: 24px; fill: currentColor; }
 .blackout.dim p { opacity: 0; }
 
 /* landscape phones: compact controls on the side */
+/* Narrow phones (e.g. Galaxy A71, 412 px): every top-bar button fits on one row. */
+@media (max-width: 460px) {
+  .topbar { gap: 6px; padding-left: calc(8px + var(--safe-l)); padding-right: calc(8px + var(--safe-r)); }
+  .topbar .icon-btn { width: 38px; height: 38px; }
+  .topbar .chip { padding: 0 8px; }
+  .no-flexgap .topbar > * { margin: 0 3px; }
+}
+
 @media (orientation: landscape) and (max-height: 560px) {
   .bottom {
     top: 0; right: auto; left: 0; width: 270px;
@@ -598,6 +606,9 @@ svg { width: 24px; height: 24px; fill: currentColor; }
         <li><b>زوم:</b> با دو انگشت روی تصویر، با نوار زوم یا دکمه‌های آماده. دوربین عقب تا <b>۱۵×</b> (تا ۵× عکس 8K، تا ۱۵× عکس 4K) و دوربین جلو تا <b>۶×</b> (تا ۳× عکس 8K، تا ۶× عکس 5K).</li>
         <li>اول زوم سخت‌افزاری خود دوربین (لنز/سنسور) استفاده می‌شود و بقیه‌اش با زوم دیجیتال پرکیفیت روی پردازنده گرافیکی دستگاه انجام می‌شود. زیر نوار زوم نوشته شده هر کدام چقدر است.</li>
         <li>وقتی زوم دیجیتال فعال است با یک انگشت تصویر را جابه‌جا کن. با یک ضربه فوکوس می‌شود (اگر دستگاه پشتیبانی کند).</li>
+        <li><b>عکس زوم (برنامه اندروید):</b> از ۱٫۵× به بالا، بخش زوم‌شده از عکس با وضوح کامل حسگر دوربین برداشته می‌شود (نه از تصویر ویدیویی ۲ مگاپیکسلی)؛ پیش‌نمایش یکی‌دو ثانیه می‌ایستد، گوشی را ثابت نگه دار.</li>
+        <li><b>لرزشگیر:</b> با ژیروسکوپ گوشی، زمان ثبت هر فریم را می‌خواند و در چند ثانیه‌ی اول با حرکت واقعی همین گوشی خودش را تنظیم می‌کند (پیام «تنظیم شد» می‌آید). نگه داشتن طولانی دکمه لرزشگیر وضعیتش را نشان می‌دهد. لرزشگیر اپتیکال واقعی (OIS) قطعه‌ی سخت‌افزاری داخل لنز است؛ این لرزشگیر الکترونیکی است.</li>
+        <li><b>ماکرو 🌸:</b> عکس و فیلم از فاصله خیلی نزدیک، در عکس، پرتره، شب، ویدیو، سینمایی و سریع. اگر گوشی لنز ماکرو دارد (مثل Galaxy A71) همان لنز واقعی روشن می‌شود؛ وگرنه (دوربین جلو، تبلت) نزدیک‌ترین فوکوس خودِ دوربین با نمای نزدیک ۲×.</li>
         <li>در زوم‌های خیلی زیاد دست کمی هم بلرزد تصویر خیلی تکان می‌خورد؛ تبلت را به جایی تکیه بده.</li>
         <li><b>ویدیو:</b> دکمه قرمز. برای ضبط صدا اول دکمه میکروفون را روشن کن.</li>
         <li><b>ویدیو سریع:</b> هر چند ثانیه یک فریم می‌گیرد و ویدیوی تند (تایم‌لپس) می‌سازد. <b>ویدیو آهسته:</b> ویدیوی اسلوموشن ۲، ۴ یا ۸ برابر آهسته‌تر.</li>
@@ -606,7 +617,7 @@ svg { width: 24px; height: 24px; fill: currentColor; }
         <li><b>شب:</b> عکس در تاریکی: ۱۲ فریم پشت سر هم با ژیروسکوپ روی هم تنظیم و میانگین گرفته می‌شوند (نویز خیلی کمتر) و بعد روشن می‌شوند. دوربین عقب تا ۵×، جلو تا ۲٫۵×.</li>
         <li><b>اولترا واید:</b> دکمه <b>0.5×</b> یا زوم کمتر از ۱× با دو انگشت، دوربین فوق‌عریض گوشی را روشن می‌کند. اگر گوشی اسم لنزها را به برنامه نگوید، دکمه «لنز» بالای صفحه بین لنزهای عقب جابه‌جا می‌کند.</li>
         <li><b>آرایش:</b> دکمه صورتک بالای صفحه. پوست صاف و روشن (مثل کرم‌پودر)، کانتور و باریک‌کردن بینی، چشم‌های درشت‌تر و رنگ چشم دلخواه — در عکس، ویدیو، سریع و آهسته.</li>
-        <li><b>AI:</b> وقتی روشن باشد، هر عکسی که با زوم بگیری با هوش مصنوعی روی خود گوشی واضح‌تر می‌شود (چند ثانیه بعد از گرفتن، در پس‌زمینه).</li>
+        <li><b>AI:</b> وقتی روشن باشد، هر عکسی که با زوم بگیری با هوش مصنوعی روی خود گوشی واضح‌تر می‌شود (در پس‌زمینه، بعد از گرفتن). در زوم زیاد مدل دقیق‌تر هوش مصنوعی روی پیکسل‌های واقعی حسگر کار می‌کند. هوش مصنوعی جزئیات را حدس می‌زند؛ جزئیاتی که حسگر ندیده واقعی نیستند.</li>
         <li><b>خاموش کردن صفحه:</b> هنگام ضبط، دکمه «خاموش کردن صفحه» صفحه را کاملاً سیاه می‌کند ولی ضبط ادامه دارد. دکمه پاور را نزن؛ اگر دستگاه قفل شود مرورگر دوربین را قطع می‌کند و برنامه هرچه ضبط شده را ذخیره می‌کند.</li>
       </ul>
       <button class="btn primary" type="button" data-close>باشه</button>
@@ -4169,12 +4180,13 @@ void main() { gl_FragColor = vec4(texture2D(u_src, vec2(v_uv.x, 1.0 - v_uv.y) + 
   __m["stabilizer"] = (() => {
     const D2R = Math.PI / 180;
     const AXES = ["x", "y", "z"];
-    const LAG_MS = 60;
+    const DEFAULT_LAG_MS = 90;
     class Stabilizer {
       constructor() {
         this.on = false;
         this.gotData = false;
-        this.smoothing = 0.6;
+        this.smoothing = 1;
+        this.offsetMs = 0;
         this.native = null;
         this.handler = (e) => this.onMotion(e);
         this.reset();
@@ -4185,8 +4197,9 @@ void main() { gl_FragColor = vec4(texture2D(u_src, vec2(v_uv.x, 1.0 - v_uv.y) + 
         this.angle = { x: 0, y: 0, z: 0 };
         this.level = null;
         this.trend = { x: 0, y: 0, z: 0 };
-        this.hist = [];
+        this.raw = [];
         this.gravity = null;
+        this.lastShake = null;
       }
       start() {
         if (this.on) return;
@@ -4209,14 +4222,17 @@ void main() { gl_FragColor = vec4(texture2D(u_src, vec2(v_uv.x, 1.0 - v_uv.y) + 
         this.native = null;
         this.reset();
       }
-      // Holt smoothing of the camera path; records the shake (angle minus smoothed path).
+      get source() {
+        return this.native ? "native" : this.raw.length ? "web" : "none";
+      }
+      // Holt smoothing of the camera path; returns the shake (angle minus smoothed path).
       feed(t, x, y, z) {
         this.angle = { x, y, z };
         this.gotData = true;
         if (!this.level) {
           this.level = { x, y, z };
           this.lastFeed = t;
-          return;
+          return { x: 0, y: 0, z: 0 };
         }
         const dt = Math.min(0.1, Math.max(1e-3, (t - this.lastFeed) / 1e3));
         this.lastFeed = t;
@@ -4228,35 +4244,51 @@ void main() { gl_FragColor = vec4(texture2D(u_src, vec2(v_uv.x, 1.0 - v_uv.y) + 
           this.level[k] = predicted + a * err;
           this.trend[k] += b * err / dt;
         }
-        this.hist.push({ t, x: x - this.level.x, y: y - this.level.y, z: z - this.level.z });
-        while (this.hist.length > 2 && t - this.hist[0].t > 600) this.hist.shift();
+        return { x: x - this.level.x, y: y - this.level.y, z: z - this.level.z };
       }
-      // Native source: angles as they were LAG_MS ago (when the frame on screen was captured).
-      poll() {
-        if (!this.native) return false;
-        let raw = "";
-        try {
-          raw = this.native.motion(LAG_MS);
-        } catch (e) {
-          raw = "";
-        }
-        if (!raw) {
+      // Angles (radians) `lags` milliseconds ago, one [x, y, z] per lag; null without data.
+      anglesAt(lags) {
+        if (this.native) {
+          let raw = "";
           try {
-            this.native.motionStart();
+            raw = this.native.motionLags ? this.native.motionLags(lags.map((l) => Math.max(0, Math.round(l))).join(",")) : this.native.motion(Math.max(0, Math.round(lags[0])));
           } catch (e) {
+            raw = "";
           }
-          return false;
+          if (!raw) {
+            try {
+              this.native.motionStart();
+            } catch (e) {
+            }
+            return null;
+          }
+          const rows = raw.split(";").map((r) => r.split(",").map(Number));
+          if (rows[0].length >= 6) this.gravity = [rows[0][3], rows[0][4], rows[0][5]];
+          return lags.map((_, i) => rows[Math.min(i, rows.length - 1)]);
         }
-        const v = raw.split(",").map(Number);
-        this.gravity = [v[3], v[4], v[5]];
-        this.feed(performance.now(), v[0], v[1], v[2]);
-        return true;
+        const h = this.raw;
+        if (!h.length) return null;
+        const now = performance.now();
+        return lags.map((lag) => {
+          const t = now - lag;
+          if (t <= h[0].t) return [h[0].x, h[0].y, h[0].z];
+          for (let i = h.length - 1; i > 0; i--) {
+            if (h[i - 1].t <= t) {
+              const p = h[i - 1];
+              const q = h[i];
+              const f = q.t > p.t ? Math.min(1, (t - p.t) / (q.t - p.t)) : 1;
+              return [p.x + (q.x - p.x) * f, p.y + (q.y - p.y) * f, p.z + (q.z - p.z) * f];
+            }
+          }
+          const e = h[h.length - 1];
+          return [e.x, e.y, e.z];
+        });
       }
       onMotion(e) {
         const g = e.accelerationIncludingGravity;
         if (g && g.x != null) {
           const now = [g.x, g.y || 0, g.z || 0];
-          this.gravity = this.gravity ? this.gravity.map((p, i) => p + (now[i] - p) * 0.2) : now;
+          this.gravity = this.gravity ? this.gravity.map((p2, i) => p2 + (now[i] - p2) * 0.2) : now;
         }
         const r = e.rotationRate;
         if (!r || r.alpha == null && r.beta == null && r.gamma == null) return;
@@ -4264,43 +4296,436 @@ void main() { gl_FragColor = vec4(texture2D(u_src, vec2(v_uv.x, 1.0 - v_uv.y) + 
         const dt = this.last ? Math.min(0.1, (t - this.last) / 1e3) : 0;
         this.last = t;
         if (!dt) return;
-        this.feed(
+        const p = this.raw.length ? this.raw[this.raw.length - 1] : { x: 0, y: 0, z: 0 };
+        this.raw.push({
           t,
-          this.angle.x + (r.beta || 0) * D2R * dt,
+          x: p.x + (r.beta || 0) * D2R * dt,
           // around the device x axis (tilt up/down)
-          this.angle.y + (r.gamma || 0) * D2R * dt,
+          y: p.y + (r.gamma || 0) * D2R * dt,
           // around the device y axis (turn left/right)
-          this.angle.z + (r.alpha || 0) * D2R * dt
-        );
+          z: p.z + (r.alpha || 0) * D2R * dt
+          // around the screen axis (roll)
+        });
+        while (this.raw.length > 2 && t - this.raw[0].t > 1e3) this.raw.shift();
       }
-      // Shake (radians) for the frame now on screen.
-      shake() {
-        if (this.native) {
-          if (!this.poll()) return null;
-          const h2 = this.hist[this.hist.length - 1];
-          return h2 || null;
-        }
-        const h = this.hist;
-        if (!h.length) return null;
-        const t = performance.now() - LAG_MS;
-        if (t <= h[0].t) return h[0];
-        for (let i = h.length - 1; i > 0; i--) {
-          if (h[i - 1].t <= t) {
-            const p = h[i - 1];
-            const q = h[i];
-            const f = q.t > p.t ? Math.min(1, (t - p.t) / (q.t - p.t)) : 1;
-            return { x: p.x + (q.x - p.x) * f, y: p.y + (q.y - p.y) * f, z: p.z + (q.z - p.z) * f };
-          }
-        }
-        return h[h.length - 1];
+      // Shake (radians) of the frame being drawn. `lag`: how long ago that frame was captured (ms),
+      // from its own capture time; the measured pipeline delay is added on top.
+      shake(lag) {
+        const a = this.anglesAt([lag + this.offsetMs]);
+        if (!a) return this.lastShake;
+        this.lastShake = this.feed(performance.now() - lag, a[0][0], a[0][1], a[0][2]);
+        return this.lastShake;
       }
-      // Absolute angles now (for lining up the frames of a burst).
-      currentAngles() {
-        if (this.native) this.poll();
+      // Absolute angles of the frame being drawn (for lining up the frames of a burst).
+      currentAngles(lag) {
+        const a = this.anglesAt([lag + this.offsetMs]);
+        if (a) this.angle = { x: a[0][0], y: a[0][1], z: a[0][2] };
         return __spreadValues({}, this.angle);
       }
     }
-    return { Stabilizer };
+    const OFFSETS = [];
+    for (let o = -60; o <= 140; o += 10) OFFSETS.push(o);
+    const GW = 96;
+    class MotionCalibrator {
+      constructor() {
+        this.canvas = document.createElement("canvas");
+        this.ctx = this.canvas.getContext("2d", { willReadFrequently: true });
+        this.ctx.imageSmoothingQuality = "high";
+        this.reset();
+      }
+      reset() {
+        this.prev = null;
+        this.prevAngles = null;
+        this.n = 0;
+        this.frames = 0;
+        this.acc = OFFSETS.map(() => ({ dpxx: 0, dpxy: 0, dpyx: 0, dpyy: 0, ppxx: 0, ppxy: 0, ppyy: 0 }));
+        this.dd = 0;
+      }
+      get offsets() {
+        return OFFSETS;
+      }
+      // One camera frame: `el` (vw x vh) and the gyroscope angles at each candidate delay
+      // (`angles[i]` for OFFSETS[i]); `predict(ax, ay)` maps an angle change to the expected image
+      // shift (normalized frame units). Returns a result once enough movement was seen.
+      add(el, vw, vh, angles, predict) {
+        const w = GW;
+        const h = Math.max(24, Math.round(GW * vh / vw));
+        if (this.canvas.width !== w || this.canvas.height !== h) {
+          this.canvas.width = w;
+          this.canvas.height = h;
+          this.ctx.imageSmoothingQuality = "high";
+          this.prev = null;
+        }
+        let data;
+        try {
+          this.ctx.drawImage(el, 0, 0, vw, vh, 0, 0, w, h);
+          data = this.ctx.getImageData(0, 0, w, h).data;
+        } catch (e) {
+          return null;
+        }
+        const g = new Float32Array(w * h);
+        let mean = 0;
+        for (let i = 0, j = 0; i < g.length; i++, j += 4) {
+          g[i] = data[j] * 0.3 + data[j + 1] * 0.59 + data[j + 2] * 0.11;
+          mean += g[i];
+        }
+        mean /= g.length;
+        const prev = this.prev;
+        const prevAngles = this.prevAngles;
+        this.prev = { g, w, h, mean };
+        this.prevAngles = angles;
+        if (!prev || !prevAngles || mean < 8) return null;
+        const k = prev.mean / mean;
+        for (let i = 0; i < g.length; i++) g[i] *= k;
+        const d = globalShift(prev.g, g, w, h);
+        if (!d) return null;
+        if (Math.hypot(d.x, d.y) > 5) return null;
+        const mx = d.x / w;
+        const my = d.y / h;
+        this.frames++;
+        for (let i = 0; i < OFFSETS.length; i++) {
+          const p = predict(angles[i][0] - prevAngles[i][0], angles[i][1] - prevAngles[i][1]);
+          const a = this.acc[i];
+          a.dpxx += mx * p.x;
+          a.dpxy += mx * p.y;
+          a.dpyx += my * p.x;
+          a.dpyy += my * p.y;
+          a.ppxx += p.x * p.x;
+          a.ppxy += p.x * p.y;
+          a.ppyy += p.y * p.y;
+        }
+        this.dd += mx * mx + my * my;
+        this.n++;
+        if (this.n >= 45 && this.n % 15 === 0) return this.solve();
+        return null;
+      }
+      solve() {
+        const fits = this.acc.map((a) => {
+          const det2 = a.ppxx * a.ppyy - a.ppxy * a.ppxy;
+          if (det2 <= 1e-18) return null;
+          const ix = a.ppyy / det2;
+          const ixy = -a.ppxy / det2;
+          const iy = a.ppxx / det2;
+          const A = [a.dpxx * ix + a.dpxy * ixy, a.dpxx * ixy + a.dpxy * iy, a.dpyx * ix + a.dpyy * ixy, a.dpyx * ixy + a.dpyy * iy];
+          const explained = A[0] * a.dpxx + A[1] * a.dpxy + A[2] * a.dpyx + A[3] * a.dpyy;
+          return { A, r2: this.dd > 0 ? explained / this.dd : 0 };
+        });
+        let best = -1;
+        for (let i = 0; i < fits.length; i++) if (fits[i] && (best < 0 || fits[i].r2 > fits[best].r2)) best = i;
+        if (best < 0) return null;
+        const rms = Math.sqrt(this.dd / this.n);
+        const f = fits[best];
+        const det = f.A[0] * f.A[3] - f.A[1] * f.A[2];
+        let offset = OFFSETS[best];
+        if (best > 0 && best < fits.length - 1 && fits[best - 1] && fits[best + 1]) {
+          const l = fits[best - 1].r2;
+          const c = f.r2;
+          const r = fits[best + 1].r2;
+          const den = l - 2 * c + r;
+          if (den < 0) offset += clampN((l - r) / (2 * den) * 10, -5, 5);
+        }
+        const ok = f.r2 >= 0.6 && rms > 12e-4 && Math.abs(det) > 0.3 && Math.abs(det) < 3 && best > 0 && best < fits.length - 1;
+        return { ok, offset, A: f.A, r2: f.r2, n: this.n, motion: rms, final: ok || this.n >= 600 };
+      }
+    }
+    const clampN = (v, a, b) => Math.min(b, Math.max(a, v));
+    function globalShift(a0, b0, w, h) {
+      const a = blur5(a0, w, h);
+      const b = blur5(b0, w, h);
+      const a2 = half(a, w, h);
+      const b2 = half(b, w, h);
+      const w2 = w >> 1;
+      const h2 = h >> 1;
+      const d0 = lk(a2, b2, w2, h2, 0, 0, 3);
+      if (!d0) return null;
+      return lk(a, b, w, h, d0.x * 2, d0.y * 2, 3);
+    }
+    function blur5(g, w, h) {
+      const t = new Float32Array(g.length);
+      const o = new Float32Array(g.length);
+      for (let y = 0; y < h; y++) {
+        const r = y * w;
+        for (let x = 0; x < w; x++) {
+          const x1 = x > 0 ? x - 1 : 0;
+          const x2 = x > 1 ? x - 2 : 0;
+          const x3 = x < w - 1 ? x + 1 : w - 1;
+          const x4 = x < w - 2 ? x + 2 : w - 1;
+          t[r + x] = (g[r + x2] + 4 * g[r + x1] + 6 * g[r + x] + 4 * g[r + x3] + g[r + x4]) * 0.0625;
+        }
+      }
+      for (let y = 0; y < h; y++) {
+        const y1 = (y > 0 ? y - 1 : 0) * w;
+        const y2 = (y > 1 ? y - 2 : 0) * w;
+        const y3 = (y < h - 1 ? y + 1 : h - 1) * w;
+        const y4 = (y < h - 2 ? y + 2 : h - 1) * w;
+        const r = y * w;
+        for (let x = 0; x < w; x++) o[r + x] = (t[y2 + x] + 4 * t[y1 + x] + 6 * t[r + x] + 4 * t[y3 + x] + t[y4 + x]) * 0.0625;
+      }
+      return o;
+    }
+    function half(src, w, h) {
+      const w2 = w >> 1;
+      const h2 = h >> 1;
+      const out = new Float32Array(w2 * h2);
+      for (let y = 0; y < h2; y++) {
+        for (let x = 0; x < w2; x++) {
+          const i = y * 2 * w + x * 2;
+          out[y * w2 + x] = (src[i] + src[i + 1] + src[i + w] + src[i + w + 1]) * 0.25;
+        }
+      }
+      return out;
+    }
+    function lk(a, b, w, h, dx, dy, iters) {
+      const m = 3;
+      let gxx = 0;
+      let gxy = 0;
+      let gyy = 0;
+      const gx = new Float32Array(w * h);
+      const gy = new Float32Array(w * h);
+      for (let y = m; y < h - m; y++) {
+        for (let x = m; x < w - m; x++) {
+          const i = y * w + x;
+          const u = (a[i + 1] - a[i - 1] + b[i + 1] - b[i - 1]) * 0.25;
+          const v = (a[i + w] - a[i - w] + b[i + w] - b[i - w]) * 0.25;
+          gx[i] = u;
+          gy[i] = v;
+          gxx += u * u;
+          gxy += u * v;
+          gyy += v * v;
+        }
+      }
+      const det = gxx * gyy - gxy * gxy;
+      const count = (w - 2 * m) * (h - 2 * m);
+      if (det <= 0 || gxx / count < 4 || gyy / count < 4 || det / (gxx * gyy) < 0.15) return null;
+      const mg = Math.ceil(Math.max(Math.abs(dx), Math.abs(dy))) + m + 1;
+      if (2 * mg >= w - 4 || 2 * mg >= h - 4) return null;
+      for (let it = 0; it < iters; it++) {
+        let bx = 0;
+        let by = 0;
+        for (let y = mg; y < h - mg; y++) {
+          const sy = y - dy;
+          const y0 = Math.floor(sy);
+          const fy = sy - y0;
+          for (let x = mg; x < w - mg; x++) {
+            const sx = x - dx;
+            const x0 = Math.floor(sx);
+            const fx = sx - x0;
+            const j = y0 * w + x0;
+            const s = (a[j] * (1 - fx) + a[j + 1] * fx) * (1 - fy) + (a[j + w] * (1 - fx) + a[j + w + 1] * fx) * fy;
+            const i = y * w + x;
+            const e = b[i] - s;
+            bx += gx[i] * e;
+            by += gy[i] * e;
+          }
+        }
+        const ddx = -(gyy * bx - gxy * by) / det;
+        const ddy = -(-gxy * bx + gxx * by) / det;
+        dx += ddx;
+        dy += ddy;
+        if (Math.abs(ddx) + Math.abs(ddy) < 0.01) break;
+      }
+      return { x: dx, y: dy };
+    }
+    return { DEFAULT_LAG_MS, Stabilizer, MotionCalibrator };
+  })();
+  __m["still"] = /* @__PURE__ */ (() => {
+    function alignStill(still, rot, front, cx) {
+      const T = grayOf(cx.canvas, cx.canvas.width, cx.canvas.height);
+      if (!T) return null;
+      const textured = std(T.g) > 6;
+      const pyramid = buildPyramid(still);
+      const cands = [];
+      for (const dr of [0, 180, 90, 270]) for (const flip of front ? [false, true] : [false]) cands.push({ rot: (rot + dr) % 360, flip, prior: dr === 0 && !flip });
+      let best = null;
+      let prior = null;
+      const T2 = halfGray(T);
+      for (const c of cands) {
+        const scales = c.prior ? [1, 0.95, 1.05, 0.9, 1.1] : [1];
+        for (const k of scales) {
+          const r = matchCandidate(pyramid, still, c, k, cx, T, T2);
+          if (!r) continue;
+          if (c.prior && k === 1) prior = r;
+          if (!best || r.score > best.score) best = r;
+        }
+      }
+      if (!best) return null;
+      if (prior && best !== prior && !best.c.prior && best.score < prior.score + 0.1) best = prior;
+      if (best.score < 0.5) {
+        if (!textured && prior) best = __spreadProps(__spreadValues({}, prior), { ctx: prior.expected });
+        else return null;
+      }
+      const { ctx } = best;
+      const cr = cx.crop;
+      const rect = {
+        x: ctx.x + (cr.x - cx.rect.x) / cx.rect.w * ctx.w,
+        y: ctx.y + (cr.y - cx.rect.y) / cx.rect.h * ctx.h,
+        w: cr.w / cx.rect.w * ctx.w,
+        h: cr.h / cx.rect.h * ctx.h
+      };
+      return { rot: best.c.rot, flip: best.c.flip, rect, score: best.score };
+    }
+    function cropRotated(still, rot, flip, rect, scale = 1) {
+      const c = document.createElement("canvas");
+      c.width = Math.max(2, Math.round(rect.w * scale));
+      c.height = Math.max(2, Math.round(rect.h * scale));
+      const ctx = c.getContext("2d");
+      ctx.imageSmoothingQuality = "high";
+      placeUpright(ctx, still, rot, flip, rect.x, rect.y, scale);
+      return c;
+    }
+    function placeUpright(ctx, img, rot, flip, x0, y0, scale, srcScale = 1) {
+      const bw = img.width * srcScale;
+      const bh = img.height * srcScale;
+      const swap = rot % 180 !== 0;
+      const W = swap ? bh : bw;
+      const H = swap ? bw : bh;
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+      ctx.scale(scale, scale);
+      ctx.translate(-x0 + W / 2, -y0 + H / 2);
+      if (flip) ctx.scale(-1, 1);
+      ctx.rotate(rot * Math.PI / 180);
+      ctx.drawImage(img, 0, 0, img.width, img.height, -bw / 2, -bh / 2, bw, bh);
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
+    }
+    function buildPyramid(img) {
+      const levels = [{ img, f: 1 }];
+      let cur = img;
+      let f = 1;
+      while (Math.max(cur.width, cur.height) > 400) {
+        const c = document.createElement("canvas");
+        c.width = Math.max(1, Math.round(cur.width / 2));
+        c.height = Math.max(1, Math.round(cur.height / 2));
+        const ctx = c.getContext("2d");
+        ctx.imageSmoothingQuality = "high";
+        ctx.drawImage(cur, 0, 0, c.width, c.height);
+        f *= 2;
+        levels.push({ img: c, f });
+        cur = c;
+      }
+      return levels;
+    }
+    function matchCandidate(pyramid, still, c, k, cx, T, T2) {
+      const swap = c.rot % 180 !== 0;
+      const SW = swap ? still.height : still.width;
+      const SH = swap ? still.width : still.height;
+      const ar = cx.vw / cx.vh;
+      let aw = SW;
+      let ah = SW / ar;
+      if (ah > SH) {
+        ah = SH;
+        aw = SH * ar;
+      }
+      aw /= cx.hw || 1;
+      ah /= cx.hw || 1;
+      const ax = (SW - aw) / 2;
+      const ay = (SH - ah) / 2;
+      const pr = { x: ax + cx.rect.x * aw, y: ay + cx.rect.y * ah, w: cx.rect.w * aw * k, h: cx.rect.h * ah * k };
+      pr.x -= (pr.w - cx.rect.w * aw) / 2;
+      pr.y -= (pr.h - cx.rect.h * ah) / 2;
+      const s = T.w / pr.w;
+      const mx = 0.4 * pr.w;
+      const my = 0.4 * pr.h;
+      const area = { x: pr.x - mx, y: pr.y - my, w: pr.w + 2 * mx, h: pr.h + 2 * my };
+      let lvl = pyramid[0];
+      for (const l of pyramid) if (s * l.f <= 1) lvl = l;
+      const ew = Math.max(T.w + 2, Math.round(area.w * s));
+      const eh = Math.max(T.h + 2, Math.round(area.h * s));
+      const e = document.createElement("canvas");
+      e.width = ew;
+      e.height = eh;
+      const ectx = e.getContext("2d", { willReadFrequently: true });
+      ectx.fillStyle = "#000";
+      ectx.fillRect(0, 0, ew, eh);
+      ectx.imageSmoothingQuality = "high";
+      placeUpright(ectx, lvl.img, c.rot, c.flip, area.x, area.y, s, lvl.f);
+      const I = grayOf(e, ew, eh);
+      if (!I) return null;
+      const I2 = halfGray(I);
+      const coarse = searchNcc(I2, T2, 0, 0, I2.w - T2.w, I2.h - T2.h, 1);
+      if (!coarse) return null;
+      const fine = searchNcc(
+        I,
+        T,
+        Math.max(0, coarse.x * 2 - 2),
+        Math.max(0, coarse.y * 2 - 2),
+        Math.min(I.w - T.w, coarse.x * 2 + 2),
+        Math.min(I.h - T.h, coarse.y * 2 + 2),
+        1
+      );
+      if (!fine) return null;
+      const ctx = { x: area.x + fine.x / s, y: area.y + fine.y / s, w: T.w / s, h: T.h / s };
+      const expected = { x: pr.x, y: pr.y, w: pr.w, h: pr.h };
+      return { c, k, score: fine.score, ctx, expected };
+    }
+    function grayOf(canvas, w, h) {
+      let d;
+      try {
+        d = canvas.getContext("2d").getImageData(0, 0, w, h).data;
+      } catch (e) {
+        return null;
+      }
+      const g = new Float32Array(w * h);
+      for (let i = 0, j = 0; i < g.length; i++, j += 4) g[i] = d[j] * 0.3 + d[j + 1] * 0.59 + d[j + 2] * 0.11;
+      return { g, w, h };
+    }
+    function halfGray(src) {
+      const w = src.w >> 1;
+      const h = src.h >> 1;
+      const g = new Float32Array(w * h);
+      for (let y = 0; y < h; y++) {
+        for (let x = 0; x < w; x++) {
+          const i = y * 2 * src.w + x * 2;
+          g[y * w + x] = (src.g[i] + src.g[i + 1] + src.g[i + src.w] + src.g[i + src.w + 1]) * 0.25;
+        }
+      }
+      return { g, w, h };
+    }
+    function std(g) {
+      let m = 0;
+      for (const v of g) m += v;
+      m /= g.length;
+      let v2 = 0;
+      for (const v of g) v2 += (v - m) * (v - m);
+      return Math.sqrt(v2 / g.length);
+    }
+    function searchNcc(I, T, x0, y0, x1, y1, step) {
+      if (x1 < x0 || y1 < y0) return null;
+      const n = T.w * T.h;
+      let tm = 0;
+      for (const v of T.g) tm += v;
+      tm /= n;
+      const tz = new Float32Array(n);
+      let tv = 0;
+      for (let i = 0; i < n; i++) {
+        tz[i] = T.g[i] - tm;
+        tv += tz[i] * tz[i];
+      }
+      if (tv <= 1e-6) return null;
+      let best = null;
+      for (let y = y0; y <= y1; y += step) {
+        for (let x = x0; x <= x1; x += step) {
+          let sum = 0;
+          let sum2 = 0;
+          let cross = 0;
+          for (let ty = 0; ty < T.h; ty++) {
+            const row = (y + ty) * I.w + x;
+            const trow = ty * T.w;
+            for (let tx = 0; tx < T.w; tx++) {
+              const v = I.g[row + tx];
+              sum += v;
+              sum2 += v * v;
+              cross += v * tz[trow + tx];
+            }
+          }
+          const iv = sum2 - sum * sum / n;
+          if (iv <= 1e-6) continue;
+          const score = cross / Math.sqrt(iv * tv);
+          if (!best || score > best.score) best = { x, y, score };
+        }
+      }
+      return best;
+    }
+    return { alignStill, cropRotated };
   })();
   __m["ai"] = /* @__PURE__ */ (() => {
     let loading = null;
@@ -4960,7 +5385,8 @@ void main() { gl_FragColor = vec4(texture2D(u_src, vec2(v_uv.x, 1.0 - v_uv.y) + 
     const { createMp4Writer, webCodecsSupported } = __m["encoder"];
     const { initEnhancer, loadFile: loadIntoEnhancer } = __m["enhancer"];
     const { FaceTracker, Segmenter, superResolve } = __m["ai"];
-    const { Stabilizer } = __m["stabilizer"];
+    const { Stabilizer, MotionCalibrator, DEFAULT_LAG_MS } = __m["stabilizer"];
+    const { alignStill, cropRotated } = __m["still"];
     const { $, toast, showBusy, hideBusy, fmtTime, fmtBytes, fileNameFor, downloadBlob, shareBlob, canvasToBlob, thumbFromSource, thumbFromVideoBlob, thumbFromImageBlob, clamp, faNum, ltr, inApp } = __m["ui"];
     const MAX_ZOOM = { environment: 15, user: 6 };
     const PRESETS = { environment: [1, 2, 5, 10, 15], user: [1, 2, 3, 6] };
@@ -5033,7 +5459,15 @@ void main() { gl_FragColor = vec4(texture2D(u_src, vec2(v_uv.x, 1.0 - v_uv.y) + 
       deviceId: null,
       // the camera opened explicitly (ultra-wide or a chosen lens)
       nativeUW: false,
-      // the native ultra-wide lens is streaming into the page
+      // a native lens (ultra-wide or macro) is streaming into the page
+      nativeKind: null,
+      // which one: 'ultra' | 'macro'
+      macro: false,
+      // macro on: the real macro lens, or the camera's closest focus where there is none
+      frameLag: DEFAULT_LAG_MS,
+      // how long ago the frame being drawn was captured (ms)
+      lagSource: "default",
+      // where that comes from: 'sensor' | 'capture' | 'default'
       stillSource: null,
       // full-resolution ultra-wide still for the next photo
       trackFps: 30,
@@ -5206,6 +5640,7 @@ void main() { gl_FragColor = vec4(texture2D(u_src, vec2(v_uv.x, 1.0 - v_uv.y) + 
         await maximizeResolution(profile, long, short);
         readCapabilities();
         if (profile === "night") await brightenExposure();
+        if (state.macro && !macroNative()) await applyMacroFocus(true);
         countCameras();
         updateMirror();
         updateTopbar();
@@ -5321,31 +5756,33 @@ void main() { gl_FragColor = vec4(texture2D(u_src, vec2(v_uv.x, 1.0 - v_uv.y) + 
       }
       toast(`لنز ${faNum(next + 1)} از ${faNum(state.backIds.length)} (اگر تصویر بازتر شد، این لنز اولترا واید است)`, 3500);
     }
-    const lensFactor = () => state.lens === "ultra" ? 0.5 : state.lens === "native" ? Math.max(0.3, (getNativeUltra() || { min: 0.55 }).min) : 1;
+    const lensFactor = () => state.lens === "ultra" ? 0.5 : state.lens === "native" && state.nativeKind === "ultra" ? Math.max(0.3, (getNativeUltra() || { min: 0.55 }).min) : 1;
     const hasSeparateUltra = () => state.facing === "environment" && !!state.ultraId && !(state.hw.supported && state.hw.min < 1);
     let lensTimer = 0;
     function syncLens() {
       if (state.rec) return;
-      if (useNativeUltra()) {
+      const want = wantedNativeLens();
+      const have = state.nativeUW ? state.nativeKind : null;
+      if (want || have) {
         clearTimeout(lensTimer);
-        if (state.zoom < 0.999) {
-          if (!state.nativeUW) lensTimer = setTimeout(() => {
-            if (!state.rec && state.zoom < 0.999) enterNativeUltra();
-          }, 200);
-        } else if (state.nativeUW) {
+        if (want !== have) {
           lensTimer = setTimeout(() => {
-            if (!state.rec && state.zoom >= 0.999) leaveNativeUltra(true);
+            if (state.rec) return;
+            const w = wantedNativeLens();
+            if (w === (state.nativeUW ? state.nativeKind : null)) return;
+            if (w) enterNativeLens(w);
+            else leaveNativeUltra(true);
           }, 200);
         }
         return;
       }
       if (!hasSeparateUltra()) return;
-      const want = state.zoom < 0.999 ? "ultra" : "main";
-      if (want === state.lens) return;
+      const lens = state.zoom < 0.999 && !state.macro ? "ultra" : "main";
+      if (lens === state.lens) return;
       clearTimeout(lensTimer);
       lensTimer = setTimeout(async () => {
         if (state.rec || state.busy) return;
-        const now = state.zoom < 0.999 ? "ultra" : "main";
+        const now = state.zoom < 0.999 && !state.macro ? "ultra" : "main";
         if (now === state.lens) return;
         state.lens = now;
         state.deviceId = now === "ultra" ? state.ultraId : null;
@@ -5374,22 +5811,34 @@ void main() { gl_FragColor = vec4(texture2D(u_src, vec2(v_uv.x, 1.0 - v_uv.y) + 
         return false;
       }
     }
-    let nativeUltra;
-    function getNativeUltra() {
-      if (nativeUltra === void 0) {
-        nativeUltra = null;
+    let lensInfo;
+    function getLensInfo() {
+      if (lensInfo === void 0) {
+        lensInfo = {};
         try {
-          const raw = window.CameraBridge && window.CameraBridge.ultraWide && window.CameraBridge.ultraWide();
-          if (raw) nativeUltra = JSON.parse(raw);
+          const b = window.CameraBridge;
+          if (b && b.lenses) lensInfo = JSON.parse(b.lenses() || "{}") || {};
+          else if (b && b.ultraWide) {
+            const raw = b.ultraWide();
+            if (raw) lensInfo.ultra = JSON.parse(raw);
+          }
         } catch (e) {
-          nativeUltra = null;
+          lensInfo = {};
         }
       }
-      return nativeUltra;
+      return lensInfo;
     }
+    const getNativeUltra = () => getLensInfo().ultra || null;
+    const getNativeMacro = () => getLensInfo().macro || null;
     const useNativeUltra = () => state.facing === "environment" && !(state.hw.supported && state.hw.min < 1) && !state.ultraId && !!getNativeUltra();
+    const macroNative = () => state.macro && state.facing === "environment" && !!getNativeMacro();
+    function wantedNativeLens() {
+      if (macroNative()) return "macro";
+      if (!state.macro && useNativeUltra() && state.zoom < 0.999) return "ultra";
+      return null;
+    }
     function zoomMin() {
-      if (state.facing !== "environment") return 1;
+      if (state.macro || state.facing !== "environment") return 1;
       if (state.hw.supported && state.hw.min < 1) return state.hw.min;
       if (state.ultraId) return 0.5;
       return useNativeUltra() ? Math.max(0.3, getNativeUltra().min) : 1;
@@ -5439,6 +5888,7 @@ void main() { gl_FragColor = vec4(texture2D(u_src, vec2(v_uv.x, 1.0 - v_uv.y) + 
     const uwCtx = uwCanvas.getContext("2d");
     let uwGen = 0;
     let uwHasFrame = false;
+    let uwFrameTs = "";
     function frameSource() {
       if (state.nativeUW) return uwHasFrame ? { el: uwCanvas, w: uwCanvas.width, h: uwCanvas.height } : null;
       if (!video.videoWidth || video.readyState < 2) return null;
@@ -5478,6 +5928,7 @@ void main() { gl_FragColor = vec4(texture2D(u_src, vec2(v_uv.x, 1.0 - v_uv.y) + 
         if (res.status !== 200) continue;
         seq = Number(res.headers.get("X-Seq")) || seq + 1;
         state.uwSensor = Number(res.headers.get("X-Orientation")) || 90;
+        const ts = res.headers.get("X-Timestamp");
         let bmp;
         try {
           bmp = await createImageBitmap(await res.blob());
@@ -5491,6 +5942,7 @@ void main() { gl_FragColor = vec4(texture2D(u_src, vec2(v_uv.x, 1.0 - v_uv.y) + 
         drawRotated(uwCanvas, bmp, uwRotation(state.uwSensor));
         bmp.close();
         uwHasFrame = true;
+        uwFrameTs = ts || "";
         if (state.screen === "camScreen" && !document.hidden) tick(performance.now(), null);
       }
     }
@@ -5507,21 +5959,29 @@ void main() { gl_FragColor = vec4(texture2D(u_src, vec2(v_uv.x, 1.0 - v_uv.y) + 
         return null;
       }
     }
-    function enterNativeUltra() {
-      if (state.nativeUW) return;
-      stopLoop();
-      stopVideoStream();
+    function enterNativeLens(kind) {
+      if (state.nativeUW && state.nativeKind === kind) return;
+      const switching = state.nativeUW;
+      if (!switching) {
+        stopLoop();
+        stopVideoStream();
+      }
       state.nativeUW = true;
+      state.nativeKind = kind;
       state.lens = "native";
       uwHasFrame = false;
-      window.CameraBridge.ultraStart(state.mode === "night");
-      uwPump(++uwGen);
+      const b = window.CameraBridge;
+      if (b.lensStart) b.lensStart(kind, state.mode === "night");
+      else b.ultraStart(state.mode === "night");
+      if (!switching) uwPump(++uwGen);
       buildZoomPresets();
       updateZoomUI();
+      syncCalibration();
     }
     function leaveNativeUltra(reopen = true) {
       if (!state.nativeUW) return;
       state.nativeUW = false;
+      state.nativeKind = null;
       state.lens = "main";
       uwGen++;
       uwHasFrame = false;
@@ -5534,18 +5994,24 @@ void main() { gl_FragColor = vec4(texture2D(u_src, vec2(v_uv.x, 1.0 - v_uv.y) + 
     window.__ultraEvent = (type, message) => {
       if (type === "error") {
         if (state.rec) stopRecording("error");
-        state.zoom = 1;
+        const wasMacro = state.nativeKind === "macro";
+        if (wasMacro) delete getLensInfo().macro;
+        state.zoom = wasMacro ? 2 : 1;
         leaveNativeUltra(true);
+        buildZoomPresets();
         updateZoomUI();
-        toast(message, 5e3);
+        toast(wasMacro ? `${message}؛ ماکرو با نزدیک‌ترین فوکوس دوربین اصلی ادامه دارد.` : message, 5e3);
       } else if (type === "stopped") {
         state.nativeUW = false;
+        state.nativeKind = null;
         state.lens = "main";
         uwGen++;
         uwHasFrame = false;
       }
     };
+    const MACRO_STEPS = [1, 2, 3, 4];
     function zoomMax() {
+      if (state.macro) return MACRO_STEPS[MACRO_STEPS.length - 1];
       const steps = MODE_ZOOM[state.mode];
       return steps ? steps[state.facing][steps[state.facing].length - 1] : MAX_ZOOM[state.facing] || 15;
     }
@@ -5613,7 +6079,7 @@ void main() { gl_FragColor = vec4(texture2D(u_src, vec2(v_uv.x, 1.0 - v_uv.y) + 
     function buildZoomPresets() {
       const box = $("zoomPresets");
       box.textContent = "";
-      const steps = MODE_ZOOM[state.mode] ? MODE_ZOOM[state.mode][state.facing] : PRESETS[state.facing];
+      const steps = state.macro ? MACRO_STEPS : MODE_ZOOM[state.mode] ? MODE_ZOOM[state.mode][state.facing] : PRESETS[state.facing];
       const list = steps.filter((p) => p <= zoomMax());
       const min = zoomMin();
       if (min < 1) {
@@ -5816,7 +6282,8 @@ void main() { gl_FragColor = vec4(texture2D(u_src, vec2(v_uv.x, 1.0 - v_uv.y) + 
       const hwApplied = state.hw.supported && state.lens === "main" ? state.hw.applied : 1;
       state.digital = Math.max(1, state.zoom / (hwApplied * lensFactor()));
       const st = stabOffset(vw, vh, hwApplied);
-      const crop = computeCrop(vw, vh, canvas.width, canvas.height, state.digital * (st ? stabMargin() : 1), st ? st.x : 0, st ? st.y : 0);
+      const scale = st ? Math.max(state.digital, stabMargin()) : state.digital;
+      const crop = computeCrop(vw, vh, canvas.width, canvas.height, scale, st ? st.x : 0, st ? st.y : 0);
       renderer.roll = st ? st.roll : 0;
       state.crop = crop;
       let sharp = sharpFor(canvas.width / (crop.w * vw));
@@ -5852,6 +6319,8 @@ void main() { gl_FragColor = vec4(texture2D(u_src, vec2(v_uv.x, 1.0 - v_uv.y) + 
         }
       }
       if (!renderer.upload(el, vw, vh)) return;
+      measureFrameLag(meta);
+      if (calib.active && stabilizer.on && !state.photoRequest && !night.cap) calibrateFrame(el, vw, vh);
       if (night.cap && !state.photoRequest) nightFrame(vw, vh);
       renderer.nightGain = state.mode === "night" ? night.gain : 0;
       const { crop, sharp } = drawCurrent();
@@ -5877,7 +6346,19 @@ void main() { gl_FragColor = vec4(texture2D(u_src, vec2(v_uv.x, 1.0 - v_uv.y) + 
             raw.getContext("2d").drawImage(el, sx, sy, sw, sh, 0, 0, raw.width, raw.height);
           }
         }
-        req.resolve({ W, H, raw, blob: canvasToBlob(canvas, "image/jpeg", 0.95), thumb: thumbFromSource(canvas, W, H).catch(() => null) });
+        let context = null;
+        if (req.context) {
+          const cw = Math.min(1, crop.w * 2);
+          const ch = Math.min(1, crop.h * 2);
+          const rect = { x: clamp(crop.x + crop.w / 2 - cw / 2, 0, 1 - cw), y: clamp(crop.y + crop.h / 2 - ch / 2, 0, 1 - ch), w: cw, h: ch };
+          const k = Math.min(1, 128 / Math.max(cw * vw, ch * vh));
+          const c = document.createElement("canvas");
+          c.width = Math.max(16, Math.round(cw * vw * k));
+          c.height = Math.max(16, Math.round(ch * vh * k));
+          c.getContext("2d").drawImage(el, rect.x * vw, rect.y * vh, cw * vw, ch * vh, 0, 0, c.width, c.height);
+          context = { canvas: c, rect, crop: __spreadValues({}, crop), vw, vh, hw: state.hw.supported && state.lens === "main" ? state.hw.applied : 1, roll: renderer.roll || 0 };
+        }
+        req.resolve({ W, H, raw, context, blob: canvasToBlob(canvas, "image/jpeg", 0.95), thumb: thumbFromSource(canvas, W, H).catch(() => null) });
         renderer.useAccum = false;
         state.stillSource = null;
       }
@@ -5930,13 +6411,14 @@ void main() { gl_FragColor = vec4(texture2D(u_src, vec2(v_uv.x, 1.0 - v_uv.y) + 
     }
     function resumeCamera() {
       acquireWakeLock();
-      if (useNativeUltra() && state.zoom < 0.999) {
-        if (!state.nativeUW) enterNativeUltra();
-        return;
-      }
       if (state.beauty.on) startTracker();
       syncSegmenter();
       syncStabilizer();
+      const lens = wantedNativeLens();
+      if (lens) {
+        if (!state.nativeUW || state.nativeKind !== lens) enterNativeLens(lens);
+        return;
+      }
       if (state.track && state.track.readyState === "live") {
         if (!loop.running) startLoop();
       } else if (state.stream || state.screen === "camScreen") {
@@ -6131,6 +6613,9 @@ void main() { gl_FragColor = vec4(texture2D(u_src, vec2(v_uv.x, 1.0 - v_uv.y) + 
       } else if (state.mode === "video" && !state.micOn) {
         add("🎤 صدا خاموش است؛ برای ضبط صدا دکمه میکروفون بالا را بزن");
       }
+      if (state.mode !== "slow") {
+        btn(state.macro ? "🌸 ماکرو: روشن" : "🌸 ماکرو", state.macro, () => setMacro(!state.macro));
+      }
     }
     function updateModeUI() {
       for (const b of $("modes").children) b.classList.toggle("active", b.dataset.mode === state.mode);
@@ -6147,6 +6632,7 @@ void main() { gl_FragColor = vec4(texture2D(u_src, vec2(v_uv.x, 1.0 - v_uv.y) + 
         return;
       }
       const before = profileFor(state.mode);
+      if (mode === "slow" && state.macro) setMacro(false, true);
       state.mode = mode;
       saveSettings();
       updateModeUI();
@@ -6234,10 +6720,72 @@ void main() { gl_FragColor = vec4(texture2D(u_src, vec2(v_uv.x, 1.0 - v_uv.y) + 
           state.facing = old;
           await reopenCamera();
         }
+        if (state.macro) {
+          buildZoomPresets();
+          if (macroNative()) syncLens();
+          else setZoom(2);
+        }
       } finally {
         state.busy = false;
         saveSettings();
       }
+    }
+    async function applyMacroFocus(on) {
+      const t = state.track;
+      if (!t || !t.applyConstraints) return null;
+      let caps = {};
+      try {
+        caps = t.getCapabilities && t.getCapabilities() || {};
+      } catch (e) {
+        caps = {};
+      }
+      const modes = Array.isArray(caps.focusMode) ? caps.focusMode : [];
+      const fd = caps.focusDistance;
+      try {
+        if (on && fd && typeof fd.min === "number" && fd.min > 0 && modes.includes("manual")) {
+          await t.applyConstraints({ advanced: [{ focusMode: "manual", focusDistance: fd.min }] });
+          return fd.min;
+        }
+        if (!on && modes.includes("continuous")) await t.applyConstraints({ advanced: [{ focusMode: "continuous" }] });
+      } catch (e) {
+      }
+      return null;
+    }
+    async function setMacro(on, quiet = false) {
+      if (state.rec || on === state.macro) return;
+      state.macro = on;
+      state.panX = 0.5;
+      state.panY = 0.5;
+      renderModeOptions();
+      if (on && macroNative()) {
+        state.zoom = 1;
+        buildZoomPresets();
+        enterNativeLens("macro");
+        updateZoomUI();
+        const m = getNativeMacro();
+        if (!quiet) toast(`🌸 ماکرو با لنز ماکروی واقعی این گوشی${m && m.cm ? ` · گوشی را حدود ${faNum(Math.round(m.cm))} سانتی‌متر از سوژه نگه دار` : ""}`, 4e3);
+        return;
+      }
+      if (on) {
+        if (state.nativeUW) leaveNativeUltra(true);
+        if (state.opening) {
+          try {
+            await state.opening;
+          } catch (e) {
+          }
+        }
+        buildZoomPresets();
+        setZoom(2);
+        const dist = await applyMacroFocus(true);
+        if (!quiet) {
+          toast(`🌸 این دوربین لنز ماکرو ندارد؛ ماکرو با نزدیک‌ترین فوکوس خودِ دوربین${dist ? ` (حدود ${faNum(Math.round(dist * 100))} سانتی‌متر)` : ""} و نمای نزدیک ۲× انجام می‌شود.`, 5e3);
+        }
+        return;
+      }
+      if (state.nativeUW && state.nativeKind === "macro") leaveNativeUltra(true);
+      else applyMacroFocus(false);
+      buildZoomPresets();
+      setZoom(1);
     }
     function showQualityInfo() {
       const back = "دوربین عقب: تا ۵× عکس 8K، تا ۱۵× عکس 4K";
@@ -6272,7 +6820,7 @@ void main() { gl_FragColor = vec4(texture2D(u_src, vec2(v_uv.x, 1.0 - v_uv.y) + 
     }
     let photoRenderer = null;
     let aiQueue = Promise.resolve();
-    function fitCanvas(src, W, H) {
+    function fitCanvas(src, W, H, sharp = 0.35) {
       if (src.width >= W) {
         const c2 = document.createElement("canvas");
         c2.width = W;
@@ -6286,8 +6834,12 @@ void main() { gl_FragColor = vec4(texture2D(u_src, vec2(v_uv.x, 1.0 - v_uv.y) + 
       if (photoRenderer.kind === "webgl") {
         photoRenderer.setSize(W, H);
         if (photoRenderer.upload(src, src.width, src.height)) {
-          photoRenderer.draw({ crop: { x: 0, y: 0, w: 1, h: 1 }, sharp: 0.35 });
-          return photoRenderer.canvas;
+          photoRenderer.draw({ crop: { x: 0, y: 0, w: 1, h: 1 }, sharp });
+          const c2 = document.createElement("canvas");
+          c2.width = W;
+          c2.height = H;
+          c2.getContext("2d").drawImage(photoRenderer.canvas, 0, 0);
+          return c2;
         }
       }
       const c = document.createElement("canvas");
@@ -6298,10 +6850,18 @@ void main() { gl_FragColor = vec4(texture2D(u_src, vec2(v_uv.x, 1.0 - v_uv.y) + 
       ctx.drawImage(src, 0, 0, W, H);
       return c;
     }
+    function aiPlan(rw, rh, W, H) {
+      const need = Math.max(W / rw, H / rh);
+      if (need < 1.6) return null;
+      const px = rw * rh;
+      const plans = need >= 3 ? [{ scale: 4, size: "medium", cap: 12e4 }, { scale: 4, size: "slim", cap: 3e5 }, { scale: 2, size: "slim", cap: 1e6 }] : [{ scale: 2, size: "medium", cap: 3e5 }, { scale: 2, size: "slim", cap: 1e6 }];
+      return plans.find((p) => px <= p.cap) || plans.find((p) => Math.sqrt(p.cap / px) * p.scale >= 1.3) || null;
+    }
     async function aiUpgradePhoto(item, raw, W, H) {
       try {
-        const scale = raw.width * 2 >= W * 0.9 ? 2 : 4;
-        const cap = scale === 4 ? 3e5 : 6e5;
+        const plan = aiPlan(raw.width, raw.height, W, H);
+        if (!plan) return;
+        const { scale, cap } = plan;
         let src = raw;
         if (raw.width * raw.height > cap) {
           const k = Math.sqrt(cap / (raw.width * raw.height));
@@ -6313,8 +6873,8 @@ void main() { gl_FragColor = vec4(texture2D(u_src, vec2(v_uv.x, 1.0 - v_uv.y) + 
           ctx.drawImage(raw, 0, 0, src.width, src.height);
         }
         while (state.rec) await new Promise((r) => setTimeout(r, 500));
-        const up = await superResolve(src, src.width, src.height, { scale, size: "slim", pace: perf.level ? 80 : 40 });
-        const final = fitCanvas(up, W, H);
+        const up = await superResolve(src, src.width, src.height, { scale, size: plan.size, pace: perf.level ? 80 : 40 });
+        const final = fitCanvas(up, W, H, 0.25);
         const thumb = await thumbFromSource(final, W, H).catch(() => item.thumb);
         const blob = await canvasToBlob(final, "image/jpeg", 0.95);
         Object.assign(item, { blob, thumb, size: blob.size, ai: true });
@@ -6326,15 +6886,18 @@ void main() { gl_FragColor = vec4(texture2D(u_src, vec2(v_uv.x, 1.0 - v_uv.y) + 
         toast("هوش مصنوعی آماده نبود؛ همان عکس معمولی ذخیره ماند.", 3e3);
       }
     }
+    const canTakeStill = () => !!(window.CameraBridge && window.CameraBridge.lenses) && !!(state.facing === "user" ? getLensInfo().front : getLensInfo().main);
+    const screenAngle = () => screen.orientation && screen.orientation.angle || window.orientation || 0;
     async function takePhoto() {
       if (!frameSource() || !(loop.running || state.nativeUW)) return;
       flash();
       try {
         const wantAI = state.aiZoom && state.mode === "photo" && state.digital > 1.3 && !beautyActive();
+        const still = state.mode === "photo" && !state.nativeUW && !state.macro && state.zoom >= 1.5 && !beautyActive() && canTakeStill() && Math.abs(renderer.roll || 0) < 0.03;
         if (state.nativeUW && (state.mode === "photo" || state.mode === "portrait")) state.stillSource = await fetchUltraStill();
-        const fusion = state.mode === "photo" && !state.stillSource && state.digital >= 1.8 && renderer.kind === "webgl";
+        const fusion = state.mode === "photo" && !still && !state.stillSource && state.digital >= 1.8 && renderer.kind === "webgl";
         const shot = state.mode === "night" && renderer.kind === "webgl" ? await takeStackedPhoto(NIGHT_FRAMES, "night") : fusion ? await takeStackedPhoto(ZOOM_FUSION_FRAMES, "zoom") : await new Promise((resolve, reject) => {
-          state.photoRequest = { resolve, raw: wantAI };
+          state.photoRequest = { resolve, raw: wantAI, context: still };
           setTimeout(() => {
             if (state.photoRequest) {
               state.photoRequest = null;
@@ -6345,11 +6908,26 @@ void main() { gl_FragColor = vec4(texture2D(u_src, vec2(v_uv.x, 1.0 - v_uv.y) + 
         const { W, H } = shot;
         const [blob, thumb] = await Promise.all([shot.blob, shot.thumb]);
         const item = await saveMedia({ kind: "photo", mode: state.mode, mime: "image/jpeg", blob, thumb, width: W, height: H });
+        if (shot.context) {
+          const hi = await captureZoomStill(shot.context);
+          if (hi) {
+            const final = fitCanvas(hi, W, H, sharpFor(Math.max(W / hi.width, H / hi.height)));
+            const [b2, t2] = await Promise.all([canvasToBlob(final, "image/jpeg", 0.95), thumbFromSource(final, W, H).catch(() => item.thumb)]);
+            Object.assign(item, { blob: b2, thumb: t2, size: b2.size, full: true });
+            await store.addMedia(item);
+            setGalleryThumb(t2);
+            const ai = state.aiZoom && aiPlan(hi.width, hi.height, W, H);
+            toast(`عکس با پیکسل‌های واقعی حسگر ذخیره شد (${ltr(`${hi.width}×${hi.height}`)} پیکسل واقعی ← ${ltr(`${W}×${H}`)})${ai ? " · هوش مصنوعی در حال واضح‌کردن…" : ""}`, 3e3);
+            if (ai) aiQueue = aiQueue.then(() => aiUpgradePhoto(item, hi, W, H));
+            return;
+          }
+          toast("عکس ذخیره شد (عکس کامل حسگر این بار ممکن نشد).", 2e3);
+        }
         if (shot.raw) {
           toast("عکس ذخیره شد · هوش مصنوعی در حال واضح‌کردن آن…", 2e3);
           const raw = shot.raw;
           aiQueue = aiQueue.then(() => aiUpgradePhoto(item, raw, W, H));
-        } else {
+        } else if (!shot.context) {
           const long = Math.max(W, H);
           const tier = long >= 5700 ? "8K" : long >= 5e3 ? "5K" : qualityLabel(W, H);
           toast(`عکس ذخیره شد (${ltr(`${tier} · ${W}×${H}`)})`, 1500);
@@ -6357,6 +6935,53 @@ void main() { gl_FragColor = vec4(texture2D(u_src, vec2(v_uv.x, 1.0 - v_uv.y) + 
       } catch (err) {
         console.error(err);
         toast("گرفتن عکس ناموفق بود.");
+      }
+    }
+    async function captureZoomStill(cx) {
+      const facing = state.facing;
+      toast("📷 عکس با وضوح کامل حسگر دوربین… گوشی را ثابت نگه دار", 2500);
+      state.busy = true;
+      stopLoop();
+      stopVideoStream();
+      let got = null;
+      try {
+        await new Promise((r) => setTimeout(r, 150));
+        const res = await fetch(`shot?facing=${facing === "user" ? "front" : "back"}`, { cache: "no-store" });
+        if (res.status === 200) got = { blob: await res.blob(), so: Number(res.headers.get("X-Orientation")) || (facing === "user" ? 270 : 90) };
+      } catch (err) {
+        console.warn("still", err);
+      } finally {
+        state.busy = false;
+        if (state.screen === "camScreen" && !document.hidden && facing === state.facing) {
+          setTimeout(async () => {
+            if (!await reopenCamera()) setTimeout(reopenCamera, 800);
+          }, 120);
+        }
+      }
+      if (!got) return null;
+      let bmp;
+      try {
+        bmp = await createImageBitmap(got.blob, { imageOrientation: "none" });
+      } catch (e) {
+        try {
+          bmp = await createImageBitmap(got.blob);
+        } catch (e2) {
+          return null;
+        }
+      }
+      try {
+        const a = screenAngle();
+        const rot = facing === "user" ? (got.so + a) % 360 : ((got.so - a) % 360 + 360) % 360;
+        const hit = alignStill(bmp, rot, facing === "user", cx);
+        if (!hit) return null;
+        const swap = hit.rot % 180 !== 0;
+        const SW = swap ? bmp.height : bmp.width;
+        const SH = swap ? bmp.width : bmp.height;
+        const r = hit.rect;
+        if (r.w < 16 || r.h < 16 || r.x < -r.w * 0.05 || r.y < -r.h * 0.05 || r.x + r.w > SW * 1.05 || r.y + r.h > SH * 1.05) return null;
+        return cropRotated(bmp, hit.rot, hit.flip, r);
+      } finally {
+        bmp.close();
       }
     }
     async function startRecording() {
@@ -6795,9 +7420,117 @@ void main() { gl_FragColor = vec4(texture2D(u_src, vec2(v_uv.x, 1.0 - v_uv.y) + 
     }
     const STAB_MAX_ROLL = 8 * Math.PI / 180;
     const stabilizer = new Stabilizer();
-    const BACK_HFOV = 66 * Math.PI / 180;
-    const FRONT_HFOV = 78 * Math.PI / 180;
+    const calibrator = new MotionCalibrator();
+    const CALIB_KEY = "camera.stabcal";
+    const calib = { active: false, key: "", A: null, result: null };
     let lockRoll = 0;
+    function baseHfov() {
+      const info = getLensInfo();
+      const deg = state.facing === "user" ? info.front && info.front.fov : info.main && info.main.fov;
+      return (deg > 20 && deg < 150 ? deg : state.facing === "user" ? 78 : 66) * Math.PI / 180;
+    }
+    function sourceHfov() {
+      const base = baseHfov();
+      if (state.nativeUW && state.nativeKind === "macro") {
+        const m = getNativeMacro();
+        return 2 * Math.atan(Math.tan(base / 2) / (m && m.zoom > 0.2 ? m.zoom : 1));
+      }
+      const lf = lensFactor();
+      return lf < 1 ? 2 * Math.atan(Math.tan(base / 2) / lf) : base;
+    }
+    const lagTrack = [];
+    function measureFrameLag(meta) {
+      let lag = DEFAULT_LAG_MS;
+      let src = "default";
+      if (stabilizer.on) {
+        if (state.nativeUW) {
+          const b = window.CameraBridge;
+          if (uwFrameTs && b && b.nowNs) {
+            const l = (Number(b.nowNs()) - Number(uwFrameTs)) / 1e6;
+            if (l >= 0 && l < 600) {
+              lag = l;
+              src = "sensor";
+            }
+          }
+        } else if (meta && typeof meta.captureTime === "number" && meta.captureTime > 0) {
+          const l = performance.now() - meta.captureTime;
+          if (l >= 0 && l < 600) {
+            lag = l;
+            src = "capture";
+          }
+        } else if (meta && typeof meta.mediaTime === "number" && meta.mediaTime > 0) {
+          const now = performance.now();
+          const off = now - meta.mediaTime * 1e3;
+          const h = lagTrack;
+          h.push({ t: now, off });
+          while (h.length > 1 && now - h[0].t > 2e3) h.shift();
+          let min = off;
+          for (const e of h) if (e.off < min) min = e.off;
+          const l = off - min;
+          if (h.length >= 8 && l >= 0 && l < 300) {
+            lag = DEFAULT_LAG_MS + l;
+            src = "media";
+          }
+        }
+      }
+      state.frameLag = lag;
+      state.lagSource = src;
+      if (stabilizer.on && calibKey() !== calib.key) syncCalibration();
+    }
+    function loadCalibs() {
+      try {
+        return JSON.parse(localStorage.getItem(CALIB_KEY) || "{}") || {};
+      } catch (e) {
+        return {};
+      }
+    }
+    const calibKey = () => `${state.facing}:${state.nativeUW ? state.nativeKind : state.lens}:${screenAngle()}:${state.lagSource}:${stabilizer.source}`;
+    function syncCalibration() {
+      if (!stabilizer.on) {
+        calib.active = false;
+        calib.key = "";
+        return;
+      }
+      const key = calibKey();
+      if (key === calib.key) return;
+      calib.key = key;
+      calibrator.reset();
+      const all = loadCalibs();
+      const c = all[key];
+      calib.result = c || null;
+      if (c && c.ok && Date.now() - c.at < 60 * 864e5) {
+        stabilizer.offsetMs = c.offset;
+        calib.A = c.A;
+        calib.active = false;
+        return;
+      }
+      const prefix = `${state.facing}:${state.nativeUW ? state.nativeKind : state.lens}:`;
+      const other = Object.keys(all).find((k) => k.startsWith(prefix) && k.endsWith(`:${state.lagSource}:${stabilizer.source}`) && all[k].ok);
+      stabilizer.offsetMs = other ? all[other].offset : 0;
+      calib.A = null;
+      calib.active = true;
+    }
+    function calibrateFrame(el, vw, vh) {
+      const lags = calibrator.offsets.map((o) => state.frameLag + o);
+      const angles = stabilizer.anglesAt(lags);
+      if (!angles) return;
+      const hw = state.hw.supported && state.lens === "main" ? state.hw.applied : 1;
+      const r = calibrator.add(el, vw, vh, angles, (ax, ay) => gyroToImageRaw(ax, ay, vw, vh, hw));
+      if (!r || !(r.ok || r.final)) return;
+      calib.active = false;
+      const all = loadCalibs();
+      all[calib.key] = { ok: r.ok, offset: Math.round(r.offset * 10) / 10, A: r.A.map((v) => Math.round(v * 1e3) / 1e3), r2: Math.round(r.r2 * 100) / 100, at: Date.now() };
+      try {
+        localStorage.setItem(CALIB_KEY, JSON.stringify(all));
+      } catch (e) {
+      }
+      calib.result = all[calib.key];
+      if (r.ok) {
+        stabilizer.offsetMs = all[calib.key].offset;
+        calib.A = all[calib.key].A;
+        if (state.stabMode !== "off") toast(`✓ لرزشگیر با حرکت واقعی همین گوشی تنظیم شد (تأخیر دوربین ${faNum(Math.round(state.frameLag + stabilizer.offsetMs))} میلی‌ثانیه)`, 3e3);
+      }
+    }
     function stabMargin() {
       if (state.stabMode === "lock") {
         const r = Math.max(canvas.width / canvas.height, canvas.height / canvas.width) || 16 / 9;
@@ -6807,15 +7540,17 @@ void main() { gl_FragColor = vec4(texture2D(u_src, vec2(v_uv.x, 1.0 - v_uv.y) + 
     }
     function stabOffset(vw, vh, hwZoom) {
       if (state.stabMode === "off" || !stabilizer.on || state.screen !== "camScreen" || renderer.useAccum) return null;
-      const d = stabilizer.shake();
+      const d = stabilizer.shake(state.frameLag);
       if (!d) return null;
       const m = gyroToImage(d.x, d.y, vw, vh, hwZoom);
       const front = state.facing === "user";
-      let roll = clamp((front ? 1 : -1) * d.z, -STAB_MAX_ROLL, STAB_MAX_ROLL);
+      const A = calib.A;
+      const mirrored = A && A[0] * A[3] - A[1] * A[2] < 0;
+      let roll = clamp((front ? 1 : -1) * (mirrored ? -1 : 1) * d.z, -STAB_MAX_ROLL, STAB_MAX_ROLL);
       if (state.stabMode === "lock") {
         const g = stabilizer.gravity;
         if (g && Math.hypot(g[0], g[1]) > 2.5) {
-          const a = (screen.orientation && screen.orientation.angle || window.orientation || 0) * Math.PI / 180;
+          const a = screenAngle() * Math.PI / 180;
           const ux = g[0] * Math.cos(a) - g[1] * Math.sin(a);
           const uy = g[0] * Math.sin(a) + g[1] * Math.cos(a);
           const rho = Math.atan2(ux, uy);
@@ -6828,18 +7563,27 @@ void main() { gl_FragColor = vec4(texture2D(u_src, vec2(v_uv.x, 1.0 - v_uv.y) + 
       return { x: m.x, y: m.y, roll };
     }
     function gyroToImage(ax, ay, vw, vh, hwZoom) {
-      const d = { x: ax, y: ay };
+      const m = gyroToImageRaw(ax, ay, vw, vh, hwZoom);
+      const A = calib.A;
+      return A ? { x: A[0] * m.x + A[1] * m.y, y: A[2] * m.x + A[3] * m.y } : m;
+    }
+    function gyroToImageRaw(ax, ay, vw, vh, hwZoom) {
       const front = state.facing === "user";
-      const base = front ? FRONT_HFOV : BACK_HFOV;
-      const fov = lensFactor() < 1 ? 2 * Math.atan(Math.tan(base / 2) / lensFactor()) : base;
-      const f = Math.max(vw, vh) / 2 / Math.tan(fov / 2) * hwZoom;
-      let dx = (front ? -1 : 1) * f * Math.tan(d.y);
-      let dy = (front ? 1 : -1) * f * Math.tan(d.x);
-      const a = (screen.orientation && screen.orientation.angle || window.orientation || 0) * Math.PI / 180;
+      const f = Math.max(vw, vh) / 2 / Math.tan(sourceHfov() / 2) * hwZoom;
+      const dx = (front ? -1 : 1) * f * Math.tan(ay);
+      const dy = (front ? 1 : -1) * f * Math.tan(ax);
+      const a = screenAngle() * Math.PI / 180;
       let sx = dx * Math.cos(a) - dy * Math.sin(a);
       const sy = dx * Math.sin(a) + dy * Math.cos(a);
       if (front) sx = -sx;
       return { x: sx / vw, y: -sy / vh };
+    }
+    function stabDiagnostics() {
+      const src = !stabilizer.on ? "خاموش" : { native: "ژیروسکوپ گوشی (مستقیم)", web: "ژیروسکوپ مرورگر", none: "ژیروسکوپ پیدا نشد ✗" }[stabilizer.source];
+      const timing = { sensor: "زمان ثبت هر فریم از حسگر", capture: "زمان ثبت هر فریم از دوربین", media: "زمان‌مهر هر فریم", default: "زمان تخمینی" }[state.lagSource];
+      const c = calib.result;
+      const cal = calib.active ? "در حال تنظیم خودکار (گوشی را عادی در دست نگه دار و کمی حرکت بده)" : c && c.ok ? `تنظیم‌شده ✓ (تطابق ${faNum(Math.round(c.r2 * 100))}٪)` : "هنوز تنظیم نشده";
+      toast(`لرزشگیر · ${src} · ${timing}: ${faNum(Math.round(state.frameLag + stabilizer.offsetMs))} میلی‌ثانیه · ${cal}`, 6500);
     }
     const NIGHT_FRAMES = 12;
     const night = { gain: 1.6, cap: null };
@@ -6888,7 +7632,7 @@ void main() { gl_FragColor = vec4(texture2D(u_src, vec2(v_uv.x, 1.0 - v_uv.y) + 
         cap.reject(new Error("stack"));
         return;
       }
-      const ang = stabilizer.currentAngles();
+      const ang = stabilizer.currentAngles(state.frameLag);
       if (!cap.angle0) cap.angle0 = ang;
       const hw = state.hw.supported && state.lens === "main" ? state.hw.applied : 1;
       const off = stabilizer.gotData ? gyroToImage(ang.x - cap.angle0.x, ang.y - cap.angle0.y, vw, vh, hw) : { x: 0, y: 0 };
@@ -6906,9 +7650,10 @@ void main() { gl_FragColor = vec4(texture2D(u_src, vec2(v_uv.x, 1.0 - v_uv.y) + 
     const STAB_LABEL = { off: "لرزشگیر", strong: "لرزشگیر", lock: "افق ۳۶۰°" };
     function syncStabilizer() {
       const on = state.stabMode !== "off";
-      stabilizer.smoothing = state.stabMode === "lock" ? 0.8 : 0.6;
+      stabilizer.smoothing = state.stabMode === "lock" ? 1.2 : 1;
       if (on && state.screen === "camScreen") stabilizer.start();
       else stabilizer.stop();
+      syncCalibration();
       $("stabBtn").classList.toggle("on", on);
       $("stabBtn").setAttribute("aria-pressed", String(on));
       $("stabBtn").textContent = STAB_LABEL[state.stabMode];
@@ -7068,7 +7813,22 @@ void main() { gl_FragColor = vec4(texture2D(u_src, vec2(v_uv.x, 1.0 - v_uv.y) + 
       $("torchBtn").addEventListener("click", () => setTorch(!state.torch));
       $("resBtn").addEventListener("click", showQualityInfo);
       $("lensBtn").addEventListener("click", cycleLens);
+      let stabHold = 0;
+      let stabHeld = false;
+      $("stabBtn").addEventListener("pointerdown", () => {
+        stabHeld = false;
+        clearTimeout(stabHold);
+        stabHold = setTimeout(() => {
+          stabHeld = true;
+          stabDiagnostics();
+        }, 600);
+      });
+      for (const t of ["pointerup", "pointerleave", "pointercancel"]) $("stabBtn").addEventListener(t, () => clearTimeout(stabHold));
       $("stabBtn").addEventListener("click", () => {
+        if (stabHeld) {
+          stabHeld = false;
+          return;
+        }
         if (state.rec) return;
         state.stabMode = { off: "strong", strong: "lock", lock: "off" }[state.stabMode];
         saveSettings();
@@ -7197,7 +7957,9 @@ void main() { gl_FragColor = vec4(texture2D(u_src, vec2(v_uv.x, 1.0 - v_uv.y) + 
       el.textContent = `شروع برنامه ناموفق بود: ${err && err.message || err}`;
       el.hidden = false;
     });
-    window.__camera = { state, setZoom, setMode, onShutter, stopRecording, loop };
+    window.__camera = { state, setZoom, setMode, onShutter, stopRecording, loop, stabilizer, calib, get renderer() {
+      return renderer;
+    } };
     return {};
   })();
 })();

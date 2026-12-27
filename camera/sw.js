@@ -1,6 +1,6 @@
 // Offline support: the app shell is cached, but the network is always tried first so
 // updates arrive immediately when online.
-const CACHE = 'camera-v2';
+const CACHE = 'camera-v3';
 const ASSETS = [
   './',
   './index.html',
@@ -13,6 +13,8 @@ const ASSETS = [
   './js/enhancer.js',
   './js/enhance-core.js',
   './js/ai.js',
+  './js/stabilizer.js',
+  './js/still.js',
   './vendor/mp4-muxer.js',
   './manifest.webmanifest',
   './icons/icon.svg',

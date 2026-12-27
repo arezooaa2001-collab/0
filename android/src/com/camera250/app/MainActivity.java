@@ -11,6 +11,7 @@ import android.media.MediaScannerConnection;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.SystemClock;
 import android.os.Environment;
 import android.provider.MediaStore;
 import android.provider.Settings;
@@ -99,6 +100,7 @@ public class MainActivity extends Activity {
                 Uri url = request.getUrl();
                 if (HOST.equals(url.getHost())) {
                     if (url.getPath() != null && url.getPath().startsWith("/uw/")) return serveUltraWide(url);
+                    if ("/shot".equals(url.getPath())) return serveShot(url);
                     return serveAsset(url.getPath());
                 }
                 return null;
@@ -197,6 +199,7 @@ public class MainActivity extends Activity {
             if (f == null) return new WebResourceResponse("text/plain", "UTF-8", 204, "No Content", headers, new java.io.ByteArrayInputStream(new byte[0]));
             headers.put("X-Seq", String.valueOf(f[0]));
             headers.put("X-Orientation", String.valueOf(ultra.sensorOrientation()));
+            headers.put("X-Timestamp", ultra.frameTimeHeader((Long) f[2]));
             return new WebResourceResponse("image/jpeg", null, 200, "OK", headers, new java.io.ByteArrayInputStream((byte[]) f[1]));
         }
         if ("/uw/still".equals(url.getPath())) {
@@ -205,6 +208,19 @@ public class MainActivity extends Activity {
             return new WebResourceResponse("image/jpeg", null, 200, "OK", headers, new java.io.ByteArrayInputStream(jpeg));
         }
         return notFound();
+    }
+
+    // /shot?facing=back|front: one full-resolution still from the main or front camera, taken
+    // after the page has released its own camera (see StillShot). Used for zoomed photos.
+    private WebResourceResponse serveShot(Uri url) {
+        Map<String, String> headers = new HashMap<String, String>();
+        headers.put("Cache-Control", "no-store");
+        Lenses lenses = Lenses.get(this);
+        String id = "front".equals(url.getQueryParameter("facing")) ? lenses.frontId : lenses.mainId;
+        StillShot.Result r = id == null || ultra.isActive() ? null : StillShot.take(this, id, 5000);
+        if (r == null) return new WebResourceResponse("text/plain", "UTF-8", 204, "No Content", headers, new java.io.ByteArrayInputStream(new byte[0]));
+        headers.put("X-Orientation", String.valueOf(r.sensorOrientation));
+        return new WebResourceResponse("image/jpeg", null, 200, "OK", headers, new java.io.ByteArrayInputStream(r.jpeg));
     }
 
     // ------------------------------------------------------------------ assets
@@ -403,18 +419,30 @@ public class MainActivity extends Activity {
             return new File(UltraWideStream.inboxDir(MainActivity.this), name).delete();
         }
 
-        // Real ultra-wide lens the WebView cannot open itself (see UltraWide), or "" if none.
+        // The phone's real lenses (see Lenses): main/front field of view, ultra-wide, macro.
         @JavascriptInterface
-        public String ultraWide() {
-            UltraWide.Info info = UltraWide.detect(MainActivity.this);
-            if (info == null) return "";
-            return "{\"min\":" + info.minZoom + ",\"ratio\":" + info.zoomRatio + "}";
+        public String lenses() {
+            return Lenses.get(MainActivity.this).toJson();
         }
 
-        // The real ultra-wide lens, streamed into the page (see UltraWideStream).
+        // Real ultra-wide lens the WebView cannot open itself, or "" if none (older pages).
         @JavascriptInterface
-        public void ultraStart(final boolean night) {
-            runOnUiThread(new Runnable() { @Override public void run() { ultra.start(night); } });
+        public String ultraWide() {
+            Lenses.Lens u = Lenses.get(MainActivity.this).ultra;
+            if (u == null) return "";
+            return "{\"min\":" + u.zoom + ",\"ratio\":" + u.zoomRatio + "}";
+        }
+
+        // A real lens the WebView cannot open ("ultra" or "macro"), streamed into the page.
+        @JavascriptInterface
+        public void lensStart(final String which, final boolean night) {
+            final Lenses l = Lenses.get(MainActivity.this);
+            runOnUiThread(new Runnable() { @Override public void run() { ultra.start("macro".equals(which) ? l.macro : l.ultra, night); } });
+        }
+
+        @JavascriptInterface
+        public void ultraStart(boolean night) {
+            lensStart("ultra", night);
         }
 
         @JavascriptInterface
@@ -431,6 +459,29 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public String motion(int lagMs) {
             return motion.sample(lagMs);
+        }
+
+        // Angles at several moments at once ("lag,lag,..." ms ago -> "x,y,z,gx,gy,gz;..."), so the
+        // page can read the exact moment each camera frame was captured, and calibrate.
+        @JavascriptInterface
+        public String motionLags(String lags) {
+            long now = SystemClock.elapsedRealtimeNanos();
+            StringBuilder sb = new StringBuilder();
+            for (String l : lags.split(",")) {
+                long ms;
+                try { ms = Long.parseLong(l.trim()); } catch (NumberFormatException e) { ms = 0; }
+                String one = motion.sampleAt(now - ms * 1000000L);
+                if (one.isEmpty()) return "";
+                if (sb.length() > 0) sb.append(';');
+                sb.append(one);
+            }
+            return sb.toString();
+        }
+
+        // The clock of camera frame timestamps and the gyroscope (ns since boot).
+        @JavascriptInterface
+        public String nowNs() {
+            return String.valueOf(SystemClock.elapsedRealtimeNanos());
         }
 
         @JavascriptInterface

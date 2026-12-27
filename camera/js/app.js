@@ -6,7 +6,8 @@ import { store } from './storage.js';
 import { createMp4Writer, webCodecsSupported } from './encoder.js';
 import { initEnhancer, loadFile as loadIntoEnhancer } from './enhancer.js';
 import { FaceTracker, Segmenter, superResolve } from './ai.js';
-import { Stabilizer } from './stabilizer.js';
+import { Stabilizer, MotionCalibrator, DEFAULT_LAG_MS } from './stabilizer.js';
+import { alignStill, cropRotated } from './still.js';
 import {
   $, toast, showBusy, hideBusy, fmtTime, fmtBytes, fileNameFor, downloadBlob, shareBlob,
   canvasToBlob, thumbFromSource, thumbFromVideoBlob, thumbFromImageBlob, clamp, faNum, ltr, inApp,
@@ -83,7 +84,11 @@ const state = {
   backIds: [],       // all back cameras, for the manual lens switch when none is named
   lens: 'main',      // 'main' | 'ultra'
   deviceId: null,    // the camera opened explicitly (ultra-wide or a chosen lens)
-  nativeUW: false,   // the native ultra-wide lens is streaming into the page
+  nativeUW: false,   // a native lens (ultra-wide or macro) is streaming into the page
+  nativeKind: null,  // which one: 'ultra' | 'macro'
+  macro: false,      // macro on: the real macro lens, or the camera's closest focus where there is none
+  frameLag: DEFAULT_LAG_MS, // how long ago the frame being drawn was captured (ms)
+  lagSource: 'default',     // where that comes from: 'sensor' | 'capture' | 'default'
   stillSource: null, // full-resolution ultra-wide still for the next photo
   trackFps: 30,
   rec: null,
@@ -242,6 +247,7 @@ function openCamera() {
     await maximizeResolution(profile, long, short);
     readCapabilities();
     if (profile === 'night') await brightenExposure();
+    if (state.macro && !macroNative()) await applyMacroFocus(true);
     countCameras();
     updateMirror();
     updateTopbar();
@@ -345,29 +351,36 @@ async function cycleLens() {
   toast(`لنز ${faNum(next + 1)} از ${faNum(state.backIds.length)} (اگر تصویر بازتر شد، این لنز اولترا واید است)`, 3500);
 }
 
-const lensFactor = () => (state.lens === 'ultra' ? 0.5 : state.lens === 'native' ? Math.max(0.3, (getNativeUltra() || { min: 0.55 }).min) : 1);
+const lensFactor = () => (state.lens === 'ultra' ? 0.5
+  : state.lens === 'native' && state.nativeKind === 'ultra' ? Math.max(0.3, (getNativeUltra() || { min: 0.55 }).min) : 1);
 const hasSeparateUltra = () => state.facing === 'environment' && !!state.ultraId && !(state.hw.supported && state.hw.min < 1);
 
 let lensTimer = 0;
 function syncLens() {
   if (state.rec) return;
-  if (useNativeUltra()) {
+  // Native lenses (Android app): the real macro lens while macro is on, the ultra-wide below 1x.
+  const want = wantedNativeLens();
+  const have = state.nativeUW ? state.nativeKind : null;
+  if (want || have) {
     clearTimeout(lensTimer);
-    if (state.zoom < 0.999) {
-      if (!state.nativeUW) lensTimer = setTimeout(() => { if (!state.rec && state.zoom < 0.999) enterNativeUltra(); }, 200);
-    } else if (state.nativeUW) {
-      lensTimer = setTimeout(() => { if (!state.rec && state.zoom >= 0.999) leaveNativeUltra(true); }, 200);
+    if (want !== have) {
+      lensTimer = setTimeout(() => {
+        if (state.rec) return;
+        const w = wantedNativeLens();
+        if (w === (state.nativeUW ? state.nativeKind : null)) return;
+        if (w) enterNativeLens(w); else leaveNativeUltra(true);
+      }, 200);
     }
     return;
   }
   if (!hasSeparateUltra()) return;
-  const want = state.zoom < 0.999 ? 'ultra' : 'main';
-  if (want === state.lens) return;
+  const lens = state.zoom < 0.999 && !state.macro ? 'ultra' : 'main';
+  if (lens === state.lens) return;
   clearTimeout(lensTimer);
   // Wait until the pinch settles, then open the other lens.
   lensTimer = setTimeout(async () => {
     if (state.rec || state.busy) return;
-    const now = state.zoom < 0.999 ? 'ultra' : 'main';
+    const now = state.zoom < 0.999 && !state.macro ? 'ultra' : 'main';
     if (now === state.lens) return;
     state.lens = now;
     state.deviceId = now === 'ultra' ? state.ultraId : null;
@@ -395,23 +408,37 @@ async function reopenCamera() {
   }
 }
 
-// Android app only: a real ultra-wide lens the WebView cannot open, found natively from the
-// lens optics (e.g. Galaxy A71). Opened in the app's native ultra-wide screen.
-let nativeUltra;
-function getNativeUltra() {
-  if (nativeUltra === undefined) {
-    nativeUltra = null;
+// Android app only: the phone's real lenses, found natively from their optics (Camera2), incl.
+// the ultra-wide and macro lenses the WebView cannot open itself (e.g. Galaxy A71), and the main
+// and front cameras' real field of view (for the stabilizer).
+let lensInfo;
+function getLensInfo() {
+  if (lensInfo === undefined) {
+    lensInfo = {};
     try {
-      const raw = window.CameraBridge && window.CameraBridge.ultraWide && window.CameraBridge.ultraWide();
-      if (raw) nativeUltra = JSON.parse(raw);
-    } catch { nativeUltra = null; }
+      const b = window.CameraBridge;
+      if (b && b.lenses) lensInfo = JSON.parse(b.lenses() || '{}') || {};
+      else if (b && b.ultraWide) {
+        const raw = b.ultraWide();
+        if (raw) lensInfo.ultra = JSON.parse(raw);
+      }
+    } catch { lensInfo = {}; }
   }
-  return nativeUltra;
+  return lensInfo;
 }
+const getNativeUltra = () => getLensInfo().ultra || null;
+const getNativeMacro = () => getLensInfo().macro || null;
 const useNativeUltra = () => state.facing === 'environment' && !(state.hw.supported && state.hw.min < 1) && !state.ultraId && !!getNativeUltra();
+const macroNative = () => state.macro && state.facing === 'environment' && !!getNativeMacro();
+// The native lens that should be streaming now, or null for the normal camera.
+function wantedNativeLens() {
+  if (macroNative()) return 'macro';
+  if (!state.macro && useNativeUltra() && state.zoom < 0.999) return 'ultra';
+  return null;
+}
 
 function zoomMin() {
-  if (state.facing !== 'environment') return 1;
+  if (state.macro || state.facing !== 'environment') return 1;
   if (state.hw.supported && state.hw.min < 1) return state.hw.min;
   if (state.ultraId) return 0.5;
   return useNativeUltra() ? Math.max(0.3, getNativeUltra().min) : 1;
@@ -459,6 +486,7 @@ const uwCanvas = document.createElement('canvas');
 const uwCtx = uwCanvas.getContext('2d');
 let uwGen = 0;
 let uwHasFrame = false;
+let uwFrameTs = ''; // sensor timestamp (ns since boot) of the latest native frame
 
 // The current camera frame: the camera video, or the latest ultra-wide frame.
 function frameSource() {
@@ -501,12 +529,14 @@ async function uwPump(gen) {
     if (res.status !== 200) continue;
     seq = Number(res.headers.get('X-Seq')) || seq + 1;
     state.uwSensor = Number(res.headers.get('X-Orientation')) || 90;
+    const ts = res.headers.get('X-Timestamp');
     let bmp;
     try { bmp = await createImageBitmap(await res.blob()); } catch { continue; }
     if (gen !== uwGen) { bmp.close(); break; }
     drawRotated(uwCanvas, bmp, uwRotation(state.uwSensor));
     bmp.close();
     uwHasFrame = true;
+    uwFrameTs = ts || '';
     if (state.screen === 'camScreen' && !document.hidden) tick(performance.now(), null);
   }
 }
@@ -526,22 +556,30 @@ async function fetchUltraStill() {
   }
 }
 
-function enterNativeUltra() {
-  if (state.nativeUW) return;
-  stopLoop();
-  stopVideoStream();
+function enterNativeLens(kind) {
+  if (state.nativeUW && state.nativeKind === kind) return;
+  const switching = state.nativeUW;
+  if (!switching) {
+    stopLoop();
+    stopVideoStream();
+  }
   state.nativeUW = true;
+  state.nativeKind = kind;
   state.lens = 'native';
   uwHasFrame = false;
-  window.CameraBridge.ultraStart(state.mode === 'night');
-  uwPump(++uwGen);
+  const b = window.CameraBridge;
+  if (b.lensStart) b.lensStart(kind, state.mode === 'night');
+  else b.ultraStart(state.mode === 'night');
+  if (!switching) uwPump(++uwGen);
   buildZoomPresets();
   updateZoomUI();
+  syncCalibration();
 }
 
 function leaveNativeUltra(reopen = true) {
   if (!state.nativeUW) return;
   state.nativeUW = false;
+  state.nativeKind = null;
   state.lens = 'main';
   uwGen++;
   uwHasFrame = false;
@@ -553,19 +591,26 @@ function leaveNativeUltra(reopen = true) {
 window.__ultraEvent = (type, message) => {
   if (type === 'error') {
     if (state.rec) stopRecording('error');
-    state.zoom = 1;
+    // A macro lens that cannot be used: macro goes on with the main camera's closest focus.
+    const wasMacro = state.nativeKind === 'macro';
+    if (wasMacro) delete getLensInfo().macro;
+    state.zoom = wasMacro ? 2 : 1;
     leaveNativeUltra(true);
+    buildZoomPresets();
     updateZoomUI();
-    toast(message, 5000);
+    toast(wasMacro ? `${message}؛ ماکرو با نزدیک‌ترین فوکوس دوربین اصلی ادامه دارد.` : message, 5000);
   } else if (type === 'stopped') {
     // The app went to the background: the native camera closed itself (reopened on return).
     state.nativeUW = false;
+    state.nativeKind = null;
     state.lens = 'main';
     uwGen++;
     uwHasFrame = false;
   }
 };
+const MACRO_STEPS = [1, 2, 3, 4];
 function zoomMax() {
+  if (state.macro) return MACRO_STEPS[MACRO_STEPS.length - 1];
   const steps = MODE_ZOOM[state.mode];
   return steps ? steps[state.facing][steps[state.facing].length - 1] : MAX_ZOOM[state.facing] || 15;
 }
@@ -639,7 +684,7 @@ function sliderToZoom(v) {
 function buildZoomPresets() {
   const box = $('zoomPresets');
   box.textContent = '';
-  const steps = MODE_ZOOM[state.mode] ? MODE_ZOOM[state.mode][state.facing] : PRESETS[state.facing];
+  const steps = state.macro ? MACRO_STEPS : MODE_ZOOM[state.mode] ? MODE_ZOOM[state.mode][state.facing] : PRESETS[state.facing];
   const list = steps.filter((p) => p <= zoomMax());
   // Ultra-wide steps, as wide as this camera really goes.
   const min = zoomMin();
@@ -869,7 +914,10 @@ function drawCurrent() {
   const hwApplied = state.hw.supported && state.lens === 'main' ? state.hw.applied : 1;
   state.digital = Math.max(1, state.zoom / (hwApplied * lensFactor()));
   const st = stabOffset(vw, vh, hwApplied);
-  const crop = computeCrop(vw, vh, canvas.width, canvas.height, state.digital * (st ? stabMargin() : 1), st ? st.x : 0, st ? st.y : 0);
+  // The stabilizer needs room around the picture to move it: a zoomed picture already has it,
+  // so only an unzoomed one is cropped tighter.
+  const scale = st ? Math.max(state.digital, stabMargin()) : state.digital;
+  const crop = computeCrop(vw, vh, canvas.width, canvas.height, scale, st ? st.x : 0, st ? st.y : 0);
   renderer.roll = st ? st.roll : 0;
   state.crop = crop;
   let sharp = sharpFor(canvas.width / (crop.w * vw));
@@ -905,6 +953,8 @@ function processFrame(now, meta) {
     }
   }
   if (!renderer.upload(el, vw, vh)) return;
+  measureFrameLag(meta);
+  if (calib.active && stabilizer.on && !state.photoRequest && !night.cap) calibrateFrame(el, vw, vh);
   if (night.cap && !state.photoRequest) nightFrame(vw, vh);
   renderer.nightGain = state.mode === 'night' ? night.gain : 0;
   const { crop, sharp } = drawCurrent();
@@ -933,7 +983,21 @@ function processFrame(now, meta) {
         raw.getContext('2d').drawImage(el, sx, sy, sw, sh, 0, 0, raw.width, raw.height);
       }
     }
-    req.resolve({ W, H, raw, blob: canvasToBlob(canvas, 'image/jpeg', 0.95), thumb: thumbFromSource(canvas, W, H).catch(() => null) });
+    // For a full-resolution still taken right after (zoomed photos): the area around the
+    // zoomed part as the camera saw it now, to find the same spot in the still.
+    let context = null;
+    if (req.context) {
+      const cw = Math.min(1, crop.w * 2);
+      const ch = Math.min(1, crop.h * 2);
+      const rect = { x: clamp(crop.x + crop.w / 2 - cw / 2, 0, 1 - cw), y: clamp(crop.y + crop.h / 2 - ch / 2, 0, 1 - ch), w: cw, h: ch };
+      const k = Math.min(1, 128 / Math.max(cw * vw, ch * vh));
+      const c = document.createElement('canvas');
+      c.width = Math.max(16, Math.round(cw * vw * k));
+      c.height = Math.max(16, Math.round(ch * vh * k));
+      c.getContext('2d').drawImage(el, rect.x * vw, rect.y * vh, cw * vw, ch * vh, 0, 0, c.width, c.height);
+      context = { canvas: c, rect, crop: { ...crop }, vw, vh, hw: state.hw.supported && state.lens === 'main' ? state.hw.applied : 1, roll: renderer.roll || 0 };
+    }
+    req.resolve({ W, H, raw, context, blob: canvasToBlob(canvas, 'image/jpeg', 0.95), thumb: thumbFromSource(canvas, W, H).catch(() => null) });
     renderer.useAccum = false;
     state.stillSource = null;
   }
@@ -987,13 +1051,14 @@ function drawMinimap(el, vw, vh, crop) {
 
 function resumeCamera() {
   acquireWakeLock();
-  if (useNativeUltra() && state.zoom < 0.999) {
-    if (!state.nativeUW) enterNativeUltra();
-    return;
-  }
   if (state.beauty.on) startTracker();
   syncSegmenter();
   syncStabilizer();
+  const lens = wantedNativeLens();
+  if (lens) {
+    if (!state.nativeUW || state.nativeKind !== lens) enterNativeLens(lens);
+    return;
+  }
   if (state.track && state.track.readyState === 'live') {
     if (!loop.running) startLoop();
   } else if (state.stream || state.screen === 'camScreen') {
@@ -1174,6 +1239,10 @@ function renderModeOptions() {
   } else if (state.mode === 'video' && !state.micOn) {
     add('🎤 صدا خاموش است؛ برای ضبط صدا دکمه میکروفون بالا را بزن');
   }
+  // Macro: photo, portrait, night, video, cinematic and fast video.
+  if (state.mode !== 'slow') {
+    btn(state.macro ? '🌸 ماکرو: روشن' : '🌸 ماکرو', state.macro, () => setMacro(!state.macro));
+  }
 }
 
 function updateModeUI() {
@@ -1192,6 +1261,7 @@ async function setMode(mode) {
     return;
   }
   const before = profileFor(state.mode);
+  if (mode === 'slow' && state.macro) setMacro(false, true);
   state.mode = mode;
   saveSettings();
   updateModeUI();
@@ -1273,10 +1343,67 @@ async function flipCamera() {
       state.facing = old;
       await reopenCamera();
     }
+    if (state.macro) {
+      buildZoomPresets();
+      if (macroNative()) syncLens();
+      else setZoom(2);
+    }
   } finally {
     state.busy = false;
     saveSettings();
   }
+}
+
+// ---------------------------------------------------------------- macro
+// The real macro lens where the phone has one (opened natively, like the ultra-wide); otherwise
+// (front cameras, phones without a macro lens) the camera's own closest focus plus a 2x close-up.
+async function applyMacroFocus(on) {
+  const t = state.track;
+  if (!t || !t.applyConstraints) return null;
+  let caps = {};
+  try { caps = (t.getCapabilities && t.getCapabilities()) || {}; } catch { caps = {}; }
+  const modes = Array.isArray(caps.focusMode) ? caps.focusMode : [];
+  const fd = caps.focusDistance;
+  try {
+    if (on && fd && typeof fd.min === 'number' && fd.min > 0 && modes.includes('manual')) {
+      await t.applyConstraints({ advanced: [{ focusMode: 'manual', focusDistance: fd.min }] });
+      return fd.min;
+    }
+    if (!on && modes.includes('continuous')) await t.applyConstraints({ advanced: [{ focusMode: 'continuous' }] });
+  } catch { /* the camera keeps focusing on its own */ }
+  return null;
+}
+
+async function setMacro(on, quiet = false) {
+  if (state.rec || on === state.macro) return;
+  state.macro = on;
+  state.panX = 0.5;
+  state.panY = 0.5;
+  renderModeOptions();
+  if (on && macroNative()) {
+    state.zoom = 1;
+    buildZoomPresets();
+    enterNativeLens('macro');
+    updateZoomUI();
+    const m = getNativeMacro();
+    if (!quiet) toast(`🌸 ماکرو با لنز ماکروی واقعی این گوشی${m && m.cm ? ` · گوشی را حدود ${faNum(Math.round(m.cm))} سانتی‌متر از سوژه نگه دار` : ''}`, 4000);
+    return;
+  }
+  if (on) {
+    if (state.nativeUW) leaveNativeUltra(true);
+    if (state.opening) { try { await state.opening; } catch { /* reopened below */ } }
+    buildZoomPresets();
+    setZoom(2);
+    const dist = await applyMacroFocus(true);
+    if (!quiet) {
+      toast(`🌸 این دوربین لنز ماکرو ندارد؛ ماکرو با نزدیک‌ترین فوکوس خودِ دوربین${dist ? ` (حدود ${faNum(Math.round(dist * 100))} سانتی‌متر)` : ''} و نمای نزدیک ۲× انجام می‌شود.`, 5000);
+    }
+    return;
+  }
+  if (state.nativeUW && state.nativeKind === 'macro') leaveNativeUltra(true);
+  else applyMacroFocus(false);
+  buildZoomPresets();
+  setZoom(1);
 }
 
 function showQualityInfo() {
@@ -1317,7 +1444,7 @@ function flash() {
 let photoRenderer = null;
 let aiQueue = Promise.resolve();
 
-function fitCanvas(src, W, H) {
+function fitCanvas(src, W, H, sharp = 0.35) {
   if (src.width >= W) {
     const c = document.createElement('canvas');
     c.width = W;
@@ -1331,8 +1458,13 @@ function fitCanvas(src, W, H) {
   if (photoRenderer.kind === 'webgl') {
     photoRenderer.setSize(W, H);
     if (photoRenderer.upload(src, src.width, src.height)) {
-      photoRenderer.draw({ crop: { x: 0, y: 0, w: 1, h: 1 }, sharp: 0.35 });
-      return photoRenderer.canvas;
+      photoRenderer.draw({ crop: { x: 0, y: 0, w: 1, h: 1 }, sharp });
+      // Copied at once: the next photo reuses the same GPU canvas.
+      const c = document.createElement('canvas');
+      c.width = W;
+      c.height = H;
+      c.getContext('2d').drawImage(photoRenderer.canvas, 0, 0);
+      return c;
     }
   }
   const c = document.createElement('canvas');
@@ -1344,11 +1476,25 @@ function fitCanvas(src, W, H) {
   return c;
 }
 
+// Which AI model and scale suit a zoomed part of `rw` x `rh` real camera pixels for a W x H
+// photo: the larger, finer "medium" model for the small parts of high zoom, the fast one for
+// larger parts; null when the part already has (nearly) the photo's resolution.
+function aiPlan(rw, rh, W, H) {
+  const need = Math.max(W / rw, H / rh);
+  if (need < 1.6) return null;
+  const px = rw * rh;
+  const plans = need >= 3
+    ? [{ scale: 4, size: 'medium', cap: 0.12e6 }, { scale: 4, size: 'slim', cap: 0.3e6 }, { scale: 2, size: 'slim', cap: 1.0e6 }]
+    : [{ scale: 2, size: 'medium', cap: 0.3e6 }, { scale: 2, size: 'slim', cap: 1.0e6 }];
+  // A plan that must first shrink the part so much that its result is hardly larger is no gain.
+  return plans.find((p) => px <= p.cap) || plans.find((p) => Math.sqrt(p.cap / px) * p.scale >= 1.3) || null;
+}
+
 async function aiUpgradePhoto(item, raw, W, H) {
   try {
-    const scale = raw.width * 2 >= W * 0.9 ? 2 : 4;
-    // Keep the AI's input small enough to finish in a few seconds on a phone.
-    const cap = scale === 4 ? 0.3e6 : 0.6e6;
+    const plan = aiPlan(raw.width, raw.height, W, H);
+    if (!plan) return;
+    const { scale, cap } = plan;
     let src = raw;
     if (raw.width * raw.height > cap) {
       const k = Math.sqrt(cap / (raw.width * raw.height));
@@ -1361,8 +1507,8 @@ async function aiUpgradePhoto(item, raw, W, H) {
     }
     // Wait while recording, and give the preview room between AI tiles.
     while (state.rec) await new Promise((r) => setTimeout(r, 500));
-    const up = await superResolve(src, src.width, src.height, { scale, size: 'slim', pace: perf.level ? 80 : 40 });
-    const final = fitCanvas(up, W, H);
+    const up = await superResolve(src, src.width, src.height, { scale, size: plan.size, pace: perf.level ? 80 : 40 });
+    const final = fitCanvas(up, W, H, 0.25);
     const thumb = await thumbFromSource(final, W, H).catch(() => item.thumb);
     const blob = await canvasToBlob(final, 'image/jpeg', 0.95);
     Object.assign(item, { blob, thumb, size: blob.size, ai: true });
@@ -1375,17 +1521,26 @@ async function aiUpgradePhoto(item, raw, W, H) {
   }
 }
 
+// The camera's own full-resolution still is used for zoomed photos in the Android app.
+const canTakeStill = () => !!(window.CameraBridge && window.CameraBridge.lenses)
+  && !!(state.facing === 'user' ? getLensInfo().front : getLensInfo().main);
+const screenAngle = () => (screen.orientation && screen.orientation.angle) || window.orientation || 0;
+
 async function takePhoto() {
   if (!frameSource() || !(loop.running || state.nativeUW)) return;
   flash();
   try {
     const wantAI = state.aiZoom && state.mode === 'photo' && state.digital > 1.3 && !beautyActive();
-    // Ultra-wide (native lens): the photo comes from a full-resolution still, not a stream frame.
+    // Zoomed photo: the zoomed part comes from the camera's full-resolution still, taken right
+    // after this instant photo (which is saved at once and kept if the still is not possible).
+    const still = state.mode === 'photo' && !state.nativeUW && !state.macro && state.zoom >= 1.5 && !beautyActive() && canTakeStill()
+      && Math.abs(renderer.roll || 0) < 0.03;
+    // Ultra-wide / macro (native lens): the photo comes from that lens's full-resolution still.
     if (state.nativeUW && (state.mode === 'photo' || state.mode === 'portrait')) state.stillSource = await fetchUltraStill();
-    const fusion = state.mode === 'photo' && !state.stillSource && state.digital >= 1.8 && renderer.kind === 'webgl';
+    const fusion = state.mode === 'photo' && !still && !state.stillSource && state.digital >= 1.8 && renderer.kind === 'webgl';
     const shot = state.mode === 'night' && renderer.kind === 'webgl' ? await takeStackedPhoto(NIGHT_FRAMES, 'night')
       : fusion ? await takeStackedPhoto(ZOOM_FUSION_FRAMES, 'zoom') : await new Promise((resolve, reject) => {
-      state.photoRequest = { resolve, raw: wantAI };
+      state.photoRequest = { resolve, raw: wantAI, context: still };
       setTimeout(() => {
         if (state.photoRequest) { state.photoRequest = null; reject(new Error('no-frame')); }
       }, 5000);
@@ -1393,11 +1548,26 @@ async function takePhoto() {
     const { W, H } = shot;
     const [blob, thumb] = await Promise.all([shot.blob, shot.thumb]);
     const item = await saveMedia({ kind: 'photo', mode: state.mode, mime: 'image/jpeg', blob, thumb, width: W, height: H });
+    if (shot.context) {
+      const hi = await captureZoomStill(shot.context);
+      if (hi) {
+        const final = fitCanvas(hi, W, H, sharpFor(Math.max(W / hi.width, H / hi.height)));
+        const [b2, t2] = await Promise.all([canvasToBlob(final, 'image/jpeg', 0.95), thumbFromSource(final, W, H).catch(() => item.thumb)]);
+        Object.assign(item, { blob: b2, thumb: t2, size: b2.size, full: true });
+        await store.addMedia(item);
+        setGalleryThumb(t2);
+        const ai = state.aiZoom && aiPlan(hi.width, hi.height, W, H);
+        toast(`عکس با پیکسل‌های واقعی حسگر ذخیره شد (${ltr(`${hi.width}×${hi.height}`)} پیکسل واقعی ← ${ltr(`${W}×${H}`)})${ai ? ' · هوش مصنوعی در حال واضح‌کردن…' : ''}`, 3000);
+        if (ai) aiQueue = aiQueue.then(() => aiUpgradePhoto(item, hi, W, H));
+        return;
+      }
+      toast('عکس ذخیره شد (عکس کامل حسگر این بار ممکن نشد).', 2000);
+    }
     if (shot.raw) {
       toast('عکس ذخیره شد · هوش مصنوعی در حال واضح‌کردن آن…', 2000);
       const raw = shot.raw;
       aiQueue = aiQueue.then(() => aiUpgradePhoto(item, raw, W, H));
-    } else {
+    } else if (!shot.context) {
       const long = Math.max(W, H);
       const tier = long >= 5700 ? '8K' : long >= 5000 ? '5K' : qualityLabel(W, H);
       toast(`عکس ذخیره شد (${ltr(`${tier} · ${W}×${H}`)})`, 1500);
@@ -1405,6 +1575,50 @@ async function takePhoto() {
   } catch (err) {
     console.error(err);
     toast('گرفتن عکس ناموفق بود.');
+  }
+}
+
+// Releases the camera for a moment, takes the camera's own full-resolution still natively and
+// returns the zoomed part of it (upright canvas, real sensor pixels), or null.
+async function captureZoomStill(cx) {
+  const facing = state.facing;
+  toast('📷 عکس با وضوح کامل حسگر دوربین… گوشی را ثابت نگه دار', 2500);
+  state.busy = true;
+  stopLoop();
+  stopVideoStream();
+  let got = null;
+  try {
+    await new Promise((r) => setTimeout(r, 150));
+    const res = await fetch(`shot?facing=${facing === 'user' ? 'front' : 'back'}`, { cache: 'no-store' });
+    if (res.status === 200) got = { blob: await res.blob(), so: Number(res.headers.get('X-Orientation')) || (facing === 'user' ? 270 : 90) };
+  } catch (err) {
+    console.warn('still', err);
+  } finally {
+    state.busy = false;
+    if (state.screen === 'camScreen' && !document.hidden && facing === state.facing) {
+      setTimeout(async () => { if (!(await reopenCamera())) setTimeout(reopenCamera, 800); }, 120);
+    }
+  }
+  if (!got) return null;
+  let bmp;
+  try {
+    bmp = await createImageBitmap(got.blob, { imageOrientation: 'none' });
+  } catch {
+    try { bmp = await createImageBitmap(got.blob); } catch { return null; }
+  }
+  try {
+    const a = screenAngle();
+    const rot = facing === 'user' ? (got.so + a) % 360 : (((got.so - a) % 360) + 360) % 360;
+    const hit = alignStill(bmp, rot, facing === 'user', cx);
+    if (!hit) return null;
+    const swap = hit.rot % 180 !== 0;
+    const SW = swap ? bmp.height : bmp.width;
+    const SH = swap ? bmp.width : bmp.height;
+    const r = hit.rect;
+    if (r.w < 16 || r.h < 16 || r.x < -r.w * 0.05 || r.y < -r.h * 0.05 || r.x + r.w > SW * 1.05 || r.y + r.h > SH * 1.05) return null;
+    return cropRotated(bmp, hit.rot, hit.flip, r);
+  } finally {
+    bmp.close();
   }
 }
 
@@ -1807,9 +2021,114 @@ function beautyActive() { return !!(state.beauty.on && tracker && tracker.face);
 //           tighter crop (about 2x for a 16:9 picture).
 const STAB_MAX_ROLL = 8 * Math.PI / 180;
 const stabilizer = new Stabilizer();
-const BACK_HFOV = 66 * Math.PI / 180; // typical main camera, long side
-const FRONT_HFOV = 78 * Math.PI / 180;
+const calibrator = new MotionCalibrator();
+// Calibration of the gyroscope against the picture, per camera, lens, screen angle and timing
+// source; measured once with normal handheld movement and remembered.
+const CALIB_KEY = 'camera.stabcal';
+const calib = { active: false, key: '', A: null, result: null };
 let lockRoll = 0;
+
+// Field of view (long side, radians) of the picture now being drawn: from the lens's own optics
+// when the app could read them, otherwise a typical value.
+function baseHfov() {
+  const info = getLensInfo();
+  const deg = state.facing === 'user' ? info.front && info.front.fov : info.main && info.main.fov;
+  return (deg > 20 && deg < 150 ? deg : state.facing === 'user' ? 78 : 66) * Math.PI / 180;
+}
+function sourceHfov() {
+  const base = baseHfov();
+  if (state.nativeUW && state.nativeKind === 'macro') {
+    const m = getNativeMacro();
+    return 2 * Math.atan(Math.tan(base / 2) / (m && m.zoom > 0.2 ? m.zoom : 1));
+  }
+  const lf = lensFactor();
+  return lf < 1 ? 2 * Math.atan(Math.tan(base / 2) / lf) : base;
+}
+
+// How long ago the frame being drawn was captured: its own sensor timestamp (native lenses),
+// its capture time from the camera (WebView), or a typical delay.
+const lagTrack = [];
+function measureFrameLag(meta) {
+  let lag = DEFAULT_LAG_MS;
+  let src = 'default';
+  if (stabilizer.on) {
+    if (state.nativeUW) {
+      const b = window.CameraBridge;
+      if (uwFrameTs && b && b.nowNs) {
+        const l = (Number(b.nowNs()) - Number(uwFrameTs)) / 1e6;
+        if (l >= 0 && l < 600) { lag = l; src = 'sensor'; }
+      }
+    } else if (meta && typeof meta.captureTime === 'number' && meta.captureTime > 0) {
+      const l = performance.now() - meta.captureTime;
+      if (l >= 0 && l < 600) { lag = l; src = 'capture'; }
+    } else if (meta && typeof meta.mediaTime === 'number' && meta.mediaTime > 0) {
+      // The frame's own timestamp: the fastest-arriving frames of the last 2 seconds set the
+      // base, so the varying delay of each frame on its way to the page is known exactly
+      // (the constant part is measured by the calibration).
+      const now = performance.now();
+      const off = now - meta.mediaTime * 1000;
+      const h = lagTrack;
+      h.push({ t: now, off });
+      while (h.length > 1 && now - h[0].t > 2000) h.shift();
+      let min = off;
+      for (const e of h) if (e.off < min) min = e.off;
+      const l = off - min;
+      if (h.length >= 8 && l >= 0 && l < 300) { lag = DEFAULT_LAG_MS + l; src = 'media'; }
+    }
+  }
+  state.frameLag = lag;
+  state.lagSource = src;
+  // A new camera, lens, screen angle or timing source has its own calibration.
+  if (stabilizer.on && calibKey() !== calib.key) syncCalibration();
+}
+
+function loadCalibs() {
+  try { return JSON.parse(localStorage.getItem(CALIB_KEY) || '{}') || {}; } catch { return {}; }
+}
+const calibKey = () => `${state.facing}:${state.nativeUW ? state.nativeKind : state.lens}:${screenAngle()}:${state.lagSource}:${stabilizer.source}`;
+
+function syncCalibration() {
+  if (!stabilizer.on) { calib.active = false; calib.key = ''; return; }
+  const key = calibKey();
+  if (key === calib.key) return;
+  calib.key = key;
+  calibrator.reset();
+  const all = loadCalibs();
+  const c = all[key];
+  calib.result = c || null;
+  if (c && c.ok && Date.now() - c.at < 60 * 864e5) {
+    stabilizer.offsetMs = c.offset;
+    calib.A = c.A;
+    calib.active = false;
+    return;
+  }
+  // Not measured yet for this camera and screen angle: start from a delay measured for the same
+  // camera in another screen angle, and measure.
+  const prefix = `${state.facing}:${state.nativeUW ? state.nativeKind : state.lens}:`;
+  const other = Object.keys(all).find((k) => k.startsWith(prefix) && k.endsWith(`:${state.lagSource}:${stabilizer.source}`) && all[k].ok);
+  stabilizer.offsetMs = other ? all[other].offset : 0;
+  calib.A = null;
+  calib.active = true;
+}
+
+function calibrateFrame(el, vw, vh) {
+  const lags = calibrator.offsets.map((o) => state.frameLag + o);
+  const angles = stabilizer.anglesAt(lags);
+  if (!angles) return;
+  const hw = state.hw.supported && state.lens === 'main' ? state.hw.applied : 1;
+  const r = calibrator.add(el, vw, vh, angles, (ax, ay) => gyroToImageRaw(ax, ay, vw, vh, hw));
+  if (!r || !(r.ok || r.final)) return;
+  calib.active = false;
+  const all = loadCalibs();
+  all[calib.key] = { ok: r.ok, offset: Math.round(r.offset * 10) / 10, A: r.A.map((v) => Math.round(v * 1000) / 1000), r2: Math.round(r.r2 * 100) / 100, at: Date.now() };
+  try { localStorage.setItem(CALIB_KEY, JSON.stringify(all)); } catch { /* not kept */ }
+  calib.result = all[calib.key];
+  if (r.ok) {
+    stabilizer.offsetMs = all[calib.key].offset;
+    calib.A = all[calib.key].A;
+    if (state.stabMode !== 'off') toast(`✓ لرزشگیر با حرکت واقعی همین گوشی تنظیم شد (تأخیر دوربین ${faNum(Math.round(state.frameLag + stabilizer.offsetMs))} میلی‌ثانیه)`, 3000);
+  }
+}
 
 function stabMargin() {
   if (state.stabMode === 'lock') {
@@ -1821,16 +2140,19 @@ function stabMargin() {
 
 function stabOffset(vw, vh, hwZoom) {
   if (state.stabMode === 'off' || !stabilizer.on || state.screen !== 'camScreen' || renderer.useAccum) return null;
-  const d = stabilizer.shake();
+  const d = stabilizer.shake(state.frameLag);
   if (!d) return null;
   const m = gyroToImage(d.x, d.y, vw, vh, hwZoom);
   const front = state.facing === 'user';
-  let roll = clamp((front ? 1 : -1) * d.z, -STAB_MAX_ROLL, STAB_MAX_ROLL);
+  // A mirrored picture (found by the calibration) turns the other way.
+  const A = calib.A;
+  const mirrored = A && A[0] * A[3] - A[1] * A[2] < 0;
+  let roll = clamp((front ? 1 : -1) * (mirrored ? -1 : 1) * d.z, -STAB_MAX_ROLL, STAB_MAX_ROLL);
   if (state.stabMode === 'lock') {
     const g = stabilizer.gravity;
     if (g && Math.hypot(g[0], g[1]) > 2.5) {
       // Which way is "up" on the screen right now (device axes turned by the screen angle).
-      const a = ((screen.orientation && screen.orientation.angle) || window.orientation || 0) * Math.PI / 180;
+      const a = screenAngle() * Math.PI / 180;
       const ux = g[0] * Math.cos(a) - g[1] * Math.sin(a);
       const uy = g[0] * Math.sin(a) + g[1] * Math.cos(a);
       const rho = Math.atan2(ux, uy);
@@ -1845,26 +2167,41 @@ function stabOffset(vw, vh, hwZoom) {
 }
 
 // How far the picture moves (normalized frame units, y down) when the phone turns by the
-// given angles (radians) around its x and y axes.
+// given angles (radians) around its x and y axes; corrected by this phone's calibration.
 function gyroToImage(ax, ay, vw, vh, hwZoom) {
-  const d = { x: ax, y: ay };
+  const m = gyroToImageRaw(ax, ay, vw, vh, hwZoom);
+  const A = calib.A;
+  return A ? { x: A[0] * m.x + A[1] * m.y, y: A[2] * m.x + A[3] * m.y } : m;
+}
+
+// The same from the optics alone.
+function gyroToImageRaw(ax, ay, vw, vh, hwZoom) {
   const front = state.facing === 'user';
-  const base = front ? FRONT_HFOV : BACK_HFOV;
-  const fov = lensFactor() < 1 ? 2 * Math.atan(Math.tan(base / 2) / lensFactor()) : base;
   // Focal length in camera pixels (long side), larger with hardware zoom.
-  const f = (Math.max(vw, vh) / 2 / Math.tan(fov / 2)) * hwZoom;
+  const f = (Math.max(vw, vh) / 2 / Math.tan(sourceHfov() / 2)) * hwZoom;
   // Crop shift in the device's own axes (x right, y up): follow the scene, which moves
   // opposite to the camera's turn. The front camera faces the other way.
-  let dx = (front ? -1 : 1) * f * Math.tan(d.y);
-  let dy = (front ? 1 : -1) * f * Math.tan(d.x);
+  const dx = (front ? -1 : 1) * f * Math.tan(ay);
+  const dy = (front ? 1 : -1) * f * Math.tan(ax);
   // Device axes -> screen axes (the camera picture is upright on screen). With the screen
   // turned by `a` (e.g. 90 = landscape, top of the device to the left) the device's x axis
   // points up the screen and its y axis to the left: a rotation by +a.
-  const a = ((screen.orientation && screen.orientation.angle) || window.orientation || 0) * Math.PI / 180;
+  const a = screenAngle() * Math.PI / 180;
   let sx = dx * Math.cos(a) - dy * Math.sin(a);
   const sy = dx * Math.sin(a) + dy * Math.cos(a);
   if (front) sx = -sx; // the front picture is the camera's view, left-right flipped vs. the screen
   return { x: sx / vw, y: -sy / vh };
+}
+
+// Long press on the stabilizer button: what it is working with on this phone.
+function stabDiagnostics() {
+  const src = !stabilizer.on ? 'خاموش'
+    : { native: 'ژیروسکوپ گوشی (مستقیم)', web: 'ژیروسکوپ مرورگر', none: 'ژیروسکوپ پیدا نشد ✗' }[stabilizer.source];
+  const timing = { sensor: 'زمان ثبت هر فریم از حسگر', capture: 'زمان ثبت هر فریم از دوربین', media: 'زمان‌مهر هر فریم', default: 'زمان تخمینی' }[state.lagSource];
+  const c = calib.result;
+  const cal = calib.active ? 'در حال تنظیم خودکار (گوشی را عادی در دست نگه دار و کمی حرکت بده)'
+    : c && c.ok ? `تنظیم‌شده ✓ (تطابق ${faNum(Math.round(c.r2 * 100))}٪)` : 'هنوز تنظیم نشده';
+  toast(`لرزشگیر · ${src} · ${timing}: ${faNum(Math.round(state.frameLag + stabilizer.offsetMs))} میلی‌ثانیه · ${cal}`, 6500);
 }
 
 // ---------------------------------------------------------------- night mode
@@ -1913,7 +2250,7 @@ function nightFrame(vw, vh) {
     cap.reject(new Error('stack'));
     return;
   }
-  const ang = stabilizer.currentAngles();
+  const ang = stabilizer.currentAngles(state.frameLag);
   if (!cap.angle0) cap.angle0 = ang;
   const hw = state.hw.supported && state.lens === 'main' ? state.hw.applied : 1;
   const off = stabilizer.gotData ? gyroToImage(ang.x - cap.angle0.x, ang.y - cap.angle0.y, vw, vh, hw) : { x: 0, y: 0 };
@@ -1931,8 +2268,9 @@ function nightFrame(vw, vh) {
 const STAB_LABEL = { off: 'لرزشگیر', strong: 'لرزشگیر', lock: 'افق ۳۶۰°' };
 function syncStabilizer() {
   const on = state.stabMode !== 'off';
-  stabilizer.smoothing = state.stabMode === 'lock' ? 0.8 : 0.6;
+  stabilizer.smoothing = state.stabMode === 'lock' ? 1.2 : 1.0;
   if (on && state.screen === 'camScreen') stabilizer.start(); else stabilizer.stop();
+  syncCalibration();
   $('stabBtn').classList.toggle('on', on);
   $('stabBtn').setAttribute('aria-pressed', String(on));
   $('stabBtn').textContent = STAB_LABEL[state.stabMode];
@@ -2088,7 +2426,16 @@ function bindUI() {
   $('torchBtn').addEventListener('click', () => setTorch(!state.torch));
   $('resBtn').addEventListener('click', showQualityInfo);
   $('lensBtn').addEventListener('click', cycleLens);
+  let stabHold = 0;
+  let stabHeld = false;
+  $('stabBtn').addEventListener('pointerdown', () => {
+    stabHeld = false;
+    clearTimeout(stabHold);
+    stabHold = setTimeout(() => { stabHeld = true; stabDiagnostics(); }, 600);
+  });
+  for (const t of ['pointerup', 'pointerleave', 'pointercancel']) $('stabBtn').addEventListener(t, () => clearTimeout(stabHold));
   $('stabBtn').addEventListener('click', () => {
+    if (stabHeld) { stabHeld = false; return; }
     if (state.rec) return;
     state.stabMode = { off: 'strong', strong: 'lock', lock: 'off' }[state.stabMode];
     saveSettings();
@@ -2208,4 +2555,4 @@ boot().catch((err) => {
 });
 
 // Exposed for automated testing only.
-window.__camera = { state, setZoom, setMode, onShutter, stopRecording, loop };
+window.__camera = { state, setZoom, setMode, onShutter, stopRecording, loop, stabilizer, calib, get renderer() { return renderer; } };

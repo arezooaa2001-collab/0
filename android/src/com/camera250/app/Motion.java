@@ -85,8 +85,12 @@ final class Motion implements SensorEventListener {
 
     /** "x,y,z,gx,gy,gz": angles (radians) `lagMs` ago and the current gravity vector, or "". */
     synchronized String sample(int lagMs) {
+        return sampleAt(SystemClock.elapsedRealtimeNanos() - lagMs * 1000000L);
+    }
+
+    /** The same, at a given sensor time (ns): the capture time of a camera frame. */
+    synchronized String sampleAt(long target) {
         if (count == 0) return "";
-        long target = SystemClock.elapsedRealtimeNanos() - lagMs * 1000000L;
         float x = angles[head][0];
         float y = angles[head][1];
         float z = angles[head][2];
