@@ -310,7 +310,7 @@ const World = (() => {
     const ey = G.nightEyes || 0; if (ey > .01) { hemi.intensity += ey * ni * 1.5; hemi.color.lerp(_a.set('#b9c6ff'), ey * ni * .5); u.b.value.lerp(_a.set('#6a78b8'), ey * ni * .3); }
     const fl = U.flash.value; hemi.intensity += fl * 2.6; u.storm.value = dk; u.au.value = (G.day % 3 === 1 ? 1 : 0) * smooth((ni - .7) * 3.3) * (1 - dk) * (1 - gr); u.red.value = G.red || 0; if (G.red > .01) { u.a.value.lerp(_a.set('#2a0510'), G.red * .75); u.b.value.lerp(_a.set('#7a1a1c'), G.red * .7); sun.color.lerp(_a.set('#ff6a4a'), G.red * .7); hemi.color.lerp(_a.set('#ff9a86'), G.red * .4); }
     U.rim.value.copy(u.b.value).multiplyScalar(.9); U.wind.value = 1 + WX.wind * 1.9 + gr * .2;
-    const near = lerp(R_TREE * .2, 5, clamp(WX.mist + gr * .28)), farF = lerp(R_TREE * .97, 46, clamp(WX.mist * .9 + gr * .2)); scene.fog.near = near; scene.fog.far = farF;
+    const near = Math.hypot(lerp(R_TREE * .2, 5, clamp(WX.mist + gr * .28)), (G.alt || 0) * .9), farF = Math.hypot(lerp(R_TREE * .97, 46, clamp(WX.mist * .9 + gr * .2)), G.alt || 0); scene.fog.near = near; scene.fog.far = farF;
     const day = t < .7, p = day ? (t + .06) / .76 : (t - .7) / .32, a = lerp(.32, 2.8, clamp(p)); sunDir.set(Math.cos(a) * .85, Math.max(.28, Math.sin(a)), .42).normalize(); u.s.value.copy(sunDir);
     const wu = water.material.uniforms; wu.lit.value = clamp(sun.intensity / 3 + .22, .2, 1); wu.fogC.value = scene.fog.color; wu.fogN.value = near; wu.fogF.value = farF;
     clouds.userData.m.emissiveIntensity = lerp(.35, .05, ni) * (1 - dk); clouds.userData.m.opacity = .93 * (1 - dk * .5); clouds.userData.m.color.copy(u.b.value).lerp(_a.set('#fff'), .55 * (1 - ni));

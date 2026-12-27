@@ -30,7 +30,7 @@
   <symbol id="i-send" viewBox="0 0 32 32"><path d="M28 5 3 15l9 3 3 9z" fill="currentColor"/></symbol>
   <symbol id="i-claw" viewBox="0 0 32 32"><path d="M8 4c-1 9-1 16 1 24M16 3c-1 10-1 18 1 26M24 4c-1 9-1 16 1 24" fill="none" stroke="currentColor" stroke-width="3.6" stroke-linecap="round"/></symbol>
   <symbol id="i-gun" viewBox="0 0 32 32"><path d="M3 12h22l4 3v4H14l-2 8H6l1-8H3z" fill="#ff8a3d" stroke="#6b2f12" stroke-width="1.7" stroke-linejoin="round"/><rect x="11" y="5" width="9" height="7" rx="3" fill="#8dff7a" stroke="#2f7a2a" stroke-width="1.6"/></symbol>
-  <symbol id="i-cam" viewBox="0 0 32 32"><rect x="3" y="9" width="26" height="17" rx="4" fill="none" stroke="currentColor" stroke-width="3"/><circle cx="16" cy="17.5" r="5" fill="none" stroke="currentColor" stroke-width="3"/><path d="M11 9l2-4h6l2 4" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/></symbol>
+  <symbol id="i-fly" viewBox="0 0 24 24"><path d="M12 2l3 3.6h-2V10h4.4V8L21 12l-3.6 4v-2H13v4.4h2L12 22l-3-3.6h2V14H6.6v2L3 12l3.6-4v2H11V5.6H9z" fill="#2b1a10"/></symbol><symbol id="i-lock" viewBox="0 0 24 24"><path d="M7 11V8a5 5 0 0 1 10 0v3" fill="none" stroke="#2b1a10" stroke-width="2.6"/><rect x="4.5" y="10.5" width="15" height="11" rx="3" fill="#2b1a10"/></symbol><symbol id="i-arrow" viewBox="0 0 24 24"><path d="M12 4l8 9h-5v7H9v-7H4z" fill="#2b1a10"/></symbol><symbol id="i-cam" viewBox="0 0 32 32"><rect x="3" y="9" width="26" height="17" rx="4" fill="none" stroke="currentColor" stroke-width="3"/><circle cx="16" cy="17.5" r="5" fill="none" stroke="currentColor" stroke-width="3"/><path d="M11 9l2-4h6l2 4" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/></symbol>
   <symbol id="i-pick" viewBox="0 0 32 32"><path d="M8 28 19 11" stroke="#9a6236" stroke-width="3.6" stroke-linecap="round"/><path d="M7 7c7-4 17-1 21 9-5-4-9-6-11-6-3-1-6-2-10-3z" fill="#dfe7ec" stroke="#6f7f8c" stroke-width="1.6" stroke-linejoin="round"/></symbol>
   <symbol id="i-stone" viewBox="0 0 32 32"><path d="M5 22 9 11l8-4 9 5 2 9-6 5H10z" fill="#aaa59d" stroke="#5d5953" stroke-width="1.8" stroke-linejoin="round"/><path d="m9 11 7 4 10-3M16 15l1 11" fill="none" stroke="#d6d2ca" stroke-width="1.8"/></symbol>
   <symbol id="i-iron" viewBox="0 0 32 32"><path d="M5 22 9 11l8-4 9 5 2 9-6 5H10z" fill="#8a7f7a" stroke="#4d3a33" stroke-width="1.8" stroke-linejoin="round"/><path d="m11 13 4-2 2 3-3 3zM19 16l5-1 1 4-4 2zM12 20l4 0 1 3-4 1z" fill="#ffa877" stroke="#a4532d" stroke-width="1"/></symbol>
@@ -74,7 +74,7 @@
   <div class="top">
     <div class="purse"><span class="chip"><svg class="i"><use href="#i-wood"/></svg><b id="nWood">۰</b></span><span class="chip"><svg class="i"><use href="#i-coin"/></svg><b id="nCoin">۰</b><small id="nInc"></small></span></div>
     <div class="goal" id="goal"></div>
-    <div class="tools"><button id="btnView" class="round" aria-label="عوض کردن دوربین"><svg class="i"><use href="#i-cam"/></svg></button><button id="btnPause" class="round" aria-label="توقف"><svg class="i"><use href="#i-pause"/></svg></button></div>
+    <div class="tools"><button id="btnFree" class="round" aria-label="دید آزاد"><svg class="i"><use href="#i-fly"/></svg></button><button id="btnView" class="round" aria-label="عوض کردن دوربین"><svg class="i"><use href="#i-cam"/></svg></button><button id="btnPause" class="round" aria-label="توقف"><svg class="i"><use href="#i-pause"/></svg></button></div>
   </div>
   <div class="map"><canvas id="map" width="220" height="220"></canvas><span id="clock"></span><div class="lv" id="lv" aria-label="سطح"><b id="nLv">۱</b></div></div>
   <div class="side"><div class="danger" id="danger"><svg class="i"><use href="#i-eye"/></svg><div class="meter"><i></i></div><span></span></div><div class="danger bitten" id="bite" hidden><svg class="i"><use href="#i-fang"/></svg><div class="meter"><i></i></div><span></span><button id="btnCure" data-do="cure" hidden>پادزهر</button></div><div class="chip rune" id="rune" hidden><svg class="i"><use href="#i-rune"/></svg><span></span></div><div class="chip ores" id="ores" hidden></div></div>
@@ -86,6 +86,9 @@
   <div id="hotbar" role="toolbar" aria-label="وسایل"></div>
   <div id="stick"><i></i></div>
   <div class="pads"><button id="pFire" class="pad main" aria-label="زدن"></button><button id="pJump" class="pad" aria-label="پریدن"><svg class="i"><use href="#i-jump"/></svg></button><button id="pCrouch" class="pad" aria-label="نشستن"><svg class="i"><use href="#i-crouch"/></svg></button></div>
+  <div id="freebar" hidden><div class="fseg"><span>با کشیدن انگشت:</span><button data-fmode="look">نگاه کن</button><button data-fmode="go">برو جلو و عقب</button><button data-fmode="up">برو بالا و پایین</button></div><div class="fact"><button id="fHold"><svg class="i"><use href="#i-lock"/></svg>ثابت نگه دار</button><button id="fSpeed">سرعت</button><button id="fBack">برگشت به بازی</button></div></div>
+  <div id="freepad" hidden><button data-go="u+"><svg class="i"><use href="#i-arrow"/></svg>بالا</button><button data-go="f+"><svg class="i"><use href="#i-arrow"/></svg>جلو</button><i></i><button data-go="r-"><svg class="i l"><use href="#i-arrow"/></svg>چپ</button><i></i><button data-go="r+"><svg class="i r"><use href="#i-arrow"/></svg>راست</button><button data-go="u-"><svg class="i d"><use href="#i-arrow"/></svg>پایین</button><button data-go="f-"><svg class="i d"><use href="#i-arrow"/></svg>عقب</button><i></i></div>
+  <div id="fring" hidden><i></i></div>
   <button id="pSmoke" class="pad" hidden aria-label="بمب دودزا"><svg class="i"><use href="#i-smoke"/></svg><b></b></button>
   <button id="pRune" class="pad" hidden aria-label="موج نور"><svg class="i"><use href="#i-rune"/></svg><kbd>Q</kbd></button>
 </main>
@@ -113,6 +116,7 @@
 <script src="js/chars.js"></script>
 <script src="js/sculpt.js"></script>
 <script src="js/beast.js"></script>
+<script src="js/ghoul.js"></script>
 <script src="js/build.js"></script>
 <script src="js/mine.js"></script>
 <script src="js/items.js"></script>
@@ -121,6 +125,7 @@
 <script src="js/quest.js"></script>
 <script src="js/giant.js"></script>
 <script src="js/player.js"></script>
+<script src="js/free.js"></script>
 <script src="js/bite.js"></script>
 <script src="js/intro.js"></script>
 <script src="js/ai.js"></script>

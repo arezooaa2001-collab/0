@@ -7,20 +7,20 @@ const Giant = (() => {
   /* ----- when he comes: the player picks any hour, only nights or only noons. In that time he is sure to come; outside it he sleeps, far away ----- */
   const WINDOW = { any: [0, 1], night: [.7, .97], noon: [.25, .45] }; // parts of the day: 20:00 to 5:00, and 11:00 to 15:00
   let came = false, visitAt = .4, planDay = 0;
-  const open = () => { const [a, b] = WINDOW[G.when] || WINDOW.any; return G.time >= a && G.time <= b; };
+  const open = () => { if (G.horde) return true; const [a, b] = WINDOW[G.when] || WINDOW.any; return G.time >= a && G.time <= b; };
   /** choose the hour of today's sure visit */
-  function plan() { came = false; planDay = G.day; visitAt = G.when === 'any' ? lerp(Math.max(.12, Math.min(.85, G.time + .05)), .93, Math.random() * .8) : 0; }
+  function plan() { came = false; planDay = G.day; visitAt = G.horde ? lerp(Math.max(G.time, G.DUSK), .94, .1 + Math.random() * .7) : G.when === 'any' ? lerp(Math.max(.12, Math.min(.85, G.time + .05)), .93, Math.random() * .8) : 0; }
   function sleep() { const P = G.player.pos; pos.set(P.x > 0 ? -1900 : 1900, 0, P.z > 0 ? -1900 : 1900); setState('away'); g.meter = 0; g.speed = 0; tgt = null; vis = 0; }
   function schedule() {
     if (planDay !== G.day) plan(); const now = open(), P = G.player.pos;
     if (!now) { if (g.state === 'away' || ['chase', 'grab', 'stun', 'slip', 'nap'].includes(g.state)) return; if (G.playT < 1 || dist2(pos, P) > World.radius * .8) { if (g.state === 'leave') UI.toast('غول رفت بخوابد. فعلاً خیالت راحت!', 'ok'); sleep(); } else if (g.state !== 'leave') setState('leave'); return; }
-    if (g.state === 'away' || g.state === 'leave') { if (g.state === 'away') { const a = G.player.yaw + Math.PI + rnd(-.9, .9), r = 125; pos.set(clamp(P.x + Math.sin(a) * r, -1850, 1850), 0, clamp(P.z + Math.cos(a) * r, -1850, 1850)); } if (G.when !== 'any') came = false; setState('roam'); tgt = null; }
-    if (dist2(pos, P) < 20) came = true; if (!came && g.state === 'roam' && G.time >= visitAt && G.playT > 38 && cool <= 0) { setState('come'); if (Math.random() < .4) stalkT = Math.min(stalkT, 12); if (dist2(pos, P) > 200) far(150), setState('come'); Snd.roar(pos); UI.toast({ any: 'غول بویت را حس کرد و دارد می‌آید!', night: 'شب شد؛ غول بیدار شد و دارد می‌آید!', noon: 'ظهر شد؛ غول بیدار شد و دارد می‌آید!' }[G.when], 'no'); }
+    if (g.state === 'away' || g.state === 'leave') { if (g.state === 'away') { const a = G.player.yaw + Math.PI + rnd(-.9, .9), r = 125; pos.set(clamp(P.x + Math.sin(a) * r, -1850, 1850), 0, clamp(P.z + Math.cos(a) * r, -1850, 1850)); } if (G.when !== 'any' && !G.horde) came = false; setState('roam'); tgt = null; }
+    if (dist2(pos, P) < 20) came = true; if (!came && g.state === 'roam' && G.time >= visitAt && G.playT > 38 && cool <= 0) { setState('come'); if (Math.random() < .4) stalkT = Math.min(stalkT, 12); if (dist2(pos, P) > 200) far(150), setState('come'); Snd.roar(pos); UI.toast({ any: 'غول بویت را حس کرد و دارد می‌آید!', night: 'شب شد؛ غول بیدار شد و دارد می‌آید!', noon: 'ظهر شد؛ غول بیدار شد و دارد می‌آید!' }[G.horde ? 'any' : G.when], 'no'); }
   }
   function init() { if (g.body) Chars.free(g.body); g.body = Chars.monster(Chars.GIANT); scene.add(g.body.root); }
   function far(min = 230) { const P = G.player.pos, a = rnd(TAU); pos.set(clamp(P.x + Math.sin(a) * min, -1850, 1850), 0, clamp(P.z + Math.cos(a) * min, -1850, 1850)); g.state = 'roam'; g.quiet = false; g.meter = 0; tgt = null; g.act = null; g.seen = 99; }
   function look() {
-    const P = G.player, d = dist2(pos, P.pos); let range = (G.night > .6 ? 46 : 52) * (P.crouch ? .6 : 1) * (G.gear.has('cloak') ? .7 : 1) * (G.lantern && G.night > .5 ? 1.3 : 1) * (P.speed > 5 ? 1.15 : 1);
+    const P = G.player, d = dist2(pos, P.pos); if (Free.fly) return 0; let range = (G.night > .6 ? 46 : 52) * (P.crouch ? .6 : 1) * (G.gear.has('cloak') ? .7 : 1) * (G.lantern && G.night > .5 ? 1.3 : 1) * (P.speed > 5 ? 1.15 : 1);
     if (g.blind > G.t) range *= .3; if (P.pos.y - pos.y > 3 && P.hidden) return 0;
     if (d > range || (P.hidden && !(g.state === 'chase' && g.seen < .6 && d < 13))) return 0; const f = Math.abs(angDiff(g.yaw, Math.atan2(P.pos.x - pos.x, P.pos.z - pos.z))); let v = f < 1.15 ? 1 : d < 13 ? .7 : 0; if (!v) return 0;
     if (Build.blocked(pos.x, pos.z, P.pos.x, P.pos.z, 1.3, P.pos.y)) v *= .12; v *= 1 - .35 * World.WX.mist - .15 * World.WX.rain; const ux = (P.pos.x - pos.x) / d, uz = (P.pos.z - pos.z) / d; let n = 0; World.eachTree((pos.x + P.pos.x) / 2, (pos.z + P.pos.z) / 2, d / 2, t => { if (t.cut) return; const s = Math.abs((t.x - pos.x) * uz - (t.z - pos.z) * ux); if (s < t.r + .35) n++; }); return v * Math.pow(.74, n) * (1 - d / range * .75);
@@ -44,7 +44,7 @@ const Giant = (() => {
     }
   }
   /* ----- stalking: without a sound he stands among the trees and stares. He moves only while nobody looks at him ----- */
-  let stalkT = 70, eyesOn = 0, nerve = 2.6, met = false, close = 0, called = 0, who = null, ember = 0; const SLY = ['stalk', 'slink', 'cross'];
+  let stalkT = 70, eyesOn = 0, nerve = 2.6, met = false, close = 0, ember = 0; const SLY = ['stalk', 'slink', 'cross'];
   const inView = () => { const c = G.cam, dx = pos.x - c.position.x, dz = pos.z - c.position.z, d = Math.hypot(dx, dz) || 1; if (d > World.radius) return false; c.getWorldDirection(_v); return (dx * _v.x + dz * _v.z) / (d * (Math.hypot(_v.x, _v.z) || 1)) > Math.cos(Math.min(1.45, Math.atan(Math.tan(c.fov * .00873) * c.aspect) + .12)); };
   /** can the camera see him? 2: his head, high up. 1: only low down, under the branches. 0: trunks and leaves hide him, and there he creeps on */
   let clearT = 0, sight = 0; const inSight = dt => { if ((clearT -= dt) > 0) return sight; clearT = .12; const c = G.cam.position, dx = pos.x - c.x, dz = pos.z - c.z, d = Math.hypot(dx, dz) || 1, ux = dx / d, uz = dz / d; let hi = 0, lo = 0; World.eachTree((pos.x + c.x) / 2, (pos.z + c.z) / 2, d / 2, t => { if (t.cut) return; const a = (t.x - c.x) * ux + (t.z - c.z) * uz; if (a < 1.5 || a > d + 1) return; const q = Math.abs((t.x - c.x) * uz - (t.z - c.z) * ux); if (q < t.r + .25) lo += 2; else if (q < t.r + .8) lo++; if (a < d - 1 && q < (t.type === 'pine' ? 2.1 : t.type === 'oak' || t.type === 'maple' ? 2.2 : 1) * t.s) hi += 2; }); return sight = hi < 2 ? 2 : lo < 2 ? 1 : 0; };
@@ -55,24 +55,21 @@ const Giant = (() => {
     World.eachTree(pos.x, pos.z, 2.2, t => { if (t.cut) return; const ex = t.x - pos.x, ez = t.z - pos.z, q = Math.hypot(ex, ez) || .1, r = 1.2 + t.r; if (q < r) { pos.x -= ex / q * (r - q) * .7; pos.z -= ez / q * (r - q) * .7; } }); for (const [a, b, r] of Mine.solid || []) { const ex = pos.x - a, ez = pos.z - b, q = Math.hypot(ex, ez) || 1; if (q < r + 2) { pos.x += ex / q * (r + 2 - q); pos.z += ez / q * (r + 2 - q); } } Build.collide(pos, 2, pos.y + 1);
   }
   function sneak(dt) {
-    if (cool > 0 || G.playT < 95 || G.menu || (stalkT -= dt * (G.night > .6 ? 1.5 : 1) * (1 + .7 * (G.red || 0))) > 0 || inView()) return false; const P = G.player, y = P.yaw, home = P.room || P.hidden; met = false; eyesOn = close = called = 0; nerve = rnd(2.1, 3.4); g.meter = 0; g.tilt = 0;
+    if (cool > 0 || G.playT < 95 || G.menu || Free.fly || (stalkT -= dt * (G.night > .6 ? 1.5 : 1) * (1 + .7 * (G.red || 0))) > 0 || inView()) return false; const P = G.player, y = P.yaw, home = P.room || P.hidden; met = false; eyesOn = close = 0; nerve = rnd(2.1, 3.4); g.meter = 0; g.tilt = 0;
     if (!home && Math.random() < .36) { const s = Math.random() < .5 ? 1 : -1, f = rnd(27, 36), w = f * 1.75, fx = Math.sin(y), fz = Math.cos(y), rx = -fz, rz = fx; if (put(P.pos.x + fx * f + rx * s * w, P.pos.z + fz * f + rz * s * w)) { tgt = { x: P.pos.x + fx * f * 1.15 - rx * s * w * 1.3, z: P.pos.z + fz * f * 1.15 - rz * s * w * 1.3 }; g.yaw = Math.atan2(tgt.x - pos.x, tgt.z - pos.z); setState('cross'); return true; } }
     for (let i = 0; i < 9; i++) { const a = y + Math.PI + rnd(-1.15, 1.15), r = home ? rnd(24, 32) : rnd(31, 42); if (put(P.pos.x + Math.sin(a) * r, P.pos.z + Math.cos(a) * r)) { g.yaw = Math.atan2(P.pos.x - pos.x, P.pos.z - pos.z); setState('stalk'); if (G.playT < 1e9 && Math.random() < .5) Snd.snap(pos); return true; } } stalkT = 4; return false;
   }
-  /** a voice that sounds like somebody you know */
-  function call() { const P = G.player, L = People.list.filter(n => n.form === 'human' && dist2(n.pos, P.pos) > 24); if (!L.length) return; who = pick(L); called = G.t; Snd.mimic(pos, 6); UI.whisper(`صدای «${who.name}» از لای درخت‌ها:`, pick(P.room || P.hidden ? ['در را باز کن... منم...', 'بیا بیرون... خطر رفته...', 'می‌دانم آن تویی...'] : ['کمک! پایم گیر کرده...', 'بیا این‌جا... یک چیزی پیدا کردم...', 'من گم شده‌ام... بیا پیشم...', 'نترس... بیا نزدیک‌تر...'])); }
   function flee(why) { setState('slink'); g.tilt = 0; if (why) UI.toast(why, 'ok'); }
   function rush(why) { setState('chase'); g.seen = 0; g.meter = 1; last.copy(G.player.pos); g.act = 'roar'; g.hold = .95; leapT = rnd(3, 6); leap = 0; Snd.scream(pos, .7); Snd.roar(pos, 1.1); Snd.alert(); UI.toast(why, 'no'); G.shake = Math.max(G.shake, .5); Nature.scatter(pos); }
   function stalk(dt, d, P) {
     g.t += dt; const home = P.room || P.hidden, seen = inView() && (inSight(dt) > 1 ? d < 42 : sight ? d < 20 : d < 11), to = Math.atan2(P.pos.x - pos.x, P.pos.z - pos.z); g.meter = damp(g.meter, 0, 3, dt); if (d > 75 || g.t > 75) return setState('roam'); if (G.menu === 'chat') return flee('');
     if (seen) { // caught in the act: stock-still, only the head slowly falls to one side
       eyesOn += dt; g.speed = 0; g.act = sight === 1 ? 'peek' : 'stare'; g.yaw = dampAng(g.yaw, to, 3, dt); g.tilt = clamp(eyesOn / nerve); g.u = g.tilt;
-      if (!met && d < 44 && eyesOn > .25) { met = true; Snd.sting(clamp(1.35 - d / 50, .5, 1)); G.stats.stalk = (G.stats.stalk || 0) + 1; if (G.stats.stalk < 4) UI.toast('آن‌جا ایستاده و نگاهت می‌کند! تا نگاهش کنی جلو نمی‌آید', 'no'); if (who && called && G.t - called < 25) UI.whisper('', `آن صدای ${who.name} نبود...`); }
+      if (!met && d < 44 && eyesOn > .25) { met = true; Snd.sting(clamp(1.35 - d / 50, .5, 1)); G.stats.stalk = (G.stats.stalk || 0) + 1; if (G.stats.stalk < 4) UI.toast('آن‌جا ایستاده و نگاهت می‌کند! تا نگاهش کنی جلو نمی‌آید', 'no'); }
       if (eyesOn > nerve) { if (!home && d < 19 && Math.random() < .5) rush('حمله کرد! بدو!'); else { flee(met ? 'زل زدی و عقب رفت!' : ''); if (met) G.xpAdd?.(3); } }
       return;
     }
     if (d > 60) { eyesOn = 0; } eyesOn = Math.max(0, eyesOn - dt * .25); g.tilt = 0; const stop = home ? 11 : 7;
-    if (!called && g.t > 1.5 && d > 14 && d < 40 && (G.night > .4 || G.scary) && Math.random() < dt * .35) call();
     if (d > stop) { g.act = 'creep'; glide(P.pos.x, P.pos.z, d > 26 ? 7.5 : lerp(2.6, 6, clamp((d - 7) / 19)) + (P.speed > 4 ? 3.2 : 0), dt); if (Math.random() < dt * .22 && d < 24) pick([Snd.click, Snd.breath, Snd.snap])(pos, .8); return; }
     g.act = 'stare'; g.u = 1; g.speed = 0; g.yaw = dampAng(g.yaw, to, 6, dt); const o = close; close += dt; if (!o) { Snd.breath(pos, 1.1); if (!home) UI.whisper('', pick(['پشت سرت...', 'برنگرد...', 'نفسش را حس می‌کنی...'])); }
     if (home) { if (close > 6) flee('رفت... ولی می‌داند این‌جایی'); } else if (close > 2.6) rush('از پشت سرت حمله کرد! بدو!');
@@ -92,6 +89,8 @@ const Giant = (() => {
   }
   function slip(sec, why) { if (['stun', 'grab', 'caged', 'away', 'slip', 'nap'].includes(g.state)) return false; const v = Math.max(g.speed, 4); setState('slip'); g.stunT = sec; g.speed = v; Snd.slip(pos); setTimeout(() => { Snd.thud(pos, 1.2); G.shake = Math.max(G.shake, .7); }, 320); Fx.dust(pos, 3, 18, '#e8dcb8', 1.8, 5); if (why !== '') UI.toast(why || 'غول سُر خورد!', 'ok'); return true; }
   function nap(sec) { if (['stun', 'grab', 'caged', 'away', 'leave'].includes(g.state)) return false; setState('nap'); g.stunT = sec; g.meter = 0; return true; }
+  /** one of his people tells him where you are */
+  let heard = -99; function hear(p) { if (G.playT < 60 || G.t - heard < 24 || ['away', 'caged', 'leave', 'stun', 'nap', 'slip', 'grab', 'chase'].includes(g.state)) return false; heard = G.t; if (dist2(pos, p) > 130) far(105); setState('noise'); tgt = { x: p.x + rnd(-5, 5), z: p.z + rnd(-5, 5) }; g.t = 0; Snd.roar(pos, .8); return true; }
   function setState(s) { const old = g.state; g.state = s; g.t = 0; g.act = null; g.wait = 0; g.quiet = SLY.includes(s); if (SLY.includes(old) && !g.quiet) { stalkT = rnd(70, 130); g.tilt = 0; } }
   function stun(sec, why) { if (['stun', 'grab', 'caged', 'away'].includes(g.state)) return false; setState('stun'); g.stunT = sec; g.meter = 0; Snd.thud(pos, 1.1); Fx.dust(pos, 4, 24, '#e8dcb8', 2, 6); G.shake = .8; UI.toast(why, 'ok'); G.stats.fooled = (G.stats.fooled || 0) + 1; G.xpAdd?.(6); return true; }
   function update(dt) {
@@ -132,6 +131,6 @@ const Giant = (() => {
     if (b.stepped && d < 170 && !g.quiet) { Snd.giantStep(pos); G.shake = Math.max(G.shake, .32 * clamp(1 - d / 60)); if (d < 90) { const s = Math.sin(b.ph) > 0 ? 1 : -1; Fx.dust({ x: pos.x + Math.cos(g.yaw) * s * 1.3, y: pos.y, z: pos.z - Math.sin(g.yaw) * s * 1.3 }, 1, 6, '#d8c79c', 1.3, 3); } }
     U.giant.value.set(pos.x, pos.y, pos.z, g.speed > .3 ? .42 : .25);
   }
-  Object.assign(g, { sneakNow(kind) { stalkT = 0; cool = 0; const r = Math.random; if (kind) Math.random = () => kind === 'cross' ? .1 : .9; const ok = sneak(0); Math.random = r; return ok; }, inView, init, update, draw, far, stun, slip, nap, setState, plan, swipe() { g.smashU = .001; Snd.claw(pos); }, lose(sec) { g.meter = 0; g.seen = 9; g.blind = G.t + sec; if (['chase', 'noise', 'come', 'search', ...SLY].includes(g.state)) { last.set(G.player.pos.x + rnd(-22, 22), 0, G.player.pos.z + rnd(-22, 22)); setState('search'); } }, noise(p, r) { if (G.mode !== 'play' || G.playT < 75 || !['roam', 'search'].includes(g.state)) return; const d = Math.hypot(p.x - pos.x, p.z - pos.z); if (d < r * 1.25 && Math.random() < .8) { tgt = { x: p.x + rnd(-9, 9), z: p.z + rnd(-9, 9) }; setState('noise'); } }, lure(p, sec) { if (['stun', 'grab', 'caged', 'away', 'leave', 'slip', 'nap'].includes(g.state)) return; lureT = sec; tgt = { x: p.x, z: p.z }; g.meter = Math.min(g.meter, .5); if (g.state !== 'noise') setState('noise'); g.t = 0; } });
+  Object.assign(g, { sneakNow(kind) { stalkT = 0; cool = 0; const r = Math.random; if (kind) Math.random = () => kind === 'cross' ? .1 : .9; const ok = sneak(0); Math.random = r; return ok; }, inView, init, update, draw, far, hear, stun, slip, nap, setState, plan, swipe() { g.smashU = .001; Snd.claw(pos); }, lose(sec) { g.meter = 0; g.seen = 9; g.blind = G.t + sec; if (['chase', 'noise', 'come', 'search', ...SLY].includes(g.state)) { last.set(G.player.pos.x + rnd(-22, 22), 0, G.player.pos.z + rnd(-22, 22)); setState('search'); } }, noise(p, r) { if (G.mode !== 'play' || G.playT < 75 || !['roam', 'search'].includes(g.state)) return; const d = Math.hypot(p.x - pos.x, p.z - pos.z); if (d < r * 1.25 && Math.random() < .8) { tgt = { x: p.x + rnd(-9, 9), z: p.z + rnd(-9, 9) }; setState('noise'); } }, lure(p, sec) { if (['stun', 'grab', 'caged', 'away', 'leave', 'slip', 'nap'].includes(g.state)) return; lureT = sec; tgt = { x: p.x, z: p.z }; g.meter = Math.min(g.meter, .5); if (g.state !== 'noise') setState('noise'); g.t = 0; } });
   g.rest = s => { cool = s; }; G.noise = g.noise; return g;
 })();
