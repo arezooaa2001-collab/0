@@ -1,0 +1,82 @@
+// One playable world: land, water, plants, buildings, towers, weather and everything that moves on
+// its own. The game asks it for ground heights, free places and collisions.
+import * as THREE from '../vendor/three.js';
+import { Terrain } from '../gfx/terrain.js';
+import { Water, Tsunami } from '../gfx/water.js';
+import { Veg } from '../gfx/veg.js';
+import { Fx } from '../gfx/fx.js';
+import { Weather } from '../gfx/weather.js';
+import { Struct } from '../gfx/struct.js';
+import { sdfMesh } from '../gfx/sdf.js';
+import { texMeta } from '../gfx/textures.js';
+import { setG, G, S as SL, Q, shared } from '../gfx/globals.js';
+import { loadPack } from '../core/pack.js';
+import { Phys } from './phys.js';
+import { Tower } from './towers.js';
+import { K } from './kit.js';
+import { RNG, makeNoise, hashStr, Emitter, TAU, lerp, clamp, smooth, damp } from '../core/util.js';
+
+const V = THREE.Vector3;
+export class World extends Emitter {
+  constructor(engine, env, base = 'assets/') { super(); this.e = engine; this.env = env; this.base = base; this.group = new THREE.Group(); this.towers = []; this.anim = []; this.fires = []; this.smokes = []; this.taken = []; this.time = 0; this.gravity = env.gravity ?? 1; this.R0 = env.R ?? 190; this.fogMul = 1; this.tide = 0; }
+
+  async load(tick = async () => {}) {
+    const { env, e: E, base } = this, seed = hashStr(env.id), N = this.N = makeNoise(env.seed ?? seed), R = this.R = new RNG(env.seed ?? seed); const land = this.land = env.make(N, R, this);
+    const raw = land.height; this.pads = [...(land.pads ?? [])]; this.spawn = env.spawn ?? [0, 0]; const tp = this.pickTowers(raw, R); this.tp = tp; const flat = env.tower.pad ?? 1; if (flat) for (const t of tp) this.pads.push({ x: t.x, z: t.z, r: 5.5, f: 7, h: t.h ?? Math.max(raw(t.x, t.z), env.tower.min ?? -1e3) });
+    const pads = this.pads, hf = pads.length ? (x, z) => { let h = raw(x, z); for (const p of pads) { const dx = x - p.x, dz = z - p.z, d = dx * dx + dz * dz, o = p.r + p.f; if (d < o * o) h = lerp(p.h, h, smooth(p.r, o, Math.sqrt(d))); } return h; } : raw;
+    const T = this.t = new Terrain(E, { ...land, height: hf, far: land.far ?? raw }); await T.generate(k => tick(.02 + k * .26)); this.ph = new Phys(T); await tick(.3); await T.build(E.renderer, base); this.group.add(T.group); await tick(.42);
+    this.wo = { level: -999, wave: 0, mode: 'water', color: 0x0b4a5a, shallow: 0x2f9c93, density: .09, foam: 1, foamCol: 0xffffff, ...(env.water ?? env.flood ?? {}) }; if (!env.water) this.wo.level = -999; this.water = new Water(E, this.wo); this.water.bind(T); this.group.add(this.water.mesh); this.wave = new Tsunami(E, env.wave ?? 'water'); this.group.add(this.wave.mesh);
+    this.fx = new Fx(E); this.fx.ground = (x, z) => Math.max(T.heightAt(x, z), this.water.level > -500 && !env.under ? this.water.level - .4 : -1e4); this.group.add(this.fx.group); this.wx = new Weather(E, T); this.group.add(this.wx.group); await tick(.46);
+    const S = this.S = new Struct(E, await texMeta(base), this.ph, seed + 3); S.fires = this.fires; S.smokes = this.smokes; for (const t of tp) { const tw = new Tower(this, S, t.style ?? env.tower.style, t.x, t.z, t.yaw, t.H ?? env.tower.H ?? 21, { ...env.tower.o, ...t.o }); this.towers.push(tw); this.group.add(tw.mesh); this.claim(t.x, t.z, 7); }
+    await tick(.5); if (env.build) { env.build(this, S, R, K, N); } this.group.add(S.finish()); this.bakeGlow(); await tick(.56); await S.ready(base); this.wind = this.wx.wind; await tick(.64);
+    this.veg = new Veg(E, T, base, seed + 9); this.group.add(this.veg.group); this.ph.veg = this.veg; const av = (x, z, rule) => rule.loose ? this.taken.some(o => (o.x - x) ** 2 + (o.z - z) ** 2 < (o.r * .55) ** 2) : this.taken.some(o => (o.x - x) ** 2 + (o.z - z) ** 2 < o.r * o.r); const rules = env.veg?.(N, this) ?? []; let i = 0; for (const r of rules) { await this.veg.add({ avoid: av, ...r }); await tick(.64 + .24 * ++i / rules.length); } for (const g of [].concat(env.grass ?? [])) await this.veg.grass(g);
+    await tick(.9); this.ambience(); this.wx.keep = env.keep; this.wx.base.wet = env.wet ?? 0; this.wx.base.snow = env.snowy ?? 0; this.wx.set(env.weather ?? 'clear', env.weatherO); this.wx.jump(); E.scene.add(this.group); await Promise.all(this.jobs ?? []); await tick(.95); return this;
+  }
+  // light that lamps, fires and crystals throw on the ground, walls and people around them
+  bakeGlow() {
+    const src = [...(this.S.glow ?? []), ...(this.glows ?? []), ...this.fires.map(f => ({ p: f.p, c: f.lc ?? 0xff8a3a, r: 7 + f.r * 13, w: .7 + f.r * 2.2 }))], n = 512, sz = 1 / G[SL.terr * 4], F = new Float32Array(n * n * 5), c = new THREE.Color(); if (!src.length) return;
+    for (const s of src) { c.set(s.c); const cx = (s.p.x / sz + .5) * n, cz = (s.p.z / sz + .5) * n, r = s.r / sz * n, x0 = Math.max(0, Math.floor(cx - r)), x1 = Math.min(n - 1, Math.ceil(cx + r)), z0 = Math.max(0, Math.floor(cz - r)), z1 = Math.min(n - 1, Math.ceil(cz + r)); for (let z = z0; z <= z1; z++) for (let x = x0; x <= x1; x++) { const d = Math.hypot(x + .5 - cx, z + .5 - cz) / r; if (d >= 1) continue; const k = s.w * (1 - d * d) ** 2 / (1 + d * d * 9), o = (z * n + x) * 5; F[o] += c.r * k; F[o + 1] += c.g * k; F[o + 2] += c.b * k; F[o + 3] += k * s.p.y; F[o + 4] += k; } }
+    const H = new Uint16Array(n * n * 4), h = THREE.DataUtils.toHalfFloat; for (let i = 0; i < n * n; i++) { const o = i * 5, w = F[o + 4]; if (!w) continue; H[i * 4] = h(F[o]); H[i * 4 + 1] = h(F[o + 1]); H[i * 4 + 2] = h(F[o + 2]); H[i * 4 + 3] = h(F[o + 3] / w); } const t = this.tGl = new THREE.DataTexture(H, n, n, THREE.RGBAFormat, THREE.HalfFloatType); t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; shared.tGl.value = t;
+  }
+  ambience() { const { env, e: E } = this; E.sky.set({ ...env.sky }); this.t0 = env.sky.time ?? 12; this.tt = this.t0; E.grade = { con: 1.24, sat: 1.18, ...env.grade }; const f = this.fogP = { d: .0011, b: .012, y: 0, max: .97, start: 20, a: [1, 1, 1], ...env.fog }; setG('fogA', ...f.a, f.start); E.reflectY = env.mirror ?? (env.water && !env.under && !['lava', 'cloud', 'swamp', 'ice'].includes(env.water.mode) ? env.water.level : null); this.reflect0 = E.reflectY; }
+
+  // towers: one near the start, the rest on two rings, always on ground one can reach
+  pickTowers(h, R) {
+    const T = this.env.tower, out = [], sl = (x, z) => Math.hypot(h(x - 4, z) - h(x + 4, z), h(x, z - 4) - h(x, z + 4)) / 8, n = T.n ?? 7; if (T.at) return T.at.map(([x, z, yaw, o]) => ({ x, z, yaw: yaw ?? 0, ...o }));
+    const rings = [[24, 34], [52, 74], [52, 74], [52, 78], [96, 130], [96, 135], [100, 140], [100, 145], [110, 150]]; const [sx, sz] = this.spawn; const a0 = R.next() * TAU;
+    for (let i = 0; i < n; i++) { let b = null, bs = -1e9; const [r0, r1] = rings[i]; for (let k = 0; k < 70; k++) { const a = i === 0 ? R.next() * TAU : a0 + (i <= 3 ? i / 3 : (i - 4) / (n - 4) + .13) * TAU + (R.next() - .5) * 1.5, r = R.range(r0, r1) * (T.spread ?? 1), x = sx + Math.cos(a) * r, z = sz + Math.sin(a) * r, y = h(x, z); let s = -sl(x, z) * 14 - Math.abs(y - (T.at0 ?? 4)) * .12; if (T.ok && !T.ok(x, z, y)) s -= 80; for (const o of out) { const d = Math.hypot(o.x - x, o.z - z); if (d < 42) s -= (42 - d) * 1.5; } if (s > bs) { bs = s; b = { x, z }; } } b.yaw = Math.atan2(sx - b.x, sz - b.z) + (R.next() - .5) * .8; if (i === 0) b.yaw = Math.atan2(sx - b.x, sz - b.z); out.push(b); }
+    return out;
+  }
+  claim(x, z, r) { this.taken.push({ x, z, r }); }
+  free(x, z, r) { return !this.taken.some(o => (o.x - x) ** 2 + (o.z - z) ** 2 < (o.r + r) ** 2) && Math.hypot(x - this.spawn[0], z - this.spawn[1]) > r + 5; }
+  // place a building: claims the ground, starts it at terrain height
+  put(x, z, yaw, r, fn, o = {}) { if (!o.force && !this.free(x, z, r)) return false; if (r) this.claim(x, z, r); const y = o.y ?? this.t.heightAt(x, z); this.S.begin(x, y + (o.dy ?? 0), z, yaw); fn(this.S); this.S.end(); return true; }
+  scatter(n, r0, r1, r, fn, o = {}) { const R = this.R; let c = 0; for (let k = 0; k < n * 14 && c < n; k++) { const a = R.next() * TAU, d = Math.sqrt(R.range(r0 * r0, r1 * r1)), x = this.spawn[0] + Math.cos(a) * d, z = this.spawn[1] + Math.sin(a) * d, y = this.t.heightAt(x, z); if (o.max !== undefined && y > o.max) continue; if (y < (o.min ?? -1e9) || this.t.slopeAt(x, z) > (o.slope ?? .4)) continue; if (this.put(x, z, o.yaw?.(x, z) ?? R.next() * TAU, r, S => fn(S, x, z, y, c), o)) c++; } return c; }
+  add(obj) { this.group.add(obj); return obj; }
+  sdf(parts, kind, x, y, z, o = {}) { const m = sdfMesh(parts, kind, o); m.position.set(x, y, z); if (o.yaw) m.rotation.y = o.yaw; if (o.s) m.scale.setScalar(o.s); this.group.add(m); return m; }
+  // a packed model used as scenery
+  model(id, x, z, yaw = 0, o = {}) { const job = loadPack(id, this.base, THREE).then(p => { const i = p.instantiate({ cloneMaterials: !!o.tint }), s = o.s ?? 1, y = (o.y ?? this.t.heightAt(x, z)) + (o.dy ?? 0); i.root.position.set(x, y, z); i.root.rotation.set(o.rx ?? 0, yaw, o.rz ?? 0, 'YXZ'); i.root.scale.setScalar(s); if (o.tint) for (const m of i.meshes) { m.material.color.multiply(new THREE.Color(o.tint)); if (o.rough) m.material.roughness = o.rough; } if (o.solid !== false && p.box) { const b = p.box; this.ph.add({ k: 'b', x, z, y0: y, y1: y + (b[4] - 0) * s, hx: (b[3] - b[0]) / 2 * s * .9, hz: (b[5] - b[2]) / 2 * s * .92, yaw }); } this.group.add(i.root); if (i.skeleton) i.root.updateMatrixWorld(true); o.done?.(i); return i; }).catch(e => console.warn('model', id, e)); (this.jobs ??= []).push(job); return job; }
+
+  height(x, z) { return this.t.heightAt(x, z); }
+  wl(x, z) { return this.water.levelAt(x, z); }
+  // a place on the ground for something to appear
+  spot(cx, cz, r0, r1, o = {}) { let b = null, bs = -1e9; for (let k = 0; k < 26; k++) { const a = Math.random() * TAU, r = lerp(r0, r1, Math.random()), x = clamp(cx + Math.cos(a) * r, -this.R0 - 20, this.R0 + 20), z = clamp(cz + Math.sin(a) * r, -this.R0 - 20, this.R0 + 20), y = this.t.heightAt(x, z), wd = this.water.level - y; let s = -this.t.slopeAt(x, z) * 4 + Math.random(); if (this.env.water && !this.env.under) { if (o.water) s += wd > (o.deep ?? 2) ? 10 : -10 + wd; else if (wd > .4) s -= 8 + wd; } if (this.ph.near(x, z, 1.5).length) s -= 5; if (y < (this.env.floorY ?? -1e9)) s -= 50; if (s > bs) { bs = s; b = new V(x, y, z); } } return b; }
+  tower(x, z, ok = true) { let b = null, bd = 1e9; for (const t of this.towers) { if (ok && !t.ok) continue; const d = Math.hypot(t.lad.x - x, t.lad.z - z); if (d < bd) { bd = d; b = t; } } if (b) b.d = bd; return b; }
+  setTime(h) { this.tt = ((h % 24) + 24) % 24; }
+
+  update(dt, cam) {
+    const E = this.e, s = E.sky, w = this.wx; this.time += dt; w.update(dt, G[SL.cam * 4 + 3] > .5); s.cur.cloud = w.cur.cloud * (this.env.sky.cloudMul ?? 1); s.cur.storm = Math.round(damp(s.cur.storm, w.cur.dim, .7, dt) * 40) / 40 || (w.cur.dim > .02 ? .025 : 0); if (Math.abs(s.cur.storm - w.cur.dim) < .03) s.cur.storm = Math.round(w.cur.dim * 40) / 40;
+    // the clock eases towards the wanted hour in small steps, because each step recomputes the sky
+    this.tc = (this.tc ?? 0) - dt; let d = this.tt - s.cur.time; if (d > 12) d -= 24; if (d < -12) d += 24; if (Math.abs(d) > .02 && this.tc <= 0) { this.tc = .12; s.cur.time = (s.cur.time + clamp(d * .14, -.55, .55) + Math.sign(d) * .015 + 24) % 24; if (Math.abs(d) < .06) s.cur.time = this.tt; }
+    const f = this.fogP, k = f.d * w.cur.fog * this.fogMul, t = w.cur.tint; setG('fog', k, f.b * (w.cur.fog > 3 ? .5 : 1), f.y, Math.max(f.max, w.cur.fog > 4 ? .99 : 0)); setG('fogA', f.a[0] * t[0], f.a[1] * t[1], f.a[2] * t[2], w.cur.fog > 4 ? 4 : f.start); this.fx.wind.copy(w.wind);
+    for (const a of this.anim) a(dt, E.time); for (const o of this.towers) o.update(dt); this.veg.update(dt, cam); this.water.update(cam);
+    // fires near the camera burn, far ones sleep
+    this.ft = (this.ft ?? 0) + dt; if (this.ft > .05) { const q = Math.min(.1, this.ft); this.ft = 0; let n = 0; for (const i of this.fires) { if (i.off) continue; const d2 = i.p.distanceToSquared(cam); if (d2 < 4900 && n++ < 10) this.fx.flame(i.p, i.r, q, { smoke: i.r > .4, n: d2 > 900 ? .5 : 1, c: i.c }); } n = 0; for (const i of this.smokes) if (i.p.distanceToSquared(cam) < 26000 && n++ < 6) this.fx.smoke(i.p, i.r ?? .5, q, { rate: i.rate ?? 3, a: i.a ?? .22, up: i.up ?? 1.4, life: i.life ?? 6, grow: 5, c: i.c }); }
+    let n = 0; for (const i of this.fires) if (!i.off && i.p.distanceToSquared(cam) < 2500 && n++ < 4) E.light(i.p, i.lc ?? 0xff8a3a, (8 + 60 * i.r) * (.85 + .2 * Math.sin(E.time * 13 + i.p.x) * Math.sin(E.time * 7.3)), 10 + i.r * 14);
+    this.t.flush(); const L = s.lightDir; if (!this.sd || this.sd.dot(L) < .99996) { this.sd = L.clone(); this.t.shade(L); }
+  }
+  late(cam) { this.t.update(cam, this.e.frustum); }
+  // change the land and keep plants on it
+  dig(x, z, r, fn, mat) { this.t.edit(x, z, r, fn, mat); this.veg.reground(x, z, r); }
+  dispose() { this.e.scene.remove(this.group); if (this.tGl) { this.tGl.dispose(); shared.tGl.value = this.noGl ??= new THREE.DataTexture(new Uint8Array(4), 1, 1); shared.tGl.value.needsUpdate = true; } this.t.dispose(); this.water.dispose(); this.wave.dispose(); this.fx.dispose(); this.wx.dispose(); this.S.dispose(); this.veg.dispose(); for (const t of this.towers) t.dispose(); this.m = null; }
+}
