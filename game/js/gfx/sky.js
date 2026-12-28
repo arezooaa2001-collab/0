@@ -121,7 +121,7 @@ export class Sky {
     u.uAmb.value.set(this.amb.r, this.amb.g, this.amb.b); u.uSteps.value = [4, 7, 12, 16][Q.level];
     for (const [k, b] of [['uB0', p.body], ['uB1', p.body2]]) { const o = u[k].value, q = u[k + 'c'].value; if (b) { V.set(Math.cos(b.el) * Math.cos(b.az), Math.sin(b.el), Math.cos(b.el) * Math.sin(b.az)); o.set(V.x, V.y, V.z, b.r); q.set(...b.col, b.type); } else o.w = 0; }
     const ld = this.lightDir; setG('sun', ld.x, ld.y, ld.z, 1); setG('sunCol', this.sunCol.r, this.sunCol.g, this.sunCol.b, (p.noCloudShadow ? 0 : 1) * .72 * smooth(.12, .5, cov) * (1 - this.night * .7) * (1 - c.storm));
-    const glow = this.night > .5 ? .02 : .07 * (1 - c.storm); setG('fogB', this.sunCol.r * glow, this.sunCol.g * glow, this.sunCol.b * glow, 1);
+    const glow = this.night > .5 ? .02 : .07 * (1 - c.storm); setG('fogB', this.sunCol.r * glow, this.sunCol.g * glow, this.sunCol.b * glow, this.cover ?? 0);
     // ambient light under water follows the day
     G[S.misc * 4] = clamp((this.amb.r * .3 + this.amb.g * .6 + this.amb.b * .1) * 1.6 + this.sunCol.g * .10 * Math.max(0, ld.y), .012, 1.6);
   }
@@ -134,8 +134,8 @@ vec3 stars(vec3 d){
   vec3 a = abs(d); vec2 uv; float f; if (a.x > a.y && a.x > a.z) { uv = d.yz / a.x; f = d.x > 0. ? 1. : 2.; } else if (a.y > a.z) { uv = d.xz / a.y; f = d.y > 0. ? 3. : 4.; } else { uv = d.xy / a.z; f = d.z > 0. ? 5. : 6.; }
   vec3 c = vec3(0.);
   for (int l = 0; l < 2; l++) { float sc = l == 0 ? 75. : 160.; vec2 g = uv * sc, id = floor(g), q = fract(g) - .5; float r = h31(vec3(id, f + float(l) * 7.)); if (r > .86) { vec2 o = vec2(h31(vec3(id, f + 11.)), h31(vec3(id, f + 23.))) - .5; float dd = length(q - o * .7); float m = pow(h31(vec3(id, f + 5.)), 6.) * 3. + .16; float tw = .75 + .25 * sin(uTime * (2. + r * 5.) + r * 90.); c += mix(vec3(.75,.85,1.25), vec3(1.25,1.,.75), h31(vec3(id, 3.))) * m * tw * smoothstep(.11 + .05 * m, .0, dd); } }
-  float b = dot(d, normalize(vec3(.35,.5,-.79))); float band = exp(-b * b * 14.); vec2 mq = vec2(atan(d.z, d.x) * .35, d.y * .7);
-  float n = texture2D(tCl, mq * 1.1).r, n2 = texture2D(tCl, mq * 2.7 + .3).b; c += band * (vec3(.30,.26,.36) * smoothstep(.35, .85, n) * .32 + vec3(.5,.42,.34) * smoothstep(.55, .95, n * .6 + n2 * .5) * .22);
+  float b = dot(d, normalize(vec3(.35,.5,-.79))); float band = exp(-b * b * 14.); float th = atan(d.z, d.x) * .15915494; // whole numbers of turns, or there is a seam
+  float n = textureLod(tCl, vec2(th * 2., d.y * .77), 0.).r, n2 = textureLod(tCl, vec2(th * 6. + .3, d.y * 1.9 + .3), 0.).b; c += band * (vec3(.30,.26,.36) * smoothstep(.35, .85, n) * .32 + vec3(.5,.42,.34) * smoothstep(.55, .95, n * .6 + n2 * .5) * .22);
   return c;
 }
 vec4 body(vec3 d, vec4 b, vec4 bc, vec3 sun){
@@ -171,6 +171,7 @@ void main(){
         float l = cd(p + toS, h + .16, uCl.x); float sh = exp(-(l * 2.1 + a * .6)) * (.45 + .75 * h); float al = 1. - exp(-a * 15. / n); vec3 c = mix(dark * (.55 + .6 * h), lit * 1.18, sh) + uSunC * sh * ph * .075; acc += T * al * c; T *= 1. - al; } }
     float far = smoothstep(.012, .13, d.y); vec3 hc = skyAt(vec3(d.x, max(d.y, .03), d.z)); col = mix(col, acc * uClT + col * T, far * (1. - .0 * T)); }
   if (d.y < .015) { float k = smoothstep(.015, -.02, d.y); col = mix(col, skyAt(normalize(vec3(d.x, .012, d.z))) * uG[4].rgb, k); }
+  if (uG[5].w > .004) { vec3 hc = skyAt(normalize(vec3(d.x, clamp(d.y, .015, .35), d.z))) * uG[4].rgb + uG[5].rgb * pow(max(mu, 0.), 7.); col = mix(col, hc, uG[5].w * mix(1., .86, smoothstep(.1, .9, d.y))); }
   col += uG[14].rgb * (.35 + .8 * pow(max(d.y, 0.), .5));
   if (uG[9].w > .5) { float up = clamp(d.y * .5 + .5, 0., 1.); col = uG[13].rgb * (.35 + 1.25 * up * up) * uG[16].x + uG[14].rgb * .3; }
   gl_FragColor = vec4(min(col, vec3(60.)), 1.);

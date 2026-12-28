@@ -4,9 +4,9 @@
 // checks on their own machine whether a bite or a fireball reached them.
 import * as THREE from '../vendor/three.js';
 import { loadPack } from '../core/pack.js';
-import { Q as QL } from '../gfx/globals.js';
+import { Q as QL, extend } from '../gfx/globals.js';
 import { RIGS } from './rigs.js';
-import { clamp, damp, dampAng, lerp, oops, smooth, angDiff, TAU } from '../core/util.js';
+import { clamp, damp, dampAng, lerp, oops, smooth, angDiff, wait, TAU } from '../core/util.js';
 
 const V = THREE.Vector3, rnd = Math.random;
 const _a = new V(), _b = new V(), _c = new V(), _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _x = new V(1, 0, 0);
@@ -27,10 +27,10 @@ export const FOES = {
   spider: { fa: 'عنکبوت غول‌پیکر', en: 'Giant spider', type: 'g', hp: 120, dmg: 15, sp: 7.6, walk: 2.6, turn: 5, r: .9, h: .9, len: .6, hip: .5, reach: 2.6, cd: 1.2, wind: .3, wk: ['walk', 2.4], run: ['walk', 4.6], climb: 3.4, rear: .5, cry: 2.2, venom: 1, pts: 90 },
   mantis: { fa: 'آخوندک بیگانه', en: 'Alien mantis', type: 'g', hp: 480, dmg: 40, sp: 8.6, walk: 3.2, turn: 2.6, r: 1.2, h: 3.6, len: 2.6, hip: 1.9, reach: 5, cd: 1.6, wind: .5, s: 1.45, idle: 'idle', legs: [6.5, 1.1], chains: [['Thigh_l_58', 'Shin_l_57', 'Foot_l_56'], ['Thigh_r_70', 'Shin_r_69', 'Foot_r_68'], ['Bicep_l_13', 'Forearm_l_12', 'Claw_l_11'], ['Bicep_r_23', 'Forearm_r_22', 'Claw_r_21']], tw: 8, big: 1, cry: 1.1, knock: 8, pts: 320 },
   scorpion: { fa: 'عقرب', en: 'Scorpion', type: 'g', hp: 170, dmg: 24, sp: 7.4, walk: 2, turn: 3.6, r: .9, h: 1.2, len: 1, hip: .6, reach: 3.2, cd: 1.7, wind: .8, wk: ['walk', 3.2], run: ['walk', 5.2], atk: ['attack', 2], idle: 'idle', die: 'die', venom: 1, cry: 1.9, pts: 120 },
-  zombie: { fa: 'زامبی', en: 'Zombie', type: 'g', hp: 75, dmg: 13, sp: 5.9, walk: .8, turn: 3.4, r: .38, h: 1.8, len: 0, hip: 1, reach: 1.7, cd: 1.1, wind: .42, wk: ['walk', .55], run: ['run', 4.04], atk: ['attack', 1], idle: 'idle', die: 'die', climb: 1.6, cry: 1, pts: 45 },
+  zombie: { fa: 'زامبی', en: 'Zombie', type: 'g', hp: 75, dmg: 13, sp: 5.9, walk: .8, turn: 3.4, r: .38, h: 1.8, len: 0, hip: 1, reach: 1.7, cd: 1.1, wind: .42, wk: ['walk', .55], run: ['run', 4.04], atk: ['attack', 1], idle: 'idle', die: 'die', climb: 1.6, cry: 1, pts: 45, gain: 1.3 },
   skeleton: { fa: 'اسکلت', en: 'Skeleton', type: 'g', hp: 90, dmg: 18, sp: 6.8, walk: 1.6, turn: 4, r: .4, h: 1.85, len: 0, hip: 1, reach: 2.2, cd: 1.2, wind: .6, run: ['run', 5], atk: ['attack', 1.3], idle: 'idle', die: 'die', climb: 2.1, cry: 1.3, pts: 60 },
-  hellwolf: { fa: 'گرگ', en: 'Wolf', type: 'g', s: 1.35, hp: 85, dmg: 14, sp: 11.2, walk: 3, turn: 4.4, r: .45, h: 1.1, len: .8, hip: .6, reach: 2.2, cd: 1, wind: .24, run: ['run', 7.5], pounce: 1, cry: 1.4, pts: 65 },
-  yeti: { fa: 'یتی', en: 'Yeti', type: 'g', s: 1.12, hp: 560, dmg: 42, sp: 8.7, walk: 2.2, turn: 2.2, r: 1, h: 3.7, len: 0, hip: 1.8, reach: 4, cd: 1.7, wind: .55, wk: ['walk', 2.2], run: ['run', 7], atk: ['attack', 1], smash: 'smash', idle: 'idle', die: 'die', tw: 9, big: 1, cry: .7, step: 2.4, knock: 10, rock: 1, pts: 330 },
+  hellwolf: { fa: 'گرگ', en: 'Wolf', type: 'g', s: 1.35, hp: 85, dmg: 14, sp: 11.2, walk: 3, turn: 4.4, r: .45, h: 1.1, len: .8, hip: .6, reach: 2.2, cd: 1, wind: .24, run: ['run', 7.5], pounce: 1, cry: 1.4, pts: 65, gain: 2.6 },
+  yeti: { fa: 'یتی', en: 'Yeti', type: 'g', s: 1.12, hp: 560, dmg: 42, sp: 8.7, walk: 2.2, turn: 2.2, r: 1, h: 3.7, len: 0, hip: 1.8, reach: 4, cd: 1.7, wind: .55, wk: ['walk', 2.2], run: ['run', 7], atk: ['attack', 1], smash: 'smash', idle: 'idle', die: 'die', tw: 9, big: 1, cry: .7, step: 2.4, knock: 10, rock: 1, pts: 330, pale: 1 },
   knight: { fa: 'شوالیه‌ی نفرین‌شده', en: 'Cursed knight', type: 'g', yaw: Math.PI, hp: 210, dmg: 28, sp: 5.6, walk: 1.8, turn: 3, r: .55, h: 2.3, len: 0, hip: 1.1, reach: 2.6, cd: 1.5, wind: .5, idle: 'idle', legs: [6.4, .75], arm: 1, cry: .8, pts: 140 },
   mech: { fa: 'ربات جنگی', en: 'War robot', type: 'g', s: 1.5, hp: 620, dmg: 34, sp: 6.8, walk: 2.4, turn: 2, r: 1.2, h: 5.4, len: 0, hip: 2.6, reach: 4, cd: 2.4, wind: .5, wk: ['walk', 3.6], run: ['run', 8], idle: 'idle', tw: 9, big: 1, metal: 1, gun: { k: 'laser', d: [7, 60], cd: 2.6, n: 5, dmg: 11, v: 60 }, step: 2.6, cry: .6, knock: 8, pts: 380 },
   drone: { fa: 'پهپاد', en: 'Drone', type: 'f', hp: 85, dmg: 9, sp: 13, turn: 3, r: .8, h: .9, len: 0, reach: 0, fly: 'idle', alt: [7, 12], hover: [12, 20], metal: 1, gun: { k: 'laser', d: [4, 44], cd: 2.3, n: 3, dmg: 9, v: 52, clip: 'fire' }, cry: 2, pts: 85 },
@@ -51,6 +51,7 @@ class PackRig {
     const I = this.inst = pack.instantiate({ cloneMaterials: true }); I.root.rotation.y = d.yaw ?? 0; I.root.scale.setScalar(d.s ?? 1); this.piv.add(I.root); this.meshes = I.meshes;
     this.mx = new THREE.AnimationMixer(I.root); this.an = {}; this.phase = rnd() * 6; this.t = rnd() * 9; this.acc = 0;
     for (const c of pack.clips ?? []) { const a = this.an[c.name] = this.mx.clipAction(c); a.play(); a.time = rnd() * c.duration; a.setEffectiveWeight(0); a.w = 0; if (['attack', 'smash', 'die', 'roar'].includes(c.name) && !(c.name === d.slam)) { a.setLoop(THREE.LoopOnce, 1); a.clampWhenFinished = true; a.time = 0; } }
+    const G = o.gain ?? d.gain; if (G) for (const m of this.meshes) { if (G.length) m.material.color.setRGB(...G); else m.material.color.multiplyScalar(G); } if (d.pale) for (const m of this.meshes) extend(m.material, 'pale', sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n { float l = dot(diffuseColor.rgb, vec3(.35, .5, .15)); diffuseColor.rgb = mix(vec3(.30, .36, .44), vec3(.88, .92, .97), smoothstep(.015, .16, l)); }'); });
     if (d.legs) this.findLegs(); if (d.arm) this.arm = I.bones.find(b => /Upperarm_R/i.test(b.name)); if (o.tint) this.tint(o.tint);
   }
   // legs of a model without a walk: chains that end at the ground
@@ -84,7 +85,7 @@ export class Creature {
     this.g = g; this.kind = kind; const d = this.d = { ...FOES[kind], ...o.def }; this.id = o.id ?? g.nid(); this.p = new V(o.x ?? 0, o.y ?? 0, o.z ?? 0); this.v = new V(); this.yaw = o.yaw ?? rnd() * TAU; this.pitch = 0; this.roll = 0; this.size = o.size ?? 1; this.lv = o.lv ?? 1; this.maxHp = this.hp = d.hp * (o.hp ?? 1) * Math.max(.2, this.size) ** .8; this.dk = (o.dmg ?? 1) * clamp(this.size, .4, 3) ** .5; this.sk = o.sp ?? 1; this.side = o.side ?? 'foe'; this.owner = o.owner ?? null; this.name = o.name ?? null; this.tint = o.tint ?? null; this.ttl = o.ttl ?? 0; this.spec = o.spec ?? null;
     this.st = 'spawn'; this.t = 0; this.at = null; this.an = 0; this.cd = 1 + rnd(); this.gc = 2 + rnd() * 2; this.bc = 3 + rnd() * 3; this.rt = 0; this.spd = 0; this.ground = d.type === 'g'; this.tg = null; this.think = rnd() * .4; this.go = null; this.stuck = 0; this.av = 0; this.oa = rnd() * TAU; this.alive = true; this.hitT = 0; this.bs = rnd() * 9; this.stp = 0; this.burst = 0; this.slow = 0;
   }
-  async build() { const r = this.spec ? await this.g.crea.custom(this.spec) : this.d.rig ? RIGS[this.d.rig]() : await PackRig.make(this.kind, this.g.base, { tint: this.tint }); if (this.gone) { r.dispose(); return this; } this.rig = r; r.root.scale.setScalar(this.size); this.g.w.group.add(r.root); this.show(0); return this; }
+  async build() { const r = this.spec ? await this.g.crea.custom(this.spec) : this.d.rig ? RIGS[this.d.rig]() : await PackRig.make(this.kind, this.g.base, { tint: this.d.gain?.length ? null : this.tint, gain: this.d.gain }); if (this.gone) { r.dispose(); return this; } this.rig = r; r.root.scale.setScalar(this.size); this.g.w.group.add(r.root); this.show(0); return this; }
   // moods: set for everybody (g.mods) or for this one alone, with a time limit
   q(k) { return this.g.mods[k] || (this.md?.[k] > 0); }
   mood(k, sec) { (this.md ??= {})[k] = sec; }
@@ -102,7 +103,8 @@ export class Creature {
 
   // ── the host's part: choosing whom to hunt and how to move ──
   update(dt) {
-    const g = this.g, d = this.d; this.t += dt; this.cd -= dt; this.gc -= dt; this.bc -= dt; this.rt = Math.max(0, this.rt - dt); this.slow = Math.max(0, this.slow - dt); this.angry = Math.max(0, (this.angry ?? 0) - dt); if (this.kb) { this.kb = Math.max(0, this.kb - dt); }
+    const g = this.g, d = this.d; if (!this.rig && !this.shell && (this.late = (this.late ?? 0) + dt) < 12) return; // nobody bites before he can be seen
+    this.t += dt; this.cd -= dt; this.gc -= dt; this.bc -= dt; this.rt = Math.max(0, this.rt - dt); this.slow = Math.max(0, this.slow - dt); this.angry = Math.max(0, (this.angry ?? 0) - dt); if (this.kb) { this.kb = Math.max(0, this.kb - dt); }
     if (this.ttl && this.alive && (this.ttl -= dt) <= 0) { this.leave = 1; } if (this.st === 'die') return this.dying(dt); if (this.net) return this.follow(dt);
     if (this.st === 'spawn' && this.t > .5) { this.st = 'hunt'; if (rnd() < (d.big ? 1 : .35)) this.roar(); } if (this.md) for (const k in this.md) this.md[k] -= dt; if (this.q('freeze')) { this.spd = 0; this.v.set(0, 0, 0); this.at = null; return; } if (this.q('dance') || d.still) { this.spd = damp(this.spd, 0, 6, dt); this.at = null; this.tg = null; if (d.type === 'g') this.solve(dt); if (!d.still) this.yaw += Math.sin(this.t * 2.2 + this.bs) * dt * 1.4; return; }
     if ((this.think -= dt) <= 0) { this.think = .35 + rnd() * .3; this.pick(); } this[{ g: 'walk', f: 'soar', s: 'swim', k: 'stay' }[d.type]](dt); this.attack(dt); const lim = g.w.R0 + 70, q = Math.hypot(this.p.x, this.p.z); if (q > lim) { this.p.x *= lim / q; this.p.z *= lim / q; } if (this.leave && (this.t > 9 && !this.tg || this.lt++ > 600)) this.gone = 1;
@@ -234,10 +236,14 @@ export class Creatures {
   blast(p, r, dmg, from, skip) { let n = 0; for (const c of this.list) { if (!c.alive || c === skip) continue; const m = c.mid(_c), q = Math.max(0, m.distanceTo(p) - c.r - c.d.len * c.size * .5); if (q < r) { c.hurt(dmg * (1 - q / r * .6), from, { any: !from }); n++; } } return n; }
   // run over
   ram(v, sp) { for (const c of this.list) { if (!c.alive || c.d.type !== 'g' || (c.rm ?? 0) > this.g.t) continue; const q = Math.hypot(c.p.x - v.p.x, c.p.z - v.p.z); if (q > v.def.r * v.scale + v.def.l * .7 * v.scale + c.r || Math.abs(c.p.y - v.p.y) > 3) continue; c.rm = this.g.t + .6; const k = sp * (v.def.ram ?? 1) * 6; c.hurt(k, v.driver, { push: _b.set(v.v.x * .9, 4, v.v.z * .9).clone() }); this.g.snd('thud', c.p, 1); if (c.d.big && (v.def.ram ?? 1) < 3) { v.v.multiplyScalar(.2); v.hurt(sp * 1.2, c.p); } } }
+  // fetch the bodies of those who may come, one after the other; one of them stays so that its shaders do too
+  async prepare(kinds) {
+    const g = this.g, w = g.w; for (const k of new Set(kinds)) { const d = FOES[k]; if (!d || d.rig) continue; if (g.gone || g.w !== w) return; try { const p = await loadPack(d.pack ?? k, g.base, THREE); if (g.gone || g.w !== w) return; if (!this.keep) { this.keep = new PackRig(p, d, {}); this.keep.root.visible = false; await g.e.renderer.compileAsync?.(this.keep.root, g.e.camera, g.e.scene); } } catch (e) { console.warn('body', k, e); } await wait(180); }
+  }
   shell(kind, o = {}) { const c = new Creature(this.g, kind, { ...o, ttl: 0 }); c.st = 'hunt'; c.t = 1; c.shell = true; c.build().catch(e => { console.warn('body', kind, e); }); return c; }
   get(id) { return this.list.find(c => c.id === id); }
   dismiss() { for (const c of this.list) if (c.side !== 'friend') { c.leave = 1; c.lt = 0; } }
-  clear() { for (const c of this.list) c.remove(); this.list.length = 0; }
+  clear() { for (const c of this.list) c.remove(); this.list.length = 0; this.keep?.dispose(); this.keep = null; }
   // built by a wish: see wish/make.js
   async custom(spec) { return this.g.makeRig(spec); }
 }

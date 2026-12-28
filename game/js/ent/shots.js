@@ -2,6 +2,7 @@
 // Each one is a point with a drawn trail; who it can hurt depends on who fired it.
 import * as THREE from '../vendor/three.js';
 import { clamp, damp, oops, TAU } from '../core/util.js';
+import { makeRock } from '../gfx/trees.js';
 
 const V = THREE.Vector3, rnd = Math.random, _a = new V(), _b = new V(), _d = new V();
 // c: glow colour (HDR), s: drawn size, solid: colour of a real little body, hot: burning trail
@@ -9,16 +10,19 @@ const LOOK = {
   shell: { c: [6, 3, .8], s: .22, trail: .5, boom: 1 }, ball: { solid: 0x1c1c1e, s: .32, boom: 1, smoke: 1 }, rocket: { c: [7, 3, .6], s: .26, smoke: 1, boom: 1, fire: 1 }, torpedo: { solid: 0x39424a, s: .28, bub: 1, boom: 1 }, star: { c: [5, 3.8, 1.2], s: .34, spark: 1, magic: [6, 4.2, 1.4] },
   laser: { c: [9, .8, .35], s: .07, long: 2.4 }, fireball: { c: [7, 2.3, .3], s: .85, fire: 1, boom: 1 }, rock: { solid: 0x6d645a, s: .75, dust: 1, boom: 0 }, arrow: { solid: 0x3b2c1c, s: .035, long: 1.1 }, boulder: { solid: 0x5c544c, s: 1.5, dust: 1, boom: 0 }, bomb: { solid: 0x23272a, s: .5, boom: 1 }, lava: { c: [6, 1.6, .15], s: .7, fire: 1, boom: 1 }, ice: { c: [.8, 2, 3.2], s: .5, spark: 1, magic: [.8, 2.4, 4] }, meteor: { c: [7, 2.6, .5], s: 1.4, fire: 1, boom: 1, smoke: 1 }, plasma: { c: [1.2, 5, 7], s: .5, spark: 1, magic: [1, 4, 6] }
 };
-const geos = {}; const geo = k => geos[k] ??= k === 'arrow' ? new THREE.CylinderGeometry(1, 1, 30, 5).rotateX(Math.PI / 2) : k === 'torpedo' ? new THREE.CapsuleGeometry(.8, 3.4, 4, 10).rotateX(Math.PI / 2) : k === 'ball' || k === 'bomb' ? new THREE.SphereGeometry(1, 14, 10) : new THREE.DodecahedronGeometry(1, 1);
+const geos = {}; const geo = k => geos[k] ??= k === 'arrow' ? new THREE.CylinderGeometry(1, 1, 30, 5).rotateX(Math.PI / 2) : k === 'torpedo' ? new THREE.CapsuleGeometry(.8, 3.4, 4, 10).rotateX(Math.PI / 2) : k === 'bomb' ? new THREE.LatheGeometry([[0, -1.7], [.26, -1.62], [.46, -1.3], [.55, -.7], [.55, .1], [.42, .75], [.2, 1.25], [.2, 1.35], [.52, 1.42], [.52, 1.95], [.45, 1.95], [.45, 1.46], [0, 1.4]].map(q => new THREE.Vector2(...q)), 14) : k === 'ball' ? new THREE.SphereGeometry(1, 14, 10) : new THREE.DodecahedronGeometry(1, 1);
 const mats = {}; const mat = c => mats[c] ??= new THREE.MeshStandardMaterial({ color: c, roughness: .75, metalness: .1 });
 
 export class Shots {
-  constructor(g) { this.g = g; this.list = []; this.gh = []; }
+  constructor(g) { this.g = g; this.list = []; this.gh = []; this.st = null; this.stones().catch(e => console.warn('stones', e)); }
+  // falling stones are cut from the rock of this world
+  async stones() { const V = this.g.w.veg, r = V.kinds.find(q => q.rock)?.rule ?? { tex: this.g.env.id === 'city' ? 'concrete' : 'rock' }, m = await V.rockMat(r); this.st = { m, g: [3, 8, 14].map(s => makeRock(s, V.noise, { d: 2, cuts: r.cuts })) }; }
+  body(k, L) { const S = (k === 'boulder' || k === 'rock') && this.st; return S ? new THREE.Mesh(S.g[rnd() * 3 | 0], S.m) : new THREE.Mesh(geo(k), mat(L.solid)); }
   // {k, p, v, dmg, r (blast radius, 0 = direct hit only), from, foe, g, home, ttl}
-  add(o) { const L = LOOK[o.k] ?? LOOK.shell, s = { ...o, p: o.p.clone(), v: o.v.clone(), t: 0, L, ttl: o.ttl ?? 6 }; if (L.solid !== undefined) { const m = s.m = new THREE.Mesh(geo(o.k), mat(L.solid)); m.scale.setScalar(L.s * (o.size ?? 1)); m.castShadow = true; m.position.copy(s.p); this.g.w.group.add(m); s.rx = rnd() * 6; } if (L.long) { s.tr = this.g.w.fx.ribbon({ pts: [s.p.clone(), s.p.clone()], w: L.s, c: L.c ?? [.3, .24, .16], add: L.solid === undefined, a: 1 }); } this.list.push(s); return s; }
+  add(o) { const L = LOOK[o.k] ?? LOOK.shell, s = { ...o, p: o.p.clone(), v: o.v.clone(), t: 0, L, ttl: o.ttl ?? 6 }; if (L.solid !== undefined) { const m = s.m = this.body(o.k, L); m.scale.setScalar(L.s * (o.size ?? 1)); m.castShadow = true; m.position.copy(s.p); this.g.w.group.add(m); s.rx = rnd() * 6; } if (L.long) { s.tr = this.g.w.fx.ribbon({ pts: [s.p.clone(), s.p.clone()], w: L.s, c: L.c ?? [.3, .24, .16], add: L.solid === undefined, a: 1 }); } this.list.push(s); return s; }
   // only for show: something on its way to a marked spot, arriving after d seconds; up: height of the arc
-  ghost(k, a, b, d, up = 0, size = 1) { const L = LOOK[k] ?? LOOK.shell, s = { k, L, a: a.clone(), b: b.clone(), d, up, size, t: 0, p: a.clone(), v: new V() }; if (L.solid !== undefined) { const m = s.m = new THREE.Mesh(geo(k), mat(L.solid)); m.scale.setScalar(L.s * size); m.castShadow = true; m.position.copy(a); this.g.w.group.add(m); } this.gh.push(s); return s; }
-  ghosts(dt) { for (let i = this.gh.length - 1; i >= 0; i--) { const s = this.gh[i], u = (s.t += dt) / s.d; if (u >= 1) { this.gh.splice(i, 1); if (s.m) { if (s.k === 'arrow') { const m = s.m; m.position.copy(s.b); this.g.w.fx.after(5, () => m.removeFromParent()); } else s.m.removeFromParent(); } continue; } _b.copy(s.p); s.p.lerpVectors(s.a, s.b, u); s.p.y += Math.sin(u * Math.PI) * s.up; s.v.subVectors(s.p, _b).divideScalar(Math.max(dt, .001)); if (s.m) { s.m.position.copy(s.p); if (s.k === 'arrow') s.m.lookAt(_a.copy(s.p).add(s.v)); else { s.m.rotation.x += dt * 4; s.m.rotation.z += dt * 2.5; } } this.trail(s, dt); } }
+  ghost(k, a, b, d, up = 0, size = 1) { const L = LOOK[k] ?? LOOK.shell, s = { k, L, a: a.clone(), b: b.clone(), d, up, size, t: 0, p: a.clone(), v: new V() }; if (L.solid !== undefined) { const m = s.m = this.body(k, L); m.scale.setScalar(L.s * size); m.castShadow = true; m.position.copy(a); this.g.w.group.add(m); } this.gh.push(s); return s; }
+  ghosts(dt) { for (let i = this.gh.length - 1; i >= 0; i--) { const s = this.gh[i], u = (s.t += dt) / s.d; if (u >= 1) { this.gh.splice(i, 1); if (s.m) { if (s.k === 'arrow') { const m = s.m; m.position.copy(s.b); this.g.w.fx.after(5, () => m.removeFromParent()); } else s.m.removeFromParent(); } continue; } _b.copy(s.p); s.p.lerpVectors(s.a, s.b, u); s.p.y += Math.sin(u * Math.PI) * s.up; s.v.subVectors(s.p, _b).divideScalar(Math.max(dt, .001)); if (s.m) { s.m.position.copy(s.p); if (s.k === 'arrow') s.m.lookAt(_a.copy(s.p).add(s.v)); else if (s.k !== 'bomb') { s.m.rotation.x += dt * 4; s.m.rotation.z += dt * 2.5; } } this.trail(s, dt); } }
   update(dt) {
     this.ghosts(dt); for (let i = this.list.length - 1; i >= 0; i--) { const s = this.list[i]; if (!s) continue; try { this.fly(i, s, dt); } catch (e) { oops('shot ' + s.k, e); const j = this.list.indexOf(s); if (j >= 0) this.list.splice(j, 1); s.m?.removeFromParent(); } }
   }
