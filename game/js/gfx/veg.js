@@ -16,6 +16,11 @@ uniform vec4 uG[20]; uniform sampler2D tCl; attribute vec2 aE;
 vec3 windOff(vec3 wo, float y, float flex, float ph, float leaf){ float t = uG[0].x; float g = texture2D(tCl, wo.xz * .0021 - uG[6].xy * t * .014).r; float st = uG[6].z * (.25 + 1.5 * g); float sw = sin(t * 1.25 + wo.x * .21 + wo.z * .17) * .45 + .75; vec3 o = vec3(uG[6].x, 0., uG[6].y) * st * sw * flex; float f = t * (4.2 + ph * 4.) + ph * 41. + y * 1.7; o += vec3(sin(f), sin(f * 1.3 + 1.), cos(f * .9)) * .05 * leaf * (.35 + st); return o; }
 #endif
 `;
+// leaves and trunks between the camera and the player dissolve, so nobody loses sight of themselves in a wood
+const SEE = /* glsl */`
+#ifdef USE_FOG
+      { vec3 sb = vec3(uG[10].x, uG[10].y + .95, uG[10].z) - cameraPosition; float sl = length(sb); sb /= sl; vec3 sq = vFogW - cameraPosition; float st = dot(sq, sb); if (sl < 17. && st < sl - .8) { float sr = length(sq - sb * st); if (smoothstep(.34, .95, sr) < fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715))))) discard; } }
+#endif`;
 const cardMat = (map, o = {}) => {
   const m = new THREE.MeshStandardMaterial({ map, alphaTest: o.at ?? .42, side: THREE.DoubleSide, vertexColors: true, roughness: o.rough ?? .74, metalness: 0, alphaToCoverage: Q.level >= 2 }); m.defines = { ...(m.defines ?? {}), LEAF: (o.trans ?? 1).toFixed(2) }; if (o.nosurf) m.defines.NO_SURF = 1;
   return extend(m, 'card' + (o.leaf ?? 1) + (o.nosurf ? 'n' : ''), sh => {
@@ -24,14 +29,14 @@ const cardMat = (map, o = {}) => {
       { vec3 wo = instanceMatrix[3].xyz; float s2 = dot(instanceMatrix[1].xyz, instanceMatrix[1].xyz); transformed += windOff(wo, position.y, aE.x, aE.y, ${(o.leaf ?? 1).toFixed(1)}) * mat3(instanceMatrix) / s2; }
       #endif`);
     sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>
-      { vec2 ts = vec2(textureSize(map, 0)); vec2 a = dFdx(vMapUv * ts), b = dFdy(vMapUv * ts); float ld = .5 * log2(max(max(dot(a, a), dot(b, b)), 1.)); diffuseColor.a *= 1. + ld * .24; }`)
+      { vec2 ts = vec2(textureSize(map, 0)); vec2 a = dFdx(vMapUv * ts), b = dFdy(vMapUv * ts); float ld = .5 * log2(max(max(dot(a, a), dot(b, b)), 1.)); diffuseColor.a *= 1. + ld * .24; }` + SEE)
       .replace('#include <normal_fragment_begin>', 'vec3 normal = normalize(vNormal); vec3 nonPerturbedNormal = normal;');
   });
 };
 const barkMat = (map, nm, o = {}) => extend(new THREE.MeshStandardMaterial({ map, normalMap: nm, vertexColors: true, roughness: .92, ...o }), 'bark', sh => { sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n' + WIND_V).replace('#include <begin_vertex>', `#include <begin_vertex>
       #ifdef USE_INSTANCING
       { vec3 wo = instanceMatrix[3].xyz; float s2 = dot(instanceMatrix[1].xyz, instanceMatrix[1].xyz); transformed += windOff(wo, position.y, aE.x, 0., 0.) * mat3(instanceMatrix) / s2; }
-      #endif`); });
+      #endif`); sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>' + SEE); });
 
 const M4 = new THREE.Matrix4(), QQ = new THREE.Quaternion(), Q2 = new THREE.Quaternion(), P = new THREE.Vector3(), SC = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0), AX = new THREE.Vector3(), CC = new THREE.Color();
 
