@@ -16,7 +16,10 @@ export function safe(v, d = 0) {
   if (Array.isArray(v)) return v.slice(0, 64).map(x => safe(x, d + 1)).filter(x => x !== undefined); if (typeof v === 'object') { const o = {}; let n = 0; for (const k of Object.keys(v)) { if (n++ > 40 || !KEY.test(k) || BAD.has(k)) continue; const x = safe(v[k], d + 1); if (x !== undefined) o[k] = x; } return o; } return undefined;
 }
 // {"do":"rain",…} · also accepts {"rain":{…}} and {"action":"rain",…}
-export function clean(raw) { let a = safe(raw); if (!a || typeof a !== 'object' || Array.isArray(a)) return null; a.do ??= a.action ?? a.type ?? a.cmd; if (typeof a.do !== 'string') { const k = Object.keys(a).find(k => ACTS[k]); if (!k) return null; a = { ...(typeof a[k] === 'object' && !Array.isArray(a[k]) ? a[k] : { k: a[k] }), do: k }; } if (!Object.hasOwn(ACTS, a.do)) { const k = a.do.toLowerCase().replace(/[\s-]+/g, '_'); if (!Object.hasOwn(ACTS, k)) return null; a.do = k; } return a; }
+export function clean(raw) { let a = safe(raw); if (!a || typeof a !== 'object' || Array.isArray(a)) return null; a.do ??= a.action ?? a.type ?? a.cmd; if (typeof a.do !== 'string') { const k = Object.keys(a).find(k => ACTS[k]); if (!k) return null; a = { ...(typeof a[k] === 'object' && !Array.isArray(a[k]) ? a[k] : { k: a[k] }), do: k }; } if (!Object.hasOwn(ACTS, a.do)) { const k = a.do.toLowerCase().replace(/[\s-]+/g, '_'); if (!Object.hasOwn(ACTS, k)) return null; a.do = k; }
+  // the thing it is about may stand under another word
+  const m = NAME[a.do]; if (m && a.kind === undefined && a.of === undefined && a.k === undefined && !a.parts) { const q = [a.what, a.type, a.thing, a.object, a.creature, a.id && LIB_ID(a.id), a.name].find(v => typeof v === 'string' && v); if (q) a[m] = q; } return a; }
+const NAME = { spawn: 'kind', morph: 'kind', vehicle: 'kind', make: 'of', rain: 'of', wear: 'of', event: 'k', strike: 'k', item: 'k', fx: 'k', weather: 'k' }, LIB_ID = s => /^[a-z]{3,}$/.test(s) ? s : null;
 
 // ── a tiny calculator for conditions: numbers, names, + - * / %, comparisons, and / or / not ──
 export function evaluate(src, look) {

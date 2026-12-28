@@ -27,6 +27,8 @@ export class Engine {
     this.pmrem ??= new THREE.PMREMGenerator(r); this.envScene = new THREE.Scene(); this.envDome = new THREE.Mesh(this.sky.dome.geometry, this.sky.mat); this.envDome.scale.setScalar(5); this.envDome.frustumCulled = false; this.envScene.add(this.envDome);
     this.mirror = null; this.resize(true);
   }
+  // make shaders ready without a freeze; a material that is thrown away in the meantime is forgotten
+  async compile(what, scene = null) { const R = this.renderer, L = R.compile(what, this.camera, scene); for (let i = 0; i < 700 && L.size; i++) { for (const m of L) { const p = R.properties.get(m).currentProgram; if (!p || p.isReady()) L.delete(m); } if (L.size) await new Promise(r => setTimeout(r, 12)); } }
   setScale(s) { if (Math.abs(s - this.scale) < .01) return; this.scale = s; this.resize(true); }
   resize(force) {
     const c = this.canvas, cw = c.clientWidth || innerWidth, ch = c.clientHeight || innerHeight, cap = [1.1, 1.35, 1.6, 2][Q.level], pr = Math.min(devicePixelRatio || 1, cap) * this.scale; let w = Math.max(160, Math.round(cw * pr)), h = Math.max(120, Math.round(ch * pr));

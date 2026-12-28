@@ -1,7 +1,7 @@
 // Loads the game's own model packs: quantised geometry in JSON + separate textures.
 // A pack holds rigid parts (wheels, rotors...) or a skinned body with animation clips.
 
-const cache = new Map();
+const cache = new Map(), built = new Set();
 
 function bytes(s) {
   const bin = atob(s), n = bin.length, out = new Uint8Array(n);
@@ -169,13 +169,16 @@ export async function loadHumanClips(THREE, base, hip) {
   return out;
 }
 
+// between two worlds the graphics card lets go of every model; what is needed again goes up again
+export function restPacks() { for (const p of built) { for (const g of p.geos) g.dispose(); for (const m of p.mats) { for (const k of ['map', 'normalMap', 'roughnessMap', 'emissiveMap']) m[k]?.dispose(); m.dispose(); } } }
+
 export function loadPack(id, base, THREE) {
   const key = base + id;
   if (!cache.has(key)) {
     cache.set(key, (async () => {
       const r = await fetch(base + 'm/' + id + '.json');
       if (!r.ok) throw new Error('pack ' + id + ' ' + r.status);
-      return new Pack(THREE, await r.json(), base).build();
+      const p = await new Pack(THREE, await r.json(), base).build(); built.add(p); return p;
     })().catch(e => { cache.delete(key); throw e; }));
   }
   return cache.get(key);
