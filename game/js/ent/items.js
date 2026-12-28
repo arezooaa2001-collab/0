@@ -1,7 +1,7 @@
 // Pick-ups: glowing things lying around the world and dropped by enemies.
 import * as THREE from '../vendor/three.js';
 import { sdfMesh } from '../gfx/sdf.js';
-import { clamp, damp, TAU } from '../core/util.js';
+import { RNG, TAU } from '../core/util.js';
 
 const V = THREE.Vector3, rnd = Math.random;
 export const ITEMS = {
@@ -28,9 +28,9 @@ function shape(k) {
 export class Items {
   constructor(g) { this.g = g; this.list = []; this.n = 0; }
   add(k, x, z, o = {}) { if (!ITEMS[k]) return null; const w = this.g.w, i = { k, d: ITEMS[k], id: o.id ?? this.g.nid(), p: new V(x, o.y ?? w.ph.floor(x, z, w.height(x, z) + 1, .5), z), t: rnd() * 9, ttl: o.ttl ?? 0, back: o.back ?? 0, off: 0 }; if (!w.env.under && w.water.level > i.p.y && o.y === undefined && w.water.mode !== 4) i.p.y = w.water.level; i.m = shape(k).clone(); w.group.add(i.m); this.list.push(i); return i; }
-  // some near every tower, some on top, some in the open
-  stock() { const g = this.g, w = g.w, R = g.rng, K = ['heal', 'shield', 'speed', 'power', 'jump', 'star', 'hook']; for (const t of w.towers) { this.add(R.pick(['heal', 'shield', 'hook']), t.x + (R.next() - .5) * 2, t.z - 1 + (R.next() - .5) * 1.4, { y: t.y + t.H, back: 60 }); } for (let i = 0; i < 16; i++) { const s = w.spot(w.spawn[0], w.spawn[1], 12, 110, { water: false }); if (s) this.add(R.pick(K), s.x, s.z, { back: 45 }); } }
-  drop(p, big) { const k = ['heal', 'heal', 'star', 'star', 'power', 'speed', 'shield', 'hook'], n = big ? 4 : rnd() < .34 ? 1 : 0; for (let i = 0; i < n; i++) this.add(k[rnd() * k.length | 0], p.x + (rnd() - .5) * 3, p.z + (rnd() - .5) * 3, { ttl: 22 }); }
+  // some near every tower, some on top, some in the open; the same places and names for everybody who is here
+  stock() { const g = this.g, w = g.w, R = new RNG((g.seed ?? 1) + 77), K = ['heal', 'shield', 'speed', 'power', 'jump', 'star', 'hook']; for (const t of w.towers) { this.add(R.pick(['heal', 'shield', 'hook']), t.x + (R.next() - .5) * 2, t.z - 1 + (R.next() - .5) * 1.4, { y: t.y + t.H, back: 60, id: 'st' + this.list.length }); } for (let i = 0; i < 16; i++) { const s = w.spot(w.spawn[0], w.spawn[1], 12, 110, { water: false, rng: R }), k = R.pick(K); if (s) this.add(k, s.x, s.z, { back: 45, id: 'so' + i }); } }
+  drop(p, big) { const k = ['heal', 'heal', 'star', 'star', 'power', 'speed', 'shield', 'hook'], n = big ? 4 : rnd() < .34 ? 1 : 0; for (let i = 0; i < n; i++) { const q = this.add(k[rnd() * k.length | 0], p.x + (rnd() - .5) * 3, p.z + (rnd() - .5) * 3, { ttl: 22 }); if (q) this.g.net?.cast('it', { k: q.k, i: q.id, x: +q.p.x.toFixed(2), z: +q.p.z.toFixed(2), t: 22 }); } }
   update(dt, cam) {
     const g = this.g; for (let i = this.list.length - 1; i >= 0; i--) { const q = this.list[i]; q.t += dt; if (q.off > 0) { q.off -= dt; if (q.off <= 0) { q.m.visible = true; g.w.fx.magic(q.p, q.d.g, .5, 8); } continue; } if (q.ttl && (q.ttl -= dt) <= 0) { this.take(i); continue; } const D = cam.distanceToSquared(q.p); q.m.visible = D < 12000; if (q.m.visible) { q.m.position.set(q.p.x, q.p.y + .62 + Math.sin(q.t * 2.2) * .1, q.p.z); q.m.rotation.y = q.t * 1.7; if (q.ttl && q.ttl < 4) q.m.visible = Math.sin(q.t * 14) > 0; if (D < 1600 && rnd() < dt * 3) g.w.fx.p({ x: q.p.x + (rnd() - .5) * .6, y: q.p.y + .3, z: q.p.z + (rnd() - .5) * .6, vy: .7, s: .05, s1: .01, life: 1.1, c: [...q.d.g, .8], c1: [...q.d.g, 0], em: 1, cell: 12 }); }
       for (const p of g.mine()) if (p.alive && Math.abs(p.p.y - q.p.y) < 2.2 && Math.hypot(p.p.x - q.p.x, p.p.z - q.p.z) < (p.veh ? 2.6 : 1.25) * Math.max(1, p.size)) { q.d.use(p, g); g.w.fx.magic(q.p, q.d.g, .7, 12); g.snd(q.k === 'star' ? 'coin' : 'pickup', q.p, .8); g.emit('pickup', p, q.k); if (g.net) g.net.took(q.id); this.take(i, true); break; } }

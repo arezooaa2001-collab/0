@@ -137,7 +137,7 @@ export class Events {
   begin(m) { const g = this.g, d = EV[m.k]; if (!d || !g.w) return null; const e = { ...m, d, t: 0, R: new RNG(m.s) }; try { e.up = d.run(g, e); } catch (x) { console.error('event', m.k, x); return null; } this.list.push(e); g.emit('event', e); return e; }
   update(dt) { for (let i = this.list.length - 1; i >= 0; i--) { const e = this.list[i]; e.t += dt; try { e.up?.(dt); } catch (x) { console.error('event', e.k, x); e.stop = true; } if (e.stop || e.t > e.dur + (e.end0 ? 30 : 0)) { this.list.splice(i, 1); this.over(e); } } }
   over(e) { try { e.up?.end?.(); } catch (x) { console.error('event end', e.k, x); } this.g.emit('event-end', e); }
-  stop(k) { for (const e of [...this.list]) if (!k || e.k === k) { this.list.splice(this.list.indexOf(e), 1); this.over(e); } }
+  stop(k) { if (this.g.host && this.list.length) this.g.net?.cast('es', { k: k ?? null }); for (const e of [...this.list]) if (!k || e.k === k) { this.list.splice(this.list.indexOf(e), 1); this.over(e); } }
   has(k) { return this.list.some(e => e.k === k); }
   get busy() { return this.list.length; }
   // what the AI players should be afraid of right now
