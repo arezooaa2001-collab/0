@@ -1,0 +1,53 @@
+// Whose work is in the game. All models below are under the Creative Commons Attribution 4.0 licence.
+export const BY = 'https://creativecommons.org/licenses/by/4.0/';
+export const MODELS = [
+  ['Killer Whale', 'Abner Wu', '63b680d7e58f463a9868ed7bf163094a'],
+  ['Crow', 'Alexei Ostapenko', 'd5a9b0df4da3493688b63ce42c8a83e2'],
+  ['Scorpion', 'anthonyvanoo', '4c0fd62d33ab4d2592ee0a1d985a480d'],
+  ['Stylized WW1 Plane', 'AntijnvanderGun', 'c4edeb0e410f46e8a4db320879f0a1db'],
+  ['Tyrannosaurus Rex 2.0', 'artStevenz', '512712b314404760a860389ebd0ce78a'],
+  ['Animated Rigged Horse With Saddle', 'Ayan', 'b08743c2c4734fb98a4e0a2f5767c318'],
+  ['Cyberpunk Bike Concept Design', 'Berk Gedik', '99290272e69d4cd8a56af2d2e1274e0d'],
+  ['Fin Whale (Rorqual Commun)', 'BlueMesh', '90059846c46b4f84b181701fce3d980d'],
+  ['Great White Shark', 'BlueMesh', 'b67415aaa0bd450d865f9604dcdac244'],
+  ['Spinosaurus', 'BlueMesh', '2135501583704537907645bf723685e7'],
+  ['Rascal Mini Airboat', 'BoatUS Foundation', '9059a19d244a424c8bf60a9314743c8e'],
+  ['Jetski-20201027T232239Z-001', 'cm21', 'd011473f3ea64da28bdc194013480610'],
+  ['Monster', 'DJMaesen', '4cb82518b83e4176a4b131273b6294c5'],
+  ['Jeep', 'DJMaesen', '8dd9a0b3faa84aaa813431b44c716a6d'],
+  ['Mythic Dragon Variant Rig', 'DM-913', 'd3c0e3495b5d40d087a7f82d1690b9cb'],
+  ['Insectoid Monster Rig', 'DM-913', '01323e4b2563430f9da85cd255b6e176'],
+  ['Armored Guard Knight Rig', 'DM-913', 'b7bba7eddb13470b88eb8b24531cb6b3'],
+  ['Ancient submarine', 'epilogueronin', '595ad0edc92749ae8b2f7ad084d34663'],
+  ['Snowmobile', 'Fellming', 'c692badaf050481dbf4d4e1fbac84c62'],
+  ['Hell Wolf', 'Fubbi', '551f8788eb3f4b09b644ddf9b6f76db8'],
+  ['Caravel Ship', 'Ginny Sutton', 'c9819a0e8a57429f888b74978219fb7a'],
+  ['Helicopter', 'irs1182', '91366449ce6842f784748a914e29d641'],
+  ['Scifi Drone 1.1', 'Javier Martín Hidalgo', 'dd21953e81a24bd385d16eaf0c6a8ae7'],
+  ['Kraken v2', 'lawtrigg', '4691fa1b881b4d43936b706f18dba169'],
+  ['Tractor', 'le0tard', '278fc1e0516c401eba358d3aa2e55635'],
+  ['Persian Tabriz Pictorial Carpet', 'mfb64', '0ce2fc1e54724cb79cbb08ab2182760a'],
+  ['Bear', 'Nyilonelycompany', 'ce0d5eb86cf5459bb6bd20244cb44b27'],
+  ['Skeleton (Animated)', 'One_Boy', 'bd1de4a8153a44fe93e728ca8e06701b'],
+  ['Velociraptor', 'PAndras', '0674f72db0e6486286c7fcde84bf5efe'],
+  ['PC Spider', 'Pascal Chaumette', '88f519a508ff42889deea7d17e652c23'],
+  ['Animated humanoid robot', 'pinguinoconpulgares', '8993602ca91f4c499e690e5dae19f978'],
+  ['Zombie', 'pxltiger', '73ef58af341e46afba1da53366ed79cf'],
+  ['Dragon Flying Cycle', 'RedCoreTimber', 'ae0831702eac462a9969ff4f8bd57710'],
+  ['Buggy_2', 'Rzyas', '983dc960e4c34a2688456b3c31821cd9'],
+  ['Pterosaur_Quetzalcoatlus', 'seirogan', '5ef112b3208d4444a51e480beca56277'],
+  ['Quad Bike 3d', 'Tech developers', 'aa9d465112c8419a832f204e0d97fa52'],
+  ['Hover bike - "The Rocket"', 'TuppsM', '8b2e5bfca78e41c791b4e5b5e8c04512'],
+  ['Jetpack', 'Vadim Fedenko', '04e0167cd6ae4c7f8ccc8de56f1f3039'],
+  ['Tank', 'Willy Decarpentrie', '9d28a36e12c24f94b852610677706552']
+];
+export const link = uid => 'https://sketchfab.com/3d-models/' + uid;
+export const OTHER = [
+  ['People, horse and camel; part of their motions', 'Microsoft Rocketbox, Microsoft Corporation (MIT)', 'https://github.com/microsoft/Microsoft-Rocketbox'],
+  ['Walking and running styles', '100STYLE, Ian Mason, Sebastian Starke, Taku Komura (CC BY 4.0)', 'https://www.ianxmason.com/100style/'],
+  ['Climbing, swimming, falling and dancing', 'The data used in this project was obtained from mocap.cs.cmu.edu. The database was created with funding from NSF EIA-0196217.', 'http://mocap.cs.cmu.edu/'],
+  ['Ground, rock, bark and wall textures', 'Poly Haven (CC0)', 'https://polyhaven.com/'],
+  ['Tree shapes', 'ez-tree, Daniel Greenheck (MIT)', 'https://github.com/dgreenheck/ez-tree'],
+  ['3D library', 'three.js authors (MIT)', 'https://threejs.org/'],
+  ['Typefaces', 'Vazirmatn, Saber Rastikerdar; Lalezar, Borna Izadpanah (OFL)', 'https://fonts.google.com/']
+];

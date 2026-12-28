@@ -62,10 +62,10 @@ const r0 = v => Math.round(v);
 export class Mind extends Emitter {
   // ask: the function Claude answers through, or null · cast(kind, data): tells the other players
   constructor(g, o = {}) { super(); this.g = g; this.ask = o.ask ?? null; this.fa = o.fa ?? true; this.dead = null; this.busy = new Set(); this.log = []; this.n = 0; }
-  get on() { return !!this.ask && !this.dead; }
+  get live() { return !!this.ask && !this.dead; }
   // one question; feeds complete objects to fn as they are written. Resolves with null or an error code
   async stream(prompt, fn, tag) {
-    if (!this.on) return this.dead ?? 'off'; const ctl = new AbortController(), J = new Objects(o => { try { fn(o); } catch (e) { console.warn('line', e); } }), job = { ctl, tag }; this.busy.add(job); this.emit('busy', this.busy.size);
+    if (!this.live) return this.dead ?? 'off'; const ctl = new AbortController(), J = new Objects(o => { try { fn(o); } catch (e) { console.warn('line', e); } }), job = { ctl, tag }; this.busy.add(job); this.emit('busy', this.busy.size);
     try { const r = await this.ask(prompt, { signal: ctl.signal, cache: false, modelTier: 'default', effort: 'low', onText: ({ delta }) => J.push(delta) }); return r.truncated ? 'cut' : null; }
     catch (e) { const c = e?.code ?? 'upstream_error'; if (GONE.has(c)) { this.dead = c; this.emit('dead', c); } if (c !== 'cancelled') this.emit('trouble', c, e?.reason, tag); return c; }
     finally { this.busy.delete(job); this.emit('busy', this.busy.size); }
@@ -86,7 +86,7 @@ export class Mind extends Emitter {
   async wish(text) {
     const g = this.g, me = g.me, W = g.wish, w = g.nid(), t = text.trim().slice(0, 60000); if (!t) return null; const H = { w, by: me.id, name: me.name, text: t.slice(0, 600), o: [me.p.x, me.p.y, me.p.z, g.pl.yaw].map(v => Math.round(v * 100) / 100) }; W.begin({ ...H, text: t.slice(0, 4000) }); g.net?.cast('w', H); g.stats.wishes++; const J = { w, text: t, state: 'thinking', n: 0, quick: 0, t0: performance.now(), name: me.name, me: true }; this.log.push(J); this.emit('wish', J);
     const put = (raw, q) => { const r = W.line(w, raw, q); if (!r) return; g.net?.cast('wl', { w, i: r.i, a: r.a }); J.n++; if (q) J.quick++; this.emit('step', J); };
-    let R = { lines: [], sure: 0 }; try { R = interpret(t, { names: g.prey() }); } catch (e) { console.warn('reader', e); } const done = R.sure >= .8 ? R.lines : []; for (const a of done) put(a, true); if (!this.on) { if (!done.length) for (const a of R.lines) put(a, false); J.state = J.n ? 'done' : 'lost'; J.why = this.dead ?? 'off'; this.emit('wish', J); return J; }
+    let R = { lines: [], sure: 0 }; try { R = interpret(t, { names: g.prey() }); } catch (e) { console.warn('reader', e); } const done = R.sure >= .8 ? R.lines : []; for (const a of done) put(a, true); if (!this.live) { if (!done.length) for (const a of R.lines) put(a, false); J.state = J.n ? 'done' : 'lost'; J.why = this.dead ?? 'off'; this.emit('wish', J); return J; }
     W.gather(me.id, true); const p = [RULES, SPEC, EXAMPLES, this.scene(me.id), done.length ? `ALREADY RUNNING: a simple keyword reader has just started these lines for the same wish, so do not repeat them:\n${done.map(a => JSON.stringify(a)).join('\n')}\nWrite only what is missing: the say line, parts of the wish it overlooked, a touch that makes it better. If it misread the wish, your first line is {"do":"undo","what":"quick"} and then you do it properly.` : '', `THE WISH (language: ${R.lang ?? langOf(t)}):\n<wish>\n${t}\n</wish>`].filter(Boolean).join('\n\n');
     let first = true; const e = await this.stream(p, o => { if (g.gone) return; if (first) { first = false; J.first = performance.now() - J.t0; W.gather(me.id, false); W.ripple?.([me.p.x, me.p.y, me.p.z, 0]); } put(o, false); }, 'wish'); if (g.gone) return J; W.gather(me.id, false);
     if (e === 'refused') { J.state = 'refused'; } else if (e && e !== 'cut' && !(J.n - J.quick)) { if (!done.length) for (const a of R.lines) put(a, false); J.state = J.n ? 'done' : 'lost'; J.why = e; } else J.state = J.n ? 'done' : 'lost'; this.emit('wish', J); return J;

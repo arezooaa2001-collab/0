@@ -7,8 +7,8 @@ const rnd = Math.random, any = L => L[rnd() * L.length | 0];
 export class Stage {
   constructor(g, mind, cast, o = {}) {
     this.g = g; this.mind = mind; this.cast = cast; this.fa = o.fa ?? true; this.pace = o.pace ?? 1; this.plan = []; this.used = []; this.t = 0; this.next = 17 + rnd() * 6; this.talkT = 3.5; this.said = new Map(); this.off = []; this.typing = new Map();
-    const on = (k, f) => this.off.push(g.on(k, f)); mind.on('plan', q => this.add(q));
-    on('event', e => { if (e.k === 'tsunami') this.chatter('tsunami', 2, .8); else if (['dinos', 'spino'].includes(e.k)) this.chatter('dinos', 1, 2.5); }); on('died', p => { if (p.brain && rnd() < .5) this.chatter('died', 1, 1.2, p); }); on('rest', () => this.chatter('wave', 2, 2)); on('wished', W => { if (rnd() < (this.mind.on ? .25 : .6)) this.chatter('wished', 1, 2 + rnd() * 2, null, W.by); });
+    const on = (k, f) => this.off.push(g.on(k, f)); this.off.push(mind.on('plan', q => this.add(q)));
+    on('event', e => { if (e.k === 'tsunami') this.chatter('tsunami', 2, .8); else if (['dinos', 'spino'].includes(e.k)) this.chatter('dinos', 1, 2.5); }); on('died', p => { if (p.brain && rnd() < .5) this.chatter('died', 1, 1.2, p); }); on('rest', () => this.chatter('wave', 2, 2)); on('wished', W => { if (rnd() < (this.mind.live ? .25 : .6)) this.chatter('wished', 1, 2 + rnd() * 2, null, W.by); });
   }
   dispose() { for (const f of this.off) f(); this.off.length = 0; this.g = null; }
   bots() { return this.g.bots.map(b => b.p); }

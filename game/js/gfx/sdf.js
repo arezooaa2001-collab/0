@@ -9,7 +9,7 @@ const noise = makeNoise(77), E = new THREE.Euler(), QT = new THREE.Quaternion(),
 const n3 = (x, y, z) => noise.n2(x + y * .71, z - y * .53) + noise.n2(y * 1.3 + 9, x * .8 - z * .6 + 4) * .6;
 
 function prep(p) {
-  const o = { ...p }; o.k = p.k ?? .12; o.c = new THREE.Color(p.c ?? 0x888888); o.sub = p.op === 'sub'; o.gi = p.gi ?? 0; o.em = p.em ?? 0;
+  const o = { ...p }; o.k = p.k ?? .12; o.c = Array.isArray(p.c) ? new THREE.Color().setRGB(...p.c) : new THREE.Color(p.c ?? 0x888888); o.sub = p.op === 'sub'; o.gi = p.gi ?? 0; o.em = p.em ?? 0;
   if (o.s === 'cap') { const [ax, ay, az] = p.a, [bx, by, bz] = p.b; o.bax = bx - ax; o.bay = by - ay; o.baz = bz - az; o.l2 = o.bax ** 2 + o.bay ** 2 + o.baz ** 2 || 1e-6; const m = Math.max(p.ra, p.rb ?? p.ra); o.lo = [Math.min(ax, bx) - m, Math.min(ay, by) - m, Math.min(az, bz) - m]; o.hi = [Math.max(ax, bx) + m, Math.max(ay, by) + m, Math.max(az, bz) + m]; o.rb = p.rb ?? p.ra; }
   else { const r = p.s === 'tor' ? [p.R + p.r, p.R + p.r, p.R + p.r] : p.r, m = Math.hypot(...r) * (p.rot ? 1 : 0); o.lo = p.p.map((v, i) => v - Math.max(m, r[i])); o.hi = p.p.map((v, i) => v + Math.max(m, r[i])); if (p.rot) o.inv = new THREE.Matrix3().setFromMatrix4(new THREE.Matrix4().makeRotationFromEuler(E.set(...p.rot))).transpose().elements.slice(); }
   return o;
