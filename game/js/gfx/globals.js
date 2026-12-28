@@ -118,6 +118,11 @@ const SURFACE = /* glsl */`
     else if (md == 5) { float st = sin((vFogW.x + vFogW.z * .6 + vFogW.y * 1.4) * 1.7 + 2. * texture2D(tCl, vFogW.xz * .02).r); diffuseColor.rgb = mix(diffuseColor.rgb, mix(tc, vec3(.93), smoothstep(-.12, .12, st)) * (.65 + lum * .5), a); roughnessFactor = mix(roughnessFactor, .28, a); }
     else if (md == 6) { vec3 cb = floor(vFogW * 1.001); float ck = mod(cb.x + cb.y + cb.z, 2.); vec3 q = floor(diffuseColor.rgb * 6. + .5) / 6.; diffuseColor.rgb = mix(diffuseColor.rgb, q * tc * (.82 + .3 * ck), a); roughnessFactor = mix(roughnessFactor, .9, a); }
     else if (md == 7) { float h = fract(texture2D(tCl, vFogW.xz * .004).r * 2. + vFogW.y * .02 + uTime * .05); vec3 rb = .55 + .45 * cos(6.2831 * (h + vec3(0.,.33,.67))); diffuseColor.rgb = mix(diffuseColor.rgb, rb * (.35 + lum * 1.2), a); }
+    else if (md == 8) {
+      #ifdef TERRAIN
+      float c1 = texture2D(tCl, vFogW.xz * .031 + uTime * .0035).b, c2 = texture2D(tCl, vFogW.xz * .115 - uTime * .0027).r, vv = smoothstep(.36, .60, c1 * .62 + c2 * .42); diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.030, .024, .022) * (.5 + lum * 2.), a); totalEmissiveRadiance += tc * a * (vv * vv * 3.4 + .10 * vv) * (.85 + .15 * sin(uTime * 1.7 + vFogW.x * .3)); roughnessFactor = mix(roughnessFactor, .55, a);
+      #endif
+    }
     else diffuseColor.rgb = mix(diffuseColor.rgb, tc * (.25 + lum * 1.5), a);
   }
   #endif
