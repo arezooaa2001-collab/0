@@ -43,7 +43,7 @@ const HOURS = { dawn: 6.1, sunrise: 6.4, morning: 8, day: 11, noon: 12, midday: 
 
 // a body for a wish: from the library, or assembled from parts
 const specOf = (a, size) => cleanSpec({ of: str(a.of ?? a.kind ?? a.k, 24).toLowerCase(), parts: a.parts, style: a.style, mat: a.mat, alpha: a.alpha, color: a.color, size: a.size !== undefined ? num(a.size, .1, 70, size) : size });
-const ring = c => ({ style: 'hard', mat: 'gel', parts: [['ring', 0, 1.7, 0, 3.2, .3, 3.2, '!' + c, 'spin', 90, 0, 0], ['cyl', 0, 1.7, 0, 2.7, .04, 2.7, '!' + c, 'body', 90, 0, 0]], alpha: .82 });
+const ring = c => ({ style: 'hard', mat: 'gel', parts: [['ring', 0, 1.7, 0, 3.2, .3, 3.2, '!' + c, 'body', 90, 0, 0]] });
 
 export const ACTS = {
   // ── words ──
