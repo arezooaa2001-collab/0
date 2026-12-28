@@ -15,9 +15,10 @@ const SET = { lang: 'fa', hard: 0, pace: 1, crew: 5, hold: true, voice: false, v
 const NEEDS = ['sample', 'room', 'user', 'db', 'downloads', 'dictation', 'tts'];
 
 class App {
-  constructor() {
-    const lang = navigator.language?.toLowerCase().startsWith('en') ? 'en' : 'fa', first = matchMedia('(prefers-reduced-motion: reduce)').matches ? { shake: .3, flash: false } : {}; this.set = { ...SET, lang, ...first, ...store.get('set', {}) }; setLang(this.set.lang); document.title = t('name');
-    this.me = { name: '', av: 'h' + (1 + Math.random() * 8 | 0), typed: false, ...store.get('me', {}) }; this.color = store.get('hue', null) ?? HUES[Math.random() * HUES.length | 0]; store.set('hue', this.color); this.best = store.get('best', {}); this.last = store.get('last', 'island'); this.cap = {}; this.got = {}; this.uid = null; this.wait = true; this.cover = $('cover'); this.run();
+  // was: what the page held when a newer version of it was loaded over this one
+  constructor(was = {}) {
+    this.was = was; const lang = navigator.language?.toLowerCase().startsWith('en') ? 'en' : 'fa', first = matchMedia('(prefers-reduced-motion: reduce)').matches ? { shake: .3, flash: false } : {}; this.set = { ...SET, lang, ...first, ...store.get('set', {}) }; setLang(this.set.lang); document.title = t('name');
+    this.me = { name: '', av: 'h' + (1 + Math.random() * 8 | 0), typed: false, ...store.get('me', {}) }; this.color = store.get('hue', null) ?? HUES[Math.random() * HUES.length | 0]; store.set('hue', this.color); this.best = store.get('best', {}); this.last = WORLDS.some(w => w.id === was.w) ? was.w : store.get('last', 'island'); this.cap = {}; this.got = {}; this.uid = null; this.wait = true; this.cover = $('cover'); this.run();
   }
   async run() {
     document.body.classList.toggle('touch-ui', matchMedia('(pointer: coarse)').matches); this.curtain(t('gateWait'), ''); let ok = false; for (let i = 0; i < 30 && !(ok = typeof window.claude?.use === 'function'); i++) await wait(100);
@@ -26,7 +27,7 @@ class App {
   }
   gl() { try { const c = document.createElement('canvas'), g = c.getContext('webgl2'); if (!g) return false; g.getExtension('WEBGL_lose_context')?.loseContext(); return true; } catch { return false; } }
   open() {
-    this.sound = new Sound(this.set); this.inp = new Input($('world'), this.set); this.menu = new Menu(this); this.wishbox = new WishBox({ send: s => this.play?.wish(s), open: on => this.play?.hold(on, 'wish'), voice: () => this.cap.dictation, sound: n => this.sound.ui(n, .5) }); this.cover.hidden = true;
+    this.sound = new Sound(this.set); this.inp = new Input($('world'), this.set); this.menu = new Menu(this); this.wishbox = new WishBox({ send: s => this.play?.wish(s), open: on => this.play?.hold(on, 'wish'), voice: () => this.cap.dictation, sound: n => this.sound.ui(n, .5) }); if (typeof this.was.d === 'string') this.wishbox.draft = this.was.d.slice(0, 2e4); this.cover.hidden = true;
     const wake = () => { this.sound.unlock(); if (!this.play?.g) this.sound.world(null), this.sound.tune(null); }; addEventListener('pointerdown', wake, { once: true, capture: true }); addEventListener('keydown', wake, { once: true, capture: true }); for (const k of ['pointerup', 'touchend', 'keydown']) addEventListener(k, () => { if (this.sound.c && this.sound.c.state !== 'running') this.sound.unlock(); }, true);
     let last = performance.now(); setInterval(() => { const n = performance.now(); if (!this.play?.g && !document.hidden) this.sound.update(Math.min(.1, (n - last) / 1000), null, null); last = n; }, 50); setTimeout(() => this.code().catch(() => {}), 900);
   }
@@ -67,6 +68,8 @@ class App {
     catch (e) { clearInterval(turn); if (e?.message === 'left') { this.home(); return; } console.error('enter', e); this.curtain(t('loadErr'), T.fa ? w.fa : w.en, `assets/e/${w.id}.webp`, [el('div', { class: 'row' }, el('button', { class: 'btn main', type: 'button', text: t('retry'), onclick: () => this.enter(w.id) }), el('button', { class: 'btn', type: 'button', text: t('menu'), onclick: () => this.home() }))]); }
     finally { this.busy = false; }
   }
+  state() { return { w: this.play?.g?.env?.id ?? this.last, d: this.wishbox?.draft ?? '' }; }
   home() { this.cover.hidden = true; this.menu.show(true); this.here(null); this.sound.world(null); this.sound.tune(null); this.merge(); }
 }
-const app = new App(); if (new URLSearchParams(location.search).has('dbg')) window.__app = app;
+let app; const hot = window.claude?.hot, boot = d => { if (app) return; app = new App(d && typeof d === 'object' ? d : {}); if (new URLSearchParams(location.search).has('dbg')) window.__app = app; };
+hot?.snapshot?.(() => app?.state() ?? {}); if (typeof hot?.ready === 'function') { hot.ready(boot); setTimeout(boot, 1500); } else boot(hot?.data);
