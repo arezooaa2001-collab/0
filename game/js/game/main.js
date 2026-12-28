@@ -17,7 +17,7 @@ import { Player } from './player.js';
 import { Waves } from './waves.js';
 import { PERKS } from './perks.js';
 import { EMOTES } from '../gfx/human.js';
-import { Emitter, RNG, clamp, damp, hashStr, lerp, smooth, TAU } from '../core/util.js';
+import { Emitter, RNG, clamp, damp, hashStr, lerp, oops, smooth, TAU } from '../core/util.js';
 
 const V = THREE.Vector3, rnd = Math.random, _a = new V(), _b = new V(), _c = new V(), _d = new V();
 export class Game extends Emitter {
@@ -110,10 +110,12 @@ export class Game extends Emitter {
   frame(real) {
     if (!this.w || this.gone) return; real = Math.min(real, .05); if (this.slowT > 0) { this.slowT -= real; if (this.slowT <= 0) this.slow = 1; } this.sl = damp(this.sl ?? 1, this.slow * (this.mods.time ?? 1) * (this.hold ?? 1), 9, real); const dt = real * this.sl, w = this.w, E = this.e, me = this.me; this.t += dt; w.gravity = this.env.gravity ?? 1;
     for (let i = this.timers.length - 1; i >= 0; i--) { const q = this.timers[i]; if ((q[0] -= dt) <= 0) { this.timers.splice(i, 1); try { q[1](); } catch (e) { console.error('timer', e); } if (!this.w) return; } }
-    this.pl.update(real); if (this.host) for (const b of this.bots) b.update(dt); me.hooks = Math.min(3 + (me.perk.hooks ?? 0), (me.hooks ?? 0) + dt / 12 * (me.perk.hookRate ?? 1)); for (const p of this.people.values()) p.step(dt); this.veh.update(dt); this.crea.update(dt); this.shots.update(dt); this.items.update(dt, E.camera.position); this.ev.update(dt); this.waves.update(dt); this.wish?.update(dt); this.net?.update(real); this.extras(dt);
-    this.pl.camera(real); this.veh.show(dt); for (const p of this.people.values()) p.draw(dt); this.wish?.late(dt); this.crea.show(dt); for (const q of this.fires) if (rnd() < 1) { w.fx.flame(q.p, q.r, dt, { n: .8, smoke: q.r > 1 }); }
-    const cam = E.camera.position; w.update(dt, cam); this.light(real); E.update(dt); w.late(cam); w.fx.update(dt, cam); this.lensing(); this.audio?.update(real, E.camera, this); E.render();
+    this.run(this.pl, 'update', real); if (this.host) for (const b of this.bots) this.run(b, 'update', dt); me.hooks = Math.min(3 + (me.perk.hooks ?? 0), (me.hooks ?? 0) + dt / 12 * (me.perk.hookRate ?? 1)); for (const p of this.people.values()) this.run(p, 'step', dt); this.run(this.veh, 'update', dt); this.run(this.crea, 'update', dt); this.run(this.shots, 'update', dt); this.run(this.items, 'update', dt, E.camera.position); this.run(this.ev, 'update', dt); this.run(this.waves, 'update', dt); this.run(this.wish, 'update', dt); this.run(this.net, 'update', real); if (!this.w) return; this.run(this, 'extras', dt);
+    this.run(this.pl, 'camera', real); this.run(this.veh, 'show', dt); for (const p of this.people.values()) this.run(p, 'draw', dt); this.run(this.wish, 'late', dt); this.run(this.crea, 'show', dt); for (const q of this.fires) w.fx.flame(q.p, q.r, dt, { n: .8, smoke: q.r > 1 });
+    const cam = E.camera.position; w.update(dt, cam); this.light(real); E.update(dt); w.late(cam); w.fx.update(dt, cam); this.lensing(); if (this.audio) this.run(this.audio, 'update', real, E.camera, this); E.render();
   }
+  // every part of the world on its own: a mistake in one of them does not stop the others
+  run(o, m, a, b, c) { if (o) try { o[m](a, b, c); } catch (e) { oops(`${o.constructor.name}.${m}`, e); } }
   // fires on the ground, crystals, worms, ambient lightning
   extras(dt) {
     const w = this.w; this.marks_.update(dt); this.ft = (this.ft ?? 0) + dt; const tick = this.ft > .3; if (tick) this.ft = 0; for (let i = this.fires.length - 1; i >= 0; i--) { const f = this.fires[i]; f.t -= dt; if (f.t <= 0) { this.fires.splice(i, 1); continue; } if (f.t < 1.5) f.r *= Math.exp(-dt); if (tick) { for (const p of this.mine()) if (p.alive && !p.veh && Math.hypot(p.p.x - f.p.x, p.p.z - f.p.z) < f.r + .5 && Math.abs(p.p.y - f.p.y) < 2) p.hurt(5, { type: 'fire' }); if (this.host) for (const c of this.crea.list) if (c.alive && c.d.type === 'g' && !['drake', 'dragon', 'hellwolf'].includes(c.kind) && Math.hypot(c.p.x - f.p.x, c.p.z - f.p.z) < f.r + c.r) c.hurt(5, null, { any: true }); } }

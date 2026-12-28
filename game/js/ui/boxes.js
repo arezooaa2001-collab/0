@@ -6,7 +6,7 @@ import { settings, help, sheet, toast } from './sheets.js';
 
 const btn = (ic, k, fn, c = '') => el('button', { class: 'btn ' + c, type: 'button', onclick: fn }, icon(ic), t(k));
 export function pauseBox(play) {
-  const g = play.g, app = play.app, friends = !play.alone; const L = [...g.people.values()].sort((a, b) => b.score - a.score).slice(0, 12).map(p => el('div', {}, el('i', { style: { background: p.color } }), el('span', { text: p.name, dir: 'auto' }), el('small', { text: p === g.me ? t('you') : p.bot ? t('ai') : t('friend') }), el('span', { text: num(Math.round(p.score)) })));
+  const g = play.g, app = play.app, friends = !play.alone; const L = [...g.people.values()].sort((a, b) => b.score - a.score).slice(0, 12).map(p => el('div', {}, el('i', { style: { background: p.color } }), el('span', { text: p.name }), el('small', { text: p === g.me ? t('you') : p.bot ? t('ai') : t('friend') }), el('span', { text: num(Math.round(p.score)) })));
   const main = el('div', { class: 'box', dir: T.l.dir }, el('h2', { text: t('pause') }), friends ? el('p', { class: 'usage', text: t('onlinePause') }) : null, btn('play', 'resume', () => play.resume(), 'main'), el('div', { class: 'two' }, btn('camera', 'photo', () => play.photo(true)), btn('gear', 'settings', () => settings(app, true)), btn('help', 'help', () => help(app)), btn('move', 'unpin', () => play.arrange())), el('div', { class: 'who' }, ...L), btn('exit', 'leave', () => play.leave()));
   return el('div', { class: 'veil', dir: T.l.dir }, main);
 }

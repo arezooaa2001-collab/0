@@ -40,7 +40,7 @@ export function profile(app, onClose) {
 
 export function records(app, id, onClose) {
   return sheet(t('records'), b => {
-    const L = el('div', { class: 'recs' }), S = el('select', { class: 'field', 'aria-label': t('records'), onchange: () => show(S.value) }, ...WORLDS.map(w => el('option', { value: w.id, text: T.fa ? w.fa : w.en, selected: w.id === id }))); const show = async id => { L.replaceChildren(); const rows = await app.ranks(id); if (S.value !== id) return; if (!rows.length) { L.append(el('p', { text: t('norec') })); return; } rows.slice(0, 30).forEach((r, i) => L.append(el('div', { class: r.me ? 'me' : '' }, el('span', { text: num(i + 1) }), el('b', { text: r.name, dir: 'auto' }), el('span', { text: `${t('wave')} ${num(r.w)}` }), el('span', { text: num(r.s) })))); };
+    const L = el('div', { class: 'recs' }), S = el('select', { class: 'field', 'aria-label': t('records'), onchange: () => show(S.value) }, ...WORLDS.map(w => el('option', { value: w.id, text: T.fa ? w.fa : w.en, selected: w.id === id }))); const show = async id => { L.replaceChildren(); const rows = await app.ranks(id); if (S.value !== id) return; if (!rows.length) { L.append(el('p', { text: t('norec') })); return; } rows.slice(0, 30).forEach((r, i) => L.append(el('div', { class: r.me ? 'me' : '' }, el('span', { text: num(i + 1) }), el('b', { text: r.name }), el('span', { text: `${t('wave')} ${num(r.w)}` }), el('span', { text: num(r.s) })))); };
     b.append(S, L, el('p', { class: 'usage', text: t('recNote') })); show(S.value);
   }, onClose);
 }

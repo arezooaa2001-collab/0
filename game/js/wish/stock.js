@@ -57,5 +57,6 @@ export const CHAT = {
   dinos: [['دایناسور پشت سرته!', 'Dinosaur behind you!'], ['تکون نخورید… شوخی کردم فرار کنید', "Don't move… just kidding, RUN"], ['این یکی مال منه', 'This one is mine']],
   died: [['نهههه', 'Nooo'], ['این عادلانه نبود', 'That was not fair'], ['الان برمی‌گردم، انتقام می‌گیرم', "I'll be back for revenge"], ['لگ داشتم!', 'Lag!!']],
   wished: [['کی اینو آرزو کرد؟؟', 'WHO wished for that??'], ['وای این چی بود', 'What was THAT'], ['دمت گرم', 'Nice one'], ['آقا بسه دیگه', 'OK that is enough'], ['صبر کن نوبت منه', 'Wait, my turn now'], ['هاهاها عالی بود', 'Haha brilliant']],
+  top: [['از این بالا همه‌چیز معلومه', 'You can see everything from up here'], ['من همین‌جا می‌مونم، جام خوبه', 'I am staying up here, thanks'], ['بیاید بالا، منظره‌ش عالیه', 'Come up, the view is great'], ['یکی پایین رو بپاد لطفاً', 'Somebody watch the ground please']],
   wave: [['یه موج دیگه رد شد', 'Another wave survived'], ['سخت شد…', 'It is getting hard…'], ['بچه‌ها با هم بمونیم', 'Stay together, people'], ['بعدی بدتره، مطمئن باشید', 'The next one will be worse']]
 };

@@ -6,7 +6,7 @@ import * as THREE from '../vendor/three.js';
 import { loadPack } from '../core/pack.js';
 import { Q as QL } from '../gfx/globals.js';
 import { RIGS } from './rigs.js';
-import { clamp, damp, dampAng, lerp, smooth, angDiff, TAU } from '../core/util.js';
+import { clamp, damp, dampAng, lerp, oops, smooth, angDiff, TAU } from '../core/util.js';
 
 const V = THREE.Vector3, rnd = Math.random;
 const _a = new V(), _b = new V(), _c = new V(), _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _x = new V(1, 0, 0);
@@ -178,7 +178,7 @@ export class Creature {
   strike() {
     const g = this.g, d = this.d, w = g.w, z = this.size, R = this.near(), sn = Math.sin(this.yaw), cs = Math.cos(this.yaw), dmg = d.dmg * this.dk * (g.mods.foeDmg ?? 1); if (d.type === 'k') { const hx = this.hx ?? this.p.x, hz = this.hz ?? this.p.z, l = Math.hypot(hx - this.p.x, hz - this.p.z) || 1, c = _a.set(this.p.x + (hx - this.p.x) / l * Math.min(l, R), 0, this.p.z + (hz - this.p.z) / l * Math.min(l, R)); c.y = Math.max(w.height(c.x, c.z), w.wl(c.x, c.z)); w.fx.splash(c, 5); w.fx.dust(c, 5); w.fx.shake(c, .5, 50); g.snd('slam', c, 1.2); g.hurtArea(c, 5.2, dmg, 'slam', this, { knock: d.knock }); return; }
     const c = _a.set(this.p.x + sn * R * .55, this.p.y + (d.type === 'g' ? Math.min(1.2, this.h * .4) : 0), this.p.z + cs * R * .55), rr = Math.max(1.25, R * .62); this.snd('bite', .9); if (this.side === 'friend') { g.crea.blast(c, rr, dmg * 1.6, null, this); return; }
-    for (const p of g.mine()) { if (!p.alive) continue; const q = Math.hypot(p.p.x - c.x, p.p.z - c.z), dy = p.p.y + .9 - c.y; if (q > rr + .4 || Math.abs(dy) > this.h * .7 + 1.4) continue; if (p.veh && !p.veh.def.open) { p.veh.hurt(dmg * 1.15, this.p); if (p.veh.def.inside) continue; p.hurt(dmg * .35, { type: 'bite', from: this }); continue; } const k = d.knock ? d.knock * z ** .3 : 0; p.hurt(dmg, { type: 'bite', from: this, push: k ? null : _b.set(sn * 4, 2, cs * 4).clone() }); if (d.venom) p.mod('speed', .72, 3.2); if (k && p.alive) p.knock(sn * k, 5.5, cs * k, 1.1); g.w.fx.sparks(p.chest(_b), 8, [1.6, .08, .05], 3); }
+    for (const p of g.mine()) { if (!p.alive) continue; const q = Math.hypot(p.p.x - c.x, p.p.z - c.z), dy = p.p.y + .9 - c.y; if (q > rr + .4 || Math.abs(dy) > this.h * .7 + 1.4) continue; if (p.veh && !p.veh.def.open) { const V = p.veh; V.hurt(dmg * 1.15, this.p); if (V.def.inside) continue; p.hurt(dmg * .35, { type: 'bite', from: this }); continue; } const k = d.knock ? d.knock * z ** .3 : 0; p.hurt(dmg, { type: 'bite', from: this, push: k ? null : _b.set(sn * 4, 2, cs * 4).clone() }); if (d.venom) p.mod('speed', .72, 3.2); if (k && p.alive) p.knock(sn * k, 5.5, cs * k, 1.1); g.w.fx.sparks(p.chest(_b), 8, [1.6, .08, .05], 3); }
     if (g.host) { const T = this.tw; if (T && T.ok) { T.damage(d.tw * z, this.p); w.fx.dust(_b.set((T.x + this.p.x) / 2, this.p.y + this.h * .6, (T.z + this.p.z) / 2), 2.4); g.snd('crash', T.base, 1); w.fx.shake(T.base, .35, 40); } for (const v of g.veh.list) if (!v.driver && !v.dead && Math.hypot(v.p.x - c.x, v.p.z - c.z) < rr) v.hurt(dmg * .5, this.p); }
   }
   // fire from the mouth: a stream every machine draws, each player checks for himself
@@ -222,7 +222,7 @@ export class Creatures {
   // host: {kind, x, z, y, size, side, …}; returns the creature or null when the place is full
   spawn(kind, o = {}) { if (!FOES[kind] && !o.def) return null; if (this.list.length >= this.max) { const i = this.list.findIndex(c => c.side !== 'friend' && !c.d.boss && !c.d.big && c.alive && !c.leave); if (i < 0 || !o.force) return null; this.list[i].leave = 1; this.list[i].lt = 0; if (this.list.length > this.max + 8) return null; } const q = o.x === undefined ? this.place(kind, o.near, o) : null; if (o.x === undefined && !q) return null; const c = new Creature(this.g, kind, { ...o, ...(q ? { x: q.x, y: q.y, z: q.z } : {}) }); if (q || o.y === undefined) { if (c.d.type === 'g') c.p.y = this.g.w.ph.floor(c.p.x, c.p.z, this.g.w.height(c.p.x, c.p.z) + 1, .6); } c.yaw = Math.atan2(this.g.focus().x - c.p.x, this.g.focus().z - c.p.z); this.list.push(c); c.build().catch(e => { console.warn('creature', kind, e); c.gone = 1; }); this.g.emit('spawned', c); return c; }
   pack(kind, n, o = {}) { const out = [], q = this.place(kind, o.near, o); if (!q && o.x === undefined) return out; const x = o.x ?? q.x, z = o.z ?? q.z; for (let i = 0; i < n; i++) { const a = i / n * TAU, r = i ? (FOES[kind]?.r ?? 1) * 2.2 * (o.size ?? 1) + rnd() * 5 : 0, c = this.spawn(kind, { ...o, x: x + Math.cos(a) * r, z: z + Math.sin(a) * r, y: FOES[kind]?.type === 'g' ? undefined : (o.y ?? q?.y ?? 0) + (rnd() - .5) * 2 }); if (c) out.push(c); } return out; }
-  update(dt) { for (const c of this.list) c.update(dt); for (let i = this.list.length - 1; i >= 0; i--) if (this.list[i].gone) { this.list[i].remove(); this.list.splice(i, 1); } }
+  update(dt) { for (const c of this.list) try { c.update(dt); } catch (e) { oops('creature ' + c.kind, e); if ((c.bad = (c.bad ?? 0) + 1) > 8) c.gone = 1; } for (let i = this.list.length - 1; i >= 0; i--) if (this.list[i].gone) { this.list[i].remove(); this.list.splice(i, 1); } }
   show(dt) { for (const c of this.list) c.show(dt); }
   // first creature along a ray: bodies are capsules lying along the direction they face
   ray(o, d, max, skip) {

@@ -58,6 +58,8 @@ export function el(tag, props = {}, ...kids) {
   for (const c of kids.flat()) if (c != null && c !== false) e.append(c);
   return e;
 }
+// one mistake must not stop a whole world: tell it a few times and go on
+const told = new Map(); export function oops(what, e) { const n = (told.get(what) ?? 0) + 1; told.set(what, n); if (n < 4) console.error(what, e); return n; }
 export const wait = ms => new Promise(r => setTimeout(r, ms));
 export const store = {
   get(k, d) { try { const v = localStorage.getItem('wonders.' + k); return v == null ? d : JSON.parse(v); } catch { return d; } },

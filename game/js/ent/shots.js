@@ -1,7 +1,7 @@
 // Things that fly and hit: tank shells, rockets, cannon balls, fireballs, lasers, arrows, rocks.
 // Each one is a point with a drawn trail; who it can hurt depends on who fired it.
 import * as THREE from '../vendor/three.js';
-import { clamp, damp, TAU } from '../core/util.js';
+import { clamp, damp, oops, TAU } from '../core/util.js';
 
 const V = THREE.Vector3, rnd = Math.random, _a = new V(), _b = new V(), _d = new V();
 // c: glow colour (HDR), s: drawn size, solid: colour of a real little body, hot: burning trail
@@ -20,11 +20,13 @@ export class Shots {
   ghost(k, a, b, d, up = 0, size = 1) { const L = LOOK[k] ?? LOOK.shell, s = { k, L, a: a.clone(), b: b.clone(), d, up, size, t: 0, p: a.clone(), v: new V() }; if (L.solid !== undefined) { const m = s.m = new THREE.Mesh(geo(k), mat(L.solid)); m.scale.setScalar(L.s * size); m.castShadow = true; m.position.copy(a); this.g.w.group.add(m); } this.gh.push(s); return s; }
   ghosts(dt) { for (let i = this.gh.length - 1; i >= 0; i--) { const s = this.gh[i], u = (s.t += dt) / s.d; if (u >= 1) { this.gh.splice(i, 1); if (s.m) { if (s.k === 'arrow') { const m = s.m; m.position.copy(s.b); this.g.w.fx.after(5, () => m.removeFromParent()); } else s.m.removeFromParent(); } continue; } _b.copy(s.p); s.p.lerpVectors(s.a, s.b, u); s.p.y += Math.sin(u * Math.PI) * s.up; s.v.subVectors(s.p, _b).divideScalar(Math.max(dt, .001)); if (s.m) { s.m.position.copy(s.p); if (s.k === 'arrow') s.m.lookAt(_a.copy(s.p).add(s.v)); else { s.m.rotation.x += dt * 4; s.m.rotation.z += dt * 2.5; } } this.trail(s, dt); } }
   update(dt) {
-    this.ghosts(dt); const g = this.g, w = g.w, fx = w.fx; for (let i = this.list.length - 1; i >= 0; i--) {
-      const s = this.list[i], L = s.L; s.t += dt; if (s.t > s.ttl) { this.kill(i, s, null); continue; } if (s.g) s.v.y -= s.g * dt; if (s.home && s.t > .12) { const sp = s.v.length(), t = g.crea.aim(s.p, _d.copy(s.v).normalize(), 60, .82); if (t) { t.mid(_a).sub(s.p).normalize(); _d.lerp(_a, 1 - Math.exp(-4.5 * dt)).normalize(); s.v.copy(_d).multiplyScalar(sp); } }
+    this.ghosts(dt); for (let i = this.list.length - 1; i >= 0; i--) { const s = this.list[i]; if (!s) continue; try { this.fly(i, s, dt); } catch (e) { oops('shot ' + s.k, e); const j = this.list.indexOf(s); if (j >= 0) this.list.splice(j, 1); s.m?.removeFromParent(); } }
+  }
+  fly(i, s, dt) {
+    const g = this.g, w = g.w; { const L = s.L; s.t += dt; if (s.t > s.ttl) { this.kill(i, s, null); return; } if (s.g) s.v.y -= s.g * dt; if (s.home && s.t > .12) { const sp = s.v.length(), t = g.crea.aim(s.p, _d.copy(s.v).normalize(), 60, .82); if (t) { t.mid(_a).sub(s.p).normalize(); _d.lerp(_a, 1 - Math.exp(-4.5 * dt)).normalize(); s.v.copy(_d).multiplyScalar(sp); } }
       const l = s.v.length() * dt; _d.copy(s.v).normalize(); let hit = null, ht = l + .05; if (!s.foe) { const c = g.crea.ray(s.p, _d, ht + (L.s ?? .2)); if (c) { hit = c; ht = Math.min(g.crea.rt, ht); } } else hit = this.people(s, _d, ht);
       const R = w.ph.ray(s.p, _d, ht, { ground: true, trees: true, skip: s.skip }); if (R.hit && R.t <= ht) { hit = R.c?.tower ? R.c : 'wall'; ht = R.t; } if (!hit && !w.env.under && s.k !== 'torpedo' && w.water.level > -500) { const lv = w.water.levelAt(s.p.x, s.p.z); if (s.p.y > lv && s.p.y + s.v.y * dt < lv) { hit = 'water'; ht = (s.p.y - lv) / Math.max(.001, -_d.y); } }
-      s.p.addScaledVector(_d, Math.min(l, ht)); if (hit) { this.kill(i, s, hit); continue; } if (s.m) { s.m.position.copy(s.p); if (s.k === 'arrow' || s.k === 'torpedo') s.m.lookAt(_a.copy(s.p).add(_d)); else { s.m.rotation.x += dt * 5; s.m.rotation.z += dt * 3; } } if (s.tr) { s.tr.pts[0].copy(s.p); s.tr.pts[1].copy(s.p).addScaledVector(_d, -Math.min(L.long, s.t * s.v.length())); } this.trail(s, dt);
+      s.p.addScaledVector(_d, Math.min(l, ht)); if (hit) { this.kill(i, s, hit); return; } if (s.m) { s.m.position.copy(s.p); if (s.k === 'arrow' || s.k === 'torpedo') s.m.lookAt(_a.copy(s.p).add(_d)); else { s.m.rotation.x += dt * 5; s.m.rotation.z += dt * 3; } } if (s.tr) { s.tr.pts[0].copy(s.p); s.tr.pts[1].copy(s.p).addScaledVector(_d, -Math.min(L.long, s.t * s.v.length())); } this.trail(s, dt);
     }
   }
   trail(s, dt) {
