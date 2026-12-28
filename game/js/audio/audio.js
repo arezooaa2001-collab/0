@@ -25,7 +25,8 @@ export class Audio {
     document.addEventListener('visibilitychange', () => { if (document.hidden) c.suspend?.().catch(() => {}); else c.resume?.().catch(() => {}); });
   }
   levels() { if (!this.c) return; const s = this.set, t = this.c.currentTime, on = s.mute ? 0 : 1; this.master.gain.setTargetAtTime(on * (s.vol ?? 1) * .95, t, .08); this.musG.gain.setTargetAtTime((s.mus ?? .6) * .62, t, .1); this.sfx.gain.setTargetAtTime(s.sfx ?? 1, t, .05); this.amb.gain.setTargetAtTime((s.sfx ?? 1) * .85, t, .1); }
-  room() { if (!this.c) return; const [s, b, w, p] = ROOM[this.env?.id] ?? [1.3, .45, .1, .05], E = echo(s, b, p), B = this.c.createBuffer(2, E[0].length, SR); B.copyToChannel(E[0], 0); B.copyToChannel(E[1], 1); this.conv.buffer = B; this.wet.gain.value = w; }
+  room() { if (!this.c) return; const [s, b, w, p] = ROOM[this.env?.id] ?? [1.3, .45, .1, .05], E = echo(s, b, p), k = SR / this.c.sampleRate, n = Math.floor((E[0].length - 1) / k), B = this.c.createBuffer(2, n, this.c.sampleRate); for (const i of [0, 1]) { const o = B.getChannelData(i), a = E[i]; for (let j = 0; j < n; j++) { const x = j * k, q = x | 0; o[j] = a[q] + (a[q + 1] - a[q]) * (x - q); } } this.conv.buffer = B; // the echo must have the sample rate of the device
+    this.wet.gain.value = w; }
 
   // ── making the sounds, a few at a time while nothing else needs the processor ──
   buf(k, x) { const b = this.c.createBuffer(1, x.length, SR); b.copyToChannel(x, 0); return b; }

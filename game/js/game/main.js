@@ -108,7 +108,7 @@ export class Game extends Emitter {
 
   // ── one frame ──
   frame(real) {
-    if (!this.w || this.gone) return; real = Math.min(real, .05); if (this.slowT > 0) { this.slowT -= real; if (this.slowT <= 0) this.slow = 1; } this.sl = damp(this.sl ?? 1, this.slow * (this.mods.time ?? 1), 9, real); const dt = real * this.sl, w = this.w, E = this.e, me = this.me; this.t += dt; w.gravity = this.env.gravity ?? 1;
+    if (!this.w || this.gone) return; real = Math.min(real, .05); if (this.slowT > 0) { this.slowT -= real; if (this.slowT <= 0) this.slow = 1; } this.sl = damp(this.sl ?? 1, this.slow * (this.mods.time ?? 1) * (this.hold ?? 1), 9, real); const dt = real * this.sl, w = this.w, E = this.e, me = this.me; this.t += dt; w.gravity = this.env.gravity ?? 1;
     for (let i = this.timers.length - 1; i >= 0; i--) { const q = this.timers[i]; if ((q[0] -= dt) <= 0) { this.timers.splice(i, 1); try { q[1](); } catch (e) { console.error('timer', e); } if (!this.w) return; } }
     this.pl.update(real); if (this.host) for (const b of this.bots) b.update(dt); me.hooks = Math.min(3 + (me.perk.hooks ?? 0), (me.hooks ?? 0) + dt / 12 * (me.perk.hookRate ?? 1)); for (const p of this.people.values()) p.step(dt); this.veh.update(dt); this.crea.update(dt); this.shots.update(dt); this.items.update(dt, E.camera.position); this.ev.update(dt); this.waves.update(dt); this.wish?.update(dt); this.net?.update(real); this.extras(dt);
     this.pl.camera(real); this.veh.show(dt); for (const p of this.people.values()) p.draw(dt); this.wish?.late(dt); this.crea.show(dt); for (const q of this.fires) if (rnd() < 1) { w.fx.flame(q.p, q.r, dt, { n: .8, smoke: q.r > 1 }); }

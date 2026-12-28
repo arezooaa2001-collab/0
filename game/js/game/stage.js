@@ -12,7 +12,7 @@ export class Stage {
   }
   dispose() { for (const f of this.off) f(); this.off.length = 0; this.g = null; }
   bots() { return this.g.bots.map(b => b.p); }
-  add(q) { if (!this.g) return; this.plan.push({ ...q, t: this.t + (q.now ? q.t : Math.max(q.t, 1.5)) }); this.plan.sort((a, b) => a.t - b.t); if (this.plan.length > 60) this.plan.length = 60; }
+  add(q) { if (!this.g) return; this.plan.push({ ...q, t: q.abs ? Math.max(this.t + .5, q.t) : this.t + (q.now ? q.t : Math.max(q.t, 1.5)) }); this.plan.sort((a, b) => a.t - b.t); if (this.plan.length > 60) this.plan.length = 60; }
   chatter(k, n = 1, d = 1, who = null, not = null) { if (!this.g?.host) return; const last = this.said.get(k) ?? -99; if (this.t - last < 14) return; this.said.set(k, this.t); let P = who ? [who] : this.bots().filter(p => p.alive && p.id !== not); const L = [...CHAT[k]]; for (let i = 0; i < n && P.length && L.length; i++) { const p = any(P); P = P.filter(q => q !== p); const m = L.splice(rnd() * L.length | 0, 1)[0]; this.plan.push({ id: p.id, t: this.t + d + i * (1.4 + rnd() * 2), say: this.word(p, m), weak: true }); } this.plan.sort((a, b) => a.t - b.t); }
   word(p, m) { return this.fa && !p.bot?.lang ? m[0] : m[1]; }
   // seconds between wishes of the others: shorter from wave to wave

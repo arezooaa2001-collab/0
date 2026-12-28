@@ -11,22 +11,26 @@ export class WishBox {
     this.o = o; this.at = store.get('wb', {}); this.pin = !!this.at.pin; this.seen = !!store.get('wbSeen', 0); this.draft = ''; this.old = store.get('wrote', []); this.busy = 0;
     this.dia = el('button', { class: 'dia', type: 'button' }, icon('nib')); this.cap = el('span', { class: 'cap' }); this.pn = el('button', { class: 'pn', type: 'button', onclick: e => { e.stopPropagation(); this.setPin(true); } }, icon('pin')); this.hint = el('div', { class: 'hint', hidden: true, dir: 'auto' }); this.el = el('div', { class: 'wb', hidden: true }, this.dia, this.cap, el('kbd', { text: 'Enter' }), this.pn, this.hint); document.body.append(this.el); this.words(); this.drag(); addEventListener('resize', () => this.place()); this.state();
   }
-  words() { this.cap.textContent = t('write'); this.dia.setAttribute('aria-label', t('write')); this.pn.setAttribute('aria-label', t('pinIt')); this.pn.title = t('pinIt'); this.hint.textContent = t('dragHint'); }
+  words() { this.cap.textContent = t('write'); this.dia.setAttribute('aria-label', t('write')); this.pn.setAttribute('aria-label', t('pinIt')); this.pn.title = t('pinIt'); if (!this.hint.hidden) this.hint.textContent = t(this.done ? 'placeIt' : 'dragHint'); }
   get way() { return innerWidth < innerHeight ? 'p' : 'l'; }
   place() { const p = this.at[this.way] ?? [.5, 0], w = innerWidth, h = innerHeight; this.x = clamp(p[0] * w, W + 2, w - W - 2); this.y = clamp(p[1] * h, TOP, h - LOW); this.move(); }
-  move() { this.el.style.transform = `translate(${this.x.toFixed(1)}px, ${this.y.toFixed(1)}px)`; this.el.classList.toggle('low', this.y > innerHeight * .55); document.documentElement.style.setProperty('--stack', Math.abs(this.x - innerWidth / 2) < Math.min(240, innerWidth * .4) && this.y < 70 ? `${Math.round(this.y + 96)}px` : 'calc(12px + var(--sat))'); }
+  move() { this.el.style.transform = `translate(${this.x.toFixed(1)}px, ${this.y.toFixed(1)}px)`; this.el.classList.toggle('low', this.y > innerHeight * .55); this.hint.style.setProperty('--hx', `${Math.round(clamp(this.x, 123, Math.max(123, innerWidth - 123)) - this.x)}px`); document.documentElement.style.setProperty('--stack', Math.abs(this.x - innerWidth / 2) < Math.min(240, innerWidth * .4) && this.y < 70 ? `${Math.round(this.y + 96 + (this.hint.hidden || this.el.hidden ? 0 : 66))}px` : 'calc(12px + var(--sat))'); }
   keep() { this.at[this.way] = [this.x / innerWidth, this.y / innerHeight]; this.at.pin = this.pin; store.set('wb', this.at); }
   home() { this.at = {}; this.pin = false; this.place(); this.keep(); this.state(); }
-  setPin(on) { this.pin = on; this.keep(); this.state(); this.o.sound?.('tick'); if (on) { this.told(); toast(t('pinned'), 1800); } }
+  setPin(on) { this.pin = on; this.keep(); this.state(); this.o.sound?.('tick'); if (on) { this.told(); toast(t('pinned'), 1800); this.done?.(); } }
   state() { this.el.classList.toggle('loose', !this.pin); this.pn.hidden = this.pin; }
-  told() { this.seen = true; store.set('wbSeen', 1); this.hint.hidden = true; }
-  show(on) { this.el.hidden = !on; if (on) { this.place(); this.hint.hidden = this.seen; } else this.close(true); }
+  told() { this.seen = true; store.set('wbSeen', 1); this.hint.hidden = true; this.place(); }
+  show(on) { this.el.hidden = !on; clearTimeout(this.ht); if (on) { if (this.home1 === undefined) { this.home1 = 1; this.ask(t('dragHint'), 10); } this.place(); } else this.close(true); }
+  // the note beside it, only until it has been used once
+  ask(s, sec) { clearTimeout(this.ht); this.hint.hidden = this.seen && sec > 0; if (this.hint.hidden) return; this.hint.textContent = s; if (sec) this.ht = setTimeout(() => { this.hint.hidden = true; this.place(); }, sec * 1000); }
+  // put it somewhere else: the page calls this from the pause screen, done runs when it is pinned
+  arrange(done) { this.done = done; this.show(true); this.pin = false; this.state(); this.ask(t('placeIt'), 0); this.place(); }
   think(n) { this.el.classList.toggle('busy', n > 0); }
   // tap opens, pulling moves while it is loose, holding a pinned one loosens it
   drag() {
     const d = this.dia; let id = null, x = 0, y = 0, far = false, hold = 0; d.addEventListener('pointerdown', e => { if (e.button > 0) return; e.stopPropagation(); id = e.pointerId; x = e.clientX - this.x; y = e.clientY - this.y; far = false; try { d.setPointerCapture(id); } catch { /* pointer already gone */ } if (this.pin) hold = setTimeout(() => { if (id === null || far) return; far = true; this.pin = false; this.state(); navigator.vibrate?.(25); this.o.sound?.('tick'); }, 480); this.dx = e.clientX; this.dy = e.clientY; });
     d.addEventListener('pointermove', e => { if (e.pointerId !== id) return; const m = Math.hypot(e.clientX - this.dx, e.clientY - this.dy); if (m > 7) { clearTimeout(hold); if (this.pin) { far = true; return; } far = true; this.el.classList.add('drag'); } if (far && !this.pin) { this.x = clamp(e.clientX - x, W + 2, innerWidth - W - 2); this.y = clamp(e.clientY - y, TOP, innerHeight - LOW); this.move(); if (m > 40) this.hint.hidden = true; } });
-    const up = e => { if (e.pointerId !== id) return; id = null; clearTimeout(hold); this.el.classList.remove('drag'); if (far) { this.keep(); this.skip = performance.now(); } }; d.addEventListener('pointerup', up); d.addEventListener('pointercancel', up); d.addEventListener('click', () => { if (performance.now() - (this.skip ?? -999) < 350) return; this.open(); }); d.addEventListener('contextmenu', e => e.preventDefault());
+    const up = e => { if (e.pointerId !== id) return; id = null; clearTimeout(hold); this.el.classList.remove('drag'); if (far) { this.keep(); this.skip = performance.now(); } }; d.addEventListener('pointerup', up); d.addEventListener('pointercancel', up); d.addEventListener('click', () => { if (performance.now() - (this.skip ?? -999) < 350 || this.done) return; this.open(); }); d.addEventListener('contextmenu', e => e.preventDefault());
   }
   get opened() { return !!this.p; }
   toggle() { if (this.p) this.close(); else this.open(); }
