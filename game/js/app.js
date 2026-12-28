@@ -17,12 +17,12 @@ const NEEDS = ['sample', 'room', 'user', 'db', 'downloads', 'dictation', 'tts'];
 class App {
   // was: what the page held when a newer version of it was loaded over this one
   constructor(was = {}) {
-    this.was = was; const lang = navigator.language?.toLowerCase().startsWith('en') ? 'en' : 'fa', first = matchMedia('(prefers-reduced-motion: reduce)').matches ? { shake: .3, flash: false } : {}; this.set = { ...SET, lang, ...first, ...store.get('set', {}) }; setLang(this.set.lang); document.title = t('name');
+    this.was = was; const first = matchMedia('(prefers-reduced-motion: reduce)').matches ? { shake: .3, flash: false } : {}; this.set = { ...SET, ...first, ...store.get('set', {}) }; setLang(this.set.lang); document.title = t('name');
     this.me = { name: '', av: 'h' + (1 + Math.random() * 8 | 0), typed: false, ...store.get('me', {}) }; this.color = store.get('hue', null) ?? HUES[Math.random() * HUES.length | 0]; store.set('hue', this.color); this.best = store.get('best', {}); this.last = WORLDS.some(w => w.id === was.w) ? was.w : store.get('last', 'island'); this.cap = {}; this.got = {}; this.uid = null; this.wait = true; this.cover = $('cover'); this.run();
   }
   async run() {
     document.body.classList.toggle('touch-ui', matchMedia('(pointer: coarse)').matches); this.curtain(t('gateWait'), ''); let ok = false; for (let i = 0; i < 30 && !(ok = typeof window.claude?.use === 'function'); i++) await wait(100);
-    if (!ok) { this.curtain(t('gateT'), t('gateD')); return; } if (!this.gl()) { this.curtain(t('glT'), t('glD')); return; }
+    if (!ok) { this.curtain(t('gateT'), t('gateD')); while (typeof window.claude?.use !== 'function') await wait(500); this.curtain(t('gateWait'), ''); } if (!this.gl()) { this.curtain(t('glT'), t('glD')); return; }
     for (const k of NEEDS) this.got[k] = Promise.resolve().then(() => window.claude.use(k)).then(v => this.cap[k] = v ?? null, () => this.cap[k] = null); this.got.sample.then(() => { this.wait = false; }); this.got.user.then(u => this.who(u)); this.got.room.then(r => this.lobby(r)); this.open();
   }
   gl() { try { const c = document.createElement('canvas'), g = c.getContext('webgl2'); if (!g) return false; g.getExtension('WEBGL_lose_context')?.loseContext(); return true; } catch { return false; } }

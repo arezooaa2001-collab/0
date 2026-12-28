@@ -1,7 +1,7 @@
 // The first screen: one large picture of the chosen world, twenty small ones to choose from.
 import { el } from '../core/util.js';
 import { icon } from './icons.js';
-import { T, t, num, pick } from './text.js';
+import { T, t, num, pick, setLang } from './text.js';
 import { WORLDS } from './worlds.js';
 import { settings, records, help, profile, face } from './sheets.js';
 
@@ -12,7 +12,7 @@ export class Menu {
     const app = this.app, R = this.root; this.pics = [el('img', { alt: '' }), el('img', { alt: '' })]; this.k = 0; this.h = el('h2'); this.say = el('p', { class: 'say' }); this.facts = el('div', { class: 'facts' }); this.go = el('button', { class: 'btn main', type: 'button', text: t('enter'), onclick: () => app.enter(this.id) }); this.face = el('img', { alt: '' }); this.nm = el('span', { dir: 'auto' }); this.btns = new Map();
     const tool = (n, k, fn) => el('button', { class: 'sq', type: 'button', 'aria-label': t(k), title: t(k), onclick: fn }, icon(n)); const tiles = el('div', { class: 'tiles' }); for (const w of WORLDS) { const n = el('i', { hidden: true }), b = el('button', { class: 'tile', type: 'button', 'aria-pressed': 'false', onclick: () => this.choose(w.id), ondblclick: () => app.enter(w.id) }, el('img', { src: `assets/e/${w.id}-s.webp`, alt: '', loading: 'lazy', decoding: 'async' }), n, el('b', { text: T.fa ? w.fa : w.en })); this.btns.set(w.id, { b, n }); tiles.append(b); }
     R.replaceChildren(el('section', { class: 'pic' }, ...this.pics, el('div', { class: 'logo' }, el('h1', { text: t('name') }), el('p', { text: t('lead') })), el('div', { class: 'info' }, this.h, this.say, this.facts, el('div', { class: 'go' }, this.go, el('p', { class: 'usage', text: t('usage') })))),
-      el('section', { class: 'deck' }, el('div', { class: 'bar' }, el('button', { class: 'meb', type: 'button', 'aria-label': t('me'), onclick: () => profile(app, () => this.who()) }, this.face, this.nm), el('claude-people'), el('claude-share'), tool('trophy', 'records', () => records(app, this.id)), tool('help', 'help', () => help(app)), tool('gear', 'settings', () => settings(app))), tiles)); this.who(); const id = this.id; this.id = null; this.choose(id, true); this.crowd(this.count);
+      el('section', { class: 'deck' }, el('div', { class: 'bar' }, el('button', { class: 'meb', type: 'button', 'aria-label': t('me'), onclick: () => profile(app, () => this.who()) }, this.face, this.nm), el('claude-people'), el('claude-share'), el('button', { class: 'sq lang', type: 'button', lang: T.fa ? 'en' : 'fa', 'aria-label': T.fa ? 'English' : 'فارسی', title: T.fa ? 'English' : 'فارسی', text: T.fa ? 'EN' : 'فا', onclick: () => { app.set.lang = T.fa ? 'en' : 'fa'; app.saveSet('lang'); setLang(app.set.lang); app.redraw(); } }), tool('trophy', 'records', () => records(app, this.id)), tool('help', 'help', () => help(app)), tool('gear', 'settings', () => settings(app))), tiles)); this.who(); const id = this.id; this.id = null; this.choose(id, true); this.crowd(this.count);
   }
   who() { this.face.src = face(this.app.me.av); this.nm.textContent = this.app.me.name || t('player'); }
   choose(id, quiet) {
