@@ -43,7 +43,7 @@ class App {
 
   // ── how many real people are in which world ──
   lobby(r) {
-    if (!r) return; const show = peers => { const c = {}; for (const p of peers ?? []) { const e = p.presence?.e; if (p.sameTab || typeof e !== 'string' || !WORLDS.some(w => w.id === e)) continue; c[e] = (c[e] ?? 0) + 1; } this.menu?.crowd(c); };
+    if (!r) return; let was = ''; const show = peers => { const c = {}; for (const p of peers ?? []) { const e = p.presence?.e; if (p.sameTab || typeof e !== 'string' || !WORLDS.some(w => w.id === e)) continue; c[e] = (c[e] ?? 0) + 1; } const k = JSON.stringify(c); if (k !== was) { was = k; this.menu?.crowd(c); } };
     try { r.onPeers(c => show(c.peers), () => {}); this.here(null); } catch (e) { console.warn('lobby', e); }
   }
   here(id) { this.cap.room?.presence({ e: id }).catch(() => {}); }
