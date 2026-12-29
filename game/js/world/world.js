@@ -91,6 +91,8 @@ export class World extends Emitter {
   wl(x, z) { return this.water.levelAt(x, z); }
   // a place on the ground for something to appear
   spot(cx, cz, r0, r1, o = {}) { const rn = o.rng ? () => o.rng.next() : Math.random; let b = null, bs = -1e9; for (let k = 0; k < 26; k++) { const a = rn() * TAU, r = lerp(r0, r1, rn()), x = clamp(cx + Math.cos(a) * r, -this.R0 - 20, this.R0 + 20), z = clamp(cz + Math.sin(a) * r, -this.R0 - 20, this.R0 + 20), y = this.t.heightAt(x, z), wd = this.water.level - y; let s = -this.t.slopeAt(x, z) * 4 + rn(); if (this.env.water && !this.env.under) { if (o.water) s += wd > (o.deep ?? 2) ? 10 : -10 + wd; else if (wd > .4) s -= 8 + wd; } if (this.ph.near(x, z, 1.5).length) s -= 5; if (y < (this.env.floorY ?? -1e9)) s -= 50; if (s > bs) { bs = s; b = new V(x, y, z); } } return b; }
+  // a place by its name, the way people write it
+  placeOf(s) { const P = v => String(v ?? '').toLowerCase().replace(/^place:/, '').replace(/[\u200c\u200e\u200f_\s-]+/g, '').replace(/ي/g, 'ی').replace(/ك/g, 'ک').replace(/ة|ۀ/g, 'ه').replace(/^the/, ''), q = P(s), L = this.places ?? []; if (q.length < 3) return null; return L.find(p => P(p.id) === q || P(p.fa) === q || P(p.en) === q) ?? (q.length > 4 ? L.find(p => [p.fa, p.en].some(n => { n = P(n); return n.includes(q) || q.includes(n); })) : null) ?? null; }
   tower(x, z, ok = true) { let b = null, bd = 1e9; for (const t of this.towers) { if (ok && !t.ok) continue; const d = Math.hypot(t.lad.x - x, t.lad.z - z); if (d < bd) { bd = d; b = t; } } if (b) b.d = bd; return b; }
   setTime(h) { this.tt = ((h % 24) + 24) % 24; }
 
