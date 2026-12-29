@@ -3,30 +3,20 @@ import * as THREE from '../../vendor/three.js';
 import { TAU, lerp, clamp, smooth } from '../../core/util.js';
 import { RED, W, skin, flag, pole, hang, lattice, spin, rays, clear, board, puff, rails, halt, lift, lz, lx } from '../works.js';
 import { B, hoop, wire } from '../works2.js';
-import { pool, net, cascade, ropeway, ferry, airline, airship, blades, sailing, deck, giant, foliage, drift, coaster, train } from './more.js';
+import { pool, net, cascade, ropeway, ferry, airline, airship, blades, sailing, deck, giant, foliage, drift, coaster, train, arc, bench, floor, bulbs, post, clock, lotus, pumpkin, S0 } from './more.js';
 import { span } from '../env/b.js';
 import { RIVER } from '../env/c.js';
 import { Way, timetable } from '../movers.js';
 import { lamp, beacon } from '../kit.js';
 
-const PI = Math.PI, V = THREE.Vector3, arc = (n, f) => Array.from({ length: n + 1 }, (_, i) => f(i / n, i));
-const bench = (S, c = 0x7a5c3e) => { S.m('planks', c).box(0, .42, 0, 2, .08, .5, { bottom: true, c: 1 }); S.box(0, .8, -.26, 2, .4, .06, { bottom: true }); S.m('metal', 0x3a3f43); for (const s of [-1, 1]) S.box(s * .8, 0, 0, .08, .44, .46); };
-// level floor in the shape r(angle)
-const floor = (S, r, y = .05, n = 40) => { const g = S.g, P = [1, .72, .4].map(k => arc(n, t => { const a = t * TAU, x = Math.cos(a) * r(a) * k, z = -Math.sin(a) * r(a) * k; return g.vert(x, y, z, 0, 1, 0, x, z, 1); })), c = g.vert(0, y, 0, 0, 1, 0, 0, 0, 1); for (let i = 1; i < P[0].length; i++) { for (const j of [0, 1]) { g.tri(P[j][i - 1], P[j][i], P[j + 1][i]); g.tri(P[j][i - 1], P[j + 1][i], P[j + 1][i - 1]); } g.tri(P[2][i - 1], P[2][i], c); } };
-// bulbs on a wire that sags between two points
-const bulbs = (S, a, b, sag, n, C = [0xffd890]) => { S.m('metal', 0x23262a); wire(S, a, b, sag, .014, 8); for (let i = 1; i < n; i++) { const t = i / n; S.m('neon', C[i % C.length], 4); S.g.sphere(lerp(a[0], b[0], t), lerp(a[1], b[1], t) - sag * 4 * t * (1 - t) - .07, lerp(a[2], b[2], t), .07, 1, 1.2, 1, 6, 5); } };
+const PI = Math.PI, V = THREE.Vector3;
 const sunflower = (S, h) => { S.m('skin', 0x4f7a2c, 0).rod([0, -.2, 0], [0, h, .08], .035, 5); for (const s of [-1, 1]) { const y = h * (.42 + s * .1); skin(S, [[[0, y, 0], [s * .1, y + .1, .12]], [[s * .42, y + .12, -.06], [s * .46, y + .1, .1]]], { two: true }); } S.g.at(0, h, .1, 0, 1.2); S.m('skin', 0xf0b21c, .1); S.g.lathe(0, 0, 0, [[.36, .05], [.12, .02]], 11, { flat: true }); S.g.lathe(0, -.03, 0, [[.10, 0], [.36, .06]], 11, { flat: true }); S.m('skin', 0x4a2d14, 0); S.g.lathe(0, .02, 0, [[.15, 0], [.02, .05]], 10); S.g.pop(); };
 const snowman = S => { S.m('snow', 0xeef3f8); S.g.sphere(0, .5, 0, .62, 1, .92, 1, 14, 10); S.g.sphere(0, 1.28, 0, .43, 1, .95, 1, 12, 9); S.g.sphere(0, 1.88, 0, .29, 1, 1, 1, 12, 9); S.m('dark', 0x15151a); for (const s of [-1, 1]) S.g.sphere(s * .1, 1.95, .26, .035, 1, 1, 1, 6, 5); for (let i = 0; i < 3; i++) S.g.sphere(0, 1.1 + i * .17, .4 - i * .01, .035, 1, 1, 1, 6, 5); S.m('skin', 0xe8781c); S.g.at(0, 1.86, .27, 0, PI / 2); S.g.lathe(0, 0, 0, [[.045, 0], [.005, .26]], 7); S.g.pop(); S.m('cloth', 0xc22a2a); S.g.lathe(0, 1.56, 0, [[.30, 0], [.33, .07], [.28, .14]], 14); S.box(.18, 1.1, .33, .12, .5, .05, { bottom: true }); S.m('bark', 0x4a3524); for (const s of [-1, 1]) { S.rod([s * .4, 1.35, 0], [s * 1.0, 1.7, .1], .025, 4); S.rod([s * .85, 1.6, .08], [s * 1.0, 1.55, .2], .015, 3); } S.m('dark', 0x1d1d22).lathe(0, 2.08, 0, [[.36, 0], [.36, .04], [.22, .05], [.2, .36], [0, .37]], 14); S.round(0, 0, 0, .55, 2); };
 
-// post with a lantern, and the face of a clock that shows the real time
-const post = (S, h = 3.4, c = 0xffc070) => { S.m('bark', 0x4f3b29).rod([0, -.5, 0], [0, h, 0], .07, 7); S.rod([0, h - .1, 0], [.55, h + .05, 0], .045, 5); S.m('metal', 0x24282a); S.g.lathe(.55, h - .1, 0, [[.17, 0], [.02, .16]], 6, { flat: true }); lamp(S, .55, h - .28, 0, c, 9, .13); S.round(0, 0, 0, .1, h); };
-const clock = (w, S, x, y, z, r, yaw = 0) => { S.shift(x, y, z, yaw); S.m('plaster', 0xf4efe2); lz(S, 0, 0, 0, [[r, 0], [r, .06], [.01, .07]], 28, { flat: true }); S.m('metal', 0x2a2724); hoop(S, 0, 0, .06, r, r * .06, { n: 28, seg: 5 }); for (let i = 0; i < 12; i++) { const a = i / 12 * TAU; S.g.at(Math.sin(a) * r * .82, Math.cos(a) * r * .82, .08, 0, 0, -a); S.g.box(0, -r * .07, 0, r * (i % 3 ? .04 : .08), r * .14, .02); S.g.pop(); } for (const [l, t, d] of [[.52, .07, 43200], [.76, .045, 3600]]) spin(w, S, 0, 0, .1, S => { S.m('metal', 0x201d1a).box(0, -r * .1, 0, r * t, r * (l + .1), .02, { bottom: true }); }, { at: () => { const n = new Date(); return -((n.getHours() * 3600 + n.getMinutes() * 60 + n.getSeconds()) % d) / d * TAU; }, far: 170, shadow: false }); S.unshift(); };
 
 // leaf of a giant water lily that carries a person, its flower, and a frog that likes both
 const lily = (r, c = 0x3f7a36, more) => S => { S.m('skin', c, 0); skin(S, [[1.03, .22], [1, .13], [.9, .03], [.45, .02], [.03, 0]].map(([k, y]) => arc(30, t => { const a = .16 + t * (TAU - .32); return [Math.cos(a) * r * k, y, -Math.sin(a) * r * k]; })), { two: true }); S.m('skin', 0x2c5a2a, 0); for (let i = 0; i < 11; i++) { const a = .3 + i / 10 * (TAU - .6); S.rod([Math.cos(a) * r * .1, .02, -Math.sin(a) * r * .1], [Math.cos(a) * r * .93, .045, -Math.sin(a) * r * .93], .028, 3); } S.round(0, -.3, 0, r * .95, .34); more?.(S); };
-const lotus = (S, r, c = 0xf07aa8, e = .3) => { for (const [n, tilt, l, k] of [[9, 1.25, 1, 0], [8, .85, .95, .3], [6, .42, .8, .1]]) for (let i = 0; i < n; i++) { S.g.at(0, .1, 0, (i + k) / n * TAU, tilt); S.m('skin', new THREE.Color(c).lerp(new THREE.Color(0xffffff), .1 + k).getHex(), e); skin(S, arc(5, v => arc(4, u => { const s = u * 2 - 1, wd = Math.sin(PI * Math.min(1, .08 + v * .92) ** .8) * .3 * r * l; return [s * wd, v * r * l, -(s * s * .12 + Math.sin(v * PI) * .18) * r * l]; })), { two: true }); S.g.pop(); } S.m('neon', 0xffd860, 2.2); S.g.lathe(0, .1, 0, [[r * .16, 0], [r * .19, r * .12], [.01, r * .2]], 12); };
 const frog = S => { S.g.at(0, 0, 0, 0, 0, 0, new V(1.7, 1.7, 1.7)); S.m('skin', 0x6fa83c, 0); S.g.sphere(0, .17, 0, .2, 1, .72, 1.25, 10, 7); for (const s of [-1, 1]) { S.g.sphere(s * .1, .3, .13, .065, 1, 1, 1, 7, 5); S.rod([s * .15, .13, -.12], [s * .31, .1, .1], .05, 5); S.rod([s * .31, .1, .1], [s * .25, .02, -.15], .038, 5); S.rod([s * .12, .13, .15], [s * .2, .02, .27], .03, 4); } S.m('dark', 0x14140f); for (const s of [-1, 1]) S.g.sphere(s * .12, .32, .185, .03, 1, 1, 1, 6, 5); S.g.pop(); };
-const pumpkin = (S, x, y, z, r, face) => { S.shift(x, y, z, face ?? 0); S.m('skin', 0xd8701c, 0); for (let i = 0; i < 7; i++) { const a = i / 7 * TAU; S.g.sphere(Math.cos(a) * r * .38, r * .74, Math.sin(a) * r * .38, r * .72, .9, 1, .9, 8, 6); } S.m('bark', 0x4a5a2c).rod([0, r * 1.35, 0], [r * .15, r * 1.8, 0], r * .1, 5); if (face !== undefined) { S.m('neon', 0xffb030, 3); for (const s of [-1, 1]) S.poly([[s * r * .42 - r * .16, r * .8, r * 1.04], [s * r * .42 + r * .16, r * .8, r * 1.04], [s * r * .36, r * 1.08, r * .98]]); S.poly([[-r * .42, r * .5, r * 1.02], [0, r * .34, r * 1.1], [r * .42, r * .5, r * 1.02], [0, r * .6, r * 1.12]]); S.glow.push({ p: S.world(0, r, r * 1.4), c: 0xff9a30, r: 4, w: .8 }); } S.unshift(); };
 
 // a crystal that leans by t towards the direction dx, dz
 const lean = (S, x, y, z, h, r, dx, dz, t) => S.crystal(x, y, z, h, r, dz * t, -dx * t);
@@ -203,7 +193,6 @@ export const PLACES = {
 };
 
 // draw something at a point of the world, not of a place
-const S0 = (w, x, y, z, fn) => { w.S.begin(x, y, z, 0); fn(w.S); w.S.end(); };
 
 export const MOVES = {
   cave(w) {

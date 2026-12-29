@@ -6,9 +6,10 @@ import { B } from './works2.js';
 import * as PA from './places/a.js';
 import * as PB from './places/b.js';
 import * as PC from './places/c.js';
+import * as PD from './places/d.js';
 
-export const PLACES = { ...PA.PLACES, ...PB.PLACES, ...PC.PLACES };
-const MOVES = { ...PA.MOVES, ...PB.MOVES, ...PC.MOVES };
+export const PLACES = { ...PA.PLACES, ...PB.PLACES, ...PC.PLACES, ...PD.PLACES };
+const MOVES = { ...PA.MOVES, ...PB.MOVES, ...PC.MOVES, ...PD.MOVES };
 
 // one place while it is being built. Its own coordinates: the middle is 0, 0 and +Z is the front
 export class Site {

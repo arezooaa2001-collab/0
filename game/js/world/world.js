@@ -94,5 +94,5 @@ export class World extends Emitter {
   late(cam) { this.t.update(cam, this.e.frustum); }
   // change the land and keep plants on it
   dig(x, z, r, fn, mat) { this.t.edit(x, z, r, fn, mat); this.veg.reground(x, z, r); }
-  dispose() { this.e.scene.remove(this.group); if (this.tGl) { this.tGl.dispose(); shared.tGl.value = this.noGl ??= new THREE.DataTexture(new Uint8Array(4), 1, 1); shared.tGl.value.needsUpdate = true; } this.t.dispose(); this.water.dispose(); this.wave.dispose(); this.fx.dispose(); this.wx.dispose(); this.mov?.dispose(); this.S?.dispose(); this.veg?.dispose(); for (const t of this.towers) t.dispose(); this.m = null; }
+  dispose() { this.e.scene.remove(this.group); if (this.tGl) { this.tGl.dispose(); shared.tGl.value = this.noGl ??= new THREE.DataTexture(new Uint8Array(4), 1, 1); shared.tGl.value.needsUpdate = true; } this.t.dispose(); this.water.dispose(); this.wave.dispose(); this.fx.dispose(); this.wx.dispose(); this.mov?.dispose(); for (const r of this.rigs ?? []) r.dispose(); this.S?.dispose(); this.veg?.dispose(); for (const t of this.towers) t.dispose(); this.m = null; }
 }

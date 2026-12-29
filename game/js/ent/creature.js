@@ -44,7 +44,7 @@ export const FOES = {
 export const foeName = (k, fa) => FOES[k]?.[fa ? 'fa' : 'en'] ?? k;
 
 // ── drawing: a loaded model with its clips, helped by procedural motion where clips are missing ──
-class PackRig {
+export class PackRig {
   static async make(kind, base, o = {}) { const d = FOES[kind], pack = await loadPack(d.pack ?? kind, base, THREE); return new PackRig(pack, d, o); }
   constructor(pack, d, o) {
     this.d = d; this.root = new THREE.Group(); this.root.rotation.order = 'YXZ'; this.piv = new THREE.Group(); this.root.add(this.piv);
