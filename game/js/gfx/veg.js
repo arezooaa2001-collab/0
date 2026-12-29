@@ -8,7 +8,7 @@ import { makeTree, makePalm, makePine, makePlant, makeCactus, makeRock, SPECIES 
 import { RNG, TAU, lerp, clamp, makeNoise } from '../core/util.js';
 import { LAYER } from './engine.js';
 
-const PLANTS = new Set(['fern', 'broad', 'agave', 'shrub', 'reed', 'wheat', 'bush', 'bushAsh', 'bushPink', 'kelp', 'tuft']);
+const CELL = 24, PLANTS = new Set(['fern', 'broad', 'agave', 'shrub', 'reed', 'wheat', 'bush', 'bushAsh', 'bushPink', 'kelp', 'tuft']);
 export const WIND_V = /* glsl */`
 #ifndef WINDY
 #define WINDY
@@ -48,11 +48,11 @@ export class Veg {
 
   // rule: {k, v variants, sp spacing, p(x,z,h,slope,noise)→chance, s:[min,max], r radius, sink, tint, near, mid, far}
   async add(rule) {
-    const { k } = rule, nv = rule.v ?? 3, plant = PLANTS.has(k), rock = k === 'rock', R = this.R, T = this.t, list = []; const rad = rule.r ?? (plant ? 210 : 420), sp = rule.sp * [1.35, 1.12, 1, .92][Q.level]; const n = Math.ceil(rad / sp);
-    for (let j = -n; j <= n; j++) for (let i = -n; i <= n; i++) { const x = (i + R.next() * .9 - .45) * sp, z = (j + R.next() * .9 - .45) * sp, q = R.next(), sR = R.next(), yw = R.next() * TAU, vv = R.int(0, nv - 1), d = Math.hypot(x, z); if (d > rad || d < (rule.r0 ?? 0)) continue; const h = T.heightAt(x, z), sl = T.slopeAt(x, z); if (q > rule.p(x, z, h, sl, this.noise)) continue; if (rule.avoid?.(x, z, rule)) continue; const s = lerp(rule.s?.[0] ?? .85, rule.s?.[1] ?? 1.2, sR ** 1.6); list.push({ x, y: h - (rule.sink ?? .05) * s, z, s, yaw: yw, v: vv, t: .86 + .28 * R.next(), a: 1 }); }
-    if (rule.max && list.length > rule.max) list.length = rule.max; if (!list.length) return null;
-    const near = (rule.near ?? (plant ? 26 : 46)) * [.6, .8, 1, 1.25][Q.level], mid = (rule.mid ?? (plant ? 85 : 118)) * [.6, .8, 1, 1.25][Q.level]; const K = { rule, k, list, near, mid, far: rule.far ?? (plant || rock ? 0 : 950), sets: [], plant, rock, rad: 0, rows: [] };
-    const cap0 = Math.min(list.length, 420), cap1 = Math.min(list.length, 1400);
+    const { k } = rule, nv = rule.v ?? 3, plant = PLANTS.has(k), rock = k === 'rock', R = this.R, T = this.t, list = []; const rad = rule.r ?? 440, sp = rule.sp * [1.35, 1.12, 1, .92][Q.level]; const n = Math.ceil(rad / sp);
+    if (!plant) for (let j = -n; j <= n; j++) for (let i = -n; i <= n; i++) { const x = (i + R.next() * .9 - .45) * sp, z = (j + R.next() * .9 - .45) * sp, q = R.next(), sR = R.next(), yw = R.next() * TAU, vv = R.int(0, nv - 1), d = Math.hypot(x, z); if (d > rad || d < (rule.r0 ?? 0)) continue; const h = T.heightAt(x, z), sl = T.slopeAt(x, z); if (q > rule.p(x, z, h, sl, this.noise)) continue; if (rule.avoid?.(x, z, rule)) continue; const s = lerp(rule.s?.[0] ?? .85, rule.s?.[1] ?? 1.2, sR ** 1.6); list.push({ x, y: h - (rule.sink ?? .05) * s, z, s, yaw: yw, v: vv, t: .86 + .28 * R.next(), a: 1 }); }
+    if (!plant && !list.length) return null;
+    const near = (rule.near ?? (plant ? 26 : 46)) * [.6, .8, 1, 1.25][Q.level], mid = (rule.mid ?? (plant ? 85 : 118)) * [.6, .8, 1, 1.25][Q.level]; const K = { rule, k, list, near, mid, far: rule.far ?? (plant || rock ? 0 : 950), sets: [], plant, rock, nv, rad, rows: [], cells: plant ? new Map() : null, n: Math.max(1, Math.round(CELL / sp)), sd: this.kinds.length + 1 };
+    const cap0 = plant ? 420 : Math.min(list.length, 420), cap1 = plant ? 1400 : Math.min(list.length, 1400);
     for (let v = 0; v < nv; v++) {
       const sd = v + (rule.seed ?? 1) * 10, lods = [];
       for (const lod of [0, 1]) {
@@ -67,7 +67,18 @@ export class Veg {
       } K.sets.push(lods);
     }
     if (rule.tint) for (const l of K.sets) for (const d of l) for (const m of d.ms) m.userData.tint = new THREE.Color(...rule.tint);
-    if (K.far && !rock) await this.impostor(K); this.kinds.push(K); if (!plant || k === 'broad') list.forEach(o => { if (!rock || o.s > .7) this.collide(o, K); }); return K;
+    if (K.far && !rock) await this.impostor(K); this.kinds.push(K); if (!plant) list.forEach(o => { if (!rock || o.s > .7) this.collide(o, K); }); return K;
+  }
+  // small plants are sown square by square when somebody comes near, always the same ones in the same square
+  sow(K, i, j) {
+    const key = (i + 64) * 128 + j + 64; let L = K.cells.get(key); if (L) return L; L = []; K.cells.set(key, L); const { rule, n, nv } = K, R = new RNG((i + 64) * 7919 + (j + 64) * 104729 + K.sd * 15485863), T = this.t, r2 = K.rad * K.rad;
+    for (let b = 0; b < n; b++) for (let a = 0; a < n; a++) { const x = (i + (a + .05 + R.next() * .9) / n) * CELL, z = (j + (b + .05 + R.next() * .9) / n) * CELL, q = R.next(), sR = R.next(), yaw = R.next() * TAU, v = R.int(0, nv - 1), t = .86 + .28 * R.next(); if (x * x + z * z > r2) continue; const h = T.heightAt(x, z), sl = T.slopeAt(x, z); if (q > rule.p(x, z, h, sl, this.noise) || rule.avoid?.(x, z, rule)) continue; const s = lerp(rule.s?.[0] ?? .85, rule.s?.[1] ?? 1.2, sR ** 1.6), o = { x, y: h - (rule.sink ?? .05) * s, z, s, yaw, v, t, a: 1 }; L.push(o); if (K.k === 'broad') this.collide(o, K); }
+    return L;
+  }
+  // the squares around a place, nearest first; new ones only as long as there is time for them
+  *around(K, x, z, r, t1 = Infinity) {
+    const m = Math.ceil(r / CELL) + 1, O = (this.off ??= {})[m] ??= Array.from({ length: (2 * m + 1) ** 2 }, (_, q) => [q % (2 * m + 1) - m, Math.floor(q / (2 * m + 1)) - m]).sort((a, b) => Math.hypot(...a) - Math.hypot(...b)), I = Math.floor(x / CELL), J = Math.floor(z / CELL);
+    for (const [a, b] of O) { const i = I + a, j = J + b, dx = Math.max(0, i * CELL - x, x - (i + 1) * CELL), dz = Math.max(0, j * CELL - z, z - (j + 1) * CELL); if (dx * dx + dz * dz > r * r || i < -64 || j < -64 || i > 62 || j > 62) continue; if (t1 < Infinity && !K.cells.has((i + 64) * 128 + j + 64) && performance.now() > t1) { this.more = true; continue; } yield this.sow(K, i, j); }
   }
   plain() { if (!this.mats.has('plain')) this.mats.set('plain', barkMat(null, null, { roughness: .8 })); return this.mats.get('plain'); }
   async rockMat(rule) { const n = 'rock:' + (rule.tex ?? 'pale') + (rule.col ?? ''); if (!this.mats.has(n)) { const t = rule.tex ?? 'pale', M = (await texMeta(this.base))[t], [a, b] = await Promise.all([tex(`${this.base}t/${t}_c.webp`, { repeat: true }), tex(`${this.base}t/${t}_n.webp`, { srgb: false, repeat: true })]); const c = rule.col ? new THREE.Color(rule.col) : new THREE.Color(...M.mean); const m = new THREE.MeshStandardMaterial({ map: a, normalMap: b, vertexColors: true, roughness: rule.rough ?? M.rough, metalness: rule.metal ?? 0, color: new THREE.Color(c.r / M.mean[0], c.g / M.mean[1], c.b / M.mean[2]), emissive: rule.emit ?? 0, emissiveIntensity: rule.emitK ?? 1 }); a.repeat.setScalar(rule.uv ?? .55); b.repeat.setScalar(rule.uv ?? .55); m.normalScale.setScalar(1.2); this.mats.set(n, m); } return this.mats.get(n); }
@@ -96,10 +107,10 @@ export class Veg {
   }
   update(dt, cam, force) {
     for (let i = this.falling.length - 1; i >= 0; i--) { const f = this.falling[i]; f.v += dt * 1.6 * (.12 + Math.sin(Math.min(1.5, f.a))); f.a = Math.min(f.lim, f.a + f.v * dt); f.o.fall = f; f.t += dt; if (f.t > 14) { f.o.a = Math.max(0, 1 - (f.t - 14) / 2); if (f.o.a <= 0) this.falling.splice(i, 1); } }
-    this.tm -= dt; if (!force && !this.falling.length && (this.tm > 0 || this.last.distanceToSquared(cam) < 6)) return; this.tm = .35; this.last.copy(cam); let nb = 0;
+    this.tm -= dt; if (!force && !this.falling.length && (this.tm > 0 || !this.more && this.last.distanceToSquared(cam) < 6)) return; this.tm = this.more ? .1 : .35; this.more = false; this.last.copy(cam); let nb = 0; const t1 = force || !this.once ? Infinity : performance.now() + 3; this.once = true;
     for (const K of this.kinds) {
       for (const s of K.sets) for (const l of s) for (const m of l.ms) m.count = 0; const n2 = K.near ** 2, m2 = K.mid ** 2, f2 = K.far ** 2;
-      for (const o of K.list) {
+      for (const L of K.cells ? this.around(K, cam.x, cam.z, K.mid, t1) : [K.list]) for (const o of L) {
         if (o.a <= 0) continue; const d = (o.x - cam.x) ** 2 + (o.z - cam.z) ** 2, big = o.s > 2 && K.rock ? 4 : 1; const lod = d < n2 * big ? 0 : d < m2 * big ? 1 : 2;
         if (lod === 2 && !o.fall) { if (d < f2 && nb < this.bbCap) { const row = K.rows[o.v], w = this.imp[row] * o.s; this.bp.array.set([o.x, o.y, o.z, w], nb * 4); this.br.array.set([row, o.yaw, o.t, 0], nb * 4); nb++; } continue; }
         const ms = K.sets[o.v][Math.min(1, lod)].ms; if (ms[0].count >= ms[0].instanceMatrix.count) continue;
@@ -111,9 +122,9 @@ export class Veg {
     if (this.bb) { this.bb.geometry.instanceCount = nb; this.bp.clearUpdateRanges(); this.br.clearUpdateRanges(); this.bp.addUpdateRange(0, nb * 4); this.br.addUpdateRange(0, nb * 4); this.bp.needsUpdate = this.br.needsUpdate = true; } this.nb = nb;
   }
   // knock over or clear what stands in a disc
-  hit(x, z, r, { fell = true, dir = null, chance = 1 } = {}) { let n = 0; for (const K of this.kinds) for (const o of K.list) { if (o.a <= 0 || o.fall) continue; const dx = o.x - x, dz = o.z - z, d = Math.hypot(dx, dz); if (d > r || Math.random() > chance) continue; n++; if (fell && !K.plant && !K.rock && d > r * .3) { const a = dir ? Math.atan2(dir.z, dir.x) : Math.atan2(dz, dx); const f = { o, a: 0, v: .1 + Math.random() * .3, t: 0, lim: 1.45, ax: new THREE.Vector3(Math.sin(a), 0, -Math.cos(a)) }; this.falling.push(f); o.fall = f; } else o.a = 0; } if (n) this.tm = 0, this.last.x = 1e9; return n; }
-  restore() { this.falling.length = 0; for (const K of this.kinds) for (const o of K.list) { o.a = 1; o.fall = null; o.y = this.t.heightAt(o.x, o.z) - (K.rule.sink ?? .05) * o.s; } this.last.x = 1e9; this.tm = 0; }
-  reground(x, z, r) { for (const K of this.kinds) for (const o of K.list) if (Math.hypot(o.x - x, o.z - z) < r) o.y = this.t.heightAt(o.x, o.z) - (K.rule.sink ?? .05) * o.s; this.last.x = 1e9; this.tm = 0; }
+  hit(x, z, r, { fell = true, dir = null, chance = 1 } = {}) { let n = 0; for (const K of this.kinds) for (const L of K.cells ? this.around(K, x, z, r) : [K.list]) for (const o of L) { if (o.a <= 0 || o.fall) continue; const dx = o.x - x, dz = o.z - z, d = Math.hypot(dx, dz); if (d > r || Math.random() > chance) continue; n++; if (fell && !K.plant && !K.rock && d > r * .3) { const a = dir ? Math.atan2(dir.z, dir.x) : Math.atan2(dz, dx); const f = { o, a: 0, v: .1 + Math.random() * .3, t: 0, lim: 1.45, ax: new THREE.Vector3(Math.sin(a), 0, -Math.cos(a)) }; this.falling.push(f); o.fall = f; } else o.a = 0; } if (n) this.tm = 0, this.last.x = 1e9; return n; }
+  restore() { this.falling.length = 0; for (const K of this.kinds) for (const L of K.cells ? K.cells.values() : [K.list]) for (const o of L) { o.a = 1; o.fall = null; o.y = this.t.heightAt(o.x, o.z) - (K.rule.sink ?? .05) * o.s; } this.last.x = 1e9; this.tm = 0; }
+  reground(x, z, r) { for (const K of this.kinds) for (const L of K.cells ? K.cells.values() : [K.list]) for (const o of L) if (Math.hypot(o.x - x, o.z - z) < r) o.y = this.t.heightAt(o.x, o.z) - (K.rule.sink ?? .05) * o.s; this.last.x = 1e9; this.tm = 0; }
 
   // instanced tufts on a grid wrapped around the camera; ground height and density are read on the GPU
   async grass(o) {

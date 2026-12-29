@@ -107,30 +107,31 @@ const MATS = {
 };
 export class Tsunami {
   constructor(engine, kind = 'water') {
-    this.e = engine; const ns = [26, 34, 48, 64][Q.level], nl = [90, 130, 200, 260][Q.level], P = [], X = []; for (let l = 0; l <= nl; l++) for (let s = 0; s <= ns; s++) P.push(l / nl * 2 - 1, s / ns, 0);
+    this.e = engine; const ns = [26, 34, 48, 64][Q.level], nl = [100, 144, 220, 280][Q.level], P = [], X = []; for (let l = 0; l <= nl; l++) for (let s = 0; s <= ns; s++) P.push(l / nl * 2 - 1, s / ns, 0);
     for (let l = 0; l < nl; l++) for (let s = 0; s < ns; s++) { const a = l * (ns + 1) + s; X.push(a, a + 1, a + ns + 1, a + 1, a + ns + 2, a + ns + 1); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setIndex(X);
     const m = MATS[kind] ?? MATS.water, C = h => new THREE.Color(h); this.kind = kind;
     this.uni = { ...shared, tW: { value: waterNormals(engine.renderer) }, uA: { value: new THREE.Vector4(0, 22, 420, 12) }, uD: { value: new THREE.Vector4(1, 0, 0, 1) }, uC1: { value: C(m.c) }, uC2: { value: C(m.c2) }, uCf: { value: C(m.foam) }, uK: { value: new THREE.Vector4(m.em, m.dry ?? 0, 1, 0) } };
-    this.mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: this.uni, side: THREE.DoubleSide, transparent: true, vertexShader: glslHead(true) + TV, fragmentShader: glslHead() + TFs })); this.mesh.frustumCulled = false; this.mesh.renderOrder = 4; this.mesh.visible = false;
+    this.mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: this.uni, side: THREE.DoubleSide, transparent: true, vertexShader: glslHead(true) + TV, fragmentShader: glslHead() + TFs })); this.mesh.frustumCulled = false; this.mesh.renderOrder = 4; this.mesh.visible = false; this.st = 1040 / nl;
   }
-  set(front, height, level, dx, dz, vis) { const u = this.uni; u.uA.value.set(front, height, 460, level); u.uD.value.set(dx, dz, 0, vis); this.mesh.visible = vis > .01; }
+  // a wall of water 1040 m long that keeps its middle beside the camera
+  set(front, height, level, dx, dz, vis, side = 0) { const u = this.uni; u.uA.value.set(front, height, 520, level); u.uD.value.set(dx, dz, Math.round(side / this.st) * this.st, vis); this.mesh.visible = vis > .01; }
   dispose() { this.mesh.geometry.dispose(); this.mesh.material.dispose(); }
 }
 const TV = /* glsl */`
 uniform vec4 uA, uD; varying vec3 vP, vN; varying vec2 vS;
 vec3 prof(float l, float s){ // s: 0 toe in front → .55 crest → 1 back
-  float n1 = texture2D(tCl, vec2(l * .9 + uTime * .006, uTime * .004)).r, n2 = texture2D(tCl, vec2(l * 3.7 - uTime * .012, .3 + uTime * .01)).b; float H = uA.y * (.80 + .42 * (n1 - .3) + .16 * (n2 - .5)) * (1. - .45 * pow(abs(l), 4.)); float curl = .5 + 1.1 * n2; float x, y;
+  float q = l + uD.z / uA.z; float n1 = texture2D(tCl, vec2(q * 1. + uTime * .006, uTime * .004)).r, n2 = texture2D(tCl, vec2(q * 4.2 - uTime * .012, .3 + uTime * .01)).b; float H = uA.y * (.80 + .42 * (n1 - .3) + .16 * (n2 - .5)) * (1. - .45 * pow(abs(l), 4.)); float curl = .5 + 1.1 * n2; float x, y;
   if (s < .5) { float k = s / .5; float a = k * 1.5708; x = mix(30., 5., sin(a)) ; y = H * (1. - cos(a)) * .93; y = max(y, 0.); }
   else if (s < .62) { float k = (s - .5) / .12; float a = k * 3.1416; x = 5. + curl * 5.5 * sin(a * .8) - k * 3.; y = H * (.93 + .09 * sin(a * .5 + .3) - (k > .7 ? 0. : 0.)); }
   else { float k = (s - .62) / .38; x = mix(2., -120., k * k); y = mix(H, uA.w, 1. - pow(1. - k, 2.2)); }
-  float wob = (texture2D(tCl, vec2(l * 6., s * 1.3 - uTime * .05)).b - .5); x += wob * 3.; y += wob * 1.6 * smoothstep(0., .3, s); return vec3(x, y, l * uA.z); }
+  float wob = (texture2D(tCl, vec2(q * 6.8, s * 1.3 - uTime * .05)).b - .5); x += wob * 3.; y += wob * 1.6 * smoothstep(0., .3, s); return vec3(x, y, l * uA.z + uD.z); }
 void main(){ float l = position.x, s = position.y; vec3 a = prof(l, s), b = prof(l + .004, s), c = prof(l, min(1., s + .012)), d = prof(l, max(0., s - .012)); vec3 T = b - a, U = c - d; vec3 n = normalize(cross(U, T)); vec2 D = uD.xy, Pp = vec2(-D.y, D.x); float base = uG[8].z > -500. ? uG[8].z : 0.;
   vec2 o = D * (uA.x + a.x) + Pp * a.z; vP = vec3(o.x, base + a.y * uD.w - (1. - uD.w) * 3., o.y); vN = vec3(D.x * n.x + Pp.x * n.z, n.y, D.y * n.x + Pp.y * n.z); if (vN.y < 0. && s > .62) vN = -vN; vS = vec2(l * uA.z, s); gl_Position = projectionMatrix * viewMatrix * vec4(vP, 1.); }`;
 const TFs = /* glsl */`
 uniform sampler2D tW; uniform vec4 uA, uD, uK; uniform vec3 uC1, uC2, uCf; varying vec3 vP, vN; varying vec2 vS;
 #define uSunC uG[2].rgb
 void main(){
-  vec3 V = normalize(cameraPosition - vP), N = normalize(vN); if (dot(N, V) < 0.) N = -N; float s = vS.y, t = uTime; vec2 u = vec2(vS.x * .05, s * 1.9); float up = t * .22;
+  vec3 V = normalize(cameraPosition - vP), N = normalize(vN); if (dot(N, V) < 0.) N = -N; float s = vS.y, t = uTime; vec2 u = vec2((vS.x + uD.z) * .05, s * 1.9); float up = t * .22;
   vec4 a = texture2D(tW, u * vec2(1., 1.) - vec2(0., up)), b = texture2D(tW, u * 2.7 + vec2(t * .02, -up * 1.7)), c = texture2D(tCl, u * .6 - vec2(0., up * .5)); vec2 d = (a.rg + b.rg - 1.); vec2 D = uD.xy; N = normalize(N + (vec3(-D.y, 0., D.x) * d.x + vec3(0., 1., 0.) * d.y) * .8);
   vec3 L = uSun; float sh = mix(1., worldSun(vP), .6), nl = max(dot(N, L), 0.), nv = max(dot(N, V), 0.); vec3 amb = skyAt(vec3(0., 1., 0.)) * .8 + uG[14].rgb * .4; float crest = smoothstep(.30, .52, s) * smoothstep(.75, .56, s), toe = smoothstep(.13, .0, s);
   float str = smoothstep(.34, .85, a.b * .7 + b.b * .5 + crest * .35 + toe * .4); float fo = clamp(crest * (.35 + str) + toe * (.5 + str) + str * .42 + smoothstep(.6, .9, s) * str * .6, 0., 1.);

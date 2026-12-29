@@ -53,10 +53,13 @@ void structSurface(out vec3 col, vec3 tint, vec3 G0, out vec3 N, out float ro, o
 
 const NEARBY = { ashlar: 0xb29d7a, masonry: 0x6f675c, stone: 0x7e7a72, planks: 0x7a5c40, bark: 0x645b47, plaster: 0xc9bfa6, slate: 0x4a5058, tile: 0x97532d, brick: 0x836654, concrete: 0x807a70, rust: 0x76503a, tread: 0x5c5f62, snow: 0xe8edf2, dry: 0xa18a55, rock: 0x7a6d5e, dark: 0x3c3733 };
 export class Struct {
-  constructor(engine, meta, phys, seed = 1) { this.e = engine; this.meta = meta; this.ids = []; this.mt = null; this.ms = []; this.ph = phys; this.R = new RNG(seed); this.cells = new Map(); this.group = new THREE.Group(); this.tr = [[0, 0, 0, 0]]; this.g = null; this.cs = 72; this.lib = []; this.solo = null; }
-  // start an object at a place; geometry goes to the mesh of that part of the map (or its own mesh)
-  begin(x, y, z, yaw = 0, own = false) { this.depth = (this.depth ?? 0) + 1; if (this.depth === 1) { if (own) this.g = this.solo = new Geo(3000); else { const k = Math.floor(x / this.cs) + ',' + Math.floor(z / this.cs); this.g = this.cells.get(k) ?? this.cells.set(k, new Geo(6000)).get(k); } this.reg = []; } this.shift(x, y, z, yaw); return this; }
-  end() { this.unshift(); if (--this.depth === 0) { this.g = null; this.solo = null; } return this; }
+  constructor(engine, meta, phys, seed = 1) { this.e = engine; this.meta = meta; this.ids = []; this.mt = null; this.ms = []; this.ph = phys; this.R = new RNG(seed); this.cells = new Map(); this.group = new THREE.Group(); this.tr = [[0, 0, 0, 0]]; this.g = null; this.cs = 72; this.lib = []; this.solo = null; this.pad = new Geo(8000); this.fine = []; }
+  // start an object at a place; it is drawn on a work sheet and then goes to the mesh of that part of
+  // the map (or its own mesh). Small things have meshes of their own that are only shown from near
+  begin(x, y, z, yaw = 0, own = false) { this.depth = (this.depth ?? 0) + 1; if (this.depth === 1) { this.o0 = [x, z]; this.g = own ? this.solo = new Geo(3000) : this.pad; this.reg = []; } this.shift(x, y, z, yaw); return this; }
+  end() { this.unshift(); if (--this.depth === 0) { if (this.g === this.pad) this.file(); this.g = null; this.solo = null; } return this; }
+  file() { const g = this.pad; if (g.ni) { const s = g.span(), [x, z] = this.o0, far = Math.max(Math.abs(x), Math.abs(z)) > 430, cs = far ? 260 : this.cs, k = (far ? 'w' : Math.max(...s) < 5.6 ? 'f' : 'b') + Math.floor(x / cs) + ',' + Math.floor(z / cs); (this.cells.get(k) ?? this.cells.set(k, new Geo(4000)).get(k)).append(g); } g.nv = g.ni = 0; }
+  cull(c) { const o = this.c0 ??= new THREE.Vector3(1e9, 0, 0); if ((o.x - c.x) ** 2 + (o.z - c.z) ** 2 < 20) return; o.copy(c); const r = [90, 135, 210, 330][Q.level]; for (const m of this.fine) { const b = m.geometry.boundingSphere; m.visible = Math.hypot(b.center.x - c.x, b.center.y - c.y, b.center.z - c.z) - b.radius < r; } }
   shift(x, y, z, yaw = 0) { const [a, b, c, w] = this.tr.at(-1), cs = Math.cos(w), sn = Math.sin(w); this.tr.push([a + x * cs + z * sn, b + y, c - x * sn + z * cs, w + yaw]); if (!(this.solo && this.tr.length === 2)) this.g.at(x, y, z, yaw); else this.g.at(0, 0, 0, 0); return this; }
   unshift() { this.tr.pop(); this.g.pop(); return this; }
   world(x, y, z) { const [a, b, c, w] = this.tr.at(-1), cs = Math.cos(w), sn = Math.sin(w); return vec(a + x * cs + z * sn, b + y, c - x * sn + z * cs); }
@@ -93,6 +96,6 @@ export class Struct {
   mesh(g = this.solo) { const m = new THREE.Mesh(g.build(), this.mt ?? undefined); m.castShadow = m.receiveShadow = true; if (!this.mt) this.ms.push(m); return m; }
   // photo textures are fetched once it is known which ones are used
   async ready(base) { if (!this.ids.length) this.ids.push('planks'); this.mt = await structMaterial(this.e, base, this.ids); for (const m of this.ms) m.material = this.mt; this.ms.length = 0; return this.mt; }
-  finish() { for (const g of this.cells.values()) if (g.ni) { const m = this.mesh(g); m.geometry.computeBoundingSphere(); this.group.add(m); } this.cells.clear(); return this.group; }
+  finish() { for (const [k, g] of this.cells) if (g.ni) { const m = this.mesh(g); m.geometry.computeBoundingSphere(); this.group.add(m); if (k[0] === 'f') this.fine.push(m); } this.cells.clear(); this.pad = new Geo(16); return this.group; }
   dispose() { this.group.traverse(o => o.geometry?.dispose()); this.mt?.userData.free(); }
 }

@@ -59,7 +59,7 @@ export class Play {
   // ── what the player does outside the world ──
   heard(a) {
     const w = this.app.wishbox; if (a === 'unlocked') { if (!this.paused && !this.holds.size && !this.g.photo && !this.g.over) this.pause(); return; } if (this.paused) { if (a === 'pause') this.resume(); return; } if (this.g.photo) { if (a === 'pause' || a === 'photo') this.photo(false); return; } if (/^e[1-3]$/.test(a) && this.g.waves.offer && this.hud.pk) { this.app.inp.edge.delete(a); this.pick(this.g.waves.offer[+a[1] - 1]); return; }
-    if (a === 'wish') w.open(); else if (a === 'chat') this.hud.chat(); else if (a === 'pause') this.pause(); else if (a === 'photo') this.photo(true); else if (a === 'map') this.hud.zoomMap = this.hud.zoomMap === 150 ? 70 : 150;
+    if (a === 'wish') w.open(); else if (a === 'chat') this.hud.chat(); else if (a === 'pause') this.pause(); else if (a === 'photo') this.photo(true); else if (a === 'map') this.hud.zoomMap = { 70: 170, 170: 410 }[this.hud.zoomMap ?? 70] ?? 70;
   }
   // writing: alone the world nearly stops, among friends a short shield
   hold(on, who) {

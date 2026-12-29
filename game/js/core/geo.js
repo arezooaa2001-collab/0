@@ -7,8 +7,8 @@ const A = v(), B = v(), C = v(), D = v(), NM = new THREE.Matrix3();
 
 export class Geo {
   constructor(cap = 4096) { this.cap = cap; this.nv = 0; this.ni = 0; this.P = new Float32Array(cap * 3); this.N = new Float32Array(cap * 3); this.U = new Float32Array(cap * 2); this.C = new Float32Array(cap * 3); this.E = new Float32Array(cap * 2); this.X = new Uint32Array(cap * 6); this.col = [1, 1, 1]; this.ex = [0, 0]; this.m = null; this.stack = []; }
-  grow(n) { while (this.nv + n > this.cap) { this.cap *= 2; for (const k of ['P', 'N', 'U', 'C', 'E']) { const o = this[k], a = new Float32Array(o.length * 2); a.set(o); this[k] = a; } } }
-  growI(n) { while (this.ni + n > this.X.length) { const a = new Uint32Array(this.X.length * 2); a.set(this.X); this.X = a; } }
+  grow(n) { if (this.nv + n <= this.cap) return; const c0 = this.cap; while (this.nv + n > this.cap) this.cap *= 2; for (const k of ['P', 'N', 'U', 'C', 'E']) { const o = this[k], a = new Float32Array(o.length / c0 * this.cap); a.set(o); this[k] = a; } }
+  growI(n) { let l = this.X.length; if (this.ni + n <= l) return; while (this.ni + n > l) l *= 2; const a = new Uint32Array(l); a.set(this.X); this.X = a; }
   push(m) { this.stack.push(this.m); this.m = this.m ? this.m.clone().multiply(m) : m.clone(); this.nm = new THREE.Matrix3().getNormalMatrix(this.m); return this; }
   pop() { this.m = this.stack.pop() ?? null; this.nm = this.m ? new THREE.Matrix3().getNormalMatrix(this.m) : null; return this; }
   at(x, y, z, ry = 0, rx = 0, rz = 0, s = 1) { return this.push(new THREE.Matrix4().compose(v(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz, 'YXZ')), typeof s === 'number' ? v(s, s, s) : s)); }
@@ -43,6 +43,10 @@ export class Geo {
     if (cap) { T.subVectors(path[n - 1], path[n - 2]).normalize(); const e = path[n - 1], c = this.vert(e.x, e.y, e.z, T.x, T.y, T.z, 0, 0), o = base + (n - 1) * (seg + 1); for (let s = 0; s < seg; s++) this.tri(o + s, o + s + 1, c); } return this;
   }
   sphere(x, y, z, r, sx = 1, sy = 1, sz = 1, a = 12, b = 8) { const o = this.nv; for (let j = 0; j <= b; j++) for (let i = 0; i <= a; i++) { const t = j / b * Math.PI, p = i / a * TAU, nx = Math.sin(t) * Math.cos(p), ny = Math.cos(t), nz = Math.sin(t) * Math.sin(p); A.set(nx / sx, ny / sy, nz / sz).normalize(); this.vert(x + nx * r * sx, y + ny * r * sy, z + nz * r * sz, A.x, A.y, A.z, i / a * 4, j / b * 2); } for (let j = 0; j < b; j++) for (let i = 0; i < a; i++) { const p = o + j * (a + 1) + i; this.tri(p, p + 1, p + a + 1); this.tri(p + 1, p + a + 2, p + a + 1); } return this; }
+  // copy everything another builder holds to the end of this one
+  append(o) { const n = o.nv, b = this.nv; this.grow(n); this.growI(o.ni); this.P.set(o.P.subarray(0, n * 3), b * 3); this.N.set(o.N.subarray(0, n * 3), b * 3); this.U.set(o.U.subarray(0, n * 2), b * 2); this.C.set(o.C.subarray(0, n * 3), b * 3); this.E.set(o.E.subarray(0, n * 2), b * 2); const X = this.X, Y = o.X, k = this.ni; for (let i = 0; i < o.ni; i++) X[k + i] = Y[i] + b; this.nv += n; this.ni += o.ni; return this; }
+  // width, height and depth of what has been drawn so far
+  span() { const P = this.P, a = [1e9, 1e9, 1e9], b = [-1e9, -1e9, -1e9]; for (let i = 0, n = this.nv * 3; i < n; i += 3) for (let k = 0; k < 3; k++) { const v = P[i + k]; if (v < a[k]) a[k] = v; if (v > b[k]) b[k] = v; } return this.nv ? [b[0] - a[0], b[1] - a[1], b[2] - a[2]] : [0, 0, 0]; }
   build({ extra = 'aE', color = true } = {}) { const g = new THREE.BufferGeometry(), n = this.nv; g.setAttribute('position', new THREE.BufferAttribute(this.P.slice(0, n * 3), 3)); g.setAttribute('normal', new THREE.BufferAttribute(this.N.slice(0, n * 3), 3)); g.setAttribute('uv', new THREE.BufferAttribute(this.U.slice(0, n * 2), 2)); if (color) g.setAttribute('color', new THREE.BufferAttribute(this.C.slice(0, n * 3), 3)); if (extra) g.setAttribute(extra, new THREE.BufferAttribute(this.E.slice(0, n * 2), 2)); g.setIndex(new THREE.BufferAttribute(n > 65535 ? this.X.slice(0, this.ni) : new Uint16Array(this.X.subarray(0, this.ni)), 1)); return g; }
 }
 export const vec = v;
