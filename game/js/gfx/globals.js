@@ -203,7 +203,7 @@ export function patchChunks() {
   float gh = vFogW.y - ti.a; vec3 wn2 = inverseTransformDirection(normal, viewMatrix); ta = mix(1., mix(ta, 1., smoothstep(0., 14., gh)) * mix(.45, 1., clamp(smoothstep(-.35, 1.5, gh) + max(wn2.y, 0.) * .6, 0., 1.)), inb);
   #endif
   reflectedLight.indirectDiffuse *= ta; reflectedLight.indirectSpecular *= mix(1., ta, .85);
-  vec4 gl = texture2D(tGl, tuv); reflectedLight.indirectDiffuse += gl.rgb * inb * diffuseColor.rgb * exp(-abs(vFogW.y - gl.a) * .10); }
+  vec4 gl = texture2D(tGl, tuv); reflectedLight.indirectDiffuse += gl.rgb * (inb * uG[16].z) * diffuseColor.rgb * exp(-abs(vFogW.y - gl.a) * .10); }
 #endif`;
   THREE.Material.prototype.onBeforeCompile = function baseCompile(sh) { Object.assign(sh.uniforms, shared); };
   THREE.Material.prototype.customProgramCacheKey = function key() { return this.onBeforeCompile.toString().length + '|' + (this.userData.key ?? '') + '|q' + Q.level; };

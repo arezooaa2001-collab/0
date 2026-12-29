@@ -99,7 +99,7 @@ export class Sky {
     else { const m = Math.max(sd.y, .0), oR = depth(RE + .2, m, HR), oM = depth(RE + .2, m, HM); this.sunCol.setRGB(Math.exp(-(BR[0] * oR + bm * 1.1 * oM)), Math.exp(-(BR[1] * oR + .9e-3 * oR + bm * 1.1 * oM)), Math.exp(-(BR[2] * oR + bm * 1.1 * oM))).multiplyScalar(6.2 * p.sunMul * day); }
     this.sunCol.r *= p.sunTint[0]; this.sunCol.g *= p.sunTint[1]; this.sunCol.b *= p.sunTint[2];
     this.uni.uDisk.value.set(this.sunCol.r, this.sunCol.g, this.sunCol.b, p.sunSize);
-    this.night = c?.fixed ? (c.night ?? 0) : night;
+    this.night = c?.fixed ? (c.night ?? 0) : night; this.lamps = c?.fixed ? 1 : lerp(.3, 1, night); // lamps and fires light up less of the ground by day
     if (this.night > .5 && !c?.fixed) { this.lightDir.copy(this.uni.uMoonD.value); this.sunCol.setRGB(.30, .40, .62).multiplyScalar(.62 * smooth(.5, .95, this.night) * (p.moon ? 1 : .35)); } else this.lightDir.copy(sd);
     this.sunCol.multiplyScalar(1 - .82 * storm);
     if (ov?.dark) this.sunCol.multiplyScalar(1 - ov.dark);
@@ -123,7 +123,7 @@ export class Sky {
     const ld = this.lightDir; setG('sun', ld.x, ld.y, ld.z, 1); setG('sunCol', this.sunCol.r, this.sunCol.g, this.sunCol.b, (p.noCloudShadow ? 0 : 1) * .72 * smooth(.12, .5, cov) * (1 - this.night * .7) * (1 - c.storm));
     const glow = this.night > .5 ? .02 : .07 * (1 - c.storm); setG('fogB', this.sunCol.r * glow, this.sunCol.g * glow, this.sunCol.b * glow, this.cover ?? 0);
     // ambient light under water follows the day
-    G[S.misc * 4] = clamp((this.amb.r * .3 + this.amb.g * .6 + this.amb.b * .1) * 1.6 + this.sunCol.g * .10 * Math.max(0, ld.y), .012, 1.6);
+    G[S.misc * 4 + 2] = this.lamps ?? 1; G[S.misc * 4] = clamp((this.amb.r * .3 + this.amb.g * .6 + this.amb.b * .1) * 1.6 + this.sunCol.g * .10 * Math.max(0, ld.y), .012, 1.6);
   }
 }
 

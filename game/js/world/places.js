@@ -31,6 +31,6 @@ export class Site {
 }
 
 // build one of them
-export function raise(w, S, R, N, p) { p.y = w.t.heightAt(p.x, p.z); p.gifts = []; p.site = new Site(w, S, R, N, p); p.build?.(p.site); }
+export function raise(w, S, R, N, p) { p.y = p.base ?? w.t.heightAt(p.x, p.z); p.gifts = []; p.site = new Site(w, S, R, N, p); p.build?.(p.site); }
 // what travels through the whole world
 export function travel(w, S, R, N) { MOVES[w.env.id]?.(w, S, R, N, { K, W, B }); }

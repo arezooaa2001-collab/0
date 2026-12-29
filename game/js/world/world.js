@@ -15,6 +15,8 @@ import { Phys } from './phys.js';
 import { Tower } from './towers.js';
 import { K } from './kit.js';
 import { PLACES, raise, travel } from './places.js';
+import { WAYS } from './ways.js';
+import { roads } from './roads.js';
 import { Movers } from './movers.js';
 import { RNG, makeNoise, hashStr, Emitter, TAU, lerp, clamp, smooth, damp } from '../core/util.js';
 
@@ -22,20 +24,34 @@ const V = THREE.Vector3;
 export class World extends Emitter {
   constructor(engine, env, base = 'assets/') { super(); this.e = engine; this.env = env; this.base = base; this.group = new THREE.Group(); this.towers = []; this.anim = []; this.fires = []; this.smokes = []; this.taken = []; this.time = 0; this.gravity = env.gravity ?? 1; this.R0 = env.R ?? 380; this.fogMul = 1; this.tide = 0; }
 
-  async load(tick = async () => {}) {
-    const { env, e: E, base } = this, seed = hashStr(env.id), N = this.N = makeNoise(env.seed ?? seed), R = this.R = new RNG(env.seed ?? seed); const land = this.land = env.make(N, R, this);
+  // the lie of the land before anything is built: levelled ground, where the towers and places go, and earth trodden bare
+  survey() {
+    const { env } = this, seed = hashStr(env.id), N = this.N = makeNoise(env.seed ?? seed), R = this.R = new RNG(env.seed ?? seed); const land = this.land = env.make(N, R, this);
     const raw = land.height; this.pads = [...(land.pads ?? [])]; this.spawn = env.spawn ?? [0, 0]; const tp = this.pickTowers(raw, R), flat = env.tower.pad ?? 1, lay = (t, lo) => { const y = raw(t.x, t.z), h = t.h ?? Math.max(y, env.tower.min ?? -1e3, lo); if (flat) this.pads.push({ x: t.x, z: t.z, r: 5.5, f: 7 + Math.max(0, h - y) * 1.6, h }); return h; }, lo = Math.min(...tp.map(t => lay(t, -1e3)));
     // the wide land further out: places to discover and more towers, none of them lower than the first ones
     const RO = this.RO = new RNG((env.seed ?? seed) + 77), PL = this.places = (PLACES[env.id] ?? []).map((p, i) => ({ ...p, i, x: p.at[0], z: p.at[1], yaw: p.at[2] ?? 0 })); for (const p of PL) for (const q of p.pads ?? []) { const s = Math.sin(p.yaw), c = Math.cos(p.yaw), x = p.x + q[0] * c + q[1] * s, z = p.z - q[0] * s + q[1] * c; this.pads.push({ x, z, r: q[2], f: q[3], h: q[4] ?? (q[5] !== undefined ? raw(p.x, p.z) + q[5] : raw(x, z)) }); }
     const to = this.pickOuter(raw, RO, tp); for (const t of to) lay(t, lo); this.tp = [...tp, ...to];
     const grid = new Map(), gk = (i, j) => (i + 99) * 256 + j + 99; for (const p of this.pads) { const o = p.r + p.f; for (let i = Math.floor((p.x - o) / 48); i <= Math.floor((p.x + o) / 48); i++) for (let j = Math.floor((p.z - o) / 48); j <= Math.floor((p.z + o) / 48); j++) (grid.get(gk(i, j)) ?? grid.set(gk(i, j), []).get(gk(i, j))).push(p); }
     const hf = (x, z) => { let h = raw(x, z); const L = grid.get(gk(Math.floor(x / 48), Math.floor(z / 48))); if (L) for (const p of L) { const dx = x - p.x, dz = z - p.z, d = dx * dx + dz * dz, o = p.r + p.f; if (d < o * o) h = lerp(p.h, h, smooth(p.r, o, Math.sqrt(d))); } return h; };
-    const T = this.t = new Terrain(E, { ...land, height: hf, far: land.far ?? raw }); await T.generate(k => tick(.02 + k * .26)); this.ph = new Phys(T); await tick(.3); await T.build(E.renderer, base); this.group.add(T.group); await tick(.42);
+    // squares, gardens and the roads out to the places: [ground layer, x, z, …] with a radius, half a width and depth, or an end point and half a width; layer -1 brings back what was there
+    const marks = [], C = 32, cells = new Map(), key = (i, j) => (i + 99) * 256 + j + 99; for (const [l, hw, P] of WAYS[env.id] ?? []) for (let i = 2; i < P.length; i += 2) marks.push({ l, x: P[i - 2], z: P[i - 1], dx: P[i] - P[i - 2], dz: P[i + 1] - P[i - 1], w: hw, road: 1 });
+    for (const p of PL) { const s = Math.sin(p.yaw), c = Math.cos(p.yaw), at = (x, z) => [p.x + x * c + z * s, p.z - x * s + z * c]; for (const q of p.trod ?? []) { const [x, z] = at(q[1], q[2]); if (q.length === 6) { const [a, b] = at(q[3], q[4]); marks.push({ l: q[0], x, z, dx: a - x, dz: b - z, w: q[5] }); } else marks.push({ l: q[0], x, z, dx: 0, dz: 0, w: q[3], ...(q.length === 5 ? { d: q[4], s, c } : {}) }); } }
+    for (const m of marks) { m.n = m.dx * m.dx + m.dz * m.dz; const o = (m.d ? Math.hypot(m.w, m.d) : m.w) + 3, x0 = Math.min(m.x, m.x + m.dx) - o, x1 = Math.max(m.x, m.x + m.dx) + o, z0 = Math.min(m.z, m.z + m.dz) - o, z1 = Math.max(m.z, m.z + m.dz) + o; for (let i = Math.floor(x0 / C); i <= Math.floor(x1 / C); i++) for (let j = Math.floor(z0 / C); j <= Math.floor(z1 / C); j++) (cells.get(key(i, j)) ?? cells.set(key(i, j), []).get(key(i, j))).push(m); }
+    const far = (m, x, z) => { x -= m.x; z -= m.z; if (m.d) { const a = Math.abs(x * m.c - z * m.s) - m.w, b = Math.abs(x * m.s + z * m.c) - m.d; return Math.max(a, b); } const t = m.n ? clamp((x * m.dx + z * m.dz) / m.n) : 0; return Math.hypot(x - m.dx * t, z - m.dz * t) - m.w; }, near = (x, z) => cells.get(key(Math.floor(x / C), Math.floor(z / C)));
+    // whether a point lies on a road, for whatever is strewn or grows by itself
+    this.onRoad = (x, z, m = 0) => { const L = near(x, z); if (L) for (const q of L) if (q.road && far(q, x, z) < m) return true; return false; };
+    const splat = (x, z, h, sl, w, ao) => { land.splat(x, z, h, sl, w, ao); const L = near(x, z); if (!L) return; let e; const W = [...w]; for (const m of L) { let d = far(m, x, z); if (d > 2.6) continue; e ??= N.fbm(x * .17, z * .17, 2); const k = smooth(1.3, -1.1, d + e * (m.road ? 1.9 : 1.1)); if (k <= 0) continue; if (m.l < 0) { for (let i = 0; i < 4; i++) w[i] = lerp(w[i], W[i], k); continue; } for (let i = 0; i < 4; i++) w[i] *= 1 - k; if (m.l > 0) w[m.l] += k; } };
+    return { raw, hf, tp, to, PL, RO, splat };
+  }
+
+  async load(tick = async () => {}) {
+    const { env, e: E, base } = this, seed = hashStr(env.id), { raw, hf, tp, to, PL, RO, splat } = this.survey(), { land, N, R } = this;
+    const T = this.t = new Terrain(E, { ...land, height: hf, splat, far: land.far ?? raw }); await T.generate(k => tick(.02 + k * .26)); this.ph = new Phys(T); await tick(.3); await T.build(E.renderer, base); this.group.add(T.group); await tick(.42);
     this.wo = { level: -999, wave: 0, mode: 'water', color: 0x0b4a5a, shallow: 0x2f9c93, density: .09, foam: 1, foamCol: 0xffffff, ...(env.water ?? env.flood ?? {}) }; if (!env.water) this.wo.level = -999; this.water = new Water(E, this.wo); this.water.bind(T); this.group.add(this.water.mesh); this.wave = new Tsunami(E, env.wave ?? 'water'); this.group.add(this.wave.mesh);
     this.fx = new Fx(E); this.fx.ground = (x, z) => Math.max(T.heightAt(x, z), this.water.level > -500 && !env.under ? this.water.level - .4 : -1e4); this.group.add(this.fx.group); this.wx = new Weather(E, T); this.group.add(this.wx.group); await tick(.46);
     const S = this.S = new Struct(E, await texMeta(base), this.ph, seed + 3); S.fires = this.fires; S.smokes = this.smokes; this.mov = new Movers(this); const up = t => { const tw = new Tower(this, S, t.style ?? env.tower.style, t.x, t.z, t.yaw, t.H ?? env.tower.H ?? 21, { ...env.tower.o, ...t.o }); this.towers.push(tw); this.group.add(tw.mesh); this.claim(t.x, t.z, 7); }; for (const t of tp) up(t); for (const t of to) this.claim(t.x, t.z, 9); for (const p of PL) this.claim(p.x, p.z, p.r);
-    await tick(.5); this.later = []; if (env.build) { env.build(this, S, R, K, N); } const later = this.later; this.later = null; await tick(.52); for (const t of to) up(t); for (const p of PL) raise(this, S, RO, N, p); travel(this, S, RO, N); await tick(.54); for (const q of later) q(); this.group.add(S.finish()); this.bakeGlow(); await tick(.56); await S.ready(base); this.wind = this.wx.wind; await tick(.64);
-    this.veg = new Veg(E, T, base, seed + 9); this.group.add(this.veg.group); this.ph.veg = this.veg; const av = (x, z, rule) => Math.hypot(x - this.spawn[0], z - this.spawn[1]) < (/reed|shrub|tuft|agave|fern|bush|kelp/.test(rule.k) ? 5 : 8.5) || (rule.loose ? this.taken.some(o => (o.x - x) ** 2 + (o.z - z) ** 2 < (o.r * .55) ** 2) : this.taken.some(o => (o.x - x) ** 2 + (o.z - z) ** 2 < o.r * o.r)); const rules = [...env.veg?.(N, this) ?? [], ...PL.flatMap(p => p.veg?.(p.site) ?? [])]; let i = 0; for (const r of rules) { await this.veg.add({ avoid: av, ...r }); await tick(.64 + .24 * ++i / rules.length); } for (const g of [].concat(env.grass ?? [])) await this.veg.grass(g);
+    await tick(.5); this.later = []; if (env.build) { env.build(this, S, R, K, N); } const later = this.later; this.later = null; await tick(.52); for (const t of to) up(t); for (const p of PL) raise(this, S, RO, N, p); travel(this, S, RO, N); roads(this, S); await tick(.54); for (const q of later) q(); this.group.add(S.finish()); this.bakeGlow(); await tick(.56); await S.ready(base); this.wind = this.wx.wind; await tick(.64);
+    this.veg = new Veg(E, T, base, seed + 9); this.group.add(this.veg.group); this.ph.veg = this.veg; const av = (x, z, rule) => this.onRoad(x, z, /reed|shrub|tuft|agave|fern|bush|kelp|broad/.test(rule.k) ? .2 : 1.2) || Math.hypot(x - this.spawn[0], z - this.spawn[1]) < (/reed|shrub|tuft|agave|fern|bush|kelp/.test(rule.k) ? 5 : 8.5) || (rule.loose ? this.taken.some(o => (o.x - x) ** 2 + (o.z - z) ** 2 < (o.r * .55) ** 2) : this.taken.some(o => (o.x - x) ** 2 + (o.z - z) ** 2 < o.r * o.r)); const rules = [...env.veg?.(N, this) ?? [], ...PL.flatMap(p => p.veg?.(p.site) ?? [])]; let i = 0; for (const r of rules) { await this.veg.add({ avoid: av, ...r }); await tick(.64 + .24 * ++i / rules.length); } for (const g of [].concat(env.grass ?? [])) await this.veg.grass(g);
     await tick(.9); this.ambience(); this.wx.keep = env.keep; this.wx.base.wet = env.wet ?? 0; this.wx.base.snow = env.snowy ?? 0; this.wx.set(env.weather ?? 'clear', env.weatherO); this.wx.jump(); E.scene.add(this.group); await Promise.all(this.jobs ?? []); await tick(.95); return this;
   }
   // light that lamps, fires and crystals throw on the ground, walls and people around them
@@ -60,7 +76,7 @@ export class World extends Emitter {
     return out;
   }
   claim(x, z, r) { this.taken.push({ x, z, r }); }
-  free(x, z, r) { return !this.taken.some(o => (o.x - x) ** 2 + (o.z - z) ** 2 < (o.r + r) ** 2) && Math.hypot(x - this.spawn[0], z - this.spawn[1]) > r + 5; }
+  free(x, z, r) { return !this.onRoad(x, z, r * .8) && !this.taken.some(o => (o.x - x) ** 2 + (o.z - z) ** 2 < (o.r + r) ** 2) && Math.hypot(x - this.spawn[0], z - this.spawn[1]) > r + 5; }
   // place a building: claims the ground, starts it at terrain height
   put(x, z, yaw, r, fn, o = {}) { if (!o.force && !this.free(x, z, r)) return false; if (r) this.claim(x, z, r); const y = o.y ?? this.t.heightAt(x, z); this.S.begin(x, y + (o.dy ?? 0), z, yaw); fn(this.S); this.S.end(); return true; }
   // things lying about around the start; what covers wide ground is also strewn, thinner, over the land further out
