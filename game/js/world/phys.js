@@ -10,6 +10,8 @@ export class Phys {
     c.on = true; c.cs = Math.cos(c.yaw ?? 0); c.sn = Math.sin(c.yaw ?? 0); const R = c.k === 'c' ? c.r : Math.hypot(c.hx, c.hz); c.R = R; c.cells = []; for (let i = Math.floor((c.x - R) / CS); i <= Math.floor((c.x + R) / CS); i++) for (let j = Math.floor((c.z - R) / CS); j <= Math.floor((c.z + R) / CS); j++) { const k = key(i, j); (this.grid.get(k) ?? this.grid.set(k, []).get(k)).push(c); c.cells.push(k); } return c;
   }
   remove(c) { for (const k of c.cells) { const l = this.grid.get(k), i = l?.indexOf(c); if (i >= 0) l.splice(i, 1); } c.cells = []; c.on = false; }
+  // a solid part of something that travels; the grid is only touched when it reaches other squares
+  carry(c, x, z, yaw) { c.x = x; c.z = z; c.yaw = yaw; c.cs = Math.cos(yaw); c.sn = Math.sin(yaw); const R = c.R, k = ((Math.floor((x - R) / CS) + 512) * 1024 + Math.floor((x + R) / CS) + 512) * 1048576 + (Math.floor((z - R) / CS) + 512) * 1024 + Math.floor((z + R) / CS) + 512; if (c.sq !== k || !c.on) { if (c.on) this.remove(c); this.add(c); c.sq = k; } }
   near(x, z, r, out = this.tmp) { out.length = 0; this.st++; for (let i = Math.floor((x - r) / CS); i <= Math.floor((x + r) / CS); i++) for (let j = Math.floor((z - r) / CS); j <= Math.floor((z + r) / CS); j++) { const l = this.grid.get(key(i, j)); if (l) for (const c of l) if (c.on && c.s !== this.st) { c.s = this.st; out.push(c); } } return out; }
   lx(c, x, z) { return (x - c.x) * c.cs - (z - c.z) * c.sn; }
   lz(c, x, z) { return (x - c.x) * c.sn + (z - c.z) * c.cs; }

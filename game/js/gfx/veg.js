@@ -48,8 +48,10 @@ export class Veg {
 
   // rule: {k, v variants, sp spacing, p(x,z,h,slope,noise)→chance, s:[min,max], r radius, sink, tint, near, mid, far}
   async add(rule) {
-    const { k } = rule, nv = rule.v ?? 3, plant = PLANTS.has(k), rock = k === 'rock', R = this.R, T = this.t, list = []; const rad = rule.r ?? 440, sp = rule.sp * [1.35, 1.12, 1, .92][Q.level]; const n = Math.ceil(rad / sp);
-    if (!plant) for (let j = -n; j <= n; j++) for (let i = -n; i <= n; i++) { const x = (i + R.next() * .9 - .45) * sp, z = (j + R.next() * .9 - .45) * sp, q = R.next(), sR = R.next(), yw = R.next() * TAU, vv = R.int(0, nv - 1), d = Math.hypot(x, z); if (d > rad || d < (rule.r0 ?? 0)) continue; const h = T.heightAt(x, z), sl = T.slopeAt(x, z); if (q > rule.p(x, z, h, sl, this.noise)) continue; if (rule.avoid?.(x, z, rule)) continue; const s = lerp(rule.s?.[0] ?? .85, rule.s?.[1] ?? 1.2, sR ** 1.6); list.push({ x, y: h - (rule.sink ?? .05) * s, z, s, yaw: yw, v: vv, t: .86 + .28 * R.next(), a: 1 }); }
+    const { k } = rule, nv = rule.v ?? 3, plant = PLANTS.has(k) && !rule.at, rock = k === 'rock', R = this.R, T = this.t, list = []; const rad = rule.r ?? 440, sp = (rule.sp ?? 9) * [1.35, 1.12, 1, .92][Q.level]; const n = Math.ceil(rad / sp);
+    if (!plant && rule.p) for (let j = -n; j <= n; j++) for (let i = -n; i <= n; i++) { const x = (i + R.next() * .9 - .45) * sp, z = (j + R.next() * .9 - .45) * sp, q = R.next(), sR = R.next(), yw = R.next() * TAU, vv = R.int(0, nv - 1), d = Math.hypot(x, z); if (d > rad || d < (rule.r0 ?? 0)) continue; const h = T.heightAt(x, z), sl = T.slopeAt(x, z); if (q > rule.p(x, z, h, sl, this.noise)) continue; if (rule.avoid?.(x, z, rule)) continue; const s = lerp(rule.s?.[0] ?? .85, rule.s?.[1] ?? 1.2, sR ** 1.6); list.push({ x, y: h - (rule.sink ?? .05) * s, z, s, yaw: yw, v: vv, t: .86 + .28 * R.next(), a: 1 }); }
+    // single plants at given places: [x, z, size, yaw, metres above the ground, which one]
+    if (rule.at) for (const [x, z, s = 1, yaw = R.next() * TAU, dy = 0, v] of rule.at) list.push({ x, y: T.heightAt(x, z) + dy - (rule.sink ?? .05) * s, z, s, yaw, v: v ?? R.int(0, nv - 1), t: .9 + .2 * R.next(), a: 1, dy });
     if (!plant && !list.length) return null;
     const near = (rule.near ?? (plant ? 26 : 46)) * [.6, .8, 1, 1.25][Q.level], mid = (rule.mid ?? (plant ? 85 : 118)) * [.6, .8, 1, 1.25][Q.level]; const K = { rule, k, list, near, mid, far: rule.far ?? (plant || rock ? 0 : 950), sets: [], plant, rock, nv, rad, rows: [], cells: plant ? new Map() : null, n: Math.max(1, Math.round(CELL / sp)), sd: this.kinds.length + 1 };
     const cap0 = plant ? 420 : Math.min(list.length, 420), cap1 = plant ? 1400 : Math.min(list.length, 1400);
@@ -59,7 +61,7 @@ export class Veg {
         const cast = rule.shadow ?? (lod === 0 || !plant), out = { ms: [] }; let g;
         if (rock) { const geo = makeRock(sd, this.noise, { d: lod ? 1 : (Q.level > 1 ? 3 : 2), cuts: rule.cuts }); const m = await this.rockMat(rule); out.ms.push(this.im(geo, m, lod ? cap1 : cap0, cast)); K.trunk = .82; K.h = .8; }
         else {
-          const o = rule.o ?? {}; g = k === 'palm' ? makePalm(sd, lod, o) : k === 'pine' ? makePine(sd, lod, o) : k === 'cactus' ? makeCactus(sd) : plant ? makePlant(k, sd, lod) : makeTree(k, sd, lod); K.trunk = g.trunk; K.h = g.h; K.crad = g.rad;
+          const o = rule.o ?? {}; g = k === 'palm' ? makePalm(sd, lod, o) : k === 'pine' ? makePine(sd, lod, o) : k === 'cactus' ? makeCactus(sd) : PLANTS.has(k) ? makePlant(k, sd, lod) : makeTree(k, sd, lod); K.trunk = g.trunk; K.h = g.h; K.crad = g.rad;
           if (g.bark) out.ms.push(this.im(g.bark.build(), g.spec.bark ? await this.bark(rule.bark ?? g.spec.bark) : this.plain(), lod ? cap1 : cap0, cast));
           if (g.leaf && !rule.bare) out.ms.push(this.im(g.leaf.build(), await this.card(rule.leaf ?? g.spec.leaf, { trans: rule.trans ?? (g.spec.soft ? .6 : 1), nosurf: rule.nosurf }), lod ? cap1 : cap0, cast, plant && k !== 'kelp' && k !== 'broad' ? 1 : 0));
           if (g.moss) out.ms.push(this.im(g.moss.build(), await this.card(g.mossTex, { trans: .8 }), lod ? cap1 : cap0, false)); if (!lod) K.sets.g0 = g;
@@ -123,8 +125,8 @@ export class Veg {
   }
   // knock over or clear what stands in a disc
   hit(x, z, r, { fell = true, dir = null, chance = 1 } = {}) { let n = 0; for (const K of this.kinds) for (const L of K.cells ? this.around(K, x, z, r) : [K.list]) for (const o of L) { if (o.a <= 0 || o.fall) continue; const dx = o.x - x, dz = o.z - z, d = Math.hypot(dx, dz); if (d > r || Math.random() > chance) continue; n++; if (fell && !K.plant && !K.rock && d > r * .3) { const a = dir ? Math.atan2(dir.z, dir.x) : Math.atan2(dz, dx); const f = { o, a: 0, v: .1 + Math.random() * .3, t: 0, lim: 1.45, ax: new THREE.Vector3(Math.sin(a), 0, -Math.cos(a)) }; this.falling.push(f); o.fall = f; } else o.a = 0; } if (n) this.tm = 0, this.last.x = 1e9; return n; }
-  restore() { this.falling.length = 0; for (const K of this.kinds) for (const L of K.cells ? K.cells.values() : [K.list]) for (const o of L) { o.a = 1; o.fall = null; o.y = this.t.heightAt(o.x, o.z) - (K.rule.sink ?? .05) * o.s; } this.last.x = 1e9; this.tm = 0; }
-  reground(x, z, r) { for (const K of this.kinds) for (const L of K.cells ? K.cells.values() : [K.list]) for (const o of L) if (Math.hypot(o.x - x, o.z - z) < r) o.y = this.t.heightAt(o.x, o.z) - (K.rule.sink ?? .05) * o.s; this.last.x = 1e9; this.tm = 0; }
+  restore() { this.falling.length = 0; for (const K of this.kinds) for (const L of K.cells ? K.cells.values() : [K.list]) for (const o of L) { o.a = 1; o.fall = null; o.y = this.t.heightAt(o.x, o.z) + (o.dy ?? 0) - (K.rule.sink ?? .05) * o.s; } this.last.x = 1e9; this.tm = 0; }
+  reground(x, z, r) { for (const K of this.kinds) for (const L of K.cells ? K.cells.values() : [K.list]) for (const o of L) if (Math.hypot(o.x - x, o.z - z) < r) if (!o.dy) o.y = this.t.heightAt(o.x, o.z) - (K.rule.sink ?? .05) * o.s; this.last.x = 1e9; this.tm = 0; }
 
   // instanced tufts on a grid wrapped around the camera; ground height and density are read on the GPU
   async grass(o) {
