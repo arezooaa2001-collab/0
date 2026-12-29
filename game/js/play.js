@@ -33,7 +33,7 @@ export class Play {
   // ── going in ──
   async enter(id, tick) {
     const app = this.app, S = app.set, env = envById(id), step = async k => { if (this.stop) throw new Error('left'); tick(k); await Promise.race([new Promise(requestAnimationFrame), new Promise(r => setTimeout(r, 70))]); if (this.stop) throw new Error('left'); }; this.stop = false; this.id = id; await step(.02); this.engine(); const inp = app.inp; inp.on = false; inp.release();
-    const g = this.g = new Game(this.E, inp, S, { base: 'assets/', audio: app.sound, fa: T.fa }); this.net = null; const me = app.me, name = me.name || t('player'), room = await Promise.race([app.got.room, new Promise(r => setTimeout(() => r(null), 3000))]); let net = null;
+    const g = this.g = new Game(this.E, inp, S, { base: 'assets/', audio: app.sound, fa: T.fa }); this.net = null; await Promise.race([app.known, new Promise(r => setTimeout(r, 2500))]); const me = app.me, name = me.name || t('player'), room = await Promise.race([app.got.room, new Promise(r => setTimeout(() => r(null), 3000))]); let net = null;
     if (room) { net = new Net(room, { name, av: me.av, color: app.color }); const ok = await Promise.race([net.open(env).catch(() => false), new Promise(r => setTimeout(() => r(false), 4000))]); if (!ok) { net.close(); net = null; } }
     const host = !net || net.host, n = this.level === 0 ? Math.min(5, S.crew) : S.crew, bots = host ? crew(n, new RNG((Math.random() * 1e9) | 0), T.fa) : []; this.cast = bots; const mind = this.mind = new Mind(g, { ask: app.cap.sample ?? null, fa: T.fa }), early = []; const keep = mind.on('plan', q => early.push(q)); this.wireMind();
     // the others can think of something while the world is being built, right after the click on "enter"

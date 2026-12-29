@@ -13,8 +13,8 @@ export class Stage {
   dispose() { for (const f of this.off) f(); this.off.length = 0; this.g = null; }
   bots() { return this.g.bots.map(b => b.p); }
   add(q) { if (!this.g) return; this.plan.push({ ...q, t: q.abs ? Math.max(this.t + .5, q.t) : this.t + (q.now ? q.t : Math.max(q.t, 1.5)) }); this.plan.sort((a, b) => a.t - b.t); if (this.plan.length > 60) this.plan.length = 60; }
-  chatter(k, n = 1, d = 1, who = null, not = null) { if (!this.g?.host) return; const last = this.said.get(k) ?? -99; if (this.t - last < 14) return; this.said.set(k, this.t); let P = who ? [who] : this.bots().filter(p => p.alive && p.id !== not); const L = [...CHAT[k]]; for (let i = 0; i < n && P.length && L.length; i++) { const p = any(P); P = P.filter(q => q !== p); const m = L.splice(rnd() * L.length | 0, 1)[0]; this.plan.push({ id: p.id, t: this.t + d + i * (1.4 + rnd() * 2), say: this.word(p, m), weak: true }); } this.plan.sort((a, b) => a.t - b.t); }
-  word(p, m) { return this.fa && !p.bot?.lang ? m[0] : m[1]; }
+  chatter(k, n = 1, d = 1, who = null, not = null) { if (!this.g?.host) return; const last = this.said.get(k) ?? -99; if (this.t - last < 14) return; this.said.set(k, this.t); let P = who ? [who] : this.bots().filter(p => p.alive && p.id !== not); const L = [...CHAT[k]]; for (let i = 0; i < n && P.length && L.length; i++) { const p = any(P); P = P.filter(q => q !== p); const m = L.splice(rnd() * L.length | 0, 1)[0]; this.plan.push({ id: p.id, t: this.t + d + i * (1.4 + rnd() * 2), say: this.word(m), weak: true }); } this.plan.sort((a, b) => a.t - b.t); }
+  word(m) { return this.fa ? m[0] : m[1]; }
   // seconds between wishes of the others: shorter from wave to wave
   gap() { const g = this.g, n = g.wave; return clamp(31 - n * 1.7, 13, 30) * (g.waves.state === 'rest' ? 1.25 : 1) * (.75 + rnd() * .5) / this.pace; }
   update(dt) {
@@ -22,7 +22,7 @@ export class Stage {
     if (g.host && this.t > this.talkT) { this.talkT = 1e9; this.chatter('start', 3, .5); }
     while (this.plan.length && this.plan[0].t <= this.t) { const q = this.plan.shift(), p = g.person(q.id) ?? (q.weak ? null : any(this.bots())); if (!p) continue; if (!p.alive && q.wish && (q.wait ?? 0) < 4) { q.wait = (q.wait ?? 0) + 1; q.t = this.t + 3; this.plan.push(q); this.plan.sort((a, b) => a.t - b.t); continue; } if (q.say) g.say(p, q.say, 'bot'); if (q.lines?.length) { if (q.wish) this.type(p, q); else this.run(p, q); } }
     // answers to one's own chat come from one's own Claude; everything else is up to the host
-    if (g.host && this.t > this.next) { const soon = this.plan.some(q => q.wish && q.t < this.t + 9); if (soon) { this.next = this.t + 9; return; } this.next = this.t + this.gap(); if (g.mods.peace || g.waves.state === 'intro') return; const P = this.bots().filter(p => p.alive); if (!P.length) return; const p = any(P), S = this.stock(); if (S) this.type(p, { wish: this.word(p, [S.fa, S.en]), lines: S.L }); }
+    if (g.host && this.t > this.next) { const soon = this.plan.some(q => q.wish && q.t < this.t + 9); if (soon) { this.next = this.t + 9; return; } this.next = this.t + this.gap(); if (g.mods.peace || g.waves.state === 'intro') return; const P = this.bots().filter(p => p.alive); if (!P.length) return; const p = any(P), S = this.stock(); if (S) this.type(p, { wish: this.word([S.fa, S.en]), lines: S.L }); }
   }
   // the kind of wish that suits the moment, not one of the last twenty
   stock() { const g = this.g, n = g.wave, r = rnd(), k = r < .5 + Math.min(.2, n * .03) ? 'h' : r < .78 ? 'f' : r < .9 ? 's' : 'g'; let L = STOCK.filter(s => s.k === k && !this.used.includes(s) && this.fits(s)); if (!L.length) L = STOCK.filter(s => !this.used.includes(s) && this.fits(s)); const S = any(L); if (S) { this.used.push(S); if (this.used.length > 22) this.used.shift(); } return S; }

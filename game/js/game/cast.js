@@ -11,11 +11,11 @@ export const CAST = [
   { id: 'sarina', fa: 'سارینا', en: 'Sarina', av: 'h8', color: '#ffd23f', skill: .8, brave: .8, who: 'director type, turns the game into a film with dramatic light, music and countdowns' },
   { id: 'sepehr', fa: 'سپهر', en: 'Sepehr', av: 'h9', color: '#9db07a', skill: .95, brave: .95, who: 'soldier, gives orders, calls in tanks and air strikes, protects his team' },
   { id: 'atash', fa: 'آتش', en: 'Atash', av: 'h10', color: '#ff6b2c', skill: .7, brave: .85, who: 'firefighter who ironically keeps wishing for lava and dragons' },
-  { id: 'diego', fa: 'Diego', en: 'Diego', av: 'h11', color: '#ffa14a', skill: .65, brave: .6, lang: 'Spanish', who: 'cheerful, football and parties, dances after every survived wave' },
-  { id: 'yuki', fa: 'Yuki', en: 'Yuki', av: 'h2', color: '#b7a4ff', skill: .85, brave: .5, lang: 'Japanese', who: 'gentle but her wishes are the scariest: giant monsters, ghosts, moonlight' },
-  { id: 'max', fa: 'Max', en: 'Max', av: 'h12', color: '#5aa9ff', skill: .6, brave: .7, lang: 'English', who: 'curious science nerd, plays with gravity, black holes and planets, explains why it is realistic' },
-  { id: 'lena', fa: 'Лена', en: 'Lena', av: 'h8', color: '#d6e4f0', skill: .8, brave: .6, lang: 'Russian', who: 'cool and sarcastic, wishes for ice, wolves and storms' },
-  { id: 'omar', fa: 'عمر', en: 'Omar', av: 'h7', color: '#e0c068', skill: .7, brave: .65, lang: 'Arabic', who: 'treasure hunter, wishes for gold, camels and riddles, trades favours' }
+  { id: 'babak', fa: 'بابک', en: 'Babak', av: 'h11', color: '#ffa14a', skill: .65, brave: .6, who: 'cheerful uncle, football and parties, dances after every survived wave, calls everybody "dadash"' },
+  { id: 'yalda', fa: 'یلدا', en: 'Yalda', av: 'h2', color: '#b7a4ff', skill: .85, brave: .5, who: 'gentle voice but her wishes are the scariest: giant monsters, ghosts, moonlight' },
+  { id: 'mani', fa: 'مانی', en: 'Mani', av: 'h12', color: '#5aa9ff', skill: .6, brave: .7, who: 'curious science nerd, plays with gravity, black holes and planets, explains why it is realistic' },
+  { id: 'ava', fa: 'آوا', en: 'Ava', av: 'h8', color: '#d6e4f0', skill: .8, brave: .6, who: 'cool and sarcastic, wishes for ice, wolves and storms' },
+  { id: 'kaveh', fa: 'کاوه', en: 'Kaveh', av: 'h7', color: '#e0c068', skill: .7, brave: .65, who: 'treasure hunter, wishes for gold, camels and riddles, trades favours' }
 ];
-// a crew for one game: mostly speakers of the player's language, always one or two from elsewhere
-export function crew(n, R, fa) { const own = R.shuffle(CAST.filter(b => !b.lang)), far = R.shuffle(CAST.filter(b => b.lang)), k = Math.min(far.length, n > 5 ? 2 : 1), L = []; const used = new Set(); for (const b of [...own.slice(0, n - k), ...far.slice(0, k)]) { let av = b.av; if (used.has(av)) av = R.shuffle(['h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'h7', 'h8', 'h9', 'h10', 'h11', 'h12']).find(a => !used.has(a)) ?? av; used.add(av); L.push({ ...b, av, name: fa ? b.fa : b.en }); } return L; }
+// a crew for one game, everybody with a face of their own
+export function crew(n, R, fa) { const L = [], used = new Set(), all = Array.from({ length: 12 }, (_, i) => 'h' + (i + 1)); for (const b of R.shuffle([...CAST]).slice(0, n)) { const av = used.has(b.av) ? R.shuffle([...all]).find(a => !used.has(a)) ?? b.av : b.av; used.add(av); L.push({ ...b, av, name: fa ? b.fa : b.en }); } return L; }

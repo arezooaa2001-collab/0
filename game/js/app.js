@@ -11,19 +11,19 @@ import { Input } from './game/input.js';
 import { Audio as Sound } from './audio/audio.js';
 
 const $ = id => document.getElementById(id), HUES = ['#7fe3d6', '#ffb3a7', '#b8e986', '#8fc7ff', '#f3a8e0', '#ffd08a', '#c9b6ff', '#9df0b4'];
-const SET = { lang: 'fa', hard: 0, pace: 1, crew: 5, hold: true, voice: false, vol: .9, sfx: 1, mus: .6, q: -1, fov: 1, shake: 1, flash: true, sens: 1, invert: false };
+const SET = { v: 3, lang: 'fa', hard: 0, pace: 1, crew: 5, hold: true, voice: false, vol: .9, sfx: 1, mus: .6, q: -1, fov: 1, jolt: false, flash: true, sens: 1, invert: false };
 const NEEDS = ['sample', 'room', 'user', 'db', 'downloads', 'dictation', 'tts'];
 
 class App {
   // was: what the page held when a newer version of it was loaded over this one
   constructor(was = {}) {
-    this.was = was; const first = matchMedia('(prefers-reduced-motion: reduce)').matches ? { shake: .3, flash: false } : {}; this.set = { ...SET, ...first, ...store.get('set', {}) }; setLang(this.set.lang); document.title = t('name');
-    this.me = { name: '', av: 'h' + (1 + Math.random() * 8 | 0), typed: false, ...store.get('me', {}) }; this.color = store.get('hue', null) ?? HUES[Math.random() * HUES.length | 0]; store.set('hue', this.color); this.best = store.get('best', {}); this.last = WORLDS.some(w => w.id === was.w) ? was.w : store.get('last', 'island'); this.cap = {}; this.got = {}; this.uid = null; this.wait = true; this.cover = $('cover'); this.run();
+    this.was = was; const first = matchMedia('(prefers-reduced-motion: reduce)').matches ? { flash: false } : {}, old = store.get('set', {}); if (old.v !== SET.v) delete old.lang; delete old.shake; this.set = { ...SET, ...first, ...old, v: SET.v }; setLang(this.set.lang); document.title = t('name');
+    this.me = { name: '', av: 'h' + (1 + Math.random() * 8 | 0), typed: false, ...store.get('me', {}) }; if (!this.me.typed) this.me.name = this.me.own ? this.maker() : ''; this.color = store.get('hue', null) ?? HUES[Math.random() * HUES.length | 0]; store.set('hue', this.color); this.best = store.get('best', {}); this.last = WORLDS.some(w => w.id === was.w) ? was.w : store.get('last', 'island'); this.cap = {}; this.got = {}; this.uid = null; this.wait = true; this.cover = $('cover'); this.run();
   }
   async run() {
     document.body.classList.toggle('touch-ui', matchMedia('(pointer: coarse)').matches); this.curtain(t('gateWait'), ''); let ok = false; for (let i = 0; i < 30 && !(ok = typeof window.claude?.use === 'function'); i++) await wait(100);
     if (!ok) { this.curtain(t('gateT'), t('gateD')); while (typeof window.claude?.use !== 'function') await wait(500); this.curtain(t('gateWait'), ''); } if (!this.gl()) { this.curtain(t('glT'), t('glD')); return; }
-    for (const k of NEEDS) this.got[k] = Promise.resolve().then(() => window.claude.use(k)).then(v => this.cap[k] = v ?? null, () => this.cap[k] = null); this.got.sample.then(() => { this.wait = false; }); this.got.user.then(u => this.who(u)); this.got.room.then(r => this.lobby(r)); this.open();
+    for (const k of NEEDS) this.got[k] = Promise.resolve().then(() => window.claude.use(k)).then(v => this.cap[k] = v ?? null, () => this.cap[k] = null); this.got.sample.then(() => { this.wait = false; }); this.known = this.got.user.then(u => this.who(u)).catch(e => console.warn('who', e)); this.got.room.then(r => this.lobby(r)); this.open();
   }
   gl() { try { const c = document.createElement('canvas'), g = c.getContext('webgl2'); if (!g) return false; g.getExtension('WEBGL_lose_context')?.loseContext(); return true; } catch { return false; } }
   open() {
@@ -35,11 +35,13 @@ class App {
   code() { return this.mod ??= import('./play.js').then(m => { this.play = new m.Play(this); return this.play; }).catch(e => { this.mod = null; throw e; }); }
 
   // ── who is playing ──
-  async who(u) { if (!u) return; const me = await u.me(); this.uid = me.id; if (!this.me.typed && me.name) { this.me.name = me.name.split(/\s+/)[0].slice(0, 18); this.menu?.who(); } this.merge(); }
+  // the game belongs to Amir, whatever name the account carries
+  maker() { return T.fa ? 'امیر' : 'Amir'; }
+  async who(u) { if (!u) return; const me = await u.me(); this.uid = me.id; if (!!this.me.own !== !!me.isOwner) { this.me.own = !!me.isOwner; store.set('me', this.me); } if (!this.me.typed) { this.me.name = me.isOwner ? this.maker() : (me.name ?? '').split(/\s+/)[0].slice(0, 18); this.menu?.who(); } this.merge(); }
   saveMe() { store.set('me', this.me); this.menu?.who(); this.dirty = true; clearTimeout(this.mt); this.mt = setTimeout(() => { if (this.dirty && Object.keys(this.best).length) this.push(); }, 2500); }
   remember(id) { this.last = id; store.set('last', id); }
   saveSet(k) { store.set('set', this.set); if (['vol', 'sfx', 'mus'].includes(k)) this.sound.levels(); }
-  redraw() { document.title = t('name'); this.menu.draw(); this.wishbox.words(); this.play?.words(); }
+  redraw() { if (this.me.own && !this.me.typed) this.me.name = this.maker(); document.title = t('name'); this.menu.draw(); this.wishbox.words(); this.play?.words(); }
 
   // ── how many real people are in which world ──
   lobby(r) {
@@ -50,9 +52,9 @@ class App {
 
   // ── records: the best of each person for each world ──
   async merge() {
-    const db = await this.got.db; if (!db || !this.uid) return; try { const s = await db.doc('best/' + this.uid).get(); const w = s.exists ? s.data()?.w ?? {} : {}; let more = false; for (const { id } of WORLDS) { const a = w[id], b = this.best[id]; if (Array.isArray(a) && !(b && b.s >= a[0])) this.best[id] = { s: +a[0] || 0, w: +a[1] || 1, t: +a[2] || 0 }; else if (b && !(Array.isArray(a) && a[0] >= b.s)) more = true; } this.known = !s.metadata?.fromCache; store.set('best', this.best); this.menu?.fact(); if (more && this.known) this.push(); } catch (e) { console.warn('records', e); }
+    const db = await this.got.db; if (!db || !this.uid) return; try { const s = await db.doc('best/' + this.uid).get(); const w = s.exists ? s.data()?.w ?? {} : {}; let more = false; for (const { id } of WORLDS) { const a = w[id], b = this.best[id]; if (Array.isArray(a) && !(b && b.s >= a[0])) this.best[id] = { s: +a[0] || 0, w: +a[1] || 1, t: +a[2] || 0 }; else if (b && !(Array.isArray(a) && a[0] >= b.s)) more = true; } this.sure = !s.metadata?.fromCache; if (this.me.own && s.exists && !s.data()?.n) more = true; store.set('best', this.best); this.menu?.fact(); if (more && this.sure) this.push(); } catch (e) { console.warn('records', e); }
   }
-  async push() { const db = this.cap.db; if (!db || !this.uid || !this.known) return; if (this.writing) { this.again = true; return; } this.writing = true; this.dirty = false; const w = {}; for (const id in this.best) { const b = this.best[id]; w[id] = [b.s, b.w, Math.round(b.t)]; } try { await db.doc('best/' + this.uid).set({ w, n: this.me.typed ? this.me.name : '', a: this.me.av }); } catch (e) { console.warn('records', e); } this.writing = false; if (this.again) { this.again = false; this.push(); } }
+  async push() { const db = this.cap.db; if (!db || !this.uid || !this.sure) return; if (this.writing) { this.again = true; return; } this.writing = true; this.dirty = false; const w = {}; for (const id in this.best) { const b = this.best[id]; w[id] = [b.s, b.w, Math.round(b.t)]; } try { await db.doc('best/' + this.uid).set({ w, n: this.me.typed || this.me.own ? this.me.name : '', a: this.me.av }); } catch (e) { console.warn('records', e); } this.writing = false; if (this.again) { this.again = false; this.push(); } }
   record(id, r) { const o = this.best[id], fresh = r.s > 0 && (!o || r.s > o.s); if (fresh) { this.best[id] = { s: r.s, w: r.w, t: Math.round(r.t) }; store.set('best', this.best); this.push(); } return { fresh }; }
   async ranks(id) {
     const db = this.cap.db ?? await Promise.race([this.got.db, wait(4000)]), L = [], mine = this.best[id]; let seen = false; if (db) try { const s = await Promise.race([db.collection('best').get(), wait(9000)]); for (const d of s?.docs ?? []) { const v = d.data(), a = v?.w?.[id]; if (!Array.isArray(a) || !(+a[0] > 0)) continue; const me = d.id === this.uid; if (me) seen = true; L.push({ id: d.id, me, name: typeof v.n === 'string' ? v.n.slice(0, 24) : '', w: +a[1] || 1, s: +a[0] }); } const no = L.filter(q => !q.name).map(q => q.id); if (no.length && this.cap.user) { const ps = await this.cap.user.profiles(no); for (const q of L) if (!q.name) q.name = ps[q.id]?.name || ''; } } catch (e) { console.warn('ranks', e); }
