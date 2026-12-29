@@ -4,6 +4,7 @@ import * as THREE from '../vendor/three.js';
 import { setG, G, S as SL, Q } from '../gfx/globals.js';
 import { restPacks } from '../core/pack.js';
 import { World } from '../world/world.js';
+import { LOUD } from '../world/life.js';
 import { Marks } from '../gfx/marks.js';
 import { Events, EV, WHO } from '../world/events.js';
 import { strike, STRIKES } from '../world/strikes.js';
@@ -51,7 +52,7 @@ export class Game extends Emitter {
   get marks() { return this.marks_.list; }
 
   // ── sound and light ──
-  snd(n, p, v = 1, r = 1) { this.audio?.play(n, p, v, r); }
+  snd(n, p, v = 1, r = 1) { this.audio?.play(n, p, v, r); if (p && LOUD[n] && v > .12) this.w?.life?.scare(p.x, p.z, LOUD[n] * Math.min(1.5, .4 + v * .6)); }
   loop(n, v, r) { if (v > .01) this.audio?.loop(n, v, r); }
   netSnd(n, p, v) { this.net?.cast('snd', { n, p: p ? [p.x, p.y, p.z].map(Math.round) : 0, v }); this.snd(n, p, v); }
   flash(c, k, hold) { if (hold) { this.fh = k > .001 ? [c[0] * k, c[1] * k, c[2] * k] : null; return; } this.fl.push({ c, k, t: 0 }); }

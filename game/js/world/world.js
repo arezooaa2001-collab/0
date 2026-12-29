@@ -18,7 +18,8 @@ import { PLACES, raise, travel } from './places.js';
 import { WAYS } from './ways.js';
 import { roads } from './roads.js';
 import { Movers } from './movers.js';
-import { RNG, makeNoise, hashStr, Emitter, TAU, lerp, clamp, smooth, damp } from '../core/util.js';
+import { Life } from './life.js';
+import { RNG, makeNoise, hashStr, Emitter, TAU, lerp, clamp, smooth, damp, oops } from '../core/util.js';
 
 const V = THREE.Vector3;
 export class World extends Emitter {
@@ -52,7 +53,7 @@ export class World extends Emitter {
     const S = this.S = new Struct(E, await texMeta(base), this.ph, seed + 3); S.fires = this.fires; S.smokes = this.smokes; this.mov = new Movers(this); const up = t => { const tw = new Tower(this, S, t.style ?? env.tower.style, t.x, t.z, t.yaw, t.H ?? env.tower.H ?? 21, { ...env.tower.o, ...t.o }); this.towers.push(tw); this.group.add(tw.mesh); this.claim(t.x, t.z, 7); }; for (const t of tp) up(t); for (const t of to) this.claim(t.x, t.z, 9); for (const p of PL) this.claim(p.x, p.z, p.r);
     await tick(.5); this.later = []; if (env.build) { env.build(this, S, R, K, N); } const later = this.later; this.later = null; await tick(.52); for (const t of to) up(t); for (const p of PL) raise(this, S, RO, N, p); travel(this, S, RO, N); roads(this, S); await tick(.54); for (const q of later) q(); this.group.add(S.finish()); this.bakeGlow(); await tick(.56); await S.ready(base); this.wind = this.wx.wind; await tick(.64);
     this.veg = new Veg(E, T, base, seed + 9); this.group.add(this.veg.group); this.ph.veg = this.veg; const av = (x, z, rule) => this.onRoad(x, z, /reed|shrub|tuft|agave|fern|bush|kelp|broad/.test(rule.k) ? .2 : 1.2) || Math.hypot(x - this.spawn[0], z - this.spawn[1]) < (/reed|shrub|tuft|agave|fern|bush|kelp/.test(rule.k) ? 5 : 8.5) || (rule.loose ? this.taken.some(o => (o.x - x) ** 2 + (o.z - z) ** 2 < (o.r * .55) ** 2) : this.taken.some(o => (o.x - x) ** 2 + (o.z - z) ** 2 < o.r * o.r)); const rules = [...env.veg?.(N, this) ?? [], ...PL.flatMap(p => p.veg?.(p.site) ?? [])]; let i = 0; for (const r of rules) { await this.veg.add({ avoid: av, ...r }); await tick(.64 + .24 * ++i / rules.length); } for (const g of [].concat(env.grass ?? [])) await this.veg.grass(g);
-    await tick(.9); this.ambience(); this.wx.keep = env.keep; this.wx.base.wet = env.wet ?? 0; this.wx.base.snow = env.snowy ?? 0; this.wx.set(env.weather ?? 'clear', env.weatherO); this.wx.jump(); E.scene.add(this.group); await Promise.all(this.jobs ?? []); await tick(.95); return this;
+    await tick(.9); this.ambience(); this.wx.keep = env.keep; this.wx.base.wet = env.wet ?? 0; this.wx.base.snow = env.snowy ?? 0; this.wx.set(env.weather ?? 'clear', env.weatherO); this.wx.jump(); try { this.life = new Life(this); } catch (e) { oops('life', e); } E.scene.add(this.group); await Promise.all(this.jobs ?? []); await tick(.95); return this;
   }
   // light that lamps, fires and crystals throw on the ground, walls and people around them
   bakeGlow() {
@@ -101,7 +102,7 @@ export class World extends Emitter {
     // the clock eases towards the wanted hour in small steps, because each step recomputes the sky
     this.tc = (this.tc ?? 0) - dt; let d = this.tt - s.cur.time; if (d > 12) d -= 24; if (d < -12) d += 24; if (Math.abs(d) > .02 && this.tc <= 0) { this.tc = .12; s.cur.time = (s.cur.time + clamp(d * .14, -.55, .55) + Math.sign(d) * .015 + 24) % 24; if (Math.abs(d) < .06) s.cur.time = this.tt; }
     const f = this.fogP, F = this.fogMul, hz = w.cur.haze * Math.min(1, F) + Math.max(0, F - 3) * .0011, thick = clamp(hz / .012), k = f.d * w.cur.fog * F + hz, t = w.cur.tint; setG('fog', k, lerp(f.b * (w.cur.fog > 3 ? .5 : 1), .004, thick), f.y, Math.max(f.max, thick * .99)); setG('fogA', f.a[0] * t[0], f.a[1] * t[1], f.a[2] * t[2], lerp(f.start, 2, thick)); G[SL.fogB * 4 + 3] = s.cover = this.env.under ? 0 : 1 - Math.exp(-hz * 74); this.fx.wind.copy(w.wind); if (w.w.puff && hz > .01) this.drift(dt, cam, hz / .03);
-    for (const a of this.anim) a(dt, E.time, cam); this.S.cull(cam); for (const o of this.towers) o.update(dt); this.veg.update(dt, cam); this.water.update(cam);
+    for (const a of this.anim) a(dt, E.time, cam); this.S.cull(cam); for (const o of this.towers) o.update(dt); this.veg.update(dt, cam); this.water.update(cam); try { this.life?.update(dt, cam); } catch (e) { oops('life', e); this.life.dispose(); this.life = null; }
     // fires near the camera burn, far ones sleep
     this.ft = (this.ft ?? 0) + dt; if (this.ft > .05) { const q = Math.min(.1, this.ft); this.ft = 0; let n = 0; for (const i of this.fires) { if (i.off) continue; const d2 = i.p.distanceToSquared(cam); if (d2 < 4900 && n++ < 10) this.fx.flame(i.p, i.r, q, { smoke: i.r > .4, n: d2 > 900 ? .5 : 1, c: i.c }); } n = 0; for (const i of this.smokes) if (i.p.distanceToSquared(cam) < 26000 && n++ < 6) this.fx.smoke(i.p, i.r ?? .5, q, { rate: i.rate ?? 3, a: i.a ?? .22, up: i.up ?? 1.4, life: i.life ?? 6, grow: 5, c: i.c }); }
     let n = 0; for (const i of this.fires) if (!i.off && i.p.distanceToSquared(cam) < 2500 && n++ < 4) E.light(i.p, i.lc ?? 0xff8a3a, (8 + 60 * i.r) * (.85 + .2 * Math.sin(E.time * 13 + i.p.x) * Math.sin(E.time * 7.3)), 10 + i.r * 14);
@@ -112,5 +113,5 @@ export class World extends Emitter {
   late(cam) { this.t.update(cam, this.e.frustum); }
   // change the land and keep plants on it
   dig(x, z, r, fn, mat) { this.t.edit(x, z, r, fn, mat); this.veg.reground(x, z, r); }
-  dispose() { this.e.scene.remove(this.group); if (this.tGl) { this.tGl.dispose(); shared.tGl.value = this.noGl ??= new THREE.DataTexture(new Uint8Array(4), 1, 1); shared.tGl.value.needsUpdate = true; } this.t.dispose(); this.water.dispose(); this.wave.dispose(); this.fx.dispose(); this.wx.dispose(); this.mov?.dispose(); for (const r of this.rigs ?? []) r.dispose(); this.S?.dispose(); this.veg?.dispose(); for (const t of this.towers) t.dispose(); this.m = null; }
+  dispose() { this.e.scene.remove(this.group); if (this.tGl) { this.tGl.dispose(); shared.tGl.value = this.noGl ??= new THREE.DataTexture(new Uint8Array(4), 1, 1); shared.tGl.value.needsUpdate = true; } this.t.dispose(); this.water.dispose(); this.wave.dispose(); this.fx.dispose(); this.wx.dispose(); this.mov?.dispose(); for (const r of this.rigs ?? []) r.dispose(); this.life?.dispose(); this.S?.dispose(); this.veg?.dispose(); for (const t of this.towers) t.dispose(); this.m = null; }
 }
