@@ -1,6 +1,7 @@
-// Bodies that exist only as code: the flying saucer and the sandworm.
+// Bodies that exist only as code: the flying saucer, the sandworm and the animals of gfx/critter.js.
 import * as THREE from '../vendor/three.js';
 import { glslHead, shared } from '../gfx/globals.js';
+import { Pack } from '../gfx/critter.js';
 import { clamp, damp, lerp, smooth, TAU } from '../core/util.js';
 
 const V = THREE.Vector3, rnd = Math.random;
@@ -27,7 +28,19 @@ class Ufo extends Rig {
   update(c, dt) { this.t += dt; this.piv.rotation.y += dt * 1.1; for (let i = 0; i < 18; i++) { const k = Math.max(0, Math.sin(this.t * 6 - i / 18 * TAU * 3)); this.lm.setColorAt(i, this.col.setRGB(.6 + 7 * k, .3 + 2.6 * k * (i & 1), .25 + (i & 1 ? 0 : 5) * k)); } this.lm.instanceColor.needsUpdate = true; const b = this.bu.uK.value, h = Math.max(2, (c.beamH ?? 14) / c.size); b.z = h; b.w = damp(b.w, c.alive && c.beamOn ? 1 : 0, 5, dt); b.y = 3.4 / c.size * 1.0; this.beam.visible = b.w > .02; }
   dispose() { super.dispose(); this.beam.geometry.dispose(); this.beam.material.dispose(); this.pn.geometry.dispose(); this.lm.geometry.dispose(); this.lm.material.dispose(); }
 }
-export const RIGS = { ufo: () => new Ufo() };
+// one animal that hunts, guards somebody or is somebody: walking, running, flying or swimming by its speed
+class Beast extends Rig {
+  constructor(d) { super(); this.q = new Pack(d.zoo, 1, { shadow: true }); this.piv.add(this.q.mesh); this.meshes.push(this.q.mesh); this.k = d.zs ?? 1; this.ph = rnd() * TAU; this.am = 0; this.hd = 0; this.fold = d.type === 'g' ? 1 : 0; this.c = [...(d.zc ?? [1, 1, 1])]; this.wag = rnd() * 9; }
+  tint(c) { const q = new THREE.Color(c), m = this.q.mean; this.c = [q.r / m[0], q.g / m[1], q.b / m[2]].map(v => clamp(v, .03, 14)); }
+  update(c, dt) {
+    this.t += dt; const d = c.d, q = this.q, s = c.spd / (c.size || 1), dead = c.st === 'die', bird = q.bird, bite = c.at !== null; let hop = 0, roll = 0;
+    if (d.type !== 'g') { const v = d.beat ?? 3; this.ph += dt * (bird || d.flit ? TAU * v * (dead ? .1 : 1) * (c.v.y > 1 ? 1.3 : 1) : 3 + s * 1.6 / Math.max(.4, this.k)); const gl = bird && !dead && c.v.y < .4 && Math.sin(this.t * 1.1 + this.wag) < (d.glide ?? 0) * 2 - 1; this.am = damp(this.am, gl ? .06 : bird ? .8 : d.flit ? 1 : clamp(.45 + s * .05, .45, .9), 7, dt); this.hd = 0; }
+    else { const run = d.sp, H = (q.H || .3) * this.k, A = dead ? 0 : s < .12 ? 0 : clamp(lerp(.30, .64, s / run), .26, .66), jig = c.act === 'dance'; this.am = damp(this.am, jig ? .3 : A, 8, dt); this.ph += jig ? dt * 9 : A ? Math.min(34, Math.PI * s / (2 * A * H)) * dt : 0; if (A > .5) hop = Math.abs(Math.sin(this.ph)) * clamp(s / run) * (d.hop ?? .08) * this.k; if (d.wad && s > .1) roll = d.wad * Math.sin(this.ph); const idle = !c.tg && s < .2 && !dead; this.hd = damp(this.hd, bite ? .5 : idle ? (Math.sin(this.t * .23 + this.wag) > .2 ? .85 + .06 * Math.sin(this.t * 5) : .05) : s > run * .6 ? .05 : .18, bite ? 12 : 2.5, dt); }
+    if (this.ph > 600) this.ph -= TAU * 90; q.begin(); q.add(0, hop, 0, 0, 0, roll, this.k, this.ph, this.am, this.hd, d.type === 'g' && bird ? (s > d.sp * .6 ? .78 : 1) : 0, this.c); q.end();
+  }
+  dispose() { this.q.dispose(); this.root.removeFromParent(); }
+}
+export const RIGS = { ufo: () => new Ufo(), beast: d => new Beast(d) };
 
 // a worm as thick as a truck that breaks out of the ground, bends over and dives back in
 let wormMat = null;
