@@ -189,7 +189,9 @@ export class Garage {
   }
   update(dt) { for (const v of [...this.list]) { if (!v.parts) continue; const P = v.driver; if (P?.kind === 'peer') { v.net?.(dt); continue; } v.update(dt, P ? P.in : null); if (P) { P.p.copy(v.p); P.v.copy(v.v); if (!d3(v.def)) P.yaw = v.yaw; } } }
   show(dt) { for (const v of this.list) if (v.parts) v.show(dt); }
-  remove(v) { v.gone = true; if (v.driver) this.leave(v.driver, true); v.root.removeFromParent(); v.bod?.remove(); const i = this.list.indexOf(v); if (i >= 0) this.list.splice(i, 1); }
+  // a late message of its driver must not bring back a vehicle that is gone
+  was(id) { return this.g.t - (this.old?.get(id) ?? -99) < 6; }
+  remove(v) { v.gone = true; (this.old ??= new Map()).set(v.id, this.g.t); if (v.driver) this.leave(v.driver, true); v.root.removeFromParent(); v.bod?.remove(); const i = this.list.indexOf(v); if (i >= 0) this.list.splice(i, 1); }
   clear() { this.off = true; for (const v of [...this.list]) this.remove(v); }
 }
 const d3 = d => d.worn;
