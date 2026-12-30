@@ -55,7 +55,7 @@ export const jurassic = {
 };
 
 export const lut = {
-  id: 'lut', veh: 'buggy', fa: 'کویر لوت', en: 'Lut desert', dfa: 'کلوت‌های غول‌پیکر، توفان شن و موجی که از شن ساخته شده', den: 'Giant kaluts, sandstorms and a wave made of sand', tone: '#c07a35',
+  id: 'lut', veh: 'buggy', fa: 'کویر لوت', en: 'Lut desert', dfa: 'کلوت‌های غول‌پیکر، طوفان شن و موجی که از شن ساخته شده', den: 'Giant kaluts, sandstorms and a wave made of sand', tone: '#c07a35',
   sky: { time: 16.4, az: -30, maxEl: 58, cloud: .12, turb: 1.9, ground: [.42, .30, .18] }, fog: { d: .0008, b: .010, start: 40, a: [1.12, .98, .82] }, grade: { con: 1.3, sat: 1.2, temp: .10 }, amb: ['wind'], music: ['persian', 88],
   water: { level: -3.2, wave: .08, color: 0x1c5a55, shallow: 0x4b9a83, density: .16, foam: .2 }, wave: 'sand', tower: { style: 'badgir', n: 7, H: 21, at0: 5, ok: (x, z, y) => y > -1.5 }, haz: { sandstorm: 3, scorpions: 3, sandworm: 3, dustdevil: 2, quake: 1, heat: 1 }, spawn: [0, 26], weatherPool: ['clear', 'sandstorm', 'wind'], foe: ['scorpion', 'spider'],
   make: N => { const oas = (x, z) => Math.hypot((x + 74) / 1.25, z - 46), oas2 = (x, z) => Math.hypot((x - 236) / 1.2, z - 206), star = (x, z) => Math.hypot(x + 246, z - 176); const kal = (x, z) => { const m = smooth(30, 120, Math.hypot(x - 10, z - 20) + N.n2(x * .02, z * .02) * 20) * smooth(70, 130, star(x, z)) * smooth(40, 90, oas2(x, z)) * smooth(66, 110, Math.hypot(x + 222, z + 200)) * smooth(-.12, .1, N.fbm(x * .004 + 4, z * .004, 2)); const u = x * .80 + z * .60, v = -x * .60 + z * .80; const n = N.fbm(u * .034, v * .0085, 4) + .12 * N.n2(u * .11, v * .04); return smooth(.06, .30, n) * m; }; return {

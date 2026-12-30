@@ -1,5 +1,6 @@
 // Loads the game's own model packs: quantised geometry in JSON + separate textures.
 // A pack holds rigid parts (wheels, rotors...) or a skinned body with animation clips.
+import { Q } from '../gfx/globals.js';
 
 const cache = new Map(), built = new Set();
 
@@ -97,7 +98,7 @@ export class Pack {
       await Promise.all(jobs);
       const mat = new THREE.MeshStandardMaterial(o);
       if (m.col) mat.color.setRGB(...m.col);
-      if (m.blend) { mat.transparent = true; mat.depthWrite = false; } else if (m.alpha) { mat.alphaTest = 0.4; mat.side = THREE.DoubleSide; }
+      if (m.blend) { mat.transparent = true; mat.depthWrite = false; } else if (m.alpha) { mat.alphaTest = d.kind === 'skin' ? 0.3 : 0.4; mat.side = THREE.DoubleSide; mat.alphaToCoverage = Q.level >= 2; }
       if (m.ds) mat.side = THREE.DoubleSide;
       if (o.normalMap) mat.normalScale.set(1, 1);
       return mat;
