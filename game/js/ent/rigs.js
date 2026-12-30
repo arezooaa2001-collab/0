@@ -30,7 +30,7 @@ class Ufo extends Rig {
 }
 // one animal that hunts, guards somebody or is somebody: walking, running, flying or swimming by its speed
 class Beast extends Rig {
-  constructor(d) { super(); this.q = new Pack(d.zoo, 1, { shadow: true }); this.piv.add(this.q.mesh); this.meshes.push(this.q.mesh); this.k = d.zs ?? 1; this.ph = rnd() * TAU; this.am = 0; this.hd = 0; this.fold = d.type === 'g' ? 1 : 0; this.c = [...(d.zc ?? [1, 1, 1])]; this.wag = rnd() * 9; }
+  constructor(d) { super(); this.q = new Pack(d.zoo, 1, { shadow: true }); this.piv.add(this.q.mesh); this.meshes.push(this.q.mesh); this.k = d.zs ?? 1; this.ph = rnd() * TAU; this.am = 0; this.hd = 0; this.fold = d.type === 'g' ? 2 : 0; this.c = [...(d.zc ?? [1, 1, 1])]; this.wag = rnd() * 9; }
   tint(c) { const q = new THREE.Color(c), m = this.q.mean; this.c = [q.r / m[0], q.g / m[1], q.b / m[2]].map(v => clamp(v, .03, 14)); }
   update(c, dt) {
     this.t += dt; const d = c.d, q = this.q, s = c.spd / (c.size || 1), dead = c.st === 'die', bird = q.bird, bite = c.at !== null; let hop = 0, roll = 0;
