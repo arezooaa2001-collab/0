@@ -7,7 +7,7 @@ import { strike } from '../world/strikes.js';
 import { cleanSpec, makeDef } from '../wish/make.js';
 import { clean } from '../wish/dsl.js';
 import { CAST } from '../game/cast.js';
-import { damp, dampAng, clamp } from '../core/util.js';
+import { damp, dampAng, clamp, LAND } from '../core/util.js';
 
 const V = THREE.Vector3, rnd = Math.random, ST = ['move', 'air', 'climb', 'swim', 'sit', 'down', 'fly'], r2 = v => Math.round(v * 100) / 100, r1 = v => Math.round(v * 10) / 10, num = (v, d = 0) => Number.isFinite(v) ? v : d, txt = (v, n) => typeof v === 'string' ? v.slice(0, n) : '';
 const enc = new TextEncoder(), size = o => enc.encode(JSON.stringify(o)).length, MOST = 3800;
@@ -33,7 +33,7 @@ export class Net {
   constructor(space, o) { this.space = space; this.o = o; this.id = 'p' + Math.floor(rnd() * 2 ** 40).toString(36); this.j = Date.now(); this.P = new Map(); this.box = []; this.host = true; this.hostId = this.id; this.mute = false; this.r = null; this.g = null; this.tp = 0; this.ts = 0; this.tb = 0; this.hits = new Map(); this.hist = new Map(); this.fresh = []; this.off = []; this.crew = new Map(); }
   // ── the room ──
   async open(env) {
-    this.env = env; this.r = corner(this.space, env.id); this.off.push(this.r.on('g', m => { if (m.sameTab || m.kind === 'agent') return; this.hear(m); }, () => { this.lost = true; }), this.r.onPeers(c => this.people(c), () => { this.lost = true; }));
+    this.env = env; this.r = corner(this.space, env.id + '.' + LAND); this.off.push(this.r.on('g', m => { if (m.sameTab || m.kind === 'agent') return; this.hear(m); }, () => { this.lost = true; }), this.r.onPeers(c => this.people(c), () => { this.lost = true; }));
     await Promise.race([new Promise(r => { this.met = r; }), new Promise(r => setTimeout(r, 900))]); if (this.shut) return false;
     try { await this.r.emit('g', [{ k: 'hi' }]); } catch (e) { if (e?.code === 'not_permitted') this.mute = true; else if (e?.code !== 'upstream_error') this.lost = true; } this.show(true); this.role(); return true;
   }

@@ -64,6 +64,8 @@ export const STOCK = [
   D('s', 'شب بشه و قارچ‌های نورانی دربیان', 'Night falls and glowing mushrooms come up', { do: 'time', k: 'night', sec: 70 }, { do: 'plant', k: 'glow_mushroom', size: 5, n: 34, r: 24, where: 'me', sec: 110 }),
   D('s', 'آسمون پر از شفق و ستاره', 'A sky full of aurora and stars', { do: 'time', k: 'night', sec: 45 }, { do: 'sky', aurora: 1, stars: 3, sec: 45 }),
   D('s', 'آتیش‌بازی به افتخار بازمانده‌ها', 'Fireworks for the survivors', { do: 'fx', k: 'fireworks', n: 14, sec: 9 }),
+  D('s', 'یه رنگین‌کمون بزرگ دربیاد', 'A big rainbow comes out', { do: 'sky', rainbow: 1, sec: 90 }, { do: 'fx', k: 'magic', who: 'me', n: 3 }),
+  D('s', 'شب بشه و آسمون پر از شهاب بشه', 'Night, and a sky full of shooting stars', { do: 'time', k: 'night', sec: 60 }, { do: 'sky', shooting: 1, stars: 1.8, sec: 60 }),
   D('s', 'زحل بیاد نزدیک زمین', 'Saturn comes close', { do: 'sky', body: { k: 'saturn', size: 9 }, stars: 1.5, sec: 60 }),
   D('s', 'برف بیاد و همه‌جا یخ بزنه', 'Snow, and the world freezes over', { do: 'weather', k: 'snow', sec: 45 }, { do: 'paint', k: 'ice', sec: 32 }),
   D('s', 'همه‌چیز طلا بشه', 'Everything turns to gold', { do: 'paint', k: 'gold', sec: 32 }, { do: 'weather', k: 'gold', sec: 14 }),

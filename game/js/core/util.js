@@ -65,3 +65,6 @@ export const store = {
   get(k, d) { try { const v = localStorage.getItem('wonders.' + k); return v == null ? d : JSON.parse(v); } catch { return d; } },
   set(k, v) { try { localStorage.setItem('wonders.' + k, JSON.stringify(v)); } catch { /* storage can be off */ } }
 };
+// the shape of the worlds: counts up whenever hills, places or rules change, so that somebody whose page is still an
+// older one plays on in a corner of their own instead of walking through hills that others do not have
+export const LAND = 3;

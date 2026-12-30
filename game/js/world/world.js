@@ -5,7 +5,7 @@ import { Terrain } from '../gfx/terrain.js';
 import { Water, Tsunami } from '../gfx/water.js';
 import { Veg } from '../gfx/veg.js';
 import { Fx } from '../gfx/fx.js';
-import { Weather } from '../gfx/weather.js';
+import { Weather, AIR } from '../gfx/weather.js';
 import { Struct } from '../gfx/struct.js';
 import { sdfMesh } from '../gfx/sdf.js';
 import { texMeta } from '../gfx/textures.js';
@@ -55,7 +55,7 @@ export class World extends Emitter {
     const S = this.S = new Struct(E, await texMeta(base), this.ph, seed + 3); S.fires = this.fires; S.smokes = this.smokes; this.mov = new Movers(this); const up = t => { const tw = new Tower(this, S, t.style ?? env.tower.style, t.x, t.z, t.yaw, t.H ?? env.tower.H ?? 21, { ...env.tower.o, ...t.o }); this.towers.push(tw); this.group.add(tw.mesh); this.claim(t.x, t.z, 7); }; for (const t of tp) up(t); for (const t of to) this.claim(t.x, t.z, 9); for (const p of PL) this.claim(p.x, p.z, p.r);
     await tick(.5); this.later = []; if (env.build) { env.build(this, S, R, K, N); } const later = this.later; this.later = null; await tick(.52); for (const t of to) up(t); for (const p of PL) raise(this, S, RO, N, p); travel(this, S, RO, N); roads(this, S); await tick(.54); for (const q of later) q(); this.group.add(S.finish()); this.bakeGlow(); await tick(.56); await S.ready(base); this.wind = this.wx.wind; await tick(.64);
     this.veg = new Veg(E, T, base, seed + 9); this.group.add(this.veg.group); this.ph.veg = this.veg; this.veg.level = () => this.water.level; const av = (x, z, rule) => !rule.float && this.onRoad(x, z, rule.low || /reed|shrub|tuft|agave|fern|bush|kelp|broad/.test(rule.k) ? .2 : 1.2) || Math.hypot(x - this.spawn[0], z - this.spawn[1]) < (rule.low ? 1.2 : /reed|shrub|tuft|agave|fern|bush|kelp/.test(rule.k) ? 5 : 8.5) || (rule.loose ? this.taken.some(o => (o.x - x) ** 2 + (o.z - z) ** 2 < (o.r * .55) ** 2) : this.taken.some(o => (o.x - x) ** 2 + (o.z - z) ** 2 < o.r * o.r)); const rules = [...env.veg?.(N, this) ?? [], ...PL.flatMap(p => p.veg?.(p.site) ?? []), ...garden(this, N)]; let i = 0; for (const r of rules) { await this.veg.add({ avoid: av, ...r }); await tick(.64 + .24 * ++i / rules.length); } for (const g of [].concat(env.grass ?? [])) await this.veg.grass(g);
-    await tick(.9); this.ambience(); this.wx.keep = env.keep; this.wx.base.wet = env.wet ?? 0; this.wx.base.snow = env.snowy ?? 0; this.wx.set(env.weather ?? 'clear', env.weatherO); this.wx.jump(); try { this.tracks = new Tracks(this); this.life = new Life(this); } catch (e) { oops('life', e); } E.scene.add(this.group); await Promise.all(this.jobs ?? []); await tick(.95); return this;
+    await tick(.9); this.ambience(); this.wx.keep = [...(env.keep ?? []), ...(AIR[env.id] ?? [])]; this.wx.base.wet = env.wet ?? 0; this.wx.base.snow = env.snowy ?? 0; this.wx.set(env.weather ?? 'clear', env.weatherO); this.wx.jump(); try { this.tracks = new Tracks(this); this.life = new Life(this); } catch (e) { oops('life', e); } E.scene.add(this.group); await Promise.all(this.jobs ?? []); await tick(.95); return this;
   }
   // light that lamps, fires and crystals throw on the ground, walls and people around them
   bakeGlow() {
@@ -103,6 +103,8 @@ export class World extends Emitter {
     const E = this.e, s = E.sky, w = this.wx; this.time += dt; w.update(dt, G[SL.cam * 4 + 3] > .5); s.cur.cloud = w.cur.cloud * (this.env.sky.cloudMul ?? 1); s.cur.storm = Math.round(damp(s.cur.storm, w.cur.dim, .7, dt) * 40) / 40 || (w.cur.dim > .02 ? .025 : 0); if (Math.abs(s.cur.storm - w.cur.dim) < .03) s.cur.storm = Math.round(w.cur.dim * 40) / 40;
     // the clock eases towards the wanted hour in small steps, because each step recomputes the sky
     this.tc = (this.tc ?? 0) - dt; let d = this.tt - s.cur.time; if (d > 12) d -= 24; if (d < -12) d += 24; if (Math.abs(d) > .02 && this.tc <= 0) { this.tc = .12; s.cur.time = (s.cur.time + clamp(d * .14, -.55, .55) + Math.sign(d) * .015 + 24) % 24; if (Math.abs(d) < .06) s.cur.time = this.tt; }
+    // the sun on rain that has just passed: a rainbow for a while
+    { const rain = w.w.fall?.includes('rain') && w.cur.wet > .3; this.wetT = rain ? 80 : Math.max(0, (this.wetT ?? 0) - dt); s.cur.bow = damp(s.cur.bow ?? 0, this.env.under || this.env.cave ? 0 : Math.max(this.bow ?? 0, .9 * smooth(0, 16, this.wetT) * (1 - smooth(.62, .92, w.cur.cloud)) * (1 - w.cur.dim) * (1 - (s.night ?? 0)) * (s.p.custom?.fixed ? 0 : 1)), .6, dt); }
     const f = this.fogP, F = this.fogMul, hz = w.cur.haze * Math.min(1, F) + Math.max(0, F - 3) * .0011, thick = clamp(hz / .012), k = f.d * w.cur.fog * F + hz, t = w.cur.tint; setG('fog', k, lerp(f.b * (w.cur.fog > 3 ? .5 : 1), .004, thick), f.y, Math.max(f.max, thick * .99)); setG('fogA', f.a[0] * t[0], f.a[1] * t[1], f.a[2] * t[2], lerp(f.start, 2, thick)); G[SL.fogB * 4 + 3] = s.cover = this.env.under ? 0 : 1 - Math.exp(-hz * 74); this.fx.wind.copy(w.wind); if (w.w.puff && hz > .01) this.drift(dt, cam, hz / .03);
     for (const a of this.anim) a(dt, E.time, cam); this.S.cull(cam); for (const o of this.towers) o.update(dt); this.veg.update(dt, cam); this.water.update(cam); try { this.life?.update(dt, cam); } catch (e) { oops('life', e); this.life.dispose(); this.life = null; }
     // fires near the camera burn, far ones sleep

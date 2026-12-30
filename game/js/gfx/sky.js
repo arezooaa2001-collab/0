@@ -25,12 +25,12 @@ export class Sky {
     shared.tSk.value = this.lut;
     this.sunDir = new THREE.Vector3(0, 1, 0); this.lightDir = new THREE.Vector3(0, 1, 0);
     this.sunCol = new THREE.Color(); this.amb = new THREE.Color(); this.gnd = new THREE.Color();
-    this.p = { time: 14, az: 40, maxEl: 62, turb: 1, tint: [1, 1, 1], sat: 1, ground: [.25, .23, .2], cloud: .45, cloudTint: [1, 1, 1], cirrus: .3, stars: 1, aurora: 0, auroraCol: [.2, 1, .55], custom: null, sunSize: 1, sunTint: [1, 1, 1], sunMul: 1, nightLift: 1, body: null, cloudSpeed: 1, moon: true };
+    this.p = { time: 14, az: 40, maxEl: 62, turb: 1, tint: [1, 1, 1], sat: 1, ground: [.25, .23, .2], cloud: .45, cloudTint: [1, 1, 1], cirrus: .3, stars: 1, aurora: 0, auroraCol: [.2, 1, .55], custom: null, sunSize: 1, sunTint: [1, 1, 1], sunMul: 1, nightLift: 1, body: null, cloudSpeed: 1, moon: true, shoot: .07 };
     this.cur = { time: 14, cloud: .45, aurora: 0, storm: 0 };
     this.uni = {
       ...shared, uCl: { value: new THREE.Vector4(.45, .3, 1, 0) }, uClT: { value: new THREE.Vector3(1, 1, 1) }, uSunC: { value: new THREE.Vector3(1, 1, 1) }, uDisk: { value: new THREE.Vector4(1, 1, 1, 1) },
       uSunD: { value: this.sunDir }, uMoonD: { value: new THREE.Vector3(0, -1, 0) }, uStar: { value: 0 }, uAur: { value: new THREE.Vector4(.2, 1, .55, 0) }, uAmb: { value: new THREE.Vector3() },
-      uB0: { value: new THREE.Vector4(0, 1, 0, 0) }, uB0c: { value: new THREE.Vector4(1, 1, 1, 0) }, uB1: { value: new THREE.Vector4(0, 1, 0, 0) }, uB1c: { value: new THREE.Vector4(1, 1, 1, 0) }, uTintS: { value: new THREE.Vector4(1, 1, 1, 0) }, uSteps: { value: 10 }
+      uB0: { value: new THREE.Vector4(0, 1, 0, 0) }, uB0c: { value: new THREE.Vector4(1, 1, 1, 0) }, uB1: { value: new THREE.Vector4(0, 1, 0, 0) }, uB1c: { value: new THREE.Vector4(1, 1, 1, 0) }, uTintS: { value: new THREE.Vector4(1, 1, 1, 0) }, uSteps: { value: 10 }, uBow: { value: new THREE.Vector4(0, -1, 0, 0) }, uShoot: { value: 0 }
     };
     this.mat = new THREE.ShaderMaterial({
       side: THREE.BackSide, depthWrite: false, depthTest: true, fog: false, uniforms: this.uni,
@@ -42,7 +42,7 @@ export class Sky {
     this.lastKey = ''; this.exposure = 1; this.expo = 1; this.dirty = true;
   }
 
-  set(p) { Object.assign(this.p, { custom: null, body: null, body2: null, aurora: 0, tint: [1, 1, 1], sat: 1, cloudTint: [1, 1, 1], sunTint: [1, 1, 1], sunMul: 1, sunSize: 1, stars: 1, moon: true, turb: 1, nightLift: 1, cirrus: .3, cloudSpeed: 1, ground: [.25, .23, .2], exposure: 1 }, p); this.cur.time = this.p.time; this.cur.cloud = this.p.cloud; this.cur.aurora = this.p.aurora; this.cur.storm = 0; this.override = null; this.dirty = true; }
+  set(p) { Object.assign(this.p, { custom: null, body: null, body2: null, aurora: 0, tint: [1, 1, 1], sat: 1, cloudTint: [1, 1, 1], sunTint: [1, 1, 1], sunMul: 1, sunSize: 1, stars: 1, moon: true, turb: 1, nightLift: 1, cirrus: .3, cloudSpeed: 1, ground: [.25, .23, .2], exposure: 1, shoot: .07 }, p); this.cur.bow = 0; this.cur.bowAz = this.cur.shoot = null; this.cur.time = this.p.time; this.cur.cloud = this.p.cloud; this.cur.aurora = this.p.aurora; this.cur.storm = 0; this.override = null; this.dirty = true; }
 
   angles(t) {
     const p = this.p, a = (t - 12) / 12 * Math.PI; // 0 at noon
@@ -118,6 +118,8 @@ export class Sky {
     const cov = lerp(c.cloud, Math.max(c.cloud, .95), c.storm);
     u.uCl.value.set(cov, p.cirrus, p.cloudSpeed, c.storm); u.uClT.value.set(...p.cloudTint); u.uSunC.value.set(this.sunCol.r, this.sunCol.g, this.sunCol.b);
     u.uStar.value = p.stars * (p.custom?.fixed ? (p.custom.stars ?? 0) : this.night); u.uAur.value.set(...p.auroraCol, c.aurora * (p.custom?.fixed ? 1 : smooth(.2, .8, this.night)));
+    // a rainbow stands opposite the sun; a high sun would sink it below the horizon, so it is lifted a little
+    const bow = c.bow ?? 0; if (bow > .003) { const a = c.bowAz ?? az + Math.PI, e = -clamp(el, .04, .26); u.uBow.value.set(Math.cos(e) * Math.cos(a), Math.sin(e), Math.cos(e) * Math.sin(a), bow); } else u.uBow.value.w = 0; u.uShoot.value = c.shoot ?? p.shoot;
     u.uAmb.value.set(this.amb.r, this.amb.g, this.amb.b); u.uSteps.value = [4, 7, 12, 16][Q.level];
     for (const [k, b] of [['uB0', p.body], ['uB1', p.body2]]) { const o = u[k].value, q = u[k + 'c'].value; if (b) { V.set(Math.cos(b.el) * Math.cos(b.az), Math.sin(b.el), Math.cos(b.el) * Math.sin(b.az)); o.set(V.x, V.y, V.z, b.r); q.set(...b.col, b.type); } else o.w = 0; }
     const ld = this.lightDir; setG('sun', ld.x, ld.y, ld.z, 1); setG('sunCol', this.sunCol.r, this.sunCol.g, this.sunCol.b, (p.noCloudShadow ? 0 : 1) * .72 * smooth(.12, .5, cov) * (1 - this.night * .7) * (1 - c.storm));
@@ -128,7 +130,7 @@ export class Sky {
 }
 
 const DOME = /* glsl */`
-varying vec3 vD; uniform vec4 uCl, uDisk, uAur, uB0, uB0c, uB1, uB1c, uTintS; uniform vec3 uClT, uSunC, uSunD, uMoonD, uAmb; uniform float uStar, uSteps;
+varying vec3 vD; uniform vec4 uCl, uDisk, uAur, uB0, uB0c, uB1, uB1c, uTintS; uniform vec4 uBow; uniform vec3 uClT, uSunC, uSunD, uMoonD, uAmb; uniform float uStar, uSteps, uShoot;
 float h31(vec3 p){ p = fract(p * .1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }
 vec3 stars(vec3 d){
   vec3 a = abs(d); vec2 uv; float f; if (a.x > a.y && a.x > a.z) { uv = d.yz / a.x; f = d.x > 0. ? 1. : 2.; } else if (a.y > a.z) { uv = d.xz / a.y; f = d.y > 0. ? 3. : 4.; } else { uv = d.xy / a.z; f = d.z > 0. ? 5. : 6.; }
@@ -138,6 +140,16 @@ vec3 stars(vec3 d){
   float n = textureLod(tCl, vec2(th * 2., d.y * .77), 0.).r, n2 = textureLod(tCl, vec2(th * 6. + .3, d.y * 1.9 + .3), 0.).b; c += band * (vec3(.30,.26,.36) * smoothstep(.35, .85, n) * .32 + vec3(.5,.42,.34) * smoothstep(.55, .95, n * .6 + n2 * .5) * .22);
   return c;
 }
+// shooting stars: six slots that light up now and then, each with a way of its own
+vec3 shoot(vec3 d){
+  vec3 c = vec3(0.); for (int i = 0; i < 6; i++) { float fi = float(i), t = uTime / 2.2 + fi * .37, k = floor(t), f = fract(t) * 2.2; vec3 s = vec3(k, fi * 13.1 + 1., 4.7); if (f > 1.15 || h31(s) > uShoot) continue;
+    float a = h31(s + 3.1) * 6.2832, e = .30 + .8 * h31(s + 7.7), b = h31(s + 11.3) * 6.2832; vec3 o = vec3(cos(e) * cos(a), sin(e), cos(e) * sin(a)), u = normalize(cross(vec3(0., 1., 0.), o)), v = cross(o, u), w = normalize(u * cos(b) - v * (abs(sin(b)) * .8 + .12)), n = cross(o, w);
+    float y = dot(d, n), z = dot(d, o); if (z < .25 || abs(y) > .03) continue; float len = .34 + .4 * h31(s + 17.), q = f / .8 * len - atan(dot(d, w), z), r = .0012 + .0009 * h31(s + 19.), on = smoothstep(1.15, .6, f) * smoothstep(0., .08, f);
+    float tail = q > 0. ? pow(max(0., 1. - q / (.12 + .20 * on)), 2.2) : 0.; c += mix(vec3(.8,.95,1.25), vec3(1.2,1.,.8), h31(s + 23.)) * exp(-y * y / (r * r * (.35 + tail))) * tail * on * 2.4 + vec3(1.1,1.2,1.3) * exp(-(y * y + q * q) / (r * r * 5.)) * on * 5.; }
+  return c;
+}
+// the colours of a rainbow from the inside (0) to the outside (1)
+vec3 bowCol(float t){ if (t <= 0. || t >= 1.) return vec3(0.); return vec3(smoothstep(.46, .72, t) + .42 * smoothstep(.26, 0., t), smoothstep(.16, .48, t) * smoothstep(1., .64, t), smoothstep(.58, .24, t)) * smoothstep(0., .16, t) * smoothstep(1., .86, t); }
 vec4 body(vec3 d, vec4 b, vec4 bc, vec3 sun){
   if (b.w <= 0.) return vec4(0.); vec3 up = abs(b.y) > .95 ? vec3(1.,0.,0.) : vec3(0.,1.,0.), x = normalize(cross(up, b.xyz)), y = cross(b.xyz, x); float z = dot(d, b.xyz); if (z < 0.) return vec4(0.);
   vec2 p = vec2(dot(d, x), dot(d, y)) / z / b.w; float r2 = dot(p, p), t = bc.w; vec4 o = vec4(0.); float px = fwidth(p.x) * 1.5;
@@ -154,7 +166,7 @@ float cd(vec2 p, float h, float cov){ vec4 n = texture2D(tCl, p * .055 + uTime *
 void main(){
   vec3 d = normalize(vD); vec3 col = skyAt(d); vec3 sd = uSunD; float mu = dot(d, sd);
   float hz = smoothstep(-.02, .06, d.y);
-  if (uStar > .003) col += stars(d) * uStar * hz * (1. - uCl.w);
+  if (uStar > .003) col += stars(d) * uStar * hz * (1. - uCl.w); if (uStar > .05 && uShoot > 0.) col += shoot(d) * min(uStar, 1.) * hz * (1. - uCl.w);
   if (uMoonD.y > 0. && uStar > .05 && uB0.w <= 0.) { vec4 m = body(d, vec4(uMoonD, .028), vec4(1.25, 1.2, 1.1, 0.), -uMoonD * .8 + vec3(.5,.35,.2)); col = mix(col, m.rgb * 1.6, m.a * uStar); col += vec3(.35,.42,.6) * pow(max(dot(d, uMoonD), 0.), 180.) * .35 * uStar; }
   vec4 b1 = body(d, uB1, uB1c, sd); col = mix(col, b1.rgb + col * .25, b1.a); vec4 b0 = body(d, uB0, uB0c, sd); col = mix(col, b0.rgb + col * .2, b0.a);
   // sun disc and bloom around it
@@ -170,6 +182,7 @@ void main(){
     for (float i = 0.; i < 16.; i++) { if (i >= n || T < .03) break; float h = (i + jit) / n; vec2 p = d.xz / (d.y + .055) * (1. + h * .22); float a = cd(p, h, uCl.x); if (a > .004) {
         float l = cd(p + toS, h + .16, uCl.x); float sh = exp(-(l * 2.1 + a * .6)) * (.45 + .75 * h); float al = 1. - exp(-a * 15. / n); vec3 c = mix(dark * (.55 + .6 * h), lit * 1.18, sh) + uSunC * sh * ph * .075; acc += T * al * c; T *= 1. - al; } }
     float far = smoothstep(.012, .13, d.y); vec3 hc = skyAt(vec3(d.x, max(d.y, .03), d.z)); col = mix(col, acc * uClT + col * T, far * (1. - .0 * T)); }
+  if (uBow.w > .003) { float an = acos(clamp(dot(d, uBow.xyz), -1., 1.)) * 57.2958; col *= 1. + uBow.w * (.10 * smoothstep(39.4, 36., an) * smoothstep(18., 34., an) - .08 * smoothstep(42.2, 43.4, an) * smoothstep(50.6, 49.4, an)); col += (uAmb * .8 + uSunC * .10) * uBow.w * (.62 + .6 * textureLod(tCl, d.xy * .23, 0.).r) * smoothstep(-.02, .06, d.y) * (bowCol((an - 38.7) / 3.7) * .62 + bowCol((55.4 - an) / 5.) * .17); }
   if (d.y < .015) { float k = smoothstep(.015, -.02, d.y); col = mix(col, skyAt(normalize(vec3(d.x, .012, d.z))) * uG[4].rgb, k); }
   if (uG[5].w > .004) { vec3 hc = skyAt(normalize(vec3(d.x, clamp(d.y, .015, .35), d.z))) * uG[4].rgb + uG[5].rgb * pow(max(mu, 0.), 7.); col = mix(col, hc, uG[5].w * mix(1., .86, smoothstep(.1, .9, d.y))); }
   col += uG[14].rgb * (.35 + .8 * pow(max(d.y, 0.), .5));

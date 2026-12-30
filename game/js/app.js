@@ -1,6 +1,6 @@
 // Starts everything: is this page inside Claude, what may it use there, the menu, the way into a
 // world and back, settings and records.
-import { el, store, clamp, wait } from './core/util.js';
+import { el, store, clamp, wait, LAND } from './core/util.js';
 import { T, t, num, setLang } from './ui/text.js';
 import { toast, face, help } from './ui/sheets.js';
 import { icon } from './ui/icons.js';
@@ -45,10 +45,10 @@ class App {
 
   // ── how many real people are in which world ──
   lobby(r) {
-    if (!r) return; let was = ''; const show = peers => { const c = {}; for (const p of peers ?? []) { const e = p.presence?.e; if (p.sameTab || typeof e !== 'string' || !WORLDS.some(w => w.id === e)) continue; c[e] = (c[e] ?? 0) + 1; } const k = JSON.stringify(c); if (k !== was) { was = k; this.menu?.crowd(c); } };
+    if (!r) return; let was = ''; const show = peers => { const c = {}; for (const p of peers ?? []) { const e = p.presence?.e; if (p.sameTab || p.presence?.v !== LAND || typeof e !== 'string' || !WORLDS.some(w => w.id === e)) continue; c[e] = (c[e] ?? 0) + 1; } const k = JSON.stringify(c); if (k !== was) { was = k; this.menu?.crowd(c); } };
     try { r.onPeers(c => show(c.peers), () => {}); this.here(null); } catch (e) { console.warn('lobby', e); }
   }
-  here(id) { this.cap.room?.presence({ e: id }).catch(() => {}); }
+  here(id) { this.cap.room?.presence({ e: id, v: LAND }).catch(() => {}); }
 
   // ── records: the best of each person for each world ──
   async merge() {

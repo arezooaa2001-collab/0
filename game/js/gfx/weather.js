@@ -5,7 +5,7 @@ import { shared, setG, getG, Q, glslHead } from './globals.js';
 import { TERR_H } from './terrain.js';
 import { clamp, lerp, damp, TAU } from '../core/util.js';
 
-// shape: 0 streak, 1 flake, 2 tumbling petal, 3 glow, 4 bubble, 5 ground splash
+// shape: 0 streak, 1 flake, 2 tumbling petal, 3 glow, 4 bubble, 5 ground splash, 6 a seed under its parachute; lit: seen by the light of the sun
 const KIND = {
   rain: { sh: 0, v: [0, -21, 0], box: [17, 13], s: [.008, .42], c: [.66, .74, .82, .42], w: .32, n: 1 },
   snow: { sh: 1, v: [0, -1.5, 0], box: [24, 16], s: [.030, .03], c: [.95, .97, 1, .95], w: .55, sw: .8, n: .9 },
@@ -18,6 +18,10 @@ const KIND = {
   fireflies: { sh: 3, v: [0, .05, 0], box: [34, 7], s: [.030, .03], c: [3.4, 4.2, .7, 1], w: .05, sw: 2.6, n: .06, bl: 1 },
   spores: { sh: 3, v: [0, .22, 0], box: [26, 14], s: [.028, .028], c: [.5, 2.6, 3.0, 1], w: .25, sw: 1.8, n: .16, bl: 1 },
   motes: { sh: 3, v: [0, -.05, 0], box: [16, 9], s: [.007, .007], c: [.9, .8, .6, .5], w: .25, sw: 1.1, n: .22 },
+  dust: { sh: 3, lit: 1, v: [0, -.05, 0], box: [10, 5], s: [.010, .010], c: [1.1, .90, .62, .8], w: .5, sw: 1.0, n: .16 },
+  pollen: { sh: 3, lit: 1, v: [0, -.03, 0], box: [10, 4.5], s: [.012, .012], c: [1.15, .98, .50, .85], w: .22, sw: 1.0, n: .17 },
+  seeds: { sh: 6, v: [0, .04, 0], box: [14, 5], s: [.036, .036], c: [1.0, .98, .92, .95], w: .5, sw: 1.5, n: .04 },
+  glitter: { sh: 3, lit: 1, v: [0, -.20, 0], box: [10, 5], s: [.011, .011], c: [2.0, 2.2, 2.5, 1], w: .3, sw: .7, n: .34, bl: 2 },
   bubbles: { sh: 4, v: [0, 1.2, 0], box: [26, 18], s: [.05, .05], c: [.7, .9, 1, .7], w: 0, sw: .9, n: .10 },
   plankton: { sh: 3, v: [0, -.10, 0], box: [16, 10], s: [.010, .010], c: [.5, .75, .8, .55], w: 0, sw: .8, n: .4 },
   splash: { sh: 5, v: [0, 0, 0], box: [15, 1], s: [.16, .16], c: [.7, .78, .85, .55], w: 0, n: .35 },
@@ -34,19 +38,21 @@ void main(){
   if (sh == 0) { vec3 ax = normalize(uSz.w * vec3(uG[6].x, 0., uG[6].y) + vec3(0., uOp.w, 0.)); vec3 sd = normalize(cross(ax, cameraPosition - p) + 1e-5); w = p + sd * q.x * max(sz, d * .0009) + ax * q.y * uSz.y * (.6 + .8 * iR.w); }
   else if (sh == 2) { float a = t * (1.6 + 2.5 * iR.w) + iR.x * 50., b = t * (1.1 + 2. * iR.z) + iR.y * 50.; vec3 u1 = vec3(cos(a), sin(a) * sin(b), sin(a) * cos(b)), v1 = vec3(0., cos(b), -sin(b)); w = p + (u1 * q.x + v1 * q.y) * sz; vec3 n = normalize(cross(u1, v1)); vL = .55 + .45 * abs(dot(n, uSun)); }
   else if (sh == 5) { float ph = fract(t * (1.7 + iR.w) + iR.x * 9.); vec3 g = p; g.y = max(terrH(g.xz), waterAt(g.xz)) + .03; w = g + vec3(q.x, 0., q.y) * sz * (.2 + ph); vC.a *= 1. - ph; vL = ph; }
-  else { w = p + (rt * q.x + up * q.y) * max(sz, d * .0011); if (uOp.z > 0.) vC.a *= pow(max(0., sin(t * (1. + 2. * iR.w) + iR.y * 60.)), 3.); }
+  else { w = p + (rt * q.x + up * q.y) * max(sz, d * .0011); if (uOp.z > 1.5) vC.a *= pow(max(0., sin(t * (2.5 + 5. * iR.w) + iR.y * 60.)), 16.) * 2.; else if (uOp.z > 0.) vC.a *= pow(max(0., sin(t * (1. + 2. * iR.w) + iR.y * 60.)), 3.); }
   vC.a *= smoothstep(uBox.x * 1.35, uBox.x * .8, d) * smoothstep(.25, .8, d); if (iR.w > uBox.z) w = vec3(0., -9999., 0.); if (uBox.w > 0.) { float wl = waterAt(w.xz); if (sh == 4 ? w.y > wl : w.y < wl - .1) vC.a = 0.; } vW = w; gl_Position = projectionMatrix * viewMatrix * vec4(w, 1.);
 }`;
 const FS = /* glsl */`
-uniform vec4 uOp; uniform vec3 uAmb; varying vec2 vU; varying vec4 vC; varying vec3 vW; varying float vL;
+uniform vec4 uOp, uSz; uniform vec3 uAmb; varying vec2 vU; varying vec4 vC; varying vec3 vW; varying float vL;
 void main(){ int sh = int(uOp.x + .5); float r = length(vU), a; float em = 0.;
-  if (sh == 0) a = smoothstep(1., .1, abs(vU.x)) * smoothstep(1., .3, abs(vU.y)); else if (sh == 1) a = smoothstep(1., .2, r); else if (sh == 2) { vec2 q = vU; float w = .66 * sqrt(max(0., 1. - q.y * q.y)) * (1. - .3 * q.y); a = step(abs(q.x), w) * step(.18, length(q - vec2(0., .98))); } else if (sh == 3) { a = pow(max(0., 1. - r), 2.) + smoothstep(.32, .1, r); em = 1.; } else if (sh == 4) a = smoothstep(1., .9, r) * (smoothstep(.55, .95, r) * .8 + .05) + smoothstep(.2, .05, distance(vU, vec2(-.35, .4))); else a = smoothstep(.16, .0, abs(r - .8)) * .9;
-  a *= vC.a; if (a < .01) discard; vec3 c = vC.rgb; if (em < .5) c *= (uAmb + uG[2].rgb * .30 * worldSun(vW) * (sh == 2 ? vL * 1.2 : .8) + uG[14].rgb * .5); vec4 f = fogOf(vW, cameraPosition); c = mix(c, f.rgb * step(em, .5), f.a); float al = min(a, 1.); gl_FragColor = vec4(c * al, al * (1. - em)); }`;
+  if (sh == 0) a = smoothstep(1., .1, abs(vU.x)) * smoothstep(1., .3, abs(vU.y)); else if (sh == 1) a = smoothstep(1., .2, r); else if (sh == 2) { vec2 q = vU; float w = .66 * sqrt(max(0., 1. - q.y * q.y)) * (1. - .3 * q.y); a = step(abs(q.x), w) * step(.18, length(q - vec2(0., .98))); } else if (sh == 3) { a = pow(max(0., 1. - r), 2.) + smoothstep(.32, .1, r); em = 1.; }
+  else if (sh == 6) { vec2 q = vU - vec2(0., .28); float rr = length(q), ray = smoothstep(.30, .02, abs(fract(atan(q.y, q.x) * 1.4324) - .5)); a = ray * smoothstep(.72, .45, rr) * .75 + smoothstep(.16, .05, rr) + smoothstep(.055, .02, abs(vU.x)) * step(vU.y, .28) * step(-.70, vU.y) * .8 + smoothstep(.13, .07, length((vU - vec2(0., -.76)) * vec2(1.5, 1.))); }
+  else if (sh == 4) a = smoothstep(1., .9, r) * (smoothstep(.55, .95, r) * .8 + .05) + smoothstep(.2, .05, distance(vU, vec2(-.35, .4))); else a = smoothstep(.16, .0, abs(r - .8)) * .9;
+  a *= vC.a; if (a < .01) discard; vec3 c = vC.rgb; if (uSz.z > 0.) c *= uAmb * .6 + uG[2].rgb * .30 * worldSun(vW) * (.35 + 4.5 * pow(max(dot(normalize(vW - cameraPosition), uSun), 0.), 3.)); if (em < .5) c *= (uAmb + uG[2].rgb * .30 * worldSun(vW) * (sh == 2 ? vL * 1.2 : .8) + uG[14].rgb * .5); vec4 f = fogOf(vW, cameraPosition); c = mix(c, f.rgb * step(em, .5), f.a); float al = min(a, 1.); gl_FragColor = vec4(c * al, al * (1. - em)); }`;
 
 class Layer {
   constructor(w, kind) {
     const k = this.k = KIND[kind], n = Math.round([900, 2200, 4000, 6200][Q.level] * k.n), g = new THREE.InstancedBufferGeometry(), R = new Float32Array(n * 4); for (let i = 0; i < R.length; i++) R[i] = Math.random(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, -1, 1, 0, 1, 1, 0], 3)); g.setIndex([0, 1, 2, 1, 3, 2]); g.setAttribute('iR', new THREE.InstancedBufferAttribute(R, 4)); g.instanceCount = n; this.kind = kind; this.a = 0; this.to = 1; this.off = new THREE.Vector3(); this.under = kind === 'bubbles' || kind === 'plankton';
-    this.u = { ...shared, uBox: { value: new THREE.Vector4(k.box[0], k.box[1], 1, 0) }, uSz: { value: new THREE.Vector4(k.s[0], k.s[1], 0, k.w) }, uCo: { value: new THREE.Vector4(...k.c) }, uVe: { value: new THREE.Vector4() }, uOp: { value: new THREE.Vector4(k.sh, k.sw ?? 0, k.bl ?? 0, k.v[1]) }, uAmb: w.amb, tH: { value: w.t?.tH ?? null }, tF: { value: w.t?.tF ?? null }, uR: { value: w.t?.uni?.uR.value ?? new THREE.Vector4(1, 1, 1, 1) } };
+    this.u = { ...shared, uBox: { value: new THREE.Vector4(k.box[0], k.box[1], 1, 0) }, uSz: { value: new THREE.Vector4(k.s[0], k.s[1], k.lit ?? 0, k.w) }, uCo: { value: new THREE.Vector4(...k.c) }, uVe: { value: new THREE.Vector4() }, uOp: { value: new THREE.Vector4(k.sh, k.sw ?? 0, k.bl ?? 0, k.v[1]) }, uAmb: w.amb, tH: { value: w.t?.tH ?? null }, tF: { value: w.t?.tF ?? null }, uR: { value: w.t?.uni?.uR.value ?? new THREE.Vector4(1, 1, 1, 1) } };
     this.mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({ uniforms: this.u, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, vertexShader: glslHead(true) + TERR_H + VS, fragmentShader: glslHead() + FS })); this.mesh.frustumCulled = false; this.mesh.renderOrder = 14; this.mesh.layers.set(2);
   }
   update(dt, wind, dt2, under) { this.a = damp(this.a, this.to, 1.2, dt); const k = this.k; this.off.x += (wind.x * k.w + k.v[0]) * dt; this.off.y += k.v[1] * dt; this.off.z += (wind.z * k.w + k.v[2]) * dt; this.u.uVe.value.set(this.off.x, this.off.y, this.off.z, 0); this.u.uBox.value.z = this.a; const sp = Math.hypot(wind.x, wind.z); this.u.uSz.value.w = k.w * sp; this.mesh.visible = this.a > .01 && (this.under ? under : !under); }
@@ -61,6 +67,9 @@ export const WEATHER = {
   fog: { cloud: .7, wind: .25, fog: 3, haze: .036, dim: .15 }, sandstorm: { cloud: .3, wind: 3, fog: 3, haze: .031, puff: [.78, .56, .33], fall: ['sand'], tint: [1.12, .76, .44], snd: 'blizzard', dim: .42 }, ash: { cloud: .95, wind: .7, fall: ['ash', 'embers'], dim: .5, fog: 3, haze: .010, tint: [.8, .62, .55] },
   petals: { cloud: .3, wind: .8, fall: ['petals'] }, leaves: { cloud: .45, wind: 1.1, fall: ['leaves'] }, embers: { cloud: .6, wind: .6, fall: ['embers'], dim: .2 }, fireflies: { cloud: .3, wind: .3, fall: ['fireflies'] }, spores: { cloud: .3, wind: .3, fall: ['spores'] }, wind: { cloud: .5, wind: 3.2, fall: ['leaves'], snd: 'blizzard' }, hearts: { cloud: .25, wind: .4, fall: ['hearts'] }, gold: { cloud: .25, wind: .3, fall: ['gold'], snd: 'coins' }, blood: { cloud: .95, wind: 1, fall: ['blood', 'splash'], wet: .7, dim: .4, tint: [1.1, .3, .25], snd: 'rain' }, acid: { cloud: .95, wind: .8, fall: ['rain', 'splash'], wet: .8, dim: .3, tint: [.6, 1.05, .4], snd: 'rain', acid: 1 }
 };
+
+// what hangs in the air of a world on any day
+export const AIR = { island: ['pollen'], jurassic: ['pollen'], lut: ['dust'], arctic: ['glitter'], mars: ['dust'], skyisles: ['pollen', 'seeds'], alpine: ['glitter'], prairie: ['seeds'], swamp: ['pollen'], castle: ['pollen', 'seeds'], pirate: ['pollen'], sakura: ['pollen'], persepolis: ['pollen', 'seeds'] };
 
 export class Weather {
   constructor(engine, terrain) { this.e = engine; this.t = terrain; this.group = new THREE.Group(); this.amb = { value: new THREE.Color(.5, .5, .5) }; this.layers = new Map(); this.w = { ...WEATHER.clear }; this.dir = .7; this.wind = new THREE.Vector3(); this.cur = { cloud: .4, wind: .5, wet: 0, snow: 0, dim: 0, fog: 1, haze: 0, tint: [1, 1, 1], bolts: 0 }; this.gust = 0; this.base = { snow: 0, wet: 0 }; this.boltT = 5; this.extra = 0; }
