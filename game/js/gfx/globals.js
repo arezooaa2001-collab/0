@@ -148,8 +148,11 @@ const DIR_LIGHTS = /* glsl */`
     vec3 sunIn = directLight.color;
     RE_Direct( directLight, geometryPosition, geometryNormal, geometryViewDir, geometryClearcoatNormal, material, reflectedLight );
     #ifdef LEAF
+    #ifndef LEAF_TINT
+    #define LEAF_TINT vec3(1.05, 1.15, .45)
+    #endif
     { float bk = saturate(dot(-geometryNormal, directLight.direction) * .6 + .4); float fw = pow(saturate(dot(-geometryViewDir, directLight.direction)), 4.);
-      reflectedLight.directDiffuse += sunIn * diffuseColor.rgb * vec3(1.05, 1.15, .45) * (bk * .20 + fw * .55) * LEAF; }
+      reflectedLight.directDiffuse += sunIn * diffuseColor.rgb * LEAF_TINT * (bk * .20 + fw * .55) * LEAF; }
     #endif
   }
   #if NUM_DIR_LIGHTS > 2

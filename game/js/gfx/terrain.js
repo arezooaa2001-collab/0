@@ -33,7 +33,9 @@ export class Terrain {
     return fx + fz < 1 ? H[k] + (H[k + 1] - H[k]) * fx + (H[k + N] - H[k]) * fz : H[k + N + 1] + (H[k + N] - H[k + N + 1]) * (1 - fx) + (H[k + 1] - H[k + N + 1]) * (1 - fz);
   }
   normalAt(x, z, out = new THREE.Vector3(), r = 1.5) { return out.set(this.heightAt(x - r, z) - this.heightAt(x + r, z), 2 * r, this.heightAt(x, z - r) - this.heightAt(x, z + r)).normalize(); }
-  slopeAt(x, z) { const r = 2; return Math.hypot(this.heightAt(x - r, z) - this.heightAt(x + r, z), this.heightAt(x, z - r) - this.heightAt(x, z + r)) / (2 * r); }
+// how thick the grass stands here, 0–1
+  lush(x, z) { const { N, cell, half } = this, i = clamp(Math.round((x + half) / cell), 0, N - 1), j = clamp(Math.round((z + half) / cell), 0, N - 1); return this.M[(j * N + i) * 4 + 3] / 255; }
+    slopeAt(x, z) { const r = 2; return Math.hypot(this.heightAt(x - r, z) - this.heightAt(x + r, z), this.heightAt(x, z - r) - this.heightAt(x, z + r)) / (2 * r); }
   ray(o, d, max = 200, step = 1.2) { let t = 0, pt = 0; while (t < max) { const y = o.y + d.y * t - this.heightAt(o.x + d.x * t, o.z + d.z * t); if (y < 0) { let a = pt, b = t; for (let i = 0; i < 6; i++) { const m = (a + b) / 2; if (o.y + d.y * m < this.heightAt(o.x + d.x * m, o.z + d.z * m)) b = m; else a = m; } return a; } pt = t; t += Math.max(step, y * .4); } return max; }
   info(i0, j0, i1, j1) {
     const { N, cell, H, I, AO } = this; i0 = Math.max(0, i0); j0 = Math.max(0, j0); i1 = Math.min(N - 1, i1); j1 = Math.min(N - 1, j1);

@@ -7,15 +7,10 @@ import { tex, texMeta } from './textures.js';
 import { makeTree, makePalm, makePine, makePlant, makeCactus, makeRock, SPECIES } from './trees.js';
 import { RNG, TAU, lerp, clamp, makeNoise } from '../core/util.js';
 import { LAYER } from './engine.js';
+import { WIND_V } from './wind.js';
+import { SMALL, SOLID, HARD, makeSmall, floraMat } from './flora.js';
 
 const CELL = 24, PLANTS = new Set(['fern', 'broad', 'agave', 'shrub', 'reed', 'wheat', 'bush', 'bushAsh', 'bushPink', 'kelp', 'tuft']);
-export const WIND_V = /* glsl */`
-#ifndef WINDY
-#define WINDY
-uniform vec4 uG[20]; uniform sampler2D tCl; attribute vec2 aE;
-vec3 windOff(vec3 wo, float y, float flex, float ph, float leaf){ float t = uG[0].x; float g = texture2D(tCl, wo.xz * .0021 - uG[6].xy * t * .014).r; float st = uG[6].z * (.25 + 1.5 * g); float sw = sin(t * 1.25 + wo.x * .21 + wo.z * .17) * .45 + .75; vec3 o = vec3(uG[6].x, 0., uG[6].y) * st * sw * flex; float f = t * (4.2 + ph * 4.) + ph * 41. + y * 1.7; o += vec3(sin(f), sin(f * 1.3 + 1.), cos(f * .9)) * .05 * leaf * (.35 + st); return o; }
-#endif
-`;
 // leaves and trunks between the camera and the player dissolve, so nobody loses sight of themselves in a wood
 const SEE = /* glsl */`
 #ifdef USE_FOG
@@ -48,17 +43,18 @@ export class Veg {
 
   // rule: {k, v variants, sp spacing, p(x,z,h,slope,noise)→chance, s:[min,max], r radius, sink, tint, near, mid, far}
   async add(rule) {
-    const { k } = rule, nv = rule.v ?? 3, plant = PLANTS.has(k) && !rule.at, rock = k === 'rock', R = this.R, T = this.t, list = []; const rad = rule.r ?? 440, sp = (rule.sp ?? 9) * [1.35, 1.12, 1, .92][Q.level]; const n = Math.ceil(rad / sp);
+    const { k } = rule, small = !!SMALL[k], nv = small ? Math.min(rule.v ?? 3, k === 'reef' ? 6 : Q.level < 2 ? 2 : 4) : rule.v ?? 3, plant = (small || PLANTS.has(k)) && !rule.at, rock = k === 'rock', R = this.R, T = this.t, list = []; const rad = rule.r ?? 440, sp = (rule.sp ?? 9) * [1.35, 1.12, 1, .92][Q.level]; const n = Math.ceil(rad / sp);
     if (!plant && rule.p) for (let j = -n; j <= n; j++) for (let i = -n; i <= n; i++) { const x = (i + R.next() * .9 - .45) * sp, z = (j + R.next() * .9 - .45) * sp, q = R.next(), sR = R.next(), yw = R.next() * TAU, vv = R.int(0, nv - 1), d = Math.hypot(x, z); if (d > rad || d < (rule.r0 ?? 0)) continue; const h = T.heightAt(x, z), sl = T.slopeAt(x, z); if (q > rule.p(x, z, h, sl, this.noise)) continue; if (rule.avoid?.(x, z, rule)) continue; const s = lerp(rule.s?.[0] ?? .85, rule.s?.[1] ?? 1.2, sR ** 1.6); list.push({ x, y: h - (rule.sink ?? .05) * s, z, s, yaw: yw, v: vv, t: .86 + .28 * R.next(), a: 1 }); }
     // single plants at given places: [x, z, size, yaw, metres above the ground, which one]
     if (rule.at) for (const [x, z, s = 1, yaw = R.next() * TAU, dy = 0, v] of rule.at) list.push({ x, y: T.heightAt(x, z) + dy - (rule.sink ?? .05) * s, z, s, yaw, v: v ?? R.int(0, nv - 1), t: .9 + .2 * R.next(), a: 1, dy });
     if (!plant && !list.length) return null;
-    const near = (rule.near ?? (plant ? 26 : 46)) * [.6, .8, 1, 1.25][Q.level], mid = (rule.mid ?? (plant ? 85 : 118)) * [.6, .8, 1, 1.25][Q.level]; const K = { rule, k, list, near, mid, far: rule.far ?? (plant || rock ? 0 : 950), sets: [], plant, rock, nv, rad, rows: [], cells: plant ? new Map() : null, n: Math.max(1, Math.round(CELL / sp)), sd: this.kinds.length + 1 };
+    const near = (rule.near ?? (plant ? 26 : 46)) * [.6, .8, 1, 1.25][Q.level], mid = (rule.mid ?? (plant ? 85 : 118)) * [.6, .8, 1, 1.25][Q.level]; const K = { rule, k, list, near, mid, far: rule.far ?? (plant || rock ? 0 : 950), sets: [], plant, rock, nv, rad, rows: [], cells: plant ? new Map() : null, n: Math.max(1, Math.round(CELL / sp)), sd: this.kinds.length + 1, float: !!rule.float, small };
     const cap0 = plant ? 420 : Math.min(list.length, 420), cap1 = plant ? 1400 : Math.min(list.length, 1400);
     for (let v = 0; v < nv; v++) {
       const sd = v + (rule.seed ?? 1) * 10, lods = [];
       for (const lod of [0, 1]) {
-        const cast = rule.shadow ?? (lod === 0 || !plant), out = { ms: [] }; let g;
+        const cast = rule.shadow ?? (small ? !lod && Q.level > (SOLID.has(k) ? 1 : 2) : lod === 0 || !plant), out = { ms: [] }; let g;
+        if (small) { if (lod && v && k !== 'reef') { lods.push(K.sets[0][1]); continue; } g = makeSmall(k, sd - 10, lod, rule.o); K.trunk = 0; K.h = g.h; K.crad = g.rad; const hard = HARD.has(k), ever = rule.at ? 1e6 : mid, mk = 'flora' + ever.toFixed(0) + hard; if (!this.mats.has(mk)) this.mats.set(mk, floraMat(ever, 1, hard)); if (!lod) (K.solid ??= [])[v] = g.solid; out.ms.push(this.im(g.bark.build(), this.mats.get(mk), lod ? cap1 : cap0, cast, LAYER.DETAIL)); lods.push(out); continue; }
         if (rock) { const geo = makeRock(sd, this.noise, { d: lod ? 1 : (Q.level > 1 ? 3 : 2), cuts: rule.cuts }); const m = await this.rockMat(rule); out.ms.push(this.im(geo, m, lod ? cap1 : cap0, cast)); K.trunk = .82; K.h = .8; }
         else {
           const o = rule.o ?? {}; g = k === 'palm' ? makePalm(sd, lod, o) : k === 'pine' ? makePine(sd, lod, o) : k === 'cactus' ? makeCactus(sd) : PLANTS.has(k) ? makePlant(k, sd, lod) : makeTree(k, sd, lod); K.trunk = g.trunk; K.h = g.h; K.crad = g.rad;
@@ -68,13 +64,14 @@ export class Veg {
         } lods.push(out);
       } K.sets.push(lods);
     }
+    if (rule.leafTint) for (const l of K.sets) for (const d of l) for (const m of d.ms.slice(1)) m.userData.tint = new THREE.Color(...rule.leafTint);
     if (rule.tint) for (const l of K.sets) for (const d of l) for (const m of d.ms) m.userData.tint = new THREE.Color(...rule.tint);
     if (K.far && !rock) await this.impostor(K); this.kinds.push(K); if (!plant) list.forEach(o => { if (!rock || o.s > .7) this.collide(o, K); }); return K;
   }
   // small plants are sown square by square when somebody comes near, always the same ones in the same square
   sow(K, i, j) {
     const key = (i + 64) * 128 + j + 64; let L = K.cells.get(key); if (L) return L; L = []; K.cells.set(key, L); const { rule, n, nv } = K, R = new RNG((i + 64) * 7919 + (j + 64) * 104729 + K.sd * 15485863), T = this.t, r2 = K.rad * K.rad;
-    for (let b = 0; b < n; b++) for (let a = 0; a < n; a++) { const x = (i + (a + .05 + R.next() * .9) / n) * CELL, z = (j + (b + .05 + R.next() * .9) / n) * CELL, q = R.next(), sR = R.next(), yaw = R.next() * TAU, v = R.int(0, nv - 1), t = .86 + .28 * R.next(); if (x * x + z * z > r2) continue; const h = T.heightAt(x, z), sl = T.slopeAt(x, z); if (q > rule.p(x, z, h, sl, this.noise) || rule.avoid?.(x, z, rule)) continue; const s = lerp(rule.s?.[0] ?? .85, rule.s?.[1] ?? 1.2, sR ** 1.6), o = { x, y: h - (rule.sink ?? .05) * s, z, s, yaw, v, t, a: 1 }; L.push(o); if (K.k === 'broad') this.collide(o, K); }
+    for (let b = 0; b < n; b++) for (let a = 0; a < n; a++) { const x = (i + (a + .05 + R.next() * .9) / n) * CELL, z = (j + (b + .05 + R.next() * .9) / n) * CELL, q = R.next(), sR = R.next(), yr = R.next(), yaw = rule.yaw ? lerp(rule.yaw[0], rule.yaw[1], yr) : yr * TAU, v = R.int(0, nv - 1), t = .86 + .28 * R.next(); if (x * x + z * z > r2) continue; const h = T.heightAt(x, z), sl = T.slopeAt(x, z); if (q > rule.p(x, z, h, sl, this.noise) || rule.avoid?.(x, z, rule)) continue; const s = lerp(rule.s?.[0] ?? .85, rule.s?.[1] ?? 1.2, sR ** 1.6), o = { x, y: h - (rule.sink ?? .05) * s, z, s, yaw, v, t, a: 1 }; L.push(o); if (K.k === 'broad') this.collide(o, K); }
     return L;
   }
   // the squares around a place, nearest first; new ones only as long as there is time for them
@@ -109,23 +106,29 @@ export class Veg {
   }
   update(dt, cam, force) {
     for (let i = this.falling.length - 1; i >= 0; i--) { const f = this.falling[i]; f.v += dt * 1.6 * (.12 + Math.sin(Math.min(1.5, f.a))); f.a = Math.min(f.lim, f.a + f.v * dt); f.o.fall = f; f.t += dt; if (f.t > 14) { f.o.a = Math.max(0, 1 - (f.t - 14) / 2); if (f.o.a <= 0) this.falling.splice(i, 1); } }
-    this.tm -= dt; if (!force && !this.falling.length && (this.tm > 0 || !this.more && this.last.distanceToSquared(cam) < 6)) return; this.tm = this.more ? .1 : .35; this.more = false; this.last.copy(cam); let nb = 0; const t1 = force || !this.once ? Infinity : performance.now() + 3; this.once = true;
+    this.sprout(dt); this.tm -= dt; const wl = this.level?.() ?? -999; if (Math.abs(wl - (this.wl ?? wl)) > .015) this.more = true, this.tm = Math.min(this.tm, .1); if (!force && !this.falling.length && (this.tm > 0 || !this.more && this.last.distanceToSquared(cam) < 6)) return; this.tm = this.more ? .1 : .35; this.more = false; this.wl = wl; this.last.copy(cam); let nb = 0; const t1 = force || !this.once ? Infinity : performance.now() + 3; this.once = true;
     for (const K of this.kinds) {
       for (const s of K.sets) for (const l of s) for (const m of l.ms) m.count = 0; const n2 = K.near ** 2, m2 = K.mid ** 2, f2 = K.far ** 2;
       for (const L of K.cells ? this.around(K, cam.x, cam.z, K.mid, t1) : [K.list]) for (const o of L) {
-        if (o.a <= 0) continue; const d = (o.x - cam.x) ** 2 + (o.z - cam.z) ** 2, big = o.s > 2 && K.rock ? 4 : 1; const lod = d < n2 * big ? 0 : d < m2 * big ? 1 : 2;
+        if (o.a <= 0) continue; const d = (o.x - cam.x) ** 2 + (o.z - cam.z) ** 2, big = K.bed ? Math.max(1, o.s * o.s) : o.s > 2 && K.rock ? 4 : 1; const lod = d < n2 * big ? 0 : d < m2 * big ? 1 : 2;
         if (lod === 2 && !o.fall) { if (d < f2 && nb < this.bbCap) { const row = K.rows[o.v], w = this.imp[row] * o.s; this.bp.array.set([o.x, o.y, o.z, w], nb * 4); this.br.array.set([row, o.yaw, o.t, 0], nb * 4); nb++; } continue; }
         const ms = K.sets[o.v][Math.min(1, lod)].ms; if (ms[0].count >= ms[0].instanceMatrix.count) continue;
         QQ.setFromAxisAngle(UP, o.yaw); if (K.rock || o.tilt) { Q2.setFromAxisAngle(AX.set(Math.cos(o.yaw * 3), 0, Math.sin(o.yaw * 3)), (o.tilt ?? .35) * Math.sin(o.yaw * 7)); QQ.premultiply(Q2); } if (o.fall) { Q2.setFromAxisAngle(o.fall.ax, o.fall.a); QQ.premultiply(Q2); }
-        P.set(o.x, o.y, o.z); SC.setScalar(o.s * (o.a < 1 ? o.a : 1)); M4.compose(P, QQ, SC); for (const m of ms) { m.setMatrixAt(m.count, M4); const t = m.userData.tint; CC.setRGB(o.t * (t?.r ?? 1), o.t * (t?.g ?? 1), o.t * (t?.b ?? 1)); m.setColorAt(m.count, CC); m.count++; }
+        P.set(o.x, K.float ? wl + .015 : o.y, o.z); SC.setScalar(o.s * (o.a < 1 ? o.a : 1)); M4.compose(P, QQ, SC); for (const m of ms) { m.setMatrixAt(m.count, M4); const t = m.userData.tint; CC.setRGB(o.t * (t?.r ?? 1), o.t * (t?.g ?? 1), o.t * (t?.b ?? 1)); m.setColorAt(m.count, CC); m.count++; }
       }
       for (const s of K.sets) for (const l of s) for (const m of l.ms) if (m.count) { m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
     }
     if (this.bb) { this.bb.geometry.instanceCount = nb; this.bp.clearUpdateRanges(); this.br.clearUpdateRanges(); this.bp.addUpdateRange(0, nb * 4); this.br.addUpdateRange(0, nb * 4); this.bp.needsUpdate = this.br.needsUpdate = true; } this.nb = nb;
   }
+  // what a wish lets grow: it rises out of the ground, wave after wave, and sinks back when its time is over
+  async bed(rule) { const K = await this.add({ ...rule, far: 0 }); if (!K) return null; if (this.dead) { this.drop(K, true); return null; } K.bed = true; K.grow = 1; K.age = 0; for (const o of K.list) o.a = 1e-3; this.tm = 0; return K; }
+  drop(K, now) {
+    if (!now && K.grow >= 0) { K.grow = -1; K.age = 0; for (const o of K.list) o.a0 = o.a; return; } const i = this.kinds.indexOf(K); if (i < 0) return; this.kinds.splice(i, 1); for (const o of K.list) o.a = 0; for (const s of K.sets) for (const l of s) for (const m of l.ms) { this.group.remove(m); m.geometry.dispose(); m.dispose(); } for (const [k, l] of this.cols) if (l.some(c => c.K === K)) this.cols.set(k, l.filter(c => c.K !== K)); K.off?.(); this.last.x = 1e9; this.tm = 0;
+  }
+  sprout(dt) { for (const K of [...this.kinds]) if (K.grow) { K.age += dt; let on = false; for (const o of K.list) { if (o.a === 0) continue; const t = clamp((K.age - (o.g0 ?? 0) * (K.grow > 0 ? 1 : .3)) / (K.grow > 0 ? 1.6 : .9), 0, 1), e = 1 - (1 - t) ** 3; if (t < 1) on = true; o.a = K.grow > 0 ? Math.max(1e-3, e) : Math.max(1e-3, o.a0 * (1 - t * t)); } this.tm = 0; this.more = true; if (!on) { if (K.grow < 0) this.drop(K, true); else K.grow = 0; } } }
   // knock over or clear what stands in a disc
-  hit(x, z, r, { fell = true, dir = null, chance = 1 } = {}) { let n = 0; for (const K of this.kinds) for (const L of K.cells ? this.around(K, x, z, r) : [K.list]) for (const o of L) { if (o.a <= 0 || o.fall) continue; const dx = o.x - x, dz = o.z - z, d = Math.hypot(dx, dz); if (d > r || Math.random() > chance) continue; n++; if (fell && !K.plant && !K.rock && d > r * .3) { const a = dir ? Math.atan2(dir.z, dir.x) : Math.atan2(dz, dx); const f = { o, a: 0, v: .1 + Math.random() * .3, t: 0, lim: 1.45, ax: new THREE.Vector3(Math.sin(a), 0, -Math.cos(a)) }; this.falling.push(f); o.fall = f; } else o.a = 0; } if (n) this.tm = 0, this.last.x = 1e9; return n; }
-  restore() { this.falling.length = 0; for (const K of this.kinds) for (const L of K.cells ? K.cells.values() : [K.list]) for (const o of L) { o.a = 1; o.fall = null; o.y = this.t.heightAt(o.x, o.z) + (o.dy ?? 0) - (K.rule.sink ?? .05) * o.s; } this.last.x = 1e9; this.tm = 0; }
+  hit(x, z, r, { fell = true, dir = null, chance = 1 } = {}) { let n = 0; for (const K of this.kinds) for (const L of K.cells ? this.around(K, x, z, r) : [K.list]) for (const o of L) { if (o.a <= 0 || o.fall || K.small && o.s > 4) continue; const dx = o.x - x, dz = o.z - z, d = Math.hypot(dx, dz); if (d > r || Math.random() > chance) continue; n++; if (fell && !K.plant && !K.rock && !K.small && d > r * .3) { const a = dir ? Math.atan2(dir.z, dir.x) : Math.atan2(dz, dx); const f = { o, a: 0, v: .1 + Math.random() * .3, t: 0, lim: 1.45, ax: new THREE.Vector3(Math.sin(a), 0, -Math.cos(a)) }; this.falling.push(f); o.fall = f; } else o.a = 0; } if (n) this.tm = 0, this.last.x = 1e9; return n; }
+  restore() { this.falling.length = 0; for (const K of this.kinds) if (!(K.grow < 0)) for (const L of K.cells ? K.cells.values() : [K.list]) for (const o of L) { o.a = 1; o.fall = null; o.y = this.t.heightAt(o.x, o.z) + (o.dy ?? 0) - (K.rule.sink ?? .05) * o.s; } this.last.x = 1e9; this.tm = 0; }
   reground(x, z, r) { for (const K of this.kinds) for (const L of K.cells ? K.cells.values() : [K.list]) for (const o of L) if (Math.hypot(o.x - x, o.z - z) < r) if (!o.dy) o.y = this.t.heightAt(o.x, o.z) - (K.rule.sink ?? .05) * o.s; this.last.x = 1e9; this.tm = 0; }
 
   // instanced tufts on a grid wrapped around the camera; ground height and density are read on the GPU
@@ -149,5 +152,5 @@ export class Veg {
       const me = new THREE.Mesh(g, m); me.frustumCulled = false; me.receiveShadow = true; me.layers.set(1); this.group.add(me); this.gm.push(me);
     });
   }
-  dispose() { this.group.traverse(o => { o.geometry?.dispose(); o.dispose?.(); }); for (const m of this.mats.values()) { m.map?.dispose(); m.normalMap?.dispose(); m.dispose(); } this.gm?.forEach(m => m.material.dispose()); this.bb?.material.dispose(); this.atlas?.dispose(); }
+  dispose() { this.dead = true; this.group.traverse(o => { o.geometry?.dispose(); o.dispose?.(); }); for (const m of this.mats.values()) { m.map?.dispose(); m.normalMap?.dispose(); m.dispose(); } this.gm?.forEach(m => m.material.dispose()); this.bb?.material.dispose(); this.atlas?.dispose(); }
 }
