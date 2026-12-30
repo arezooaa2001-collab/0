@@ -287,7 +287,7 @@ export class Life {
   // a mesh for every kind that is needed, large enough for all groups of it
   stock(L = this.G) {
     const N = {}; for (const g of L) { const n = this.count(g); for (const k in n) { N[k] ??= { n: 0, o: g.o }; N[k].n += n[k]; } }
-    for (const k in N) { const { n, o } = N[k], have = this.P[k]; if (have && have.max >= have.used + n) { have.used += n; continue; } const small = ['flit', 'small', 'school'].includes(o.b), used = (have?.used ?? 0) + n, P = new Pack(k, Math.max(n, used + (have ? 12 : 0)), { shadow: !small && !o.glow && Q.level > 0 && o.b !== 'soar', layer: small && !w0(this.w) ? LAYER.DETAIL : 0, args: o.args }); if (have) { this.w.group.remove(have.mesh); have.dispose(); } P.used = used; this.P[k] = P; this.H[k] = P.H; P.mesh.userData.life = 1; this.w.group.add(P.mesh); }
+    for (const k in N) { const { n } = N[k], have = this.P[k], o = have?.o ?? N[k].o; if (have && have.max >= have.used + n) { have.used += n; continue; } const small = ['flit', 'small', 'school'].includes(o.b), used = (have?.used ?? 0) + n, P = new Pack(k, Math.max(n, used + (have ? 12 : 0)), { shadow: !small && !o.glow && Q.level > 0 && o.b !== 'soar', layer: small && !w0(this.w) ? LAYER.DETAIL : 0, args: o.args }); if (have) { this.w.group.remove(have.mesh); have.dispose(); } P.used = used; P.o = o; this.P[k] = P; this.H[k] = P.H; P.mesh.userData.life = 1; this.w.group.add(P.mesh); }
   }
   count(g) { const n = {}, add = (k, i) => { n[k] = (n[k] ?? 0) + i; }; if (g.A) for (const a of g.A) add(a.k, 1); else if (g.G) add(g.o.k, g.G.reduce((s, q) => s + q.F.length, 0)); else if (g.B[0]?.k) for (const b of g.B) add(b.k, 1); else add(g.o.k, g.B.length); return n; }
   dist(d) { return d * this.kq; }

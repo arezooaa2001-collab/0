@@ -34,9 +34,9 @@ class Beast extends Rig {
   tint(c) { const q = new THREE.Color(c), m = this.q.mean; this.c = [q.r / m[0], q.g / m[1], q.b / m[2]].map(v => clamp(v, .03, 14)); }
   update(c, dt) {
     this.t += dt; const d = c.d, q = this.q, s = c.spd / (c.size || 1), dead = c.st === 'die', bird = q.bird, bite = c.at !== null; let hop = 0, roll = 0;
-    if (d.type !== 'g') { const v = d.beat ?? 3; this.ph += dt * (bird || d.flit ? TAU * v * (dead ? .1 : 1) * (c.v.y > 1 ? 1.3 : 1) : 3 + s * 1.6 / Math.max(.4, this.k)); const gl = bird && !dead && c.v.y < .4 && Math.sin(this.t * 1.1 + this.wag) < (d.glide ?? 0) * 2 - 1; this.am = damp(this.am, gl ? .06 : bird ? .8 : d.flit ? 1 : clamp(.45 + s * .05, .45, .9), 7, dt); this.hd = 0; }
+    if (d.type !== 'g') { const v = d.beat ?? 3; this.ph += dt * (bird || d.flit ? TAU * v * (dead ? .1 : 1) * (c.v.y > 1 ? 1.3 : 1) : 3 + s * 1.6 / Math.max(.4, this.k)); const gl = bird && !dead && c.v.y < .4 && Math.sin(this.t * 1.1 + this.wag) < (d.glide ?? 0) * 2 - 1; this.am = damp(this.am, gl ? .06 : bird ? .8 : d.flit ? 1 : clamp(.45 + s * .05, .45, .9), 7, dt); this.hd = 0; this.fo = bird ? damp(this.fo ?? 0, c.rest ? 1 : 0, 4, dt) : 0; if (this.fo > .3) this.am *= 1 - this.fo; }
     else { const run = d.sp, H = (q.H || .3) * this.k, A = dead ? 0 : s < .12 ? 0 : clamp(lerp(.30, .64, s / run), .26, .66), jig = c.act === 'dance'; this.am = damp(this.am, jig ? .3 : A, 8, dt); this.ph += jig ? dt * 9 : A ? Math.min(34, Math.PI * s / (2 * A * H)) * dt : 0; if (A > .5) hop = Math.abs(Math.sin(this.ph)) * clamp(s / run) * (d.hop ?? .08) * this.k; if (d.wad && s > .1) roll = d.wad * Math.sin(this.ph); const idle = !c.tg && s < .2 && !dead; this.hd = damp(this.hd, bite ? .5 : idle ? (Math.sin(this.t * .23 + this.wag) > .2 ? .85 + .06 * Math.sin(this.t * 5) : .05) : s > run * .6 ? .05 : .18, bite ? 12 : 2.5, dt); }
-    if (this.ph > 600) this.ph -= TAU * 90; q.begin(); q.add(0, hop, 0, 0, 0, roll, this.k, this.ph, this.am, this.hd, d.type === 'g' && bird ? (s > d.sp * .6 ? .78 : 1) : 0, this.c); q.end();
+    if (this.ph > 600) this.ph -= TAU * 90; q.begin(); q.add(0, hop, 0, 0, 0, roll, this.k, this.ph, this.am, this.hd, d.type === 'g' && bird ? (s > d.sp * .6 ? .78 : 1) : this.fo ?? 0, this.c); q.end();
   }
   dispose() { this.q.dispose(); this.root.removeFromParent(); }
 }
